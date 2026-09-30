@@ -1,0 +1,163 @@
+{
+  "app": {
+    "name": "Curinga",
+    "tagline": "Classic games. Chaos cards."
+  },
+  "common": {
+    "loading": "Loading…",
+    "back": "Back",
+    "save": "Save",
+    "cancel": "Cancel",
+    "copy": "Copy",
+    "copied": "Copied!",
+    "you": "You",
+    "guest": "Guest"
+  },
+  "auth": {
+    "title": "Take a seat",
+    "login": "Sign in",
+    "register": "Create account",
+    "guest": "Play as guest",
+    "username": "Username",
+    "password": "Password",
+    "logout": "Sign out",
+    "usernameHint": "3 to 20 letters, digits or _",
+    "passwordHint": "At least 8 characters",
+    "upgradeTitle": "Save your account",
+    "upgrade": "Save account"
+  },
+  "hub": {
+    "hello": "Hi, {{name}}",
+    "createRoom": "Create a 21 room",
+    "createRoomHint": "Invite friends with a link",
+    "run": "Solo run",
+    "runSoon": "Coming soon",
+    "settings": "Settings"
+  },
+  "settings": {
+    "title": "Settings",
+    "language": "Language",
+    "crt": "Old TV effect (CRT)",
+    "volume": "Volume",
+    "reducedMotion": "Reduce motion",
+    "saved": "Saved"
+  },
+  "room": {
+    "create": "Create room",
+    "seats": "Seats",
+    "rounds": "Rounds",
+    "events": "Chaos cards",
+    "eventsOff": "Off",
+    "eventsChosen": "Hand-picked",
+    "eventsRandom": "Random",
+    "eventsDraft": "Draft",
+    "fillBots": "Fill with bots",
+    "share": "Room link",
+    "sit": "Sit",
+    "standUp": "Stand up",
+    "empty": "Free",
+    "start": "Start",
+    "rematch": "Rematch",
+    "waiting": "Waiting for the host to start…",
+    "host": "Host",
+    "spectating": "Watching",
+    "close": "Close room",
+    "closed": "This room was closed.",
+    "podium": "Podium",
+    "chips": "{{count}} chips",
+    "replay": "Watch replay",
+    "bot": "Bot",
+    "botPlaying": "bot playing",
+    "offline": "offline",
+    "edit": "Edit settings"
+  },
+  "blackjack": {
+    "round": "Round {{round}}/{{total}}",
+    "target": "Target {{target}}",
+    "dealerStands": "Dealer stands on {{n}}",
+    "dealer": "Dealer",
+    "bet": "Bet",
+    "hit": "Hit",
+    "stand": "Stand",
+    "double": "Double",
+    "split": "Split",
+    "useInsurance": "Use bust insurance",
+    "acceptBust": "Accept bust",
+    "bust": "Bust",
+    "natural": "Blackjack!",
+    "cursed": "Cursed",
+    "shoe": "{{count}} cards in the shoe",
+    "yourTurn": "Your turn",
+    "waitingFor": "{{name}}'s turn",
+    "eliminated": "Eliminated",
+    "playCard": "Play",
+    "discardTitle": "Hand full: discard an older card",
+    "discard": "Discard",
+    "chaosHand": "Your chaos cards",
+    "draftStake": "At stake in the draft",
+    "insurance": "Insurance: {{count}}"
+  },
+  "events": {
+    "active": "Active",
+    "next": "Next turn",
+    "by": "played by {{name}}",
+    "remaining": "{{count}} turn(s)",
+    "blackjack": {
+      "moving_target": {
+        "name": "Moving target",
+        "desc": "The target becomes {{target}} this round. The dealer stands on {{stand}}."
+      },
+      "cursed_card": {
+        "name": "Cursed card",
+        "desc": "A card in the shoe is marked. Whoever gets it pays one extra bet."
+      },
+      "drunk_dealer": {
+        "name": "Drunk dealer",
+        "desc": "The dealer stands on {{threshold}} this round."
+      },
+      "bust_insurance": {
+        "name": "Bust insurance",
+        "desc": "Discard your last card once this match."
+      }
+    }
+  },
+  "replay": {
+    "title": "Replay",
+    "verified": "Deck verified: the seed matches the published commitment",
+    "notVerified": "The seed does NOT match the commitment",
+    "step": "Step {{step}}/{{total}}",
+    "play": "Play",
+    "pause": "Pause",
+    "prev": "Previous",
+    "next": "Next",
+    "seed": "Seed",
+    "commit": "Commitment"
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Please sign in to continue.",
+    "FORBIDDEN": "You are not allowed to do that.",
+    "VALIDATION_ERROR": "Invalid data.",
+    "BAD_REQUEST": "Bad request.",
+    "RATE_LIMITED": "Too many attempts. Please wait.",
+    "NOT_FOUND": "Not found.",
+    "METHOD_NOT_ALLOWED": "Method not allowed.",
+    "USERNAME_TAKEN": "That username is taken.",
+    "INVALID_CREDENTIALS": "Wrong username or password.",
+    "NOT_A_GUEST": "This account is already a full account.",
+    "ROOM_NOT_FOUND": "Room not found.",
+    "ROOM_FULL": "The room is full.",
+    "ROOM_CLOSED": "The room is closed.",
+    "NOT_HOST": "Only the room host can do that.",
+    "MATCH_NOT_FOUND": "Match not found.",
+    "MATCH_IN_PROGRESS": "A match is already in progress.",
+    "NOT_ENOUGH_PLAYERS": "Not enough players to start.",
+    "SEAT_TAKEN": "That seat is taken.",
+    "NOT_YOUR_TURN": "It is not your turn.",
+    "ILLEGAL_ACTION": "Illegal action.",
+    "STALE_ACTION": "The table changed before your action arrived.",
+    "CARD_NOT_PLAYABLE": "That card cannot be played now.",
+    "REPLAY_NOT_AVAILABLE": "The replay is available once the match ends.",
+    "INTERNAL_ERROR": "Something went wrong on our side.",
+    "NETWORK": "Cannot reach the server."
+  }
+}
