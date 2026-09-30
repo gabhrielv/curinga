@@ -1,6 +1,6 @@
 import pytest
 
-from app.engine.core.rng import Pcg32
+from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError, Fact
 from app.engine.events.catalog import (
     ActiveEvent,
@@ -13,20 +13,26 @@ from app.engine.events.catalog import (
 from app.engine.events.scheduler import MAX_ACTIVE, SchedulerState, announce_played, boundary
 
 
-def card(card_id: str, n: int = 1, duration: int = 2, **kw: object) -> ChaosCardDef:
+def card(
+    card_id: str,
+    n: int = 1,
+    duration: int = 2,
+    when_played: WhenPlayed = WhenPlayed.SYMMETRIC,
+    **kw: object,
+) -> ChaosCardDef:
     return ChaosCardDef(
         id=card_id,
         game="t",
         rarity=Rarity.COMMON,
         trigger=Trigger("every_n_turns", n=n),
         duration=duration,
-        when_played=WhenPlayed.SYMMETRIC,
+        when_played=when_played,
         **kw,  # type: ignore[arg-type]
     )
 
 
-def rng() -> Pcg32:
-    return Pcg32.from_seed(b"s" * 16, "events")
+def rng() -> Rng:
+    return Rng.from_seed(b"s" * 16, "events")
 
 
 def test_announce_then_activate_next_boundary_then_expire() -> None:
@@ -111,3 +117,42 @@ def test_instant_events_skip_the_queue_while_slot_events_stay_fifo() -> None:
     assert [e.card_id for e in result.activated] == ["c", "zap"]
     assert [e.card_id for e in result.state.active] == ["a", "c"]
     assert [e.card_id for e in result.state.pending] == ["d"]
+
+
+def owners(events: tuple[ActiveEvent, ...]) -> list[tuple[str, int | None]]:
+    return [(e.card_id, e.owner) for e in events]
+
+
+def test_each_owner_may_play_their_own_owner_benefits_instant_card() -> None:
+    grant = card("grant", duration=0, when_played=WhenPlayed.OWNER_BENEFITS)
+    catalog = Catalog([grant])
+    state, _ = announce_played(SchedulerState(pool=()), grant, owner=0, rng=rng())
+    state, _ = announce_played(state, grant, owner=1, rng=rng())
+    assert owners(state.pending) == [("grant", 0), ("grant", 1)]
+    with pytest.raises(EngineError) as exc:
+        announce_played(state, grant, owner=1, rng=rng())  # one copy per owner
+    assert exc.value.code == "CARD_NOT_PLAYABLE"
+    assert owners(boundary(state, [], catalog, rng()).activated) == [("grant", 0), ("grant", 1)]
+
+
+@pytest.mark.parametrize(
+    ("duration", "when_played"),
+    [(0, WhenPlayed.SYMMETRIC), (2, WhenPlayed.OWNER_BENEFITS), (2, WhenPlayed.SYMMETRIC)],
+)
+def test_other_cards_block_duplicates_from_any_owner(
+    duration: int, when_played: WhenPlayed
+) -> None:
+    other = card("other", duration=duration, when_played=when_played)
+    state, _ = announce_played(SchedulerState(pool=()), other, owner=0, rng=rng())
+    with pytest.raises(EngineError) as exc:
+        announce_played(state, other, owner=1, rng=rng())
+    assert exc.value.code == "CARD_NOT_PLAYABLE"
+
+
+def test_a_table_wide_copy_blocks_owned_copies() -> None:
+    grant = card("grant", n=1, duration=0, when_played=WhenPlayed.OWNER_BENEFITS)
+    drawn = boundary(SchedulerState(pool=("grant",)), [], Catalog([grant]), rng()).state
+    assert owners(drawn.pending) == [("grant", None)]  # drawn by the scheduler: everyone gains
+    with pytest.raises(EngineError) as exc:
+        announce_played(drawn, grant, owner=0, rng=rng())
+    assert exc.value.code == "CARD_NOT_PLAYABLE"

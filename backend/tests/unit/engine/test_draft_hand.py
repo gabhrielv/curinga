@@ -1,6 +1,6 @@
 import pytest
 
-from app.engine.core.rng import Pcg32
+from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
 from app.engine.events.draft import plan_turn, reveal
 from app.engine.events.hand import award, discard_old, remove_at
@@ -8,15 +8,15 @@ from app.engine.events.hand import award, discard_old, remove_at
 
 def test_draft_turn_is_in_the_middle_third() -> None:
     for i in range(200):
-        turn = plan_turn(Pcg32.from_seed(bytes([i]) * 16, "draft"), 10)
+        turn = plan_turn(Rng.from_seed(bytes([i]) * 16, "draft"), 10)
         assert 4 <= turn <= 6
-    assert plan_turn(Pcg32.from_seed(b"a" * 16, "draft"), 20) in range(7, 14)
+    assert plan_turn(Rng.from_seed(b"a" * 16, "draft"), 20) in range(7, 14)
 
 
 def test_reveal_picks_from_the_given_cards() -> None:
-    assert reveal(Pcg32.from_seed(b"a" * 16, "draft"), ["only"]) == "only"
+    assert reveal(Rng.from_seed(b"a" * 16, "draft"), ["only"]) == "only"
     with pytest.raises(ValueError):
-        reveal(Pcg32.from_seed(b"a" * 16, "draft"), [])
+        reveal(Rng.from_seed(b"a" * 16, "draft"), [])
 
 
 def test_fourth_card_always_enters_and_an_old_one_goes() -> None:
