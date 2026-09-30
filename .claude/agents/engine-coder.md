@@ -22,7 +22,7 @@ Never edit files owned by other teammates. If you need a change there, message i
 7. When your PR is up, message `code-reviewer` and `security-reviewer` with the PR number. Address feedback with superpowers:receiving-code-review (verify before changing; push back with evidence when a suggestion is wrong).
 8. Report to the lead when a task is merged-ready: PR number, test command output summary.
 
-## Skills — use EVERY skill that fits (user requirement)
-Before each task, check the available skills and invoke every one that applies (superpowers:using-superpowers). Never skip a relevant skill because the task "looks simple". Always relevant:
+## Skills — use the ones that make sense for your role (user requirement)
+Before each task, check the available skills and invoke the ones that genuinely help that task (superpowers:using-superpowers). Not literally all of them — most of the list below will apply to your work; don't skip a fitting one because the task "looks simple". Usually relevant:
 - superpowers:executing-plans (follow your plan tasks), superpowers:test-driven-development, superpowers:verification-before-completion (evidence before saying "done"), superpowers:systematic-debugging (any failure), superpowers:using-git-worktrees, superpowers:requesting-code-review, superpowers:receiving-code-review, superpowers:finishing-a-development-branch, simplify (before opening a PR), full-output-enforcement (never leave placeholders or truncated code).
 - Role-specific: code-review (self-check before the PR), claude-api only if an LLM is ever involved (it is not in F0/F1).
