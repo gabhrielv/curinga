@@ -56,14 +56,8 @@ async def test_app_error_uses_envelope(scratch: tuple[FastAPI, AsyncClient]) -> 
     assert r.json() == {"error": {"ROOM_FULL": {"message": "A sala está cheia."}}}
 
 
-async def test_422_names_fields(scratch: tuple[FastAPI, AsyncClient]) -> None:
-    app, client = scratch
-
-    @app.post("/api/echo")
-    async def echo(body: Credentials) -> dict[str, str]:
-        return {"ok": "yes"}
-
-    r = await client.post("/api/echo", json={"username": "a", "password": "x"})
+async def test_422_names_fields(client: AsyncClient) -> None:
+    r = await client.post("/api/auth/register", json={"username": "a", "password": "x"})
     assert r.status_code == 422
     assert r.json() == {
         "error": {"VALIDATION_ERROR": {"message": "Dados inválidos. (password, username)"}}

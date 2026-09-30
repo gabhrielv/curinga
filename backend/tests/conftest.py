@@ -1,14 +1,17 @@
 from __future__ import annotations
 
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AsyncExitStack
+from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import make_url, text
 
 from app.core.config import Settings
-from app.core.ratelimit import login_limiter, room_limiter, signup_limiter
+from app.core.ratelimit import Limits
 from app.db.base import Base
 from app.main import create_app
 
@@ -33,7 +36,7 @@ def settings() -> Settings:
 
 
 @pytest.fixture(scope="session")
-async def app(settings: Settings):  # type: ignore[no-untyped-def]
+async def app(settings: Settings) -> AsyncIterator[FastAPI]:
     application = create_app(settings)
     async with application.state.db.engine.begin() as conn:
         # A fresh schema, not drop_all: tables left by a branch with other models would linger.
@@ -48,13 +51,11 @@ async def app(settings: Settings):  # type: ignore[no-untyped-def]
 
 @pytest.fixture(autouse=True)
 async def clean_db(request: pytest.FixtureRequest) -> AsyncIterator[None]:
-    login_limiter.reset()
-    signup_limiter.reset()
-    room_limiter.reset()
     if "app" not in request.fixturenames:
         yield
         return
     application = request.getfixturevalue("app")
+    application.state.limits = Limits(application.state.settings)  # each test starts unthrottled
     yield
     tables = ", ".join(t.name for t in reversed(Base.metadata.sorted_tables))
     if not tables:
@@ -63,10 +64,44 @@ async def clean_db(request: pytest.FixtureRequest) -> AsyncIterator[None]:
         await conn.execute(text(f"TRUNCATE {tables} CASCADE"))
 
 
-@pytest.fixture
-async def client(app) -> AsyncIterator[AsyncClient]:  # type: ignore[no-untyped-def]
-    transport = ASGITransport(app=app, raise_app_exceptions=False)
-    async with AsyncClient(
+def _client(app: FastAPI, host: str = "127.0.0.1") -> AsyncClient:
+    transport = ASGITransport(app=app, raise_app_exceptions=False, client=(host, 50000))
+    return AsyncClient(
         transport=transport, base_url="https://testserver", headers={"Origin": ORIGIN}
-    ) as c:
+    )
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    async with _client(app) as c:
         yield c
+
+
+MakeApp = Callable[..., FastAPI]
+MakeClient = Callable[..., Awaitable[AsyncClient]]
+
+
+@pytest.fixture
+async def make_app(app: FastAPI, settings: Settings) -> AsyncIterator[MakeApp]:
+    """Builds another app on the test database with some settings overridden (e.g. limits)."""
+    made: list[FastAPI] = []
+
+    def make(**overrides: Any) -> FastAPI:
+        made.append(create_app(settings.model_copy(update=overrides)))
+        return made[-1]
+
+    yield make
+    for application in made:
+        await application.state.db.dispose()
+
+
+@pytest.fixture
+async def make_client(app: FastAPI) -> AsyncIterator[MakeClient]:
+    """Opens another browser: its own cookie jar, talking to `target` (default: the shared app)
+    from the client address `host`."""
+    async with AsyncExitStack() as stack:
+
+        async def make(target: FastAPI | None = None, host: str = "127.0.0.1") -> AsyncClient:
+            return await stack.enter_async_context(_client(target or app, host))
+
+        yield make
