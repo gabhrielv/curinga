@@ -1,0 +1,178 @@
+from collections import Counter
+from typing import Any
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from app.engine.blackjack.cards import hand_total, new_shoe
+from app.engine.blackjack.rules import BlackjackRules
+from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState, EventsMode, Phase
+from app.engine.core.types import EngineError, Transition
+
+RULES = BlackjackRules()
+# Never in a player or spectator view: shoe order, curse position, hidden event values, RNG state.
+SECRET_KEYS = frozenset(
+    {
+        "shoe",
+        "shoe_pos",
+        "curse_index",
+        "secret",
+        "seed",
+        "key",
+        "deck_rng",
+        "events_rng",
+        "draft_rng",
+        "secret_rng",
+    }
+)
+
+
+def _keys(obj: Any) -> set[str]:
+    """Every dict key at any depth of a view."""
+    if isinstance(obj, dict):
+        return set(obj) | {key for value in obj.values() for key in _keys(value)}
+    if isinstance(obj, list):
+        return {key for value in obj for key in _keys(value)}
+    return set()
+
+
+def check_views(state: BlackjackState) -> None:
+    """Views never leak hidden information (spec 7.1.6); no view ever lists a chaos hand."""
+    for seat in range(len(state.seats)):
+        view = RULES.view(state, seat)
+        assert not _keys(view) & SECRET_KEYS
+        # The draft's reveal turn stays hidden: only whether there is a draft and the stake.
+        assert view["draft"] == {"enabled": state.draft.turn > 0, "stake": state.draft.stake}
+        assert all(s["chaos_hand"] is None for s in view["seats"])
+        assert view["you"]["chaos_hand"] == list(state.seats[seat].chaos_hand)
+        if not state.dealer_revealed:
+            assert view["dealer"]["cards"] == list(state.dealer[:1])
+            assert view["dealer"]["hidden"] == len(state.dealer) - len(view["dealer"]["cards"])
+    spectator = RULES.view(state, None)
+    assert spectator["you"] is None and not _keys(spectator) & SECRET_KEYS
+    assert all(s["chaos_hand"] is None for s in RULES.replay_view(state)["seats"])
+
+
+def check_transition(before: BlackjackState, transition: Transition[BlackjackState]) -> None:
+    after = transition.state
+    # Chips move only at settlement, and exactly by the reported delta (cursed losses included).
+    settled = {
+        f.data["seat"]: f.data["delta"] for f in transition.facts if f.name == "round_settled"
+    }
+    for b, a in zip(before.seats, after.seats, strict=True):
+        assert a.chips - b.chips == settled.get(a.seat, 0)
+        assert a.chips >= 0
+    if settled:
+        assert after.last_round is not None
+        assert {seat: after.last_round.deltas[seat] for seat in settled} == settled
+    # No decision is ever offered on a hand already over the target (unless insurance is pending).
+    if after.phase is Phase.PLAYING and after.turn is not None:
+        seat, index = after.turn
+        hand = after.seats[seat].hands[index]
+        target = RULES.target(after)
+        assert hand_total(hand.cards, target)[0] <= target or hand.bust_pending
+    # Chaos cards are playable only with events on and never in the last round.
+    for s in after.seats:
+        if "play_card" in RULES.legal_actions(after, s.seat):
+            assert after.config.events_mode is not EventsMode.OFF
+            assert after.round_no < after.config.total_rounds
+    # The shoe is always a full multi-deck shoe; the table never holds more copies than exist.
+    full = Counter(new_shoe(after.config.decks))
+    assert Counter(after.shoe) == full
+    table = Counter([*after.dealer, *(c for s in after.seats for h in s.hands for c in h.cards)])
+    assert not table - full
+
+
+def drive(
+    seed: bytes, choices: list[int], config: BlackjackConfig
+) -> tuple[BlackjackState, list[Action]]:
+    """Play a whole match choosing among legal actions with the given choice stream."""
+    state = RULES.setup(config, seed)
+    check_views(state)
+    log: list[Action] = []
+    it = iter(choices)
+    for _ in range(3000):
+        if state.phase is Phase.OVER:
+            break
+        movers = [s.seat for s in state.seats if RULES.legal_actions(state, s.seat)]
+        assert movers, f"stuck in {state.phase}"
+        seat = movers[next(it, 0) % len(movers)]
+        kinds = RULES.legal_actions(state, seat)
+        kind = kinds[next(it, 0) % len(kinds)]
+        if kind == "bet":
+            lim_hi = min(config.max_bet, state.seats[seat].chips)
+            amount = config.min_bet + (next(it, 0) % (lim_hi - config.min_bet + 1))
+            action = Action("bet", seat, amount=amount)
+        elif kind == "play_card":
+            idx = RULES.playable_indices(state, seat)
+            action = Action("play_card", seat, index=idx[next(it, 0) % len(idx)])
+        elif kind == "discard_card":
+            action = Action("discard_card", seat, index=next(it, 0) % 3)
+        else:
+            action = Action(kind, seat)
+        transition = RULES.apply(state, action)
+        check_transition(state, transition)
+        state = transition.state
+        check_views(state)
+        log.append(action)
+    return state, log
+
+
+@settings(max_examples=60, deadline=None)
+@given(
+    seed=st.binary(min_size=16, max_size=16),
+    choices=st.lists(st.integers(0, 1000), max_size=400),
+    mode=st.sampled_from(list(EventsMode)),
+)
+def test_random_matches_finish_and_replay(
+    seed: bytes, choices: list[int], mode: EventsMode
+) -> None:
+    cfg = BlackjackConfig(
+        seats=3,
+        total_rounds=10,
+        events_mode=mode,
+        initial_hands=(
+            ("blackjack.bust_insurance",),
+            (),
+            ("blackjack.moving_target", "blackjack.cursed_card"),
+        ),
+    )
+    final, log = drive(seed, choices, cfg)
+    assert final.phase is Phase.OVER
+    assert all(s.chips >= 0 for s in final.seats)
+    assert all(len(s.chaos_hand) <= 3 for s in final.seats)
+    # determinism
+    again = RULES.setup(cfg, seed)
+    for a in log:
+        again = RULES.apply(again, a).state
+    assert again == final
+    out = RULES.outcome(final)
+    assert out is not None and out.winners
+
+
+def test_view_hides_hole_card_and_rng() -> None:
+    cfg = BlackjackConfig(seats=2)
+    s = RULES.setup(cfg, bytes(16))
+    s = RULES.apply(s, Action("bet", 0, amount=10)).state
+    s = RULES.apply(s, Action("bet", 1, amount=10)).state
+    if s.phase is Phase.PLAYING:
+        v = RULES.view(s, 0)
+        assert v["dealer"]["hidden"] == 1
+        assert len(v["dealer"]["cards"]) == 1
+        assert s.dealer[1] not in str(v["dealer"]) or s.dealer[1] == s.dealer[0]
+        assert "shoe" not in v and "curse_index" not in v
+
+
+def test_not_your_turn() -> None:
+    s = RULES.setup(BlackjackConfig(seats=2), bytes(16))
+    with pytest.raises(EngineError) as e:
+        RULES.apply(s, Action("hit", 0))
+    assert e.value.code == "NOT_YOUR_TURN"
+
+
+def test_hand_total_targets() -> None:
+    assert hand_total(["AS", "KD"], 21) == (21, True)
+    assert hand_total(["AS", "AD"], 25) == (22, True)
+    assert hand_total(["AS", "AD"], 21) == (12, True)
+    assert hand_total(["9S", "8D", "5C"], 21) == (22, False)
