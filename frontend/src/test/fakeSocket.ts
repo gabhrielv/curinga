@@ -28,7 +28,11 @@ export class FakeSocket implements SocketLike {
   }
 
   receive(message: unknown): void {
-    this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(message) }))
+    this.receiveRaw(JSON.stringify(message))
+  }
+
+  receiveRaw(data: string): void {
+    this.onmessage?.(new MessageEvent('message', { data }))
   }
 
   drop(code = 1006): void {

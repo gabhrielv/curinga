@@ -10,11 +10,20 @@ export interface SocketLike {
 }
 
 export type SocketFactory = (url: string) => SocketLike
-export type SocketStatus = 'connecting' | 'open' | 'reconnecting' | 'closed'
+/** 'unreachable': gave up after repeated attempts that never opened (show "can't connect / sign in"). */
+export type SocketStatus = 'connecting' | 'open' | 'reconnecting' | 'closed' | 'unreachable'
 
 const OPEN = 1
+/** Backoff steps; each wait is drawn between half and all of the step, so clients spread out. */
 const BACKOFF_MS = [500, 1000, 2000, 4000, 8000]
 const FATAL_CODES = new Set([4401, 4403])
+/** A connection that stayed open this long was healthy: the backoff starts over. */
+const STABLE_MS = 5000
+/**
+ * Attempts in a row that never reached open before giving up. A handshake the server refuses
+ * (no session, foreign Origin) reaches a browser as a plain 1006, never as 4401/4403.
+ */
+const MAX_UNOPENED = 3
 
 export function defaultWsUrl(): string {
   const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
@@ -25,6 +34,7 @@ export function defaultWsUrl(): string {
 export class RoomSocket {
   private socket: SocketLike | null = null
   private attempt = 0
+  private unopened = 0
   private stopped = false
   private timer: ReturnType<typeof setTimeout> | null = null
   private readonly url: string
@@ -70,8 +80,10 @@ export class RoomSocket {
     this.onStatus(this.attempt === 0 ? 'connecting' : 'reconnecting')
     const socket = this.factory(this.url)
     this.socket = socket
+    let openedAt: number | null = null
     socket.onopen = () => {
-      this.attempt = 0
+      openedAt = Date.now()
+      this.unopened = 0
       this.onStatus('open')
       socket.send(JSON.stringify({ type: 'join_room', token: this.token } satisfies ClientMessage))
     }
@@ -91,7 +103,15 @@ export class RoomSocket {
         this.onStatus('closed', event.code)
         return
       }
-      const delay = BACKOFF_MS[Math.min(this.attempt, BACKOFF_MS.length - 1)]!
+      if (openedAt === null) this.unopened += 1
+      else if (Date.now() - openedAt >= STABLE_MS) this.attempt = 0
+      if (this.unopened >= MAX_UNOPENED) {
+        this.stopped = true
+        this.onStatus('unreachable', event.code)
+        return
+      }
+      const step = BACKOFF_MS[Math.min(this.attempt, BACKOFF_MS.length - 1)]!
+      const delay = step * (0.5 + Math.random() / 2)
       this.attempt += 1
       this.onStatus('reconnecting')
       this.timer = setTimeout(() => this.open(), delay)

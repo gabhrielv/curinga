@@ -24,6 +24,7 @@ describe('room store', () => {
   afterEach(() => {
     useRoomStore.getState().disconnect()
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('joins the room on open and tracks room state and views', () => {
@@ -66,6 +67,13 @@ describe('room store', () => {
     expect(useRoomStore.getState().lastError?.code).toBe('NETWORK')
   })
 
+  it('ignores a malformed frame and keeps applying the next ones', () => {
+    const socket = connected()
+    socket.receiveRaw('{not json')
+    socket.receive(view(2))
+    expect(useRoomStore.getState().match?.version).toBe(2)
+  })
+
   it('stores envelope errors', () => {
     const socket = connected()
     socket.receive({ type: 'error', error: { STALE_ACTION: { message: 'stale' } } })
@@ -97,17 +105,65 @@ describe('room store', () => {
     expect(useRoomStore.getState().closeCode).toBe(4401)
   })
 
-  it('waits longer after each failed attempt', () => {
+  it('waits longer after each failed attempt, with jitter between half and all of the step', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0) // shortest jitter: half of each step
     connected().drop()
-    vi.advanceTimersByTime(499)
+    vi.advanceTimersByTime(249)
     expect(FakeSocket.instances).toHaveLength(1)
     vi.advanceTimersByTime(1)
     expect(FakeSocket.instances).toHaveLength(2)
     FakeSocket.instances[1]!.drop() // never opened
-    vi.advanceTimersByTime(999)
+    vi.advanceTimersByTime(499)
     expect(FakeSocket.instances).toHaveLength(2)
     vi.advanceTimersByTime(1)
     expect(FakeSocket.instances).toHaveLength(3)
+  })
+
+  it('spreads clients out: a different draw waits a different time', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.9)
+    connected().drop()
+    vi.advanceTimersByTime(250)
+    expect(FakeSocket.instances).toHaveLength(1)
+    vi.advanceTimersByTime(225) // 500 x (0.5 + 0.9 / 2) = 475
+    expect(FakeSocket.instances).toHaveLength(2)
+  })
+
+  it('restarts the backoff only after a connection stayed open for a while', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    connected().drop()
+    vi.advanceTimersByTime(250)
+    FakeSocket.instances[1]!.open()
+    vi.advanceTimersByTime(1000) // opened, but dropped again soon: not healthy
+    FakeSocket.instances[1]!.drop()
+    vi.advanceTimersByTime(499)
+    expect(FakeSocket.instances).toHaveLength(2)
+    vi.advanceTimersByTime(1)
+    expect(FakeSocket.instances).toHaveLength(3)
+    FakeSocket.instances[2]!.open()
+    vi.advanceTimersByTime(5000) // healthy: the next drop starts from the first step again
+    FakeSocket.instances[2]!.drop()
+    vi.advanceTimersByTime(250)
+    expect(FakeSocket.instances).toHaveLength(4)
+  })
+
+  it('gives up after 3 attempts in a row that never open (a refused handshake is a plain 1006)', () => {
+    useRoomStore.getState().connect('tok', factory)
+    for (let i = 0; i < 3; i += 1) {
+      FakeSocket.instances[i]!.drop(1006)
+      vi.advanceTimersByTime(10_000)
+    }
+    vi.advanceTimersByTime(60_000)
+    expect(FakeSocket.instances).toHaveLength(3)
+    expect(useRoomStore.getState()).toMatchObject({ status: 'unreachable', closeCode: 1006 })
+  })
+
+  it('opens no new socket when the page leaves in the middle of a reconnect', () => {
+    connected().drop()
+    expect(useRoomStore.getState().status).toBe('reconnecting')
+    useRoomStore.getState().disconnect()
+    vi.advanceTimersByTime(60_000)
+    expect(FakeSocket.instances).toHaveLength(1)
+    expect(useRoomStore.getState().status).toBe('idle')
   })
 
   it('gives up on a foreign origin (4403)', () => {
