@@ -38,6 +38,12 @@ def upgrade() -> None:
             server_default=sa.text("now()"),
             nullable=False,
         ),
+        sa.CheckConstraint(
+            "username ~ '^[A-Za-z0-9_]{3,20}$'", name=op.f("ck_users_username_format")
+        ),
+        sa.CheckConstraint(
+            "is_guest = (password_hash IS NULL)", name=op.f("ck_users_guest_password")
+        ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_users")),
     )
     op.create_index("uq_users_username_lower", "users", [sa.text("lower(username)")], unique=True)
