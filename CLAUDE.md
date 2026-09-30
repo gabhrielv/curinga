@@ -34,7 +34,7 @@ frontend/  Vite · React · TypeScript · Tailwind v4 · Motion · Zustand · Ta
 ## Commands
 
 ```bash
-docker compose up -d db                      # Postgres for dev/tests (port 5432)
+docker compose up -d db                      # Postgres for dev/tests on localhost:5433 (5432 is usually a local Postgres)
 cd backend && uv sync
 uv run pytest                                # unit + property + integration
 uv run mypy --strict app && uv run ruff check && uv run ruff format --check

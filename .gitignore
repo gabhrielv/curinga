@@ -13,3 +13,7 @@ coverage/
 playwright-report/
 test-results/
 .DS_Store
+.proto/
+.hypothesis/
+.import_linter_cache/
+.worktrees/
