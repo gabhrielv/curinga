@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Literal, get_args
 
-from app.engine.core.rng import Pcg32
+from app.engine.core.rng import Rng
 from app.engine.core.types import Fact, SeatId
 
 TriggerKind = Literal["every_n_turns", "on_fact", "never"]
@@ -57,8 +57,8 @@ class ActiveEvent:
 
 
 Hook = Callable[[Any, ActiveEvent, Mapping[str, Any]], Any]
-Resolver = Callable[[Pcg32], Mapping[str, Any]]
-StateEffect = Callable[[Any, ActiveEvent, Pcg32], Any]
+Resolver = Callable[[Rng], Mapping[str, Any]]
+StateEffect = Callable[[Any, ActiveEvent, Rng], Any]
 CanPlay = Callable[[Any, SeatId], bool]
 
 

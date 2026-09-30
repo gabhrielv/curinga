@@ -1,66 +1,92 @@
-"""The engine imports only the stdlib and itself, and never a source of I/O, time or entropy.
+"""The engine imports only an allow-list of pure stdlib modules and itself.
 
-import-linter forbids the platform packages; this test closes the stdlib gap (``random``,
-``time``, ``os``...) so replays stay deterministic.
+import-linter forbids the platform packages; this test closes the stdlib gap. An allow-list (not a
+deny-list) also stops back doors such as ``_random``, ``posix`` or ``importlib``, and dynamic code
+(``__import__``, ``eval``, ``open``...) is rejected outright, so the outcome of a match can only
+derive from the committed seed.
 """
 
 import ast
-import sys
 from pathlib import Path
+
+import pytest
 
 ENGINE = Path(__file__).resolve().parents[3] / "app" / "engine"
 
-IMPURE = frozenset(
-    {
-        "asyncio",
-        "datetime",
-        "http",
-        "io",
-        "logging",
-        "multiprocessing",
-        "os",
-        "pathlib",
-        "random",
-        "secrets",
-        "shutil",
-        "socket",
-        "sqlite3",
-        "subprocess",
-        "sys",
-        "tempfile",
-        "threading",
-        "time",
-        "urllib",
-        "uuid",
-        "zoneinfo",
-    }
+# Extend deliberately, only with modules that do no I/O and hold no clock or entropy source.
+ALLOWED_STDLIB = frozenset(
+    {"__future__", "collections", "dataclasses", "enum", "functools", "hashlib", "hmac", "typing"}
+)
+FORBIDDEN_NAMES = frozenset(
+    {"__builtins__", "__import__", "breakpoint", "compile", "eval", "exec", "input", "open"}
 )
 
 
-def _imported_modules(tree: ast.AST) -> list[str]:
-    modules: list[str] = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            modules.extend(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            modules.append(node.module)
-    return modules
-
-
-def _is_allowed(module: str) -> bool:
+def _module_allowed(module: str) -> bool:
     if module == "app.engine" or module.startswith("app.engine."):
         return True
-    top = module.split(".")[0]
-    return top in sys.stdlib_module_names and top not in IMPURE
+    return module.split(".")[0] in ALLOWED_STDLIB
+
+
+def violations(source: str) -> list[str]:
+    found: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            found += [f"import {a.name}" for a in node.names if not _module_allowed(a.name)]
+        elif isinstance(node, ast.ImportFrom):
+            if node.level > 0:
+                found.append(f"relative import {'.' * node.level}{node.module or ''}")
+            elif not _module_allowed(node.module or ""):
+                found.append(f"from {node.module} import")
+        elif isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES:
+            found.append(f"name {node.id}")
+        elif isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_NAMES:
+            found.append(f"attribute {node.attr}")
+    return found
+
+
+@pytest.mark.parametrize(
+    "snippet",
+    [
+        "import random",
+        "import _random",
+        "import posix",
+        "import locale",
+        "import importlib",
+        "from importlib import import_module",
+        "import fastapi",
+        "import app",
+        "from app.core import config",
+        "from ..core import config",
+        "from . import rng",
+        "__import__('random')",
+        "eval('1')",
+        "exec('x = 1')",
+        "compile('1', 'f', 'eval')",
+        "open('/dev/urandom', 'rb')",
+        "__builtins__.__import__('time')",
+    ],
+)
+def test_impure_code_is_detected(snippet: str) -> None:
+    assert violations(snippet)
+
+
+def test_pure_code_passes() -> None:
+    source = (
+        "from __future__ import annotations\n"
+        "import hashlib\n"
+        "from collections.abc import Sequence\n"
+        "from app.engine.core.rng import Rng\n"
+    )
+    assert violations(source) == []
 
 
 def test_engine_imports_only_pure_stdlib_and_itself() -> None:
     files = sorted(ENGINE.rglob("*.py"))
     assert files, f"no engine sources under {ENGINE}"
-    violations = [
-        f"{path.relative_to(ENGINE)}: {module}"
+    found = [
+        f"{path.relative_to(ENGINE)}: {problem}"
         for path in files
-        for module in _imported_modules(ast.parse(path.read_text(), filename=str(path)))
-        if not _is_allowed(module)
+        for problem in violations(path.read_text())
     ]
-    assert violations == []
+    assert found == []
