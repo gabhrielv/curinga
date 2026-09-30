@@ -13,6 +13,23 @@
     "you": "You",
     "guest": "Guest"
   },
+  "cards": {
+    "faceDown": "face-down card",
+    "name": "{{rank}} of {{suit}}",
+    "cursed": "{{name}}, cursed",
+    "ranks": {
+      "A": "ace",
+      "K": "king",
+      "Q": "queen",
+      "J": "jack"
+    },
+    "suits": {
+      "S": "spades",
+      "H": "hearts",
+      "D": "diamonds",
+      "C": "clubs"
+    }
+  },
   "auth": {
     "title": "Take a seat",
     "login": "Sign in",

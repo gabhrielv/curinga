@@ -14,6 +14,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
-    css: false,
+    // CSS is not processed in tests, except index.css: design/contrast.test.ts reads its tokens.
+    css: { include: [/src\/index\.css/] },
   },
 })
