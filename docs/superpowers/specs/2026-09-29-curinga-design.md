@@ -61,7 +61,7 @@ curinga/
 ├─ backend/
 │  ├─ app/
 │  │  ├─ engine/          PURO: sem I/O, sem FastAPI, sem banco, sem relógio de parede
-│  │  │  ├─ core/         RNG (PCG32), commit-reveal, tipos base, RuleContext, Fact
+│  │  │  ├─ core/         RNG (SHA-256 em modo contador), commit-reveal, tipos base, RuleContext, Fact
 │  │  │  ├─ events/       registro de cartas de caos, agendador, draft, mão de cartas
 │  │  │  ├─ blackjack/    regras + modificadores do 21
 │  │  │  ├─ poker/        (F2)
@@ -143,9 +143,9 @@ class GameRules(Protocol[S, A]):
 - Cada jogo publica a **lista fechada** dos seus pontos de regra. Os do 21 estão na §7.1.4.
 
 ### 4.3 RNG determinístico
-- **PCG32** implementado no projeto (com vetores de teste oficiais) + **Fisher-Yates** próprio. Nada de `random` da stdlib no engine.
+- **Gerador determinístico baseado em SHA-256 em modo contador** (só stdlib) + **Fisher-Yates** próprio. Nada de `random` da stdlib no engine. *Revisado em 30/09 após auditoria de segurança:* o PCG32 original é previsível a partir das próprias saídas (as cartas que os jogadores veem), o que minaria o "provably fair"; o gerador por hash mantém a reprodutibilidade pela seed e é imprevisível sem ela.
 - **Seed** de 128 bits gerada com `secrets.token_bytes(16)` no servidor.
-- **Sub-fluxos por finalidade:** `stream = PCG32(SHA-256(seed ‖ purpose))` para `deck`, `events`, `bots`, `draft`, `map`. Um sorteio a mais num fluxo não altera os outros.
+- **Seed de exatamente 16 bytes.** **Sub-fluxos por finalidade**, com separação de domínio: `key = SHA-256("curinga-stream|" ‖ seed ‖ "|" ‖ purpose)` e `bloco_i = SHA-256(key ‖ i)` para `deck`, `events`, `secret`, `bots`, `draft`, `map`. Um sorteio a mais num fluxo não altera os outros. Valores ocultos de eventos (ex.: posição da carta amaldiçoada) vêm do fluxo `secret`, nunca do fluxo público `events`.
 - **Commit-reveal:** no início da partida o servidor publica `commit = SHA-256(seed ‖ match_id)`. A seed só é revelada **depois do fim**. O replay mostra "✓ verificado" quando o hash confere (calculado no navegador via WebCrypto), e existe uma CLI `python -m app.engine.verify replay.json` que re-simula tudo.
 
 ### 4.4 Bots
@@ -200,6 +200,7 @@ Todo o catálogo está sempre disponível para todos (não há desbloqueio de ev
 ### 5.5 Draft e mão de cartas (regra definida pelo Gabhriel)
 - **Meta-evento Draft:** em um turno aleatório do **terço do meio** da partida (sorteado no `setup` pelo fluxo `draft`), **uma carta aleatória** do catálogo do jogo é colocada **em jogo**. Todos veem qual é. Para jogos sem duração fixa (poker sem limite de mãos, xadrez), a janela de turnos do Draft é definida na spec da fase do jogo.
 - **Só o vencedor da partida** recebe a carta (em caso de empate, cada vencedor empatado recebe uma cópia). Na run, se o bot vencer, a carta some.
+- **Decisões do Gabhriel (30/09):** (1) não se pode jogar carta na **última rodada/turno** da partida, porque ela nunca chegaria a valer; (2) com eventos **desligados**, as cartas continuam na mão, mas **não podem ser jogadas**; (3) as mãos de cartas de caos dos outros jogadores **nunca** são reveladas: nem no fim da partida, nem no resultado salvo, nem no replay. Só a quantidade de cartas e as cartas jogadas são públicas.
 - **Mão máxima: 3 cartas.** Ao receber uma 4ª, **ela entra obrigatoriamente** e o jogador escolhe qual das 3 antigas descartar. A escolha é uma ação `discard_card`, gravada no log.
 - **Onde a mão vive:**
   - **Run:** a mão pertence à run e vale contra os próximos oponentes.
@@ -446,7 +447,7 @@ Tabelas de fases futuras: `runs`, `run_actions` (F4); `cosmetics_owned`, `daily_
 - **Engine:**
   - testes unitários por regra;
   - **testes de propriedade (hypothesis):** nenhuma carta duplicada no sapato; conservação de fichas (soma das fichas + banca = constante esperada); `replay(seed, ações) == estado ao vivo`; `view(seat)` nunca contém carta fechada alheia; bots só recebem a `view`;
-  - vetores de teste do PCG32;
+  - valores-ouro do gerador (determinismo, independência dos sub-fluxos, commit ≠ qualquer chave de sub-fluxo);
   - (F3) perft contra o python-chess.
   - mypy `--strict` e cobertura **≥ 90%**.
 - **Services/API/WS:** testes de integração com Postgres real (container no CI) e cliente WS de teste.
@@ -522,7 +523,7 @@ Ativação: `"env": {"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"}` em `.claude/s
 
 ## 18. F1 — Núcleo + 21 multiplayer + replay (critérios de aceite)
 
-1. **engine/core:** PCG32 + Fisher-Yates com vetores de teste; sub-fluxos; commit-reveal; `RuleContext`; `Fact`; `GameRules`.
+1. **engine/core:** gerador SHA-256 em modo contador + Fisher-Yates com valores-ouro; sub-fluxos com separação de domínio; commit-reveal; `RuleContext`; `Fact`; `GameRules`.
 2. **engine/events:** registro validado no boot; agendador (§5.3) com limite de 2 ativos, fila, incompatibilidades e anúncio antecipado; Draft (§5.5) com mão de 3 e descarte obrigatório; `play_card` com `when_played`.
 3. **engine/blackjack:** regras da §7.1 com os 4 eventos e o Draft; testes de propriedade da §14.
 4. **engine/bots:** bot do 21 (§7.1.5).
@@ -585,6 +586,6 @@ Ativação: `"env": {"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"}` em `.claude/s
 | 35 | Chat | Nenhum |
 | 36 | Visual | Balatro + empréstimos (nintendo-2001, lamborghini, theverge) |
 | 37 | Áudio | Efeitos, sem música |
-| 38 | Motor | Reducer puro + pipeline de regras |
+| 38 | Motor | Reducer puro + pipeline de regras (RNG trocado de PCG32 para SHA-256 em modo contador em 30/09, após auditoria de segurança) |
 | 39 | Draft | Carta aleatória em jogo no meio da partida → o vencedor leva; mão de 3; a 4ª entra e descarta-se uma; na sala, vale na série |
 | 40 | Progressão | Sem nível/XP; cosméticos por ato vencido; missões dão bônus para a próxima run |

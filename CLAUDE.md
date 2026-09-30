@@ -15,7 +15,7 @@ Web app with **21 (blackjack), Texas Hold'em poker and chess**, each with a laye
    { "error": { "ILLEGAL_ACTION": { "message": "..." } } }
    ```
    Codes live in `backend/app/core/messages.py`; the frontend translates by code.
-4. **Engine purity:** `backend/app/engine` imports only the stdlib and itself. No I/O, clocks, or `random`; randomness comes from `Pcg32` sub-streams stored in the state. Enforced by import-linter.
+4. **Engine purity:** `backend/app/engine` imports only the stdlib and itself. No I/O, clocks, or `random`; randomness comes from the engine's SHA-256 counter-mode `Rng` sub-streams stored in the state. Enforced by import-linter.
 5. **Server-authoritative:** the client only sends intents; hidden information leaves the server only via the engine's `view()`; seeds are revealed only after a match ends (commit-reveal).
 6. **TDD** for every change. Small PRs, one per task, Conventional Commits (`feat(blackjack): ...`).
 7. File ownership per teammate is defined in `.claude/agents/*.md` — do not edit files you do not own.

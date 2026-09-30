@@ -4,7 +4,7 @@
 
 **Goal:** A deployed-ready monorepo where friends create a private 21 room by link, play a full match with chaos cards, the draft and bots, reconnect, rematch, and replay it with a verified seed.
 
-**Architecture:** Server-authoritative. Pure deterministic Python engine (`backend/app/engine`, reducer + rule-point modifiers + event scheduler + PCG32 sub-streams) driven by FastAPI services (`backend/app/services`) that event-source every action into Postgres, broadcast per-seat views over one WebSocket, and rebuild rooms on boot. React client renders views and sends intents.
+**Architecture:** Server-authoritative. Pure deterministic Python engine (`backend/app/engine`, reducer + rule-point modifiers + event scheduler + SHA-256 counter-mode RNG sub-streams) driven by FastAPI services (`backend/app/services`) that event-source every action into Postgres, broadcast per-seat views over one WebSocket, and rebuild rooms on boot. React client renders views and sends intents.
 
 **Tech Stack:** Python 3.12, uv, FastAPI 0.142, SQLAlchemy 2.1 async + asyncpg, Alembic, Pydantic 2, argon2-cffi, pytest + hypothesis + httpx-ws, mypy strict, ruff, import-linter · Vite 8, React 19, TypeScript 6, Tailwind 4, Motion, Zustand, TanStack Query, react-router 8, react-i18next, openapi-fetch, Vitest 5, oxlint, Playwright · Postgres 16, Caddy 2, Docker Compose, GitHub Actions.
 
@@ -107,11 +107,11 @@ The spec implies these inputs but the prototype's tests do not pin them. Each on
 **Depends on:** Task 1 (pyproject/dev tools).
 
 **Interfaces:**
-- Produces: `Pcg32(initstate, initseq)`, `Pcg32.from_seed(seed: bytes, purpose: str)`, `.from_state(RngState)`, `.snapshot() -> RngState`, `.next_u32()`, `.randbelow(n)`, `.shuffled(seq) -> list`, `.weighted_index(weights)`; `seed_commit(seed, match_id) -> str`, `verify_commit(seed, match_id, commit)`; `Fact(name, data)`, `Transition[S](state, facts)`, `Outcome(winners, scores, data)`, `EngineError(code, detail)`, `GameRules[S]` protocol (`setup, parse_action, legal_actions, decision_key, pending_seats, apply, view, replay_view, outcome`); `RuleContext(active, catalog).transform(point, value, **info)`; `Rarity`, `RARITY_WEIGHT`, `WhenPlayed`, `Trigger(kind, n, fact).fires(turn, facts)`, `ActiveEvent(card_id, params, owner, remaining, secret)`, `ChaosCardDef(...)`, `Catalog(cards).get/has/for_game/all`, `CatalogError`.
+- Produces (RNG revised 2026-09-30 after the security audit: SHA-256 counter mode, class `Rng`, 16-byte seeds, domain-separated sub-streams incl. `secret`; same method names): `Rng.from_seed(seed: bytes, purpose: str)`, `.from_state(RngState)`, `.snapshot() -> RngState`, `.next_u32()`, `.randbelow(n)`, `.shuffled(seq) -> list`, `.weighted_index(weights)`; `seed_commit(seed, match_id) -> str`, `verify_commit(seed, match_id, commit)`; `Fact(name, data)`, `Transition[S](state, facts)`, `Outcome(winners, scores, data)`, `EngineError(code, detail)`, `GameRules[S]` protocol (`setup, parse_action, legal_actions, decision_key, pending_seats, apply, view, replay_view, outcome`); `RuleContext(active, catalog).transform(point, value, **info)`; `Rarity`, `RARITY_WEIGHT`, `WhenPlayed`, `Trigger(kind, n, fact).fires(turn, facts)`, `ActiveEvent(card_id, params, owner, remaining, secret)`, `ChaosCardDef(...)`, `Catalog(cards).get/has/for_game/all`, `CatalogError`.
 
 - [ ] **Step 1:** Copy the three test files; `uv run pytest tests/unit -q` → FAIL (imports).
 - [ ] **Step 2:** Copy the implementation; → green. `test_rng::test_matches_pcg32_reference_vector` must pass exactly (official pcg32 vector `0xa15c02b7 …`).
-- [ ] **Step 3:** `uv run mypy app/engine && uv run lint-imports` green. Commit `feat(engine): deterministic PCG32, commit-reveal and rule context`, PR.
+- [ ] **Step 3:** `uv run mypy app/engine && uv run lint-imports` green. Commit `feat(engine): deterministic hash-based RNG, commit-reveal and rule context`, PR.
 
 ## Task 5 (engine-coder): Event scheduler, draft and chaos hand
 
