@@ -1,0 +1,50 @@
+# Curinga
+
+Web app with **21 (blackjack), Texas Hold'em poker and chess**, each with a layer of **chaos cards** (events with trigger, rarity and duration, announced one turn ahead). Multiplayer = private rooms by link; single player = Slay-the-Spire-style run. Portfolio project.
+
+- Spec (source of truth): `docs/superpowers/specs/2026-09-29-curinga-design.md`
+- Plans: `docs/superpowers/plans/`
+- Design system: `DESIGN.md`
+
+## Hard rules
+
+1. **No AI trace in git, ever.** No `Co-Authored-By`, no `Claude-Session`, no "Generated with Claude Code" in commits, PR titles/bodies or review comments. Commit author is the repo's git user.
+2. **Business rules live in `backend/app/services`.** `app/api` (REST) and `app/ws` (WebSocket) stay thin: parse, authenticate, call a service, translate errors.
+3. **Error envelope** (REST and WS), code as the key:
+   ```json
+   { "error": { "ILLEGAL_ACTION": { "message": "..." } } }
+   ```
+   Codes live in `backend/app/core/messages.py`; the frontend translates by code.
+4. **Engine purity:** `backend/app/engine` imports only the stdlib and itself. No I/O, clocks, or `random`; randomness comes from `Pcg32` sub-streams stored in the state. Enforced by import-linter.
+5. **Server-authoritative:** the client only sends intents; hidden information leaves the server only via the engine's `view()`; seeds are revealed only after a match ends (commit-reveal).
+6. **TDD** for every change. Small PRs, one per task, Conventional Commits (`feat(blackjack): ...`).
+7. File ownership per teammate is defined in `.claude/agents/*.md` — do not edit files you do not own.
+
+## Layout
+
+```
+backend/   Python 3.12 · uv · FastAPI · SQLAlchemy 2 (async) · Alembic · Postgres 16
+  app/engine/    pure rules: core/ (rng, commit, context, types), events/, blackjack/, bots/
+  app/services/  business rules (auth, rooms, matches, replays, recovery)
+  app/api/ app/ws/ app/db/ app/core/
+frontend/  Vite · React · TypeScript · Tailwind v4 · Motion · Zustand · TanStack Query · react-i18next
+  e2e/     Playwright
+```
+
+## Commands
+
+```bash
+docker compose up -d db                      # Postgres for dev/tests (port 5432)
+cd backend && uv sync
+uv run pytest                                # unit + property + integration
+uv run mypy --strict app && uv run ruff check && uv run ruff format --check
+uv run lint-imports && uv run alembic check
+uv run uvicorn app.main:app --reload         # API on :8000
+
+cd frontend && npm ci
+npm run dev                                  # Vite on :5173 (proxies /api and /ws to :8000)
+npm run lint && npm run typecheck && npm test && npm run build
+npm run gen:api                              # regenerate TS types from the backend OpenAPI
+
+docker compose up --build                    # full stack on https://localhost
+```

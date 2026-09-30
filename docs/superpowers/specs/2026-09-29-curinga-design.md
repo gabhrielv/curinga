@@ -48,7 +48,7 @@ Dois modos:
 | Efeitos | camada de partículas/confete isolada (biblioteca pequena, sem motor gráfico) |
 | Áudio | ~20 efeitos CC0 (Kenney.nl), sem música |
 | Testes | pytest, **hypothesis**, python-chess (só como oráculo de teste), mypy `--strict` no engine, ruff, import-linter; Vitest + Testing Library; **Playwright** |
-| Infra | **Docker Compose** (api, web, db, caddy), **Caddy** (HTTPS automático + headers), GitHub Actions (CI + deploy), VPS |
+| Infra | **Docker Compose** (api, db, web = Caddy com o build do front), **Caddy** (HTTPS automático + headers), GitHub Actions (CI + deploy), VPS |
 
 ---
 
@@ -199,7 +199,7 @@ Todo o catálogo está sempre disponível para todos (não há desbloqueio de ev
 
 ### 5.5 Draft e mão de cartas (regra definida pelo Gabhriel)
 - **Meta-evento Draft:** em um turno aleatório do **terço do meio** da partida (sorteado no `setup` pelo fluxo `draft`), **uma carta aleatória** do catálogo do jogo é colocada **em jogo**. Todos veem qual é. Para jogos sem duração fixa (poker sem limite de mãos, xadrez), a janela de turnos do Draft é definida na spec da fase do jogo.
-- **Só o vencedor da partida** recebe a carta. Na run, se o bot vencer, a carta some.
+- **Só o vencedor da partida** recebe a carta (em caso de empate, cada vencedor empatado recebe uma cópia). Na run, se o bot vencer, a carta some.
 - **Mão máxima: 3 cartas.** Ao receber uma 4ª, **ela entra obrigatoriamente** e o jogador escolhe qual das 3 antigas descartar. A escolha é uma ação `discard_card`, gravada no log.
 - **Onde a mão vive:**
   - **Run:** a mão pertence à run e vale contra os próximos oponentes.
@@ -507,7 +507,7 @@ Ativação: `"env": {"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"}` em `.claude/s
 ## 17. F0 — Fundação (critérios de aceite)
 
 1. O monorepo segue a §3.1: `CLAUDE.md` com as convenções (services, envelope, dependências, sem rastro de IA), `README.md` em inglês, `.gitignore`, `.editorconfig`.
-2. `docker compose up` sobe `db`, `api` (migrado), `web` e `caddy`. `GET /api/health` → 200. O front abre em `https://localhost`.
+2. `docker compose up` sobe `db`, `api` (migrado) e `web` (Caddy servindo o build do front e fazendo proxy de `/api` e `/ws` para a API). `GET /api/health` → 200. O front abre em `https://localhost`.
 3. **Auth completa:** cadastro, login, logout, convidado e upgrade de convidado para conta, com as regras da §11.
 4. **Envelope de erro** em todas as respostas de erro, incluindo 404/405/422/500 padrão do FastAPI, com testes.
 5. `GET/PATCH /api/me` com locale e preferências.
