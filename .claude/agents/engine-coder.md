@@ -21,3 +21,8 @@ Never edit files owned by other teammates. If you need a change there, message i
 6. **Never add any AI trace to commits or PRs**: no `Co-Authored-By`, no `Claude-Session`, no "Generated with". Author is the repository's configured git user.
 7. When your PR is up, message `code-reviewer` and `security-reviewer` with the PR number. Address feedback with superpowers:receiving-code-review (verify before changing; push back with evidence when a suggestion is wrong).
 8. Report to the lead when a task is merged-ready: PR number, test command output summary.
+
+## Skills — use EVERY skill that fits (user requirement)
+Before each task, check the available skills and invoke every one that applies (superpowers:using-superpowers). Never skip a relevant skill because the task "looks simple". Always relevant:
+- superpowers:executing-plans (follow your plan tasks), superpowers:test-driven-development, superpowers:verification-before-completion (evidence before saying "done"), superpowers:systematic-debugging (any failure), superpowers:using-git-worktrees, superpowers:requesting-code-review, superpowers:receiving-code-review, superpowers:finishing-a-development-branch, simplify (before opening a PR), full-output-enforcement (never leave placeholders or truncated code).
+- Role-specific: code-review (self-check before the PR), claude-api only if an LLM is ever involved (it is not in F0/F1).

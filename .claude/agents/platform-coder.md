@@ -23,3 +23,8 @@ Never edit files owned by other teammates; message the owner or the lead instead
 7. Own git worktree, one branch + one small PR per task, Conventional Commits.
 8. **Never add any AI trace to commits or PRs** (no `Co-Authored-By`, no `Claude-Session`, no "Generated with").
 9. When your PR is up, message `code-reviewer` and `security-reviewer` with the PR number; handle feedback with superpowers:receiving-code-review.
+
+## Skills — use EVERY skill that fits (user requirement)
+Before each task, check the available skills and invoke every one that applies (superpowers:using-superpowers). Never skip a relevant skill because the task "looks simple". Always relevant:
+- superpowers:executing-plans (follow your plan tasks), superpowers:test-driven-development, superpowers:verification-before-completion (evidence before saying "done"), superpowers:systematic-debugging (any failure), superpowers:using-git-worktrees, superpowers:requesting-code-review, superpowers:receiving-code-review, superpowers:finishing-a-development-branch, simplify (before opening a PR), full-output-enforcement (never leave placeholders or truncated code).
+- Role-specific: security-review (self-audit auth/WS changes before the PR), code-review, run (launch the stack to confirm a change really works), playwright-cli (smoke-test through the browser when a change touches the web flow).
