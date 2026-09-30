@@ -3,6 +3,29 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SwirlBackground } from './SwirlBackground'
 import { parseHexColor, readSwirlPalette, startSwirl } from './swirl'
 
+function withoutWebgl() {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
+}
+
+/** A WebGL context that accepts every call and records the ones that free resources. */
+function withFakeWebgl() {
+  const spies = { deleteProgram: vi.fn(), deleteBuffer: vi.fn(), deleteShader: vi.fn(), loseContext: vi.fn() }
+  const known: Record<string, unknown> = {
+    ...spies,
+    getShaderParameter: () => true,
+    getProgramParameter: () => true,
+    createShader: () => ({}),
+    createProgram: () => ({}),
+    createBuffer: () => ({}),
+    getExtension: (name: string) => (name === 'WEBGL_lose_context' ? { loseContext: spies.loseContext } : null),
+  }
+  const gl = new Proxy(known, {
+    get: (target, key) => (typeof key === 'string' && key in target ? target[key] : key === String(key).toUpperCase() ? 0 : () => undefined),
+  })
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(gl as never)
+  return spies
+}
+
 describe('swirl', () => {
   afterEach(() => vi.restoreAllMocks())
 
@@ -28,18 +51,51 @@ describe('swirl', () => {
     el.remove()
   })
 
-  it('reports that it cannot run without WebGL', () => {
-    const canvas = document.createElement('canvas')
-    vi.spyOn(canvas, 'getContext').mockReturnValue(null)
-    expect(startSwirl(canvas, { still: false })).toBeNull()
+  it('reports that it cannot run without WebGL and leaves no canvas behind', () => {
+    withoutWebgl()
+    const host = document.createElement('div')
+    expect(startSwirl(host, { still: false })).toBeNull()
+    expect(host.querySelector('canvas')).toBeNull()
   })
 
-  it('renders a decorative, input-free background with a CSS fallback', () => {
-    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null)
-    const { container } = render(<SwirlBackground />)
+  it('frees its GPU objects, its context and its canvas when stopped', () => {
+    const gl = withFakeWebgl()
+    const host = document.createElement('div')
+    const stop = startSwirl(host, { still: true })
+    expect(host.querySelector('canvas')).not.toBeNull()
+    stop?.()
+    expect(gl.deleteBuffer).toHaveBeenCalledTimes(1)
+    expect(gl.deleteProgram).toHaveBeenCalledTimes(1)
+    expect(gl.deleteShader).toHaveBeenCalledTimes(2)
+    expect(gl.loseContext).toHaveBeenCalledTimes(1)
+    expect(host.querySelector('canvas')).toBeNull()
+  })
+
+  it('hands over to the fallback when the GPU drops the context (iOS)', () => {
+    withFakeWebgl()
+    const host = document.createElement('div')
+    const onLost = vi.fn()
+    startSwirl(host, { still: false, onLost })
+    const lost = new Event('webglcontextlost', { cancelable: true })
+    host.querySelector('canvas')!.dispatchEvent(lost)
+    expect(lost.defaultPrevented).toBe(true)
+    expect(onLost).toHaveBeenCalledTimes(1)
+    expect(host.querySelector('canvas')).toBeNull()
+  })
+
+  it('renders a decorative, input-free background with a turning CSS fallback', () => {
+    withoutWebgl()
+    const { container } = render(<SwirlBackground still={false} />)
     const root = container.firstElementChild
     expect(root).toHaveAttribute('aria-hidden', 'true')
     expect(root?.className).toMatch(/pointer-events-none/)
-    expect(container.querySelector('canvas')).toHaveAttribute('hidden')
+    expect(container.querySelector('canvas')).toBeNull()
+    expect(container.querySelector('.animate-swirl')).not.toBeNull()
+  })
+
+  it('keeps the CSS fallback still when frozen (account setting or prop)', () => {
+    withoutWebgl()
+    const { container } = render(<SwirlBackground still />)
+    expect(container.querySelector('.animate-swirl')).toBeNull()
   })
 })

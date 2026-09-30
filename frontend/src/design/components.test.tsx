@@ -51,6 +51,13 @@ describe('design components', () => {
     expect(screen.getByText('caos')).toHaveAttribute('data-tone', 'chaos')
   })
 
+  it('draws the CRT scanlines under the plates, so no text ever sits beneath the film', () => {
+    render(<CrtOverlay enabled />)
+    const film = screen.getByTestId('crt-overlay')
+    expect(film.className).toMatch(/(^|\s)-z-\[5\]/)
+    expect(film.getAttribute('style')).not.toMatch(/radial-gradient/)
+  })
+
   it('only renders the CRT overlay when enabled', () => {
     const { rerender } = render(<CrtOverlay enabled={false} />)
     expect(screen.queryByTestId('crt-overlay')).toBeNull()

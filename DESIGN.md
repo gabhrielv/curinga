@@ -27,7 +27,8 @@ the code disagree, fix one of them in the same PR.
 - **Three layers, back to front:** the **swirl** (fixed, painted, slowly turning), the
   **felt table** (the play surface, with a vignette), and **plates** (panels, buttons, cards:
   physical objects with a lit top edge and a hard shadow). An optional **CRT scanline** film
-  sits on top of everything and never takes input.
+  lies over the swirl and under the plates: it textures the room, never the text, so the
+  contrast table in §2 holds with it on.
 - **Color has jobs.** Warm action colors mean "act here". Gold on black means ceremony
   (boss, ascension, victory). Mint + ultraviolet means "the rules just changed" (chaos).
   Nothing else gets those colors.
@@ -61,7 +62,7 @@ All values are `@theme` variables, so Tailwind exposes them as `bg-*`, `text-*`,
 ### Chaos (The Verge hazard tape): chaos events only
 - **Jelly Mint** `--color-chaos-mint` (#3cffd0) / `--color-chaos-mint-dark` (#309875), **Ultraviolet** `--color-chaos-uv` (#5200ff) / `--color-chaos-uv-dark` (#3d00bf).
 - Allowed on: the chaos banner (active and next), the announcement tear, chaos cards in the hand, a cursed card's ring, chaos particles. If a component is not about a chaos card, it cannot use these colors, including glows.
-- The neon glow (`neon-glow` utility: a pseudo-element whose opacity breathes) is the only outer glow in the system and is chaos-only.
+- The neon glow (`neon-glow` utility: a pseudo-element whose opacity breathes) is the only outer glow in the system and is chaos-only. It replaces the reference's `animate-pulse-neon` and needs a positioned host (`relative`).
 
 ### Cards
 - **Card Stock** `--color-card` (#fbf7ee), **Pip Red** `--color-card-red` (#c81e1e), **Pip Black** `--color-card-black` (#1b1b1b).
@@ -81,8 +82,10 @@ All values are `@theme` variables, so Tailwind exposes them as `bg-*`, `text-*`,
 | Pip Red / Pip Black | Card Stock | 5.4 / 16.1 |
 | Chalk | the swirl (any pixel) | at least 5.4 |
 
-Only **Chalk** text may sit directly on the swirl: the shader caps its luminance so Chalk keeps
-at least 5.4:1 over any pixel. Everything else (Worn Chalk, Coral, small text) sits on a plate.
+Only **Chalk** text may sit directly on the swirl: the shader caps its luminance
+(`MAX_SWIRL_LUMINANCE`) so Chalk keeps at least 5.4:1 over any pixel. Everything else (Worn
+Chalk, Coral, small text) sits on a plate. The CRT film is drawn under the plates and only
+darkens the swirl, so it never lowers these ratios (both facts are asserted in tests).
 
 ## 3. Typography Rules
 
@@ -148,6 +151,9 @@ at least 5.4:1 over any pixel. Everything else (Worn Chalk, Coral, small text) s
   cost. Colors come from the `--color-swirl-*` variables at mount (cosmetics can reskin it).
   The approved hues are very dark, so the shader lights its paint bands and then caps the
   luminance of every pixel at 0.12 (the Chalk contrast guarantee in §2).
+- Each start draws into a canvas of its own; stopping frees the program, shaders and buffer,
+  loses the context and removes the canvas (browsers cap live WebGL contexts). When the GPU
+  drops the context (iOS under memory pressure) the CSS fallback takes over.
 - 30 frames per second at most, paused when the tab is hidden, a single still frame under
   reduced motion. The "Reduce motion" setting is the pause mechanism WCAG 2.2.2 asks for,
   since the loop runs longer than 5 seconds next to content.
@@ -156,8 +162,10 @@ at least 5.4:1 over any pixel. Everything else (Worn Chalk, Coral, small text) s
 - Fixed, `aria-hidden`, `pointer-events: none`, behind everything.
 
 ### CrtOverlay (`design/CrtOverlay.tsx`)
-- 1 px dark scanlines every 3 px plus a soft edge vignette, `mix-blend-mode: multiply`,
-  on top of everything, never taking input. No flicker, no chromatic aberration.
+- 1 px dark scanlines every 3 px, `mix-blend-mode: multiply`, fixed at `-z-[5]`: above the
+  swirl, under every plate and every line of text, never taking input. No vignette (the swirl
+  and the felt have their own), no flicker, no chromatic aberration. A film over the content
+  would push dark-on-bright text (Midnight Plum on red) below AA.
 - On by default, toggled in settings (`crt` preference). Off means not rendered at all.
 
 ### Chaos surfaces (built in the table tasks from these tokens)
@@ -189,8 +197,8 @@ at least 5.4:1 over any pixel. Everything else (Worn Chalk, Coral, small text) s
 - **Containers:** `max-w-5xl mx-auto px-4`. Full-height screens use `min-h-dvh`, never
   `h-screen`.
 - **Grid over flex math.** CSS Grid for seats and menus; no percentage `calc()` widths.
-- **Z-index scale:** swirl `-z-10`, content 0, sticky action bar `z-10`, chaos announcement
-  `z-40`, dialogs `z-50`, CRT `z-[60]`. Nothing else gets a z-index.
+- **Z-index scale:** swirl `-z-10`, CRT film `-z-[5]`, content 0, sticky action bar `z-10`,
+  chaos announcement `z-40`, dialogs `z-50`. Nothing else gets a z-index.
 - **Radii rule:** cards 6 px, buttons 8 px, panels 16 px, pills (badges, timers) full.
 
 ## 6. Motion & Interaction
@@ -212,7 +220,8 @@ at least 5.4:1 over any pixel. Everything else (Worn Chalk, Coral, small text) s
 - **Wiring:** components read `usePrefersReducedMotion()` (`design/motion.ts`): the system
   preference OR `MotionConfig reducedMotion="always"`. The app shell mounts
   `<MotionConfig reducedMotion={setting ? 'always' : 'user'}>` and calls
-  `setUserReducedMotion(setting)` for the imperative particle effects. A provider can add
+  `setUserReducedMotion(setting)`, which also sets `<html data-reduced-motion>` so the CSS
+  collapse rule (swirl fallback, chaos glow, transitions) applies, and gates the particles. A provider can add
   calm, never remove it (Motion's own `useReducedMotionConfig()` ignores the system unless a
   provider says "user", so it is not used directly).
 - **Timers:** the decision countdown is a pill with seconds left; under 5 s it turns

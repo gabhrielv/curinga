@@ -8,6 +8,12 @@ export type Rgb = [number, number, number]
 
 const DEFAULT_PALETTE: Record<'a' | 'b' | 'c', string> = { a: '#2a0f3d', b: '#0e3b2e', c: '#3a1459' }
 
+/**
+ * Brightest linear luminance any swirl pixel may reach, so Chalk text laid directly on the
+ * swirl keeps WCAG AA (asserted in contrast.test.ts). The CRT film under the plates only darkens.
+ */
+export const MAX_SWIRL_LUMINANCE = 0.12
+
 /** Canvas pixels per CSS pixel: 1/6 gives the chunky pixel-paint look. */
 const RESOLUTION = 1 / 6
 const FRAME_MS = 1000 / 30
@@ -34,7 +40,7 @@ void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }
 // Polar twist + a few rounds of domain warping, posterized into paint bands.
 const FRAGMENT = `
 precision mediump float;
-#define MAX_LUMINANCE 0.12
+#define MAX_LUMINANCE ${MAX_SWIRL_LUMINANCE.toFixed(2)}
 uniform vec2 u_res;
 uniform float u_time;
 uniform vec3 u_a;
@@ -77,15 +83,25 @@ function compile(gl: WebGLRenderingContext, type: number, source: string): WebGL
   return shader
 }
 
-function program(gl: WebGLRenderingContext): WebGLProgram | null {
+interface Linked {
+  program: WebGLProgram
+  shaders: [WebGLShader, WebGLShader]
+}
+
+function link(gl: WebGLRenderingContext): Linked | null {
   const vertex = compile(gl, gl.VERTEX_SHADER, VERTEX)
   const fragment = compile(gl, gl.FRAGMENT_SHADER, FRAGMENT)
-  const linked = vertex && fragment ? gl.createProgram() : null
-  if (!linked || !vertex || !fragment) return null
-  gl.attachShader(linked, vertex)
-  gl.attachShader(linked, fragment)
-  gl.linkProgram(linked)
-  return gl.getProgramParameter(linked, gl.LINK_STATUS) ? linked : null
+  const program = vertex && fragment ? gl.createProgram() : null
+  if (program && vertex && fragment) {
+    gl.attachShader(program, vertex)
+    gl.attachShader(program, fragment)
+    gl.linkProgram(program)
+    if (gl.getProgramParameter(program, gl.LINK_STATUS)) return { program, shaders: [vertex, fragment] }
+  }
+  gl.deleteProgram(program)
+  gl.deleteShader(vertex)
+  gl.deleteShader(fragment)
+  return null
 }
 
 function webgl(canvas: HTMLCanvasElement): WebGLRenderingContext | null {
@@ -97,28 +113,37 @@ function webgl(canvas: HTMLCanvasElement): WebGLRenderingContext | null {
 }
 
 /**
- * Starts drawing into `canvas`. Returns a stop function, or null when WebGL is unavailable
- * (the caller keeps its CSS fallback). With `still`, draws a single frame and stops.
+ * Draws the swirl into a canvas of its own, appended to `host`. Returns a stop function that
+ * frees every GPU object, loses the context and removes the canvas (browsers cap live WebGL
+ * contexts, and each page mount would otherwise leak one). Returns null when WebGL is
+ * unavailable, and calls `onLost` when the GPU drops the context (iOS under memory pressure),
+ * so the caller can switch to its CSS fallback. With `still`, draws one frame only.
  */
-export function startSwirl(canvas: HTMLCanvasElement, { still }: { still: boolean }): (() => void) | null {
+export function startSwirl(
+  host: HTMLElement,
+  { still, onLost }: { still: boolean; onLost?: () => void },
+): (() => void) | null {
+  const canvas = document.createElement('canvas')
+  canvas.className = 'absolute inset-0 size-full [image-rendering:pixelated]'
   const gl = webgl(canvas)
-  const shaders = gl ? program(gl) : null
-  if (!gl || !shaders) return null
+  const linked = gl ? link(gl) : null
+  if (!gl || !linked) return null
+  host.append(canvas)
 
-  gl.useProgram(shaders)
+  gl.useProgram(linked.program)
   const buffer = gl.createBuffer()
   gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
-  const position = gl.getAttribLocation(shaders, 'a_pos')
+  const position = gl.getAttribLocation(linked.program, 'a_pos')
   gl.enableVertexAttribArray(position)
   gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0)
 
   const [a, b, c] = readSwirlPalette()
-  gl.uniform3fv(gl.getUniformLocation(shaders, 'u_a'), a)
-  gl.uniform3fv(gl.getUniformLocation(shaders, 'u_b'), b)
-  gl.uniform3fv(gl.getUniformLocation(shaders, 'u_c'), c)
-  const resolution = gl.getUniformLocation(shaders, 'u_res')
-  const time = gl.getUniformLocation(shaders, 'u_time')
+  gl.uniform3fv(gl.getUniformLocation(linked.program, 'u_a'), a)
+  gl.uniform3fv(gl.getUniformLocation(linked.program, 'u_b'), b)
+  gl.uniform3fv(gl.getUniformLocation(linked.program, 'u_c'), c)
+  const resolution = gl.getUniformLocation(linked.program, 'u_res')
+  const time = gl.getUniformLocation(linked.program, 'u_time')
 
   const resize = () => {
     canvas.width = Math.max(1, Math.round(canvas.clientWidth * RESOLUTION))
@@ -126,24 +151,13 @@ export function startSwirl(canvas: HTMLCanvasElement, { still }: { still: boolea
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.uniform2f(resolution, canvas.width, canvas.height)
   }
-  // A fixed phase for the still frame, so it is a composed image rather than frame zero.
   const draw = (seconds: number) => {
     gl.uniform1f(time, seconds)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
-  resize()
-  if (still) {
-    draw(40)
-    const redraw = () => {
-      resize()
-      draw(40)
-    }
-    window.addEventListener('resize', redraw)
-    return () => window.removeEventListener('resize', redraw)
-  }
-
-  // requestAnimationFrame already pauses in hidden tabs; throttled to 30 fps.
+  // requestAnimationFrame already pauses in hidden tabs; throttled to 30 fps. A still swirl
+  // draws a fixed phase (a composed image rather than frame zero) and redraws on resize.
   let frame = 0
   let last = -Infinity
   const loop = (now: number) => {
@@ -152,10 +166,33 @@ export function startSwirl(canvas: HTMLCanvasElement, { still }: { still: boolea
     last = now
     draw(now / 1000)
   }
-  window.addEventListener('resize', resize)
-  frame = requestAnimationFrame(loop)
-  return () => {
+  const onResize = () => {
+    resize()
+    if (still) draw(40)
+  }
+  const halt = () => {
     cancelAnimationFrame(frame)
-    window.removeEventListener('resize', resize)
+    window.removeEventListener('resize', onResize)
+  }
+  const lost = (event: Event) => {
+    event.preventDefault()
+    halt()
+    canvas.remove()
+    onLost?.()
+  }
+  canvas.addEventListener('webglcontextlost', lost)
+  window.addEventListener('resize', onResize)
+  resize()
+  if (still) draw(40)
+  else frame = requestAnimationFrame(loop)
+
+  return () => {
+    halt()
+    canvas.removeEventListener('webglcontextlost', lost)
+    gl.deleteBuffer(buffer)
+    gl.deleteProgram(linked.program)
+    linked.shaders.forEach((shader) => gl.deleteShader(shader))
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    canvas.remove()
   }
 }

@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // Never inline assets as data: URIs (fonts included): the CSP only allows 'self' sources.
+  build: { assetsInlineLimit: 0 },
   server: {
     proxy: {
       '/api': 'http://localhost:8000',

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import css from '../index.css?raw'
+import { MAX_SWIRL_LUMINANCE } from './swirl'
 
 // Reads the @theme color tokens straight from index.css, so a token edit that breaks
 // WCAG AA or drifts from the approved palette fails here (see DESIGN.md §2).
@@ -47,6 +48,13 @@ describe('design tokens', () => {
     expect(tokens[text], `--color-${text}`).toBeDefined()
     expect(tokens[background], `--color-${background}`).toBeDefined()
     expect(contrast(tokens[text]!, tokens[background]!)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('keeps Chalk text readable on the brightest swirl pixel', () => {
+    // Only Chalk may sit on the swirl (DESIGN.md §2). The CRT film is drawn under the plates
+    // and only darkens the swirl, so the shader's luminance cap is the worst case.
+    const chalk = luminance(tokens.ink!)
+    expect((chalk + 0.05) / (MAX_SWIRL_LUMINANCE + 0.05)).toBeGreaterThanOrEqual(4.5)
   })
 
   it('keeps the colors approved in the spec (§12)', () => {

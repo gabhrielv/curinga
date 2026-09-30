@@ -1,23 +1,23 @@
-import confetti from 'canvas-confetti'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { burstChaos, burstVictory } from './effects'
 import { setUserReducedMotion } from './motion'
 
-vi.mock('canvas-confetti', () => ({ default: vi.fn() }))
+const { fire } = vi.hoisted(() => ({ fire: vi.fn() }))
+vi.mock('canvas-confetti', () => ({ default: { create: vi.fn(() => fire) } }))
 
 function systemPrefersReducedMotion(reduce: boolean) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: reduce && query.includes('reduce'), media: query }))
 }
 
 function colorsOfLastBurst(): string[] {
-  const options = vi.mocked(confetti).mock.lastCall?.[0]
+  const options = fire.mock.lastCall?.[0] as { colors?: string[] } | undefined
   return options?.colors ?? []
 }
 
 describe('particle effects', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
-    vi.mocked(confetti).mockClear()
+    fire.mockClear()
     setUserReducedMotion(null)
   })
 
@@ -30,17 +30,28 @@ describe('particle effects', () => {
     expect(colorsOfLastBurst()).toEqual(expect.arrayContaining(['#3cffd0', '#5200ff']))
   })
 
+  it('fires from one canvas of its own, without a blob: worker (strict CSP)', async () => {
+    systemPrefersReducedMotion(false)
+    vi.resetModules() // a fresh module, so the lazily created canvas is created in this test
+    const effects = await import('./effects')
+    const { default: fresh } = await import('canvas-confetti')
+    effects.burstVictory()
+    effects.burstChaos()
+    expect(fresh.create).toHaveBeenCalledTimes(1)
+    expect(fresh.create).toHaveBeenCalledWith(undefined, expect.objectContaining({ useWorker: false }))
+  })
+
   it('stays still when the system asks for reduced motion', () => {
     systemPrefersReducedMotion(true)
     burstVictory()
     burstChaos()
-    expect(confetti).not.toHaveBeenCalled()
+    expect(fire).not.toHaveBeenCalled()
   })
 
   it('stays still when the account setting asks for reduced motion', () => {
     systemPrefersReducedMotion(false)
     setUserReducedMotion(true)
     burstVictory()
-    expect(confetti).not.toHaveBeenCalled()
+    expect(fire).not.toHaveBeenCalled()
   })
 })

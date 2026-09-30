@@ -13,9 +13,13 @@ export const EASE_OUT: [number, number, number, number] = [0.16, 1, 0.3, 1]
 
 let userReducedMotion: boolean | null = null
 
-/** The account preference (null = follow the system). Components read it through MotionConfig. */
+/**
+ * The account preference (null = follow the system). Components read it through MotionConfig;
+ * CSS animations through <html data-reduced-motion> (index.css); particles through this module.
+ */
 export function setUserReducedMotion(value: boolean | null): void {
   userReducedMotion = value
+  if (typeof document !== 'undefined') document.documentElement.toggleAttribute('data-reduced-motion', value === true)
 }
 
 /** For imperative effects outside React (particles): account preference first, then the system. */

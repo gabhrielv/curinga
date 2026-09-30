@@ -30,11 +30,11 @@ describe('reduced motion from the system, without any MotionConfig provider', ()
 
   it('draws the swirl as a single still frame', () => {
     render(<SwirlBackground />)
-    expect(startSwirl).toHaveBeenLastCalledWith(expect.any(HTMLCanvasElement), { still: true })
+    expect(startSwirl).toHaveBeenLastCalledWith(expect.any(HTMLElement), expect.objectContaining({ still: true }))
   })
 
   it('cannot be overridden into motion by a provider', () => {
     render(<MotionConfig reducedMotion="never"><SwirlBackground /></MotionConfig>)
-    expect(startSwirl).toHaveBeenLastCalledWith(expect.any(HTMLCanvasElement), { still: true })
+    expect(startSwirl).toHaveBeenLastCalledWith(expect.any(HTMLElement), expect.objectContaining({ still: true }))
   })
 })

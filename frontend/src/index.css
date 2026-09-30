@@ -108,6 +108,8 @@
   }
 }
 
+/* Reduced motion: the system preference, or the account setting (<html data-reduced-motion>,
+   set by setUserReducedMotion). Same rule twice because a selector cannot join a media query. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
@@ -115,4 +117,10 @@
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+}
+:root[data-reduced-motion] *, :root[data-reduced-motion] *::before, :root[data-reduced-motion] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
 }
