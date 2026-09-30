@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-09-29-curinga-design.md` (§17 F0 and §18 F1 are the acceptance criteria).
 
-**Reference implementation:** `/home/gabhriel/projects/curinga-prototype/` (outside the repo). The lead built and validated it before this plan: backend 42 engine tests + 27 integration tests green, mypy strict, ruff, import-linter (2 contracts kept), `alembic check` clean; frontend 16 tests, `tsc -b`, oxlint and `vite build` green; `docker compose up --build` served the app on https://localhost and created a guest + room end-to-end. **Every file listed in a task exists there with its final content.** Port it into the repo through TDD: copy the task's tests first, run them and watch them fail, copy the implementation, run them green, then improve where your judgment or the reviewers ask. Do not copy files belonging to a later task.
+**Reference implementation:** `/home/gabhriel/projects/curinga-prototype/` (outside the repo). The lead built and validated it before this plan: backend 42 engine tests + 27 integration tests green, mypy strict, ruff, import-linter (2 contracts kept), `alembic check` clean; frontend 16 tests, `tsc -b`, oxlint and `vite build` green; `docker compose up --build` served the app on https://localhost and created a guest + room end-to-end. **Every file listed in a task exists there with its final content.** Update 2026-09-30 (lead): the reference now also has the guest-cleanup job (`app/services/maintenance.py` + `tests/integration/test_maintenance.py`), per-seat turn `deadlines` in every `match_view` (server) and a visual countdown (client), the RF-1…RF-4 tests inside `test_realtime.py` (all green), adversarial tests (`tests/adversarial/`), a Playwright smoke test (`frontend/e2e/`, `playwright.config.ts`) and `.github/workflows/e2e.yml`. Reference totals: backend 73 tests, frontend 17 tests, E2E 2/2 (desktop + phone). Port it into the repo through TDD: copy the task's tests first, run them and watch them fail, copy the implementation, run them green, then improve where your judgment or the reviewers ask. Do not copy files belonging to a later task.
 
 ## Global Constraints
 
@@ -205,7 +205,7 @@ The spec implies these inputs but the prototype's tests do not pin them. Each on
   async def test_rf3_rejoin_gets_state_and_view_immediately(app, services) -> None:  # type: ignore[no-untyped-def]
       rooms, _ = services
       host = await make_user(app, "rf3_host")
-      room, token = await rooms.create(host, BlackjackRoomConfig(seats=2, events_mode="off"))
+      _room, token = await rooms.create(host, BlackjackRoomConfig(seats=2, events_mode="off"))
       first = FakeConnection()
       await rooms.join(first, host, token)
       await rooms.take_seat(first, host, 0)
@@ -243,13 +243,14 @@ The spec implies these inputs but the prototype's tests do not pin them. Each on
           await rooms.submit(cg, guest, match.id, match.version, {"kind": "bet", "amount": 10})
       assert gone.value.code == "ROOM_NOT_FOUND"
   ```
-- [ ] **Step 2:** Copy the implementation → all realtime tests green. RF-1…RF-4 pass with the reference code; if one does not, fix it with superpowers:systematic-debugging before continuing.
+- [ ] **Step 2:** Copy the implementation → all realtime tests green (RF-1…RF-4 verified green against the reference). `RoomRuntime.view_payload` also carries `deadlines: {seat: seconds_left}` for the waiting human seats, and `MatchService.after_change` schedules timers **before** broadcasting so those deadlines are fresh — assert it with the reference's `set(view["deadlines"]) == {"0", "1"}` line in the first realtime test.
 - [ ] **Step 3:** Commit `feat(realtime): rooms, event-sourced matches, timers, bots and reconnection`, PR (reviewers: check locking, task cancellation and that no view leaks hidden info).
 
 ## Task 10 (platform-coder): Replays, boot recovery and the rooms REST API
 
 **Files:** `backend/app/services/{replays,recovery}.py`, `backend/app/api/rooms.py`, `backend/app/main.py` (services on `app.state`, recovery in lifespan, rooms + ws routers — ws router arrives in Task 11, so include it there), `backend/app/scripts/{__init__,export_openapi}.py`
-**Test:** `test_realtime.py::test_recovery_rebuilds_the_same_state`; `test_ws.py::test_events_catalog` and the REST half of `test_ws_join_room_and_errors` (create room → `GET /api/rooms/{token}` → 200 with `seats_total`) as a new `backend/tests/integration/test_rooms_api.py`.
+**Also:** `backend/app/services/maintenance.py` (daily guest cleanup started in the lifespan) with `backend/tests/integration/test_maintenance.py`.
+**Test:** `test_realtime.py::test_recovery_rebuilds_the_same_state`; `test_maintenance.py`; `test_ws.py::test_events_catalog` and the REST half of `test_ws_join_room_and_errors` (create room → `GET /api/rooms/{token}` → 200 with `seats_total`) as a new `backend/tests/integration/test_rooms_api.py`.
 **Depends on:** Task 9.
 
 - [ ] **Step 1:** Tests → FAIL. **Step 2:** Copy implementation → green. **Step 3:** `uv run python -m app.scripts.export_openapi > /dev/null` works. Commit `feat(api): rooms REST, replays with seed verification and boot recovery`, PR.
@@ -342,7 +343,7 @@ describe('design components', () => {
 **Test:** `frontend/src/games/blackjack/BlackjackTable.test.tsx`
 **Depends on:** Tasks 15 and 16.
 
-- [ ] **Step 1:** Test → FAIL. **Step 2:** Copy → green (legal actions only, face-down hole card, neon chaos banner with parameters and owner, bet limits, discard only older cards).
+- [ ] **Step 1:** Test → FAIL. **Step 2:** Copy → green (legal actions only, face-down hole card, neon chaos banner with parameters and owner, bet limits, discard only older cards, and the `role="timer"` countdown fed by the store's `deadlines` — seat → epoch ms computed from the server's seconds-left).
 - [ ] **Step 3:** Play a real match against bots on desktop and phone sizes; polish layout and motion with the design skills; audit with web-design-guidelines. Commit `feat(blackjack-ui): room lobby, 21 table, chaos banner and podium`, PR.
 
 ## Task 18 (frontend): Replay page with in-browser seed verification
@@ -383,7 +384,7 @@ describe('ReplayPage', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('verifies the commitment and steps through frames', async () => {
-    renderReplay('<commit from verify.test.ts>')
+    renderReplay('4b18f951572b27117c9b0b227b27e84abead9eed760bde02ad1dcbdbc0afa75a') // SHA-256(16 zero bytes || 'match-1')
     expect(await screen.findByRole('status')).toHaveTextContent('Baralho verificado')
     expect(screen.getByText('Rodada 1/10')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Próximo' }))
@@ -396,7 +397,6 @@ describe('ReplayPage', () => {
   })
 })
 ```
-Replace `<commit from verify.test.ts>` with the literal hash used in `frontend/src/net/verify.test.ts` (SHA-256 of 16 zero bytes followed by `match-1`).
 **Depends on:** Task 17.
 
 - [ ] **Step 1:** Test → FAIL. **Step 2:** Copy → green. Commit `feat(replay): replay viewer with in-browser commit verification`, PR.
@@ -405,6 +405,7 @@ Replace `<commit from verify.test.ts>` with the literal hash used in `frontend/s
 
 **Files:** `backend/tests/adversarial/{__init__,test_hidden_info,test_ws_abuse,test_rules_abuse}.py`
 **Depends on:** Task 11.
+**Starting point:** the reference has `tests/adversarial/test_hidden_information.py` and `test_abuse.py` (5 tests, green); port them first, then extend with everything below.
 
 Write these as failing-first where they expose a bug; otherwise they lock in behavior:
 - [ ] **Hidden info:** play matches with `FakeConnection`s (see `test_realtime.py`) and assert that no `match_view` sent to seat *i* before the dealer reveal contains the dealer hole card; no payload before `match_over` contains the seed hex, `shoe_pos`, `curse_index`, `secret`, or another seat's chaos hand; `GET /api/replays/{id}` before the end → `REPLAY_NOT_AVAILABLE`.
@@ -416,6 +417,7 @@ Write these as failing-first where they expose a bug; otherwise they lock in beh
 
 **Files:** `frontend/playwright.config.ts` (projects: `desktop` 1280×800 and `phone` 360×740; `baseURL: https://localhost`, `ignoreHTTPSErrors: true`), `frontend/e2e/{fixtures.ts,room-match.spec.ts,reconnect.spec.ts,replay.spec.ts}`, `.github/workflows/e2e.yml` (compose up → `npx playwright install --with-deps chromium` → `npx playwright test` → upload report)
 **Depends on:** Tasks 12, 17 and 18.
+**Starting point:** the reference `playwright.config.ts`, `e2e/smoke.spec.ts` (guest → room → start with bots → bet; green on desktop + phone) and `.github/workflows/e2e.yml`. Locally the Playwright CDN download may time out: run with `PW_CHANNEL=chrome` to use the installed Google Chrome.
 
 - [ ] **room-match:** two browser contexts (host + friend as guests) + 1 bot, draft mode, 10 rounds: both bet and act until the podium; rematch keeps each winner's chaos hand. **[RF-5]** on the `phone` project assert `document.documentElement.scrollWidth <= 360` at the betting, playing and discard steps.
 - [ ] **reconnect:** friend closes the page mid-round and reopens it within the grace period → same seat, current view; the backend runs with `CURINGA_RECONNECT_GRACE_SECONDS=5` in CI and a second scenario waits past it → seat marked `bot playing`, match continues.
