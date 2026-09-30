@@ -1,0 +1,16 @@
+# BuildKit reads this file for frontend/Dockerfile instead of a root .dockerignore.
+# The context is the repository root, so allow only what the Dockerfile copies.
+*
+!Caddyfile
+!frontend/package.json
+!frontend/package-lock.json
+!frontend/index.html
+!frontend/vite.config.ts
+!frontend/tsconfig.json
+!frontend/tsconfig.app.json
+!frontend/tsconfig.node.json
+!frontend/public
+!frontend/src
+frontend/src/**/*.test.ts
+frontend/src/**/*.test.tsx
+frontend/src/test

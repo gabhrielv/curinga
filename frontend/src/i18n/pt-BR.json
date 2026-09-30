@@ -1,0 +1,163 @@
+{
+  "app": {
+    "name": "Curinga",
+    "tagline": "Jogos clássicos. Cartas de caos."
+  },
+  "common": {
+    "loading": "Carregando…",
+    "back": "Voltar",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "copy": "Copiar",
+    "copied": "Copiado!",
+    "you": "Você",
+    "guest": "Convidado"
+  },
+  "auth": {
+    "title": "Entrar na mesa",
+    "login": "Entrar",
+    "register": "Criar conta",
+    "guest": "Jogar como convidado",
+    "username": "Usuário",
+    "password": "Senha",
+    "logout": "Sair",
+    "usernameHint": "3 a 20 letras, números ou _",
+    "passwordHint": "Mínimo de 8 caracteres",
+    "upgradeTitle": "Salvar sua conta",
+    "upgrade": "Salvar conta"
+  },
+  "hub": {
+    "hello": "Olá, {{name}}",
+    "createRoom": "Criar sala de 21",
+    "createRoomHint": "Chame os amigos por link",
+    "run": "Run solo",
+    "runSoon": "Em breve",
+    "settings": "Configurações"
+  },
+  "settings": {
+    "title": "Configurações",
+    "language": "Idioma",
+    "crt": "Efeito de TV antiga (CRT)",
+    "volume": "Volume",
+    "reducedMotion": "Reduzir animações",
+    "saved": "Salvo"
+  },
+  "room": {
+    "create": "Criar sala",
+    "seats": "Cadeiras",
+    "rounds": "Rodadas",
+    "events": "Cartas de caos",
+    "eventsOff": "Desligadas",
+    "eventsChosen": "Escolhidas a dedo",
+    "eventsRandom": "Aleatórias",
+    "eventsDraft": "Draft",
+    "fillBots": "Completar com bots",
+    "share": "Link da sala",
+    "sit": "Sentar",
+    "standUp": "Levantar",
+    "empty": "Livre",
+    "start": "Começar",
+    "rematch": "Revanche",
+    "waiting": "Esperando o dono começar…",
+    "host": "Dono",
+    "spectating": "Assistindo",
+    "close": "Encerrar sala",
+    "closed": "Esta sala foi encerrada.",
+    "podium": "Pódio",
+    "chips": "{{count}} fichas",
+    "replay": "Ver replay",
+    "bot": "Bot",
+    "botPlaying": "bot jogando",
+    "offline": "desconectado",
+    "edit": "Editar configuração"
+  },
+  "blackjack": {
+    "round": "Rodada {{round}}/{{total}}",
+    "target": "Alvo {{target}}",
+    "dealerStands": "Dealer para em {{n}}",
+    "dealer": "Dealer",
+    "bet": "Apostar",
+    "hit": "Pedir",
+    "stand": "Parar",
+    "double": "Dobrar",
+    "split": "Dividir",
+    "useInsurance": "Usar seguro de estouro",
+    "acceptBust": "Aceitar estouro",
+    "bust": "Estourou",
+    "natural": "Blackjack!",
+    "cursed": "Amaldiçoada",
+    "shoe": "{{count}} cartas no sapato",
+    "yourTurn": "Sua vez",
+    "waitingFor": "Vez de {{name}}",
+    "eliminated": "Eliminado",
+    "playCard": "Jogar",
+    "discardTitle": "Mão cheia: descarte uma carta antiga",
+    "discard": "Descartar",
+    "chaosHand": "Suas cartas de caos",
+    "draftStake": "Em jogo no draft",
+    "insurance": "Seguros: {{count}}"
+  },
+  "events": {
+    "active": "Ativo",
+    "next": "Próximo turno",
+    "by": "jogada por {{name}}",
+    "remaining": "{{count}} turno(s)",
+    "blackjack": {
+      "moving_target": {
+        "name": "Limite móvel",
+        "desc": "O alvo vira {{target}} nesta rodada. O dealer para em {{stand}}."
+      },
+      "cursed_card": {
+        "name": "Carta amaldiçoada",
+        "desc": "Uma carta do sapato está marcada. Quem recebê-la paga 1 aposta extra."
+      },
+      "drunk_dealer": {
+        "name": "Dealer bêbado",
+        "desc": "O dealer para em {{threshold}} nesta rodada."
+      },
+      "bust_insurance": {
+        "name": "Seguro de estouro",
+        "desc": "Descarte a última carta recebida uma vez nesta partida."
+      }
+    }
+  },
+  "replay": {
+    "title": "Replay",
+    "verified": "Baralho verificado: a seed confere com o compromisso publicado",
+    "notVerified": "A seed NÃO confere com o compromisso",
+    "step": "Passo {{step}}/{{total}}",
+    "play": "Reproduzir",
+    "pause": "Pausar",
+    "prev": "Anterior",
+    "next": "Próximo",
+    "seed": "Seed",
+    "commit": "Compromisso"
+  },
+  "errors": {
+    "UNAUTHENTICATED": "Entre na sua conta para continuar.",
+    "FORBIDDEN": "Você não tem permissão para isso.",
+    "VALIDATION_ERROR": "Dados inválidos.",
+    "BAD_REQUEST": "Requisição inválida.",
+    "RATE_LIMITED": "Muitas tentativas. Espere um pouco.",
+    "NOT_FOUND": "Não encontrado.",
+    "METHOD_NOT_ALLOWED": "Método não permitido.",
+    "USERNAME_TAKEN": "Esse nome de usuário já existe.",
+    "INVALID_CREDENTIALS": "Usuário ou senha incorretos.",
+    "NOT_A_GUEST": "Esta conta já é completa.",
+    "ROOM_NOT_FOUND": "Sala não encontrada.",
+    "ROOM_FULL": "A sala está cheia.",
+    "ROOM_CLOSED": "A sala foi fechada.",
+    "NOT_HOST": "Só o dono da sala pode fazer isso.",
+    "MATCH_NOT_FOUND": "Partida não encontrada.",
+    "MATCH_IN_PROGRESS": "Já existe uma partida em andamento.",
+    "NOT_ENOUGH_PLAYERS": "Faltam jogadores para começar.",
+    "SEAT_TAKEN": "Essa cadeira já está ocupada.",
+    "NOT_YOUR_TURN": "Não é a sua vez.",
+    "ILLEGAL_ACTION": "Jogada inválida.",
+    "STALE_ACTION": "A mesa mudou antes da sua jogada chegar.",
+    "CARD_NOT_PLAYABLE": "Essa carta não pode ser jogada agora.",
+    "REPLAY_NOT_AVAILABLE": "O replay fica disponível quando a partida termina.",
+    "INTERNAL_ERROR": "Algo deu errado do nosso lado.",
+    "NETWORK": "Sem conexão com o servidor."
+  }
+}
