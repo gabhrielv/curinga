@@ -200,6 +200,31 @@ describe('room store', () => {
     expect(useRoomStore.getState().status).toBe('unreachable')
   })
 
+  it('retries right away when the browser comes back online, instead of waiting out the backoff', async () => {
+    connected().drop()
+    expect(FakeSocket.instances).toHaveLength(1)
+    window.dispatchEvent(new Event('online'))
+    expect(FakeSocket.instances).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(10_000) // the pending retry was replaced, not doubled
+    expect(FakeSocket.instances).toHaveLength(2)
+  })
+
+  it('retries right away when the tab becomes visible again (phone unlocked)', () => {
+    connected().drop()
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    expect(FakeSocket.instances).toHaveLength(2)
+  })
+
+  it('ignores those signals while connected or after leaving', () => {
+    connected()
+    window.dispatchEvent(new Event('online'))
+    expect(FakeSocket.instances).toHaveLength(1)
+    useRoomStore.getState().disconnect()
+    window.dispatchEvent(new Event('online'))
+    expect(FakeSocket.instances).toHaveLength(1)
+  })
+
   it('opens no new socket when the page leaves in the middle of a reconnect', () => {
     connected().drop()
     expect(useRoomStore.getState().status).toBe('reconnecting')

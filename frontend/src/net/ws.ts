@@ -69,6 +69,8 @@ export class RoomSocket {
 
   connect(): void {
     this.stopped = false
+    window.addEventListener('online', this.wake)
+    document.addEventListener('visibilitychange', this.wake)
     this.open()
   }
 
@@ -79,14 +81,29 @@ export class RoomSocket {
   }
 
   close(): void {
-    this.stopped = true
-    if (this.timer) clearTimeout(this.timer)
+    this.stop()
     this.socket?.close(1000)
     this.socket = null
     this.onStatus('closed')
   }
 
+  private stop(): void {
+    this.stopped = true
+    if (this.timer) clearTimeout(this.timer)
+    this.timer = null
+    window.removeEventListener('online', this.wake)
+    document.removeEventListener('visibilitychange', this.wake)
+  }
+
+  /** Back online, or the tab is visible again (phone unlocked): retry now, not after the backoff. */
+  private readonly wake = (): void => {
+    if (this.stopped || this.timer === null || document.visibilityState === 'hidden') return
+    clearTimeout(this.timer)
+    this.open()
+  }
+
   private open(): void {
+    this.timer = null
     this.onStatus(this.attempt === 0 ? 'connecting' : this.retryStatus())
     const socket = this.factory(this.url)
     this.socket = socket
@@ -109,7 +126,7 @@ export class RoomSocket {
     socket.onclose = (event) => {
       if (this.stopped) return
       if (FATAL_CODES.has(event.code)) {
-        this.stopped = true
+        this.stop()
         this.onStatus('closed', event.code)
         return
       }
@@ -127,7 +144,7 @@ export class RoomSocket {
     const signedIn = await this.checkSession()
     if (this.stopped) return // the page left while we were asking
     if (!signedIn) {
-      this.stopped = true
+      this.stop()
       this.onStatus('closed', SIGNED_OUT)
       return
     }
