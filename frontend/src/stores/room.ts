@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { parseEnvelope, type ErrorInfo } from '../net/errors'
+import { api, unwrap } from '../net/api'
+import { ApiError, parseEnvelope, type ErrorInfo } from '../net/errors'
 import type {
   ActionPayload,
   BlackjackRoomConfig,
@@ -47,6 +48,16 @@ interface RoomStore {
 }
 
 let socket: RoomSocket | null = null
+
+/** False only when the server says the session is gone; unknown (server down) counts as signed in. */
+async function stillSignedIn(): Promise<boolean> {
+  try {
+    await unwrap(api.GET('/api/me'))
+    return true
+  } catch (err) {
+    return !(err instanceof ApiError && err.status === 401)
+  }
+}
 
 export const useRoomStore = create<RoomStore>((set, get) => {
   const handle = (msg: ServerMessage): void => {
@@ -99,6 +110,7 @@ export const useRoomStore = create<RoomStore>((set, get) => {
         factory,
         onMessage: handle,
         onStatus: (status, closeCode) => set({ status, closeCode: closeCode ?? null }),
+        checkSession: stillSignedIn,
       })
       socket.connect()
     },

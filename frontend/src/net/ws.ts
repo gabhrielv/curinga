@@ -10,7 +10,10 @@ export interface SocketLike {
 }
 
 export type SocketFactory = (url: string) => SocketLike
-/** 'unreachable': gave up after repeated attempts that never opened (show "can't connect / sign in"). */
+/**
+ * 'unreachable' is a hint for the UI ("can't reach the table, still trying"): several attempts in
+ * a row never opened. It is never terminal; the socket keeps retrying at the backoff cap.
+ */
 export type SocketStatus = 'connecting' | 'open' | 'reconnecting' | 'closed' | 'unreachable'
 
 const OPEN = 1
@@ -19,11 +22,10 @@ const BACKOFF_MS = [500, 1000, 2000, 4000, 8000]
 const FATAL_CODES = new Set([4401, 4403])
 /** A connection that stayed open this long was healthy: the backoff starts over. */
 const STABLE_MS = 5000
-/**
- * Attempts in a row that never reached open before giving up. A handshake the server refuses
- * (no session, foreign Origin) reaches a browser as a plain 1006, never as 4401/4403.
- */
-const MAX_UNOPENED = 3
+/** Attempts in a row that never opened before the status says 'unreachable'. */
+const UNREACHABLE_AFTER = 3
+/** Reported when an attempt failed because the session is gone, exactly like a real 4401. */
+const SIGNED_OUT = 4401
 
 export function defaultWsUrl(): string {
   const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
@@ -42,6 +44,7 @@ export class RoomSocket {
   private readonly factory: SocketFactory
   private readonly onMessage: (msg: ServerMessage) => void
   private readonly onStatus: (status: SocketStatus, closeCode?: number) => void
+  private readonly checkSession: () => Promise<boolean>
 
   constructor(opts: {
     url: string
@@ -49,12 +52,19 @@ export class RoomSocket {
     factory?: SocketFactory
     onMessage: (msg: ServerMessage) => void
     onStatus: (status: SocketStatus, closeCode?: number) => void
+    /**
+     * Asked after an attempt that never opened: false means the session is gone. A handshake
+     * the server refuses (no session, foreign Origin) reaches a browser as a plain 1006, the
+     * same code as a server that is simply down, so the socket cannot tell them apart alone.
+     */
+    checkSession?: () => Promise<boolean>
   }) {
     this.url = opts.url
     this.token = opts.token
     this.factory = opts.factory ?? ((url) => new WebSocket(url) as unknown as SocketLike)
     this.onMessage = opts.onMessage
     this.onStatus = opts.onStatus
+    this.checkSession = opts.checkSession ?? (async () => true)
   }
 
   connect(): void {
@@ -77,7 +87,7 @@ export class RoomSocket {
   }
 
   private open(): void {
-    this.onStatus(this.attempt === 0 ? 'connecting' : 'reconnecting')
+    this.onStatus(this.attempt === 0 ? 'connecting' : this.retryStatus())
     const socket = this.factory(this.url)
     this.socket = socket
     let openedAt: number | null = null
@@ -103,18 +113,36 @@ export class RoomSocket {
         this.onStatus('closed', event.code)
         return
       }
-      if (openedAt === null) this.unopened += 1
-      else if (Date.now() - openedAt >= STABLE_MS) this.attempt = 0
-      if (this.unopened >= MAX_UNOPENED) {
-        this.stopped = true
-        this.onStatus('unreachable', event.code)
+      if (openedAt !== null) {
+        if (Date.now() - openedAt >= STABLE_MS) this.attempt = 0
+        this.retry()
         return
       }
-      const step = BACKOFF_MS[Math.min(this.attempt, BACKOFF_MS.length - 1)]!
-      const delay = step * (0.5 + Math.random() / 2)
-      this.attempt += 1
-      this.onStatus('reconnecting')
-      this.timer = setTimeout(() => this.open(), delay)
+      this.unopened += 1
+      void this.retryIfSignedIn()
     }
+  }
+
+  private async retryIfSignedIn(): Promise<void> {
+    const signedIn = await this.checkSession()
+    if (this.stopped) return // the page left while we were asking
+    if (!signedIn) {
+      this.stopped = true
+      this.onStatus('closed', SIGNED_OUT)
+      return
+    }
+    this.retry()
+  }
+
+  private retry(): void {
+    const step = BACKOFF_MS[Math.min(this.attempt, BACKOFF_MS.length - 1)]!
+    const delay = step * (0.5 + Math.random() / 2)
+    this.attempt += 1
+    this.onStatus(this.retryStatus())
+    this.timer = setTimeout(() => this.open(), delay)
+  }
+
+  private retryStatus(): SocketStatus {
+    return this.unopened >= UNREACHABLE_AFTER ? 'unreachable' : 'reconnecting'
   }
 }

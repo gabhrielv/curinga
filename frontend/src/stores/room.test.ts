@@ -4,6 +4,19 @@ import { useRoomStore } from './room'
 
 const factory = (url: string) => new FakeSocket(url)
 
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+/** What GET /api/me answers while the socket cannot open. */
+function session(state: 'signed-in' | 'signed-out' | 'server-down') {
+  vi.stubGlobal('fetch', vi.fn(async () => {
+    if (state === 'server-down') throw new TypeError('Failed to fetch')
+    return state === 'signed-in'
+      ? json({ id: 'u1', username: 'ana', is_guest: false, locale: 'pt-BR', settings: {} })
+      : json({ error: { UNAUTHENTICATED: { message: 'x' } } }, 401)
+  }))
+}
+
 const view = (version: number, matchId = 'm1', deadlines: Record<string, number> = { '0': 20 }) => ({
   type: 'match_view', match_id: matchId, version, seat: 0, deadlines,
   view: { game: 'blackjack', phase: 'betting', you: { seat: 0, legal: ['bet'] } },
@@ -20,11 +33,13 @@ describe('room store', () => {
   beforeEach(() => {
     FakeSocket.instances = []
     vi.useFakeTimers()
+    session('signed-in')
   })
   afterEach(() => {
     useRoomStore.getState().disconnect()
     vi.useRealTimers()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
   })
 
   it('joins the room on open and tracks room state and views', () => {
@@ -105,17 +120,17 @@ describe('room store', () => {
     expect(useRoomStore.getState().closeCode).toBe(4401)
   })
 
-  it('waits longer after each failed attempt, with jitter between half and all of the step', () => {
+  it('waits longer after each failed attempt, with jitter between half and all of the step', async () => {
     vi.spyOn(Math, 'random').mockReturnValue(0) // shortest jitter: half of each step
     connected().drop()
-    vi.advanceTimersByTime(249)
+    await vi.advanceTimersByTimeAsync(249)
     expect(FakeSocket.instances).toHaveLength(1)
-    vi.advanceTimersByTime(1)
+    await vi.advanceTimersByTimeAsync(1)
     expect(FakeSocket.instances).toHaveLength(2)
     FakeSocket.instances[1]!.drop() // never opened
-    vi.advanceTimersByTime(499)
+    await vi.advanceTimersByTimeAsync(499)
     expect(FakeSocket.instances).toHaveLength(2)
-    vi.advanceTimersByTime(1)
+    await vi.advanceTimersByTimeAsync(1)
     expect(FakeSocket.instances).toHaveLength(3)
   })
 
@@ -146,15 +161,43 @@ describe('room store', () => {
     expect(FakeSocket.instances).toHaveLength(4)
   })
 
-  it('gives up after 3 attempts in a row that never open (a refused handshake is a plain 1006)', () => {
-    useRoomStore.getState().connect('tok', factory)
-    for (let i = 0; i < 3; i += 1) {
-      FakeSocket.instances[i]!.drop(1006)
-      vi.advanceTimersByTime(10_000)
+  it('rides out a short outage and is back in the room when the server returns', async () => {
+    const first = connected()
+    await vi.advanceTimersByTimeAsync(6000) // a healthy session...
+    session('server-down')
+    first.drop(1006) // ...then the server restarts
+    for (let i = 1; i <= 4; i += 1) {
+      await vi.advanceTimersByTimeAsync(8000)
+      FakeSocket.instances[i]!.drop(1006) // attempts that never open while it is down
     }
-    vi.advanceTimersByTime(60_000)
-    expect(FakeSocket.instances).toHaveLength(3)
-    expect(useRoomStore.getState()).toMatchObject({ status: 'unreachable', closeCode: 1006 })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(useRoomStore.getState().status).toBe('unreachable') // a hint for the UI, not the end
+    session('signed-in')
+    await vi.advanceTimersByTimeAsync(8000)
+    const back = FakeSocket.instances.at(-1)!
+    back.open()
+    expect(back.sent[0]).toEqual({ type: 'join_room', token: 'tok' })
+    expect(useRoomStore.getState().status).toBe('open')
+  })
+
+  it('stops like a real 4401 when an attempt fails because the session is gone', async () => {
+    session('signed-out')
+    useRoomStore.getState().connect('tok', factory)
+    FakeSocket.instances[0]!.drop(1006) // a refused handshake reaches a browser as a plain 1006
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeSocket.instances).toHaveLength(1)
+    expect(useRoomStore.getState()).toMatchObject({ status: 'closed', closeCode: 4401 })
+  })
+
+  it('keeps trying at the 8 s cap for as long as the server stays down', async () => {
+    session('server-down')
+    useRoomStore.getState().connect('tok', factory)
+    for (let i = 0; i < 12; i += 1) {
+      FakeSocket.instances[i]!.drop(1006)
+      await vi.advanceTimersByTimeAsync(8000)
+    }
+    expect(FakeSocket.instances).toHaveLength(13)
+    expect(useRoomStore.getState().status).toBe('unreachable')
   })
 
   it('opens no new socket when the page leaves in the middle of a reconnect', () => {
