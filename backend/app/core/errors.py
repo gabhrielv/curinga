@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import re
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -23,6 +25,11 @@ _STATUS_CODES = {
     429: "RATE_LIMITED",
 }
 
+# The 422 message names the offending fields as a hint, but a location part can also be a list
+# index, a JSON byte offset or a key the client made up: only identifier-like parts are listed.
+_FIELD_PART = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+_MAX_FIELDS = 10
+
 
 class AppError(Exception):
     def __init__(self, code: str, status: int = 400, message: str | None = None) -> None:
@@ -42,9 +49,32 @@ def request_locale(request: Request) -> str:
     )
 
 
-def _response(request: Request, code: str, status: int, message: str | None = None) -> JSONResponse:
+def _response(
+    request: Request,
+    code: str,
+    status: int,
+    message: str | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> JSONResponse:
     text = message or message_for(code, request_locale(request))
-    return JSONResponse(error_body(code, text), status_code=status)
+    return JSONResponse(error_body(code, text), status_code=status, headers=headers)
+
+
+def _field_name(err: Mapping[str, Any]) -> str | None:
+    if err.get("type") == "extra_forbidden":  # the location is a key the client made up
+        return None
+    parts: list[str] = []
+    for part in err.get("loc", ())[1:]:  # loc[0] is the source: body, query, path...
+        if isinstance(part, int):  # list index or JSON byte offset
+            continue
+        if not (isinstance(part, str) and _FIELD_PART.fullmatch(part)):  # e.g. a dict key
+            break
+        parts.append(part)
+    return ".".join(parts) or None
+
+
+def _field_names(errors: Sequence[Mapping[str, Any]]) -> list[str]:
+    return sorted({name for err in errors if (name := _field_name(err))})[:_MAX_FIELDS]
 
 
 def install_error_handlers(app: FastAPI) -> None:
@@ -55,7 +85,7 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:
         base = message_for("VALIDATION_ERROR", request_locale(request))
-        fields = sorted({str(err["loc"][-1]) for err in exc.errors() if err.get("loc")})
+        fields = _field_names(exc.errors())
         message = f"{base} ({', '.join(fields)})" if fields else base
         return _response(request, "VALIDATION_ERROR", 422, message)
 
@@ -64,7 +94,7 @@ def install_error_handlers(app: FastAPI) -> None:
         code = _STATUS_CODES.get(
             exc.status_code, "INTERNAL_ERROR" if exc.status_code >= 500 else "BAD_REQUEST"
         )
-        return _response(request, code, exc.status_code)
+        return _response(request, code, exc.status_code, headers=exc.headers)
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception) -> JSONResponse:

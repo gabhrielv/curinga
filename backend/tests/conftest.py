@@ -5,7 +5,7 @@ from collections.abc import AsyncIterator
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
+from sqlalchemy import make_url, text
 
 from app.core.config import Settings
 from app.core.ratelimit import login_limiter, room_limiter, signup_limiter
@@ -16,6 +16,10 @@ TEST_DB = os.environ.get(
     "CURINGA_TEST_DATABASE_URL", "postgresql+asyncpg://curinga:curinga@localhost:5433/curinga_test"
 )
 ORIGIN = "https://localhost"
+
+# The fixtures drop and truncate every table: never run against a dev or production database.
+if not (make_url(TEST_DB).database or "").endswith("_test"):
+    pytest.exit("CURINGA_TEST_DATABASE_URL: the database name must end with _test", returncode=4)
 
 
 @pytest.fixture(scope="session")
