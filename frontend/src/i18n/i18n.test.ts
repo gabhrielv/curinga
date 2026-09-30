@@ -65,6 +65,13 @@ describe('translations', () => {
     }
   })
 
+  it('keeps <html lang> in sync for screen readers', async () => {
+    await i18n.changeLanguage('en')
+    expect(document.documentElement.lang).toBe('en')
+    await i18n.changeLanguage('pt-BR')
+    expect(document.documentElement.lang).toBe('pt-BR')
+  })
+
   it('resolves keys through the shared i18next instance', async () => {
     await i18n.changeLanguage('en')
     expect(i18n.t('errors.ROOM_FULL')).toBe('The room is full.')

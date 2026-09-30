@@ -22,11 +22,11 @@ describe('unwrap', () => {
     await expect(unwrap(api.GET('/api/health'))).resolves.toEqual({ status: 'ok' })
   })
 
-  it('sends the session cookie with every request', async () => {
+  it('sends the session cookie, but only to our own origin', async () => {
     const fetch = vi.fn(async (_request: Request) => json({ status: 'ok' }))
     vi.stubGlobal('fetch', fetch)
     await unwrap(api.GET('/api/health'))
-    expect(fetch.mock.calls[0]?.[0].credentials).toBe('include')
+    expect(fetch.mock.calls[0]?.[0].credentials).toBe('same-origin')
   })
 
   it('throws the envelope code as an ApiError', async () => {

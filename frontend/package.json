@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "preview": "vite preview",
-    "gen:api": "cd ../backend && uv run python -m app.scripts.export_openapi > ../frontend/src/net/openapi.json && cd ../frontend && npx --yes openapi-typescript@7 src/net/openapi.json -o src/net/schema.d.ts",
+    "gen:api": "cd ../backend && uv run python -m app.scripts.export_openapi > ../frontend/src/net/openapi.json && cd ../frontend && npx --yes openapi-typescript@7.13.0 src/net/openapi.json -o src/net/schema.d.ts",
     "e2e": "playwright test"
   },
   "dependencies": {

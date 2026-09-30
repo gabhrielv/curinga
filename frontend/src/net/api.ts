@@ -6,7 +6,8 @@ import type { paths } from './schema'
 export const api = createClient<paths>({
   // absolute base so Request() also works outside the browser (jsdom/Node)
   baseUrl: typeof window === 'undefined' ? '' : window.location.origin,
-  credentials: 'include',
+  // same-origin, not include: the session cookie must never follow a configurable base URL
+  credentials: 'same-origin',
   fetch: (request: Request) => globalThis.fetch(request),
 })
 
