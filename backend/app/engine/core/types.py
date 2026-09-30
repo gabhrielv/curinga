@@ -12,10 +12,15 @@ View = dict[str, Any]
 
 @dataclass(frozen=True, slots=True)
 class Fact:
-    """Something that happened. Feeds event triggers, missions and achievements."""
+    """Something that happened. Feeds event triggers, missions and achievements.
+
+    ``public=False`` marks a fact derived from still-hidden state (e.g. about the dealer's hole
+    card). Private facts never feed event triggers: an announcement would leak them.
+    """
 
     name: str
     data: Mapping[str, Any] = field(default_factory=dict)
+    public: bool = True
 
 
 @dataclass(frozen=True, slots=True)
