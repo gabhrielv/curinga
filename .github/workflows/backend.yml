@@ -41,5 +41,13 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run mypy app
       - run: uv run lint-imports
+      - name: Migrations apply, roll back and match the models
+        env:
+          CURINGA_DATABASE_URL: postgresql+asyncpg://curinga:curinga@localhost:5433/curinga_migrations
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+          uv run alembic check
       - run: uv run pytest -q
       - run: uv run pip-audit --strict --progress-spinner off

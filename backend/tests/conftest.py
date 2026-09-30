@@ -36,7 +36,9 @@ def settings() -> Settings:
 async def app(settings: Settings):  # type: ignore[no-untyped-def]
     application = create_app(settings)
     async with application.state.db.engine.begin() as conn:
-        await conn.run_sync(Base.metadata.drop_all)
+        # A fresh schema, not drop_all: tables left by a branch with other models would linger.
+        await conn.execute(text("DROP SCHEMA public CASCADE"))
+        await conn.execute(text("CREATE SCHEMA public"))
         await conn.run_sync(Base.metadata.create_all)
     yield application
     await application.state.db.dispose()
