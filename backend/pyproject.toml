@@ -1,0 +1,66 @@
+[project]
+name = "curinga-backend"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.0",
+    "argon2-cffi>=25.1.0",
+    "asyncpg>=0.31.0",
+    "fastapi>=0.142.1",
+    "pydantic-settings>=2.15.0",
+    "sqlalchemy[asyncio]>=2.1.1",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "httpx-ws>=0.9.0",
+    "hypothesis>=6.168.3",
+    "import-linter>=2.15",
+    "mypy>=2.3.1",
+    "pip-audit>=2.10.1",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+    "ruff>=0.16.9",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+plugins = ["pydantic.mypy"]
+
+[tool.importlinter]
+root_package = "app"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Engine is pure (no platform imports)"
+type = "forbidden"
+# "*.engine" resolves to app.engine (the only root package is app) and, as a package, covers
+# app/engine/__init__.py and every submodule. An exact "app.engine" errors while the package does
+# not exist yet; switch to ["app.engine"] once Task 4 has landed.
+source_modules = ["*.engine"]
+forbidden_modules = ["app.api", "app.ws", "app.services", "app.db", "app.core", "fastapi", "starlette", "sqlalchemy", "pydantic"]
+
+[[tool.importlinter.contracts]]
+name = "Layers: api/ws -> services -> db"
+type = "layers"
+# Parenthesised layers are optional until they exist (services: Task 3, ws: Task 11).
+layers = ["app.main", "app.api | (app.ws)", "(app.services)", "app.db"]
