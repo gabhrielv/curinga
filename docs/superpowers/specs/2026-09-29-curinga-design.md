@@ -1,4 +1,4 @@
-# Caos & Cartas — Spec de Design (guarda-chuva + F0/F1 detalhadas)
+# Curinga — Spec de Design (guarda-chuva + F0/F1 detalhadas)
 
 - **Data:** 2026-09-29
 - **Status:** aguardando revisão do Gabhriel
@@ -57,7 +57,7 @@ Dois modos:
 ### 3.1 Estrutura do repositório
 
 ```
-caos-e-cartas/
+curinga/
 ├─ backend/
 │  ├─ app/
 │  │  ├─ engine/          PURO: sem I/O, sem FastAPI, sem banco, sem relógio de parede
@@ -396,7 +396,7 @@ Tabelas de fases futuras: `runs`, `run_actions` (F4); `cosmetics_owned`, `daily_
 ## 11. Segurança
 
 - **Senhas:** argon2id (argon2-cffi, parâmetros OWASP).
-- **Sessão:** token de 256 bits guardado **com hash** no banco, cookie `cc_session` com `httpOnly`, `Secure`, `SameSite=Lax`, 30 dias deslizantes. Logout invalida no servidor.
+- **Sessão:** token de 256 bits guardado **com hash** no banco, cookie `curinga_session` com `httpOnly`, `Secure`, `SameSite=Lax`, 30 dias deslizantes. Logout invalida no servidor.
 - **CSRF:** SameSite + checagem de `Origin` em todo REST que altera estado e no handshake WS.
 - **Rate limit:** login 5/min por IP+usuário; cadastro 3/h por IP; criação de sala 10/h por usuário; mensagens WS (§9.3).
 - **Convidado:** conta real com `is_guest`, que pode virar conta completa. É apagada após 30 dias inativa.
@@ -474,7 +474,7 @@ Ativação: `"env": {"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"}` em `.claude/s
 - Os revisores leem PRs via `gh` e usam as skills superpowers:requesting-code-review / security-review. Os coders tratam os comentários com superpowers:receiving-code-review.
 
 ### 15.2 Git e GitHub
-- Repo **privado** `gabhrielv/caos-e-cartas`. `main` protegida, exigindo **CI verde** (não dá para exigir aprovação, porque todos usam a mesma conta).
+- Repo **privado** `gabhrielv/curinga`. `main` protegida, exigindo **CI verde** (não dá para exigir aprovação, porque todos usam a mesma conta).
 - Uma branch por tarefa, **um PR pequeno por tarefa**, comentado pelo code-reviewer e pelo security-reviewer. O coder corrige e o líder faz o squash-merge com CI verde.
 - **Conventional Commits** (`feat(blackjack): …`). Autor configurado no repo: **Gabhriel Velasco**.
 - **Proibido qualquer rastro de IA em commits e PRs:** sem `Co-Authored-By`, sem `Claude-Session`, sem "Generated with…". Regra repassada a todos os agentes.
@@ -580,7 +580,7 @@ Ativação: `"env": {"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"}` em `.claude/s
 | 30 | Time | 6 agentes (com QA) |
 | 31 | Ordem | Fatia vertical com o 21 primeiro |
 | 32 | Git | GitHub privado + PR por tarefa |
-| 33 | Nome | Caos & Cartas |
+| 33 | Nome | Curinga (renomeado de "Caos & Cartas" após a revisão) |
 | 34 | Mobile | Responsivo de primeira classe |
 | 35 | Chat | Nenhum |
 | 36 | Visual | Balatro + empréstimos (nintendo-2001, lamborghini, theverge) |
