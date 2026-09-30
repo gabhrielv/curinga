@@ -1,0 +1,21 @@
+name: curinga # one compose project shared by every worktree (they all use host port 5433)
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: curinga
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-curinga}
+      POSTGRES_DB: curinga
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backend/scripts/init-test-db.sql:/docker-entrypoint-initdb.d/10-extra-dbs.sql:ro
+    ports:
+      - "127.0.0.1:5433:5432" # 5432 is often taken by a local Postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U curinga -d curinga"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  pgdata:
