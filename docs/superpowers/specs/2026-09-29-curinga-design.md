@@ -414,15 +414,14 @@ Tabelas de fases futuras: `runs`, `run_actions` (F4); `cosmetics_owned`, `daily_
 - **Rotas:** `/` (hub: jogar run, criar sala, perfil) · `/entrar` · `/run` · `/r/:token` · `/replay/:id` · `/perfil` · `/config`.
 - **Componentes de jogo "burros":** recebem a `view` e emitem intenções. **Nenhuma regra no front.** Os lances legais vêm do servidor.
 - **Rede:** um cliente WS com reconexão automática (backoff) e reenvio de `join_room`, com o estado da partida num store Zustand. O REST passa pelo TanStack Query, com tipos gerados do OpenAPI.
-- **Direção visual aprovada** (`DESIGN.md` próprio, escrito com a skill stitch-design-taste, inspirado no Balatro):
-  - fundo psicodélico em redemoinho animado (`#2a0f3d → #0e3b2e`) + scanlines CRT sutis e **desligáveis**;
-  - mesa de feltro `#0f5c3a` com vinheta;
-  - botões **chanfrados** com sombra dura (`0 4px 0`): vermelho `#e0403a`, azul `#2f7de1`, **laranja primário `#f39c28`** (referência nintendo-2001);
-  - **bosses, Ascensão e vitória em preto `#000` + dourado `#FFC000`** (referência lamborghini);
-  - **neon menta `#3cffd0` + ultravioleta `#5200ff` exclusivamente nos eventos de caos** (referência theverge);
-  - títulos em **Pixelify Sans**, texto em sans legível no celular;
-  - animações "suculentas" com Motion (números pulam, cartas tremem, fichas contam, o anúncio de caos "rasga" a tela);
-  - camada de partículas só em ~5 momentos (lava, névoa, brilho do curinga, vitória, anúncio).
+- **Direção visual aprovada:** "Salle Privée" (revista em 01/10; detalhes em `2026-10-01-salle-privee-design.md`):
+  - sala de laca verde-escura (`#0c1612`) com moldura de filete dourado duplo e leque art déco atrás do dealer; sem redemoinho e sem CRT;
+  - mesa de feltro verde-garrafa (`#14583c`) com borda em filete dourado duplo;
+  - ouro (`#d4af37` / `#f3dd92`) para ação principal; fichas de marfim, bordô e verde;
+  - **bosses, Ascensão e vitória em preto `#000` + dourado `#FFC000`**;
+  - **menta `#3cffd0` + ultravioleta `#5200ff` exclusivamente nos eventos de caos**, numa cartela art déco de filete duplo;
+  - títulos e números em **Limelight**, texto em **Josefin Sans** (auto-hospedadas);
+  - camada de recompensa no estilo do Balatro: desfecho de cada rodada encenado, vitórias em três níveis (número contando e tremendo, fichas voando, confete dourado, tremor de tela) e tela de vitória da partida.
 - **Acessibilidade:** `prefers-reduced-motion`, CRT desligável, contraste AA no texto, jogo inteiro navegável por teclado.
 - **Áudio:** ~20 efeitos CC0, volume e mudo, nada toca antes do primeiro gesto do usuário.
 - **i18n:** PT-BR e EN desde o dia 1, com os códigos de erro traduzidos.
@@ -589,3 +588,6 @@ Ativação: `"env": {"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"}` em `.claude/s
 | 38 | Motor | Reducer puro + pipeline de regras (RNG trocado de PCG32 para SHA-256 em modo contador em 30/09, após auditoria de segurança) |
 | 39 | Draft | Carta aleatória em jogo no meio da partida → o vencedor leva; mão de 3; a 4ª entra e descarta-se uma; na sala, vale na série |
 | 40 | Progressão | Sem nível/XP; cosméticos por ato vencido; missões dão bônus para a próxima run |
+| 41 | Visual (01/10) | Direção "Salle Privée" (laca, ouro, art déco) no lugar do Balatro psicodélico |
+| 42 | Caos (01/10) | O evento de caos aparece numa cartela art déco de filete duplo menta, sem ornamentos nas pontas |
+| 43 | Recompensa (01/10) | Muito efeito nas vitórias de mão e de partida, no estilo do Balatro, em três níveis pelo tamanho do ganho |
