@@ -11,7 +11,9 @@
     "copy": "Copiar",
     "copied": "Copiado!",
     "you": "Você",
-    "guest": "Convidado"
+    "guest": "Convidado",
+    "skipToContent": "Pular para o conteúdo",
+    "account": "Conta: {{name}}"
   },
   "cards": {
     "faceDown": "carta virada para baixo",
@@ -41,7 +43,8 @@
     "usernameHint": "3 a 20 letras, números ou _",
     "passwordHint": "Mínimo de 8 caracteres",
     "upgradeTitle": "Salvar sua conta",
-    "upgrade": "Salvar conta"
+    "upgrade": "Salvar conta",
+    "guestLogoutHint": "Convidados perdem a conta ao sair. Salve a conta antes para manter seu progresso."
   },
   "hub": {
     "hello": "Olá, {{name}}",
@@ -149,6 +152,11 @@
     "next": "Próximo",
     "seed": "Seed",
     "commit": "Compromisso"
+  },
+  "notFound": {
+    "title": "Página não encontrada",
+    "body": "Este endereço não leva a nenhuma mesa.",
+    "back": "Voltar ao início"
   },
   "errors": {
     "UNAUTHENTICATED": "Entre na sua conta para continuar.",
