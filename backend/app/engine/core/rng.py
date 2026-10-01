@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TypeVar
 
 T = TypeVar("T")
@@ -27,6 +27,7 @@ SEED_BYTES = 16
 _DOMAIN = b"curinga-stream|"
 _SEPARATOR = b"\xff"
 _KEY_BYTES = 32
+_BLOCK_BYTES = 32
 _MASK32 = (1 << 32) - 1
 
 
@@ -37,22 +38,35 @@ def check_seed(seed: bytes) -> None:
 
 @dataclass(frozen=True, slots=True)
 class RngState:
-    """Serializable snapshot of a generator. Server-side only: never sent to clients."""
+    """Serializable snapshot of a generator. Server-side only: never sent to clients.
 
-    key: bytes
+    ``key`` and ``buffer`` stay out of ``repr``, so a log line or a traceback that prints a game
+    state never leaks what the next cards are.
+    """
+
+    key: bytes = field(repr=False)
     counter: int  # next block to hash
-    buffer: bytes = b""  # unread bytes of the current block
+    buffer: bytes = field(default=b"", repr=False)  # unread bytes of the current block
 
 
 class Rng:
     """Mutable generator. Game states store ``RngState`` snapshots; a live ``Rng`` only exists
-    inside a single ``apply`` call."""
+    inside a single ``apply`` call.
+
+    Restore each stream once per transition and save it once at the end: two generators restored
+    from the same snapshot yield the same values, so a second ``from_state`` of a stream already
+    used in that transition would repeat its draws.
+    """
 
     __slots__ = ("_buffer", "_counter", "_key")
 
     def __init__(self, snapshot: RngState) -> None:
         if len(snapshot.key) != _KEY_BYTES:
             raise ValueError(f"key must be {_KEY_BYTES} bytes")
+        if snapshot.counter < 0:
+            raise ValueError("counter must be non-negative")
+        if len(snapshot.buffer) % 4 or len(snapshot.buffer) >= _BLOCK_BYTES:
+            raise ValueError("buffer must hold whole u32 values left from one block")
         self._key = snapshot.key
         self._counter = snapshot.counter
         self._buffer = snapshot.buffer
