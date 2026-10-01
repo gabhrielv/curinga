@@ -36,7 +36,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             room.cancel_tasks()
         await app.state.db.dispose()
 
-    app = FastAPI(title="Curinga API", version="0.1.0", lifespan=lifespan)
+    # Production serves no API docs: the schema is exported at build time (scripts/export_openapi).
+    docs = settings.environment != "prod"
+    app = FastAPI(
+        title="Curinga API",
+        version="0.1.0",
+        lifespan=lifespan,
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
     app.state.settings = settings
     app.state.db = Database(settings.database_url)
     app.state.limits = Limits(settings)

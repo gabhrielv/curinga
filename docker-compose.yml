@@ -1,21 +1,87 @@
 name: curinga # one compose project shared by every worktree (they all use host port 5433)
 
+# Secrets come from .env (copy .env.example). No defaults: a missing password stops compose.
+x-hardened: &hardened
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  restart: unless-stopped
+
 services:
   db:
     image: postgres:16-alpine
+    # terse: a failing CHECK must not print the whole row (password hash included) to the log.
+    command: ["postgres", "-c", "log_error_verbosity=terse"]
     environment:
       POSTGRES_USER: curinga
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-curinga}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (see .env.example)}
       POSTGRES_DB: curinga
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env (see .env.example)}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backend/scripts/init-test-db.sql:/docker-entrypoint-initdb.d/10-extra-dbs.sql:ro
+      - ./backend/scripts/init-app-role.sh:/docker-entrypoint-initdb.d/20-app-role.sh:ro
     ports:
-      - "127.0.0.1:5433:5432" # 5432 is often taken by a local Postgres
+      - "127.0.0.1:5433:5432" # dev and tests only; 5432 is often taken by a local Postgres
+    networks: [internal]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U curinga -d curinga"]
       interval: 3s
       retries: 20
 
+  api:
+    <<: *hardened
+    build: ./backend
+    environment:
+      CURINGA_ENVIRONMENT: prod
+      CURINGA_DATABASE_URL: postgresql+asyncpg://curinga_app:${APP_DB_PASSWORD}@db:5432/curinga
+      CURINGA_ALLOWED_ORIGINS: '["https://${SITE_ADDRESS:-localhost}"]'
+      CURINGA_COOKIE_SECURE: "true"
+      CURINGA_PROXY_IP: 172.30.0.10 # web, the only client allowed to set X-Forwarded-For
+      CURINGA_RECONNECT_GRACE_SECONDS: ${CURINGA_RECONNECT_GRACE_SECONDS:-90}
+    tmpfs: [/tmp]
+    networks: [internal]
+    # No published port: only Caddy reaches the API.
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 5s
+      retries: 20
+
+  web:
+    <<: *hardened
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-localhost}
+    # Caddy runs unprivileged without file capabilities (no-new-privileges strips them), so
+    # the container lets any user bind 80/443 instead.
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
+    ports:
+      - "80:80"
+      - "443:443"
+    tmpfs: [/tmp]
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      internal:
+        ipv4_address: 172.30.0.10
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  internal:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:
