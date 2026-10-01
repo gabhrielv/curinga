@@ -112,6 +112,15 @@ export function BlackjackTable({ view, names, onAction, deadlines = {} }: Blackj
     lastAnnounced.current = announced
   }, [announced])
 
+  // One soft "card" tick whenever new cards land on the table (deal, hit, dealer draws).
+  const cardsOnTable = view.dealer.cards.length + view.dealer.hidden
+    + view.seats.reduce((sum, seat) => sum + seat.hands.reduce((n, hand) => n + hand.cards.length, 0), 0)
+  const lastCards = useRef(cardsOnTable)
+  useEffect(() => {
+    if (cardsOnTable > lastCards.current) play('card')
+    lastCards.current = cardsOnTable
+  }, [cardsOnTable])
+
   const turnName = view.turn ? names[view.turn.seat] ?? '?' : null
   const dealerCards = [...view.dealer.cards, ...Array<null>(view.dealer.hidden).fill(null)]
   const send = (action: ActionPayload) => {
