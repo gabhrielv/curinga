@@ -104,4 +104,28 @@ describe('RoomPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Fechar aviso' }))
     expect(screen.queryByRole('alert')).toBeNull()
   })
+
+  it('marks a seat a bot is playing for a player who dropped', async () => {
+    renderApp(`/r/${TOKEN}`)
+    await waitFor(() => expect(FakeSocket.instances).toHaveLength(1))
+    const socket = FakeSocket.instances[0]!
+    act(() => socket.open())
+    const seats = [
+      { kind: 'user', name: 'ana_1', user_id: ME.id, connected: true, bot_controlled: false },
+      { kind: 'user', name: 'bia_2', user_id: 'u2', connected: false, bot_controlled: true },
+    ]
+    act(() => socket.receive(roomState({ match: { id: 'm1', commit: 'ab', version: 3, finished: false, seats } })))
+    act(() => socket.receive({
+      type: 'match_view', match_id: 'm1', version: 3, seat: 0, deadlines: {},
+      view: {
+        game: 'blackjack', phase: 'betting', round: 2, total_rounds: 10, target: 21, dealer_threshold: 17, min_bet: 10, max_bet: 500,
+        dealer: { cards: [], hidden: 0, total: null }, turn: null, events: { active: [], pending: [] },
+        draft: { enabled: false, stake: null }, shoe_remaining: 300, last_round: null, you: null,
+        seats: [0, 1].map((seat) => ({ seat, chips: 1000, eliminated: false, bet: null, hands: [], insurance_uses: 0,
+          chaos_hand_size: 0, chaos_hand: null, pending_discard: false })),
+      },
+    }))
+    expect(await screen.findByRole('region', { name: 'bia_2 (bot jogando)' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'ana_1' })).toBeInTheDocument()
+  })
 })
