@@ -17,6 +17,8 @@ from app.services.matches import MatchService
 from app.services.recovery import recover
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRegistry
+from app.services.sockets import SessionSockets
+from app.ws import endpoint
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -38,6 +40,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.db = Database(settings.database_url)
     app.state.limits = Limits(settings)
+    app.state.sockets = SessionSockets()
     app.state.matches = MatchService(app.state.db, settings)
     app.state.rooms = RoomService(app.state.db, settings, RoomRegistry(), app.state.matches)
     install_error_handlers(app)
@@ -45,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth.router)
     app.include_router(me.router)
     app.include_router(rooms.router)
+    app.include_router(endpoint.router)
     return app
 
 

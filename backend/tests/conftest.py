@@ -57,6 +57,9 @@ async def clean_db(request: pytest.FixtureRequest) -> AsyncIterator[None]:
     application = request.getfixturevalue("app")
     application.state.limits = Limits(application.state.settings)  # each test starts unthrottled
     yield
+    for room in application.state.rooms.registry.all():  # no timer or bot outlives its test
+        room.cancel_tasks()
+        application.state.rooms.registry.remove(room)
     tables = ", ".join(t.name for t in reversed(Base.metadata.sorted_tables))
     if not tables:
         return

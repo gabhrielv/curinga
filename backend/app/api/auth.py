@@ -14,7 +14,10 @@ from app.api.deps import (
 )
 from app.api.schemas import CredentialsIn, LoginIn, MeOut
 from app.core.origin import require_trusted_origin
+from app.core.security import token_hash
 from app.db.models import User
+
+CLOSE_UNAUTHENTICATED = 4401  # the WebSocket close code for a session that is gone
 
 router = APIRouter(
     prefix="/api/auth", tags=["auth"], dependencies=[Depends(require_trusted_origin)]
@@ -69,7 +72,10 @@ async def login(
 async def logout(
     request: Request, response: Response, auth: AuthDep, settings: SettingsDep
 ) -> None:
-    await auth.logout(request.cookies.get(SESSION_COOKIE))
+    token = request.cookies.get(SESSION_COOKIE)
+    await auth.logout(token)
+    if token:  # this session's open sockets go too
+        await request.app.state.sockets.close_session(token_hash(token), CLOSE_UNAUTHENTICATED)
     clear_session_cookie(response, settings)
 
 
