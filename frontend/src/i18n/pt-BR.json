@@ -13,6 +13,23 @@
     "you": "Você",
     "guest": "Convidado"
   },
+  "cards": {
+    "faceDown": "carta virada para baixo",
+    "name": "{{rank}} de {{suit}}",
+    "cursed": "{{name}}, amaldiçoada",
+    "ranks": {
+      "A": "ás",
+      "K": "rei",
+      "Q": "dama",
+      "J": "valete"
+    },
+    "suits": {
+      "S": "espadas",
+      "H": "copas",
+      "D": "ouros",
+      "C": "paus"
+    }
+  },
   "auth": {
     "title": "Entrar na mesa",
     "login": "Entrar",
