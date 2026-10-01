@@ -11,7 +11,6 @@ import { errorText } from '../net/errors'
 const LANGUAGE_NAMES: Record<Locale, string> = { 'pt-BR': 'Português (Brasil)', en: 'English' }
 
 interface Settings {
-  crt?: boolean
   volume?: number
   reduced_motion?: boolean
 }
@@ -47,11 +46,6 @@ export function SettingsPage() {
           </select>
         </div>
         <label className="flex min-h-11 items-center justify-between gap-3">
-          {t('settings.crt')}
-          <input type="checkbox" className={`size-5 ${CONTROL}`} checked={settings.crt ?? true}
-            onChange={(e) => update.mutate({ settings: { crt: e.target.checked } })} />
-        </label>
-        <label className="flex min-h-11 items-center justify-between gap-3">
           {t('settings.reducedMotion')}
           <input type="checkbox" className={`size-5 ${CONTROL}`} checked={settings.reduced_motion ?? false}
             onChange={(e) => update.mutate({ settings: { reduced_motion: e.target.checked } })} />
@@ -73,14 +67,14 @@ export function SettingsPage() {
               <input id={`${id}-user`} name="username" className={FIELD} autoComplete="username" autoCapitalize="none"
                 spellCheck={false} aria-describedby={`${id}-user-hint`} value={username}
                 onChange={(e) => setUsername(e.target.value)} maxLength={20} />
-              <span id={`${id}-user-hint`} className="text-sm text-ink-dim">{t('auth.usernameHint')}</span>
+              <span id={`${id}-user-hint`} className="text-sm text-ivory-dim">{t('auth.usernameHint')}</span>
             </div>
             <div className="flex flex-col gap-1">
               <label htmlFor={`${id}-pass`} className="text-sm">{t('auth.password')}</label>
               <input id={`${id}-pass`} name="password" type="password" className={FIELD} autoComplete="new-password"
                 aria-describedby={`${id}-pass-hint`} value={password}
                 onChange={(e) => setPassword(e.target.value)} maxLength={128} />
-              <span id={`${id}-pass-hint`} className="text-sm text-ink-dim">{t('auth.passwordHint')}</span>
+              <span id={`${id}-pass-hint`} className="text-sm text-ivory-dim">{t('auth.passwordHint')}</span>
             </div>
             {upgrade.error && <p role="alert" className="text-sm text-danger">{errorText(t, upgrade.error)}</p>}
             <BevelButton type="submit" disabled={!USERNAME_RE.test(username) || password.length < 8 || upgrade.isPending}>
@@ -90,8 +84,8 @@ export function SettingsPage() {
         </Panel>
       )}
       <div className="flex flex-col gap-2">
-        {me.is_guest && <p id={`${id}-logout-hint`} className="text-ink-dim">{t('auth.guestLogoutHint')}</p>}
-        <BevelButton variant="red" disabled={logout.isPending}
+        {me.is_guest && <p id={`${id}-logout-hint`} className="text-ivory-dim">{t('auth.guestLogoutHint')}</p>}
+        <BevelButton variant="danger" disabled={logout.isPending}
           aria-describedby={me.is_guest ? `${id}-logout-hint` : undefined}
           onClick={() => logout.mutate()}>
           {t('auth.logout')}

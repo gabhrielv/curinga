@@ -34,9 +34,9 @@ export function PlayingCard({ card, size = 'md', cursed = false }: PlayingCardPr
         role="img"
         aria-label={t('cards.faceDown')}
         {...motionProps}
-        className={cx(dims.box, 'relative shrink-0 rounded-md border-2 border-card-black card-back shadow-hard-sm')}
+        className={cx(dims.box, 'relative shrink-0 rounded-md border border-gold card-back shadow-[0_2px_0_rgb(0_0_0/0.18),0_8px_14px_-6px_rgb(0_0_0/0.6)]')}
       >
-        <span aria-hidden className="absolute inset-1 rounded-sm border-2 border-card/70" />
+        <span aria-hidden className="absolute inset-1 rounded-sm border border-gold/60" />
       </motion.div>
     )
   }
@@ -59,9 +59,9 @@ export function PlayingCard({ card, size = 'md', cursed = false }: PlayingCardPr
       {...motionProps}
       className={cx(
         dims.box,
-        'relative shrink-0 rounded-md border-2 border-card-black bg-card font-display font-bold shadow-hard-sm',
+        'relative shrink-0 rounded-md border border-gold bg-card font-body font-bold shadow-[0_2px_0_rgb(0_0_0/0.18),0_8px_14px_-6px_rgb(0_0_0/0.6)]',
         red ? 'text-card-red' : 'text-card-black',
-        cursed && 'ring-4 ring-chaos-uv neon-glow',
+        cursed && 'ring-2 ring-chaos-uv ring-offset-1 ring-offset-chaos-mint',
       )}
     >
       <span aria-hidden className={cx(dims.index, 'absolute left-1 top-0.5 flex flex-col items-center leading-none')}>

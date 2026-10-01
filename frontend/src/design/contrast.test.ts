@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import css from '../index.css?raw'
-import { MAX_SWIRL_LUMINANCE } from './swirl'
 
 // Reads the @theme color tokens straight from index.css, so a token edit that breaks
 // WCAG AA or drifts from the approved palette fails here (see DESIGN.md §2).
@@ -23,22 +22,29 @@ function contrast(a: string, b: string): number {
 
 // [text token, background token]: every pairing DESIGN.md allows for text.
 const TEXT_PAIRS: [string, string][] = [
-  ['ink', 'night'],
-  ['ink', 'night-raised'],
-  ['ink', 'felt'],
-  ['ink-dim', 'night'],
-  ['ink-dim', 'night-raised'],
-  ['ink-dim', 'felt'],
-  ['night', 'orange'],
-  ['night', 'red'],
-  ['night', 'blue'],
-  ['boss', 'gold'],
-  ['gold', 'boss'],
-  ['danger', 'night'],
-  ['danger', 'night-raised'],
-  ['danger', 'felt-dark'],
-  ['chaos-mint', 'night'],
-  ['ink', 'chaos-uv'],
+  ['ivory', 'room'],
+  ['ivory', 'room-raised'],
+  ['ivory', 'felt'],
+  ['ivory', 'felt-edge'],
+  ['ivory', 'bordeaux'],
+  ['ivory-dim', 'room'],
+  ['ivory-dim', 'room-raised'],
+  ['ivory-dim', 'felt'],
+  ['ivory-dim', 'felt-edge'],
+  ['gold-light', 'room'],
+  ['gold-light', 'felt'],
+  ['gold-light', 'felt-edge'],
+  ['gold', 'room'],
+  ['room', 'gold-light'],
+  ['room', 'gold-deep'],
+  ['bordeaux-light', 'room'],
+  ['danger', 'room'],
+  ['danger', 'felt-edge'],
+  ['chaos-mint', 'chaos-ink'],
+  ['chaos-text', 'chaos-ink'],
+  ['chaos-mint', 'felt'],
+  ['ceremony', 'boss'],
+  ['boss', 'ceremony'],
   ['card-red', 'card'],
   ['card-black', 'card'],
 ]
@@ -50,25 +56,23 @@ describe('design tokens', () => {
     expect(contrast(tokens[text]!, tokens[background]!)).toBeGreaterThanOrEqual(4.5)
   })
 
-  it('keeps Chalk text readable on the brightest swirl pixel', () => {
-    // Only Chalk may sit on the swirl (DESIGN.md §2). The CRT film is drawn under the plates
-    // and only darkens the swirl, so the shader's luminance cap is the worst case.
-    const chalk = luminance(tokens.ink!)
-    expect((chalk + 0.05) / (MAX_SWIRL_LUMINANCE + 0.05)).toBeGreaterThanOrEqual(4.5)
-  })
-
-  it('keeps the colors approved in the spec (§12)', () => {
+  it('keeps the colors approved in the Salle Privée spec (§3.2)', () => {
     expect(tokens).toMatchObject({
-      'swirl-a': '#2a0f3d',
-      'swirl-b': '#0e3b2e',
-      felt: '#0f5c3a',
-      red: '#e0403a',
-      blue: '#2f7de1',
-      orange: '#f39c28',
-      boss: '#000000',
-      gold: '#ffc000',
+      room: '#0c1612',
+      felt: '#14583c',
+      'felt-edge': '#0a3524',
+      gold: '#d4af37',
+      'gold-light': '#f3dd92',
+      ivory: '#f6efdc',
+      bordeaux: '#6b1020',
       'chaos-mint': '#3cffd0',
       'chaos-uv': '#5200ff',
+      boss: '#000000',
+      ceremony: '#ffc000',
     })
+  })
+
+  it('has no tokens left from the swirl room', () => {
+    for (const old of ['night', 'ink', 'orange', 'blue', 'swirl-a']) expect(tokens[old], old).toBeUndefined()
   })
 })

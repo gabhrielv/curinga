@@ -58,7 +58,7 @@ export function RoomConfigForm({ initial = DEFAULT_CONFIG, submitLabel, busy, on
         <div className="grid grid-cols-2 gap-2">
           {MODES.map((mode) => (
             <BevelButton key={mode} size="sm" aria-pressed={config.events_mode === mode}
-              variant={config.events_mode === mode ? 'primary' : 'ghost'}
+              variant={config.events_mode === mode ? 'primary' : 'secondary'}
               onClick={() => setConfig({ ...config, events_mode: mode })}>
               {t(MODE_KEY[mode])}
             </BevelButton>

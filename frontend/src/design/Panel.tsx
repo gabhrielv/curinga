@@ -1,28 +1,22 @@
 import type { HTMLAttributes } from 'react'
 import { cx } from './cx'
 
-export type PanelTone = 'night' | 'felt' | 'boss' | 'chaos'
+export type PanelTone = 'room' | 'felt' | 'boss' | 'chaos'
 
-// Tones carry the color-scope rules: boss is the only black+gold surface, chaos the only
-// mint+ultraviolet one (DESIGN.md §2).
+// Tones carry the color-scope rules: boss is the only black + ceremony-gold surface, chaos the
+// only mint + ultraviolet one (DESIGN.md §2).
 const TONES: Record<PanelTone, string> = {
-  night: 'bg-night/85 border-black/60',
-  felt: 'border-black/60 bg-felt bg-[radial-gradient(ellipse_at_center,var(--color-felt)_45%,var(--color-felt-dark))]',
-  boss: 'bg-boss border-gold',
-  chaos: 'relative bg-night/90 border-chaos-mint neon-glow',
+  room: 'bg-room/85 border-gold/45 shadow-[inset_0_0_0_4px_var(--color-room),inset_0_0_0_5px_rgb(212_175_55/0.25)]',
+  felt: 'border-gold bg-[radial-gradient(80%_60%_at_50%_10%,var(--color-felt),var(--color-felt-edge)_75%)]',
+  boss: 'bg-boss border-ceremony',
+  chaos: 'bg-chaos-ink border-chaos-mint',
 }
 
 export interface PanelProps extends HTMLAttributes<HTMLDivElement> {
   tone?: PanelTone
 }
 
-/** A plate on the swirl or the felt: lit top edge, hard drop, no blur. */
-export function Panel({ tone = 'night', className, ...rest }: PanelProps) {
-  return (
-    <div
-      data-tone={tone}
-      className={cx('rounded-2xl border-2 p-4 shadow-hard inset-shadow-bevel', TONES[tone], className)}
-      {...rest}
-    />
-  )
+/** A plate in the room: lacquer with a double gold rule, or felt, boss and chaos surfaces. */
+export function Panel({ tone = 'room', className, ...rest }: PanelProps) {
+  return <div data-tone={tone} className={cx('rounded-2xl border p-4', TONES[tone], className)} {...rest} />
 }

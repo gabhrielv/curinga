@@ -22,7 +22,7 @@ function InvalidRoomLink() {
   return (
     <Panel className="mx-auto mt-6 flex max-w-sm flex-col gap-3">
       <h1 className="font-display text-2xl tracking-wide">{t('room.invalidLink')}</h1>
-      <p className="text-ink-dim">{t('room.invalidLinkBody')}</p>
+      <p className="text-ivory-dim">{t('room.invalidLinkBody')}</p>
       <Link to="/" className="inline-flex min-h-11 items-center font-display tracking-wide underline underline-offset-4">
         {t('notFound.back')}
       </Link>
@@ -95,7 +95,7 @@ function Room({ token }: { token: string }) {
   return (
     <div className="flex flex-col gap-4">
       {store.lastError && (
-        <div role="alert" className="flex items-center justify-between gap-2 rounded-lg bg-red/80 px-3 py-1 text-sm">
+        <div role="alert" className="flex items-center justify-between gap-2 rounded-lg bg-bordeaux/90 px-3 py-1 text-sm">
           <span>{t(`errors.${store.lastError.code}`, { defaultValue: store.lastError.message })}</span>
           <button type="button" aria-label={t('common.dismiss')} onClick={store.clearError}
             className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md font-display text-lg hover:bg-black/20">
@@ -103,7 +103,7 @@ function Room({ token }: { token: string }) {
           </button>
         </div>
       )}
-      {store.status === 'reconnecting' && <p className="text-sm text-ink-dim">{t('room.reconnecting')}</p>}
+      {store.status === 'reconnecting' && <p className="text-sm text-ivory-dim">{t('room.reconnecting')}</p>}
 
       {running && store.match ? (
         <BlackjackTable view={store.match.view} names={names} deadlines={store.match.deadlines}
@@ -112,7 +112,7 @@ function Room({ token }: { token: string }) {
         <>
           {over && (
             <Panel tone="boss">
-              <h2 className="font-display text-2xl tracking-wide text-gold">{t('room.podium')}</h2>
+              <h2 className="font-display text-2xl tracking-wide text-ceremony">{t('room.podium')}</h2>
               <ol className="mt-2 flex flex-col gap-1">
                 {Object.entries(over.result.scores).sort((a, b) => b[1] - a[1]).map(([seat, chips]) => (
                   <li key={seat} className="font-display">
@@ -140,14 +140,14 @@ function Room({ token }: { token: string }) {
             </div>
             <ul className="grid gap-2 sm:grid-cols-2">
               {room.lobby.map((seat, index) => (
-                <li key={index} className="flex min-h-11 items-center justify-between gap-2 rounded-lg bg-felt-dark/80 px-3 py-2">
+                <li key={index} className="flex min-h-11 items-center justify-between gap-2 rounded-lg bg-felt-edge/80 px-3 py-2">
                   <span className="min-w-0 truncate font-display">
                     {index + 1}. {seat ? seat.name : t('room.empty')}
-                    {seat && !seat.connected && <span className="ml-2 text-xs text-ink-dim">({t('room.offline')})</span>}
+                    {seat && !seat.connected && <span className="ml-2 text-xs text-ivory-dim">({t('room.offline')})</span>}
                   </span>
                   {seat === null && <BevelButton size="sm" onClick={() => store.takeSeat(index)}>{t('room.sit')}</BevelButton>}
                   {seat?.user_id === me?.id && (
-                    <BevelButton size="sm" variant="ghost" onClick={store.leaveSeat}>{t('room.standUp')}</BevelButton>
+                    <BevelButton size="sm" variant="secondary" onClick={store.leaveSeat}>{t('room.standUp')}</BevelButton>
                   )}
                 </li>
               ))}
@@ -157,17 +157,17 @@ function Room({ token }: { token: string }) {
                 <BevelButton size="lg" disabled={!room.lobby.some(Boolean)} onClick={store.start}>
                   {over ? t('room.rematch') : t('room.start')}
                 </BevelButton>
-                <BevelButton variant="ghost" onClick={() => setEditing((v) => !v)}>{t('room.edit')}</BevelButton>
-                {!confirmClose && <BevelButton variant="red" onClick={() => setConfirmClose(true)}>{t('room.close')}</BevelButton>}
+                <BevelButton variant="secondary" onClick={() => setEditing((v) => !v)}>{t('room.edit')}</BevelButton>
+                {!confirmClose && <BevelButton variant="danger" onClick={() => setConfirmClose(true)}>{t('room.close')}</BevelButton>}
               </div>
             ) : (
-              <p className="text-sm text-ink-dim">{t('room.waiting')}</p>
+              <p className="text-sm text-ivory-dim">{t('room.waiting')}</p>
             )}
             {isHost && confirmClose && (
               <div role="group" aria-label={t('room.closeConfirm')} className="flex flex-wrap items-center gap-2">
                 <span>{t('room.closeConfirm')}</span>
-                <BevelButton variant="red" onClick={store.closeRoom}>{t('room.closeYes')}</BevelButton>
-                <BevelButton variant="ghost" onClick={() => setConfirmClose(false)}>{t('common.cancel')}</BevelButton>
+                <BevelButton variant="danger" onClick={store.closeRoom}>{t('room.closeYes')}</BevelButton>
+                <BevelButton variant="secondary" onClick={() => setConfirmClose(false)}>{t('common.cancel')}</BevelButton>
               </div>
             )}
             {isHost && editing && (

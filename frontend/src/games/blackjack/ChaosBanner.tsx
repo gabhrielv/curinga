@@ -26,9 +26,9 @@ export function ChaosBanner({ active, pending, names }: {
       <span className="font-display text-chaos-mint">
         {kind === 'active' ? `⚡ ${t('events.active')}` : `⏳ ${t('events.next')}`}: {t(`events.${event.id}.name`)}
       </span>
-      <span className="block text-sm text-ink">{describe(t, event)}</span>
+      <span className="block text-sm text-ivory">{describe(t, event)}</span>
       {event.owner !== null && names[event.owner] && (
-        <span className="text-xs text-ink-dim">{t('events.by', { name: names[event.owner] })}</span>
+        <span className="text-xs text-ivory-dim">{t('events.by', { name: names[event.owner] })}</span>
       )}
     </motion.li>
   )

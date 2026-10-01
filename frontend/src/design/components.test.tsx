@@ -2,9 +2,10 @@ import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { i18n } from '../i18n'
 import { BevelButton } from './BevelButton'
-import { CrtOverlay } from './CrtOverlay'
+import { BalancePlaque } from './BalancePlaque'
 import { Panel } from './Panel'
 import { PlayingCard } from './PlayingCard'
+import { SalleRoom } from './SalleRoom'
 
 describe('design components', () => {
   describe('in English', () => {
@@ -47,21 +48,34 @@ describe('design components', () => {
 
   it('exposes the panel tone so chaos and boss surfaces stay scoped', () => {
     render(<><Panel>menu</Panel><Panel tone="chaos">caos</Panel></>)
-    expect(screen.getByText('menu')).toHaveAttribute('data-tone', 'night')
+    expect(screen.getByText('menu')).toHaveAttribute('data-tone', 'room')
     expect(screen.getByText('caos')).toHaveAttribute('data-tone', 'chaos')
   })
 
-  it('draws the CRT scanlines under the plates, so no text ever sits beneath the film', () => {
-    render(<CrtOverlay enabled />)
-    const film = screen.getByTestId('crt-overlay')
-    expect(film.className).toMatch(/(^|\s)-z-\[5\]/)
-    expect(film.getAttribute('style')).not.toMatch(/radial-gradient/)
+  it('draws the room under everything, without catching taps', () => {
+    render(<SalleRoom />)
+    const room = screen.getByTestId('salle-room')
+    expect(room.className).toMatch(/(^|\s)fixed(\s|$)/)
+    expect(room.className).toMatch(/pointer-events-none/)
   })
 
-  it('only renders the CRT overlay when enabled', () => {
-    const { rerender } = render(<CrtOverlay enabled={false} />)
-    expect(screen.queryByTestId('crt-overlay')).toBeNull()
-    rerender(<CrtOverlay enabled />)
-    expect(screen.getByTestId('crt-overlay')).toBeInTheDocument()
+  it('shows the held balance while a reward plays, then the real one', () => {
+    const { rerender } = render(<BalancePlaque value={1150} held={1000} />)
+    expect(screen.getByTestId('balance-value')).toHaveTextContent('1.000')
+    rerender(<BalancePlaque value={1150} held={null} />)
+    expect(screen.getByTestId('balance-value')).toHaveTextContent('1.150')
+  })
+
+  it('offers the four button variants of the Salle Privée', () => {
+    render(<>
+      <BevelButton>Pedir</BevelButton>
+      <BevelButton variant="secondary">Parar</BevelButton>
+      <BevelButton variant="danger">Sair</BevelButton>
+      <BevelButton variant="ceremony">Revanche</BevelButton>
+    </>)
+    expect(screen.getByRole('button', { name: 'Pedir' }).className).toMatch(/text-room/)
+    expect(screen.getByRole('button', { name: 'Parar' }).className).toMatch(/text-gold-light/)
+    expect(screen.getByRole('button', { name: 'Sair' }).className).toMatch(/text-bordeaux-light/)
+    expect(screen.getByRole('button', { name: 'Revanche' }).className).toMatch(/bg-ceremony/)
   })
 })

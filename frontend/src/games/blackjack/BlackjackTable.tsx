@@ -36,7 +36,7 @@ function Countdown({ deadline }: { deadline: number | undefined }) {
   if (seconds === null) return null
   return (
     <span role="timer" aria-label={`${seconds}s`}
-      className={cx('ml-2 rounded-full border-2 px-2 font-display text-sm tabular-nums', seconds <= 5 ? 'border-red text-red' : 'border-gold text-gold')}>
+      className={cx('ml-2 rounded-full border-2 px-2 font-display text-sm tabular-nums', seconds <= 5 ? 'border-danger text-danger' : 'border-gold text-gold-light')}>
       ⏱ {seconds}s
     </span>
   )
@@ -47,13 +47,13 @@ function SeatBox({ seat, name, isTurn, isYou, target }: {
 }) {
   const { t } = useTranslation()
   return (
-    <section aria-label={name} className={cx('rounded-xl border-2 bg-felt-dark/80 p-2',
+    <section aria-label={name} className={cx('rounded-xl border-2 bg-felt-edge/80 p-2',
       isTurn ? 'border-gold' : 'border-black/50', seat.eliminated && 'opacity-40')}>
       <header className="flex items-center justify-between gap-2 text-sm">
         <span className="min-w-0 truncate font-display">{isYou ? `${name} (${t('common.you')})` : name}</span>
-        <span className="shrink-0 font-display text-gold tabular-nums">{t('room.chips', { count: seat.chips })}</span>
+        <span className="shrink-0 font-display text-gold-light tabular-nums">{t('room.chips', { count: seat.chips })}</span>
       </header>
-      {seat.eliminated && <p className="text-xs text-red">{t('blackjack.eliminated')}</p>}
+      {seat.eliminated && <p className="text-xs text-danger">{t('blackjack.eliminated')}</p>}
       {seat.bet !== null && seat.hands.length === 0 && <p className="text-xs">{t('blackjack.bet')}: {seat.bet}</p>}
       <div className="mt-1 flex flex-wrap gap-3">
         {seat.hands.map((hand, i) => (
@@ -86,7 +86,7 @@ function BetControl({ min, max, onBet }: { min: number; max: number; onBet: (amo
   return (
     <div className="flex flex-wrap items-center gap-2">
       {[min, clamp(50), clamp(100), max].filter((v, i, a) => a.indexOf(v) === i).map((value) => (
-        <BevelButton key={value} size="sm" variant={value === amount ? 'gold' : 'ghost'} onClick={() => setAmount(value)}>
+        <BevelButton key={value} size="sm" variant={value === amount ? 'primary' : 'secondary'} onClick={() => setAmount(value)}>
           {value}
         </BevelButton>
       ))}
@@ -133,8 +133,8 @@ export function BlackjackTable({ view, names, onAction, deadlines = {} }: Blackj
       <div className="flex flex-wrap items-center justify-between gap-2 font-display text-sm">
         <span>{t('blackjack.round', { round: view.round, total: view.total_rounds })}</span>
         <span className={cx(view.target !== 21 && 'text-chaos-mint')}>{t('blackjack.target', { target: view.target })}</span>
-        <span className="text-ink-dim">{t('blackjack.dealerStands', { n: view.dealer_threshold })}</span>
-        <span className="text-ink-dim">{t('blackjack.shoe', { count: view.shoe_remaining })}</span>
+        <span className="text-ivory-dim">{t('blackjack.dealerStands', { n: view.dealer_threshold })}</span>
+        <span className="text-ivory-dim">{t('blackjack.shoe', { count: view.shoe_remaining })}</span>
       </div>
 
       <ChaosBanner active={view.events.active} pending={view.events.pending} names={names} />
@@ -144,14 +144,14 @@ export function BlackjackTable({ view, names, onAction, deadlines = {} }: Blackj
         </p>
       )}
 
-      <section aria-label={t('blackjack.dealer')} className="rounded-2xl border-4 border-black bg-felt p-3 shadow-hard">
+      <section aria-label={t('blackjack.dealer')} className="rounded-2xl border border-gold bg-felt p-3">
         <h2 className="font-display">{t('blackjack.dealer')} {view.dealer.total !== null && `· ${view.dealer.total}`}</h2>
         <div className="mt-2 flex -space-x-4">
           {dealerCards.map((card, i) => <PlayingCard key={i} card={card} />)}
         </div>
       </section>
 
-      <p aria-live="polite" className="font-display text-gold">
+      <p aria-live="polite" className="font-display text-gold-light">
         {view.turn && you && view.turn.seat === you.seat ? t('blackjack.yourTurn') : turnName ? t('blackjack.waitingFor', { name: turnName }) : ''}
         <Countdown deadline={you ? deadlines[String(you.seat)] : view.turn ? deadlines[String(view.turn.seat)] : undefined} />
       </p>
@@ -164,11 +164,11 @@ export function BlackjackTable({ view, names, onAction, deadlines = {} }: Blackj
       </div>
 
       {you && onAction && (
-        <div className="sticky bottom-0 flex flex-col gap-3 rounded-t-2xl border-t-4 border-black bg-night/95 p-3">
+        <div className="sticky bottom-0 flex flex-col gap-3 rounded-t-2xl border-t-4 border-black bg-room/95 p-3">
           {legal.has('bet') && <BetControl min={you.bet_limits.min} max={you.bet_limits.max} onBet={(amount) => send({ kind: 'bet', amount })} />}
           <div className="flex flex-wrap gap-2">
             {ACTION_ORDER.filter((kind) => legal.has(kind)).map((kind) => (
-              <BevelButton key={kind} variant={kind === 'hit' ? 'primary' : kind === 'stand' ? 'blue' : kind === 'use_insurance' ? 'gold' : 'red'}
+              <BevelButton key={kind} variant={kind === 'hit' ? 'primary' : kind === 'accept_bust' ? 'danger' : 'secondary'}
                 onClick={() => send({ kind })}>
                 {t(ACTION_KEYS[kind]!)}
               </BevelButton>
@@ -187,7 +187,7 @@ export function BlackjackTable({ view, names, onAction, deadlines = {} }: Blackj
                     <li key={`${card}-${index}`} className="flex items-center gap-2 rounded-lg border-2 border-chaos-mint bg-chaos-uv/30 px-2 py-1">
                       <span className="text-sm">{t(`events.${card}.name`)}</span>
                       {canPlay && <BevelButton size="sm" onClick={() => send({ kind: 'play_card', index })}>{t('blackjack.playCard')}</BevelButton>}
-                      {canDiscard && <BevelButton size="sm" variant="red" onClick={() => send({ kind: 'discard_card', index })}>{t('blackjack.discard')}</BevelButton>}
+                      {canDiscard && <BevelButton size="sm" variant="danger" onClick={() => send({ kind: 'discard_card', index })}>{t('blackjack.discard')}</BevelButton>}
                     </li>
                   )
                 })}
