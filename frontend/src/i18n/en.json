@@ -162,7 +162,10 @@
     "prev": "Previous",
     "next": "Next",
     "seed": "Seed",
-    "commit": "Commitment"
+    "commit": "Commitment",
+    "notFound": "Replay not found",
+    "notFoundBody": "Check the link: it points to a match that does not exist.",
+    "watch": "Watch"
   },
   "notFound": {
     "title": "Page not found",
