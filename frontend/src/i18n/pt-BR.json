@@ -13,7 +13,8 @@
     "you": "Você",
     "guest": "Convidado",
     "skipToContent": "Pular para o conteúdo",
-    "account": "Conta: {{name}}"
+    "account": "Conta: {{name}}",
+    "dismiss": "Fechar aviso"
   },
   "cards": {
     "faceDown": "carta virada para baixo",
@@ -89,7 +90,14 @@
     "bot": "Bot",
     "botPlaying": "bot jogando",
     "offline": "desconectado",
-    "edit": "Editar configuração"
+    "edit": "Editar configuração",
+    "invalidLink": "Link de sala inválido",
+    "invalidLinkBody": "Confira o link que você recebeu: ele deve ter sido copiado pela metade.",
+    "unreachable": "Não foi possível conectar à mesa. Continuamos tentando.",
+    "retry": "Tentar de novo",
+    "reconnecting": "Reconectando…",
+    "closeConfirm": "Encerrar a sala para todos?",
+    "closeYes": "Sim, encerrar"
   },
   "blackjack": {
     "round": "Rodada {{round}}/{{total}}",
@@ -115,7 +123,9 @@
     "discard": "Descartar",
     "chaosHand": "Suas cartas de caos",
     "draftStake": "Em jogo no draft",
-    "insurance": "Seguros: {{count}}"
+    "insurance": "Seguros: {{count}}",
+    "chaosCards_one": "{{count}} carta de caos",
+    "chaosCards_other": "{{count}} cartas de caos"
   },
   "events": {
     "active": "Ativo",
@@ -139,7 +149,8 @@
         "name": "Seguro de estouro",
         "desc": "Descarte a última carta recebida uma vez nesta partida."
       }
-    }
+    },
+    "title": "Eventos de caos"
   },
   "replay": {
     "title": "Replay",

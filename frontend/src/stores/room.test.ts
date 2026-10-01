@@ -240,4 +240,23 @@ describe('room store', () => {
     expect(FakeSocket.instances).toHaveLength(1)
     expect(useRoomStore.getState()).toMatchObject({ status: 'closed', closeCode: 4403 })
   })
+
+  it('keeps the connection alive with a ping while it is open', () => {
+    vi.useFakeTimers()
+    try {
+      useRoomStore.getState().connect('room-token', (url) => new FakeSocket(url))
+      const socket = FakeSocket.instances.at(-1)!
+      socket.open()
+      socket.sent = []
+      vi.advanceTimersByTime(25_000)
+      expect(socket.sent).toEqual([{ type: 'ping' }])
+      socket.drop(1000)
+      socket.sent = []
+      vi.advanceTimersByTime(60_000)
+      expect(socket.sent).toEqual([]) // no pings into a closed socket
+    } finally {
+      useRoomStore.getState().disconnect()
+      vi.useRealTimers()
+    }
+  })
 })

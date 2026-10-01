@@ -1,0 +1,112 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import type { BlackjackView } from '../../net/protocol'
+import { BlackjackTable } from './BlackjackTable'
+
+function makeView(overrides: Partial<BlackjackView> = {}): BlackjackView {
+  return {
+    game: 'blackjack', phase: 'playing', round: 2, total_rounds: 10, target: 21, dealer_threshold: 17,
+    min_bet: 10, max_bet: 500,
+    dealer: { cards: ['9D'], hidden: 1, total: 9 },
+    seats: [
+      { seat: 0, chips: 990, eliminated: false, bet: 10, insurance_uses: 0, chaos_hand_size: 1, chaos_hand: null, pending_discard: false,
+        hands: [{ cards: ['TS', '6S'], bet: 10, total: 16, soft: false, doubled: false, stood: false, busted: false, cursed: false, bust_pending: false }] },
+      { seat: 1, chips: 1010, eliminated: false, bet: 10, insurance_uses: 0, chaos_hand_size: 0, chaos_hand: null, pending_discard: false,
+        hands: [{ cards: ['9H', '9C'], bet: 10, total: 18, soft: false, doubled: false, stood: true, busted: false, cursed: false, bust_pending: false }] },
+    ],
+    turn: { seat: 0, hand: 0 },
+    events: { active: [], pending: [] },
+    draft: { enabled: false, stake: null },
+    shoe_remaining: 300,
+    last_round: null,
+    you: { seat: 0, chaos_hand: ['blackjack.moving_target'], legal: ['hit', 'stand', 'double'], playable_cards: [], bet_limits: { min: 10, max: 500 } },
+    ...overrides,
+  }
+}
+
+describe('BlackjackTable', () => {
+  it('shows only the legal actions and sends intents', async () => {
+    const onAction = vi.fn()
+    render(<BlackjackTable view={makeView()} names={['Ana', 'Bot 2']} onAction={onAction} />)
+    expect(screen.getByText('Sua vez')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Dividir' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Pedir' }))
+    expect(onAction).toHaveBeenCalledWith({ kind: 'hit' })
+  })
+
+  it('shows your countdown from the server deadline', () => {
+    render(<BlackjackTable view={makeView()} names={['Ana', 'Bot 2']} onAction={vi.fn()} deadlines={{ '0': Date.now() + 12_000 }} />)
+    expect(screen.getByRole('timer')).toHaveTextContent('12s')
+  })
+
+  it('renders the hidden dealer card face down', () => {
+    render(<BlackjackTable view={makeView()} names={['Ana', 'Bot 2']} />)
+    expect(screen.getAllByRole('img', { name: 'carta virada para baixo' })).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: 'Pedir' })).toBeNull() // read-only without onAction
+  })
+
+  it('announces chaos events in neon with their parameters', () => {
+    const view = makeView({
+      target: 19,
+      events: {
+        active: [{ id: 'blackjack.moving_target', params: { target: 19 }, owner: 1, remaining: 1 }],
+        pending: [{ id: 'blackjack.drunk_dealer', params: { variant: 'stand_on_15', threshold: 15 }, owner: null, remaining: 1 }],
+      },
+    })
+    render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} />)
+    expect(screen.getByText(/Ativo: Limite móvel/)).toBeInTheDocument()
+    expect(screen.getByText('O alvo vira 19 nesta rodada. O dealer para em 15.')).toBeInTheDocument()
+    expect(screen.getByText(/Próximo turno: Dealer bêbado/)).toBeInTheDocument()
+    expect(screen.getByText('jogada por Bot 2')).toBeInTheDocument()
+  })
+
+  it('lets you bet within the limits', async () => {
+    const onAction = vi.fn()
+    const view = makeView({ phase: 'betting', turn: null, you: { seat: 0, chaos_hand: [], legal: ['bet'], playable_cards: [], bet_limits: { min: 10, max: 200 } } })
+    render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} onAction={onAction} />)
+    await userEvent.click(screen.getByRole('button', { name: '200' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Apostar 200' }))
+    expect(onAction).toHaveBeenCalledWith({ kind: 'bet', amount: 200 })
+  })
+
+  it('marks active chaos events with the neon glow, the only place it appears', () => {
+    const view = makeView({
+      events: { active: [{ id: 'blackjack.moving_target', params: { target: 25 }, owner: null, remaining: 1 }], pending: [] },
+    })
+    render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} />)
+    const active = screen.getByText(/Ativo: Limite móvel/).closest('li')!
+    expect(active.className).toMatch(/\bneon-glow\b/)
+    expect(active.className).toMatch(/\brelative\b/) // the glow is a positioned pseudo-element
+    expect(document.querySelector('.animate-pulse-neon')).toBeNull()
+  })
+
+  it('offers to play only the cards the server says are playable', () => {
+    const view = makeView({
+      phase: 'betting', turn: null,
+      you: { seat: 0, chaos_hand: ['blackjack.moving_target', 'blackjack.bust_insurance'], legal: ['bet', 'play_card'],
+        playable_cards: [1], bet_limits: { min: 10, max: 500 } },
+    })
+    render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} onAction={vi.fn()} />)
+    const buttons = screen.getAllByRole('button', { name: 'Jogar' })
+    expect(buttons).toHaveLength(1)
+    expect(buttons[0]!.closest('li')).toHaveTextContent('Seguro de estouro')
+  })
+
+  it('shows how many chaos cards the others hold, never which', () => {
+    const view = makeView()
+    view.seats[1] = { ...view.seats[1]!, chaos_hand_size: 2 }
+    render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} />)
+    expect(screen.getByRole('region', { name: 'Bot 2' })).toHaveTextContent('2 cartas de caos')
+  })
+
+  it('offers discarding only the older chaos cards when the hand is full', async () => {
+    const onAction = vi.fn()
+    const hand = ['blackjack.moving_target', 'blackjack.cursed_card', 'blackjack.drunk_dealer', 'blackjack.bust_insurance']
+    const view = makeView({ phase: 'discarding', turn: null, you: { seat: 0, chaos_hand: hand, legal: ['discard_card'], playable_cards: [], bet_limits: { min: 10, max: 500 } } })
+    render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} onAction={onAction} />)
+    expect(screen.getAllByRole('button', { name: 'Descartar' })).toHaveLength(3)
+    await userEvent.click(screen.getAllByRole('button', { name: 'Descartar' })[1]!)
+    expect(onAction).toHaveBeenCalledWith({ kind: 'discard_card', index: 1 })
+  })
+})
