@@ -24,10 +24,9 @@ def card(
         id=card_id,
         game="t",
         rarity=Rarity.COMMON,
-        trigger=Trigger("every_n_turns", n=n),
         duration=duration,
         when_played=when_played,
-        **kw,  # type: ignore[arg-type]
+        **{"trigger": Trigger("every_n_turns", n=n), **kw},  # type: ignore[arg-type]
     )
 
 
@@ -156,3 +155,48 @@ def test_a_table_wide_copy_blocks_owned_copies() -> None:
     with pytest.raises(EngineError) as exc:
         announce_played(drawn, grant, owner=0, rng=rng())
     assert exc.value.code == "CARD_NOT_PLAYABLE"
+
+
+def secret_rng() -> Rng:
+    return Rng.from_seed(b"s" * 16, "secret")
+
+
+def test_hidden_values_come_from_the_secret_stream_and_stay_out_of_public_data() -> None:
+    hidden = card(
+        "hidden",
+        resolve=lambda r: {"shown": r.randbelow(100)},
+        resolve_secret=lambda r: {"offset": r.randbelow(1000)},
+    )
+    public = rng()
+    state, fact = announce_played(
+        SchedulerState(pool=()), hidden, owner=0, rng=public, secret_rng=secret_rng()
+    )
+    event = state.pending[0]
+    assert event.secret == {"offset": secret_rng().randbelow(1000)}
+    assert "offset" not in event.params and "offset" not in str(fact.data)
+    only_public = rng()
+    only_public.randbelow(100)
+    assert public.snapshot() == only_public.snapshot()  # hidden draws never touch it
+
+
+def test_boundary_draws_hidden_values_from_the_secret_stream() -> None:
+    hidden = card("hidden", n=1, resolve_secret=lambda r: {"offset": r.randbelow(1000)})
+    result = boundary(SchedulerState(pool=("hidden",)), [], Catalog([hidden]), rng(), secret_rng())
+    assert result.state.pending[0].secret == {"offset": secret_rng().randbelow(1000)}
+    assert all("offset" not in str(f.data) for f in result.facts)
+
+
+def test_a_card_with_hidden_values_needs_the_secret_stream() -> None:
+    hidden = card("hidden", n=1, resolve_secret=lambda r: {"offset": 1})
+    with pytest.raises(ValueError, match="secret stream"):
+        announce_played(SchedulerState(pool=()), hidden, owner=0, rng=rng())
+    with pytest.raises(ValueError, match="secret stream"):
+        boundary(SchedulerState(pool=("hidden",)), [], Catalog([hidden]), rng())
+
+
+def test_private_facts_never_fire_triggers() -> None:
+    bust = card("d", duration=1, trigger=Trigger("on_fact", fact="player_busted"))
+    private = Fact("player_busted", public=False)
+    assert not boundary(
+        SchedulerState(pool=("d",)), [private], Catalog([bust]), rng()
+    ).state.pending

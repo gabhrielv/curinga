@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from typing import Any
 
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError, Fact, SeatId
@@ -38,7 +39,7 @@ class BoundaryResult:
     facts: tuple[Fact, ...]
 
 
-def _conflicts(card: ChaosCardDef, state: SchedulerState, owner: SeatId | None) -> bool:
+def conflicts(card: ChaosCardDef, state: SchedulerState, owner: SeatId | None) -> bool:
     """A card conflicts with any current (active or announced) event it is incompatible with,
     and with another copy of itself. Exception: an ``owner_benefits`` instant card grants only
     its owner, so different owners may each queue their own copy (a table-wide copy drawn by
@@ -56,20 +57,36 @@ def _conflicts(card: ChaosCardDef, state: SchedulerState, owner: SeatId | None) 
     return not (per_owner and distinct_owners)
 
 
-def _announce(card: ChaosCardDef, owner: SeatId | None, rng: Rng) -> ActiveEvent:
+def _announce(
+    card: ChaosCardDef, owner: SeatId | None, rng: Rng, secret_rng: Rng | None
+) -> ActiveEvent:
+    """Public params come from ``rng`` (everything it yields is published); hidden values come
+    only from ``secret_rng``."""
     params = dict(card.resolve(rng)) if card.resolve else {}
-    return ActiveEvent(card_id=card.id, params=params, owner=owner, remaining=card.duration)
+    secret: dict[str, Any] = {}
+    if card.resolve_secret is not None:
+        if secret_rng is None:
+            raise ValueError(f"{card.id} draws hidden values: pass the secret stream")
+        secret = dict(card.resolve_secret(secret_rng))
+    return ActiveEvent(
+        card_id=card.id, params=params, owner=owner, remaining=card.duration, secret=secret
+    )
 
 
 def boundary(
-    state: SchedulerState, facts: Sequence[Fact], catalog: Catalog, rng: Rng
+    state: SchedulerState,
+    facts: Sequence[Fact],
+    catalog: Catalog,
+    rng: Rng,
+    secret_rng: Rng | None = None,
 ) -> BoundaryResult:
     """Process one event-turn boundary.
 
     1. expire active events whose duration ended;
     2. activate pending events in FIFO order while there is room; instant events never need
        room, so they never wait behind a queued event;
-    3. evaluate triggers of the pool and announce at most one drawn event.
+    3. evaluate triggers of the pool against the finished turn's public facts and announce at
+       most one drawn event.
     """
     turn = state.turn + 1
     out: list[Fact] = []
@@ -105,10 +122,10 @@ def boundary(
         for card_id in state.pool
         if catalog.get(card_id).trigger.fires(turn, facts)
     ]
-    candidates = [card for card in fired if not _conflicts(card, next_state, None)]
+    candidates = [card for card in fired if not conflicts(card, next_state, None)]
     if candidates:
         pick = candidates[rng.weighted_index([RARITY_WEIGHT[c.rarity] for c in candidates])]
-        event = _announce(pick, None, rng)
+        event = _announce(pick, None, rng, secret_rng)
         next_state = replace(next_state, pending=(*next_state.pending, event))
         out.append(
             Fact(
@@ -120,13 +137,21 @@ def boundary(
 
 
 def announce_played(
-    state: SchedulerState, card: ChaosCardDef, owner: SeatId, rng: Rng
+    state: SchedulerState,
+    card: ChaosCardDef,
+    owner: SeatId,
+    rng: Rng,
+    secret_rng: Rng | None = None,
 ) -> tuple[SchedulerState, Fact]:
     """A player plays a chaos card from their hand: it is announced now and activates
-    at the next boundary like any other event."""
-    if _conflicts(card, state, owner):
+    at the next boundary like any other event.
+
+    Checks only conflicts with current events. Games call it through
+    ``app.engine.events.play.play_from_hand``, which also checks the hand, the game and
+    ``can_play``."""
+    if conflicts(card, state, owner):
         raise EngineError("CARD_NOT_PLAYABLE", f"{card.id} conflicts with a current event")
-    event = _announce(card, owner, rng)
+    event = _announce(card, owner, rng, secret_rng)
     fact = Fact(
         "event_announced", {"card_id": card.id, "params": dict(event.params), "owner": owner}
     )

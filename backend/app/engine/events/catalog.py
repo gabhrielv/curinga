@@ -35,10 +35,11 @@ class Trigger:
     fact: str = ""
 
     def fires(self, turn: int, facts: Sequence[Fact]) -> bool:
+        """``on_fact`` only looks at public facts, so an announcement never leaks hidden state."""
         if self.kind == "every_n_turns":
             return self.n > 0 and turn > 0 and turn % self.n == 0
         if self.kind == "on_fact":
-            return any(f.name == self.fact for f in facts)
+            return any(f.public and f.name == self.fact for f in facts)
         return False
 
 
@@ -46,7 +47,9 @@ class Trigger:
 class ActiveEvent:
     """An announced or active chaos event.
 
-    ``params`` are public (announced with the event). ``secret`` never reaches a player view.
+    ``params`` are public (announced with the event, drawn from the public ``events`` stream).
+    ``secret`` holds hidden values drawn from the ``secret`` stream; it never reaches a player
+    view, only the replay after the match.
     """
 
     card_id: str
@@ -58,7 +61,8 @@ class ActiveEvent:
 
 Hook = Callable[[Any, ActiveEvent, Mapping[str, Any]], Any]
 Resolver = Callable[[Rng], Mapping[str, Any]]
-StateEffect = Callable[[Any, ActiveEvent, Rng], Any]
+# Effects are deterministic in (state, event): any randomness is drawn up front by a resolver.
+StateEffect = Callable[[Any, ActiveEvent], Any]
 CanPlay = Callable[[Any, SeatId], bool]
 
 
@@ -71,7 +75,8 @@ class ChaosCardDef:
     duration: int  # event turns while active; 0 = instantaneous
     when_played: WhenPlayed
     incompatible_with: frozenset[str] = frozenset()
-    resolve: Resolver | None = None  # draws public params when announced
+    resolve: Resolver | None = None  # draws public params when announced ("events" stream)
+    resolve_secret: Resolver | None = None  # draws hidden values when announced ("secret" stream)
     hooks: Mapping[str, Hook] = field(default_factory=dict)
     on_activate: StateEffect | None = None
     on_expire: StateEffect | None = None
