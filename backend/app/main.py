@@ -1,16 +1,22 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import auth, health, me
+from app.api import auth, health, me, rooms
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.ratelimit import Limits
 from app.db.session import Database
+from app.services import maintenance
+from app.services.matches import MatchService
+from app.services.recovery import recover
+from app.services.rooms import RoomService
+from app.services.runtime import RoomRegistry
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -19,17 +25,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        # Rooms and running matches come back from the event log; timers restart in full.
+        await recover(app.state.rooms, app.state.matches)
+        housekeeping = asyncio.create_task(maintenance.run_forever(app.state.db, settings))
         yield
+        housekeeping.cancel()
+        for room in app.state.rooms.registry.all():
+            room.cancel_tasks()
         await app.state.db.dispose()
 
     app = FastAPI(title="Curinga API", version="0.1.0", lifespan=lifespan)
     app.state.settings = settings
     app.state.db = Database(settings.database_url)
     app.state.limits = Limits(settings)
+    app.state.matches = MatchService(app.state.db, settings)
+    app.state.rooms = RoomService(app.state.db, settings, RoomRegistry(), app.state.matches)
     install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(me.router)
+    app.include_router(rooms.router)
     return app
 
 

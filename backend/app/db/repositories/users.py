@@ -50,3 +50,11 @@ async def delete_stale_guests(db: AsyncSession, seen_before: datetime) -> int:
         ),
     )
     return int(result.rowcount or 0)
+
+
+async def delete_expired_sessions(db: AsyncSession, now: datetime) -> int:
+    result = cast(
+        CursorResult[Any],
+        await db.execute(delete(UserSession).where(UserSession.expires_at <= now)),
+    )
+    return int(result.rowcount or 0)
