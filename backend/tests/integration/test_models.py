@@ -46,7 +46,7 @@ async def test_a_user_must_say_whether_it_is_a_guest(app: FastAPI) -> None:
     """No default: a default of "full account" would build full accounts with no password."""
     async with app.state.db.session() as db:
         db.add(User(username="undecided"))
-        with pytest.raises(IntegrityError):
+        with pytest.raises(IntegrityError, match="is_guest"):
             await db.commit()
 
 
