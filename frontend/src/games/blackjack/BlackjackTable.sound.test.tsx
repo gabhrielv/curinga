@@ -4,7 +4,7 @@ import { play } from '../../audio/sfx'
 import type { BlackjackView } from '../../net/protocol'
 import { BlackjackTable } from './BlackjackTable'
 
-vi.mock('../../audio/sfx', () => ({ play: vi.fn() }))
+vi.mock('../../audio/sfx', () => ({ play: vi.fn(), tick: vi.fn(), chord: vi.fn(), clink: vi.fn() }))
 
 function view(dealer: string[], player: string[]): BlackjackView {
   return {
@@ -20,13 +20,19 @@ describe('BlackjackTable sounds', () => {
   beforeEach(() => vi.mocked(play).mockClear())
 
   it('plays the card sound when new cards land on the table, not on every render', () => {
-    const { rerender } = render(<BlackjackTable view={view([], [])} names={['Ana']} />)
+    const { rerender } = render(<BlackjackTable view={view([], [])} names={['Ana']} rewards />)
     expect(play).not.toHaveBeenCalledWith('card')
-    rerender(<BlackjackTable view={view(['9D'], ['TS', '6S'])} names={['Ana']} />)
+    rerender(<BlackjackTable view={view(['9D'], ['TS', '6S'])} names={['Ana']} rewards />)
     expect(vi.mocked(play).mock.calls.filter(([sfx]) => sfx === 'card')).toHaveLength(1)
-    rerender(<BlackjackTable view={view(['9D'], ['TS', '6S'])} names={['Ana']} />)
+    rerender(<BlackjackTable view={view(['9D'], ['TS', '6S'])} names={['Ana']} rewards />)
     expect(vi.mocked(play).mock.calls.filter(([sfx]) => sfx === 'card')).toHaveLength(1)
-    rerender(<BlackjackTable view={view(['9D'], ['TS', '6S', '2C'])} names={['Ana']} />)
+    rerender(<BlackjackTable view={view(['9D'], ['TS', '6S', '2C'])} names={['Ana']} rewards />)
     expect(vi.mocked(play).mock.calls.filter(([sfx]) => sfx === 'card')).toHaveLength(2)
+  })
+
+  it('stays silent in replays, which are for study', () => {
+    const { rerender } = render(<BlackjackTable view={view([], [])} names={['Ana']} />)
+    rerender(<BlackjackTable view={view(['9D'], ['TS', '6S'])} names={['Ana']} />)
+    expect(play).not.toHaveBeenCalled()
   })
 })

@@ -65,6 +65,35 @@ export interface SeatView {
   pending_discard: boolean
 }
 
+export type Outcome = 'blackjack' | 'win' | 'push' | 'lose' | 'bust'
+
+export interface HandOutcomeView {
+  cards: string[]
+  bet: number
+  total: number
+  outcome: Outcome
+  cursed: boolean
+  delta: number
+}
+
+/** `bet` is the initial bet (before a double or a split); null for an eliminated seat. */
+export interface SeatOutcomeView {
+  seat: number
+  bet: number | null
+  delta: number
+  hands: HandOutcomeView[]
+}
+
+/** The public outcome of the round that just settled (the server opens the next one at once). */
+export interface LastRound {
+  round: number
+  deltas: number[]
+  dealer_total: number
+  dealer_busted: boolean
+  dealer: { cards: string[]; total: number; busted: boolean; natural: boolean }
+  seats: SeatOutcomeView[]
+}
+
 export type BlackjackActionKind =
   | 'bet' | 'hit' | 'stand' | 'double' | 'split' | 'use_insurance' | 'accept_bust' | 'play_card' | 'discard_card'
 
@@ -83,7 +112,7 @@ export interface BlackjackView {
   events: { active: ChaosEventView[]; pending: ChaosEventView[] }
   draft: { enabled: boolean; stake: string | null }
   shoe_remaining: number
-  last_round: { deltas: number[]; dealer_total: number; dealer_busted: boolean } | null
+  last_round: LastRound | null
   you: {
     seat: number
     chaos_hand: string[]

@@ -20,7 +20,7 @@ export function ChaosCartouche({ active, pending, names }: {
   const { t } = useTranslation()
   if (active.length === 0 && pending.length === 0) return null
   return (
-    <section aria-label={t('events.title')} aria-live="polite" className="flex flex-col items-center gap-2">
+    <section aria-label={t('events.title')} aria-live="polite" data-reward="chaos" className="flex flex-col items-center gap-2">
       {active.map((event) => (
         <div key={`a-${event.id}-${event.owner}`} className={`w-full max-w-[340px] bg-chaos-mint p-[2px] ${SHAPE}`}>
           <div className={`bg-chaos-ink p-[3px] ${SHAPE}`}>

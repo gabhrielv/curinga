@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { play } from '../../audio/sfx'
 import { BalancePlaque } from '../../design/BalancePlaque'
 import { BevelButton } from '../../design/BevelButton'
 import { cx } from '../../design/cx'
 import { DecoFan } from '../../design/DecoFan'
-import { burstChaos } from '../../design/effects'
 import { CONTROL } from '../../design/fields'
 import { PlayingCard } from '../../design/PlayingCard'
 import type { ActionPayload, BlackjackActionKind, BlackjackView, SeatView } from '../../net/protocol'
+import { RewardLayer } from '../../rewards/RewardLayer'
+import { useRewardStore } from '../../rewards/store'
 import { ChaosCartouche } from './ChaosCartouche'
 
 const ACTION_KEYS: Partial<Record<BlackjackActionKind, string>> = {
@@ -22,7 +23,8 @@ export interface BlackjackTableProps {
   names: string[]
   onAction?: (action: ActionPayload) => void // omitted = read-only (spectator/replay)
   deadlines?: Record<string, number> // seat -> epoch ms
-  held?: number | null // the balance shown while a reward plays (the reward layer counts it up)
+  held?: number | null // overrides the balance the reward layer holds (tests)
+  rewards?: boolean // stage outcomes, wins and sounds: the live table only, never replays
 }
 
 function useSecondsLeft(deadline: number | undefined): number | null {
@@ -51,7 +53,7 @@ function SeatBox({ seat, name, isTurn, isYou, target }: {
 }) {
   const { t } = useTranslation()
   return (
-    <section aria-label={name} className={cx('rounded-xl border bg-felt-edge/75 p-2',
+    <section aria-label={name} data-reward={isYou ? 'my-seat' : undefined} className={cx('rounded-xl border bg-felt-edge/75 p-2',
       isTurn ? 'border-gold-light shadow-[inset_0_0_0_1px_var(--color-gold-light)]' : 'border-gold/30', seat.eliminated && 'opacity-40')}>
       <header className="flex items-center justify-between gap-2 text-sm font-bold">
         <span className="min-w-0 truncate">{isYou ? `${name} (${t('common.you')})` : name}</span>
@@ -102,30 +104,12 @@ function BetControl({ min, max, onBet }: { min: number; max: number; onBet: (amo
   )
 }
 
-export function BlackjackTable({ view, names, onAction, deadlines = {}, held = null }: BlackjackTableProps) {
+export function BlackjackTable({ view, names, onAction, deadlines = {}, held = null, rewards = false }: BlackjackTableProps) {
   const { t } = useTranslation()
   const you = view.you
   const mySeat = you ? view.seats[you.seat] : undefined
   const legal = new Set(you?.legal ?? [])
-  const announced = view.events.pending.map((e) => e.id).join()
-  const lastAnnounced = useRef(announced)
-
-  useEffect(() => {
-    if (announced && announced !== lastAnnounced.current) {
-      play('chaos')
-      burstChaos()
-    }
-    lastAnnounced.current = announced
-  }, [announced])
-
-  // One soft "card" tick whenever new cards land on the table (deal, hit, dealer draws).
-  const cardsOnTable = view.dealer.cards.length + view.dealer.hidden
-    + view.seats.reduce((sum, seat) => sum + seat.hands.reduce((n, hand) => n + hand.cards.length, 0), 0)
-  const lastCards = useRef(cardsOnTable)
-  useEffect(() => {
-    if (cardsOnTable > lastCards.current) play('card')
-    lastCards.current = cardsOnTable
-  }, [cardsOnTable])
+  const heldByRewards = useRewardStore((s) => s.held)
 
   const turnName = view.turn ? names[view.turn.seat] ?? '?' : null
   const dealerCards = [...view.dealer.cards, ...Array<null>(view.dealer.hidden).fill(null)]
@@ -171,6 +155,7 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
               isTurn={view.turn?.seat === seat.seat} isYou={you?.seat === seat.seat} />
           ))}
         </div>
+        {rewards && <RewardLayer view={view} seat={you?.seat ?? null} names={names} />}
       </div>
 
       {you && onAction && (
@@ -179,7 +164,7 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
         <div className="sticky bottom-5 z-10 flex flex-col gap-3 rounded-2xl border border-gold/45 bg-room p-3 sm:bottom-7 sm:flex-row sm:items-center">
           {mySeat && (
             <div className="-mb-1 flex justify-end sm:order-last sm:mb-0">
-              <BalancePlaque value={mySeat.chips} held={held} />
+              <BalancePlaque value={mySeat.chips} held={held ?? heldByRewards} />
             </div>
           )}
           <div className="flex min-w-0 flex-1 flex-col gap-3">

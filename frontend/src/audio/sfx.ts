@@ -43,3 +43,23 @@ export function play(sfx: Sfx): void {
     case 'lose': tone(audio, 180, 0, 0.35, 'sawtooth', 0.2); break
   }
 }
+
+/** One step of a balance count: the pitch climbs with the count (spec §5.3). */
+export function tick(step: number, total: number): void {
+  if (!ctx || volume === 0) return
+  tone(ctx, 520 * 2 ** ((step / Math.max(1, total)) * 1.4), 0, 0.07, 'triangle', 0.12)
+}
+
+/** A rising major chord for tier 2 and 3 wins. */
+export function chord(): void {
+  if (!ctx || volume === 0) return
+  const audio = ctx
+  ;[523, 659, 784, 1046].forEach((freq, i) => tone(audio, freq, i * 0.07, 0.5, 'triangle', 0.14))
+}
+
+/** Two clay chips touching: my bet landing. */
+export function clink(): void {
+  if (!ctx || volume === 0) return
+  const audio = ctx
+  ;[2400, 3100].forEach((freq, i) => tone(audio, freq, i * 0.03, 0.04, 'square', 0.06))
+}

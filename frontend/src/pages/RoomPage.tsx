@@ -105,10 +105,7 @@ function Room({ token }: { token: string }) {
       )}
       {store.status === 'reconnecting' && <p className="text-sm text-ivory-dim">{t('room.reconnecting')}</p>}
 
-      {running && store.match ? (
-        <BlackjackTable view={store.match.view} names={names} deadlines={store.match.deadlines}
-          onAction={store.match.seat !== null ? store.act : undefined} />
-      ) : (
+      {!running && (
         <>
           {over && (
             <Panel tone="boss">
@@ -175,8 +172,12 @@ function Room({ token }: { token: string }) {
                 onSubmit={(config) => { store.updateConfig(config); setEditing(false) }} />
             )}
           </Panel>
-          {match?.finished && store.match && <BlackjackTable view={store.match.view} names={names} />}
         </>
+      )}
+      {/* One table instance per match, live or finished, so the last round's staging is not cut off. */}
+      {store.match && (running || match?.finished) && (
+        <BlackjackTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines} rewards
+          onAction={running && store.match.seat !== null ? store.act : undefined} />
       )}
     </div>
   )

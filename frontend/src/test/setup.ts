@@ -7,4 +7,6 @@ import { i18n } from '../i18n'
 // so signed-out pages (which follow the browser) speak PT-BR too.
 Object.defineProperty(window.navigator, 'language', { value: 'pt-BR', configurable: true })
 void i18n.changeLanguage('pt-BR')
+// jsdom has no 2D canvas; say so quietly instead of logging "not implemented" (no particles in tests).
+HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext
 afterEach(() => cleanup())
