@@ -1,7 +1,7 @@
 import pytest
 
 from app.core.errors import AppError
-from app.core.ratelimit import RateLimiter
+from app.core.ratelimit import RateLimiter, client_key
 
 
 class FakeClock:
@@ -79,3 +79,19 @@ def test_eviction_keeps_keys_still_inside_their_window() -> None:
     limiter.hit("busy")
     with pytest.raises(AppError):
         limiter.hit("busy")
+
+
+@pytest.mark.parametrize(
+    ("address", "key"),
+    [
+        ("203.0.113.7", "203.0.113.7"),
+        ("2001:db8:1:2::1", "2001:db8:1:2::/64"),
+        ("2001:DB8:1:2:ffff:ffff:ffff:fffe", "2001:db8:1:2::/64"),
+        ("2001:db8:1:3::1", "2001:db8:1:3::/64"),
+        ("::ffff:203.0.113.7", "203.0.113.7"),  # IPv4 client on a dual-stack socket
+        ("testclient", "testclient"),  # not an address: used as is
+    ],
+)
+def test_client_key_groups_ipv6_clients_by_64_prefix(address: str, key: str) -> None:
+    """One subscriber usually gets a whole IPv6 /64, so per-address keys would be free to rotate."""
+    assert client_key(address) == key
