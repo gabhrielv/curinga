@@ -1,0 +1,80 @@
+import { motion } from 'motion/react'
+import { useTranslation } from 'react-i18next'
+import { SUITS, rankLabel, suitOf } from './cards'
+import { cx } from './cx'
+import { springs, usePrefersReducedMotion } from './motion'
+
+type Size = 'sm' | 'md'
+
+const SIZES: Record<Size, { box: string; index: string; pip: string }> = {
+  sm: { box: 'h-14 w-10', index: 'text-xs', pip: 'text-xl' },
+  md: { box: 'h-20 w-14 sm:h-24 sm:w-16', index: 'text-sm sm:text-base', pip: 'text-3xl sm:text-4xl' },
+}
+
+const DEALT = { y: 0, rotate: 0, opacity: 1 }
+const FROM_SHOE = { y: -24, rotate: -6, opacity: 0 }
+
+export interface PlayingCardProps {
+  /** Server card code such as "TH" (ten of hearts); null is a face-down card. */
+  card: string | null
+  size?: Size
+  /** Carries the cursed-card chaos event: a chaos ring plus the word in the accessible name. */
+  cursed?: boolean
+}
+
+export function PlayingCard({ card, size = 'md', cursed = false }: PlayingCardProps) {
+  const { t } = useTranslation()
+  const reduceMotion = usePrefersReducedMotion()
+  const dims = SIZES[size]
+  const motionProps = { initial: reduceMotion ? false : FROM_SHOE, animate: DEALT, transition: springs.snap } as const
+
+  if (card === null) {
+    return (
+      <motion.div
+        role="img"
+        aria-label={t('cards.faceDown')}
+        {...motionProps}
+        className={cx(dims.box, 'relative shrink-0 rounded-md border-2 border-card-black card-back shadow-hard-sm')}
+      >
+        <span aria-hidden className="absolute inset-1 rounded-sm border-2 border-card/70" />
+      </motion.div>
+    )
+  }
+
+  const suit = suitOf(card)
+  const { glyph, red } = SUITS[suit]
+  const rank = rankLabel(card)
+  const name = t('cards.name', { rank: t(`cards.ranks.${card[0]}`, { defaultValue: rank }), suit: t(`cards.suits.${suit}`) })
+  const index = (
+    <>
+      <span>{rank}</span>
+      <span className="font-body">{glyph}</span>
+    </>
+  )
+
+  return (
+    <motion.div
+      role="img"
+      aria-label={cursed ? t('cards.cursed', { name }) : name}
+      {...motionProps}
+      className={cx(
+        dims.box,
+        'relative shrink-0 rounded-md border-2 border-card-black bg-card font-display font-bold shadow-hard-sm',
+        red ? 'text-card-red' : 'text-card-black',
+        cursed && 'ring-4 ring-chaos-uv neon-glow',
+      )}
+    >
+      <span aria-hidden className={cx(dims.index, 'absolute left-1 top-0.5 flex flex-col items-center leading-none')}>
+        {index}
+      </span>
+      <span aria-hidden className={cx(dims.pip, 'absolute inset-0 grid place-items-center font-body leading-none')}>
+        {glyph}
+      </span>
+      {size === 'md' && (
+        <span aria-hidden className={cx(dims.index, 'absolute bottom-0.5 right-1 flex rotate-180 flex-col items-center leading-none')}>
+          {index}
+        </span>
+      )}
+    </motion.div>
+  )
+}
