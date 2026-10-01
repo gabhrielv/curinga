@@ -62,5 +62,5 @@ forbidden_modules = ["app.api", "app.ws", "app.services", "app.db", "app.core", 
 [[tool.importlinter.contracts]]
 name = "Layers: api/ws -> services -> db"
 type = "layers"
-# Parenthesised layers are optional until they exist (services: Task 3, ws: Task 11).
-layers = ["app.main", "app.api | (app.ws)", "(app.services)", "app.db"]
+# (app.ws) is optional until it exists (Task 11).
+layers = ["app.main", "app.api | (app.ws)", "app.services", "app.db"]

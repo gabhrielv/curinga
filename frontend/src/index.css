@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+/* Design tokens. Source of truth and usage rules: DESIGN.md.
+   Cosmetic themes (F5) override these variables; component code never hardcodes a color. */
+@theme {
+  /* Room */
+  --color-night: #120718;
+  --color-night-raised: #21102e;
+  --color-swirl-a: #2a0f3d;
+  --color-swirl-b: #0e3b2e;
+  --color-swirl-c: #3a1459;
+  --color-felt: #0f5c3a;
+  --color-felt-dark: #0a3f28;
+  --color-ink: #f7f1e3;
+  --color-ink-dim: #d6ccb6;
+  --color-danger: #ff8a7a;
+
+  /* Action (text on these fills is --color-night) */
+  --color-orange: #f39c28;
+  --color-orange-dark: #a8620c;
+  --color-red: #e0403a;
+  --color-red-dark: #9e2622;
+  --color-blue: #2f7de1;
+  --color-blue-dark: #1d4f94;
+
+  /* Ceremony: boss, ascension and victory only */
+  --color-boss: #000000;
+  --color-gold: #ffc000;
+  --color-gold-dark: #917300;
+
+  /* Chaos events only */
+  --color-chaos-mint: #3cffd0;
+  --color-chaos-mint-dark: #309875;
+  --color-chaos-uv: #5200ff;
+  --color-chaos-uv-dark: #3d00bf;
+
+  /* Cards */
+  --color-card: #fbf7ee;
+  --color-card-red: #c81e1e;
+  --color-card-black: #1b1b1b;
+  --color-card-back: #e0403a;
+
+  --font-display: "Pixelify Sans", ui-monospace, monospace;
+  --font-body: "Rubik Variable", system-ui, sans-serif;
+
+  /* Depth is a hard drop plus a lit top edge, never a blur. */
+  --shadow-hard: 0 4px 0 0 rgb(0 0 0 / 0.55);
+  --shadow-hard-sm: 0 2px 0 0 rgb(0 0 0 / 0.55);
+  --inset-shadow-bevel: inset 0 2px 0 0 rgb(255 255 255 / 0.35);
+
+  --ease-snappy: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-swirl: swirl 60s linear infinite;
+
+  @keyframes swirl {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+}
+
+/* Top-level (not in @theme) because no --animate-* token references it. */
+@keyframes neon-breathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
+/* The chaos glow: the only outer glow in the system, and only for chaos (DESIGN.md §2).
+   A pseudo-element fades in and out, so only opacity animates. Needs a positioned host. */
+@utility neon-glow {
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: 0 0 12px var(--color-chaos-mint), 0 0 32px var(--color-chaos-uv);
+    animation: neon-breathe 1.6s ease-in-out infinite;
+  }
+}
+
+/* Face-down card lattice. */
+@utility card-back {
+  background-color: var(--color-card-back);
+  background-image:
+    repeating-linear-gradient(45deg, transparent 0 5px, rgb(0 0 0 / 0.2) 5px 7px),
+    repeating-linear-gradient(-45deg, transparent 0 5px, rgb(0 0 0 / 0.2) 5px 7px);
+}
+
+@layer base {
+  /* The room color lives on html, not body: a body background would paint over the
+     negative z-index swirl layer (the root background is the only one painted below it). */
+  html {
+    color-scheme: dark;
+    background: var(--color-night);
+  }
+  html, body, #root { min-height: 100%; }
+  body {
+    color: var(--color-ink);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  button, a, [role="button"] { touch-action: manipulation; }
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+/* Reduced motion: the system preference, or the account setting (<html data-reduced-motion>,
+   set by setUserReducedMotion). Same rule twice because a selector cannot join a media query. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+:root[data-reduced-motion] *, :root[data-reduced-motion] *::before, :root[data-reduced-motion] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}

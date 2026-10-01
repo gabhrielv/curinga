@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import ipaddress
 import time
 from collections import OrderedDict, deque
 from collections.abc import Callable
 
+from app.core.config import Settings
 from app.core.errors import AppError
 
 
@@ -42,14 +44,43 @@ class RateLimiter:
                 return
             del self._hits[key]
 
-    def reset(self) -> None:
-        self._hits.clear()
-
     def __len__(self) -> int:
         """Number of keys currently tracked."""
         return len(self._hits)
 
 
-login_limiter = RateLimiter(limit=5, window_seconds=60)
-signup_limiter = RateLimiter(limit=3, window_seconds=3600)
-room_limiter = RateLimiter(limit=10, window_seconds=3600)
+def client_key(address: str) -> str:
+    """Rate-limit identity of a client address. IPv6 clients are grouped by their /64, because
+    one subscriber usually gets a whole /64 and could rotate addresses inside it for free."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.ipv4_mapped is not None:
+            return str(ip.ipv4_mapped)
+        return str(ipaddress.IPv6Network((ip, 64), strict=False))
+    return str(ip)
+
+
+class Limits:
+    """The account rate limits (spec §11), sized from Settings. One set per app."""
+
+    def __init__(self, settings: Settings) -> None:
+        self._login_per_user = RateLimiter(settings.login_attempts_per_user_per_minute, 60)
+        self._login_per_client = RateLimiter(settings.login_attempts_per_client_per_minute, 60)
+        self._signups = RateLimiter(settings.signups_per_hour, 3600)
+        self._guests = RateLimiter(settings.guests_per_hour, 3600)
+
+    def login(self, address: str, username: str) -> None:
+        """Per client and username, plus per client across usernames (password spraying)."""
+        client = client_key(address)
+        self._login_per_client.hit(client)
+        self._login_per_user.hit(f"{client}:{username.lower()}")
+
+    def signup(self, address: str) -> None:
+        """New full accounts: registrations and guest upgrades."""
+        self._signups.hit(client_key(address))
+
+    def guest(self, address: str) -> None:
+        self._guests.hit(client_key(address))
