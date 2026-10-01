@@ -53,10 +53,8 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "Engine is pure (no platform imports)"
 type = "forbidden"
-# "*.engine" resolves to app.engine (the only root package is app) and, as a package, covers
-# app/engine/__init__.py and every submodule. An exact "app.engine" errors while the package does
-# not exist yet; switch to ["app.engine"] once Task 4 has landed.
-source_modules = ["*.engine"]
+# The package covers app/engine/__init__.py and every submodule.
+source_modules = ["app.engine"]
 forbidden_modules = ["app.api", "app.ws", "app.services", "app.db", "app.core", "fastapi", "starlette", "sqlalchemy", "pydantic"]
 
 [[tool.importlinter.contracts]]

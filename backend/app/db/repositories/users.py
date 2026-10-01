@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
+from typing import Any, cast
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import CursorResult, delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import User, UserSession
@@ -37,3 +39,14 @@ async def delete_session_by_hash(db: AsyncSession, token_hash: str) -> None:
 
 async def delete_user_sessions(db: AsyncSession, user_id: uuid.UUID) -> None:
     await db.execute(delete(UserSession).where(UserSession.user_id == user_id))
+
+
+async def delete_stale_guests(db: AsyncSession, seen_before: datetime) -> int:
+    """Deletes guests last seen before ``seen_before`` (their sessions and rooms cascade)."""
+    result = cast(
+        CursorResult[Any],
+        await db.execute(
+            delete(User).where(User.is_guest.is_(True), User.last_seen_at < seen_before)
+        ),
+    )
+    return int(result.rowcount or 0)
