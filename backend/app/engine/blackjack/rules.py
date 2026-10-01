@@ -12,10 +12,12 @@ from app.engine.blackjack.state import (
     BlackjackConfig,
     BlackjackState,
     EventsMode,
+    HandOutcome,
     Phase,
     PlayerHand,
     RoundResult,
     Seat,
+    SeatOutcome,
 )
 from app.engine.catalog import CATALOG
 from app.engine.core.context import RuleContext
@@ -497,17 +499,29 @@ class BlackjackRules:
 
         deltas: list[int] = []
         seats: list[Seat] = []
+        outcomes: list[SeatOutcome] = []
         for s in state.seats:
             if s.eliminated:
                 deltas.append(0)
                 seats.append(s)
+                outcomes.append(SeatOutcome(s.seat, None, 0, ()))
                 continue
             delta = 0
+            hands: list[HandOutcome] = []
             for hand in s.hands:
                 result = self._settle_hand(hand, target, dealer_total, dealer_bust, dealer_natural)
-                delta += result
-                if hand.cursed:
-                    delta -= hand.bet
+                hand_delta = result - (hand.bet if hand.cursed else 0)
+                delta += hand_delta
+                hands.append(
+                    HandOutcome(
+                        cards=hand.cards,
+                        bet=hand.bet,
+                        total=hand_total(hand.cards, target)[0],
+                        outcome=self._outcome(hand, result, target),
+                        cursed=hand.cursed,
+                        delta=hand_delta,
+                    )
+                )
                 if result > 0:
                     facts.append(
                         Fact(
@@ -517,11 +531,20 @@ class BlackjackRules:
             delta = max(delta, -s.chips)  # a cursed loss can cost more than the stack
             deltas.append(delta)
             seats.append(replace(s, chips=s.chips + delta))
+            outcomes.append(SeatOutcome(s.seat, s.bet, delta, tuple(hands)))
             facts.append(Fact("round_settled", {"seat": s.seat, "delta": delta}))
         state = replace(
             state,
             seats=tuple(seats),
-            last_round=RoundResult(tuple(deltas), dealer_total, dealer_bust),
+            last_round=RoundResult(
+                round_no=state.round_no,
+                deltas=tuple(deltas),
+                dealer_cards=state.dealer,
+                dealer_total=dealer_total,
+                dealer_busted=dealer_bust,
+                dealer_natural=dealer_natural,
+                seats=tuple(outcomes),
+            ),
         )
         return self._end_round(state, facts)
 
@@ -531,6 +554,13 @@ class BlackjackRules:
             and not hand.from_split
             and hand_total(hand.cards, target)[0] == target
         )
+
+    def _outcome(self, hand: PlayerHand, result: int, target: int) -> str:
+        if hand_total(hand.cards, target)[0] > target:
+            return "bust"
+        if result > 0:
+            return "blackjack" if self._is_natural(hand, target) else "win"
+        return "push" if result == 0 else "lose"
 
     def _settle_hand(
         self,
@@ -725,15 +755,7 @@ class BlackjackRules:
             },
             "draft": {"enabled": state.draft.turn > 0, "stake": state.draft.stake},
             "shoe_remaining": len(state.shoe) - state.shoe_pos,
-            "last_round": (
-                {
-                    "deltas": list(state.last_round.deltas),
-                    "dealer_total": state.last_round.dealer_total,
-                    "dealer_busted": state.last_round.dealer_busted,
-                }
-                if state.last_round
-                else None
-            ),
+            "last_round": self._render_last_round(state.last_round),
             "you": None,
         }
         if full:
@@ -752,6 +774,42 @@ class BlackjackRules:
                 },
             }
         return view
+
+    def _render_last_round(self, last: RoundResult | None) -> dict[str, Any] | None:
+        """The public outcome of the settled round. Chaos hands never appear here."""
+        if last is None:
+            return None
+        return {
+            "round": last.round_no,
+            "deltas": list(last.deltas),
+            "dealer_total": last.dealer_total,
+            "dealer_busted": last.dealer_busted,
+            "dealer": {
+                "cards": list(last.dealer_cards),
+                "total": last.dealer_total,
+                "busted": last.dealer_busted,
+                "natural": last.dealer_natural,
+            },
+            "seats": [
+                {
+                    "seat": seat.seat,
+                    "bet": seat.bet,
+                    "delta": seat.delta,
+                    "hands": [
+                        {
+                            "cards": list(h.cards),
+                            "bet": h.bet,
+                            "total": h.total,
+                            "outcome": h.outcome,
+                            "cursed": h.cursed,
+                            "delta": h.delta,
+                        }
+                        for h in seat.hands
+                    ],
+                }
+                for seat in last.seats
+            ],
+        }
 
     def _render_seat(self, seat: Seat, target: int) -> dict[str, Any]:
         """Public seat data. Chaos hands are never listed here, not even in replays: they carry
