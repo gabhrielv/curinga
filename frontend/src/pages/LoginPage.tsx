@@ -1,0 +1,102 @@
+import { useId, useState, type FormEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate, useSearchParams } from 'react-router'
+import { USERNAME_RE, useGuest, useLogin, useRegister } from '../app/session'
+import { BevelButton } from '../design/BevelButton'
+import { FIELD } from '../design/fields'
+import { Panel } from '../design/Panel'
+import { errorText } from '../net/errors'
+
+type Mode = 'login' | 'register'
+
+/** Only paths on this site: "/config" yes; "//host" and "/\host" (another origin) no. */
+function safeNext(raw: string | null): string {
+  return raw !== null && /^\/(?![/\\])/.test(raw) ? raw : '/'
+}
+
+export function LoginPage() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const next = safeNext(params.get('next'))
+  const id = useId()
+  const [mode, setMode] = useState<Mode>('login')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const login = useLogin()
+  const register = useRegister()
+  const guest = useGuest()
+  const active = mode === 'login' ? login : register
+  const error = active.error ?? guest.error
+  const invalid = mode === 'register' && (!USERNAME_RE.test(username) || password.length < 8)
+  const done = { onSuccess: () => navigate(next, { replace: true }) }
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    active.mutate({ username, password }, done)
+  }
+
+  return (
+    <Panel className="mx-auto mt-6 flex max-w-sm flex-col gap-4">
+      <h1 className="font-display text-2xl tracking-wide">{t('auth.title')}</h1>
+      <div role="tablist" className="grid grid-cols-2 gap-2">
+        {(['login', 'register'] as const).map((m) => (
+          <BevelButton
+            key={m}
+            id={`${id}-${m}`}
+            role="tab"
+            aria-selected={mode === m}
+            aria-controls={`${id}-panel`}
+            size="sm"
+            variant={mode === m ? 'primary' : 'ghost'}
+            onClick={() => setMode(m)}
+          >
+            {t(m === 'login' ? 'auth.login' : 'auth.register')}
+          </BevelButton>
+        ))}
+      </div>
+      <form id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${mode}`} onSubmit={submit} className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${id}-user`} className="text-sm">{t('auth.username')}</label>
+          <input
+            id={`${id}-user`}
+            name="username"
+            className={FIELD}
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-describedby={mode === 'register' ? `${id}-user-hint` : undefined}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            maxLength={20}
+            required
+          />
+          {mode === 'register' && <span id={`${id}-user-hint`} className="text-sm text-ink-dim">{t('auth.usernameHint')}</span>}
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor={`${id}-pass`} className="text-sm">{t('auth.password')}</label>
+          <input
+            id={`${id}-pass`}
+            name="password"
+            type="password"
+            className={FIELD}
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            aria-describedby={mode === 'register' ? `${id}-pass-hint` : undefined}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            maxLength={128}
+            required
+          />
+          {mode === 'register' && <span id={`${id}-pass-hint`} className="text-sm text-ink-dim">{t('auth.passwordHint')}</span>}
+        </div>
+        {error && <p role="alert" className="text-sm text-danger">{errorText(t, error)}</p>}
+        <BevelButton type="submit" disabled={invalid || active.isPending}>
+          {t(mode === 'login' ? 'auth.login' : 'auth.register')}
+        </BevelButton>
+      </form>
+      <BevelButton variant="blue" disabled={guest.isPending} onClick={() => guest.mutate(undefined, done)}>
+        {t('auth.guest')}
+      </BevelButton>
+    </Panel>
+  )
+}

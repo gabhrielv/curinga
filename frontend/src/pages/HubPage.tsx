@@ -1,0 +1,57 @@
+import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router'
+import { useMe } from '../app/session'
+import { BevelButton } from '../design/BevelButton'
+import { Panel } from '../design/Panel'
+import { PlayingCard } from '../design/PlayingCard'
+import type { BlackjackRoomConfig } from '../games/blackjack/config'
+import { RoomConfigForm } from '../games/blackjack/RoomConfigForm'
+import { api, unwrap } from '../net/api'
+import { errorText } from '../net/errors'
+
+export function HubPage() {
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { data: me } = useMe()
+  const [creating, setCreating] = useState(false)
+  const create = useMutation({
+    mutationFn: (config: BlackjackRoomConfig) => unwrap(api.POST('/api/rooms', { body: { config } })),
+    onSuccess: (room) => navigate(`/r/${room.token}`),
+  })
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="font-display text-[clamp(2rem,6vw,2.75rem)] tracking-wide">{t('hub.hello', { name: me?.username ?? '' })}</h1>
+        <p>{t('app.tagline')}</p>
+      </div>
+      <div className="grid gap-4 md:grid-cols-[3fr_2fr]">
+        <Panel tone="felt" className="flex flex-col gap-4">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 className="font-display text-xl tracking-wide">{t('hub.createRoom')}</h2>
+              <p className="text-ink-dim">{t('hub.createRoomHint')}</p>
+            </div>
+            <div aria-hidden className="flex shrink-0 -space-x-5">
+              <div className="-rotate-6"><PlayingCard card="AS" size="sm" /></div>
+              <div className="rotate-6"><PlayingCard card="JH" size="sm" /></div>
+            </div>
+          </div>
+          {creating ? (
+            <RoomConfigForm submitLabel={t('room.create')} busy={create.isPending} onSubmit={(config) => create.mutate(config)} />
+          ) : (
+            <BevelButton onClick={() => setCreating(true)}>{t('room.create')}</BevelButton>
+          )}
+          {create.error && <p role="alert" className="text-sm text-danger">{errorText(t, create.error)}</p>}
+        </Panel>
+        <Panel className="flex flex-col gap-3">
+          <h2 className="font-display text-xl tracking-wide">{t('hub.run')}</h2>
+          <p className="text-ink-dim">{t('hub.runSoon')}</p>
+          <BevelButton variant="ghost" disabled className="mt-auto">{t('hub.runSoon')}</BevelButton>
+        </Panel>
+      </div>
+    </div>
+  )
+}

@@ -2,14 +2,22 @@ import '@fontsource-variable/rubik'
 import '@fontsource/pixelify-sans/400.css'
 import '@fontsource/pixelify-sans/700.css'
 import './index.css'
-import './i18n'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { DesignPreview } from './design/DesignPreview'
+import { I18nextProvider } from 'react-i18next'
+import { RouterProvider } from 'react-router/dom'
+import { router } from './app/router'
+import { i18n } from './i18n'
 
-// The app shell task replaces the preview with providers and the router.
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <DesignPreview />
+    <I18nextProvider i18n={i18n}>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </I18nextProvider>
   </StrictMode>,
 )

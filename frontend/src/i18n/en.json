@@ -11,7 +11,9 @@
     "copy": "Copy",
     "copied": "Copied!",
     "you": "You",
-    "guest": "Guest"
+    "guest": "Guest",
+    "skipToContent": "Skip to content",
+    "account": "Account: {{name}}"
   },
   "cards": {
     "faceDown": "face-down card",
@@ -41,7 +43,8 @@
     "usernameHint": "3 to 20 letters, digits or _",
     "passwordHint": "At least 8 characters",
     "upgradeTitle": "Save your account",
-    "upgrade": "Save account"
+    "upgrade": "Save account",
+    "guestLogoutHint": "Guests lose their account when they sign out. Save the account first to keep your progress."
   },
   "hub": {
     "hello": "Hi, {{name}}",
@@ -149,6 +152,11 @@
     "next": "Next",
     "seed": "Seed",
     "commit": "Commitment"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "body": "This address does not lead to any table.",
+    "back": "Back to the start"
   },
   "errors": {
     "UNAUTHENTICATED": "Please sign in to continue.",
