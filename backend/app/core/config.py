@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     login_attempts_per_client_per_minute: PositiveInt = 20  # per client, any username
     signups_per_hour: PositiveInt = 3  # registrations and guest upgrades
     guests_per_hour: PositiveInt = 10
+    rooms_per_hour: PositiveInt = 10  # per account
     # Realtime timers, in seconds (spec §6). The client countdown is only visual.
     bet_seconds: PositiveFloat = 20
     turn_seconds: PositiveFloat = 30

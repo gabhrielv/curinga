@@ -71,6 +71,7 @@ class Limits:
         self._login_per_client = RateLimiter(settings.login_attempts_per_client_per_minute, 60)
         self._signups = RateLimiter(settings.signups_per_hour, 3600)
         self._guests = RateLimiter(settings.guests_per_hour, 3600)
+        self._rooms = RateLimiter(settings.rooms_per_hour, 3600)
 
     def login(self, address: str, username: str) -> None:
         """Per client and username, plus per client across usernames (password spraying)."""
@@ -84,3 +85,7 @@ class Limits:
 
     def guest(self, address: str) -> None:
         self._guests.hit(client_key(address))
+
+    def room(self, user_id: object) -> None:
+        """Room creation, per account (spec §11)."""
+        self._rooms.hit(str(user_id))

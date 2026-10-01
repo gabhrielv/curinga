@@ -1,0 +1,97 @@
+import uuid
+
+from fastapi import FastAPI
+from httpx import AsyncClient
+
+from tests.conftest import MakeApp, MakeClient
+
+CONFIG = {"config": {"game": "blackjack", "seats": 2}}
+
+
+async def test_events_catalog_lists_the_four_21_cards(client: AsyncClient) -> None:
+    r = await client.get("/api/events")
+    assert r.status_code == 200
+    cards = {card["id"]: card for card in r.json()}
+    assert set(cards) == {
+        "blackjack.moving_target",
+        "blackjack.cursed_card",
+        "blackjack.drunk_dealer",
+        "blackjack.bust_insurance",
+    }
+    assert cards["blackjack.bust_insurance"]["when_played"] == "owner_benefits"
+    assert cards["blackjack.moving_target"]["trigger"] == {
+        "kind": "every_n_turns",
+        "n": 3,
+        "fact": "",
+    }
+
+
+async def test_a_guest_creates_a_room_and_anyone_with_the_link_sees_its_summary(
+    client: AsyncClient, make_client: MakeClient
+) -> None:
+    await client.post("/api/auth/guest")
+    created = await client.post("/api/rooms", json=CONFIG)
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["url"] == f"/r/{body['token']}" and len(body["token"]) >= 43
+    stranger = await make_client()
+    summary = await stranger.get(f"/api/rooms/{body['token']}")
+    assert summary.status_code == 200
+    assert summary.json() | {"room_id": None, "host_name": None} == {
+        "room_id": None,
+        "game": "blackjack",
+        "host_name": None,
+        "seats_total": 2,
+        "seats_taken": 0,
+        "match_in_progress": False,
+    }
+    assert summary.json()["host_name"].startswith("guest_")
+
+
+async def test_an_unknown_room_link_is_not_found(client: AsyncClient) -> None:
+    r = await client.get("/api/rooms/" + "x" * 43)
+    assert r.status_code == 404 and r.json() == {
+        "error": {"ROOM_NOT_FOUND": {"message": r.json()["error"]["ROOM_NOT_FOUND"]["message"]}}
+    }
+
+
+async def test_creating_a_room_needs_a_session_and_a_trusted_origin(
+    client: AsyncClient, make_client: MakeClient
+) -> None:
+    signed_out = await client.post("/api/rooms", json=CONFIG)
+    assert signed_out.status_code == 401 and "UNAUTHENTICATED" in signed_out.json()["error"]
+    await client.post("/api/auth/guest")
+    foreign = await client.post(
+        "/api/rooms", json=CONFIG, headers={"Origin": "https://evil.example"}
+    )
+    assert foreign.status_code == 403 and "FORBIDDEN" in foreign.json()["error"]
+
+
+async def test_an_invalid_room_config_is_a_validation_error(client: AsyncClient) -> None:
+    await client.post("/api/auth/guest")
+    bad = {"config": {"game": "blackjack", "seats": 9}}
+    r = await client.post("/api/rooms", json=bad)
+    assert r.status_code == 422 and "VALIDATION_ERROR" in r.json()["error"]
+    chosen = {"config": {"game": "blackjack", "events_mode": "chosen", "chosen_events": ["nope"]}}
+    r = await client.post("/api/rooms", json=chosen)
+    assert r.status_code == 422 and "VALIDATION_ERROR" in r.json()["error"]
+
+
+async def test_room_creation_is_limited_per_user(
+    make_app: MakeApp, make_client: MakeClient
+) -> None:
+    app: FastAPI = make_app(rooms_per_hour=2)
+    browser = await make_client(app)
+    await browser.post("/api/auth/guest")
+    codes = [(await browser.post("/api/rooms", json=CONFIG)).status_code for _ in range(3)]
+    assert codes == [201, 201, 429]
+    other = await make_client(app)  # same address, another account: its own budget
+    await other.post("/api/auth/guest")
+    assert (await other.post("/api/rooms", json=CONFIG)).status_code == 201
+
+
+async def test_replays_of_unknown_or_malformed_matches(client: AsyncClient) -> None:
+    missing = await client.get(f"/api/replays/{uuid.uuid4()}")
+    assert missing.status_code == 404 and "MATCH_NOT_FOUND" in missing.json()["error"]
+    malformed = await client.get("/api/replays/not-a-uuid")
+    assert malformed.status_code == 422 and "VALIDATION_ERROR" in malformed.json()["error"]

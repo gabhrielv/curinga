@@ -52,7 +52,7 @@ class RoomService:
             send_timeout=self.settings.send_timeout_seconds,
         )
         self.registry.add(room)
-        self._arm_idle(room)
+        self.arm_idle(room)
         return room, token
 
     def find(self, token: str) -> RoomRuntime:
@@ -106,7 +106,7 @@ class RoomService:
                 else:
                     self.matches.on_disconnect(room, user.id)
             if not room.members:
-                self._arm_idle(room)
+                self.arm_idle(room)
             await room.broadcast()
 
     # ----------------------------------------------------------------- seats
@@ -200,7 +200,7 @@ class RoomService:
             for conn in [c for c, r in self._joined.items() if r is room]:
                 self._joined.pop(conn, None)
 
-    def _arm_idle(self, room: RoomRuntime) -> None:
+    def arm_idle(self, room: RoomRuntime) -> None:
         if room.idle_task is not None:
             room.idle_task.cancel()
         room.idle_task = asyncio.create_task(self._idle_close(room))

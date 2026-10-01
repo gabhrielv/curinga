@@ -15,6 +15,8 @@ from app.db.models import User
 from app.db.repositories import rooms as repo
 from app.services.auth import AuthService
 from app.services.matches import MatchService
+from app.services.recovery import recover
+from app.services.replays import build_replay
 from app.services.room_config import BlackjackRoomConfig
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRegistry, RoomRuntime
@@ -108,6 +110,11 @@ async def test_full_match_with_bot_takeover(app: FastAPI, services: Any) -> None
         row = await repo.get_match(session, room.match.id)
     assert [a.seq for a in logged] == list(range(1, room.match.version + 1))
     assert row is not None and row.status == "finished"
+
+    replay = await build_replay(app.state.db, room.match.id)
+    assert replay["verified"] is True
+    assert len(replay["frames"]) == room.match.version + 1
+    assert replay["frames"][-1]["view"]["phase"] == "over"
 
 
 async def test_chaos_hands_never_leave_the_server_when_a_match_ends(
@@ -368,3 +375,70 @@ async def test_views_never_carry_hidden_state(app: FastAPI, services: Any) -> No
     assert match.seed.hex() not in text
     for secret in ('"shoe_pos"', '"curse_index"', '"secret"', '"shoe"'):
         assert secret not in text
+
+
+async def test_replays_never_show_chaos_hands(app: FastAPI, services: Any) -> None:
+    """Decision 3: a hand held through a whole match stays secret in its replay."""
+    rooms, _ = services
+    host = await make_user(app, "replay_host")
+    config = BlackjackRoomConfig(
+        seats=2, events_mode="chosen", chosen_events=("blackjack.moving_target",)
+    )
+    room, token = await rooms.create(host, config)
+    room.hands[f"user:{host.id}"] = ("blackjack.cursed_card",)  # never drawn, never played
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    await rooms.start_match(conn, host)
+    await play_out(rooms, room, (conn, host))
+    replay = await build_replay(app.state.db, room.match.id)
+    assert "blackjack.cursed_card" not in json.dumps(replay)
+    assert replay["seats"] == [slot.name for slot in room.match.seats]
+
+
+async def test_a_replay_waits_for_the_end_of_the_match(app: FastAPI, services: Any) -> None:
+    rooms, _ = services
+    host = await make_user(app, "early_host")
+    room, token = await rooms.create(host, BlackjackRoomConfig(seats=2, events_mode="off"))
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    await rooms.start_match(conn, host)
+    assert room.match is not None
+    with pytest.raises(AppError) as exc:
+        await build_replay(app.state.db, room.match.id)
+    assert exc.value.code == "REPLAY_NOT_AVAILABLE"
+
+
+async def test_recovery_rebuilds_the_same_state(
+    app: FastAPI, services: Any, fast: Settings
+) -> None:
+    rooms, _ = services
+    host = await make_user(app, "host_4")
+    room, token = await rooms.create(host, BlackjackRoomConfig(seats=2, events_mode="random"))
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    await rooms.start_match(conn, host)
+    match = room.match
+    assert match is not None
+    await rooms.submit(conn, host, match.id, match.version, {"kind": "bet", "amount": 50})
+    await eventually(lambda: match.version >= 2)
+    async with room.lock:
+        snapshot, version = match.state, match.version
+        room.cancel_tasks()
+
+        slow = fast.model_copy(update={"bot_delay_seconds": 60, "reconnect_grace_seconds": 60})
+        matches2 = MatchService(app.state.db, slow)
+        rooms2 = RoomService(app.state.db, slow, RoomRegistry(), matches2)
+        try:
+            restored = await recover(rooms2, matches2)
+            again = rooms2.registry.by_id(room.id)
+            assert restored >= 1
+            assert again is not None and again.match is not None
+            assert again.match.version == version and again.match.state == snapshot
+            assert again.send_timeout == slow.send_timeout_seconds
+            assert again.lobby[0] is not None and again.lobby[0].user_id == host.id
+        finally:
+            for r in rooms2.registry.all():
+                r.cancel_tasks()
