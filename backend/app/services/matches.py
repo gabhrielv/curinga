@@ -1,0 +1,304 @@
+"""Match lifecycle: start, submit intents, event sourcing, timers, bots, finalize."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import secrets
+import time
+import uuid
+from typing import Any
+
+from app.core.config import Settings
+from app.core.errors import AppError
+from app.db.models import Match
+from app.db.repositories import rooms as repo
+from app.db.session import Database
+from app.engine.core.commit import seed_commit
+from app.engine.core.types import EngineError
+from app.services.games import adapter_for
+from app.services.runtime import LiveMatch, RoomRuntime, SeatSlot
+
+log = logging.getLogger("curinga.matches")
+
+SERVER_ONLY_OUTCOME = frozenset({"hands"})
+
+
+class MatchService:
+    def __init__(self, db: Database, settings: Settings) -> None:
+        self.db = db
+        self.settings = settings
+
+    # ------------------------------------------------------------------ start
+    async def start(self, room: RoomRuntime, user_id: uuid.UUID) -> LiveMatch:
+        """Host starts the first match or a rematch. Caller holds ``room.lock``."""
+        if user_id != room.host_id:
+            raise AppError("NOT_HOST", 403)
+        if room.running_match() is not None:
+            raise AppError("MATCH_IN_PROGRESS", 409)
+        seats: list[SeatSlot] = []
+        for index, slot in enumerate(room.lobby):
+            if slot is not None:
+                slot.bot_controlled = False
+                seats.append(slot)
+            elif room.config.fill_with_bots:
+                seats.append(
+                    SeatSlot(
+                        kind="bot",
+                        name=f"Bot {index + 1}",
+                        holder=f"bot:{index}",
+                        lobby_index=index,
+                    )
+                )
+        humans = [s for s in seats if s.kind == "user"]
+        if not humans or len(seats) < 2:
+            raise AppError("NOT_ENOUGH_PLAYERS", 409)
+
+        adapter = adapter_for(room.config.game)
+        hands = tuple(room.hands.get(slot.holder, ()) for slot in seats)
+        engine_config = adapter.build_config(room.config, len(seats), hands)
+        seed = secrets.token_bytes(16)
+        match_id = uuid.uuid4()
+        commit = seed_commit(seed, str(match_id))
+        state = adapter.rules.setup(engine_config, seed)
+        async with self.db.session() as session:
+            await repo.add_match(
+                session,
+                Match(
+                    id=match_id,
+                    room_id=room.id,
+                    game=adapter.game_id,
+                    config=room.config.model_dump(mode="json"),
+                    seed_commit=commit,
+                    seed=seed,
+                    seats=[
+                        {**slot.to_json(), "initial_hand": list(hands[i])}
+                        for i, slot in enumerate(seats)
+                    ],
+                ),
+            )
+            await session.commit()
+        live = LiveMatch(
+            id=match_id, adapter=adapter, seed=seed, commit=commit, seats=seats, state=state
+        )
+        live.refresh_keys()
+        room.match = live
+        room.deadlines.clear()
+        # A player who is gone when a rematch starts gets the usual grace, then a bot.
+        for slot in seats:
+            if slot.user_id is not None and not room.is_connected(slot.user_id):
+                self.on_disconnect(room, slot.user_id)
+        await self.after_change(room)
+        return live
+
+    # ----------------------------------------------------------------- submit
+    async def submit(
+        self,
+        room: RoomRuntime,
+        user_id: uuid.UUID,
+        match_id: uuid.UUID,
+        expected_version: int,
+        payload: dict[str, Any],
+    ) -> None:
+        """A human intent. Caller holds ``room.lock``."""
+        match = room.running_match()
+        if match is None or match.id != match_id:
+            raise AppError("MATCH_NOT_FOUND", 404)
+        seat = match.seat_of(user_id)
+        if seat is None:
+            raise AppError("FORBIDDEN", 403)
+        if expected_version > match.version or expected_version < match.last_change[seat]:
+            raise AppError("STALE_ACTION", 409)
+        try:
+            action = match.adapter.rules.parse_action(seat, payload)
+        except EngineError as exc:
+            raise AppError(exc.code, 409) from exc
+        await self.apply(room, action, actor=f"user:{user_id}")
+
+    async def apply(self, room: RoomRuntime, action: Any, actor: str) -> None:
+        """Validate with the engine, persist the action, then swap the in-memory state."""
+        match = room.running_match()
+        if match is None:
+            raise AppError("MATCH_NOT_FOUND", 404)
+        try:
+            transition = match.adapter.rules.apply(match.state, action)
+        except EngineError as exc:
+            raise AppError(exc.code, 409) from exc
+        async with self.db.session() as session:
+            await repo.add_action(
+                session, match.id, match.version + 1, actor, match.adapter.action_to_json(action)
+            )
+            await session.commit()
+        match.state = transition.state
+        match.version += 1
+        match.refresh_keys()
+        if match.adapter.rules.outcome(match.state) is not None:
+            await self._finalize(room, match)
+        else:
+            await self.after_change(room)
+
+    # --------------------------------------------------------------- finalize
+    async def _finalize(self, room: RoomRuntime, match: LiveMatch) -> None:
+        outcome = match.adapter.rules.outcome(match.state)
+        assert outcome is not None
+        # Every seat's chaos hand seeds the room's next match, but other players' hands are
+        # never revealed (decision 3): they stay out of match_over, the saved result and replays.
+        result = {
+            "winners": list(outcome.winners),
+            "scores": {str(k): v for k, v in outcome.scores.items()},
+            "data": {k: v for k, v in outcome.data.items() if k not in SERVER_ONLY_OUTCOME},
+            "seats": [slot.name for slot in match.seats],
+        }
+        hands_by_seat: dict[str, list[str]] = dict(outcome.data.get("hands", {}))
+        new_hands = {
+            slot.holder: tuple(hands_by_seat.get(str(i), [])) for i, slot in enumerate(match.seats)
+        }
+        async with self.db.session() as session:
+            await repo.finish_match(session, match.id, "finished", result)
+            await repo.save_room_hands(session, room.id, new_hands)
+            await session.commit()
+        room.hands.update(new_hands)
+        match.finished = True
+        room.deadlines.clear()
+        if room.timer_task is not None:
+            room.timer_task.cancel()
+        await room.broadcast()
+        await room.send_all(
+            {
+                "type": "match_over",
+                "match_id": str(match.id),
+                "result": result,
+                "seed": match.seed.hex(),
+                "commit": match.commit,
+                "replay_url": f"/replay/{match.id}",
+            }
+        )
+
+    async def abort(self, room: RoomRuntime) -> None:
+        match = room.running_match()
+        if match is None:
+            return
+        async with self.db.session() as session:
+            await repo.finish_match(session, match.id, "aborted", None)
+            await session.commit()
+        match.finished = True
+
+    # ---------------------------------------------------- timers and bots
+    async def after_change(self, room: RoomRuntime) -> None:
+        self._schedule_timer(room)
+        self._schedule_bot(room)
+        await room.broadcast()
+
+    def _schedule_timer(self, room: RoomRuntime) -> None:
+        match = room.running_match()
+        if room.timer_task is not None:
+            room.timer_task.cancel()
+            room.timer_task = None
+        if match is None:
+            room.deadlines.clear()
+            return
+        rules = match.adapter.rules
+        seconds = (
+            self.settings.bet_seconds
+            if match.adapter.timer_kind(match.state) == "bet"
+            else self.settings.turn_seconds
+        )
+        now = time.monotonic()
+        waiting: dict[int, tuple[Any, float]] = {}
+        for seat in rules.pending_seats(match.state):
+            if match.seats[seat].is_bot_driven:
+                continue
+            key = match.keys[seat]
+            previous = room.deadlines.get(seat)
+            waiting[seat] = previous if previous and previous[0] == key else (key, now + seconds)
+        room.deadlines = waiting
+        if waiting:
+            wake_at = min(deadline for _, deadline in waiting.values())
+            room.timer_task = asyncio.create_task(self._timer_fired(room, wake_at - now))
+
+    async def _timer_fired(self, room: RoomRuntime, delay: float) -> None:
+        await asyncio.sleep(max(0.0, delay))
+        async with room.lock:
+            room.timer_task = None
+            match = room.running_match()
+            if match is None:
+                return
+            now = time.monotonic()
+            for seat, (key, deadline) in sorted(room.deadlines.items()):
+                current = room.running_match()
+                if current is None:
+                    return
+                if deadline <= now and current.keys[seat] == key:
+                    try:
+                        await self.apply(room, current.adapter.timeout_action(seat), actor="system")
+                    except AppError as exc:
+                        log.info("timeout for seat %s ignored: %s", seat, exc.code)
+            if room.running_match() is not None:
+                self._schedule_timer(room)
+
+    def _schedule_bot(self, room: RoomRuntime) -> None:
+        if room.bot_task is not None and not room.bot_task.done():
+            return
+        if self._bot_move(room) is not None:
+            room.bot_task = asyncio.create_task(self._bot_step(room))
+
+    def _bot_move(self, room: RoomRuntime) -> tuple[int, dict[str, Any]] | None:
+        match = room.running_match()
+        if match is None:
+            return None
+        for seat, slot in enumerate(match.seats):
+            if slot.is_bot_driven:
+                payload = match.adapter.bot_decide(match.adapter.rules.view(match.state, seat))
+                if payload is not None:
+                    return seat, payload
+        return None
+
+    async def _bot_step(self, room: RoomRuntime) -> None:
+        await asyncio.sleep(self.settings.bot_delay_seconds)
+        async with room.lock:
+            room.bot_task = None
+            move = self._bot_move(room)
+            match = room.running_match()
+            if move is None or match is None:
+                return
+            seat, payload = move
+            try:
+                action = match.adapter.rules.parse_action(seat, payload)
+                await self.apply(room, action, actor="bot")
+            except AppError as exc:  # a buggy bot must never freeze the table
+                log.warning("bot move rejected (%s); timing the seat out", exc.code)
+                await self.apply(room, match.adapter.timeout_action(seat), actor="system")
+
+    # ----------------------------------------------------- disconnections
+    def on_disconnect(self, room: RoomRuntime, user_id: uuid.UUID) -> None:
+        match = room.running_match()
+        if match is None or match.seat_of(user_id) is None:
+            return
+        old = room.disconnect_tasks.pop(user_id, None)
+        if old is not None:
+            old.cancel()
+        room.disconnect_tasks[user_id] = asyncio.create_task(self._grace_expired(room, user_id))
+
+    async def _grace_expired(self, room: RoomRuntime, user_id: uuid.UUID) -> None:
+        await asyncio.sleep(self.settings.reconnect_grace_seconds)
+        async with room.lock:
+            room.disconnect_tasks.pop(user_id, None)
+            match = room.running_match()
+            if match is None or room.is_connected(user_id):
+                return
+            seat = match.seat_of(user_id)
+            if seat is None:
+                return
+            match.seats[seat].bot_controlled = True
+            await self.after_change(room)
+
+    async def on_reconnect(self, room: RoomRuntime, user_id: uuid.UUID) -> None:
+        task = room.disconnect_tasks.pop(user_id, None)
+        if task is not None:
+            task.cancel()
+        match = room.running_match()
+        if match is not None:
+            seat = match.seat_of(user_id)
+            if seat is not None and match.seats[seat].bot_controlled:
+                match.seats[seat].bot_controlled = False
+                self._schedule_timer(room)

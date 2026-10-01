@@ -3,7 +3,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import PositiveInt
+from pydantic import NonNegativeFloat, PositiveFloat, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -22,6 +22,16 @@ class Settings(BaseSettings):
     login_attempts_per_client_per_minute: PositiveInt = 20  # per client, any username
     signups_per_hour: PositiveInt = 3  # registrations and guest upgrades
     guests_per_hour: PositiveInt = 10
+    # Realtime timers, in seconds (spec §6). The client countdown is only visual.
+    bet_seconds: PositiveFloat = 20
+    turn_seconds: PositiveFloat = 30
+    reconnect_grace_seconds: PositiveFloat = 90
+    bot_delay_seconds: NonNegativeFloat = 0.7
+    room_idle_seconds: PositiveFloat = 600
+    # A client that stops reading is dropped after this long, so it cannot hold a room's lock.
+    send_timeout_seconds: PositiveFloat = 2
+    max_room_members: PositiveInt = 24  # players and spectators
+    max_tabs_per_member: PositiveInt = 4
 
 
 @lru_cache
