@@ -89,10 +89,34 @@ class Seat:
 
 
 @dataclass(frozen=True, slots=True)
+class HandOutcome:
+    cards: tuple[str, ...]
+    bet: int
+    total: int
+    outcome: str  # blackjack | win | push | lose | bust
+    cursed: bool
+    delta: int
+
+
+@dataclass(frozen=True, slots=True)
+class SeatOutcome:
+    seat: SeatId
+    bet: int | None  # the initial bet of the betting phase (before a double or a split)
+    delta: int
+    hands: tuple[HandOutcome, ...]
+
+
+@dataclass(frozen=True, slots=True)
 class RoundResult:
+    """The public outcome of a settled round (the hole card is revealed at settlement)."""
+
+    round_no: int
     deltas: tuple[int, ...]  # chips won/lost per seat in the last round
+    dealer_cards: tuple[str, ...]
     dealer_total: int
     dealer_busted: bool
+    dealer_natural: bool
+    seats: tuple[SeatOutcome, ...]
 
 
 @dataclass(frozen=True, slots=True)

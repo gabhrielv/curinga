@@ -18,3 +18,4 @@ test-results/
 .import_linter_cache/
 .worktrees/
 .claude/lead.json
+.superpowers/

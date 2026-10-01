@@ -1,4 +1,5 @@
 from dataclasses import replace
+from typing import Any
 
 import pytest
 
@@ -368,3 +369,100 @@ def test_bust_insurance_is_not_playable_once_granted() -> None:
     with pytest.raises(EngineError) as exc:
         act(s, "play_card", 0, index=0)
     assert exc.value.code == "CARD_NOT_PLAYABLE"
+
+
+def _outcome_of(s: BlackjackState) -> dict[str, Any]:
+    last = R.view(s, 0)["last_round"]
+    assert last is not None
+    return last  # type: ignore[no-any-return]
+
+
+def test_last_round_shows_the_dealer_draws_and_a_blackjack() -> None:
+    # seat0 A+K (natural), seat1 9+9, dealer K+6 then draws T (busts with 26)
+    s = bet_all(rig(table(), "AS", "9H", "KD", "KH", "9C", "6S", "TC"))
+    s = act(s, "stand", 1)
+    last = _outcome_of(s)
+    assert last["round"] == 1
+    assert last["dealer"] == {
+        "cards": ["KD", "6S", "TC"],
+        "total": 26,
+        "busted": True,
+        "natural": False,
+    }
+    seat0, seat1 = last["seats"]
+    assert seat0 == {
+        "seat": 0,
+        "bet": 10,
+        "delta": 15,
+        "hands": [
+            {
+                "cards": ["AS", "KH"],
+                "bet": 10,
+                "total": 21,
+                "outcome": "blackjack",
+                "cursed": False,
+                "delta": 15,
+            }
+        ],
+    }
+    assert seat1["hands"][0]["outcome"] == "win" and seat1["delta"] == 10
+    assert (
+        last["deltas"] == [15, 10] and last["dealer_total"] == 26 and last["dealer_busted"] is True
+    )
+
+
+def test_last_round_outcomes_for_push_and_bust() -> None:
+    # seat0 T+7 = 17 (push against the dealer's 17), seat1 T+6 hits T = 26 (bust), dealer T+7
+    s = bet_all(rig(table(), "TS", "TH", "TD", "7S", "6H", "7D", "TC"))
+    s = act(s, "stand", 0)
+    s = act(s, "hit", 1)
+    seats = _outcome_of(s)["seats"]
+    assert [seat["hands"][0]["outcome"] for seat in seats] == ["push", "bust"]
+    assert [seat["delta"] for seat in seats] == [0, -10]
+
+
+def test_last_round_reports_a_plain_loss() -> None:
+    # seat0 T+6 = 16 stands, seat1 T+9 = 19, dealer T+8 = 18
+    s = bet_all(rig(table(), "TS", "TH", "TD", "6S", "9H", "8D"))
+    s = act(s, "stand", 0)
+    s = act(s, "stand", 1)
+    seats = _outcome_of(s)["seats"]
+    assert [seat["hands"][0]["outcome"] for seat in seats] == ["lose", "win"]
+
+
+def test_last_round_keeps_the_initial_bet_of_a_doubled_hand() -> None:
+    # seat0 5+6 doubles and draws T (21), seat1 stands on 9+9, dealer T+7
+    s = bet_all(rig(table(), "5S", "9H", "TD", "6S", "9C", "7D", "TC"))
+    s = act(s, "double", 0)
+    s = act(s, "stand", 1)
+    seat0 = _outcome_of(s)["seats"][0]
+    assert seat0["bet"] == 10 and seat0["delta"] == 20
+    assert seat0["hands"][0]["bet"] == 20 and seat0["hands"][0]["outcome"] == "win"
+
+
+def test_last_round_hand_deltas_include_the_curse() -> None:
+    s = bet_all(rig(table(), "TS", "9H", "TD", "QS", "9C", "7D"))
+    cursed = replace(s.seats[0].hands[0], cursed_at=0)
+    s = replace(s, seats=(replace(s.seats[0], hands=(cursed,)), s.seats[1]))
+    s = act(s, "stand", 0)
+    s = act(s, "stand", 1)
+    hand = _outcome_of(s)["seats"][0]["hands"][0]
+    assert hand["cursed"] is True and hand["outcome"] == "win" and hand["delta"] == 0
+
+
+def test_eliminated_seats_have_an_empty_outcome() -> None:
+    s = table(3)
+    s = replace(s, seats=(s.seats[0], s.seats[1], replace(s.seats[2], eliminated=True, chips=0)))
+    s = rig(s, "TS", "9H", "TD", "QS", "9C", "7D")
+    s = act(act(s, "bet", 0, amount=10), "bet", 1, amount=10)
+    s = act(s, "stand", 0)
+    s = act(s, "stand", 1)
+    assert _outcome_of(s)["seats"][2] == {"seat": 2, "bet": None, "delta": 0, "hands": []}
+
+
+def test_the_dealer_natural_is_in_the_outcome() -> None:
+    # seat0 T+9, seat1 T+8, dealer A+K: the round ends at the deal
+    s = bet_all(rig(table(), "TS", "TH", "AD", "9S", "8H", "KD"))
+    last = _outcome_of(s)
+    assert last["dealer"] == {"cards": ["AD", "KD"], "total": 21, "busted": False, "natural": True}
+    assert [seat["hands"][0]["outcome"] for seat in last["seats"]] == ["lose", "lose"]

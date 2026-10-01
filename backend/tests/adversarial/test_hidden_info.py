@@ -53,6 +53,14 @@ def test_views_never_leak_the_hole_card_other_hands_the_shoe_or_secrets() -> Non
                         state.dealer[0]
                     ]
                 assert all(other["chaos_hand"] is None for other in view["seats"])
+                last = view["last_round"]
+                if last is not None:  # the public outcome of the settled round
+                    assert "chaos_hand" not in json.dumps(last)
+                    assert [o["seat"] for o in last["seats"]] == [0, 1, 2]
+                    for outcome in last["seats"]:
+                        assert outcome["delta"] == last["deltas"][outcome["seat"]]
+                        # equal to the hands' sum, unless a cursed loss was capped at the stack
+                        assert outcome["delta"] >= sum(h["delta"] for h in outcome["hands"])
                 if seat is None:
                     assert view["you"] is None
                 else:  # a seat sees its own hand only
