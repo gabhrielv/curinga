@@ -19,9 +19,19 @@ function fire(options: confetti.Options): void {
   if (cannon) void cannon(options)
 }
 
+/** The final burst of the match victory (spec §5.4). */
 export function burstVictory(): void {
   if (prefersReducedMotion()) return
-  fire({ particleCount: 120, spread: 80, origin: { y: 0.6 }, colors: ['#ffc000', '#f39c28', '#fbf7ee'] })
+  fire({ particleCount: 160, spread: 120, startVelocity: 45, origin: { x: 0.5, y: 0.5 }, colors: ['#ffc000', '#fff1b8', '#d4af37'] })
+}
+
+/** One drop of the confetti rain over the victory screen; call it every ~50 ms while it rains. */
+export function rainDrop(): void {
+  if (prefersReducedMotion()) return
+  fire({
+    particleCount: 6, angle: 90, spread: 160, startVelocity: 18, origin: { x: Math.random(), y: -0.05 }, gravity: 0.9,
+    colors: ['#ffc000', '#fff1b8', '#d4af37', '#6b1020'], ticks: 260,
+  })
 }
 
 export function burstChaos(): void {

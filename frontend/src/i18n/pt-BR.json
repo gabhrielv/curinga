@@ -96,7 +96,8 @@
     "retry": "Tentar de novo",
     "reconnecting": "Reconectando…",
     "closeConfirm": "Encerrar a sala para todos?",
-    "closeYes": "Sim, encerrar"
+    "closeYes": "Sim, encerrar",
+    "winner": "Vencedor"
   },
   "blackjack": {
     "round": "Rodada {{round}}/{{total}}",
@@ -209,5 +210,10 @@
       "lose": "Perdeu",
       "bust": "Estourou"
     }
+  },
+  "victory": {
+    "title": "Vitória",
+    "total": "Total final",
+    "continue": "Continuar"
   }
 }

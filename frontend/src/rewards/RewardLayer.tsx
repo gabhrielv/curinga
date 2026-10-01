@@ -124,6 +124,7 @@ export function RewardLayer({ view, seat, names }: { view: BlackjackView; seat: 
   const next = () => {
     if (current.current) return
     const event = queue.current.shift()
+    useRewardStore.getState().setBusy(event !== undefined)
     if (!event) return
     const timeline = new Timeline()
     const finish = () => {

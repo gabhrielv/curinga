@@ -4,12 +4,13 @@ import { Link, useParams } from 'react-router'
 import { useMe } from '../app/session'
 import { play } from '../audio/sfx'
 import { BevelButton } from '../design/BevelButton'
-import { burstVictory } from '../design/effects'
 import { FIELD } from '../design/fields'
 import { Panel } from '../design/Panel'
 import { BlackjackTable } from '../games/blackjack/BlackjackTable'
 import { isReplayPath, isRoomToken } from '../games/blackjack/links'
 import { RoomConfigForm } from '../games/blackjack/RoomConfigForm'
+import { useRewardStore } from '../rewards/store'
+import { VictoryScreen } from '../rewards/VictoryScreen'
 import { useRoomStore } from '../stores/room'
 
 export function RoomPage() {
@@ -38,6 +39,8 @@ function Room({ token }: { token: string }) {
   const [editing, setEditing] = useState(false)
   const [copied, setCopied] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
+  const [dismissed, setDismissed] = useState<string | null>(null)
+  const staging = useRewardStore((s) => s.busy)
 
   useEffect(() => {
     useRoomStore.getState().connect(token)
@@ -45,17 +48,13 @@ function Room({ token }: { token: string }) {
   }, [token])
 
   const over = store.over
-  const youWon = Boolean(
-    over && me && store.room?.match?.seats.some((s, i) => s.user_id === me.id && over.result.winners.includes(i)),
-  )
+  const mySeat = me ? store.room?.match?.seats.findIndex((s) => s.user_id === me.id) ?? -1 : -1
+  const youWon = Boolean(over && mySeat >= 0 && over.result.winners.includes(mySeat))
+  // The victory screen waits for the last round's staging, and a rematch clears `over`.
+  const showVictory = Boolean(over && youWon && !staging && dismissed !== over.matchId)
   useEffect(() => {
-    if (!over) return
-    if (youWon) {
-      play('win')
-      burstVictory()
-    } else {
-      play('lose')
-    }
+    // Winners get the victory screen's own sequence; everyone else hears the match end.
+    if (over && !youWon) play('lose')
   }, [over, youWon])
 
   if (store.closeCode === 4401) {
@@ -112,9 +111,17 @@ function Room({ token }: { token: string }) {
               <h2 className="font-display text-2xl tracking-wide text-ceremony">{t('room.podium')}</h2>
               <ol className="mt-2 flex flex-col gap-1">
                 {Object.entries(over.result.scores).sort((a, b) => b[1] - a[1]).map(([seat, chips]) => (
-                  <li key={seat} className="font-display">
-                    {over.result.winners.includes(Number(seat)) ? '👑 ' : ''}
-                    {over.result.seats[Number(seat)]} — {t('room.chips', { count: chips })}
+                  <li key={seat} className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate font-display">
+                      {over.result.winners.includes(Number(seat)) && (
+                        <>
+                          <span aria-hidden className="text-ceremony">♛︎ </span>
+                          <span className="sr-only">{t('room.winner')}: </span>
+                        </>
+                      )}
+                      <span data-testid="podium-name">{over.result.seats[Number(seat)]}</span>
+                    </span>
+                    {' '}<span className="shrink-0 font-bold tabular-nums">{t('room.chips', { count: chips })}</span>
                   </li>
                 ))}
               </ol>
@@ -173,6 +180,10 @@ function Room({ token }: { token: string }) {
             )}
           </Panel>
         </>
+      )}
+      {showVictory && over && (
+        <VictoryScreen result={over.result} me={mySeat} names={names.length === over.result.seats.length ? names : over.result.seats}
+          isHost={isHost} onRematch={store.start} onClose={() => setDismissed(over.matchId)} />
       )}
       {/* One table instance per match, live or finished, so the last round's staging is not cut off. */}
       {store.match && (running || match?.finished) && (

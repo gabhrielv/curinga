@@ -1,6 +1,7 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useRewardStore } from '../rewards/store'
 import { useRoomStore } from '../stores/room'
 import { me, mockApi } from '../test/api'
 import { FakeSocket } from '../test/fakeSocket'
@@ -31,6 +32,7 @@ describe('RoomPage', () => {
   })
   afterEach(() => {
     act(() => useRoomStore.getState().disconnect())
+    useRewardStore.getState().reset()
     vi.unstubAllGlobals()
     vi.useRealTimers()
   })
@@ -127,5 +129,53 @@ describe('RoomPage', () => {
     }))
     expect(await screen.findByRole('region', { name: 'bia_2 (bot jogando)' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'ana_1' })).toBeInTheDocument()
+  })
+
+  describe('when the match ends', () => {
+    const seats = [
+      { kind: 'user', name: 'ana_1', user_id: ME.id, connected: true, bot_controlled: false },
+      { kind: 'bot', name: 'Bot 2', user_id: null, connected: true, bot_controlled: false },
+    ]
+    const over = (winners: number[]) => ({
+      type: 'match_over', match_id: 'm1', seed: '00', commit: 'ab', replay_url: '/replay/0b0f7a2e-1d3c-4e5f-8a9b-0c1d2e3f4a5b',
+      result: { winners, scores: { '0': 1200, '1': 800 }, seats: ['ana_1', 'Bot 2'], data: {} },
+    })
+    async function finishedRoom() {
+      renderApp(`/r/${TOKEN}`)
+      await waitFor(() => expect(FakeSocket.instances).toHaveLength(1))
+      const socket = FakeSocket.instances[0]!
+      act(() => socket.open())
+      act(() => socket.receive(roomState({ match: { id: 'm1', commit: 'ab', version: 9, finished: true, seats } })))
+      return socket
+    }
+
+    it('crowns a winner on the victory screen, over the podium, until Continuar', async () => {
+      const socket = await finishedRoom()
+      act(() => socket.receive(over([0])))
+      expect(await screen.findByRole('dialog', { name: 'Vitória' })).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByRole('heading', { name: 'Pódio' })).toBeInTheDocument()
+      const rows = screen.getAllByRole('listitem')
+      expect(rows.find((row) => row.textContent?.includes('ana_1'))).toHaveTextContent('Vencedor')
+      expect(rows.find((row) => row.textContent?.includes('Bot 2'))).not.toHaveTextContent('Vencedor')
+    })
+
+    it('shows only the podium to players who did not win', async () => {
+      const socket = await finishedRoom()
+      act(() => socket.receive(over([1])))
+      expect(await screen.findByRole('heading', { name: 'Pódio' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('waits for the last round to finish staging', async () => {
+      const socket = await finishedRoom()
+      act(() => useRewardStore.getState().setBusy(true))
+      act(() => socket.receive(over([0])))
+      expect(await screen.findByRole('heading', { name: 'Pódio' })).toBeInTheDocument()
+      expect(screen.queryByRole('dialog')).toBeNull()
+      act(() => useRewardStore.getState().setBusy(false))
+      expect(await screen.findByRole('dialog', { name: 'Vitória' })).toBeInTheDocument()
+    })
   })
 })
