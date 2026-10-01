@@ -127,8 +127,7 @@
     "chaosCards_other": "{{count}} chaos cards"
   },
   "events": {
-    "active": "Active",
-    "next": "Next turn",
+    "nextLabel": "Next turn:",
     "by": "played by {{name}}",
     "remaining": "{{count}} turn(s)",
     "blackjack": {

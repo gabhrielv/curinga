@@ -127,8 +127,7 @@
     "chaosCards_other": "{{count}} cartas de caos"
   },
   "events": {
-    "active": "Ativo",
-    "next": "Próximo turno",
+    "nextLabel": "Próximo turno:",
     "by": "jogada por {{name}}",
     "remaining": "{{count}} turno(s)",
     "blackjack": {
