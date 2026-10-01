@@ -41,5 +41,25 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run mypy app
       - run: uv run lint-imports
+      - name: Migrations apply, roll back and match the models
+        env:
+          CURINGA_DATABASE_URL: postgresql+asyncpg://curinga:curinga@localhost:5433/curinga_migrations
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+          uv run alembic check
       - run: uv run pytest -q
+      - name: Migrated schema equals the models' schema (catches what alembic check cannot, e.g. CHECKs)
+        run: |
+          set -euo pipefail
+          dump() {
+            pg_dump --schema-only --no-owner --no-privileges --exclude-table=alembic_version \
+              "postgresql://curinga:curinga@localhost:5433/$1" \
+              | grep -vE '^(--|\\(un)?restrict |$)' > "$RUNNER_TEMP/$1.sql"
+          }
+          dump curinga_migrations # migrated by the step above
+          dump curinga_test # built by the test session with create_all
+          test -s "$RUNNER_TEMP/curinga_test.sql"
+          diff "$RUNNER_TEMP/curinga_migrations.sql" "$RUNNER_TEMP/curinga_test.sql"
       - run: uv run pip-audit --strict --progress-spinner off

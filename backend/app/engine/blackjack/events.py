@@ -1,0 +1,112 @@
+"""The four 21 chaos cards."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import replace
+from typing import Any
+
+from app.engine.core.rng import Rng
+from app.engine.core.types import SeatId
+from app.engine.events.catalog import ActiveEvent, ChaosCardDef, Rarity, Trigger, WhenPlayed
+
+MOVING_TARGET = "blackjack.moving_target"
+CURSED_CARD = "blackjack.cursed_card"
+DRUNK_DEALER = "blackjack.drunk_dealer"
+BUST_INSURANCE = "blackjack.bust_insurance"
+
+CURSE_WINDOW = 15  # the cursed card is one of the next N cards in the shoe
+
+
+def _resolve_target(rng: Rng) -> Mapping[str, Any]:
+    return {"target": (19, 25)[rng.randbelow(2)]}
+
+
+def _target_hook(value: Any, event: ActiveEvent, info: Mapping[str, Any]) -> Any:
+    return event.params["target"]
+
+
+def _resolve_drunk(rng: Rng) -> Mapping[str, Any]:
+    variant = ("hit_to_18", "stand_on_15")[rng.randbelow(2)]
+    return {"variant": variant, "threshold": 18 if variant == "hit_to_18" else 15}
+
+
+def _threshold_hook(value: Any, event: ActiveEvent, info: Mapping[str, Any]) -> Any:
+    return event.params["threshold"]
+
+
+def _resolve_curse(rng: Rng) -> Mapping[str, Any]:
+    """Hidden: how many cards after the activation point the cursed card sits."""
+    return {"offset": rng.randbelow(CURSE_WINDOW)}
+
+
+def _mark_curse(state: Any, event: ActiveEvent) -> Any:
+    offset = event.secret["offset"]
+    if offset >= len(state.shoe) - state.shoe_pos:
+        return state  # fewer cards left than the offset: the curse misses
+    return replace(state, curse_index=state.shoe_pos + offset)
+
+
+def _clear_curse(state: Any, event: ActiveEvent) -> Any:
+    return replace(state, curse_index=None)
+
+
+def _grant_insurance(state: Any, event: ActiveEvent) -> Any:
+    seats = tuple(
+        replace(s, insurance_uses=s.insurance_uses + 1, insurance_granted=True)
+        if not s.eliminated
+        and not s.insurance_granted
+        and (event.owner is None or event.owner == s.seat)
+        else s
+        for s in state.seats
+    )
+    return replace(state, seats=seats)
+
+
+def _can_play_insurance(state: Any, seat: SeatId) -> bool:
+    return not state.seats[seat].insurance_granted
+
+
+BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
+    ChaosCardDef(
+        id=MOVING_TARGET,
+        game="blackjack",
+        rarity=Rarity.COMMON,
+        trigger=Trigger("every_n_turns", n=3),
+        duration=1,
+        when_played=WhenPlayed.SYMMETRIC,
+        resolve=_resolve_target,
+        hooks={"blackjack.target": _target_hook},
+    ),
+    ChaosCardDef(
+        id=CURSED_CARD,
+        game="blackjack",
+        rarity=Rarity.RARE,
+        trigger=Trigger("every_n_turns", n=4),
+        duration=3,
+        when_played=WhenPlayed.SYMMETRIC,
+        resolve_secret=_resolve_curse,
+        on_activate=_mark_curse,
+        on_expire=_clear_curse,
+    ),
+    ChaosCardDef(
+        id=DRUNK_DEALER,
+        game="blackjack",
+        rarity=Rarity.COMMON,
+        trigger=Trigger("on_fact", fact="player_busted"),
+        duration=1,
+        when_played=WhenPlayed.SYMMETRIC,
+        resolve=_resolve_drunk,
+        hooks={"blackjack.dealer_stand_threshold": _threshold_hook},
+    ),
+    ChaosCardDef(
+        id=BUST_INSURANCE,
+        game="blackjack",
+        rarity=Rarity.RARE,
+        trigger=Trigger("every_n_turns", n=5),
+        duration=0,
+        when_played=WhenPlayed.OWNER_BENEFITS,
+        on_activate=_grant_insurance,
+        can_play=_can_play_insurance,
+    ),
+)
