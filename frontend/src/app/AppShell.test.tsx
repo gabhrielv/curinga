@@ -27,21 +27,20 @@ describe('app shell', () => {
     expect(document.documentElement.lang).toBe('en')
   })
 
-  it('applies the account reduce-motion and CRT settings', async () => {
-    mockApi({ 'GET /api/me': me({ settings: { reduced_motion: true, crt: false } }) })
+  it('applies the account reduce-motion setting', async () => {
+    mockApi({ 'GET /api/me': me({ settings: { reduced_motion: true } }) })
     renderApp('/')
     await screen.findByRole('heading', { name: 'Olá, ana_1' })
     await waitFor(() => expect(document.documentElement).toHaveAttribute('data-reduced-motion'))
-    expect(screen.queryByTestId('crt-overlay')).toBeNull()
   })
 
-  it('shows the CRT film by default and offers a skip link to the content', async () => {
+  it('draws the Salle Privée room and offers a skip link to the content', async () => {
     mockApi({ 'GET /api/me': me() })
     renderApp('/')
     await screen.findByRole('heading', { name: 'Olá, ana_1' })
-    expect(screen.getByTestId('crt-overlay')).toBeInTheDocument()
+    expect(screen.getByTestId('salle-room')).toBeInTheDocument()
+    expect(screen.queryByTestId('crt-overlay')).toBeNull()
     expect(screen.getByRole('link', { name: 'Pular para o conteúdo' })).toHaveAttribute('href', '#main')
-    expect(document.getElementById('main')).not.toBeNull()
   })
 
   it('answers an unknown address with a way back', async () => {

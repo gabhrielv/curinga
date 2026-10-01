@@ -31,7 +31,7 @@ function ReplayNotFound() {
   return (
     <Panel className="mx-auto mt-6 flex max-w-sm flex-col gap-3">
       <h1 className="font-display text-2xl tracking-wide">{t('replay.notFound')}</h1>
-      <p className="text-ink-dim">{t('replay.notFoundBody')}</p>
+      <p className="text-ivory-dim">{t('replay.notFoundBody')}</p>
       <Link to="/" className="inline-flex min-h-11 items-center font-display tracking-wide underline underline-offset-4">
         {t('notFound.back')}
       </Link>
@@ -70,23 +70,23 @@ function Replay({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-3">
       <h1 className="font-display text-[clamp(2rem,6vw,2.75rem)] tracking-wide">{t('replay.title')}</h1>
-      <p role="status" className={verified ? 'text-chaos-mint' : verified === false ? 'text-red' : 'text-ink-dim'}>
+      <p role="status" className={verified ? 'text-chaos-mint' : verified === false ? 'text-danger' : 'text-ivory-dim'}>
         {verified === null ? '…' : verified ? `✓ ${t('replay.verified')}` : `✗ ${t('replay.notVerified')}`}
       </p>
-      <details className="text-xs text-ink-dim">
+      <details className="text-xs text-ivory-dim">
         <summary className="min-h-11 cursor-pointer content-center">{t('replay.seed')} / {t('replay.commit')}</summary>
         <code translate="no" className="break-all">{replay.data.seed}</code>
         <br />
         <code translate="no" className="break-all">{replay.data.commit}</code>
       </details>
       <div className="flex flex-wrap items-center gap-2">
-        <BevelButton size="sm" variant="ghost" onClick={() => setStep((s) => Math.max(0, s - 1))}>{t('replay.prev')}</BevelButton>
+        <BevelButton size="sm" variant="secondary" onClick={() => setStep((s) => Math.max(0, s - 1))}>{t('replay.prev')}</BevelButton>
         <BevelButton size="sm" onClick={() => setPlaying((p) => !p)}>{playing ? t('replay.pause') : t('replay.play')}</BevelButton>
-        <BevelButton size="sm" variant="ghost" onClick={() => setStep((s) => Math.min(frames.length - 1, s + 1))}>
+        <BevelButton size="sm" variant="secondary" onClick={() => setStep((s) => Math.min(frames.length - 1, s + 1))}>
           {t('replay.next')}
         </BevelButton>
         <input aria-label={position} type="range" min={0} max={frames.length - 1} value={step}
-          onChange={(e) => setStep(Number(e.target.value))} className="min-w-32 flex-1 accent-orange" />
+          onChange={(e) => setStep(Number(e.target.value))} className="min-w-32 flex-1 accent-gold" />
         <span className="font-display text-sm tabular-nums">{position}</span>
       </div>
       <BlackjackTable view={frame.view} names={replay.data.seats} />

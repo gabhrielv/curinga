@@ -32,7 +32,7 @@ export function HubPage() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <h2 className="font-display text-xl tracking-wide">{t('hub.createRoom')}</h2>
-              <p className="text-ink-dim">{t('hub.createRoomHint')}</p>
+              <p className="text-ivory-dim">{t('hub.createRoomHint')}</p>
             </div>
             <div aria-hidden className="flex shrink-0 -space-x-5">
               <div className="-rotate-6"><PlayingCard card="AS" size="sm" /></div>
@@ -48,8 +48,8 @@ export function HubPage() {
         </Panel>
         <Panel className="flex flex-col gap-3">
           <h2 className="font-display text-xl tracking-wide">{t('hub.run')}</h2>
-          <p className="text-ink-dim">{t('hub.runSoon')}</p>
-          <BevelButton variant="ghost" disabled className="mt-auto">{t('hub.runSoon')}</BevelButton>
+          <p className="text-ivory-dim">{t('hub.runSoon')}</p>
+          <BevelButton variant="secondary" disabled className="mt-auto">{t('hub.runSoon')}</BevelButton>
         </Panel>
       </div>
     </div>

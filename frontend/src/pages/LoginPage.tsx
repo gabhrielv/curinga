@@ -48,7 +48,7 @@ export function LoginPage() {
             aria-selected={mode === m}
             aria-controls={`${id}-panel`}
             size="sm"
-            variant={mode === m ? 'primary' : 'ghost'}
+            variant={mode === m ? 'primary' : 'secondary'}
             onClick={() => setMode(m)}
           >
             {t(m === 'login' ? 'auth.login' : 'auth.register')}
@@ -71,7 +71,7 @@ export function LoginPage() {
             maxLength={20}
             required
           />
-          {mode === 'register' && <span id={`${id}-user-hint`} className="text-sm text-ink-dim">{t('auth.usernameHint')}</span>}
+          {mode === 'register' && <span id={`${id}-user-hint`} className="text-sm text-ivory-dim">{t('auth.usernameHint')}</span>}
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor={`${id}-pass`} className="text-sm">{t('auth.password')}</label>
@@ -87,14 +87,14 @@ export function LoginPage() {
             maxLength={128}
             required
           />
-          {mode === 'register' && <span id={`${id}-pass-hint`} className="text-sm text-ink-dim">{t('auth.passwordHint')}</span>}
+          {mode === 'register' && <span id={`${id}-pass-hint`} className="text-sm text-ivory-dim">{t('auth.passwordHint')}</span>}
         </div>
         {error && <p role="alert" className="text-sm text-danger">{errorText(t, error)}</p>}
         <BevelButton type="submit" disabled={invalid || active.isPending}>
           {t(mode === 'login' ? 'auth.login' : 'auth.register')}
         </BevelButton>
       </form>
-      <BevelButton variant="blue" disabled={guest.isPending} onClick={() => guest.mutate(undefined, done)}>
+      <BevelButton variant="secondary" disabled={guest.isPending} onClick={() => guest.mutate(undefined, done)}>
         {t('auth.guest')}
       </BevelButton>
     </Panel>
