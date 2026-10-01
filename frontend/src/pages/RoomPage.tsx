@@ -84,7 +84,11 @@ function Room({ token }: { token: string }) {
   const isHost = me?.id === room.host_id
   const match = room.match
   const running = match !== null && !match.finished
-  const names = match?.seats.map((s) => (s.kind === 'bot' ? `${t('room.bot')} ${s.name.replace(/\D/g, '')}` : s.name)) ?? []
+  const names = match?.seats.map((s) =>
+    s.kind === 'bot'
+      ? `${t('room.bot')} ${s.name.replace(/\D/g, '')}`
+      : s.bot_controlled ? `${s.name} (${t('room.botPlaying')})` : s.name,
+  ) ?? []
   const url = `${window.location.origin}/r/${token}`
   const replayPath = over && isReplayPath(over.replayUrl) ? over.replayUrl : null
 

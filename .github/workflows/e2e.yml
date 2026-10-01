@@ -1,0 +1,51 @@
+name: e2e
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  playwright:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Configure the stack for end-to-end runs
+        run: |
+          {
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "APP_DB_PASSWORD=$(openssl rand -hex 16)"
+            echo "SITE_ADDRESS=localhost"
+            echo "CURINGA_RECONNECT_GRACE_SECONDS=5"
+            echo "CURINGA_BOT_DELAY_SECONDS=0.1"
+            echo "CURINGA_GUESTS_PER_HOUR=1000"
+            echo "CURINGA_ROOMS_PER_HOUR=1000"
+          } > .env
+      - name: Start the full stack (db + api + Caddy/web on https://localhost)
+        run: docker compose up -d --build --wait
+      - name: Run Playwright (desktop 1280x800 + phone 360x740)
+        working-directory: frontend
+        env:
+          E2E_GRACE_SECONDS: "5"
+          E2E_RESTART: "1" # restarts the compose api service mid-match (spec §18.10)
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+      - if: failure()
+        run: docker compose logs --no-color
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
+          retention-days: 7

@@ -38,7 +38,12 @@ services:
       CURINGA_ALLOWED_ORIGINS: '["https://${SITE_ADDRESS:-localhost}"]'
       CURINGA_COOKIE_SECURE: "true"
       CURINGA_PROXY_IP: 172.30.0.10 # web, the only client allowed to set X-Forwarded-For
+      # Product defaults; the E2E workflow shortens the grace and the bot delay and lifts the
+      # per-address limits (every test browser shares one address).
       CURINGA_RECONNECT_GRACE_SECONDS: ${CURINGA_RECONNECT_GRACE_SECONDS:-90}
+      CURINGA_BOT_DELAY_SECONDS: ${CURINGA_BOT_DELAY_SECONDS:-0.7}
+      CURINGA_GUESTS_PER_HOUR: ${CURINGA_GUESTS_PER_HOUR:-10}
+      CURINGA_ROOMS_PER_HOUR: ${CURINGA_ROOMS_PER_HOUR:-10}
     tmpfs: [/tmp]
     networks: [internal]
     # No published port: only Caddy reaches the API.
