@@ -26,6 +26,8 @@ const STABLE_MS = 5000
 const UNREACHABLE_AFTER = 3
 /** Reported when an attempt failed because the session is gone, exactly like a real 4401. */
 const SIGNED_OUT = 4401
+/** A ping this often keeps idle proxies and phone networks from dropping a quiet table. */
+const HEARTBEAT_MS = 25_000
 
 export function defaultWsUrl(): string {
   const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws'
@@ -39,6 +41,7 @@ export class RoomSocket {
   private unopened = 0
   private stopped = false
   private timer: ReturnType<typeof setTimeout> | null = null
+  private heartbeat: ReturnType<typeof setInterval> | null = null
   private readonly url: string
   private readonly token: string
   private readonly factory: SocketFactory
@@ -91,6 +94,7 @@ export class RoomSocket {
     this.stopped = true
     if (this.timer) clearTimeout(this.timer)
     this.timer = null
+    this.stopHeartbeat()
     window.removeEventListener('online', this.wake)
     document.removeEventListener('visibilitychange', this.wake)
   }
@@ -113,6 +117,8 @@ export class RoomSocket {
       this.unopened = 0
       this.onStatus('open')
       socket.send(JSON.stringify({ type: 'join_room', token: this.token } satisfies ClientMessage))
+      this.stopHeartbeat()
+      this.heartbeat = setInterval(() => this.send({ type: 'ping' }), HEARTBEAT_MS)
     }
     socket.onmessage = (event) => {
       let message: ServerMessage
@@ -124,6 +130,7 @@ export class RoomSocket {
       this.onMessage(message)
     }
     socket.onclose = (event) => {
+      this.stopHeartbeat()
       if (this.stopped) return
       if (FATAL_CODES.has(event.code)) {
         this.stop()
@@ -138,6 +145,11 @@ export class RoomSocket {
       this.unopened += 1
       void this.retryIfSignedIn()
     }
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeat) clearInterval(this.heartbeat)
+    this.heartbeat = null
   }
 
   private async retryIfSignedIn(): Promise<void> {

@@ -13,7 +13,8 @@
     "you": "You",
     "guest": "Guest",
     "skipToContent": "Skip to content",
-    "account": "Account: {{name}}"
+    "account": "Account: {{name}}",
+    "dismiss": "Dismiss"
   },
   "cards": {
     "faceDown": "face-down card",
@@ -89,7 +90,14 @@
     "bot": "Bot",
     "botPlaying": "bot playing",
     "offline": "offline",
-    "edit": "Edit settings"
+    "edit": "Edit settings",
+    "invalidLink": "Invalid room link",
+    "invalidLinkBody": "Check the link you were given: it may have been copied only in part.",
+    "unreachable": "Can't reach the table. Still trying.",
+    "retry": "Try again",
+    "reconnecting": "Reconnecting…",
+    "closeConfirm": "Close the room for everyone?",
+    "closeYes": "Yes, close it"
   },
   "blackjack": {
     "round": "Round {{round}}/{{total}}",
@@ -115,7 +123,9 @@
     "discard": "Discard",
     "chaosHand": "Your chaos cards",
     "draftStake": "At stake in the draft",
-    "insurance": "Insurance: {{count}}"
+    "insurance": "Insurance: {{count}}",
+    "chaosCards_one": "{{count}} chaos card",
+    "chaosCards_other": "{{count}} chaos cards"
   },
   "events": {
     "active": "Active",
@@ -139,7 +149,8 @@
         "name": "Bust insurance",
         "desc": "Discard your last card once this match."
       }
-    }
+    },
+    "title": "Chaos events"
   },
   "replay": {
     "title": "Replay",

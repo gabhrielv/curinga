@@ -1,0 +1,179 @@
+import { useEffect, useId, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { Link, useParams } from 'react-router'
+import { useMe } from '../app/session'
+import { play } from '../audio/sfx'
+import { BevelButton } from '../design/BevelButton'
+import { burstVictory } from '../design/effects'
+import { FIELD } from '../design/fields'
+import { Panel } from '../design/Panel'
+import { BlackjackTable } from '../games/blackjack/BlackjackTable'
+import { isReplayPath, isRoomToken } from '../games/blackjack/links'
+import { RoomConfigForm } from '../games/blackjack/RoomConfigForm'
+import { useRoomStore } from '../stores/room'
+
+export function RoomPage() {
+  const { token = '' } = useParams()
+  return isRoomToken(token) ? <Room token={token} /> : <InvalidRoomLink />
+}
+
+function InvalidRoomLink() {
+  const { t } = useTranslation()
+  return (
+    <Panel className="mx-auto mt-6 flex max-w-sm flex-col gap-3">
+      <h1 className="font-display text-2xl tracking-wide">{t('room.invalidLink')}</h1>
+      <p className="text-ink-dim">{t('room.invalidLinkBody')}</p>
+      <Link to="/" className="inline-flex min-h-11 items-center font-display tracking-wide underline underline-offset-4">
+        {t('notFound.back')}
+      </Link>
+    </Panel>
+  )
+}
+
+function Room({ token }: { token: string }) {
+  const { t } = useTranslation()
+  const id = useId()
+  const { data: me } = useMe()
+  const store = useRoomStore()
+  const [editing, setEditing] = useState(false)
+  const [copied, setCopied] = useState(false)
+  const [confirmClose, setConfirmClose] = useState(false)
+
+  useEffect(() => {
+    useRoomStore.getState().connect(token)
+    return () => useRoomStore.getState().disconnect()
+  }, [token])
+
+  const over = store.over
+  const youWon = Boolean(
+    over && me && store.room?.match?.seats.some((s, i) => s.user_id === me.id && over.result.winners.includes(i)),
+  )
+  useEffect(() => {
+    if (!over) return
+    if (youWon) {
+      play('win')
+      burstVictory()
+    } else {
+      play('lose')
+    }
+  }, [over, youWon])
+
+  if (store.closeCode === 4401) {
+    return (
+      <Panel className="mx-auto mt-6 flex max-w-sm flex-col gap-3">
+        <p>{t('errors.UNAUTHENTICATED')}</p>
+        <Link to={`/entrar?next=${encodeURIComponent(`/r/${token}`)}`} className="font-display underline underline-offset-4">
+          {t('auth.login')}
+        </Link>
+      </Panel>
+    )
+  }
+  if (store.status === 'unreachable') {
+    return (
+      <Panel className="mx-auto mt-6 flex max-w-sm flex-col gap-3">
+        <p role="alert">{t('room.unreachable')}</p>
+        <BevelButton onClick={() => useRoomStore.getState().connect(token)}>{t('room.retry')}</BevelButton>
+      </Panel>
+    )
+  }
+
+  const room = store.room
+  if (!room) return <p className="font-display tracking-wide">{t('common.loading')}</p>
+  if (room.closed) return <Panel>{t('room.closed')}</Panel>
+
+  const isHost = me?.id === room.host_id
+  const match = room.match
+  const running = match !== null && !match.finished
+  const names = match?.seats.map((s) => (s.kind === 'bot' ? `${t('room.bot')} ${s.name.replace(/\D/g, '')}` : s.name)) ?? []
+  const url = `${window.location.origin}/r/${token}`
+  const replayPath = over && isReplayPath(over.replayUrl) ? over.replayUrl : null
+
+  return (
+    <div className="flex flex-col gap-4">
+      {store.lastError && (
+        <div role="alert" className="flex items-center justify-between gap-2 rounded-lg bg-red/80 px-3 py-1 text-sm">
+          <span>{t(`errors.${store.lastError.code}`, { defaultValue: store.lastError.message })}</span>
+          <button type="button" aria-label={t('common.dismiss')} onClick={store.clearError}
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md font-display text-lg hover:bg-black/20">
+            <span aria-hidden>×</span>
+          </button>
+        </div>
+      )}
+      {store.status === 'reconnecting' && <p className="text-sm text-ink-dim">{t('room.reconnecting')}</p>}
+
+      {running && store.match ? (
+        <BlackjackTable view={store.match.view} names={names} deadlines={store.match.deadlines}
+          onAction={store.match.seat !== null ? store.act : undefined} />
+      ) : (
+        <>
+          {over && (
+            <Panel tone="boss">
+              <h2 className="font-display text-2xl tracking-wide text-gold">{t('room.podium')}</h2>
+              <ol className="mt-2 flex flex-col gap-1">
+                {Object.entries(over.result.scores).sort((a, b) => b[1] - a[1]).map(([seat, chips]) => (
+                  <li key={seat} className="font-display">
+                    {over.result.winners.includes(Number(seat)) ? '👑 ' : ''}
+                    {over.result.seats[Number(seat)]} — {t('room.chips', { count: chips })}
+                  </li>
+                ))}
+              </ol>
+              {replayPath && (
+                <Link to={replayPath} className="mt-2 inline-flex min-h-11 items-center underline underline-offset-4">
+                  {t('room.replay')}
+                </Link>
+              )}
+            </Panel>
+          )}
+          <Panel className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <label htmlFor={`${id}-link`} className="text-sm">{t('room.share')}</label>
+              <div className="flex gap-2">
+                <input id={`${id}-link`} readOnly value={url} className={`${FIELD} flex-1 text-xs`} />
+                <BevelButton size="sm" onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}>
+                  {copied ? t('common.copied') : t('common.copy')}
+                </BevelButton>
+              </div>
+            </div>
+            <ul className="grid gap-2 sm:grid-cols-2">
+              {room.lobby.map((seat, index) => (
+                <li key={index} className="flex min-h-11 items-center justify-between gap-2 rounded-lg bg-felt-dark/80 px-3 py-2">
+                  <span className="min-w-0 truncate font-display">
+                    {index + 1}. {seat ? seat.name : t('room.empty')}
+                    {seat && !seat.connected && <span className="ml-2 text-xs text-ink-dim">({t('room.offline')})</span>}
+                  </span>
+                  {seat === null && <BevelButton size="sm" onClick={() => store.takeSeat(index)}>{t('room.sit')}</BevelButton>}
+                  {seat?.user_id === me?.id && (
+                    <BevelButton size="sm" variant="ghost" onClick={store.leaveSeat}>{t('room.standUp')}</BevelButton>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {isHost ? (
+              <div className="flex flex-wrap gap-2">
+                <BevelButton size="lg" disabled={!room.lobby.some(Boolean)} onClick={store.start}>
+                  {over ? t('room.rematch') : t('room.start')}
+                </BevelButton>
+                <BevelButton variant="ghost" onClick={() => setEditing((v) => !v)}>{t('room.edit')}</BevelButton>
+                {!confirmClose && <BevelButton variant="red" onClick={() => setConfirmClose(true)}>{t('room.close')}</BevelButton>}
+              </div>
+            ) : (
+              <p className="text-sm text-ink-dim">{t('room.waiting')}</p>
+            )}
+            {isHost && confirmClose && (
+              <div role="group" aria-label={t('room.closeConfirm')} className="flex flex-wrap items-center gap-2">
+                <span>{t('room.closeConfirm')}</span>
+                <BevelButton variant="red" onClick={store.closeRoom}>{t('room.closeYes')}</BevelButton>
+                <BevelButton variant="ghost" onClick={() => setConfirmClose(false)}>{t('common.cancel')}</BevelButton>
+              </div>
+            )}
+            {isHost && editing && (
+              <RoomConfigForm initial={room.config} submitLabel={t('common.save')}
+                onSubmit={(config) => { store.updateConfig(config); setEditing(false) }} />
+            )}
+          </Panel>
+          {match?.finished && store.match && <BlackjackTable view={store.match.view} names={names} />}
+        </>
+      )}
+    </div>
+  )
+}
