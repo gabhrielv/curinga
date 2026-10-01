@@ -202,6 +202,11 @@ The grain sits under every plate and is too faint to move these ratios.
   transitions use `ease-snappy` (`cubic-bezier(0.16, 1, 0.3, 1)`).
 - **Round outcome** (2 to 4.5 s): the dealer's hole card flips, the dealer draws card by
   card, the other seats settle quickly, then my hand plays its tier. Tapping skips to the end.
+- **Reward layer** (`frontend/src/rewards/`): `detect()` diffs consecutive views into events.
+  Bets, dealt cards and busts answer at once. Stagings (a settled round, a chaos announcement,
+  a won chaos card) play one at a time over the table, so the action bar stays usable. The
+  plaque holds the old balance from the moment the result arrives until the count ends.
+  Replays never mount the layer: they are for study.
 - **Hand win tiers** by `delta / initial bet` of my seat: **3** if 2 or more, **2** on
   blackjack or 1.5 or more, **1** otherwise.
 

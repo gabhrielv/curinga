@@ -196,5 +196,18 @@
     "REPLAY_NOT_AVAILABLE": "The replay is available once the match ends.",
     "INTERNAL_ERROR": "Something went wrong on our side.",
     "NETWORK": "Cannot reach the server."
+  },
+  "rewards": {
+    "skip": "Skip",
+    "dealer": "Dealer made {{total}}",
+    "dealerBust": "Dealer busted with {{total}}",
+    "dealerNatural": "Dealer has blackjack",
+    "outcome": {
+      "blackjack": "Blackjack",
+      "win": "Won",
+      "push": "Push",
+      "lose": "Lost",
+      "bust": "Bust"
+    }
   }
 }

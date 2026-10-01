@@ -110,3 +110,55 @@
   15%, 85% { opacity: 1; }
   100% { transform: rotate(80deg); opacity: 0; }
 }
+
+/* Reward layer (DESIGN.md §6). Event-driven only; the reduced-motion rule above collapses them. */
+.reward-pop {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 2;
+  text-align: center;
+  line-height: 1;
+  font-family: var(--font-display);
+  color: #ffe08a;
+  text-shadow: 0 3px 0 #6b4a00, 0 0 22px rgb(255 190 60 / 0.6);
+  pointer-events: none;
+}
+.reward-chip {
+  --c: #6b1020;
+  position: fixed;
+  z-index: 30; /* the reward layer's level (DESIGN.md §5): over the sticky bar, under dialogs */
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle, var(--c) 0 37%, #fff 38% 41%, var(--c) 42% 62%, transparent 63%),
+    repeating-conic-gradient(var(--c) 0 22deg, #f6f1e4 22deg 34deg);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.35);
+}
+.reward-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(60% 40% at 50% 70%, rgb(255 190 60 / 0.45), transparent);
+  animation: reward-flash 1.4s ease-out both;
+}
+@keyframes reward-flash {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.reward-cheer > * {
+  animation: reward-cheer 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.reward-cheer > :nth-child(2) { animation-delay: 0.07s; }
+.reward-cheer > :nth-child(3) { animation-delay: 0.14s; }
+@keyframes reward-cheer {
+  40% { transform: translateY(-16px) scale(1.08) rotate(-3deg); }
+}
+.reward-gleam {
+  animation: reward-gleam 0.7s ease-out both;
+}
+@keyframes reward-gleam {
+  30% { filter: brightness(1.6); }
+}

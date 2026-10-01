@@ -196,5 +196,18 @@
     "REPLAY_NOT_AVAILABLE": "O replay fica disponível quando a partida termina.",
     "INTERNAL_ERROR": "Algo deu errado do nosso lado.",
     "NETWORK": "Sem conexão com o servidor."
+  },
+  "rewards": {
+    "skip": "Pular",
+    "dealer": "Dealer fez {{total}}",
+    "dealerBust": "Dealer estourou com {{total}}",
+    "dealerNatural": "Dealer fez blackjack",
+    "outcome": {
+      "blackjack": "Blackjack",
+      "win": "Ganhou",
+      "push": "Empate",
+      "lose": "Perdeu",
+      "bust": "Estourou"
+    }
   }
 }

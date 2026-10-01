@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { burstChaos, burstVictory } from './effects'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { burstChaos, burstGold, burstVictory } from './effects'
 import { setUserReducedMotion } from './motion'
 
 const { fire } = vi.hoisted(() => ({ fire: vi.fn() }))
@@ -15,7 +15,12 @@ function colorsOfLastBurst(): string[] {
 }
 
 describe('particle effects', () => {
+  // The test setup reports no 2D canvas (jsdom has none); these tests draw on a stand-in one.
+  beforeEach(() => {
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D)
+  })
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
     fire.mockClear()
     setUserReducedMotion(null)
@@ -39,6 +44,27 @@ describe('particle effects', () => {
     effects.burstChaos()
     expect(fresh.create).toHaveBeenCalledTimes(1)
     expect(fresh.create).toHaveBeenCalledWith(undefined, expect.objectContaining({ useWorker: false }))
+  })
+
+  it('draws nothing where there is no 2D canvas', async () => {
+    systemPrefersReducedMotion(false)
+    vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(null)
+    vi.resetModules()
+    const effects = await import('./effects')
+    const { default: fresh } = await import('canvas-confetti')
+    effects.burstVictory()
+    effects.burstGold(3, { x: 0.5, y: 0.5 })
+    expect(fresh.create).not.toHaveBeenCalled()
+  })
+
+  it('bursts gold confetti for a big hand win, growing with the tier', () => {
+    systemPrefersReducedMotion(false)
+    burstGold(2, { x: 0.7, y: 0.8 })
+    const small = fire.mock.lastCall?.[0] as { particleCount: number; colors: string[] }
+    burstGold(3, { x: 0.7, y: 0.8 })
+    const large = fire.mock.lastCall?.[0] as { particleCount: number }
+    expect(small.colors).toEqual(['#ffc000', '#f3dd92', '#fff1b8', '#d4af37'])
+    expect(large.particleCount).toBeGreaterThan(small.particleCount)
   })
 
   it('stays still when the system asks for reduced motion', () => {
