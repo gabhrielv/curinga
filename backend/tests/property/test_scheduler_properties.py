@@ -79,6 +79,9 @@ def test_queue_rules_hold_at_every_boundary(
             continue
         result = boundary(state, [], catalog, rng)
         after = result.state
+        # Events whose last turn just ended expire; the others lose one turn and stay.
+        survivors = [e for e in state.active if e.remaining > 1]
+        assert list(result.expired) == [e for e in state.active if e.remaining <= 1]
         assert len(after.active) <= MAX_ACTIVE
         assert not any(instant(e) for e in after.active)
         # Nothing activates at the boundary that announced it.
@@ -91,6 +94,11 @@ def test_queue_rules_hold_at_every_boundary(
         waiting = [e for e in state.pending if not instant(e)]
         left = [e for e in result.activated if not instant(e)]
         assert left == waiting[: len(left)]
+        # Every waiting slot event that fits in the freed slots activates now.
+        assert len(left) == min(len(waiting), MAX_ACTIVE - len(survivors))
+        assert [(e.card_id, e.remaining) for e in after.active] == [
+            (e.card_id, e.remaining - 1) for e in survivors
+        ] + [(e.card_id, e.remaining) for e in left]
         kept = [e for e in after.pending if among(e, state.pending)]
         assert kept == waiting[len(left) :]
         # At most one new table-wide announcement per boundary, queued last.

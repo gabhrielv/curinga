@@ -6,7 +6,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from app.engine.core.commit import seed_commit
-from app.engine.core.rng import Rng
+from app.engine.core.rng import Rng, RngState
 
 SEED = bytes(range(16))
 PURPOSES = ("deck", "events", "secret", "bots", "draft", "map")
@@ -81,6 +81,17 @@ def test_commit_never_equals_a_stream_key(seed: bytes, match_id: str, purpose: s
     assert seed_commit(seed, match_id) != key.hex().upper()
 
 
+@given(seed=st.binary(min_size=16, max_size=16), purpose=st.sampled_from(PURPOSES))
+def test_no_match_id_can_spell_a_stream_key_preimage(seed: bytes, purpose: str) -> None:
+    """Structural: a commit hashes ``seed' (16 bytes) || match_id as UTF-8``. For it to equal a
+    stream key, everything after the first 16 bytes of the key preimage would have to be valid
+    UTF-8. The 0xFF separator never is, for any seed; a "|" separator would allow it."""
+    preimage = b"curinga-stream|" + seed + b"\xff" + purpose.encode()
+    assert Rng.from_seed(seed, purpose).snapshot().key == hashlib.sha256(preimage).digest()
+    with pytest.raises(UnicodeDecodeError):
+        preimage[16:].decode("utf-8")
+
+
 def test_randbelow_is_in_range_and_rejects_bad_bounds() -> None:
     rng = Rng.from_seed(b"x" * 16, "t")
     values = [rng.randbelow(6) for _ in range(6000)]
@@ -88,6 +99,41 @@ def test_randbelow_is_in_range_and_rejects_bad_bounds() -> None:
     assert min(Counter(values).values()) > 800  # roughly uniform
     with pytest.raises(ValueError):
         rng.randbelow(0)
+
+
+def test_randbelow_draws_again_after_a_value_below_the_rejection_threshold() -> None:
+    # bound = 2**31 + 1 rejects raw values below 2**31 - 1. With this seed the first raw value
+    # (2031962755) is rejected and the second (2803514126) is used.
+    seed, bound = bytes([2]) * 16, 2**31 + 1
+    raw = spec_block(seed, "t", 0)
+    first, second, third = (int.from_bytes(raw[i : i + 4], "big") for i in (0, 4, 8))
+    assert first < 2**31 - 1 <= second
+    rng = Rng.from_seed(seed, "t")
+    assert rng.randbelow(bound) == second % bound
+    assert rng.next_u32() == third  # exactly two raw values were consumed
+
+
+def test_snapshots_keep_the_key_and_buffer_out_of_repr() -> None:
+    rng = Rng.from_seed(SEED, "secret")
+    rng.next_u32()
+    snapshot = rng.snapshot()
+    text = repr(snapshot)
+    assert snapshot.key.hex() not in text and repr(snapshot.key) not in text
+    assert repr(snapshot.buffer) not in text
+
+
+@pytest.mark.parametrize(
+    "snapshot",
+    [
+        RngState(bytes(32), 0, b"abc"),  # not whole u32 values
+        RngState(bytes(32), 0, bytes(36)),  # longer than one block
+        RngState(bytes(32), -1),  # negative counter
+    ],
+    ids=["partial value", "oversized buffer", "negative counter"],
+)
+def test_from_state_rejects_a_malformed_snapshot(snapshot: RngState) -> None:
+    with pytest.raises(ValueError):
+        Rng.from_state(snapshot)
 
 
 def test_weighted_index_respects_zero_weights() -> None:
