@@ -1,0 +1,32 @@
+import { render } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { play } from '../../audio/sfx'
+import type { BlackjackView } from '../../net/protocol'
+import { BlackjackTable } from './BlackjackTable'
+
+vi.mock('../../audio/sfx', () => ({ play: vi.fn() }))
+
+function view(dealer: string[], player: string[]): BlackjackView {
+  return {
+    game: 'blackjack', phase: 'playing', round: 1, total_rounds: 10, target: 21, dealer_threshold: 17, min_bet: 10, max_bet: 500,
+    dealer: { cards: dealer, hidden: dealer.length ? 1 : 0, total: null },
+    seats: [{ seat: 0, chips: 990, eliminated: false, bet: 10, insurance_uses: 0, chaos_hand_size: 0, chaos_hand: null, pending_discard: false,
+      hands: player.length ? [{ cards: player, bet: 10, total: 0, soft: false, doubled: false, stood: false, busted: false, cursed: false, bust_pending: false }] : [] }],
+    turn: null, events: { active: [], pending: [] }, draft: { enabled: false, stake: null }, shoe_remaining: 300, last_round: null, you: null,
+  }
+}
+
+describe('BlackjackTable sounds', () => {
+  beforeEach(() => vi.mocked(play).mockClear())
+
+  it('plays the card sound when new cards land on the table, not on every render', () => {
+    const { rerender } = render(<BlackjackTable view={view([], [])} names={['Ana']} />)
+    expect(play).not.toHaveBeenCalledWith('card')
+    rerender(<BlackjackTable view={view(['9D'], ['TS', '6S'])} names={['Ana']} />)
+    expect(vi.mocked(play).mock.calls.filter(([sfx]) => sfx === 'card')).toHaveLength(1)
+    rerender(<BlackjackTable view={view(['9D'], ['TS', '6S'])} names={['Ana']} />)
+    expect(vi.mocked(play).mock.calls.filter(([sfx]) => sfx === 'card')).toHaveLength(1)
+    rerender(<BlackjackTable view={view(['9D'], ['TS', '6S', '2C'])} names={['Ana']} />)
+    expect(vi.mocked(play).mock.calls.filter(([sfx]) => sfx === 'card')).toHaveLength(2)
+  })
+})
