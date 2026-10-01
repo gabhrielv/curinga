@@ -144,14 +144,14 @@ export function BlackjackTable({ view, names, onAction, deadlines = {} }: Blackj
         </p>
       )}
 
-      <section aria-label={t('blackjack.dealer')} className="rounded-2xl border-4 border-black bg-felt p-3 shadow-hard">
+      <section aria-label={t('blackjack.dealer')} className="rounded-2xl border border-gold bg-felt p-3">
         <h2 className="font-display">{t('blackjack.dealer')} {view.dealer.total !== null && `· ${view.dealer.total}`}</h2>
         <div className="mt-2 flex -space-x-4">
           {dealerCards.map((card, i) => <PlayingCard key={i} card={card} />)}
         </div>
       </section>
 
-      <p aria-live="polite" className="font-display text-gold-light-light">
+      <p aria-live="polite" className="font-display text-gold-light">
         {view.turn && you && view.turn.seat === you.seat ? t('blackjack.yourTurn') : turnName ? t('blackjack.waitingFor', { name: turnName }) : ''}
         <Countdown deadline={you ? deadlines[String(you.seat)] : view.turn ? deadlines[String(view.turn.seat)] : undefined} />
       </p>
