@@ -130,22 +130,22 @@ function Room({ token }: { token: string }) {
           )}
           <Panel className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
-              <label htmlFor={`${id}-link`} className="text-sm">{t('room.share')}</label>
+              <label htmlFor={`${id}-link`} className="text-sm font-semibold">{t('room.share')}</label>
               <div className="flex gap-2">
                 <input id={`${id}-link`} readOnly value={url} className={`${FIELD} flex-1 text-xs`} />
-                <BevelButton size="sm" onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}>
+                <BevelButton size="sm" variant="secondary" onClick={() => void navigator.clipboard?.writeText(url).then(() => setCopied(true))}>
                   {copied ? t('common.copied') : t('common.copy')}
                 </BevelButton>
               </div>
             </div>
             <ul className="grid gap-2 sm:grid-cols-2">
               {room.lobby.map((seat, index) => (
-                <li key={index} className="flex min-h-11 items-center justify-between gap-2 rounded-lg bg-felt-edge/80 px-3 py-2">
+                <li key={index} className="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-gold/30 bg-room-raised px-3 py-2">
                   <span className="min-w-0 truncate font-display">
                     {index + 1}. {seat ? seat.name : t('room.empty')}
                     {seat && !seat.connected && <span className="ml-2 text-xs text-ivory-dim">({t('room.offline')})</span>}
                   </span>
-                  {seat === null && <BevelButton size="sm" onClick={() => store.takeSeat(index)}>{t('room.sit')}</BevelButton>}
+                  {seat === null && <BevelButton size="sm" variant="secondary" onClick={() => store.takeSeat(index)}>{t('room.sit')}</BevelButton>}
                   {seat?.user_id === me?.id && (
                     <BevelButton size="sm" variant="secondary" onClick={store.leaveSeat}>{t('room.standUp')}</BevelButton>
                   )}

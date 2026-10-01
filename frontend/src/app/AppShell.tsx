@@ -39,7 +39,7 @@ export function AppShell() {
   return (
     <MotionConfig reducedMotion={reduceMotion ? 'always' : 'user'}>
       {/* Padding keeps every page inside the room's gold frame (12 px inset, 20 px from sm:). */}
-      <div className="min-h-dvh px-7 pt-3 pb-[max(env(safe-area-inset-bottom),1.25rem)] sm:px-10 sm:pt-5">
+      <div className="min-h-dvh px-7 pt-3 pb-[max(env(safe-area-inset-bottom),1.5rem)] sm:px-10 sm:pt-5 sm:pb-8">
         <a
           href="#main"
           className="sr-only rounded-md bg-ivory px-3 py-2 font-bold text-room focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50"

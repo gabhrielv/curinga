@@ -46,7 +46,7 @@ describe('BlackjackTable', () => {
     expect(screen.queryByRole('button', { name: 'Pedir' })).toBeNull() // read-only without onAction
   })
 
-  it('announces chaos events in neon with their parameters', () => {
+  it('shows the active chaos event in an art deco cartouche and the next one below it', () => {
     const view = makeView({
       target: 19,
       events: {
@@ -55,10 +55,13 @@ describe('BlackjackTable', () => {
       },
     })
     render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} />)
-    expect(screen.getByText(/Ativo: Limite móvel/)).toBeInTheDocument()
+    const cartouche = screen.getByRole('region', { name: 'Eventos de caos' })
+    expect(cartouche).toHaveTextContent('Limite móvel')
     expect(screen.getByText('O alvo vira 19 nesta rodada. O dealer para em 15.')).toBeInTheDocument()
-    expect(screen.getByText(/Próximo turno: Dealer bêbado/)).toBeInTheDocument()
     expect(screen.getByText('jogada por Bot 2')).toBeInTheDocument()
+    expect(screen.getByText('Próximo turno:')).toBeInTheDocument()
+    expect(screen.getByText('Dealer bêbado')).toBeInTheDocument()
+    expect(document.querySelector('.neon-glow')).toBeNull()
   })
 
   it('lets you bet within the limits', async () => {
@@ -70,15 +73,22 @@ describe('BlackjackTable', () => {
     expect(onAction).toHaveBeenCalledWith({ kind: 'bet', amount: 200 })
   })
 
-  it('marks active chaos events with the neon glow, the only place it appears', () => {
-    const view = makeView({
-      events: { active: [{ id: 'blackjack.moving_target', params: { target: 25 }, owner: null, remaining: 1 }], pending: [] },
-    })
-    render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} />)
-    const active = screen.getByText(/Ativo: Limite móvel/).closest('li')!
-    expect(active.className).toMatch(/\bneon-glow\b/)
-    expect(active.className).toMatch(/\brelative\b/) // the glow is a positioned pseudo-element
-    expect(document.querySelector('.animate-pulse-neon')).toBeNull()
+  it('shows my balance on a plaque that holds the old value while a reward plays', () => {
+    render(<BlackjackTable view={makeView()} names={['Ana', 'Bot 2']} onAction={vi.fn()} held={980} />)
+    expect(screen.getByTestId('balance-value')).toHaveTextContent('980')
+  })
+
+  it('shows my real balance on the plaque when no reward is playing', () => {
+    render(<BlackjackTable view={makeView()} names={['Ana', 'Bot 2']} onAction={vi.fn()} />)
+    expect(screen.getByTestId('balance-value')).toHaveTextContent('990')
+  })
+
+  it('draws the art deco fan behind the dealer, on a stage the rewards can shake', () => {
+    render(<BlackjackTable view={makeView()} names={['Ana', 'Bot 2']} />)
+    expect(document.querySelector('[data-reward="fan"] [data-reward="fan-sweep"]')).not.toBeNull()
+    const stage = document.querySelector('[data-reward="stage"]')!
+    expect(stage.className).toMatch(/\brelative\b/)
+    expect(stage.className).toMatch(/\boverflow-hidden\b/)
   })
 
   it('offers to play only the cards the server says are playable', () => {
