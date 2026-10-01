@@ -15,7 +15,11 @@ def seed_commit(seed: bytes, match_id: str) -> str:
 
 def verify_commit(seed: bytes, match_id: str, commit: str) -> bool:
     """True when ``commit`` (hex, any case, as the frontend accepts) matches. Never raises."""
-    if len(seed) != SEED_BYTES:
+    if len(seed) != SEED_BYTES or not commit.isascii():
+        return False
+    try:
+        expected = seed_commit(seed, match_id)
+    except UnicodeEncodeError:  # e.g. a lone surrogate in the match id
         return False
     # Compare bytes: ``compare_digest`` raises TypeError on non-ASCII ``str`` input.
-    return hmac.compare_digest(seed_commit(seed, match_id).encode(), commit.lower().encode())
+    return hmac.compare_digest(expected.encode(), commit.lower().encode())

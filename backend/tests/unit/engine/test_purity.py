@@ -20,6 +20,9 @@ ALLOWED_STDLIB = frozenset(
 FORBIDDEN_NAMES = frozenset(
     {"__builtins__", "__import__", "breakpoint", "compile", "eval", "exec", "input", "open"}
 )
+# Only calls: ``hash()`` is salted per process, ``id()`` is a memory address and ``globals()``
+# reaches module state. Attributes with these names (``card.id``) are fine.
+FORBIDDEN_CALLS = frozenset({"globals", "hash", "id"})
 
 
 def _module_allowed(module: str) -> bool:
@@ -42,6 +45,12 @@ def violations(source: str) -> list[str]:
             found.append(f"name {node.id}")
         elif isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_NAMES:
             found.append(f"attribute {node.attr}")
+        elif (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Name)
+            and node.func.id in FORBIDDEN_CALLS
+        ):
+            found.append(f"call {node.func.id}()")
     return found
 
 
@@ -65,6 +74,9 @@ def violations(source: str) -> list[str]:
         "compile('1', 'f', 'eval')",
         "open('/dev/urandom', 'rb')",
         "__builtins__.__import__('time')",
+        "hash('x')",  # salted per process: differs between server runs
+        "id(state)",  # a memory address
+        "globals()['x']",
     ],
 )
 def test_impure_code_is_detected(snippet: str) -> None:
@@ -77,6 +89,8 @@ def test_pure_code_passes() -> None:
         "import hashlib\n"
         "from collections.abc import Sequence\n"
         "from app.engine.core.rng import Rng\n"
+        "card_id = card.id\n"  # attributes named like the forbidden calls are fine
+        "digest = hashlib.sha256(b'x').hexdigest()\n"
     )
     assert violations(source) == []
 

@@ -6,10 +6,9 @@ from app.engine.events.draft import plan_turn, reveal
 from app.engine.events.hand import award, discard_old, remove_at
 
 
-def test_draft_turn_is_in_the_middle_third() -> None:
-    for i in range(200):
-        turn = plan_turn(Rng.from_seed(bytes([i]) * 16, "draft"), 10)
-        assert 4 <= turn <= 6
+def test_draft_turn_covers_exactly_the_middle_third() -> None:
+    turns = {plan_turn(Rng.from_seed(bytes([i]) * 16, "draft"), 10) for i in range(200)}
+    assert turns == {4, 5, 6}
     assert plan_turn(Rng.from_seed(b"a" * 16, "draft"), 20) in range(7, 14)
 
 
@@ -29,6 +28,18 @@ def test_fourth_card_always_enters_and_an_old_one_goes() -> None:
     assert discard_old(hand, 1) == ("a", "c", "d")
     with pytest.raises(EngineError):
         discard_old(("a", "b", "c"), 0)  # nothing pending
+
+
+def test_discard_refuses_a_negative_index() -> None:
+    # A negative index would reach the newest card from the end ("d"), bypassing its protection.
+    with pytest.raises(EngineError):
+        discard_old(("a", "b", "c", "d"), -1)
+
+
+def test_remove_at_refuses_a_negative_index() -> None:
+    with pytest.raises(EngineError) as exc:
+        remove_at(("a", "b"), -1)
+    assert exc.value.code == "CARD_NOT_PLAYABLE"
 
 
 def test_remove_at() -> None:

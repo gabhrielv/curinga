@@ -23,6 +23,17 @@ def test_verify_commit_returns_false_for_non_ascii_commit() -> None:
     assert not verify_commit(seed, "abc", "é" * 64)
 
 
+@pytest.mark.parametrize(
+    ("match_id", "commit"),
+    [("abc", "\ud800" * 64), ("\ud800", "0" * 64)],
+    ids=["lone surrogate in the commit", "lone surrogate in the match id"],
+)
+def test_verify_commit_never_raises_on_text_that_cannot_be_encoded(
+    match_id: str, commit: str
+) -> None:
+    assert not verify_commit(b"s" * 16, match_id, commit)
+
+
 def test_verify_commit_ignores_hex_case_like_the_frontend() -> None:
     seed = b"s" * 16
     assert verify_commit(seed, "abc", seed_commit(seed, "abc").upper())
