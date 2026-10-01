@@ -1,0 +1,100 @@
+# Curinga
+
+**21 (blackjack), Texas Hold'em and chess with a layer of chaos cards** — events with a trigger,
+a rarity and a duration that bend the rules mid-match, always **announced one turn ahead** so
+chaos is strategy, not just luck. Friends play in private rooms opened by link; a
+Slay-the-Spire-style solo run comes later.
+
+This repository is a portfolio project: the interesting parts are a server-authoritative design,
+a deterministic and provably fair engine, event sourcing with replay, and a juicy,
+Balatro-inspired UI. Phase F1 (this code) ships multiplayer 21 with four chaos cards, the draft,
+bots, reconnection, rematches and verified replays.
+
+## Architecture
+
+```
+ browser (React)  ──HTTPS──▶  Caddy  ──/api/*──▶  FastAPI  ──▶  Postgres
+   views + intents  ◀─wss /ws─  (TLS,      ──/ws────▶  (one process,     (users, rooms,
+                                headers,               rooms in memory)    matches, the
+                                static SPA)                                 action log)
+
+ backend/app
+   api/, ws/     thin: parse, authenticate, call a service, translate errors
+   services/     business rules: auth, rooms, matches (timers, bots, reconnection),
+                 replays, boot recovery, housekeeping
+   engine/       pure rules, stdlib only: RNG, commit-reveal, chaos events, 21, bots
+   db/           SQLAlchemy models, repositories, Alembic migrations
+```
+
+- **Server-authoritative.** Clients only send intents (`{"kind": "hit"}` plus the version they
+  saw). The server checks seat, turn and version, asks the engine whether the action is legal,
+  writes it to the log, then swaps the state. Each connection receives only its own seat's
+  `view()`; hidden cards, the shoe and secret event values never leave the server.
+- **Pure engine.** `app/engine` is a set of reducers over frozen dataclasses with no I/O, clock or
+  `random`; import-linter and an AST check enforce it. Chaos cards are modifiers on named rule
+  points (`blackjack.target`, `blackjack.dealer_stand_threshold`, ...), scheduled at event-turn
+  boundaries: max two active, the rest queued, one turn of notice.
+- **Event sourcing.** Every accepted action is stored before the in-memory state changes. On boot
+  the server rebuilds open rooms and running matches by re-applying the log to the seed.
+- **One error envelope** for REST and WebSocket: `{"error": {"CODE": {"message": "..."}}}`. The
+  frontend translates by code (PT-BR and EN).
+
+## Provably fair replays
+
+1. When a match starts the server draws a 128-bit seed (`secrets.token_bytes(16)`) and publishes
+   only `commit = SHA-256(seed ‖ match_id)`.
+2. Every random draw comes from SHA-256 in counter mode, in independent sub-streams:
+   `key = SHA-256("curinga-stream|" ‖ seed ‖ 0xFF ‖ purpose)` and `block_i = SHA-256(key ‖ i)`
+   for `deck`, `events`, `secret`, `bots`, `draft`. Players see outputs (the cards), but without
+   the seed they cannot predict the next ones. The `0xFF` byte never occurs in UTF-8, so no
+   match id can make a public commit collide with a stream key.
+3. When the match ends the seed is revealed. `GET /api/replays/{id}` re-simulates seed + action
+   log into frames, and the replay page recomputes the commit in the browser (WebCrypto) and shows
+   "verified" only if it matches what was published at the start.
+
+## Run it
+
+Requirements: Docker with Compose, Node 22 and [uv](https://docs.astral.sh/uv/) for development.
+
+```bash
+cp .env.example .env              # set real passwords anywhere but your own machine
+docker compose up -d --build      # db + api (migrated) + web (Caddy) on https://localhost
+```
+
+Caddy issues a local certificate for `localhost`; accept it in the browser (or trust Caddy's
+local CA). Set `SITE_ADDRESS` to a real hostname for automatic HTTPS on a server.
+
+Development servers:
+
+```bash
+docker compose up -d db                         # Postgres on 127.0.0.1:5433
+cd backend && uv sync && uv run uvicorn app.main:app --reload   # API on :8000
+cd frontend && npm ci && npm run dev            # Vite on :5173, proxies /api and /ws
+```
+
+## Test it
+
+```bash
+cd backend
+uv run pytest                                   # unit, property (hypothesis) and integration
+uv run mypy --strict app && uv run ruff check && uv run ruff format --check
+uv run lint-imports && uv run alembic check
+
+cd frontend
+npm run lint && npm run typecheck && npm test && npm run build
+```
+
+Integration tests need the compose database (`docker compose up -d db`) and refuse any database
+whose name does not end in `_test`.
+
+## Security notes
+
+- Passwords hashed with argon2id off the event loop; 256-bit session tokens stored as SHA-256;
+  `httpOnly`, `Secure`, `SameSite=Lax` cookies; an Origin check on every unsafe request and on
+  the WebSocket handshake; rate limits on login, sign-up, guests, rooms and WebSocket messages.
+- Caddy sends a strict CSP (no inline scripts or styles), HSTS, `nosniff`, COOP and a referrer
+  policy; it caps API bodies at 64 KB and keeps room tokens and cookies out of its access log.
+- The API runs as an unprivileged user in a read-only container with no capabilities, reachable
+  only through Caddy, and talks to Postgres as a role that is not a superuser.
+
+The full design lives in `docs/superpowers/specs/2026-09-29-curinga-design.md`.
