@@ -87,4 +87,11 @@ describe('LoginPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Jogar como convidado' }))
     expect(await screen.findByRole('heading', { name: 'Olá, guest_7f3a' })).toBeInTheDocument()
   })
+
+  it('has one primary action: the tabs are a switch, not two more gold buttons', async () => {
+    renderPage()
+    await screen.findByRole('tab', { name: 'Criar conta' })
+    expect(document.querySelectorAll('[data-variant="primary"]')).toHaveLength(1)
+    expect(screen.getByRole('tab', { name: 'Entrar' })).toHaveAttribute('aria-selected', 'true')
+  })
 })

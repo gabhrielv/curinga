@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
 import { USERNAME_RE, useGuest, useLogin, useRegister } from '../app/session'
 import { BevelButton } from '../design/BevelButton'
+import { cx } from '../design/cx'
 import { FIELD } from '../design/fields'
 import { Panel } from '../design/Panel'
 import { errorText } from '../net/errors'
@@ -38,21 +39,26 @@ export function LoginPage() {
 
   return (
     <Panel className="mx-auto mt-6 flex max-w-sm flex-col gap-4">
-      <h1 className="font-display text-2xl tracking-wide">{t('auth.title')}</h1>
-      <div role="tablist" className="grid grid-cols-2 gap-2">
+      <div className="flex flex-col items-center gap-1 text-center">
+        <h1 className="font-display text-3xl text-gold-light">{t('auth.title')}</h1>
+        <p translate="no" className="text-xs font-semibold uppercase tracking-[0.4em] text-gold">Salle Privée</p>
+      </div>
+      {/* A switch between two forms, not two more gold buttons: the submit is the one primary action. */}
+      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-full border border-gold/45 p-1">
         {(['login', 'register'] as const).map((m) => (
-          <BevelButton
+          <button
             key={m}
+            type="button"
             id={`${id}-${m}`}
             role="tab"
             aria-selected={mode === m}
             aria-controls={`${id}-panel`}
-            size="sm"
-            variant={mode === m ? 'primary' : 'secondary'}
             onClick={() => setMode(m)}
+            className={cx('min-h-11 rounded-full px-3 text-sm font-bold transition-colors duration-150',
+              mode === m ? 'bg-gold/20 text-gold-light' : 'text-ivory-dim hover:text-ivory')}
           >
             {t(m === 'login' ? 'auth.login' : 'auth.register')}
-          </BevelButton>
+          </button>
         ))}
       </div>
       <form id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-${mode}`} onSubmit={submit} className="flex flex-col gap-3">

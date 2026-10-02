@@ -29,6 +29,7 @@ export function BevelButton({ variant = 'primary', size = 'md', className, type 
   return (
     <button
       type={type}
+      data-variant={variant}
       className={cx(
         'inline-flex items-center justify-center gap-2 whitespace-nowrap select-none',
         'rounded-full border font-body font-bold tracking-wide',

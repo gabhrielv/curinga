@@ -24,7 +24,7 @@ export function HubPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="font-display text-[clamp(2rem,6vw,2.75rem)] tracking-wide">{t('hub.hello', { name: me?.username ?? '' })}</h1>
+        <h1 className="font-display text-[clamp(2rem,6vw,2.75rem)] leading-tight [overflow-wrap:anywhere]">{t('hub.hello', { name: me?.username ?? '' })}</h1>
         <p>{t('app.tagline')}</p>
       </div>
       <div className="grid gap-4 md:grid-cols-[3fr_2fr]">

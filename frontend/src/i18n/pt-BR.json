@@ -164,7 +164,8 @@
     "commit": "Compromisso",
     "notFound": "Replay não encontrado",
     "notFoundBody": "Confira o link: ele aponta para uma partida que não existe.",
-    "watch": "Assistir"
+    "watch": "Assistir",
+    "outcome": "Resultado da rodada {{round}}"
   },
   "notFound": {
     "title": "Página não encontrada",
