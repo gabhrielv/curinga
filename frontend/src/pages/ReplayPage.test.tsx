@@ -33,12 +33,29 @@ const replay = (commit: string) => new Response(JSON.stringify({
   match_id: MATCH, seats: [], seed: '00'.repeat(16), commit, frames: [frame(1), frame(2)],
 }), { status: 200, headers: { 'Content-Type': 'application/json' } })
 
+/** Frame 2 settles round 1: the dealer busts with 26 and ana_1 has a blackjack. */
+const replayWithOutcome = () => {
+  const settled = frame(2)
+  settled.view = { ...settled.view, last_round: {
+    round: 1, deltas: [15, -10], dealer_total: 26, dealer_busted: true,
+    dealer: { cards: ['KC', '7D', '9S'], total: 26, busted: true, natural: false },
+    seats: [
+      { seat: 0, bet: 10, delta: 15, hands: [{ cards: ['AS', 'KH'], bet: 10, total: 21, outcome: 'blackjack', cursed: false, delta: 15 }] },
+      { seat: 1, bet: 10, delta: -10, hands: [{ cards: ['TS', '6H', 'KD'], bet: 10, total: 26, outcome: 'bust', cursed: false, delta: -10 }] },
+    ],
+  } } as never
+  return new Response(JSON.stringify({ match_id: MATCH, seats: ['ana_1', 'Bot 2'], seed: '00'.repeat(16), commit: '0'.repeat(64),
+    frames: [frame(1), settled] }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+}
+
 describe('ReplayPage', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('verifies the commitment and steps through frames', async () => {
     renderReplay(replay('bdca6d37a12f4abe467a65a54058d2e6fd88b3400634c256081a0bed26a23319')) // SHA-256(16 zero bytes || MATCH)
-    expect(await screen.findByRole('status')).toHaveTextContent('Baralho verificado')
+    const status = await screen.findByRole('status')
+    expect(status).toHaveTextContent('Baralho verificado')
+    expect(status.className).not.toMatch(/chaos/) // mint and ultraviolet are for chaos only
     expect(screen.getByText('Rodada 1/10')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Próximo' }))
     expect(screen.getByText('Rodada 2/10')).toBeInTheDocument()
@@ -60,5 +77,15 @@ describe('ReplayPage', () => {
       status: 409, headers: { 'Content-Type': 'application/json' },
     }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/termina/)
+  })
+
+  it('shows the outcome of the round a frame settles, without the reward layer', async () => {
+    renderReplay(replayWithOutcome())
+    await userEvent.click(await screen.findByRole('button', { name: 'Próximo' }))
+    const outcome = screen.getByRole('region', { name: 'Resultado da rodada 1' })
+    expect(outcome).toHaveTextContent('Dealer estourou com 26')
+    expect(screen.getByText('Blackjack · +15')).toBeInTheDocument()
+    expect(screen.getByText('Estourou · \u221210')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pular' })).toBeNull()
   })
 })

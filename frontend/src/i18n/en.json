@@ -164,7 +164,8 @@
     "commit": "Commitment",
     "notFound": "Replay not found",
     "notFoundBody": "Check the link: it points to a match that does not exist.",
-    "watch": "Watch"
+    "watch": "Watch",
+    "outcome": "Round {{round}} result"
   },
   "notFound": {
     "title": "Page not found",

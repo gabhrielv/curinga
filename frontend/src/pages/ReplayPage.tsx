@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router'
 import { BevelButton } from '../design/BevelButton'
 import { Panel } from '../design/Panel'
 import { BlackjackTable } from '../games/blackjack/BlackjackTable'
+import { RoundOutcome } from '../games/blackjack/RoundOutcome'
 import { isMatchId } from '../games/blackjack/links'
 import { api, unwrap } from '../net/api'
 import { errorText } from '../net/errors'
@@ -70,7 +71,7 @@ function Replay({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-3">
       <h1 className="font-display text-[clamp(2rem,6vw,2.75rem)] tracking-wide">{t('replay.title')}</h1>
-      <p role="status" className={verified ? 'text-chaos-mint' : verified === false ? 'text-danger' : 'text-ivory-dim'}>
+      <p role="status" className={verified ? 'text-gold-light' : verified === false ? 'text-danger' : 'text-ivory-dim'}>
         {verified === null ? '…' : verified ? `✓ ${t('replay.verified')}` : `✗ ${t('replay.notVerified')}`}
       </p>
       <details className="text-xs text-ivory-dim">
@@ -89,6 +90,7 @@ function Replay({ id }: { id: string }) {
           onChange={(e) => setStep(Number(e.target.value))} className="min-w-32 flex-1 accent-gold" />
         <span className="font-display text-sm tabular-nums">{position}</span>
       </div>
+      {frame.view.last_round?.dealer && <RoundOutcome last={frame.view.last_round} names={replay.data.seats} />}
       <BlackjackTable view={frame.view} names={replay.data.seats} />
     </div>
   )
