@@ -77,7 +77,7 @@ export function VictoryScreen({ result, me, names, isHost, onRematch, onClose }:
 
   return (
     <div ref={dialog} role="dialog" aria-modal="true" aria-label={title} onKeyDown={trap}
-      className="victory-in fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[radial-gradient(70%_50%_at_50%_40%,rgb(32_22_0/0.98),rgb(0_0_0/0.99))] p-6">
+      className="victory-in fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-[radial-gradient(70%_50%_at_50%_40%,rgb(32_22_0/0.98),rgb(0_0_0/0.99))] p-6">
       <div ref={panel} className="flex w-full max-w-sm flex-col items-center gap-4 text-center">
         <span aria-hidden className="victory-crown font-display text-6xl leading-none text-ceremony">♛︎</span>
         <h2 aria-hidden className="font-display text-5xl leading-tight text-ceremony sm:text-6xl">
