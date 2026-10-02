@@ -40,6 +40,15 @@ describe('RewardLayer', () => {
     expect(screen.queryByText('+20')).toBeNull()
   })
 
+  it('is busy while a staging plays, so the victory screen can wait for it', () => {
+    const { rerender } = render(<RewardLayer view={view({ round: 1 })} seat={0} names={['Ana']} />)
+    expect(useRewardStore.getState().busy).toBe(false)
+    rerender(<RewardLayer view={view({ round: 2, last_round: last(1, seatOut(20, 10)) })} seat={0} names={['Ana']} />)
+    expect(useRewardStore.getState().busy).toBe(true)
+    act(() => vi.advanceTimersByTime(8000))
+    expect(useRewardStore.getState().busy).toBe(false)
+  })
+
   it('queues events that arrive while one plays', () => {
     const r1 = view({ round: 2, last_round: last(1, seatOut(20, 10)) })
     const r2 = { ...r1, events: { active: [], pending: [{ id: 'blackjack.drunk_dealer', params: {}, owner: null, remaining: 1 }] } }

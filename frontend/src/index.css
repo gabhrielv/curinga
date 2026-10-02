@@ -82,6 +82,7 @@
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.001ms !important;
+    animation-delay: 0s !important; /* staged sequences show at once */
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
@@ -89,6 +90,7 @@
 }
 :root[data-reduced-motion] *, :root[data-reduced-motion] *::before, :root[data-reduced-motion] *::after {
   animation-duration: 0.001ms !important;
+  animation-delay: 0s !important; /* staged sequences show at once */
   animation-iteration-count: 1 !important;
   transition-duration: 0.001ms !important;
   scroll-behavior: auto !important;
@@ -162,3 +164,27 @@
 @keyframes reward-gleam {
   30% { filter: brightness(1.6); }
 }
+
+/* Match victory (spec §5.4). One sequence when it opens; Revanche pulses three times, then rests. */
+.victory-in { animation: victory-in 350ms ease-out both; }
+@keyframes victory-in { from { opacity: 0; } }
+.victory-crown { display: inline-block; animation: victory-crown 700ms cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+@keyframes victory-crown {
+  0% { transform: translateY(-160px) rotate(-30deg); opacity: 0; }
+  75% { transform: translateY(10px) rotate(6deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+.victory-letter {
+  display: inline-block;
+  animation: victory-letter 520ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  animation-delay: calc(250ms + var(--i) * 90ms);
+}
+@keyframes victory-letter {
+  0% { transform: translateY(-90px) rotate(-20deg); opacity: 0; }
+  70% { transform: translateY(8px) rotate(4deg); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+.victory-row { animation: victory-row 400ms ease-out both; animation-delay: calc(3400ms + var(--i) * 160ms); }
+@keyframes victory-row { from { opacity: 0; transform: translateY(12px); } }
+.victory-pulse { animation: victory-pulse 1.2s ease-in-out 4.2s 3; }
+@keyframes victory-pulse { 50% { transform: scale(1.06); } }

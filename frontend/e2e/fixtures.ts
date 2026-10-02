@@ -68,11 +68,14 @@ export async function playUntilPodium(page: Page, log: PlayLog = { bets: 0, stan
     }
     await page.waitForTimeout(200)
   }
+  // A winner's victory screen opens once the last round has staged; close it like a player would.
+  await page.locator('[data-reward="reveal"]').waitFor({ state: 'detached', timeout: 15_000 }).catch(() => {})
+  await page.getByRole('dialog', { name: 'Vitória' }).getByRole('button', { name: 'Continuar' })
+    .click({ timeout: 8_000 }).catch(() => {})
   return log
 }
 
-/** Names on the podium that wear the crown. */
+/** Names on the lobby podium marked as winners. */
 export async function winners(page: Page): Promise<string[]> {
-  const rows = await page.getByRole('listitem').filter({ hasText: '👑' }).allTextContents()
-  return rows.map((row) => row.replace('👑', '').split('—')[0]!.trim())
+  return page.getByRole('listitem').filter({ hasText: 'Vencedor' }).getByTestId('podium-name').allTextContents()
 }
