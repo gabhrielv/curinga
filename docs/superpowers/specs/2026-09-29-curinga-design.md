@@ -152,6 +152,7 @@ class GameRules(Protocol[S, A]):
 - Os bots recebem **somente `view(state, seat)`**, exatamente o que um humano veria naquela cadeira. Bot não trapaceia, e há teste provando isso.
 - **Os bots avaliam jogadas pelo mesmo `RuleContext`**, incluindo eventos ativos **e anunciados**. Com *Mão invertida* anunciada, a força de mão calculada já sai invertida; com *Lava*, a avaliação do minimax pune casas de lava. Por cima disso, cada personalidade tem táticas específicas por evento.
 - A decisão do bot usa o fluxo `bots` do RNG e é gravada no log como `bot_action`.
+- **Poker (F2):** a visão traz estatísticas públicas por jogador (% de mãos jogadas, % de aumentos antes do flop, % de showdowns), contadas só a partir de ações públicas. Todos as veem e os bots se adaptam a elas (spec F2 §6.1).
 
 ---
 
@@ -164,7 +165,7 @@ Metadados (registro de dados, validado no boot):
 id: blackjack.moving_target
 game: blackjack
 rarity: common            # common | rare | legendary  (pesos 60 / 30 / 10)
-trigger: { kind: every_n_turns, n: 3 }   # every_n_turns | on_fact | never (só via mão/draft)
+trigger: { kind: random }   # random | every_n_turns | on_fact | never (só via mão/draft)
 duration: 1               # em turnos de evento; 0 = instantâneo
 incompatible_with: []
 when_played: symmetric    # symmetric | owner_benefits  (ver §5.5)
@@ -172,6 +173,8 @@ i18n_key: events.blackjack.moving_target
 params: { targets: [19, 25] }
 ```
 O **comportamento** é uma classe Python `Modifier` inscrita em pontos de regra.
+
+**Gatilho `random` (F2):** desde a F2, todas as cartas dos dois jogos usam o gatilho `random`. O agendador mantém um **relógio de caos**: a cada fronteira, a chance de anunciar é `min(1, 0,10 × k)`, onde *k* conta as fronteiras desde o último anúncio sorteado (ou desde o início). Um acerto sorteia 1 carta do pool pelo fluxo `events`, ponderada por raridade. Não há sorteio na fronteira que abre o último turno de uma partida com limite. Cartas jogadas da mão não zeram o relógio. Números e frequências: spec F2 §5. `every_n_turns` e `on_fact` continuam no agendador para usos futuros.
 
 ### 5.2 Turno de evento
 | Jogo | 1 turno de evento = |
@@ -184,7 +187,7 @@ O **comportamento** é uma classe Python `Modifier` inscrita em pontos de regra.
 A cada fronteira de turno de evento `B_k`, dentro de `apply`:
 1. **Expira** os eventos ativos cuja duração acabou.
 2. **Ativa** o evento anunciado em `B_{k-1}`, se houver vaga. O máximo é **2 ativos**; sem vaga, ele fica na fila, visível como "próximo".
-3. **Avalia os gatilhos** do pool da partida (`every_n_turns` pelo número do turno; `on_fact` pelos fatos do turno que terminou).
+3. **Avalia os gatilhos** do pool da partida (`random` pelo relógio de caos da §5.1; `every_n_turns` pelo número do turno; `on_fact` pelos fatos do turno que terminou).
 4. Se um ou mais dispararem, **sorteia 1** (fluxo `events`, ponderado por raridade, excluindo incompatíveis com os ativos, anunciados e na fila) e o **anuncia**. É no máximo 1 anúncio por fronteira, e o anúncio é visível para todos.
 
 Assim, todo evento é conhecido **um turno inteiro antes** de valer.
@@ -205,7 +208,7 @@ Todo o catálogo está sempre disponível para todos (não há desbloqueio de ev
 - **Onde a mão vive:**
   - **Run:** a mão pertence à run e vale contra os próximos oponentes.
   - **Sala:** a mão pertence ao jogador **dentro da série daquela sala** (revanche após revanche) e **zera quando a sala fecha**.
-- **Jogar uma carta:** ação `play_card{card_id}`. No 21, entre rodadas; no poker, entre mãos; no xadrez, na própria vez, antes de mover.
+- **Jogar uma carta:** ação `play_card{card_id}`. No 21, entre rodadas; no poker, **a qualquer momento da mão**, valendo na mão seguinte (F2); no xadrez, na própria vez, antes de mover.
   - A carta é **anunciada na hora** e ativa na próxima fronteira de turno de evento, pelo mesmo ciclo da §5.3: respeita o limite de 2 ativos (sem vaga, vai para a fila) e as incompatibilidades (se for incompatível com algo ativo, anunciado ou na fila, a ação é recusada com `CARD_NOT_PLAYABLE`). Cartas jogadas não contam no limite de "1 anúncio sorteado por fronteira", que vale só para o agendador.
   - Carta de outro jogo só pode ser jogada em partidas daquele jogo.
 - **`when_played`:**
@@ -258,15 +261,15 @@ Todo o catálogo está sempre disponível para todos (não há desbloqueio de ev
   6. acerto.
 
 #### 7.1.3 Eventos do 21
-| Evento | Raridade | Gatilho (padrão) | Duração | Efeito |
+| Evento | Raridade | Gatilho | Duração | Efeito |
 |---|---|---|---|---|
-| **Limite móvel** | comum | a cada 3 rodadas | 1 | O alvo vira **19 ou 25** (sorteado e anunciado junto). O dealer para em **alvo − 4** (15 ou 21). "Natural" = 2 cartas somando o alvo (**com alvo 25 não existe natural**). Estoura quem passa do alvo. |
-| **Carta amaldiçoada** | rara | a cada 4 rodadas | 3 | Uma carta secreta do sapato fica marcada. Quem a recebe **paga 1 aposta extra** no acerto daquela mão, mesmo vencendo. Se o dealer a recebe, nada acontece. Se não sair até expirar, a marca some. A identidade da carta só é revelada quando ela é distribuída. |
-| **Dealer bêbado** | comum | quando alguém estoura (`on_fact: player_busted`) | 1 | A variante é sorteada **e anunciada** junto com o evento: "pede até 18" (para em 18+) ou "para no 15" (para em 15+). |
-| **Seguro de estouro** | rara | a cada 5 rodadas | 0 (instantâneo: concede o uso, que fica guardado até o fim da partida sem ocupar vaga de evento ativo) | Cada jogador ganha **1 uso**, no máximo 1 por partida: descarta a **última carta recebida**, enquanto ainda não tiver parado. Jogada da mão (`owner_benefits`), só quem jogou ganha o uso. |
+| **Limite móvel** | comum | aleatório | 1 | O alvo vira **19 ou 25** (sorteado e anunciado junto). O dealer para em **alvo − 4** (15 ou 21). "Natural" = 2 cartas somando o alvo (**com alvo 25 não existe natural**). Estoura quem passa do alvo. |
+| **Carta amaldiçoada** | rara | aleatório | 3 | Uma carta secreta do sapato fica marcada. Quem a recebe **paga 1 aposta extra** no acerto daquela mão, mesmo vencendo. Se o dealer a recebe, nada acontece. Se não sair até expirar, a marca some. A identidade da carta só é revelada quando ela é distribuída. |
+| **Dealer bêbado** | comum | aleatório | 1 | A variante é sorteada **e anunciada** junto com o evento: "pede até 18" (para em 18+) ou "para no 15" (para em 15+). |
+| **Seguro de estouro** | rara | aleatório | 0 (instantâneo: concede o uso, que fica guardado até o fim da partida sem ocupar vaga de evento ativo) | Cada jogador ganha **1 uso**, no máximo 1 por partida: descarta a **última carta recebida**, enquanto ainda não tiver parado. Jogada da mão (`owner_benefits`), só quem jogou ganha o uso. |
 | **Draft** (meta) | — | 1× no terço do meio | — | §5.5 |
 
-Incompatibilidades: nenhuma entre os 4 do 21. Os números de gatilho são padrões e podem ser ajustados por teste de jogo.
+Incompatibilidades: nenhuma entre os 4 do 21. Desde a F2 os quatro usam o gatilho aleatório (relógio de caos, §5.1); até a F1 eram a cada 3, 4 e 5 rodadas e "quando alguém estoura".
 
 #### 7.1.4 Pontos de regra do 21
 `blackjack.target` · `blackjack.dealer_stand_threshold` · `blackjack.dealer_policy` · `blackjack.natural_definition` · `blackjack.on_card_dealt` · `blackjack.settle_adjustments` · `blackjack.player_abilities`
@@ -281,6 +284,8 @@ Incompatibilidades: nenhuma entre os 4 do 21. Os números de gatilho são padrõ
 A carta fechada do dealer, a ordem do sapato e a identidade da carta amaldiçoada **nunca** aparecem em `view()` antes do momento em que se tornam públicas. A seed só é revelada no fim.
 
 ### 7.2 Poker (F2, resumo; números finos na spec da F2)
+Os números finos (blinds, limites de mãos, eventos, bots e interface) estão em `docs/superpowers/specs/2026-10-02-f2-poker-design.md`.
+
 - **Texas Hold'em No-Limit**, 2–6 jogadores. **1000 fichas**, blinds **10/20** subindo a cada 10 mãos (velocidades lenta/normal/turbo).
 - A partida acaba quando alguém fica com todas as fichas ou no limite de mãos do dono (vence quem tem mais fichas). **30 s** por decisão (timeout: passa ou desiste).
 - Side pots, fichas ímpares e a regra de blinds no heads-up seguem o padrão de torneio.
@@ -350,7 +355,7 @@ O **código é a chave** do objeto `error`. Vale no REST e no WS.
 - Exatamente **uma** chave por resposta de erro. O objeto interno tem só `message` (PT-BR ou EN conforme o `locale` da conta), que o front usa como fallback, porque ele **traduz pelo código**.
 - Formulários também validam no cliente, então o `VALIDATION_ERROR` pode ter uma mensagem-resumo.
 - Handlers globais convertem 404/405/422/500 do FastAPI para o envelope. **Nunca** vai stack trace ao cliente.
-- Catálogo inicial: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `RATE_LIMITED`, `NOT_FOUND`, `USERNAME_TAKEN`, `INVALID_CREDENTIALS`, `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_CLOSED`, `NOT_HOST`, `MATCH_NOT_FOUND`, `NOT_YOUR_TURN`, `ILLEGAL_ACTION`, `STALE_ACTION`, `CARD_NOT_PLAYABLE`, `REPLAY_NOT_AVAILABLE`, `INTERNAL_ERROR`.
+- Catálogo inicial: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `RATE_LIMITED`, `NOT_FOUND`, `USERNAME_TAKEN`, `INVALID_CREDENTIALS`, `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_CLOSED`, `NOT_HOST`, `MATCH_NOT_FOUND`, `NOT_YOUR_TURN`, `ILLEGAL_ACTION`, `STALE_ACTION`, `CARD_NOT_PLAYABLE`, `REPLAY_NOT_AVAILABLE`, `REPLAY_OUTDATED` (F2), `INTERNAL_ERROR`.
 
 ### 9.2 REST (F0/F1)
 | Método | Rota | Função |
@@ -382,7 +387,7 @@ O **código é a chave** do objeto `error`. Vale no REST e no WS.
 - `sessions` (id, user_id, **token_hash**, created_at, expires_at, last_used_at, user_agent)
 - `rooms` (id, **token_hash**, host_id, game, config jsonb, status, created_at, closed_at)
 - `room_hands` (room_id, user_id|bot_id, cards jsonb): projeção da mão de draft da série
-- `matches` (id, room_id nulo, run_id nulo, game, config jsonb, **seed_commit**, seed bytea, status, seats jsonb, started_at, ended_at, result jsonb)
+- `matches` (id, room_id nulo, run_id nulo, game, config jsonb, **seed_commit**, seed bytea, status, **rules_version** (F2), seats jsonb, started_at, ended_at, result jsonb)
 - `match_actions` (match_id, seq, actor, action jsonb, created_at; PK (match_id, seq))
 
 Tabelas de fases futuras: `runs`, `run_actions` (F4); `cosmetics_owned`, `daily_missions`, `mission_bonuses`, `achievements_unlocked`, `player_stats` (F5).
@@ -391,6 +396,7 @@ Tabelas de fases futuras: `runs`, `run_actions` (F4); `cosmetics_owned`, `daily_
 - Toda ação aceita é gravada **antes** de o estado em memória ser trocado. A mesma transação atualiza `matches.status` quando a partida termina.
 - **No boot:** o servidor carrega as salas abertas e as partidas `in_progress`, re-aplica `setup(seed)` + as ações e restaura o registry. Os timers voltam com o tempo cheio.
 - **Replay:** `GET /api/replays/{id}` re-simula e devolve os **quadros** (`replay_view` a cada passo). O front navega por eles (passo a passo, velocidade, perspectiva por cadeira) e verifica o commit.
+- **`rules_version` (F2):** cada partida grava a versão das regras do motor. Uma troca de regra que muda o que a mesma seed e as mesmas ações produzem sobe a versão. O replay e a verificação recusam versões diferentes da atual com **"replay indisponível: regras antigas"** (`REPLAY_OUTDATED`), e a recuperação no boot encerra (`aborted`) uma partida em andamento de versão antiga, em vez de re-simular outra partida.
 
 ---
 

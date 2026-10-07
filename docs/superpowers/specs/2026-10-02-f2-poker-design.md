@@ -1,7 +1,7 @@
 # Curinga F2: poker (Texas Hold'em) com caos, bots fortes e mesa oval
 
 - **Data:** 02/10/2026
-- **Status:** aprovada em conversa (brainstorming), aguardando revisão desta versão escrita
+- **Status:** aprovada (07/10/2026)
 - **Spec principal:** `docs/superpowers/specs/2026-09-29-curinga-design.md` (§7.2 resume o poker; esta spec traz os números finos)
 - **Design visual:** `DESIGN.md` e `docs/superpowers/specs/2026-10-01-salle-privee-design.md`
 
