@@ -2,34 +2,56 @@
 
 from __future__ import annotations
 
-from typing import Literal, Self
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from app.engine.catalog import CATALOG
 
+EventsModeName = Literal["off", "chosen", "random", "draft"]
 
-class BlackjackRoomConfig(BaseModel):
+
+class _GameRoomConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    game: Literal["blackjack"] = "blackjack"
+    game: str
     seats: int = Field(default=4, ge=2, le=6)
-    total_rounds: Literal[10, 15, 20] = 10
-    events_mode: Literal["off", "chosen", "random", "draft"] = "random"
+    events_mode: EventsModeName = "random"
     chosen_events: tuple[str, ...] = Field(default=(), max_length=20)
     fill_with_bots: bool = True
 
     @model_validator(mode="after")
     def _check_events(self) -> Self:
+        game = self.game
         if self.events_mode == "chosen":
             if not self.chosen_events:
                 raise ValueError("chosen_events must not be empty when events_mode is 'chosen'")
             for card_id in self.chosen_events:
-                if not CATALOG.has(card_id) or CATALOG.get(card_id).game != self.game:
-                    raise ValueError(f"unknown 21 chaos card: {card_id}")
+                if not CATALOG.has(card_id) or CATALOG.get(card_id).game != game:
+                    raise ValueError(f"unknown {game} chaos card: {card_id}")
         elif self.chosen_events:
             raise ValueError("chosen_events is only allowed when events_mode is 'chosen'")
         return self
 
 
-RoomConfig = BlackjackRoomConfig  # becomes a discriminated union on "game" in F2
+class BlackjackRoomConfig(_GameRoomConfig):
+    game: Literal["blackjack"] = "blackjack"
+    total_rounds: Literal[10, 15, 20] = 10
+
+
+class PokerRoomConfig(_GameRoomConfig):
+    """Spec F2 §3.1."""
+
+    game: Literal["poker"] = "poker"
+    starting_chips: Literal[1000, 2000] = 1000
+    hand_limit: Literal[0, 30, 50] = 30  # 0 = no limit
+    blind_speed: Literal["slow", "normal", "turbo"] = "normal"
+
+
+RoomConfig = Annotated[BlackjackRoomConfig | PokerRoomConfig, Field(discriminator="game")]
+_ROOM_CONFIG: TypeAdapter[BlackjackRoomConfig | PokerRoomConfig] = TypeAdapter(RoomConfig)
+
+
+def parse_room_config(data: Any) -> BlackjackRoomConfig | PokerRoomConfig:
+    """A stored or received config, validated for its game."""
+    return _ROOM_CONFIG.validate_python(data)

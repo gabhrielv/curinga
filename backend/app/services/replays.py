@@ -15,13 +15,13 @@ from app.engine.core.commit import verify_commit
 from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
 from app.services.games import GameAdapter, adapter_for
-from app.services.room_config import RoomConfig
+from app.services.room_config import parse_room_config
 
 
 def _initial_state(match: Match) -> tuple[GameAdapter, Any]:
     adapter = adapter_for(match.game)
     hands = tuple(tuple(seat.get("initial_hand", [])) for seat in match.seats)
-    config = adapter.build_config(RoomConfig.model_validate(match.config), len(match.seats), hands)
+    config = adapter.build_config(parse_room_config(match.config), len(match.seats), hands)
     return adapter, adapter.rules.setup(config, match.seed)
 
 
@@ -57,6 +57,7 @@ async def build_replay(db: Database, match_id: uuid.UUID) -> dict[str, Any]:
         "match_id": str(match.id),
         "game": match.game,
         "seats": [seat["name"] for seat in match.seats],
+        "bot_styles": [seat.get("bot_style") for seat in match.seats],
         "seed": match.seed.hex(),
         "commit": match.seed_commit,
         "verified": verify_commit(match.seed, str(match.id), match.seed_commit),

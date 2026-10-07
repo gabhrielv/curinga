@@ -28,6 +28,7 @@ class SeatSlot:
     user_id: uuid.UUID | None = None
     lobby_index: int = 0
     bot_controlled: bool = False  # a human seat temporarily played by a bot
+    bot_style: str | None = None  # a bot seat's personality (poker), shown translated
 
     @property
     def is_bot_driven(self) -> bool:
@@ -40,6 +41,7 @@ class SeatSlot:
             "holder": self.holder,
             "user_id": str(self.user_id) if self.user_id else None,
             "lobby_index": self.lobby_index,
+            "bot_style": self.bot_style,
         }
 
 
@@ -155,6 +157,7 @@ class RoomRuntime:
                             "connected": slot.kind == "bot"
                             or (slot.user_id is not None and self.is_connected(slot.user_id)),
                             "bot_controlled": slot.bot_controlled,
+                            "bot_style": slot.bot_style,
                         }
                         for slot in match.seats
                     ],
