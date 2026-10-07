@@ -51,6 +51,12 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
   const format = (n: number) => new Intl.NumberFormat(i18n.language).format(n)
   const store = useRewardStore.getState
 
+  // Where won chips land: the chip stack, or the balance itself when the stack is hidden (a phone).
+  const target = () => {
+    const stack = document.querySelector('[data-reward="stack"]')
+    return stack && stack.getClientRects().length > 0 ? stack : document.querySelector('[data-reward="balance"]')
+  }
+
   const nextHeld = () => {
     const next = queue.current.find((e): e is HandEvent => e.kind === 'hand' && e.delta !== 0)
     return next && !prefersReducedMotion() ? next.before : null
@@ -100,7 +106,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
     tl.at(resultsAt, () => { store().stepReveal({ results: true }); setStatus(lines.join('. ')) })
 
     const balance = document.querySelector<HTMLElement>('[data-reward="balance-value"]')
-    const stack = document.querySelector('[data-reward="stack"]')
+    const stack = target()
     const release = () => store().setHeld(nextHeld())
     let end = resultsAt + 1600
     if (rung > 0) {
@@ -194,7 +200,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
     if (who === seat) {
       const oval = stage?.querySelector('[data-reward="oval"]') ?? null
       const at = oval ? centerOf(oval) : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
-      flyChips(tl, document.querySelector('[data-reward="stack"]'), table.querySelector('[data-reward="my-bet"]'), 14, 0)
+      flyChips(tl, target(), table.querySelector('[data-reward="my-bet"]'), 14, 0)
       stampOver(tl, at, t('poker.allIn'), 64, 1500)
       rimFlare(oval)
       ring(tl, at, 4.6, 5)

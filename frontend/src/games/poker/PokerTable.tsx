@@ -79,7 +79,8 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
   const inverted = reveal ? reveal.last.inverted : view.inverted
 
   return (
-    <div data-reward="table" className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
+    // minmax(0, 1fr): the column never grows past the page to fit a long name (no side scroll at 360 px).
+    <div data-reward="table" className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
       <div data-reward="stage" className="relative flex flex-col gap-2">
         <div className="flex justify-between px-1 text-xs font-semibold sm:text-sm">
           <span>{view.hand_limit ? t('poker.handOf', { hand: view.hand, total: view.hand_limit }) : t('poker.hand', { hand: view.hand })}</span>
@@ -182,16 +183,19 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
                     {inverted && <span className="text-sm text-chaos-mint"> ({t('poker.inverted')})</span>}
                   </p>
                 )}
-                <p aria-live="polite" className="font-display text-sm whitespace-nowrap text-gold-light lg:text-base">
-                  {myTurn ? t('blackjack.yourTurn') : view.to_act !== null ? t('blackjack.waitingFor', { name: name(view.to_act) }) : null}
-                  {view.to_act !== null && <Countdown className="ml-1.5 text-xs" deadline={deadlines[String(view.to_act)]} />}
+                {/* A long player name truncates; the countdown never does (no side scroll at 360 px). */}
+                <p aria-live="polite" className="flex min-w-0 items-center gap-1.5 font-display text-sm text-gold-light lg:justify-center lg:text-base">
+                  <span className="truncate">
+                    {myTurn ? t('blackjack.yourTurn') : view.to_act !== null ? t('blackjack.waitingFor', { name: name(view.to_act) }) : null}
+                  </span>
+                  {view.to_act !== null && <Countdown className="shrink-0 text-xs" deadline={deadlines[String(view.to_act)]} />}
                 </p>
               </div>
             </div>
-            <div className="shrink-0 lg:self-end">
+            <div className="poker-balance shrink-0 lg:self-end">
               {me.all_in && !reveal ? (
                 // My whole stack is on the felt: the plaque says so instead of showing 0.
-                <p className="font-display text-2xl text-gold-light lg:text-3xl">{t('poker.allIn')}</p>
+                <p className="font-display text-xl text-gold-light lg:text-3xl">{t('poker.allIn')}</p>
               ) : (
                 <BalancePlaque value={me.chips} held={held} />
               )}
