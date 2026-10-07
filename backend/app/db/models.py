@@ -122,8 +122,8 @@ class Match(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB, default=None)
     # The engine rules the match was played under (app.engine.version); 1 = before F2.
-    # Declared last, where migration 0004 adds it, so create_all and the migrations agree.
-    rules_version: Mapped[int] = mapped_column(Integer, server_default="1")
+    # Migration 0004 adds this column at the end; keep create_all deterministic.
+    rules_version: Mapped[int] = mapped_column(Integer, server_default="1", sort_order=999)
 
 
 class MatchAction(Base):
