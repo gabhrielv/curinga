@@ -194,3 +194,30 @@ async def test_recovery_rebuilds_a_poker_match(app: FastAPI, services: Any, fast
         finally:
             for other in rooms2.registry.all():
                 other.cancel_tasks()
+
+
+async def test_a_bot_move_the_engine_cannot_even_read_never_freezes_the_table(
+    app: FastAPI, services: Any
+) -> None:
+    rooms, _ = services
+    host = await make_user(app, "pk_badbot")
+    room, token = await rooms.create(host, PokerRoomConfig(seats=2, events_mode="off"))
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    await rooms.start_match(conn, host)
+    match = room.match
+    assert match is not None
+    await eventually(lambda: match.state.to_act == 0)
+    match.adapter = replace(
+        match.adapter, bot_decide=lambda view, style, rng: {"kind": "raise", "amount": "lots"}
+    )
+    while match.state.to_act == 0:  # play the host's turns until the bot has to decide
+        legal = match.adapter.rules.view(match.state, 0)["you"]["legal"]
+        kind = "check" if "check" in legal else "call"
+        await rooms.submit(conn, host, match.id, match.version, {"kind": kind})
+    stuck = match.version
+    await eventually(lambda: match.version > stuck)  # the seat timed out instead of freezing
+    async with app.state.db.session() as session:
+        logged = await repo.actions(session, match.id)
+    assert logged[-1].actor == "system" and logged[-1].action["kind"] == "timeout"

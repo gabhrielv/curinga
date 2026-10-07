@@ -64,6 +64,10 @@ MESSAGES: dict[str, dict[Locale, str]] = {
         "pt-BR": "O replay fica disponível quando a partida termina.",
         "en": "The replay is available once the match ends.",
     },
+    "REPLAY_ABORTED": {
+        "pt-BR": "Essa partida foi interrompida antes do fim e não tem replay.",
+        "en": "This match was stopped before the end and has no replay.",
+    },
     "REPLAY_OUTDATED": {
         "pt-BR": "Replay indisponível: regras antigas.",
         "en": "Replay unavailable: old rules.",
