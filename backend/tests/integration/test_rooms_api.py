@@ -19,11 +19,7 @@ async def test_events_catalog_lists_the_four_21_cards(client: AsyncClient) -> No
         "blackjack.bust_insurance",
     }
     assert cards["blackjack.bust_insurance"]["when_played"] == "owner_benefits"
-    assert cards["blackjack.moving_target"]["trigger"] == {
-        "kind": "every_n_turns",
-        "n": 3,
-        "fact": "",
-    }
+    assert cards["blackjack.moving_target"]["trigger"] == {"kind": "random", "n": 0, "fact": ""}
 
 
 async def test_a_guest_creates_a_room_and_anyone_with_the_link_sees_its_summary(

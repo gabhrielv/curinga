@@ -10,7 +10,7 @@ from typing import Any, Literal, get_args
 from app.engine.core.rng import Rng
 from app.engine.core.types import Fact, SeatId
 
-TriggerKind = Literal["every_n_turns", "on_fact", "never"]
+TriggerKind = Literal["random", "every_n_turns", "on_fact", "never"]
 TRIGGER_KINDS: frozenset[str] = frozenset(get_args(TriggerKind))
 
 
@@ -35,7 +35,10 @@ class Trigger:
     fact: str = ""
 
     def fires(self, turn: int, facts: Sequence[Fact]) -> bool:
-        """``on_fact`` only looks at public facts, so an announcement never leaks hidden state."""
+        """``on_fact`` only looks at public facts, so an announcement never leaks hidden state.
+
+        ``random`` cards never fire here: the scheduler's chaos clock decides for all of them.
+        """
         if self.kind == "every_n_turns":
             return self.n > 0 and turn > 0 and turn % self.n == 0
         if self.kind == "on_fact":

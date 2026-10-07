@@ -4,7 +4,16 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, LargeBinary, String, func
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    String,
+    func,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -112,6 +121,9 @@ class Match(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONB, default=None)
+    # The engine rules the match was played under (app.engine.version); 1 = before F2.
+    # Declared last, where migration 0004 adds it, so create_all and the migrations agree.
+    rules_version: Mapped[int] = mapped_column(Integer, server_default="1")
 
 
 class MatchAction(Base):

@@ -197,7 +197,8 @@
     "CARD_NOT_PLAYABLE": "That card cannot be played now.",
     "REPLAY_NOT_AVAILABLE": "The replay is available once the match ends.",
     "INTERNAL_ERROR": "Something went wrong on our side.",
-    "NETWORK": "Cannot reach the server."
+    "NETWORK": "Cannot reach the server.",
+    "REPLAY_OUTDATED": "Replay unavailable: old rules."
   },
   "rewards": {
     "skip": "Skip",

@@ -651,8 +651,15 @@ class BlackjackRules:
             facts.append(Fact("shoe_reshuffled", {}))
 
         live, secret = Rng.from_state(state.events_rng), Rng.from_state(state.secret_rng)
+        # No announcement at the start of the last round: it could never activate.
+        last_round = state.round_no + 1 >= cfg.total_rounds
         result = boundary(
-            state.scheduler, [Fact(name) for name in state.round_facts], self.catalog, live, secret
+            state.scheduler,
+            [Fact(name) for name in state.round_facts],
+            self.catalog,
+            live,
+            secret,
+            draw=not last_round,
         )
         state = replace(state, scheduler=result.state, secret_rng=secret.snapshot())
         for event in result.expired:
