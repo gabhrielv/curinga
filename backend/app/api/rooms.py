@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel
@@ -82,8 +82,9 @@ async def room_summary(token: str, request: Request) -> RoomSummary:
 
 
 @router.get("/events")
-async def events_catalog() -> list[EventCardOut]:
-    return [EventCardOut.model_validate(card.metadata()) for card in CATALOG.all()]
+async def events_catalog(game: Literal["blackjack", "poker"] | None = None) -> list[EventCardOut]:
+    cards = CATALOG.for_game(game) if game else CATALOG.all()
+    return [EventCardOut.model_validate(card.metadata()) for card in cards]
 
 
 @router.get("/replays/{match_id}")

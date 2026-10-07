@@ -12,7 +12,7 @@ from app.db.repositories import users as users_repo
 from app.engine.version import RULES_VERSION
 from app.services.games import adapter_for
 from app.services.matches import MatchService
-from app.services.room_config import RoomConfig
+from app.services.room_config import parse_room_config
 from app.services.rooms import RoomService
 from app.services.runtime import LiveMatch, RoomRuntime, SeatSlot
 
@@ -27,6 +27,7 @@ def _slot(data: dict[str, object]) -> SeatSlot:
         holder=str(data["holder"]),
         user_id=uuid.UUID(str(user_id)) if user_id else None,
         lobby_index=int(str(data.get("lobby_index", 0))),
+        bot_style=str(data["bot_style"]) if data.get("bot_style") else None,
     )
 
 
@@ -68,7 +69,7 @@ async def recover(rooms: RoomService, matches: MatchService) -> int:
 
 
 def _rebuild_room(row: Room, host_name: str, hands: dict[str, list[str]]) -> RoomRuntime:
-    config = RoomConfig.model_validate(row.config)
+    config = parse_room_config(row.config)
     return RoomRuntime(
         id=row.id,
         token_hash=row.token_hash,
@@ -84,7 +85,7 @@ def _rebuild_match(row: Match, actions: Sequence[MatchAction]) -> LiveMatch:
     adapter = adapter_for(row.game)
     seats = [_slot(seat) for seat in row.seats]
     hands = tuple(tuple(seat.get("initial_hand", [])) for seat in row.seats)
-    config = adapter.build_config(RoomConfig.model_validate(row.config), len(seats), hands)
+    config = adapter.build_config(parse_room_config(row.config), len(seats), hands)
     state = adapter.rules.setup(config, row.seed)
     for action in actions:
         state = adapter.rules.apply(state, adapter.action_from_json(action.action)).state

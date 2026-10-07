@@ -9,9 +9,9 @@ CONFIG = {"config": {"game": "blackjack", "seats": 2}}
 
 
 async def test_events_catalog_lists_the_four_21_cards(client: AsyncClient) -> None:
-    r = await client.get("/api/events")
+    r = await client.get("/api/events", params={"game": "blackjack"})
     assert r.status_code == 200
-    cards = {card["id"]: card for card in r.json() if card["game"] == "blackjack"}
+    cards = {card["id"]: card for card in r.json()}
     assert set(cards) == {
         "blackjack.moving_target",
         "blackjack.cursed_card",
@@ -20,6 +20,19 @@ async def test_events_catalog_lists_the_four_21_cards(client: AsyncClient) -> No
     }
     assert cards["blackjack.bust_insurance"]["when_played"] == "owner_benefits"
     assert cards["blackjack.moving_target"]["trigger"] == {"kind": "random", "n": 0, "fact": ""}
+
+
+async def test_events_catalog_filters_by_game(client: AsyncClient) -> None:
+    poker = (await client.get("/api/events", params={"game": "poker"})).json()
+    assert {card["id"] for card in poker} == {
+        "poker.wild_card",
+        "poker.inverted_hand",
+        "poker.spy_card",
+        "poker.double_blinds",
+    }
+    everything = (await client.get("/api/events")).json()
+    assert len(everything) == 8
+    assert (await client.get("/api/events", params={"game": "chess"})).status_code == 422
 
 
 async def test_a_guest_creates_a_room_and_anyone_with_the_link_sees_its_summary(

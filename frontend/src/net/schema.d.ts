@@ -215,9 +215,8 @@ export interface components {
              */
             fill_with_bots: boolean;
             /**
-             * Game
-             * @default blackjack
-             * @constant
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
              */
             game: "blackjack";
             /**
@@ -234,7 +233,8 @@ export interface components {
         };
         /** CreateRoomIn */
         CreateRoomIn: {
-            config: components["schemas"]["BlackjackRoomConfig"];
+            /** Config */
+            config: components["schemas"]["BlackjackRoomConfig"] | components["schemas"]["PokerRoomConfig"];
         };
         /** CreateRoomOut */
         CreateRoomOut: {
@@ -308,6 +308,56 @@ export interface components {
             /** Locale */
             locale?: ("pt-BR" | "en") | null;
             settings?: components["schemas"]["SettingsIn"] | null;
+        };
+        /**
+         * PokerRoomConfig
+         * @description Spec F2 §3.1.
+         */
+        PokerRoomConfig: {
+            /**
+             * Blind Speed
+             * @default normal
+             * @enum {string}
+             */
+            blind_speed: "slow" | "normal" | "turbo";
+            /**
+             * Chosen Events
+             * @default []
+             */
+            chosen_events: string[];
+            /**
+             * Events Mode
+             * @default random
+             * @enum {string}
+             */
+            events_mode: "off" | "chosen" | "random" | "draft";
+            /**
+             * Fill With Bots
+             * @default true
+             */
+            fill_with_bots: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            game: "poker";
+            /**
+             * Hand Limit
+             * @default 30
+             * @enum {integer}
+             */
+            hand_limit: 0 | 30 | 50;
+            /**
+             * Seats
+             * @default 4
+             */
+            seats: number;
+            /**
+             * Starting Chips
+             * @default 1000
+             * @enum {integer}
+             */
+            starting_chips: 1000 | 2000;
         };
         /** RoomSummary */
         RoomSummary: {
@@ -506,7 +556,9 @@ export interface operations {
     };
     events_catalog_api_events_get: {
         parameters: {
-            query?: never;
+            query?: {
+                game?: ("blackjack" | "poker") | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -520,6 +572,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventCardOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

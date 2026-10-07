@@ -15,6 +15,7 @@ from app.db.models import Match
 from app.db.repositories import rooms as repo
 from app.db.session import Database
 from app.engine.core.commit import seed_commit
+from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
 from app.services.games import adapter_for
@@ -37,7 +38,9 @@ class MatchService:
             raise AppError("NOT_HOST", 403)
         if room.running_match() is not None:
             raise AppError("MATCH_IN_PROGRESS", 409)
+        adapter = adapter_for(room.config.game)
         seats: list[SeatSlot] = []
+        bots = 0
         for index, slot in enumerate(room.lobby):
             if slot is not None:
                 slot.bot_controlled = False
@@ -49,13 +52,14 @@ class MatchService:
                         name=f"Bot {index + 1}",
                         holder=f"bot:{index}",
                         lobby_index=index,
+                        bot_style=adapter.bot_style(bots),
                     )
                 )
+                bots += 1
         humans = [s for s in seats if s.kind == "user"]
         if not humans or len(seats) < 2:
             raise AppError("NOT_ENOUGH_PLAYERS", 409)
 
-        adapter = adapter_for(room.config.game)
         hands = tuple(room.hands.get(slot.holder, ()) for slot in seats)
         engine_config = adapter.build_config(room.config, len(seats), hands)
         seed = secrets.token_bytes(16)
@@ -245,14 +249,22 @@ class MatchService:
             room.bot_task = asyncio.create_task(self._bot_step(room))
 
     def _bot_move(self, room: RoomRuntime) -> tuple[int, dict[str, Any]] | None:
+        """The next bot decision, if a bot-driven seat is pending. Each decision draws from its
+        own stream of the match seed ("bots", per version and seat), so asking twice gives the
+        same answer and a restart does not change what a bot would do."""
         match = room.running_match()
         if match is None:
             return None
-        for seat, slot in enumerate(match.seats):
-            if slot.is_bot_driven:
-                payload = match.adapter.bot_decide(match.adapter.rules.view(match.state, seat))
-                if payload is not None:
-                    return seat, payload
+        rules = match.adapter.rules
+        for seat in rules.pending_seats(match.state):
+            slot = match.seats[seat]
+            if not slot.is_bot_driven:
+                continue
+            style = slot.bot_style if slot.kind == "bot" else match.adapter.takeover_style
+            rng = Rng.from_seed(match.seed, f"bots:{match.version}:{seat}")
+            payload = match.adapter.bot_decide(rules.view(match.state, seat), style, rng)
+            if payload is not None:
+                return seat, payload
         return None
 
     async def _bot_step(self, room: RoomRuntime) -> None:
