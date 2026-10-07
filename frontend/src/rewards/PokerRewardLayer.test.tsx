@@ -51,11 +51,14 @@ describe('PokerRewardLayer, staged on the seats', () => {
     act(() => vi.advanceTimersByTime(400))
     // Everyone is all in: the hands turn up first, before a single card is dealt.
     expect(within(rock()).getByRole('img', { name: 'ás de espadas' })).toBeInTheDocument()
-    expect(mine().getByRole('img', { name: 'rei de ouros' })).toBeInTheDocument() // my shown cards, not the new ones
+    // My finished hand turns on my own plate at the foot of the table; my seat bar stays on the live hand.
+    expect(within(screen.getByRole('region', { name: 'Ana' })).getByRole('img', { name: 'rei de ouros' })).toBeInTheDocument()
+    expect(mine().getByRole('img', { name: '2 de paus' })).toBeInTheDocument()
+    expect(mine().getByTestId('hand-name')).toHaveTextContent('Carta alta')
     expect(board().getAllByRole('img', { name: /de / })).toHaveLength(3)
     // No hand names yet: they would tell who wins before the turn and the river.
     expect(rock()).not.toHaveTextContent('Carta alta')
-    expect(mine().queryByTestId('hand-name')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Ana' })).not.toHaveTextContent('Trinca')
     act(() => vi.advanceTimersByTime(700))
     expect(board().getByRole('img', { name: 'carta virada para baixo' })).toBeInTheDocument() // the turn arrives face down
     act(() => vi.advanceTimersByTime(800))
@@ -63,7 +66,7 @@ describe('PokerRewardLayer, staged on the seats', () => {
     act(() => vi.advanceTimersByTime(2200))
     expect(board().getByRole('img', { name: '9 de espadas' })).toBeInTheDocument() // the river, after a longer wait
     expect(rock()).toHaveTextContent('Carta alta')
-    expect(mine().getByTestId('hand-name')).toHaveTextContent('Trinca')
+    expect(screen.getByRole('region', { name: 'Ana' })).toHaveTextContent('Trinca')
     act(() => vi.advanceTimersByTime(800))
     expect(announced()).toContain('Ana leva 1.200 com Trinca')
     act(() => vi.advanceTimersByTime(3500))
