@@ -20,9 +20,11 @@ export interface PlayingCardProps {
   size?: Size
   /** Carries the cursed-card chaos event: a chaos ring plus the word in the accessible name. */
   cursed?: boolean
+  /** The poker wild card: the same chaos ring, named as wild. */
+  wild?: boolean
 }
 
-export function PlayingCard({ card, size = 'md', cursed = false }: PlayingCardProps) {
+export function PlayingCard({ card, size = 'md', cursed = false, wild = false }: PlayingCardProps) {
   const { t } = useTranslation()
   const reduceMotion = usePrefersReducedMotion()
   const dims = SIZES[size]
@@ -55,13 +57,13 @@ export function PlayingCard({ card, size = 'md', cursed = false }: PlayingCardPr
   return (
     <motion.div
       role="img"
-      aria-label={cursed ? t('cards.cursed', { name }) : name}
+      aria-label={cursed ? t('cards.cursed', { name }) : wild ? t('cards.wild', { name }) : name}
       {...motionProps}
       className={cx(
         dims.box,
         'relative shrink-0 rounded-md border border-gold bg-card font-body font-bold shadow-[0_2px_0_rgb(0_0_0/0.18),0_8px_14px_-6px_rgb(0_0_0/0.6)]',
         red ? 'text-card-red' : 'text-card-black',
-        cursed && 'ring-2 ring-chaos-uv ring-offset-1 ring-offset-chaos-mint',
+        (cursed || wild) && 'ring-2 ring-chaos-uv ring-offset-1 ring-offset-chaos-mint',
       )}
     >
       <span aria-hidden className={cx(dims.index, 'absolute left-1 top-0.5 flex flex-col items-center leading-none')}>

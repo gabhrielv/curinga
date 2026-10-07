@@ -31,7 +31,8 @@
       "H": "copas",
       "D": "ouros",
       "C": "paus"
-    }
+    },
+    "wild": "{{name}}, curinga"
   },
   "auth": {
     "title": "Entrar na mesa",
@@ -255,6 +256,51 @@
       "rock": "A Rocha",
       "maniac": "O Maníaco",
       "fisher": "O Pescador"
+    },
+    "hand": "Mão {{hand}}",
+    "handOf": "Mão {{hand}} de {{total}}",
+    "blinds": "Blinds {{small}}/{{big}}",
+    "board": "Mesa",
+    "pot": "Pote {{amount}}",
+    "sidePot": "pote lateral {{amount}}",
+    "out": "Fora",
+    "folded": "Desistiu",
+    "allIn": "All-in",
+    "fold": "Desistir",
+    "check": "Passar",
+    "call": "Pagar {{amount}}",
+    "raise": "Aumentar para {{amount}}",
+    "allInAction": "All-in {{amount}}",
+    "halfPot": "½ pote",
+    "fullPot": "Pote",
+    "amount": "Valor do aumento",
+    "spied": "você espiou",
+    "spiedBy": "{{spy}} espiou {{target}}",
+    "inverted": "invertida",
+    "markers": {
+      "D": "Botão",
+      "SB": "Small blind",
+      "BB": "Big blind"
+    },
+    "stats": {
+      "title": "Estatísticas de {{name}}",
+      "vpip": "Mãos jogadas",
+      "pfr": "Aumentos no pré-flop",
+      "showdowns": "Showdowns",
+      "hands_one": "{{count}} mão",
+      "hands_other": "{{count}} mãos"
+    },
+    "hands": {
+      "high_card": "Carta alta",
+      "pair": "Par",
+      "two_pair": "Dois pares",
+      "three_of_a_kind": "Trinca",
+      "straight": "Sequência",
+      "flush": "Flush",
+      "full_house": "Full house",
+      "four_of_a_kind": "Quadra",
+      "straight_flush": "Straight flush",
+      "five_of_a_kind": "Quina"
     }
   }
 }
