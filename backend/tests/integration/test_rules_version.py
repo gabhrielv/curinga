@@ -24,6 +24,10 @@ from app.services.runtime import RoomRegistry, RoomRuntime
 from tests.integration.test_realtime import FakeConnection, make_user, play_out
 
 
+def test_match_rules_version_column_stays_last_for_schema_parity() -> None:
+    assert list(Match.__table__.columns.keys())[-1] == "rules_version"
+
+
 async def _finished(app: FastAPI, rooms: RoomService, name: str) -> RoomRuntime:
     host = await make_user(app, name)
     room, token = await rooms.create(host, BlackjackRoomConfig(seats=2, events_mode="random"))
