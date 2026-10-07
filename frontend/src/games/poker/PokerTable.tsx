@@ -71,6 +71,8 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
   const wild = reveal
     ? (reveal.last.wild_index !== null && reveal.last.wild_index < reveal.board ? reveal.last.wild_index : null)
     : view.wild_index
+  // Hand names wait for the whole board: during an all-in run-out they would give the result away.
+  const complete = !reveal || reveal.board >= reveal.last.board.length
   const myShown = reveal && you ? shownBy.get(you.seat) : undefined
   const hole = myShown?.cards ?? you?.hole ?? []
   const handRank = reveal && you ? (myShown?.rank ?? null) : (you?.hand_rank ?? null)
@@ -94,7 +96,7 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
 
         {/* The oval: plates on the rim, my bet on the felt, the board and the pot in the middle. */}
         <div className="relative mx-auto aspect-[4/5] w-full max-w-[34rem] sm:aspect-[7/5] lg:aspect-[5/4] lg:max-w-none">
-          <div aria-hidden className="absolute inset-x-[6%] inset-y-[9%] rounded-[50%/46%] border-2 border-gold bg-[radial-gradient(80%_70%_at_50%_30%,var(--color-felt),var(--color-felt-edge)_80%)] shadow-[inset_0_0_0_5px_var(--color-felt-edge),inset_0_0_0_6px_rgb(212_175_55/0.35),0_18px_30px_-18px_#000]" />
+          <div aria-hidden data-reward="oval" className="absolute inset-x-[6%] inset-y-[9%] rounded-[50%/46%] border-2 border-gold bg-[radial-gradient(80%_70%_at_50%_30%,var(--color-felt),var(--color-felt-edge)_80%)] shadow-[inset_0_0_0_5px_var(--color-felt-edge),inset_0_0_0_6px_rgb(212_175_55/0.35),0_18px_30px_-18px_#000]" />
           {order.map((seat, k) => {
             const spot = rimSpot(k, order.length)
             const data = view.seats[seat]!
@@ -108,7 +110,7 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
                 <div key={seat} className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={plateAt(spot)}>
                   <SeatPlaque seat={staged} name={name(seat)} isTurn={false}
                     faceUp={shown ? (reveal.flipped ? shown.cards : [null, null]) : undefined}
-                    rank={shown && reveal.flipped ? t(`poker.hands.${shown.rank}`) : undefined}
+                    rank={shown && reveal.flipped && complete ? t(`poker.hands.${shown.rank}`) : undefined}
                     outcome={reveal.results && shown ? (winners.has(seat) ? 'won' : 'lost') : null} />
                 </div>
               )
@@ -138,7 +140,7 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
             ) : null
           })}
           <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2">
-            <Board cards={board} wildIndex={wild} />
+            <Board cards={board} wildIndex={wild} pending={reveal?.pending ?? null} />
             {reveal?.results && !(you && (reveal.last.deltas[you.seat] ?? 0) > 0) ? (
               <ul aria-hidden className="rounded-xl border border-gold/45 bg-room/85 px-3 py-1 text-center text-xs font-bold leading-snug sm:text-sm">
                 {potLines(t, reveal.last, names, format).map((line, i) => <li key={i}>{line}</li>)}
@@ -174,7 +176,7 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
                 ))}
               </div>
               <div className="min-w-0 lg:text-center">
-                {handRank && (reveal ? myShown !== undefined : !me.folded) && (
+                {handRank && complete && (reveal ? myShown !== undefined : !me.folded) && (
                   <p data-testid="hand-name" className="truncate font-display text-lg leading-tight text-gold-light lg:text-2xl">
                     {t(`poker.hands.${handRank}`)}
                     {inverted && <span className="text-sm text-chaos-mint"> ({t('poker.inverted')})</span>}
@@ -187,7 +189,12 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
               </div>
             </div>
             <div className="shrink-0 lg:self-end">
-              <BalancePlaque value={me.chips} held={held} />
+              {me.all_in && !reveal ? (
+                // My whole stack is on the felt: the plaque says so instead of showing 0.
+                <p className="font-display text-2xl text-gold-light lg:text-3xl">{t('poker.allIn')}</p>
+              ) : (
+                <BalancePlaque value={me.chips} held={held} />
+              )}
             </div>
           </div>
           {onAction && <ActionBar key={`${view.hand}-${view.street}-${view.current_bet}`} view={view} you={you} onAction={onAction} />}

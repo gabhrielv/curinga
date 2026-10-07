@@ -50,8 +50,14 @@ describe('detectPoker', () => {
     const prev = pokerView({ hand: 12, board: ['KS', '7D', 'QH'] })
     const next = pokerView({ hand: 13, board: [], last_hand: hand(), seats: [pokerSeat(0, { chips: 1180, bet: 20 })] })
     expect(detectPoker(prev, next, 0)).toEqual([
-      expect.objectContaining({ kind: 'hand', dealt: 3, rung: 2, delta: 200, before: 1000, rank: 'pair', banner: null }),
+      expect.objectContaining({ kind: 'hand', dealt: 3, rung: 2, delta: 200, before: 1000, rank: 'pair', banner: null, runOut: true }),
     ])
+  })
+
+  it('marks a hand that ended on the river as no run-out', () => {
+    const prev = pokerView({ hand: 12, board: ['KS', '7D', 'QH', '2C', '9S'] })
+    const next = pokerView({ hand: 13, board: [], last_hand: hand(), seats: [pokerSeat(0, { chips: 1180, bet: 20 })] })
+    expect(detectPoker(prev, next, 0)).toEqual([expect.objectContaining({ kind: 'hand', dealt: 5, runOut: false })])
   })
 
   it('answers chips, folds and all-ins at once during a hand', () => {
@@ -61,7 +67,7 @@ describe('detectPoker', () => {
     const folded = pokerView({ seats: [pokerSeat(0, { folded: true }), prev.seats[1]!, prev.seats[2]!] })
     expect(detectPoker(prev, folded, 0)).toEqual([{ kind: 'fold' }])
     const shoved = pokerView({ seats: [prev.seats[0]!, pokerSeat(1, { all_in: true, bet: 980, chips: 0 }), prev.seats[2]!] })
-    expect(detectPoker(prev, shoved, 0)).toEqual([{ kind: 'all_in' }])
+    expect(detectPoker(prev, shoved, 0)).toEqual([{ kind: 'all_in', seat: 1 }])
   })
 
   it('announces new chaos events', () => {

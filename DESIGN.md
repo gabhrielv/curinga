@@ -316,3 +316,12 @@ Approved on 07/10/2026 from the detailed mockup (spec F2 §7.1). Code: `frontend
   opens the sizing (½ pote, Pote, All-in, the amount, the slider, then Voltar and "Aumentar para
   X"), so a raise takes two taps and a stray tap never raises. From `lg` everything is visible
   at once and a raise is one tap. Accessible names stay whole ("Pagar 80", "Aumentar para 160").
+- **All-in** (spec F2 §7.2; instant, never waits behind a staging, nothing under reduced motion):
+  - mine: my chips fly from the balance to the felt in front of me, "All-in" stamps over the middle
+    of the table (Limelight, 64 px, the reward-pop gold) with a shockwave, the oval's gold rim flares,
+    the stage shakes 8 px with a short flash and a low boom; my seat bar shows "All-in" instead of 0;
+  - another's: a 30 px "All-in" stamp over their plate, a ring and sparks, their bet pill bumps,
+    and if I am the one to decide, Pagar pulses twice;
+  - an all-in run-out on the stage: the hands turn up first; each missing card lands face down and
+    rocks (`reward-wobble`, 640 ms for the turn, 1,440 ms for the river) before it turns, under a
+    vignette and a double heartbeat that quickens for the river. Hand names wait for the full board.

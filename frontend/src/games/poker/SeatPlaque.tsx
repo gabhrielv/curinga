@@ -44,7 +44,7 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
   const stat = (count: number) => rate(count, seat.stats.hands)
 
   return (
-    <section aria-label={name} className={cx('relative flex w-[5.5rem] flex-col items-center transition-opacity sm:w-28',
+    <section aria-label={name} data-seat={seat.seat} className={cx('relative flex w-[5.5rem] flex-col items-center transition-opacity sm:w-28',
       (seat.folded || seat.eliminated) && 'opacity-50', outcome === 'lost' && 'opacity-45')}>
       {cards.length > 0 && (
         <div className={cx('relative z-0 flex', showing ? '-mb-2 -space-x-4' : '-mb-3 sm:-mb-5')}>

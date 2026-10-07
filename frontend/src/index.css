@@ -314,3 +314,22 @@
 .reward-stay {
   white-space: nowrap;
 }
+/* An all-in run-out: the card about to turn rocks face down (the suspense of spec F2 §7.2). */
+.reward-wobble {
+  display: block;
+  animation: reward-wobble 240ms ease-in-out infinite;
+}
+@keyframes reward-wobble {
+  0%, 100% { transform: none; }
+  33% { transform: rotate(-3deg) translateY(-3px); }
+  66% { transform: rotate(3deg) translateY(-2px); }
+}
+/* "All-in": over the table for mine, over the plate for the others'. */
+.reward-allin-stamp {
+  font-family: var(--font-display);
+  line-height: 1;
+  white-space: nowrap;
+  color: #ffe08a;
+  text-shadow: 0 4px 0 #6b4a00, 0 0 30px rgb(255 190 60 / 0.75);
+  pointer-events: none;
+}

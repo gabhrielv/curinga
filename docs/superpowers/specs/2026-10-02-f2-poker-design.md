@@ -169,7 +169,10 @@ As cadeiras de bot recebem as personalidades em rodízio (Rocha, Maníaco, Pesca
   | 6 | straight flush ou quina | tudo do 5, mais a sala escurecendo, raios girando e cada letra caindo com um tranco |
 
   **Dobrar o meu stack ou eliminar alguém sobe um degrau** (até o 6) e carimba a faixa "Dobrou!" ou "Eliminou X" no fim. Com movimento reduzido, só o nome e o valor aparecem, e o saldo mostra o valor final.
-- **Instantâneos:** clique de fichas ao apostar, som suave ao desistir, acorde curto no all-in.
+- **Instantâneos:** clique de fichas ao apostar, som suave ao desistir. **All-in** (mockup aprovado em 07/10/2026), sem travar a mesa:
+  - **o meu:** o saldo zera e as fichas deslizam para o feltro na minha frente; "All-in" carimba no meio da mesa com onda de choque, a borda dourada acende e a tela dá um tranco grave; a barra mostra "All-in" no lugar do saldo;
+  - **o de outro:** a plaquinha vira "All-in" em dourado e solta um carimbo menor com faíscas; se a decisão é minha, o botão Pagar pulsa com o valor novo;
+  - **all-in pago, a mesa corre:** na encenação, as cartas de quem está all-in viram **antes** da mesa correr; cada carta que falta desce virada, balança e só então vira (o river demora mais), num batimento grave que acelera; os nomes das mãos só aparecem com a mesa completa.
 - **Vitória da partida:** a tela da F1 (#32), sem mudanças.
 
 ### 7.3 Outras telas

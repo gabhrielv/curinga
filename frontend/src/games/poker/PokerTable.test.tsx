@@ -125,6 +125,13 @@ describe('PokerTable, the approved layout (DESIGN.md "Mesa de poker")', () => {
     expect(screen.queryByRole('region', { name: 'Seu lugar' })).toBeNull()
   })
 
+  it('shows All-in in my seat bar while I am all in', () => {
+    const me = pokerSeat(0, { chips: 0, bet: 1020, all_in: true })
+    const you = { ...pokerView().you!, legal: [] }
+    render(<PokerTable view={pokerView({ seats: [me, pokerView().seats[1]!, pokerView().seats[2]!], you })} names={NAMES} onAction={() => {}} />)
+    expect(within(screen.getByRole('region', { name: 'Seu lugar' })).getByText('All-in')).toBeInTheDocument()
+  })
+
   it('opens the raise sizing with a tap on Aumentar and closes it with Voltar', async () => {
     render(<PokerTable view={pokerView()} names={NAMES} onAction={() => {}} />)
     const open = screen.getByRole('button', { name: 'Aumentar' })

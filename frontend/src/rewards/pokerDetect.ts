@@ -9,7 +9,7 @@ export type Banner = { kind: 'doubled' } | { kind: 'knockout'; seats: number[] }
 export type PokerRewardEvent =
   | { kind: 'chips' }
   | { kind: 'fold' }
-  | { kind: 'all_in' }
+  | { kind: 'all_in'; seat: number }
   | { kind: 'chaos'; id: string }
   | { kind: 'card_won'; id: string }
   | {
@@ -23,6 +23,8 @@ export type PokerRewardEvent =
       before: number
       rank: HandRank | null
       banner: Banner | null
+      /** Cards were still to come when the betting ended: an all-in, run out card by card. */
+      runOut: boolean
     }
 
 // The rarer the hand, the higher the rung; a win without a showdown is rung 1.
@@ -54,12 +56,13 @@ export function detectPoker(prev: PokerView | null, next: PokerView, seat: numbe
     const after = now ? now.chips + (next.hand === last.hand ? 0 : now.bet) : 0
     const before = after - (seat === null ? 0 : last.deltas[seat] ?? 0)
     const dealt = prev.hand === last.hand ? prev.board.length : 0
-    out.push({ kind: 'hand', last, dealt, before, ...rungForHand(last, seat, before) })
+    out.push({ kind: 'hand', last, dealt, before, runOut: dealt < last.board.length, ...rungForHand(last, seat, before) })
   }
   if (next.hand === prev.hand) {
     const was = new Map(prev.seats.map((s) => [s.seat, s]))
     const changed = next.seats.map((s) => [was.get(s.seat), s] as const).filter(([before]) => before)
-    if (changed.some(([before, now]) => now.all_in && !before!.all_in)) out.push({ kind: 'all_in' })
+    const shoved = changed.filter(([before, now]) => now.all_in && !before!.all_in).map(([, now]) => now.seat)
+    if (shoved.length > 0) out.push({ kind: 'all_in', seat: shoved.includes(seat ?? -1) ? seat! : shoved[0]! })
     else if (changed.some(([before, now]) => now.bet > before!.bet)) out.push({ kind: 'chips' })
     if (changed.some(([before, now]) => now.folded && !before!.folded)) out.push({ kind: 'fold' })
   }

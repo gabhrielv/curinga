@@ -1,8 +1,11 @@
 import { useTranslation } from 'react-i18next'
 import { PlayingCard } from '../../design/PlayingCard'
 
-/** The five board positions; the wild one wears the chaos ring once it is dealt. */
-export function Board({ cards, wildIndex }: { cards: string[]; wildIndex: number | null }) {
+/**
+ * The five board positions; the wild one wears the chaos ring once it is dealt. In an all-in
+ * run-out, the card about to turn (`pending`) lies face down and rocks until it turns.
+ */
+export function Board({ cards, wildIndex, pending = null }: { cards: string[]; wildIndex: number | null; pending?: number | null }) {
   const { t } = useTranslation()
   return (
     <div role="group" aria-label={t('poker.board')} data-reward="board" className="flex justify-center gap-1 pb-3 sm:gap-1.5">
@@ -15,6 +18,10 @@ export function Board({ cards, wildIndex }: { cards: string[]; wildIndex: number
                 {t('cards.wildTag')}
               </span>
             )}
+          </span>
+        ) : i === pending ? (
+          <span key={`${i}-pending`} className="reward-wobble">
+            <PlayingCard card={null} size="board" />
           </span>
         ) : (
           <span key={i} aria-hidden className="h-14 w-10 shrink-0 rounded-md border border-dashed border-gold/40 lg:h-20 lg:w-14" />
