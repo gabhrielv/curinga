@@ -88,4 +88,22 @@ describe('ReplayPage', () => {
     expect(screen.getByText('Estourou · \u221210')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pular' })).toBeNull()
   })
+
+  it('replays a poker match with every card, translated bots and each hand’s outcome', async () => {
+    const { pokerSeat, pokerView } = await import('../games/poker/fixtures')
+    const seats = [pokerSeat(0, { hole: ['AS', 'KH'] }), pokerSeat(1, { hole: ['QC', 'QD'] })]
+    const view = pokerView({
+      you: null, seats,
+      last_hand: { hand: 11, board: ['KS', '7D', 'QH', '2C', '9S'], wild_index: null, inverted: false,
+        shown: [{ seat: 1, cards: ['QC', 'QD'], rank: 'three_of_a_kind', best: [] }, { seat: 0, cards: ['AS', 'KH'], rank: 'pair', best: [] }],
+        pots: [{ amount: 400, winners: [1], eligible: [0, 1] }], deltas: [-200, 200], eliminated: [] },
+    })
+    renderReplay(new Response(JSON.stringify({
+      match_id: MATCH, game: 'poker', seats: ['ana_1', 'Bot 2'], bot_styles: [null, 'maniac'], seed: '00'.repeat(16),
+      commit: '0'.repeat(64), frames: [{ seq: 0, actor: null, action: null, view }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    expect(await screen.findByRole('region', { name: 'Resultado da mão 11' })).toHaveTextContent('O Maníaco leva 400 com Trinca')
+    expect(screen.getByRole('region', { name: 'O Maníaco' })).toBeInTheDocument()
+    expect(screen.getAllByRole('img', { name: 'dama de paus' }).length).toBeGreaterThan(0)
+  })
 })

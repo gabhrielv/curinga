@@ -1,0 +1,251 @@
+import { useEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { chord, clink, play } from '../audio/sfx'
+import { SUITS, suitOf } from '../design/cards'
+import { burstChaos } from '../design/effects'
+import { prefersReducedMotion } from '../design/motion'
+import type { LastHand, PokerView } from '../net/protocol'
+import { countUp, flashClass, flyChips, pop, Timeline } from './effects'
+import { potLines } from './handLines'
+import {
+  bannerPop, cardFan, cascade, celebrate, centerOf, CHIPS, confetti, COUNT_MS, fanSweep, flashScreen, heroFor, INTENSITY,
+  letterName, NAME_SIZE, ribbonName, ring, scoreFive, shakeEl, slams, sparks, stampName, valuePop, vignette,
+} from './ladder'
+import { detectPoker, type Banner, type PokerRewardEvent } from './pokerDetect'
+import { signed } from './reveal'
+import { useRewardStore } from './store'
+
+type HandEvent = Extract<PokerRewardEvent, { kind: 'hand' }>
+
+const CARD_MS = 350
+// Effects stay until the staging ends; finishing it (or "Pular") removes them.
+const UNTIL_END = 60_000
+
+/** The cards of my hand that pair up (a trips, two pairs), the wild card counting as one of them. */
+function matching(last: LastHand, best: string[]): string[] {
+  const wild = last.wild_index === null ? null : last.board[last.wild_index]
+  const count = new Map<string, number>()
+  for (const code of best) count.set(code[0]!, (count.get(code[0]!) ?? 0) + 1)
+  const hits = best.filter((code) => (count.get(code[0]!) ?? 0) >= 2 || code === wild)
+  return hits.length >= 2 ? hits : best.slice(0, 3)
+}
+
+/**
+ * The poker reward layer (spec F2 §7.2, DESIGN.md §6 and §10): it diffs each view against the
+ * previous one, answers bets, folds and all-ins at once, and stages the end of every hand on the
+ * table itself (the run-out, the cards turning on the seats, the winners lit), then plays my win's
+ * rung of the ladder. Mount it once per match, inside the table's stage.
+ */
+export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat: number | null; names: string[] }) {
+  const { t, i18n } = useTranslation()
+  const root = useRef<HTMLDivElement>(null)
+  const nameHost = useRef<HTMLDivElement>(null)
+  const valueHost = useRef<HTMLDivElement>(null)
+  const prev = useRef<PokerView | null>(null)
+  const queue = useRef<PokerRewardEvent[]>([])
+  const current = useRef<{ timeline: Timeline; finish: () => void } | null>(null)
+  const [status, setStatus] = useState<string | null>(null)
+  const [skippable, setSkippable] = useState(false)
+  const format = (n: number) => new Intl.NumberFormat(i18n.language).format(n)
+  const store = useRewardStore.getState
+
+  const nextHeld = () => {
+    const next = queue.current.find((e): e is HandEvent => e.kind === 'hand' && e.delta !== 0)
+    return next && !prefersReducedMotion() ? next.before : null
+  }
+  const bannerText = (banner: Banner) => banner.kind === 'doubled'
+    ? t('rewards.doubled')
+    : t('rewards.knockout', { names: banner.seats.map((s) => names[s] ?? `#${s + 1}`).join(', ') })
+
+  const playHand = (tl: Timeline, event: HandEvent, finish: () => void) => {
+    const reduced = prefersReducedMotion()
+    const { last, rung, delta, before, rank, banner } = event
+    const total = last.board.length
+    const showdown = last.shown.length > 0
+    const lines = [...potLines(t, last, names, format), ...(seat === null ? [] : [signed(delta, format)])]
+    store().setReveal({ last, board: reduced ? total : event.dealt, flipped: reduced, results: reduced })
+    if (reduced) {
+      setStatus(lines.join('. '))
+      store().setHeld(null)
+      tl.at(2500, finish)
+      return
+    }
+    setSkippable(true)
+    const runOut = Math.max(0, total - event.dealt)
+    for (let i = 1; i <= runOut; i++) tl.at(CARD_MS * i, () => { play('card'); store().stepReveal({ board: event.dealt + i }) })
+    const flipAt = CARD_MS * runOut + 300
+    const resultsAt = flipAt + (showdown ? 600 : 0)
+    tl.at(flipAt, () => { if (showdown) play('card'); store().stepReveal({ flipped: true }) })
+    tl.at(resultsAt, () => { store().stepReveal({ results: true }); setStatus(lines.join('. ')) })
+
+    const balance = document.querySelector<HTMLElement>('[data-reward="balance-value"]')
+    const stack = document.querySelector('[data-reward="stack"]')
+    const release = () => store().setHeld(nextHeld())
+    let end = resultsAt + 1600
+    if (rung > 0) {
+      // Everything is measured once the results are on the table.
+      let t0 = resultsAt + 200
+      const stage = () => root.current?.closest('[data-reward="stage"]') ?? null
+      const table = () => root.current?.closest('[data-reward="table"]') ?? document
+      const center = () => {
+        const board = stage()?.querySelector('[data-reward="board"]')
+        return board ? centerOf(board) : { x: window.innerWidth / 2, y: window.innerHeight / 2, w: 0, h: 0 }
+      }
+      const cards = (codes: string[]) => codes.map((code) => table().querySelector(`[data-card="${code}"]`)).filter((el): el is Element => el !== null)
+      const others = (codes: string[]) => [...table().querySelectorAll('[data-card]')].filter((el) => !codes.includes(el.getAttribute('data-card')!))
+      const best = last.shown.find((s) => s.seat === seat)?.best ?? []
+      const name = rank ? t(`poker.hands.${rank}`) : ''
+      const hosts = () => ({ name: nameHost.current!, value: valueHost.current! })
+      const place = () => {
+        const r = root.current?.getBoundingClientRect(), b = stage()?.querySelector('[data-reward="board"]')?.getBoundingClientRect()
+        if (!r || !b || !nameHost.current || !valueHost.current) return
+        // Under the board, where the pot lines would be: my win tells the story instead.
+        nameHost.current.style.top = `${b.bottom - r.top + 10}px`
+        valueHost.current.style.top = `${b.bottom - r.top + 74}px`
+      }
+      tl.at(resultsAt + 150, place)
+      if (rung >= 6) tl.at(t0, () => vignette(tl, 7400))
+      const hero = heroFor(rank)
+      if (hero === 'score') {
+        tl.at(t0, () => {
+          const end2 = scoreFive(tl, cards(best), others(best), 0)
+          tl.at(end2, () => stampName(tl, hosts().name, name, NAME_SIZE[rung] || 44, rung, UNTIL_END))
+        })
+        t0 += 250 + 5 * 150 + 80 + 420
+      } else if (hero === 'slams') {
+        const heroes = matching(last, best)
+        const blows = 250 + (heroes.length - 1) * 400 + 420
+        tl.at(t0, () => {
+          slams(tl, cards(heroes), others(heroes), center(), stage(), 0, UNTIL_END)
+          if (rung >= 4) tl.at(blows - 300, () => fanSweep(tl, center()))
+          tl.at(blows, () => rung >= 4 ? letterName(tl, hosts().name, name, 50, stage(), UNTIL_END) : stampName(tl, hosts().name, name, 52, rung, UNTIL_END))
+        })
+        t0 += blows + (rung >= 4 ? name.length * 70 + 420 : 460)
+      } else if (hero === 'cascade') {
+        const glyph = rank === 'flush' ? SUITS[suitOf(best[0] ?? 'AS')].glyph : null
+        const run = 250 + 4 * 110 + 340 + 150
+        tl.at(t0, () => {
+          cascade(tl, cards(best), others(best), center(), glyph, 0, UNTIL_END)
+          tl.at(run, () => letterName(tl, hosts().name, name, 54, stage(), UNTIL_END))
+        })
+        t0 += run + name.length * 70 + 420
+      } else if (hero === 'fan') {
+        const top = rung >= 6
+        const spread = 250 + 4 * 90 + 420 + 220
+        const nameDone = spread + (top ? 380 + name.length * 140 + 300 : 700)
+        tl.at(t0, () => {
+          cardFan(tl, cards(best), others(best), center(), stage(), top, 0, UNTIL_END)
+          tl.at(spread, () => ribbonName(tl, hosts().name, name, top, stage(), UNTIL_END))
+          tl.at(nameDone - 200, () => { shakeEl(stage(), top ? 10 : 8, 560); flashScreen(tl, top ? 0.75 : 0.6) })
+        })
+        celebrate(tl, rung, t0 + nameDone - 100)
+        t0 += nameDone
+      }
+      // The tail every win plays: the pot bursts into chips that fly to my balance, the amount jumps, the count rises.
+      const tail = t0
+      tl.at(tail, () => { const c = center(); ring(tl, c, 1.5); sparks(tl, c, 12, 56) })
+      tl.at(tail, () => flyChips(tl, stage()?.querySelector('[data-reward="board"]') ?? null, stack, CHIPS[rung], 90))
+      tl.at(tail + 260, () => valuePop(tl, hosts().value, signed(delta, format), rung, UNTIL_END))
+      countUp(tl, balance, {
+        from: before, to: before + delta, ms: COUNT_MS[rung], intensity: INTENSITY[rung], delay: tail + 700, format,
+        aura: rung >= 5 ? document.querySelector<HTMLElement>('[data-reward="aura"]') : null, done: release,
+      })
+      const counted = tail + 700 + COUNT_MS[rung]
+      confetti(tl, rung, stack, counted)
+      if (rung >= 5) tl.at(counted, chord)
+      if (banner) tl.at(counted + 120, () => bannerPop(tl, hosts().value, bannerText(banner), stage(), UNTIL_END))
+      end = counted + (banner ? 1500 : 1000)
+    } else if (delta < 0) {
+      tl.at(resultsAt, () => play('lose'))
+      countUp(tl, balance, { from: before, to: before + delta, ms: 520, intensity: 0, delay: resultsAt + 300, format, done: release })
+    } else {
+      tl.at(0, release)
+    }
+    tl.at(end, finish)
+  }
+
+  /** Chips, folds and all-ins answer the table as it is now; they never wait behind a staging. */
+  const instant = (event: PokerRewardEvent): boolean => {
+    switch (event.kind) {
+      case 'chips': clink(); break
+      case 'fold': play('fold'); break
+      case 'all_in': chord(); break
+      default: return false
+    }
+    store().markPlayed(event.kind)
+    return true
+  }
+
+  const start = (event: PokerRewardEvent, tl: Timeline, finish: () => void) => {
+    const stage = root.current?.closest('[data-reward="stage"]') ?? root.current
+    switch (event.kind) {
+      case 'hand': return playHand(tl, event, finish)
+      case 'chips': case 'fold': case 'all_in': return tl.at(0, finish) // played by instant()
+      case 'chaos':
+        play('chaos')
+        burstChaos()
+        flashClass(tl, stage?.querySelector('[data-reward="chaos"]') ?? null, 'reward-gleam', 700)
+        return tl.at(700, finish)
+      case 'card_won':
+        play('win')
+        if (root.current) pop(tl, root.current, t(`events.${event.id}.name`), { top: 120, size: 32 })
+        return tl.at(1600, finish)
+    }
+  }
+
+  const next = () => {
+    if (current.current) return
+    const event = queue.current.shift()
+    store().setBusy(event !== undefined)
+    if (!event) return
+    const timeline = new Timeline()
+    const finish = () => {
+      if (current.current?.timeline !== timeline) return
+      timeline.cancel()
+      current.current = null
+      if (event.kind === 'hand') {
+        store().setReveal(null)
+        setStatus(null)
+        setSkippable(false)
+        store().setHeld(nextHeld())
+      }
+      store().markPlayed(event.kind)
+      next()
+    }
+    current.current = { timeline, finish }
+    start(event, timeline, finish)
+  }
+
+  useEffect(() => {
+    const events = detectPoker(prev.current, view, seat)
+    prev.current = view
+    if (events.length === 0) return
+    // Hold the old balance from the moment the new view lands, so the plaque never shows the result early.
+    const hand = events.find((e): e is HandEvent => e.kind === 'hand')
+    if (hand && hand.delta !== 0 && store().held === null && !prefersReducedMotion()) store().setHeld(hand.before)
+    queue.current.push(...events.filter((event) => !instant(event)))
+    next()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the queue reads the latest closures through refs
+  }, [view, seat])
+
+  useEffect(() => () => {
+    current.current?.timeline.cancel()
+    current.current = null
+    queue.current = []
+    useRewardStore.getState().reset()
+  }, [])
+
+  return (
+    <div ref={root} className="pointer-events-none absolute inset-0 z-30">
+      {status && <p role="status" className="sr-only">{status}</p>}
+      <div ref={nameHost} data-reward="name" className="absolute inset-x-0 h-16" />
+      <div ref={valueHost} data-reward="value" className="absolute inset-x-0 h-20" />
+      {skippable && (
+        <button type="button" onClick={() => current.current?.finish()}
+          className="pointer-events-auto absolute inset-0 flex cursor-pointer items-end justify-end p-3 text-xs font-semibold text-ivory-dim focus-visible:outline-offset-[-4px]">
+          {t('rewards.skip')}
+        </button>
+      )}
+    </div>
+  )
+}

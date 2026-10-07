@@ -22,6 +22,9 @@ export interface SeatPlaqueProps {
   spyNote?: string
   /** The button or blind this seat holds in the hand. */
   marker?: Marker | null
+  /** A staged showdown: the name of the hand this seat showed, and whether it won. */
+  rank?: string
+  outcome?: 'won' | 'lost' | null
 }
 
 /**
@@ -29,7 +32,7 @@ export interface SeatPlaqueProps {
  * chips or status, the bet in a pill under the plate and D/SB/BB in a badge on its corner. Tapping
  * the plate opens the public stats in a popover over the felt.
  */
-export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = null, spyNote, marker = null }: SeatPlaqueProps) {
+export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = null, spyNote, marker = null, rank, outcome = null }: SeatPlaqueProps) {
   const { t, i18n } = useTranslation()
   const statsId = useId()
   const [open, setOpen] = useState(false)
@@ -41,11 +44,12 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
   const stat = (count: number) => rate(count, seat.stats.hands)
 
   return (
-    <section aria-label={name} className={cx('relative flex w-[5.5rem] flex-col items-center sm:w-28', (seat.folded || seat.eliminated) && 'opacity-50')}>
+    <section aria-label={name} className={cx('relative flex w-[5.5rem] flex-col items-center transition-opacity sm:w-28',
+      (seat.folded || seat.eliminated) && 'opacity-50', outcome === 'lost' && 'opacity-45')}>
       {cards.length > 0 && (
         <div className={cx('relative z-0 flex', showing ? '-mb-2 -space-x-4' : '-mb-3 sm:-mb-5')}>
           {cards.map((card, i) => (
-            <span key={`${card}-${i}`}
+            <span key={`${card}-${i}`} data-card={card ?? undefined}
               className={cx(!showing && (i === 0 ? '-rotate-6 translate-x-0.5' : 'rotate-6 -translate-x-0.5'),
                 spiedIndex === i && 'z-10 rounded-md ring-2 ring-chaos-uv ring-offset-1 ring-offset-chaos-mint')}>
               <PlayingCard card={card} size={showing ? 'sm' : 'xs'} />
@@ -57,7 +61,8 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
         <button type="button" aria-expanded={open} aria-controls={statsId} onClick={() => setOpen((v) => !v)}
           className={cx('w-full min-h-11 rounded-xl border bg-room px-1.5 py-1 text-center shadow-[0_3px_0_rgb(0_0_0/0.45)]',
             seat.bet > 0 && 'pb-2.5',
-            isTurn ? 'border-gold-light shadow-[inset_0_0_0_1px_var(--color-gold-light),0_3px_0_rgb(0_0_0/0.45)]' : 'border-gold/50')}>
+            outcome === 'won' ? 'border-gold-light shadow-[0_0_0_2px_var(--color-gold-light),0_3px_0_rgb(0_0_0/0.45)]'
+              : isTurn ? 'border-gold-light shadow-[inset_0_0_0_1px_var(--color-gold-light),0_3px_0_rgb(0_0_0/0.45)]' : 'border-gold/50')}>
           <span className="block truncate text-xs font-bold sm:text-sm">{name}</span>
           <span className={cx('block tabular-nums', allIn ? 'font-display text-sm text-gold-light' : 'text-xs font-bold',
             status && !allIn ? 'text-ivory-dim' : 'text-gold-light')}>
@@ -79,6 +84,12 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
           </span>
         )}
       </div>
+      {rank && (
+        <span className={cx('mt-1.5 rounded-full border px-2 font-display text-xs leading-relaxed whitespace-nowrap',
+          outcome === 'won' ? 'border-gold-light bg-[linear-gradient(var(--color-gold-light),var(--color-gold-deep))] text-room' : 'border-gold bg-room text-gold-light')}>
+          {rank}
+        </span>
+      )}
       {spyNote && (
         <span className={cx('rounded-full border border-chaos-mint bg-chaos-ink px-2 text-[0.7rem] font-semibold whitespace-nowrap text-chaos-text', seat.bet > 0 ? 'mt-3.5' : 'mt-1.5')}>
           {spyNote}

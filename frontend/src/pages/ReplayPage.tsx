@@ -7,6 +7,9 @@ import { Panel } from '../design/Panel'
 import { BlackjackTable } from '../games/blackjack/BlackjackTable'
 import { RoundOutcome } from '../games/blackjack/RoundOutcome'
 import { isMatchId } from '../games/blackjack/links'
+import { seatNames } from '../games/names'
+import { HandOutcome } from '../games/poker/HandOutcome'
+import { PokerTable } from '../games/poker/PokerTable'
 import { api, unwrap } from '../net/api'
 import { errorText } from '../net/errors'
 import type { MatchView } from '../net/protocol'
@@ -15,6 +18,8 @@ import { verifyCommit } from '../net/verify'
 interface Replay {
   match_id: string
   seats: string[]
+  /** Poker bots' personalities, translated like at the table (null for people and 21 bots). */
+  bot_styles?: (string | null)[]
   seed: string
   commit: string
   frames: { seq: number; actor: string | null; action: Record<string, unknown> | null; view: MatchView }[]
@@ -66,6 +71,10 @@ function Replay({ id }: { id: string }) {
   if (replay.error) return <Panel role="alert" className="mx-auto mt-6 max-w-sm">{errorText(t, replay.error)}</Panel>
   if (!replay.data || frames.length === 0) return <p className="font-display tracking-wide">{t('common.loading')}</p>
   const frame = frames[Math.min(step, frames.length - 1)]!
+  const styles = replay.data.bot_styles ?? []
+  const names = seatNames(replay.data.seats.map((name, i) => ({
+    kind: styles[i] ? 'bot' : 'user', name, user_id: null, connected: true, bot_controlled: false, bot_style: styles[i] ?? null,
+  })), t)
   const position = t('replay.step', { step: step + 1, total: frames.length })
 
   return (
@@ -90,10 +99,15 @@ function Replay({ id }: { id: string }) {
           onChange={(e) => setStep(Number(e.target.value))} className="min-w-32 flex-1 accent-gold" />
         <span className="font-display text-sm tabular-nums">{position}</span>
       </div>
-      {frame.view.game === 'blackjack' && (
+      {frame.view.game === 'blackjack' ? (
         <>
-          {frame.view.last_round?.dealer && <RoundOutcome last={frame.view.last_round} names={replay.data.seats} />}
-          <BlackjackTable view={frame.view} names={replay.data.seats} />
+          {frame.view.last_round?.dealer && <RoundOutcome last={frame.view.last_round} names={names} />}
+          <BlackjackTable view={frame.view} names={names} />
+        </>
+      ) : (
+        <>
+          {frame.view.last_hand && <HandOutcome last={frame.view.last_hand} names={names} />}
+          <PokerTable view={frame.view} names={names} />
         </>
       )}
     </div>

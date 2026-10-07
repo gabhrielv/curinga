@@ -156,16 +156,19 @@ As cadeiras de bot recebem as personalidades em rodízio (Rocha, Maníaco, Pesca
   ```
 
   Mãos desistidas nunca aparecem.
-- **Encenação do fim da mão:** a mesa sai até o fim (quando houve all-in), as cartas do showdown viram em cada cadeira, a mão vencedora acende com o nome e as fichas deslizam do pote para o vencedor. Tocar pula.
-- **Níveis da minha vitória:**
+- **Encenação do fim da mão, nas cadeiras** (opção A do mockup aprovado em 07/10/2026): a mesa continua à vista e mostra a mão que terminou. A mesa sai até o fim, as cartas do showdown viram em cada plaquinha com o nome da mão embaixo, a vencedora acende e as fichas deslizam do pote para quem ganhou. A barra de ação continua valendo para a mão seguinte. Tocar pula.
+- **A escada da minha vitória** (substitui os três níveis): o degrau vem da mão, e cada degrau soma um momento próprio aos de baixo.
 
-  | Nível | Quando |
-  |---|---|
-  | 3 | **dobrei o meu stack** na mão, ou **eliminei** alguém |
-  | 2 | ganhei ≥ 50% do meu stack, ou mostrei **full house ou melhor** (quina inclusa) |
-  | 1 | demais vitórias |
+  | Degrau | Mão | Momento próprio |
+  |---|---|---|
+  | 1 | todos desistiram (sem showdown) | o pote estoura em fichas que voam para o saldo; o valor salta com faíscas; o saldo conta subindo |
+  | 2 | carta alta ou par | as cinco cartas da mão pontuam uma por uma; o nome carimba com um tranco |
+  | 3 | dois pares ou trinca | as cartas iguais saltam para o centro em golpes (pá, pá, PÁ) e o último solta um chafariz de fichas |
+  | 4 | sequência ou flush | as cinco cartas correm para o centro em cascata, o naipe gigante acende (no flush), o leque varre e o nome entra letra por letra |
+  | 5 | full house ou quadra | as cartas abrem em leque, o nome desenrola numa faixa de folha de ouro, fogos, chuva de fichas, flash e fogo no saldo |
+  | 6 | straight flush ou quina | tudo do 5, mais a sala escurecendo, raios girando e cada letra caindo com um tranco |
 
-  O nome da mão pula como "Blackjack" no 21 ("Flush", "Quina", "Full house").
+  **Dobrar o meu stack ou eliminar alguém sobe um degrau** (até o 6) e carimba a faixa "Dobrou!" ou "Eliminou X" no fim. Com movimento reduzido, só o nome e o valor aparecem, e o saldo mostra o valor final.
 - **Instantâneos:** clique de fichas ao apostar, som suave ao desistir, acorde curto no all-in.
 - **Vitória da partida:** a tela da F1 (#32), sem mudanças.
 

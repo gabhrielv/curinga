@@ -11,6 +11,7 @@ import { PokerTable } from '../games/poker/PokerTable'
 import { isReplayPath, isRoomToken } from '../games/blackjack/links'
 import { seatNames } from '../games/names'
 import { RoomConfigForm } from '../games/RoomConfigForm'
+import { PokerRewardLayer } from '../rewards/PokerRewardLayer'
 import { useRewardStore } from '../rewards/store'
 import { VictoryScreen } from '../rewards/VictoryScreen'
 import { useRoomStore } from '../stores/room'
@@ -192,6 +193,7 @@ function Room({ token }: { token: string }) {
           onAction={running && store.match.seat !== null ? store.act : undefined} />
       ) : (
         <PokerTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines}
+          rewards={<PokerRewardLayer view={store.match.view} seat={store.match.seat} names={names} />}
           onAction={running && store.match.seat !== null ? store.act : undefined} />
       ))}
     </div>

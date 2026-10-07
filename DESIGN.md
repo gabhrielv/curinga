@@ -221,6 +221,25 @@ The grain sits under every plate and is too faint to move these ratios.
   | Sound | rising ticks | ticks and a chord | ticks and a chord |
   | Gold confetti | no | small burst | large burst |
 
+- **Poker: the win ladder ("A escada", spec F2 §7.2).** The 21 keeps the tiers above; poker climbs a
+  ladder where the hand sets the rung and each rung adds a signature moment to the ones below.
+  The common rungs are already full, because they are the ones people see most:
+
+  | Rung | Hand | Signature | Chips / count |
+  |---|---|---|---|
+  | 1 | won without a showdown | the pot bursts into chips flying to the balance; the amount jumps with sparks and a gold ring | 8 / 800 ms |
+  | 2 | high card, pair | the five cards of my hand bump one by one with rising ticks, the rest dims; the name stamps down | 8 / 800 ms |
+  | 3 | two pair, trips | the matching cards jump to the middle in blows (pá, pá, PÁ), each harder, the last with a chip fountain | 12 / 950 ms |
+  | 4 | straight, flush | the five cards cascade to the middle, a giant suit lights behind (flush), the fan sweeps, the name drops letter by letter with a chord | 14 / 1,100 ms |
+  | 5 | full house, quads | the cards open in a fan, the name unrolls on a gold-leaf ribbon with a shine and a fanfare, three fireworks, a coin rain, a flash and the fire aura | 16 / 1,350 ms |
+  | 6 | straight flush, five of a kind | all of rung 5, plus the room dimming, rays turning and every letter slamming | 22 / 1,900 ms |
+
+  Doubling my stack or knocking a player out climbs one rung (up to 6) and stamps "Dobrou!" or
+  "Eliminou X" at the end. Confetti starts at rung 3. Code: `rewards/ladder.ts`, `rewards/PokerRewardLayer.tsx`.
+- **Poker staging, on the seats.** The table keeps showing the hand that ended (`useRewardStore().reveal`):
+  the board runs out, the shown cards turn on the plates with the hand's name in a pill, the winners
+  light up and the losers dim; while my win plays, its name and amount stand under the board. The
+  action bar keeps serving the next hand. A tap anywhere on the stage skips.
 - **Match victory:** black and `#ffc000` over the table, the crown drops, "Vitória" bounces
   letter by letter, confetti rain, the final total counts up with the fire aura, then the
   podium enters seat by seat. Players who did not win see the podium without crown or fire.
@@ -258,7 +277,7 @@ The grain sits under every plate and is too faint to move these ratios.
 - Inter, gradient text, Limelight for paragraphs.
 - Emoji in the interface (suits are typographic glyphs, not emoji).
 - Em dashes in interface copy; generic filler copy ("Unleash", "Seamless").
-- Confetti outside a tier 2+ win, the match victory and the chaos announcement; flicker or
+- Confetti outside a tier 2+ win (21), a rung 3+ win (poker), the match victory and the chaos announcement; flicker or
   strobe effects; custom cursors.
 - Hover-only affordances (phones have no hover); targets under 44 px.
 - `h-screen`, horizontal scroll at 360 px, z-index values outside the scale.
