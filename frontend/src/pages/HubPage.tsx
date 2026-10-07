@@ -6,8 +6,8 @@ import { useMe } from '../app/session'
 import { BevelButton } from '../design/BevelButton'
 import { Panel } from '../design/Panel'
 import { PlayingCard } from '../design/PlayingCard'
-import type { BlackjackRoomConfig } from '../games/blackjack/config'
-import { RoomConfigForm } from '../games/blackjack/RoomConfigForm'
+import { DEFAULT_CONFIGS, GAMES, type Game, type RoomConfig } from '../games/config'
+import { RoomConfigForm } from '../games/RoomConfigForm'
 import { api, unwrap } from '../net/api'
 import { errorText } from '../net/errors'
 
@@ -16,8 +16,9 @@ export function HubPage() {
   const navigate = useNavigate()
   const { data: me } = useMe()
   const [creating, setCreating] = useState(false)
+  const [game, setGame] = useState<Game>('blackjack')
   const create = useMutation({
-    mutationFn: (config: BlackjackRoomConfig) => unwrap(api.POST('/api/rooms', { body: { config } })),
+    mutationFn: (config: RoomConfig) => unwrap(api.POST('/api/rooms', { body: { config } })),
     onSuccess: (room) => navigate(`/r/${room.token}`),
   })
 
@@ -40,7 +41,22 @@ export function HubPage() {
             </div>
           </div>
           {creating ? (
-            <RoomConfigForm submitLabel={t('room.create')} busy={create.isPending} onSubmit={(config) => create.mutate(config)} />
+            <>
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1 text-sm">{t('hub.game')}</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {GAMES.map((g) => (
+                    <BevelButton key={g} size="sm" aria-pressed={game === g} variant={game === g ? 'primary' : 'secondary'}
+                      onClick={() => setGame(g)}>
+                      {t(`games.${g}`)}
+                    </BevelButton>
+                  ))}
+                </div>
+              </fieldset>
+              {/* One form per game: switching games starts from that game's defaults. */}
+              <RoomConfigForm key={game} initial={DEFAULT_CONFIGS[game]} submitLabel={t('room.create')} busy={create.isPending}
+                onSubmit={(config) => create.mutate(config)} />
+            </>
           ) : (
             <BevelButton onClick={() => setCreating(true)}>{t('room.create')}</BevelButton>
           )}
