@@ -41,21 +41,30 @@ describe('PokerRewardLayer, staged on the seats', () => {
     useRewardStore.getState().reset()
   })
 
-  it('runs the board out on the table, turns the cards on the seats and pops my hand', () => {
+  it('turns the all-in hands up, then runs the board out card by card and pops my hand', () => {
     const { rerender } = render(<Table view={before} />)
     rerender(<Table view={after(won())} />)
     expect(useRewardStore.getState().held).toBe(1000) // my stack before the hand, never the result early
     expect(board().getAllByRole('img')).toHaveLength(3) // the finished hand's flop, not the new empty board
     const rock = () => screen.getByRole('region', { name: 'A Rocha' })
     expect(within(rock()).queryByText('40')).toBeNull() // no bets from the next hand during the staging
-    act(() => vi.advanceTimersByTime(700))
-    expect(board().getByRole('img', { name: '9 de espadas' })).toBeInTheDocument() // the river ran out
     act(() => vi.advanceTimersByTime(400))
+    // Everyone is all in: the hands turn up first, before a single card is dealt.
     expect(within(rock()).getByRole('img', { name: 'ás de espadas' })).toBeInTheDocument()
-    expect(rock()).toHaveTextContent('Carta alta')
     expect(mine().getByRole('img', { name: 'rei de ouros' })).toBeInTheDocument() // my shown cards, not the new ones
-    expect(mine().getByTestId('hand-name')).toHaveTextContent('Trinca')
+    expect(board().getAllByRole('img', { name: /de / })).toHaveLength(3)
+    // No hand names yet: they would tell who wins before the turn and the river.
+    expect(rock()).not.toHaveTextContent('Carta alta')
+    expect(mine().queryByTestId('hand-name')).toBeNull()
     act(() => vi.advanceTimersByTime(700))
+    expect(board().getByRole('img', { name: 'carta virada para baixo' })).toBeInTheDocument() // the turn arrives face down
+    act(() => vi.advanceTimersByTime(800))
+    expect(board().getByRole('img', { name: '2 de paus' })).toBeInTheDocument() // and turns
+    act(() => vi.advanceTimersByTime(2200))
+    expect(board().getByRole('img', { name: '9 de espadas' })).toBeInTheDocument() // the river, after a longer wait
+    expect(rock()).toHaveTextContent('Carta alta')
+    expect(mine().getByTestId('hand-name')).toHaveTextContent('Trinca')
+    act(() => vi.advanceTimersByTime(800))
     expect(announced()).toContain('Ana leva 1.200 com Trinca')
     act(() => vi.advanceTimersByTime(3500))
     expect(screen.getByText('+600')).toBeInTheDocument()
@@ -80,8 +89,21 @@ describe('PokerRewardLayer, staged on the seats', () => {
   it('puts the ribbon of a knockout on top of the hand', () => {
     const { rerender } = render(<Table view={before} />)
     rerender(<Table view={after(won({ eliminated: [1] }))} />)
-    act(() => vi.advanceTimersByTime(6500))
+    act(() => vi.advanceTimersByTime(9000)) // an all-in run-out, then the rung
     expect(screen.getByText('Eliminou A Rocha')).toBeInTheDocument()
+  })
+
+  it('stamps my all-in over the table and the others’ on their plates, at once', () => {
+    const { rerender } = render(<Table view={before} />)
+    rerender(<Table view={pokerView({ hand: 12, board: ['KS', '7D', 'QH'], seats: [pokerSeat(0, { chips: 0, bet: 1020, all_in: true }), before.seats[1]!, before.seats[2]!],
+      you: { ...before.you!, legal: [] } })} />)
+    expect(document.querySelector('[data-reward="allin-stamp"]')).toHaveTextContent('All-in')
+    expect(useRewardStore.getState().played).toEqual(['all_in'])
+    act(() => vi.advanceTimersByTime(2000))
+    expect(document.querySelector('[data-reward="allin-stamp"]')).toBeNull()
+    rerender(<Table view={pokerView({ hand: 12, board: ['KS', '7D', 'QH'], seats: [pokerSeat(0, { chips: 0, bet: 1020, all_in: true }), pokerSeat(1, { chips: 0, bet: 980, all_in: true }), before.seats[2]!],
+      you: { ...before.you!, legal: [] } })} />)
+    expect(screen.getByRole('region', { name: 'A Rocha' }).querySelector('[data-reward="allin-stamp"]')).toHaveTextContent('All-in')
   })
 
   it('answers chips, folds and all-ins at once, and skips a staging on tap', () => {

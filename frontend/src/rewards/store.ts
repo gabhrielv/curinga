@@ -8,6 +8,8 @@ export interface PokerReveal {
   board: number
   /** Showdown cards turned face up on the seats. */
   flipped: boolean
+  /** A board card dealt face down, waiting to turn (an all-in run-out); null when none. */
+  pending?: number | null
   /** Winners lit, pots paid. */
   results: boolean
 }

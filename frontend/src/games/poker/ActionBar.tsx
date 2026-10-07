@@ -42,7 +42,7 @@ export function ActionBar({ view, you, onAction }: { view: PokerView; you: You; 
           <BevelButton size="tight" variant="secondary" onClick={() => send({ kind: 'check' })}>{t('poker.check')}</BevelButton>
         ) : (
           // The amount sits under the verb on a phone, so a five-digit call still fits a third of the row.
-          <BevelButton size="tight" variant="secondary" aria-label={t('poker.call', { amount: format(you.to_call) })}
+          <BevelButton size="tight" variant="secondary" data-reward="call" aria-label={t('poker.call', { amount: format(you.to_call) })}
             onClick={() => { play('chips'); send({ kind: 'call' }) }}>
             <span className="flex flex-col items-center leading-tight lg:flex-row lg:gap-1">
               <span>{t('poker.callShort')}</span>

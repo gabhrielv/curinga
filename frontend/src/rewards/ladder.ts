@@ -2,7 +2,7 @@ import { boom, chord, clink, fanfare, sweep, thump, tick } from '../audio/sfx'
 import { burstGold, rainDrop } from '../design/effects'
 import { prefersReducedMotion } from '../design/motion'
 import type { HandRank } from '../net/protocol'
-import type { Timeline } from './effects'
+import { fxLayer, type Timeline } from './effects'
 import type { Rung } from './pokerDetect'
 
 /*
@@ -32,7 +32,7 @@ function fixed(tl: Timeline, className: string, at: Point, ms: number, html = ''
   el.style.left = `${at.x}px`
   el.style.top = `${at.y}px`
   el.innerHTML = html
-  document.body.appendChild(el)
+  fxLayer().appendChild(el)
   tl.at(ms, () => el.remove())
   tl.onCancel(() => el.remove())
   return el
@@ -373,4 +373,47 @@ export function confetti(tl: Timeline, rung: Rung, from: Element | null, at: num
     const origin = r && window.innerWidth > 0 ? { x: (r.left + r.width / 2) / window.innerWidth, y: r.top / window.innerHeight } : { x: 0.5, y: 0.7 }
     burstGold(rung >= 5 ? 3 : rung === 4 ? 2 : 1, origin)
   })
+}
+
+/** "All-in" stamped over a point of the page (my all-in, over the table). */
+export function stampOver(tl: Timeline, at: Point, text: string, size: number, ms: number): void {
+  const el = fixed(tl, 'reward-allin-stamp', at, ms, '')
+  el.textContent = text
+  el.dataset.reward = 'allin-stamp'
+  el.style.fontSize = `${size}px`
+  el.animate?.([{ transform: 'translate(-50%,-50%) scale(3) rotate(-6deg)', opacity: 0 }, { transform: 'translate(-50%,-50%) scale(.88) rotate(1deg)', opacity: 1, offset: 0.35 },
+    { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.5 }, { transform: 'translate(-50%,-50%) scale(1)', opacity: 1, offset: 0.8 },
+    { transform: 'translate(-50%,-50%) scale(.7) translateY(-20px)', opacity: 0 }], { duration: ms, easing: 'cubic-bezier(.3,.8,.4,1)', fill: 'forwards' })
+}
+
+/** "All-in" stamped above an opponent's plate, inside it so it follows the plate. */
+export function stampOn(tl: Timeline, plate: Element, text: string, ms: number): void {
+  const el = document.createElement('div')
+  el.className = 'reward-allin-stamp absolute left-1/2 -top-10 z-20 text-3xl'
+  el.dataset.reward = 'allin-stamp'
+  el.setAttribute('aria-hidden', 'true')
+  el.textContent = text
+  plate.appendChild(el)
+  el.animate?.([{ transform: 'translateX(-50%) scale(2.6) rotate(-6deg)', opacity: 0 }, { transform: 'translateX(-50%) scale(.9)', opacity: 1, offset: 0.3 },
+    { transform: 'translateX(-50%)', opacity: 1, offset: 0.8 }, { transform: 'translateX(-50%) translateY(-12px)', opacity: 0 }], { duration: ms, fill: 'forwards' })
+  tl.at(ms, () => el.remove())
+  tl.onCancel(() => el.remove())
+}
+
+/** The gold rim of the oval flares once (my all-in). */
+export function rimFlare(oval: Element | null): void {
+  const rest = '0 0 0 0 rgb(255 224 138 / 0), inset 0 0 0 5px #0a3524, inset 0 0 0 6px rgb(212 175 55 / .35), 0 18px 30px -18px #000'
+  const lit = '0 0 0 4px #ffe08a, inset 0 0 0 5px #0a3524, inset 0 0 0 6px rgb(255 224 138 / .9), 0 0 50px 10px rgb(255 190 60 / .65)'
+  oval?.animate?.([{ boxShadow: rest }, { boxShadow: lit, offset: 0.2 }, { boxShadow: rest }], { duration: 1100 })
+}
+
+/** The run-out's heartbeat: two low beats per period, the table breathing with them. */
+export function heartbeat(tl: Timeline, oval: Element | null, from: number, until: number, period: (at: number) => number): void {
+  for (let at = from; at < until; at += period(at)) {
+    tl.at(at, () => {
+      thump(0.9)
+      oval?.animate?.([{ transform: 'none' }, { transform: 'scale(1.012)' }, { transform: 'none' }], { duration: 300 })
+    })
+    tl.at(at + 170, () => thump(0.6))
+  }
 }

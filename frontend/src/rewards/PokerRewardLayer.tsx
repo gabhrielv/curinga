@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { chord, clink, play } from '../audio/sfx'
+import { boom, chord, clink, play, thump } from '../audio/sfx'
 import { SUITS, suitOf } from '../design/cards'
 import { burstChaos } from '../design/effects'
 import { prefersReducedMotion } from '../design/motion'
@@ -8,8 +8,8 @@ import type { LastHand, PokerView } from '../net/protocol'
 import { countUp, flashClass, flyChips, pop, Timeline } from './effects'
 import { potLines } from './handLines'
 import {
-  bannerPop, cardFan, cascade, celebrate, centerOf, CHIPS, confetti, COUNT_MS, fanSweep, flashScreen, heroFor, INTENSITY,
-  letterName, NAME_SIZE, ribbonName, ring, scoreFive, shakeEl, slams, sparks, stampName, valuePop, vignette,
+  bannerPop, cardFan, cascade, celebrate, centerOf, CHIPS, confetti, COUNT_MS, fanSweep, flashScreen, heartbeat, heroFor, INTENSITY,
+  letterName, NAME_SIZE, ribbonName, rimFlare, ring, scoreFive, shakeEl, slams, sparks, stampName, stampOn, stampOver, valuePop, vignette,
 } from './ladder'
 import { detectPoker, type Banner, type PokerRewardEvent } from './pokerDetect'
 import { signed } from './reveal'
@@ -44,10 +44,18 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
   const prev = useRef<PokerView | null>(null)
   const queue = useRef<PokerRewardEvent[]>([])
   const current = useRef<{ timeline: Timeline; finish: () => void } | null>(null)
+  // Instant effects (an all-in) never wait behind a staging; they have a timeline of their own.
+  const instants = useRef(new Timeline())
   const [status, setStatus] = useState<string | null>(null)
   const [skippable, setSkippable] = useState(false)
   const format = (n: number) => new Intl.NumberFormat(i18n.language).format(n)
   const store = useRewardStore.getState
+
+  // Where won chips land: the chip stack, or the balance itself when the stack is hidden (a phone).
+  const target = () => {
+    const stack = document.querySelector('[data-reward="stack"]')
+    return stack && stack.getClientRects().length > 0 ? stack : document.querySelector('[data-reward="balance"]')
+  }
 
   const nextHeld = () => {
     const next = queue.current.find((e): e is HandEvent => e.kind === 'hand' && e.delta !== 0)
@@ -71,15 +79,34 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
       return
     }
     setSkippable(true)
-    const runOut = Math.max(0, total - event.dealt)
-    for (let i = 1; i <= runOut; i++) tl.at(CARD_MS * i, () => { play('card'); store().stepReveal({ board: event.dealt + i }) })
-    const flipAt = CARD_MS * runOut + 300
-    const resultsAt = flipAt + (showdown ? 600 : 0)
-    tl.at(flipAt, () => { if (showdown) play('card'); store().stepReveal({ flipped: true }) })
+    let resultsAt: number
+    if (event.runOut && showdown) {
+      // An all-in: the hands turn up at once, then each missing card lands face down, rocks and turns,
+      // to a heartbeat that quickens for the river (DESIGN.md §10, "All-in").
+      tl.at(300, () => { play('card'); store().stepReveal({ flipped: true }) })
+      const oval = () => root.current?.closest('[data-reward="stage"]')?.querySelector('[data-reward="oval"]') ?? null
+      let at = 900
+      const riverAt = at + (total - event.dealt - 1) * (320 + 640 + 200)
+      for (let index = event.dealt; index < total; index++) {
+        const wait = index === total - 1 ? 1440 : 640
+        tl.at(at, () => { play('card'); store().stepReveal({ pending: index }) })
+        tl.at(at + 320 + wait, () => { play('card'); thump(); store().stepReveal({ board: index + 1, pending: null }) })
+        at += 320 + wait + 200
+      }
+      tl.at(900, () => vignette(tl, at - 900 + 500))
+      heartbeat(tl, oval(), 900, at - 200, (beat) => (beat >= riverAt ? 420 : 650))
+      resultsAt = at + 300
+    } else {
+      const runOut = Math.max(0, total - event.dealt)
+      for (let i = 1; i <= runOut; i++) tl.at(CARD_MS * i, () => { play('card'); store().stepReveal({ board: event.dealt + i }) })
+      const flipAt = CARD_MS * runOut + 300
+      resultsAt = flipAt + (showdown ? 600 : 0)
+      tl.at(flipAt, () => { if (showdown) play('card'); store().stepReveal({ flipped: true }) })
+    }
     tl.at(resultsAt, () => { store().stepReveal({ results: true }); setStatus(lines.join('. ')) })
 
     const balance = document.querySelector<HTMLElement>('[data-reward="balance-value"]')
-    const stack = document.querySelector('[data-reward="stack"]')
+    const stack = target()
     const release = () => store().setHeld(nextHeld())
     let end = resultsAt + 1600
     if (rung > 0) {
@@ -164,12 +191,47 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
     tl.at(end, finish)
   }
 
+  /** Going all in (DESIGN.md §10): my stack slides to the felt under a big stamp; another's plate gets a small one. */
+  const allIn = (who: number) => {
+    if (prefersReducedMotion()) return
+    const tl = instants.current
+    const stage = root.current?.closest('[data-reward="stage"]') ?? null
+    const table = root.current?.closest('[data-reward="table"]') ?? document
+    if (who === seat) {
+      const oval = stage?.querySelector('[data-reward="oval"]') ?? null
+      const at = oval ? centerOf(oval) : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+      flyChips(tl, target(), table.querySelector('[data-reward="my-bet"]'), 14, 0)
+      stampOver(tl, at, t('poker.allIn'), 64, 1500)
+      rimFlare(oval)
+      ring(tl, at, 4.6, 5)
+      sparks(tl, at, 36, 170)
+      shakeEl(stage, 8, 400)
+      flashScreen(tl, 0.3)
+      vignette(tl, 1300)
+      boom()
+      thump(1.6)
+      return
+    }
+    const plate = table.querySelector(`[data-seat="${who}"]`)
+    if (!plate) return
+    const at = centerOf(plate)
+    stampOn(tl, plate, t('poker.allIn'), 1300)
+    ring(tl, at, 2.8, 3)
+    sparks(tl, at, 22, 95)
+    shakeEl(stage, 3, 220)
+    thump(1.2)
+    plate.querySelector('[data-reward="bet"]')?.animate?.([{ scale: '1' }, { scale: '1.25' }, { scale: '1' }], { duration: 260 })
+    if (seat !== null && view.to_act === seat) {
+      table.querySelector('[data-reward="call"]')?.animate?.([{ scale: '1' }, { scale: '1.08' }, { scale: '1' }], { duration: 420, iterations: 2 })
+    }
+  }
+
   /** Chips, folds and all-ins answer the table as it is now; they never wait behind a staging. */
   const instant = (event: PokerRewardEvent): boolean => {
     switch (event.kind) {
       case 'chips': clink(); break
       case 'fold': play('fold'); break
-      case 'all_in': chord(); break
+      case 'all_in': chord(); allIn(event.seat); break
       default: return false
     }
     store().markPlayed(event.kind)
@@ -229,6 +291,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
   }, [view, seat])
 
   useEffect(() => () => {
+    instants.current.cancel()
     current.current?.timeline.cancel()
     current.current = null
     queue.current = []
