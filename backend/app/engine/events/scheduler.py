@@ -20,6 +20,7 @@ from app.engine.events.catalog import (
 )
 
 MAX_ACTIVE = 2
+CLOCK_STEPS = 10  # the chaos clock's chance grows by 1/CLOCK_STEPS per quiet boundary
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,6 +30,7 @@ class SchedulerState:
     active: tuple[ActiveEvent, ...] = ()
     # Announced events. Instants activate at the next boundary; slot events leave in FIFO order.
     pending: tuple[ActiveEvent, ...] = ()
+    quiet: int = 0  # boundaries since the last drawn announcement (or the start)
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,6 +59,13 @@ def conflicts(card: ChaosCardDef, state: SchedulerState, owner: SeatId | None) -
     return not (per_owner and distinct_owners)
 
 
+def clock_hits(rng: Rng, quiet: int) -> bool:
+    """The chaos clock: chance ``min(1, k / 10)`` at the k-th boundary since the last drawn
+    announcement (10%, 20%... 100% at the 10th). One draw from the public stream per call."""
+    k = quiet + 1
+    return rng.randbelow(CLOCK_STEPS) < min(k, CLOCK_STEPS)
+
+
 def _announce(
     card: ChaosCardDef, owner: SeatId | None, rng: Rng, secret_rng: Rng | None
 ) -> ActiveEvent:
@@ -79,14 +88,17 @@ def boundary(
     catalog: Catalog,
     rng: Rng,
     secret_rng: Rng | None = None,
+    *,
+    draw: bool = True,
 ) -> BoundaryResult:
     """Process one event-turn boundary.
 
     1. expire active events whose duration ended;
     2. activate pending events in FIFO order while there is room; instant events never need
        room, so they never wait behind a queued event;
-    3. evaluate triggers of the pool against the finished turn's public facts and announce at
-       most one drawn event.
+    3. unless ``draw`` is False (no turn left for an announcement to reach), evaluate the
+       triggers of the pool against the finished turn's public facts, roll the chaos clock for
+       the ``random`` cards, and announce at most one drawn event.
     """
     turn = state.turn + 1
     out: list[Fact] = []
@@ -114,24 +126,28 @@ def boundary(
         out.append(Fact("event_activated", {"card_id": event.card_id, "owner": event.owner}))
 
     next_state = SchedulerState(
-        pool=state.pool, turn=turn, active=tuple(kept), pending=tuple(pending)
+        pool=state.pool, turn=turn, active=tuple(kept), pending=tuple(pending), quiet=state.quiet
     )
+    if not draw:
+        return BoundaryResult(next_state, tuple(activated), tuple(expired), tuple(out))
 
-    fired = [
-        catalog.get(card_id)
-        for card_id in state.pool
-        if catalog.get(card_id).trigger.fires(turn, facts)
-    ]
+    cards = [catalog.get(card_id) for card_id in state.pool]
+    fired = [card for card in cards if card.trigger.fires(turn, facts)]
+    random_cards = [card for card in cards if card.trigger.kind == "random"]
+    if random_cards and clock_hits(rng, state.quiet):
+        fired += random_cards
     candidates = [card for card in fired if not conflicts(card, next_state, None)]
     if candidates:
         pick = candidates[rng.weighted_index([RARITY_WEIGHT[c.rarity] for c in candidates])]
         event = _announce(pick, None, rng, secret_rng)
-        next_state = replace(next_state, pending=(*next_state.pending, event))
+        next_state = replace(next_state, pending=(*next_state.pending, event), quiet=0)
         out.append(
             Fact(
                 "event_announced", {"card_id": pick.id, "params": dict(event.params), "owner": None}
             )
         )
+    else:
+        next_state = replace(next_state, quiet=state.quiet + 1)
 
     return BoundaryResult(next_state, tuple(activated), tuple(expired), tuple(out))
 
