@@ -168,6 +168,18 @@ describe('RoomPage', () => {
       expect(screen.queryByRole('dialog')).toBeNull()
     })
 
+    it('names poker bots by their personality on the podium', async () => {
+      renderApp(`/r/${TOKEN}`)
+      await waitFor(() => expect(FakeSocket.instances).toHaveLength(1))
+      const socket = FakeSocket.instances[0]!
+      act(() => socket.open())
+      const poker = [seats[0], { ...seats[1], bot_style: 'maniac' }]
+      act(() => socket.receive(roomState({ match: { id: 'm1', commit: 'ab', version: 9, finished: true, seats: poker } })))
+      act(() => socket.receive(over([1])))
+      expect(await screen.findByRole('heading', { name: 'Pódio' })).toBeInTheDocument()
+      expect(screen.getAllByTestId('podium-name').map((n) => n.textContent)).toEqual(['ana_1', 'O Maníaco'])
+    })
+
     it('waits for the last round to finish staging', async () => {
       const socket = await finishedRoom()
       act(() => useRewardStore.getState().setBusy(true))

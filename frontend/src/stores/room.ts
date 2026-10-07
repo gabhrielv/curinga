@@ -3,10 +3,10 @@ import { api, unwrap } from '../net/api'
 import { ApiError, parseEnvelope, type ErrorInfo } from '../net/errors'
 import type {
   ActionPayload,
-  BlackjackRoomConfig,
-  BlackjackView,
   ClientMessage,
   MatchResult,
+  MatchView,
+  RoomConfig,
   RoomState,
   ServerMessage,
 } from '../net/protocol'
@@ -16,7 +16,7 @@ interface MatchSnapshot {
   id: string
   version: number
   seat: number | null
-  view: BlackjackView
+  view: MatchView
   /** seat -> epoch ms when that seat times out (visual countdown only; the server decides) */
   deadlines: Record<string, number>
 }
@@ -40,7 +40,7 @@ interface RoomStore {
   disconnect(): void
   takeSeat(seat: number): void
   leaveSeat(): void
-  updateConfig(config: BlackjackRoomConfig): void
+  updateConfig(config: RoomConfig): void
   start(): void
   act(action: ActionPayload): void
   closeRoom(): void

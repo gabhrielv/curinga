@@ -9,7 +9,7 @@ import { RoundOutcome } from '../games/blackjack/RoundOutcome'
 import { isMatchId } from '../games/blackjack/links'
 import { api, unwrap } from '../net/api'
 import { errorText } from '../net/errors'
-import type { BlackjackView } from '../net/protocol'
+import type { MatchView } from '../net/protocol'
 import { verifyCommit } from '../net/verify'
 
 interface Replay {
@@ -17,7 +17,7 @@ interface Replay {
   seats: string[]
   seed: string
   commit: string
-  frames: { seq: number; actor: string | null; action: Record<string, unknown> | null; view: BlackjackView }[]
+  frames: { seq: number; actor: string | null; action: Record<string, unknown> | null; view: MatchView }[]
 }
 
 const STEP_MS = 700
@@ -90,8 +90,12 @@ function Replay({ id }: { id: string }) {
           onChange={(e) => setStep(Number(e.target.value))} className="min-w-32 flex-1 accent-gold" />
         <span className="font-display text-sm tabular-nums">{position}</span>
       </div>
-      {frame.view.last_round?.dealer && <RoundOutcome last={frame.view.last_round} names={replay.data.seats} />}
-      <BlackjackTable view={frame.view} names={replay.data.seats} />
+      {frame.view.game === 'blackjack' && (
+        <>
+          {frame.view.last_round?.dealer && <RoundOutcome last={frame.view.last_round} names={replay.data.seats} />}
+          <BlackjackTable view={frame.view} names={replay.data.seats} />
+        </>
+      )}
     </div>
   )
 }

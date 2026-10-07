@@ -49,11 +49,12 @@
   },
   "hub": {
     "hello": "Olá, {{name}}",
-    "createRoom": "Criar sala de 21",
+    "createRoom": "Criar sala",
     "createRoomHint": "Chame os amigos por link",
     "run": "Run solo",
     "runSoon": "Em breve",
-    "settings": "Configurações"
+    "settings": "Configurações",
+    "game": "Jogo"
   },
   "settings": {
     "title": "Configurações",
@@ -97,7 +98,16 @@
     "reconnecting": "Reconectando…",
     "closeConfirm": "Encerrar a sala para todos?",
     "closeYes": "Sim, encerrar",
-    "winner": "Vencedor"
+    "winner": "Vencedor",
+    "startingChips": "Fichas iniciais",
+    "handLimit": "Limite de mãos",
+    "noLimit": "Sem limite",
+    "blindSpeed": "Velocidade das blinds",
+    "speed": {
+      "slow": "Lenta",
+      "normal": "Normal",
+      "turbo": "Turbo"
+    }
   },
   "blackjack": {
     "round": "Rodada {{round}}/{{total}}",
@@ -149,7 +159,25 @@
         "desc": "Descarte a última carta recebida uma vez nesta partida."
       }
     },
-    "title": "Eventos de caos"
+    "title": "Eventos de caos",
+    "poker": {
+      "wild_card": {
+        "name": "Coringa temporário",
+        "desc": "Uma carta da mesa, ainda secreta, vale qualquer carta nesta mão."
+      },
+      "inverted_hand": {
+        "name": "Mão invertida",
+        "desc": "No showdown, a mão mais fraca leva cada pote."
+      },
+      "spy_card": {
+        "name": "Carta espiã",
+        "desc": "Um jogador vê uma das cartas de outro nesta mão."
+      },
+      "double_blinds": {
+        "name": "Blinds dobram",
+        "desc": "Small e big blind valem o dobro por 3 mãos."
+      }
+    }
   },
   "replay": {
     "title": "Replay",
@@ -217,5 +245,16 @@
     "title": "Vitória",
     "total": "Total final",
     "continue": "Continuar"
+  },
+  "games": {
+    "blackjack": "21",
+    "poker": "Poker"
+  },
+  "poker": {
+    "bots": {
+      "rock": "A Rocha",
+      "maniac": "O Maníaco",
+      "fisher": "O Pescador"
+    }
   }
 }

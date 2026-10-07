@@ -8,7 +8,8 @@ import { FIELD } from '../design/fields'
 import { Panel } from '../design/Panel'
 import { BlackjackTable } from '../games/blackjack/BlackjackTable'
 import { isReplayPath, isRoomToken } from '../games/blackjack/links'
-import { RoomConfigForm } from '../games/blackjack/RoomConfigForm'
+import { seatNames } from '../games/names'
+import { RoomConfigForm } from '../games/RoomConfigForm'
 import { useRewardStore } from '../rewards/store'
 import { VictoryScreen } from '../rewards/VictoryScreen'
 import { useRoomStore } from '../stores/room'
@@ -83,11 +84,10 @@ function Room({ token }: { token: string }) {
   const isHost = me?.id === room.host_id
   const match = room.match
   const running = match !== null && !match.finished
-  const names = match?.seats.map((s) =>
-    s.kind === 'bot'
-      ? `${t('room.bot')} ${s.name.replace(/\D/g, '')}`
-      : s.bot_controlled ? `${s.name} (${t('room.botPlaying')})` : s.name,
-  ) ?? []
+  const names = match ? seatNames(match.seats, t) : []
+  // The server's names are a fallback: the table's names translate bot personalities.
+  const podiumName = (seat: number) =>
+    (over && names.length === over.result.seats.length ? names[seat] : over?.result.seats[seat]) ?? `#${seat + 1}`
   const url = `${window.location.origin}/r/${token}`
   const replayPath = over && isReplayPath(over.replayUrl) ? over.replayUrl : null
 
@@ -119,7 +119,7 @@ function Room({ token }: { token: string }) {
                           <span className="sr-only">{t('room.winner')}: </span>
                         </>
                       )}
-                      <span data-testid="podium-name">{over.result.seats[Number(seat)]}</span>
+                      <span data-testid="podium-name">{podiumName(Number(seat))}</span>
                     </span>
                     {' '}<span className="shrink-0 font-bold tabular-nums">{t('room.chips', { count: chips })}</span>
                   </li>
@@ -186,7 +186,8 @@ function Room({ token }: { token: string }) {
           isHost={isHost} onRematch={store.start} onClose={() => setDismissed(over.matchId)} />
       )}
       {/* One table instance per match, live or finished, so the last round's staging is not cut off. */}
-      {store.match && (running || match?.finished) && (
+      {/* The poker table arrives with the next task; until then a poker match shows the lobby only. */}
+      {store.match && (running || match?.finished) && store.match.view.game === 'blackjack' && (
         <BlackjackTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines} rewards
           onAction={running && store.match.seat !== null ? store.act : undefined} />
       )}

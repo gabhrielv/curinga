@@ -49,11 +49,12 @@
   },
   "hub": {
     "hello": "Hi, {{name}}",
-    "createRoom": "Create a 21 room",
+    "createRoom": "Create a room",
     "createRoomHint": "Invite friends with a link",
     "run": "Solo run",
     "runSoon": "Coming soon",
-    "settings": "Settings"
+    "settings": "Settings",
+    "game": "Game"
   },
   "settings": {
     "title": "Settings",
@@ -97,7 +98,16 @@
     "reconnecting": "Reconnecting…",
     "closeConfirm": "Close the room for everyone?",
     "closeYes": "Yes, close it",
-    "winner": "Winner"
+    "winner": "Winner",
+    "startingChips": "Starting chips",
+    "handLimit": "Hand limit",
+    "noLimit": "No limit",
+    "blindSpeed": "Blind speed",
+    "speed": {
+      "slow": "Slow",
+      "normal": "Normal",
+      "turbo": "Turbo"
+    }
   },
   "blackjack": {
     "round": "Round {{round}}/{{total}}",
@@ -149,7 +159,25 @@
         "desc": "Discard your last card once this match."
       }
     },
-    "title": "Chaos events"
+    "title": "Chaos events",
+    "poker": {
+      "wild_card": {
+        "name": "Temporary wild card",
+        "desc": "One board card, still secret, counts as any card this hand."
+      },
+      "inverted_hand": {
+        "name": "Inverted hand",
+        "desc": "At the showdown the weakest hand takes each pot."
+      },
+      "spy_card": {
+        "name": "Spy card",
+        "desc": "One player sees one of another player's cards this hand."
+      },
+      "double_blinds": {
+        "name": "Double blinds",
+        "desc": "Small and big blinds are doubled for 3 hands."
+      }
+    }
   },
   "replay": {
     "title": "Replay",
@@ -217,5 +245,16 @@
     "title": "Victory",
     "total": "Final total",
     "continue": "Continue"
+  },
+  "games": {
+    "blackjack": "21",
+    "poker": "Poker"
+  },
+  "poker": {
+    "bots": {
+      "rock": "The Rock",
+      "maniac": "The Maniac",
+      "fisher": "The Fisher"
+    }
   }
 }
