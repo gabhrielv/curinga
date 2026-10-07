@@ -161,6 +161,9 @@ class PokerRules:
         return tuple(kinds)
 
     def decision_key(self, state: PokerState, seat: SeatId) -> Hashable:
+        if state.phase is Phase.BETTING and state.to_act != seat:
+            # Off turn I can only play a chaos card: another seat acting must not make it stale.
+            return (state.phase, state.hand_no, state.players[seat])
         return (
             state.phase,
             state.hand_no,
@@ -346,11 +349,14 @@ class PokerRules:
     def _needs_action(self, state: PokerState, me: Player) -> bool:
         if not me.in_hand or me.chips == 0:
             return False
+        others = [p for p in state.players if p.seat != me.seat and p.in_hand]
+        if all(p.chips == 0 and p.bet <= me.bet for p in others):
+            return False  # nobody can put in more than I already have; my excess comes back
         if me.bet < state.current_bet:
             return True
         if me.acted:
             return False
-        return any(p.seat != me.seat and p.in_hand and p.chips > 0 for p in state.players)
+        return any(p.chips > 0 for p in others)
 
     def _advance(
         self, state: PokerState, last: SeatId, *facts: Fact
@@ -658,7 +664,9 @@ class PokerRules:
             me = state.players[seat]
             state = self._put(state, seat, min(amount, me.chips))
             state = self._log(state, seat, kind)
-        state = replace(state, current_bet=max(p.bet for p in state.players))
+        # Tournament standard (spec F2 §3.3): a short big blind goes all in with what it has, but
+        # the others still call the full big blind; the uncalled part comes back at the end.
+        state = replace(state, current_bet=max(big, *(p.bet for p in state.players)))
         facts.append(
             Fact("hand_started", {"hand": hand_no, "button": button, "blinds": [small, big]})
         )

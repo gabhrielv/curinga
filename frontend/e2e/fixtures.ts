@@ -33,6 +33,16 @@ export async function createRoom(
 /** RF-5: on the phone the page never scrolls sideways. */
 export async function expectNoSideScroll(page: Page): Promise<void> {
   const width = page.viewportSize()!.width
+  const report = await page.evaluate((w) => {
+    if (document.documentElement.scrollWidth <= w) return null
+    const out: string[] = []
+    for (const el of document.querySelectorAll('body *')) {
+      const r = el.getBoundingClientRect()
+      if (r.right > w + 0.5 && r.width > 0) out.push(`${Math.round(r.left)}-${Math.round(r.right)} ${getComputedStyle(el).position} ${el.tagName}.${String(el.className).slice(0, 70)} "${(el.textContent ?? '').trim().slice(0, 25)}"`)
+    }
+    return `${document.documentElement.scrollWidth}\n${out.slice(0, 30).join('\n')}`
+  }, width)
+  if (report) console.log('SIDE SCROLL', report)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
 }
 

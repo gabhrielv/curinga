@@ -51,11 +51,14 @@ describe('PokerRewardLayer, staged on the seats', () => {
     act(() => vi.advanceTimersByTime(400))
     // Everyone is all in: the hands turn up first, before a single card is dealt.
     expect(within(rock()).getByRole('img', { name: 'ás de espadas' })).toBeInTheDocument()
-    expect(mine().getByRole('img', { name: 'rei de ouros' })).toBeInTheDocument() // my shown cards, not the new ones
+    // My finished hand turns on my own plate at the foot of the table; my seat bar stays on the live hand.
+    expect(within(screen.getByRole('region', { name: 'Ana' })).getByRole('img', { name: 'rei de ouros' })).toBeInTheDocument()
+    expect(mine().getByRole('img', { name: '2 de paus' })).toBeInTheDocument()
+    expect(mine().getByTestId('hand-name')).toHaveTextContent('Carta alta')
     expect(board().getAllByRole('img', { name: /de / })).toHaveLength(3)
     // No hand names yet: they would tell who wins before the turn and the river.
     expect(rock()).not.toHaveTextContent('Carta alta')
-    expect(mine().queryByTestId('hand-name')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Ana' })).not.toHaveTextContent('Trinca')
     act(() => vi.advanceTimersByTime(700))
     expect(board().getByRole('img', { name: 'carta virada para baixo' })).toBeInTheDocument() // the turn arrives face down
     act(() => vi.advanceTimersByTime(800))
@@ -63,7 +66,7 @@ describe('PokerRewardLayer, staged on the seats', () => {
     act(() => vi.advanceTimersByTime(2200))
     expect(board().getByRole('img', { name: '9 de espadas' })).toBeInTheDocument() // the river, after a longer wait
     expect(rock()).toHaveTextContent('Carta alta')
-    expect(mine().getByTestId('hand-name')).toHaveTextContent('Trinca')
+    expect(screen.getByRole('region', { name: 'Ana' })).toHaveTextContent('Trinca')
     act(() => vi.advanceTimersByTime(800))
     expect(announced()).toContain('Ana leva 1.200 com Trinca')
     act(() => vi.advanceTimersByTime(3500))
@@ -103,7 +106,7 @@ describe('PokerRewardLayer, staged on the seats', () => {
     expect(document.querySelector('[data-reward="allin-stamp"]')).toBeNull()
     rerender(<Table view={pokerView({ hand: 12, board: ['KS', '7D', 'QH'], seats: [pokerSeat(0, { chips: 0, bet: 1020, all_in: true }), pokerSeat(1, { chips: 0, bet: 980, all_in: true }), before.seats[2]!],
       you: { ...before.you!, legal: [] } })} />)
-    expect(screen.getByRole('region', { name: 'A Rocha' }).querySelector('[data-reward="allin-stamp"]')).toHaveTextContent('All-in')
+    expect(document.querySelector('.reward-fx-layer [data-reward="allin-stamp"]')).toHaveTextContent('All-in') // clipped to the screen
   })
 
   it('answers chips, folds and all-ins at once, and skips a staging on tap', () => {
@@ -127,5 +130,13 @@ describe('PokerRewardLayer, staged on the seats', () => {
     expect(within(screen.getByRole('region', { name: 'A Rocha' })).getByRole('img', { name: 'ás de espadas' })).toBeInTheDocument()
     expect(announced()).toContain('Ana leva 1.200 com Trinca')
     expect(useRewardStore.getState().held).toBeNull()
+  })
+})
+
+describe('PokerRewardLayer bounds', () => {
+  it('clips what it stages to the table, so a big pop or a long ribbon never scrolls the page sideways', () => {
+    render(<Table view={before} />)
+    const stage = document.querySelector('[data-reward="stage"]')!
+    expect(stage.querySelector('[data-reward="name"]')!.parentElement).toHaveClass('overflow-hidden')
   })
 })

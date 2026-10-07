@@ -113,13 +113,13 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
       // Everything is measured once the results are on the table.
       let t0 = resultsAt + 200
       const stage = () => root.current?.closest('[data-reward="stage"]') ?? null
-      const table = () => root.current?.closest('[data-reward="table"]') ?? document
       const center = () => {
         const board = stage()?.querySelector('[data-reward="board"]')
         return board ? centerOf(board) : { x: window.innerWidth / 2, y: window.innerHeight / 2, w: 0, h: 0 }
       }
-      const cards = (codes: string[]) => codes.map((code) => table().querySelector(`[data-card="${code}"]`)).filter((el): el is Element => el !== null)
-      const others = (codes: string[]) => [...table().querySelectorAll('[data-card]')].filter((el) => !codes.includes(el.getAttribute('data-card')!))
+      // Cards of the staged hand live in the stage (board and plates); my seat bar holds the next hand.
+      const cards = (codes: string[]) => codes.map((code) => stage()?.querySelector(`[data-card="${code}"]`) ?? null).filter((el): el is Element => el !== null)
+      const others = (codes: string[]) => [...(stage()?.querySelectorAll('[data-card]') ?? [])].filter((el) => !codes.includes(el.getAttribute('data-card')!))
       const best = last.shown.find((s) => s.seat === seat)?.best ?? []
       const name = rank ? t(`poker.hands.${rank}`) : ''
       const hosts = () => ({ name: nameHost.current!, value: valueHost.current! })
@@ -299,7 +299,8 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
   }, [])
 
   return (
-    <div ref={root} className="pointer-events-none absolute inset-0 z-30">
+    // Clipped to the table: a pop that starts large, or a long ribbon, never widens the page (RF-5).
+    <div ref={root} className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
       {status && <p role="status" className="sr-only">{status}</p>}
       <div ref={nameHost} data-reward="name" className="absolute inset-x-0 h-16" />
       <div ref={valueHost} data-reward="value" className="absolute inset-x-0 h-20" />

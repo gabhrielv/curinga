@@ -73,10 +73,12 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
     : view.wild_index
   // Hand names wait for the whole board: during an all-in run-out they would give the result away.
   const complete = !reveal || reveal.board >= reveal.last.board.length
-  const myShown = reveal && you ? shownBy.get(you.seat) : undefined
-  const hole = myShown?.cards ?? you?.hole ?? []
-  const handRank = reveal && you ? (myShown?.rank ?? null) : (you?.hand_rank ?? null)
-  const inverted = reveal ? reveal.last.inverted : view.inverted
+  // My seat bar always shows the live hand (I may be deciding in it); a staged hand of mine turns
+  // on my own plate at the foot of the table, like everyone else's.
+  const live = view.phase !== 'over'
+  const hole = live ? (you?.hole ?? []) : []
+  const handRank = live ? (you?.hand_rank ?? null) : null
+  const inverted = view.inverted
 
   return (
     // minmax(0, 1fr): the column never grows past the page to fit a long name (no side scroll at 360 px).
@@ -101,7 +103,7 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
           {order.map((seat, k) => {
             const spot = rimSpot(k, order.length)
             const data = view.seats[seat]!
-            if (reveal && (k > 0 || !you)) {
+            if (reveal) {
               // The staged hand: stacks as they stood in it, the shown cards turning, the winners lit.
               const shown = shownBy.get(seat)
               const delta = reveal.results ? 0 : (reveal.last.deltas[seat] ?? 0)
@@ -116,7 +118,6 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
                 </div>
               )
             }
-            if (reveal) return null
             if (k > 0 || !you) {
               return (
                 <div key={seat} className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={plateAt(spot)}>
@@ -177,7 +178,7 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
                 ))}
               </div>
               <div className="min-w-0 lg:text-center">
-                {handRank && complete && (reveal ? myShown !== undefined : !me.folded) && (
+                {handRank && !me.folded && (
                   <p data-testid="hand-name" className="truncate font-display text-lg leading-tight text-gold-light lg:text-2xl">
                     {t(`poker.hands.${handRank}`)}
                     {inverted && <span className="text-sm text-chaos-mint"> ({t('poker.inverted')})</span>}
@@ -193,7 +194,7 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
               </div>
             </div>
             <div className="poker-balance shrink-0 lg:self-end">
-              {me.all_in && !reveal ? (
+              {me.all_in && live && !reveal ? (
                 // My whole stack is on the felt: the plaque says so instead of showing 0.
                 <p className="font-display text-xl text-gold-light lg:text-3xl">{t('poker.allIn')}</p>
               ) : (

@@ -40,10 +40,34 @@ def test_the_level_rises_on_the_hand_after_the_last_of_the_level() -> None:
     assert s.hand_no == 2 and s.blinds == (15, 30)
 
 
-def test_a_short_blind_goes_all_in_with_what_it_has() -> None:
+def test_a_short_big_blind_goes_all_in_but_the_call_stays_a_full_big_blind() -> None:
     s = table([1000, 1000, 15], button=0)
     assert s.players[2].bet == 15 and s.players[2].all_in
-    assert s.current_bet == 15 and s.min_raise == 20
+    # Tournament standard (spec F2 §3.3): the others still call the full big blind.
+    assert s.current_bet == 20 and s.min_raise == 20 and R.min_raise_to(s) == 40
+    you = R.view(s, 0)["you"]
+    assert you["to_call"] == 20 and you["raise"]["min"] == 40
+
+
+def test_a_small_blind_already_covering_a_short_all_in_big_blind_has_nothing_to_decide() -> None:
+    s = table([1000, 1000, 5], button=0)  # the big blind posts its last 5
+    s = rig(s, {1: "AS AD", 2: "2C 3D"}, board="KS 7H 9C 4D 8S")
+    s = act(s, 0, "fold")  # the small blind's 10 already covers the big blind's whole stake
+    assert s.hand_no == 2  # the hand ran out without waiting on anyone
+    assert s.last_hand is not None and s.last_hand.hand_no == 1 and len(s.last_hand.board) == 5
+    assert s.last_hand.deltas == (0, 5, -5)  # it wins the 5 it could; the other 5 came back
+    assert total_chips(s) == 2005
+
+
+def test_another_seat_acting_never_turns_my_off_turn_card_play_stale() -> None:
+    s = table([1000, 1000, 1000], button=0)  # seat 0 opens; seat 2 waits
+    waiting = R.decision_key(s, 2)
+    s = act(s, 0, "raise", 60)
+    assert s.to_act == 1
+    assert R.decision_key(s, 2) == waiting  # only my own hand or seat would change what I may do
+    assert R.decision_key(s, 1) != R.decision_key(
+        table([1000, 1000, 1000], button=0), 1
+    )  # the new actor's did
 
 
 def test_blinds_that_put_everyone_all_in_play_the_hand_out_without_a_decision() -> None:
