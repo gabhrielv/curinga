@@ -65,7 +65,9 @@ def test_another_seat_acting_never_turns_my_off_turn_card_play_stale() -> None:
     s = act(s, 0, "raise", 60)
     assert s.to_act == 1
     assert R.decision_key(s, 2) == waiting  # only my own hand or seat would change what I may do
-    assert R.decision_key(s, 1) != R.decision_key(table([1000, 1000, 1000], button=0), 1)  # the new actor's did
+    assert R.decision_key(s, 1) != R.decision_key(
+        table([1000, 1000, 1000], button=0), 1
+    )  # the new actor's did
 
 
 def test_blinds_that_put_everyone_all_in_play_the_hand_out_without_a_decision() -> None:
