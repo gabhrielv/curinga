@@ -182,10 +182,13 @@ class PokerRules:
         return ()
 
     def _can_raise(self, state: PokerState, me: Player) -> bool:
-        """Raising needs chips beyond the call, someone left to answer, and an open action: a
-        seat that already acted can only call or fold an all-in smaller than a full raise."""
+        """Raising needs chips beyond the call, someone left to answer, and an open action.
+        Tournament rule (TDA): a seat that already acted may raise again only when what it faces
+        since it acted (its bet is the level it matched) adds up to at least a full raise, so one
+        short all-in does not reopen the action but several that add up to a full raise do."""
         others = any(p.seat != me.seat and p.in_hand and p.chips > 0 for p in state.players)
-        return not me.acted and others and me.bet + me.chips > state.current_bet
+        open_action = not me.acted or state.current_bet - me.bet >= state.min_raise
+        return open_action and others and me.bet + me.chips > state.current_bet
 
     def _cards_playable_now(self, state: PokerState, seat: SeatId) -> bool:
         """Poker timing for chaos cards: any time during a hand (spec F2 §3.5), except in the

@@ -5,4 +5,5 @@ trigger, a changed rule). Matches store it; replays and recovery refuse any othe
 """
 
 # 2: random chaos triggers for every card (F2). 3: a short big blind keeps the full call.
-RULES_VERSION = 3
+# 4: short all-ins that add up to a full raise reopen the action (TDA).
+RULES_VERSION = 4

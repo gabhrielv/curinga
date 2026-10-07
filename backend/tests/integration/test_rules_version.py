@@ -51,7 +51,7 @@ async def test_a_new_match_records_the_current_rules(app: FastAPI, services: Any
     assert room.match is not None
     async with app.state.db.session() as session:
         row = await repo.get_match(session, room.match.id)
-    assert row is not None and row.rules_version == RULES_VERSION == 3
+    assert row is not None and row.rules_version == RULES_VERSION == 4
     assert (await verify_match(app.state.db, room.match.id)).message == "verificado"
 
 

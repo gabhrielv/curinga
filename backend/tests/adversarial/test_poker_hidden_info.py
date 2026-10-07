@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from collections.abc import Iterator
 from typing import Any
 
@@ -16,6 +17,12 @@ from app.engine.poker.state import Action, Phase, PokerConfig, PokerState
 
 R = PokerRules()
 SECRET = ("deck", "rng", "secret", "hole_cards")
+CARD = re.compile(r'"([2-9TJQKA][SHDC])"')
+
+
+def _cards(value: Any) -> set[str]:
+    """Every card code anywhere in ``value``, whatever key it hides under."""
+    return set(CARD.findall(json.dumps(value)))
 
 
 def _matches(seed: int) -> Iterator[tuple[PokerState, PokerState, tuple[Fact, ...]]]:
@@ -53,10 +60,24 @@ def _check_view(state: PokerState, seat: int | None) -> None:
     spy = state.spy
     if view["spy"] is not None:
         assert set(view["spy"]) == {"spy", "target"}
+    # By value, not by key name: the live table shows no card but the board dealt so far...
+    live = {k: v for k, v in view.items() if k not in ("you", "last_hand")}
+    assert _cards(live) <= set(state.board)
+    # ...the last hand shows only its board and the hands that reached the showdown...
+    last = view["last_hand"]
+    if last is not None:
+        assert _cards(last) <= set(last["board"]) | {
+            c for shown in last["shown"] for c in shown["cards"]
+        }
     you = view["you"]
     if seat is None:
         assert you is None
         return
+    # ...and my own part holds my cards, plus the one card I spied if I am the spy.
+    allowed = set(state.players[seat].hole)
+    if spy is not None and spy.spy == seat:
+        allowed.add(state.players[spy.target].hole[spy.card])
+    assert _cards(you) <= allowed
     assert you["hole"] == list(state.players[seat].hole)
     assert you["chaos_hand"] == list(state.players[seat].chaos_hand)
     if spy is None or spy.spy != seat:

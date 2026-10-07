@@ -103,6 +103,22 @@ def test_an_all_in_smaller_than_a_full_raise_does_not_reopen_the_action() -> Non
         act(s, 2, "raise", 400)
 
 
+def test_short_all_ins_that_add_up_to_a_full_raise_reopen_the_action() -> None:
+    """Tournament rule (TDA): a seat that already acted may raise again once the short all-ins it
+    faces add up to at least a full raise; a single short all-in still does not reopen it (RF-2)."""
+    s = table([2000, 150, 200, 2000], button=0)
+    s = act(s, 3, "raise", 100)  # a raise of 80
+    s = act(s, 0, "call")
+    s = act(s, 1, "all_in")  # 150: 50 more, short of a full raise
+    assert s.to_act == 2
+    s = act(s, 2, "all_in")  # 200: 50 more again, 100 in all since seat 3 and the button acted
+    assert s.to_act == 3
+    assert {"raise", "all_in"} <= set(R.legal_actions(s, 3))
+    assert R.min_raise_to(s) == 280  # still a full raise over the last full raise
+    s = act(s, 3, "call")
+    assert s.to_act == 0 and "raise" in R.legal_actions(s, 0)  # the caller faces 100 too
+
+
 def test_a_full_raise_reopens_the_action() -> None:
     s = table([1000, 1000, 1000, 400], button=3)
     s = act(s, 2, "raise", 100)
