@@ -7,6 +7,7 @@ import { Countdown } from '../../design/Countdown'
 import { cx } from '../../design/cx'
 import { PlayingCard } from '../../design/PlayingCard'
 import type { ActionPayload, PokerView } from '../../net/protocol'
+import { potLines } from '../../rewards/handLines'
 import { useRewardStore } from '../../rewards/store'
 import { ChaosCartouche } from '../blackjack/ChaosCartouche'
 import { ActionBar } from './ActionBar'
@@ -62,8 +63,21 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
     seat === view.button ? 'D' : seat === view.small_blind ? 'SB' : seat === view.big_blind ? 'BB' : null
   const myTurn = you !== null && view.to_act === you.seat
 
+  // A finished hand staged by the reward layer: the table draws that hand on the seats, not the live one.
+  const reveal = useRewardStore((s) => s.reveal)
+  const shownBy = new Map((reveal?.last.shown ?? []).map((s) => [s.seat, s]))
+  const winners = new Set((reveal?.last.pots ?? []).flatMap((p) => p.winners))
+  const board = reveal ? reveal.last.board.slice(0, reveal.board) : view.board
+  const wild = reveal
+    ? (reveal.last.wild_index !== null && reveal.last.wild_index < reveal.board ? reveal.last.wild_index : null)
+    : view.wild_index
+  const myShown = reveal && you ? shownBy.get(you.seat) : undefined
+  const hole = myShown?.cards ?? you?.hole ?? []
+  const handRank = reveal && you ? (myShown?.rank ?? null) : (you?.hand_rank ?? null)
+  const inverted = reveal ? reveal.last.inverted : view.inverted
+
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
+    <div data-reward="table" className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start lg:gap-6">
       <div data-reward="stage" className="relative flex flex-col gap-2">
         <div className="flex justify-between px-1 text-xs font-semibold sm:text-sm">
           <span>{view.hand_limit ? t('poker.handOf', { hand: view.hand, total: view.hand_limit }) : t('poker.hand', { hand: view.hand })}</span>
@@ -84,6 +98,22 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
           {order.map((seat, k) => {
             const spot = rimSpot(k, order.length)
             const data = view.seats[seat]!
+            if (reveal && (k > 0 || !you)) {
+              // The staged hand: stacks as they stood in it, the shown cards turning, the winners lit.
+              const shown = shownBy.get(seat)
+              const delta = reveal.results ? 0 : (reveal.last.deltas[seat] ?? 0)
+              const staged = { ...data, chips: data.chips + data.bet - delta, bet: 0, folded: false, all_in: false, cards: 0,
+                eliminated: reveal.results && data.eliminated }
+              return (
+                <div key={seat} className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={plateAt(spot)}>
+                  <SeatPlaque seat={staged} name={name(seat)} isTurn={false}
+                    faceUp={shown ? (reveal.flipped ? shown.cards : [null, null]) : undefined}
+                    rank={shown && reveal.flipped ? t(`poker.hands.${shown.rank}`) : undefined}
+                    outcome={reveal.results && shown ? (winners.has(seat) ? 'won' : 'lost') : null} />
+                </div>
+              )
+            }
+            if (reveal) return null
             if (k > 0 || !you) {
               return (
                 <div key={seat} className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={plateAt(spot)}>
@@ -108,8 +138,16 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
             ) : null
           })}
           <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2">
-            <Board cards={view.board} wildIndex={view.wild_index} />
-            <PotPlaque total={view.pot} pots={view.pots} />
+            <Board cards={board} wildIndex={wild} />
+            {reveal?.results && !(you && (reveal.last.deltas[you.seat] ?? 0) > 0) ? (
+              <ul aria-hidden className="rounded-xl border border-gold/45 bg-room/85 px-3 py-1 text-center text-xs font-bold leading-snug sm:text-sm">
+                {potLines(t, reveal.last, names, format).map((line, i) => <li key={i}>{line}</li>)}
+              </ul>
+            ) : reveal?.results ? null : reveal ? (
+              <PotPlaque total={reveal.last.pots.reduce((sum, p) => sum + p.amount, 0)} pots={reveal.last.pots} />
+            ) : (
+              <PotPlaque total={view.pot} pots={view.pots} />
+            )}
           </div>
         </div>
 
@@ -129,17 +167,17 @@ export function PokerTable({ view, names, onAction, deadlines = {}, rewards }: P
           <div className="flex items-center justify-between gap-2 lg:flex-col lg:items-stretch">
             <div className="flex min-w-0 items-center gap-2.5 lg:flex-col lg:gap-1.5">
               <div data-reward="my-seat" className="flex shrink-0">
-                {you.hole.map((card, i) => (
-                  <div key={card} className={i === 0 ? '-rotate-6 translate-x-1 lg:translate-x-2' : 'rotate-[5deg] -translate-x-1 lg:-translate-x-2'}>
+                {hole.map((card, i) => (
+                  <div key={card} data-card={card} className={i === 0 ? '-rotate-6 translate-x-1 lg:translate-x-2' : 'rotate-[5deg] -translate-x-1 lg:-translate-x-2'}>
                     <PlayingCard card={card} size="hand" />
                   </div>
                 ))}
               </div>
               <div className="min-w-0 lg:text-center">
-                {you.hand_rank && !me.folded && (
+                {handRank && (reveal ? myShown !== undefined : !me.folded) && (
                   <p data-testid="hand-name" className="truncate font-display text-lg leading-tight text-gold-light lg:text-2xl">
-                    {t(`poker.hands.${you.hand_rank}`)}
-                    {view.inverted && <span className="text-sm text-chaos-mint"> ({t('poker.inverted')})</span>}
+                    {t(`poker.hands.${handRank}`)}
+                    {inverted && <span className="text-sm text-chaos-mint"> ({t('poker.inverted')})</span>}
                   </p>
                 )}
                 <p aria-live="polite" className="font-display text-sm whitespace-nowrap text-gold-light lg:text-base">

@@ -195,7 +195,8 @@
     "notFound": "Replay não encontrado",
     "notFoundBody": "Confira o link: ele aponta para uma partida que não existe.",
     "watch": "Assistir",
-    "outcome": "Resultado da rodada {{round}}"
+    "outcome": "Resultado da rodada {{round}}",
+    "handOutcome": "Resultado da mão {{hand}}"
   },
   "notFound": {
     "title": "Página não encontrada",
@@ -241,7 +242,11 @@
       "push": "Empate",
       "lose": "Perdeu",
       "bust": "Estourou"
-    }
+    },
+    "pot": "{{who}} leva {{amount}}",
+    "potWithHand": "{{who}} leva {{amount}} com {{hand}}",
+    "doubled": "Dobrou!",
+    "knockout": "Eliminou {{names}}"
   },
   "victory": {
     "title": "Vitória",

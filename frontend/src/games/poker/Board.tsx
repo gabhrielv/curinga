@@ -5,10 +5,10 @@ import { PlayingCard } from '../../design/PlayingCard'
 export function Board({ cards, wildIndex }: { cards: string[]; wildIndex: number | null }) {
   const { t } = useTranslation()
   return (
-    <div role="group" aria-label={t('poker.board')} className="flex justify-center gap-1 pb-3 sm:gap-1.5">
+    <div role="group" aria-label={t('poker.board')} data-reward="board" className="flex justify-center gap-1 pb-3 sm:gap-1.5">
       {Array.from({ length: 5 }, (_, i) =>
         cards[i] ? (
-          <span key={`${i}-${cards[i]}`} className="relative">
+          <span key={`${i}-${cards[i]}`} data-card={cards[i]} className="relative">
             <PlayingCard card={cards[i]!} size="board" wild={i === wildIndex} />
             {i === wildIndex && (
               <span aria-hidden className="absolute left-1/2 top-full mt-0.5 -translate-x-1/2 text-[0.625rem] font-semibold whitespace-nowrap text-chaos-mint">

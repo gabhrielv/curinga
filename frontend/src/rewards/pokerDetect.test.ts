@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import { pokerSeat, pokerView } from '../games/poker/fixtures'
+import type { LastHand } from '../net/protocol'
+import { detectPoker, rungForHand } from './pokerDetect'
+
+const hand = (over: Partial<LastHand> = {}): LastHand => ({
+  hand: 12, board: ['KS', '7D', 'QH', '2C', '9S'], wild_index: null, inverted: false,
+  shown: [{ seat: 0, cards: ['AS', 'KH'], rank: 'pair', best: ['KS', 'KH', 'AS', 'QH', '9S'] }],
+  pots: [{ amount: 400, winners: [0], eligible: [0, 1] }], deltas: [200, -200, 0], eliminated: [],
+  ...over,
+})
+
+describe('rungForHand', () => {
+  const shown = (rank: LastHand['shown'][number]['rank']) => hand({ shown: [{ seat: 0, cards: ['AS', 'KH'], rank, best: [] }] })
+  it.each([
+    [hand({ shown: [] }), 1000, 1, null], // everyone folded: the most common win
+    [shown('high_card'), 1000, 2, null],
+    [hand(), 1000, 2, null], // a pair
+    [shown('two_pair'), 1000, 3, null],
+    [shown('three_of_a_kind'), 1000, 3, null],
+    [shown('straight'), 1000, 4, null],
+    [shown('flush'), 1000, 4, null],
+    [shown('full_house'), 1000, 5, null],
+    [shown('four_of_a_kind'), 1000, 5, null],
+    [shown('straight_flush'), 1000, 6, null],
+    [shown('five_of_a_kind'), 1000, 6, null],
+    [hand(), 400, 2, null], // half my stack is no longer a rung of its own
+    [hand(), 200, 3, { kind: 'doubled' }], // doubled up: one rung up
+    [hand({ eliminated: [1] }), 1000, 3, { kind: 'knockout', seats: [1] }], // my pot knocked seat 1 out
+    [shown('five_of_a_kind'), 200, 6, { kind: 'doubled' }], // the top rung stays the top
+    [hand({ deltas: [-200, 200, 0] }), 1000, 0, null],
+  ] as const)('%#: rung %i', (last, before, rung, banner) => {
+    const got = rungForHand(last, 0, before)
+    expect(got.rung).toBe(rung)
+    expect(got.banner).toEqual(banner)
+  })
+
+  it('has no rung for spectators and names my shown hand', () => {
+    expect(rungForHand(hand(), null, 1000)).toEqual({ rung: 0, delta: 0, rank: null, banner: null })
+    expect(rungForHand(hand(), 0, 1000).rank).toBe('pair')
+  })
+})
+
+describe('detectPoker', () => {
+  it('never celebrates the first view', () => {
+    expect(detectPoker(null, pokerView({ last_hand: hand() }), 0)).toEqual([])
+  })
+
+  it('stages a finished hand with my stack before it, past the next hand’s blind', () => {
+    const prev = pokerView({ hand: 12, board: ['KS', '7D', 'QH'] })
+    const next = pokerView({ hand: 13, board: [], last_hand: hand(), seats: [pokerSeat(0, { chips: 1180, bet: 20 })] })
+    expect(detectPoker(prev, next, 0)).toEqual([
+      expect.objectContaining({ kind: 'hand', dealt: 3, rung: 2, delta: 200, before: 1000, rank: 'pair', banner: null }),
+    ])
+  })
+
+  it('answers chips, folds and all-ins at once during a hand', () => {
+    const prev = pokerView()
+    const raised = pokerView({ seats: [pokerSeat(0, { bet: 160 }), prev.seats[1]!, prev.seats[2]!] })
+    expect(detectPoker(prev, raised, 0)).toEqual([{ kind: 'chips' }])
+    const folded = pokerView({ seats: [pokerSeat(0, { folded: true }), prev.seats[1]!, prev.seats[2]!] })
+    expect(detectPoker(prev, folded, 0)).toEqual([{ kind: 'fold' }])
+    const shoved = pokerView({ seats: [prev.seats[0]!, pokerSeat(1, { all_in: true, bet: 980, chips: 0 }), prev.seats[2]!] })
+    expect(detectPoker(prev, shoved, 0)).toEqual([{ kind: 'all_in' }])
+  })
+
+  it('announces new chaos events', () => {
+    const next = pokerView({ events: { active: [], pending: [{ id: 'poker.spy_card', params: {}, owner: 2, remaining: 1 }] } })
+    expect(detectPoker(pokerView(), next, 0)).toEqual([{ kind: 'chaos', id: 'poker.spy_card' }])
+  })
+})
