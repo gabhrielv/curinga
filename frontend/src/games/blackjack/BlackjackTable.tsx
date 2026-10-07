@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { play } from '../../audio/sfx'
 import { BalancePlaque } from '../../design/BalancePlaque'
 import { BevelButton } from '../../design/BevelButton'
 import { cx } from '../../design/cx'
 import { DecoFan } from '../../design/DecoFan'
+import { Countdown } from '../../design/Countdown'
 import { CONTROL } from '../../design/fields'
 import { PlayingCard } from '../../design/PlayingCard'
 import type { ActionPayload, BlackjackActionKind, BlackjackView, SeatView } from '../../net/protocol'
@@ -25,27 +26,6 @@ export interface BlackjackTableProps {
   deadlines?: Record<string, number> // seat -> epoch ms
   held?: number | null // overrides the balance the reward layer holds (tests)
   rewards?: boolean // stage outcomes, wins and sounds: the live table only, never replays
-}
-
-function useSecondsLeft(deadline: number | undefined): number | null {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (deadline === undefined) return
-    const timer = setInterval(() => setNow(Date.now()), 250)
-    return () => clearInterval(timer)
-  }, [deadline])
-  return deadline === undefined ? null : Math.max(0, Math.ceil((deadline - now) / 1000))
-}
-
-function Countdown({ deadline }: { deadline: number | undefined }) {
-  const seconds = useSecondsLeft(deadline)
-  if (seconds === null) return null
-  return (
-    <span role="timer" aria-label={`${seconds}s`}
-      className={cx('ml-2 inline-block rounded-full border px-2.5 font-body text-sm font-bold tabular-nums', seconds <= 5 ? 'border-danger text-danger' : 'border-gold text-gold-light')}>
-      {seconds}s
-    </span>
-  )
 }
 
 function SeatBox({ seat, name, isTurn, isYou, target }: {
@@ -146,7 +126,7 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
 
         <p aria-live="polite" className="min-h-6 text-center font-display text-gold-light">
           {view.turn && you && view.turn.seat === you.seat ? t('blackjack.yourTurn') : turnName ? t('blackjack.waitingFor', { name: turnName }) : ''}
-          <Countdown deadline={you ? deadlines[String(you.seat)] : view.turn ? deadlines[String(view.turn.seat)] : undefined} />
+          <Countdown className="ml-2" deadline={you ? deadlines[String(you.seat)] : view.turn ? deadlines[String(view.turn.seat)] : undefined} />
         </p>
 
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

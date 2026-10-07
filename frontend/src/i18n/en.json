@@ -31,7 +31,9 @@
       "H": "hearts",
       "D": "diamonds",
       "C": "clubs"
-    }
+    },
+    "wild": "{{name}}, wild",
+    "wildTag": "wild"
   },
   "auth": {
     "title": "Take a seat",
@@ -255,6 +257,54 @@
       "rock": "The Rock",
       "maniac": "The Maniac",
       "fisher": "The Fisher"
-    }
+    },
+    "hand": "Hand {{hand}}",
+    "handOf": "Hand {{hand}} of {{total}}",
+    "blinds": "Blinds {{small}}/{{big}}",
+    "board": "Board",
+    "pot": "Pot {{amount}}",
+    "sidePot": "side pot {{amount}}",
+    "out": "Out",
+    "folded": "Folded",
+    "allIn": "All-in",
+    "fold": "Fold",
+    "check": "Check",
+    "call": "Call {{amount}}",
+    "callShort": "Call",
+    "raise": "Raise to {{amount}}",
+    "raiseOpen": "Raise",
+    "allInAction": "All-in {{amount}}",
+    "halfPot": "½ pot",
+    "fullPot": "Pot",
+    "amount": "Raise amount",
+    "spied": "you spied",
+    "spiedBy": "{{spy}} spied on {{target}}",
+    "inverted": "inverted",
+    "markers": {
+      "D": "Dealer button",
+      "SB": "Small blind",
+      "BB": "Big blind"
+    },
+    "stats": {
+      "title": "{{name}}'s stats",
+      "vpip": "Hands played",
+      "pfr": "Pre-flop raises",
+      "showdowns": "Showdowns",
+      "hands_one": "{{count}} hand",
+      "hands_other": "{{count}} hands"
+    },
+    "hands": {
+      "high_card": "High card",
+      "pair": "Pair",
+      "two_pair": "Two pair",
+      "three_of_a_kind": "Three of a kind",
+      "straight": "Straight",
+      "flush": "Flush",
+      "full_house": "Full house",
+      "four_of_a_kind": "Four of a kind",
+      "straight_flush": "Straight flush",
+      "five_of_a_kind": "Five of a kind"
+    },
+    "yourSeat": "Your seat"
   }
 }

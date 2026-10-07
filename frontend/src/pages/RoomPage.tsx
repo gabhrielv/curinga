@@ -7,6 +7,7 @@ import { BevelButton } from '../design/BevelButton'
 import { FIELD } from '../design/fields'
 import { Panel } from '../design/Panel'
 import { BlackjackTable } from '../games/blackjack/BlackjackTable'
+import { PokerTable } from '../games/poker/PokerTable'
 import { isReplayPath, isRoomToken } from '../games/blackjack/links'
 import { seatNames } from '../games/names'
 import { RoomConfigForm } from '../games/RoomConfigForm'
@@ -186,11 +187,13 @@ function Room({ token }: { token: string }) {
           isHost={isHost} onRematch={store.start} onClose={() => setDismissed(over.matchId)} />
       )}
       {/* One table instance per match, live or finished, so the last round's staging is not cut off. */}
-      {/* The poker table arrives with the next task; until then a poker match shows the lobby only. */}
-      {store.match && (running || match?.finished) && store.match.view.game === 'blackjack' && (
+      {store.match && (running || match?.finished) && (store.match.view.game === 'blackjack' ? (
         <BlackjackTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines} rewards
           onAction={running && store.match.seat !== null ? store.act : undefined} />
-      )}
+      ) : (
+        <PokerTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines}
+          onAction={running && store.match.seat !== null ? store.act : undefined} />
+      ))}
     </div>
   )
 }

@@ -4,10 +4,16 @@ import { SUITS, rankLabel, suitOf } from './cards'
 import { cx } from './cx'
 import { springs, usePrefersReducedMotion } from './motion'
 
-type Size = 'sm' | 'md'
+type Size = 'xs' | 'sm' | 'board' | 'hand' | 'md'
 
 const SIZES: Record<Size, { box: string; index: string; pip: string }> = {
+  // Face-down cards peeking behind an opponent's plate: 24 x 34 on a phone, 40 x 56 from sm.
+  xs: { box: 'h-[2.125rem] w-6 sm:h-14 sm:w-10', index: 'text-[0.625rem] sm:text-xs', pip: 'text-xl max-sm:hidden' },
   sm: { box: 'h-14 w-10', index: 'text-xs', pip: 'text-xl' },
+  // The poker board: 40 x 56 on a phone, 56 x 80 on the desktop table.
+  board: { box: 'h-14 w-10 lg:h-20 lg:w-14', index: 'text-xs lg:text-sm', pip: 'text-xl lg:text-3xl' },
+  // My poker cards in the seat bar: small on a phone, large in the desktop side column.
+  hand: { box: 'h-14 w-10 lg:h-24 lg:w-16', index: 'text-xs lg:text-base', pip: 'text-xl lg:text-4xl' },
   md: { box: 'h-20 w-14 sm:h-24 sm:w-16', index: 'text-sm sm:text-base', pip: 'text-3xl sm:text-4xl' },
 }
 
@@ -20,9 +26,11 @@ export interface PlayingCardProps {
   size?: Size
   /** Carries the cursed-card chaos event: a chaos ring plus the word in the accessible name. */
   cursed?: boolean
+  /** The poker wild card: the same chaos ring, named as wild. */
+  wild?: boolean
 }
 
-export function PlayingCard({ card, size = 'md', cursed = false }: PlayingCardProps) {
+export function PlayingCard({ card, size = 'md', cursed = false, wild = false }: PlayingCardProps) {
   const { t } = useTranslation()
   const reduceMotion = usePrefersReducedMotion()
   const dims = SIZES[size]
@@ -55,13 +63,13 @@ export function PlayingCard({ card, size = 'md', cursed = false }: PlayingCardPr
   return (
     <motion.div
       role="img"
-      aria-label={cursed ? t('cards.cursed', { name }) : name}
+      aria-label={cursed ? t('cards.cursed', { name }) : wild ? t('cards.wild', { name }) : name}
       {...motionProps}
       className={cx(
         dims.box,
         'relative shrink-0 rounded-md border border-gold bg-card font-body font-bold shadow-[0_2px_0_rgb(0_0_0/0.18),0_8px_14px_-6px_rgb(0_0_0/0.6)]',
         red ? 'text-card-red' : 'text-card-black',
-        cursed && 'ring-2 ring-chaos-uv ring-offset-1 ring-offset-chaos-mint',
+        (cursed || wild) && 'ring-2 ring-chaos-uv ring-offset-1 ring-offset-chaos-mint',
       )}
     >
       <span aria-hidden className={cx(dims.index, 'absolute left-1 top-0.5 flex flex-col items-center leading-none')}>

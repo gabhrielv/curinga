@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from 'react'
 import { cx } from './cx'
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ceremony'
-type Size = 'sm' | 'md' | 'lg'
+type Size = 'sm' | 'tight' | 'md' | 'lg'
 
 // One primary per screen. Text on the gold fill is lacquer (13.7:1); gold-light on lacquer 13.7:1
 // (DESIGN.md §2). Ceremony is black + #ffc000, for victory, boss and ascension only.
@@ -15,6 +15,8 @@ const VARIANTS: Record<Variant, string> = {
 
 const SIZES: Record<Size, string> = {
   sm: 'px-4 py-1.5 text-sm',
+  // Three buttons in a row on a 360 px phone (the poker action bar).
+  tight: 'px-2 py-1 text-sm',
   md: 'px-6 py-2.5 text-base',
   lg: 'px-8 py-3 text-lg',
 }
