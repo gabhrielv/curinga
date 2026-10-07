@@ -4,10 +4,16 @@ import { SUITS, rankLabel, suitOf } from './cards'
 import { cx } from './cx'
 import { springs, usePrefersReducedMotion } from './motion'
 
-type Size = 'sm' | 'md'
+type Size = 'xs' | 'sm' | 'board' | 'hand' | 'md'
 
 const SIZES: Record<Size, { box: string; index: string; pip: string }> = {
+  // Face-down cards peeking behind an opponent's plate: 24 x 34 on a phone, 40 x 56 from sm.
+  xs: { box: 'h-[2.125rem] w-6 sm:h-14 sm:w-10', index: 'text-[0.625rem] sm:text-xs', pip: 'text-xl max-sm:hidden' },
   sm: { box: 'h-14 w-10', index: 'text-xs', pip: 'text-xl' },
+  // The poker board: 40 x 56 on a phone, 56 x 80 on the desktop table.
+  board: { box: 'h-14 w-10 lg:h-20 lg:w-14', index: 'text-xs lg:text-sm', pip: 'text-xl lg:text-3xl' },
+  // My poker cards in the seat bar: small on a phone, large in the desktop side column.
+  hand: { box: 'h-14 w-10 lg:h-24 lg:w-16', index: 'text-xs lg:text-base', pip: 'text-xl lg:text-4xl' },
   md: { box: 'h-20 w-14 sm:h-24 sm:w-16', index: 'text-sm sm:text-base', pip: 'text-3xl sm:text-4xl' },
 }
 

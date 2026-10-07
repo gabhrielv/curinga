@@ -1,10 +1,13 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Chip } from '../../design/Chip'
 import { Countdown } from '../../design/Countdown'
 import { cx } from '../../design/cx'
 import { PlayingCard } from '../../design/PlayingCard'
 import type { PokerSeatView } from '../../net/protocol'
 import { rate } from './seating'
+
+export type Marker = 'D' | 'SB' | 'BB'
 
 export interface SeatPlaqueProps {
   seat: PokerSeatView
@@ -13,39 +16,81 @@ export interface SeatPlaqueProps {
   deadline?: number
   /** Cards shown face up on the plate: a replay's, or the one card the viewer spied. */
   faceUp?: (string | null)[]
+  /** Which of faceUp the viewer spied: that card gets the chaos ring. */
+  spiedIndex?: number | null
   /** "você espiou" (the viewer is the spy) or "X espiou Y" (everyone else), on the target. */
   spyNote?: string
+  /** The button or blind this seat holds in the hand. */
+  marker?: Marker | null
 }
 
-/** An opponent on the rim: name, chips or status, face-down cards, and the public stats on tap. */
-export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spyNote }: SeatPlaqueProps) {
+/**
+ * A player on the rim (DESIGN.md "Mesa de poker"): face-down cards peeking behind the plate, name,
+ * chips or status, the bet in a pill under the plate and D/SB/BB in a badge on its corner. Tapping
+ * the plate opens the public stats in a popover over the felt.
+ */
+export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = null, spyNote, marker = null }: SeatPlaqueProps) {
   const { t, i18n } = useTranslation()
   const statsId = useId()
   const [open, setOpen] = useState(false)
   const format = (n: number) => new Intl.NumberFormat(i18n.language).format(n)
   const status = seat.eliminated ? t('poker.out') : seat.folded ? t('poker.folded') : seat.all_in ? t('poker.allIn') : null
+  const allIn = status !== null && !seat.eliminated && !seat.folded
   const cards = faceUp ?? Array<null>(seat.cards).fill(null)
+  const showing = faceUp !== undefined && spiedIndex === null // a replay: every card face up, side by side
   const stat = (count: number) => rate(count, seat.stats.hands)
 
   return (
-    <section aria-label={name} className={cx('flex w-[5.5rem] flex-col items-center gap-1 sm:w-28', (seat.folded || seat.eliminated) && 'opacity-50')}>
+    <section aria-label={name} className={cx('relative flex w-[5.5rem] flex-col items-center sm:w-28', (seat.folded || seat.eliminated) && 'opacity-50')}>
       {cards.length > 0 && (
-        <div className="flex -space-x-5">
-          {cards.map((card, i) => <PlayingCard key={`${card}-${i}`} card={card} size="sm" wild={false} />)}
+        <div className={cx('relative z-0 flex', showing ? '-mb-2 -space-x-4' : '-mb-3 sm:-mb-5')}>
+          {cards.map((card, i) => (
+            <span key={`${card}-${i}`}
+              className={cx(!showing && (i === 0 ? '-rotate-6 translate-x-0.5' : 'rotate-6 -translate-x-0.5'),
+                spiedIndex === i && 'z-10 rounded-md ring-2 ring-chaos-uv ring-offset-1 ring-offset-chaos-mint')}>
+              <PlayingCard card={card} size={showing ? 'sm' : 'xs'} />
+            </span>
+          ))}
         </div>
       )}
-      <button type="button" aria-expanded={open} aria-controls={statsId} onClick={() => setOpen((v) => !v)}
-        className={cx('w-full min-h-11 rounded-xl border bg-room px-1.5 py-1 text-center',
-          isTurn ? 'border-gold-light shadow-[inset_0_0_0_1px_var(--color-gold-light)]' : 'border-gold/50')}>
-        <span className="block truncate text-xs font-bold sm:text-sm">{name}</span>
-        <span className={cx('block text-xs font-bold tabular-nums', status ? 'text-ivory-dim' : 'text-gold-light')}>
-          {status ?? format(seat.chips)}
+      <div className="relative z-10 w-full">
+        <button type="button" aria-expanded={open} aria-controls={statsId} onClick={() => setOpen((v) => !v)}
+          className={cx('w-full min-h-11 rounded-xl border bg-room px-1.5 py-1 text-center shadow-[0_3px_0_rgb(0_0_0/0.45)]',
+            seat.bet > 0 && 'pb-2.5',
+            isTurn ? 'border-gold-light shadow-[inset_0_0_0_1px_var(--color-gold-light),0_3px_0_rgb(0_0_0/0.45)]' : 'border-gold/50')}>
+          <span className="block truncate text-xs font-bold sm:text-sm">{name}</span>
+          <span className={cx('block tabular-nums', allIn ? 'font-display text-sm text-gold-light' : 'text-xs font-bold',
+            status && !allIn ? 'text-ivory-dim' : 'text-gold-light')}>
+            {status ?? format(seat.chips)}
+          </span>
+          {isTurn && <Countdown deadline={deadline} className="mt-0.5 text-xs" />}
+        </button>
+        {marker && (
+          <span aria-label={t(`poker.markers.${marker}`)}
+            className={cx('absolute -right-2 -top-2 grid size-5 place-items-center rounded-full text-[0.6rem] font-bold shadow-[0_2px_0_rgb(0_0_0/0.4)]',
+              marker === 'D' ? 'bg-ivory text-room' : 'border border-gold bg-room text-gold-light')}>
+            {marker}
+          </span>
+        )}
+        {seat.bet > 0 && (
+          <span data-reward="bet"
+            className="absolute left-1/2 top-full flex -translate-x-1/2 -translate-y-[45%] items-center gap-1 whitespace-nowrap rounded-full border border-gold/60 bg-felt-edge py-px pr-2 pl-0.5 text-xs font-bold text-gold-light tabular-nums">
+            <Chip size={16} />{format(seat.bet)}
+          </span>
+        )}
+      </div>
+      {spyNote && (
+        <span className={cx('rounded-full border border-chaos-mint bg-chaos-ink px-2 text-[0.7rem] font-semibold whitespace-nowrap text-chaos-text', seat.bet > 0 ? 'mt-3.5' : 'mt-1.5')}>
+          {spyNote}
         </span>
-        {isTurn && <Countdown deadline={deadline} className="mt-0.5 text-xs" />}
-      </button>
-      {spyNote && <span className="rounded-full border border-chaos-mint bg-chaos-ink px-2 text-[0.7rem] font-semibold text-chaos-text">{spyNote}</span>}
-      {seat.chaos_hand_size > 0 && <span className="text-[0.7rem] text-chaos-mint">{t('blackjack.chaosCards', { count: seat.chaos_hand_size })}</span>}
-      <dl id={statsId} hidden={!open} className="w-max rounded-lg border border-gold/45 bg-room px-2 py-1 text-left text-xs">
+      )}
+      {seat.chaos_hand_size > 0 && (
+        <span className={cx('text-[0.7rem] whitespace-nowrap text-chaos-mint', seat.bet > 0 && !spyNote ? 'mt-3.5' : 'mt-1')}>
+          {t('blackjack.chaosCards', { count: seat.chaos_hand_size })}
+        </span>
+      )}
+      <dl id={statsId} hidden={!open}
+        className="absolute left-1/2 top-full z-20 mt-1.5 w-max -translate-x-1/2 rounded-lg border border-gold/60 bg-room px-2 py-1 text-left text-xs shadow-[0_3px_0_rgb(0_0_0/0.45)]">
         <dt className="sr-only">{t('poker.stats.title', { name })}</dt>
         {(['vpip', 'pfr', 'showdowns'] as const).map((key) => (
           <div key={key} className="flex justify-between gap-3">

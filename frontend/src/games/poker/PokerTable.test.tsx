@@ -100,3 +100,38 @@ describe('PokerTable', () => {
     expect(within(screen.getByRole('region', { name: 'A Rocha' })).getByRole('img', { name: 'dama de ouros' })).toBeInTheDocument()
   })
 })
+
+describe('PokerTable, the approved layout (DESIGN.md "Mesa de poker")', () => {
+  it('puts each opponent’s bet and blind marker on their plate', () => {
+    render(<PokerTable view={pokerView()} names={NAMES} onAction={() => {}} />)
+    const rock = screen.getByRole('region', { name: 'A Rocha' })
+    expect(within(rock).getByLabelText('Botão')).toHaveTextContent('D')
+    expect(within(rock).getByText('80')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'bia' })).getByLabelText('Small blind')).toHaveTextContent('SB')
+  })
+
+  it('keeps my cards, my hand and my turn in my seat bar, next to the actions', () => {
+    render(<PokerTable view={pokerView()} names={NAMES} onAction={() => {}} deadlines={{ '0': Date.now() + 20_000 }} />)
+    const mine = screen.getByRole('region', { name: 'Seu lugar' })
+    expect(within(mine).getByRole('img', { name: 'ás de espadas' })).toBeInTheDocument()
+    expect(within(mine).getByTestId('hand-name')).toHaveTextContent('Par')
+    expect(within(mine).getByText('Sua vez')).toBeInTheDocument()
+    expect(within(mine).getByRole('button', { name: 'Pagar 80' })).toBeInTheDocument()
+  })
+
+  it('gives a spectator a plate for every seat, the bottom one included', () => {
+    render(<PokerTable view={pokerView({ you: null })} names={NAMES} />)
+    expect(screen.getByRole('region', { name: 'ana' })).toHaveTextContent('1.020')
+    expect(screen.queryByRole('region', { name: 'Seu lugar' })).toBeNull()
+  })
+
+  it('opens the raise sizing with a tap on Aumentar and closes it with Voltar', async () => {
+    render(<PokerTable view={pokerView()} names={NAMES} onAction={() => {}} />)
+    const open = screen.getByRole('button', { name: 'Aumentar' })
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(open)
+    expect(open).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+    expect(open).toHaveAttribute('aria-expanded', 'false')
+  })
+})

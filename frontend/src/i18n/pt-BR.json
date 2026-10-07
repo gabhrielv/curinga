@@ -32,7 +32,8 @@
       "D": "ouros",
       "C": "paus"
     },
-    "wild": "{{name}}, curinga"
+    "wild": "{{name}}, curinga",
+    "wildTag": "curinga"
   },
   "auth": {
     "title": "Entrar na mesa",
@@ -269,7 +270,9 @@
     "fold": "Desistir",
     "check": "Passar",
     "call": "Pagar {{amount}}",
+    "callShort": "Pagar",
     "raise": "Aumentar para {{amount}}",
+    "raiseOpen": "Aumentar",
     "allInAction": "All-in {{amount}}",
     "halfPot": "½ pote",
     "fullPot": "Pote",
@@ -301,6 +304,7 @@
       "four_of_a_kind": "Quadra",
       "straight_flush": "Straight flush",
       "five_of_a_kind": "Quina"
-    }
+    },
+    "yourSeat": "Seu lugar"
   }
 }

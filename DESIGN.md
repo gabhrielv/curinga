@@ -263,3 +263,37 @@ The grain sits under every plate and is too faint to move these ratios.
 - Hover-only affordances (phones have no hover); targets under 44 px.
 - `h-screen`, horizontal scroll at 360 px, z-index values outside the scale.
 - Game rules in components: the view from the server decides what is legal and what to show.
+
+## 10. Mesa de poker
+
+Approved on 07/10/2026 from the detailed mockup (spec F2 §7.1). Code: `frontend/src/games/poker/`.
+
+- **Layout.** You sit at the bottom without a plate; the others follow clockwise on the rim of
+  the oval. Phone: the oval is 4:5 inside the content column; from `sm` 7:5. From `lg` the page
+  has two columns, `[1fr 20rem]`: the table grows (5:4) and your seat becomes a side column that
+  sticks to the top.
+- **Your seat bar** ("Seu lugar"): your cards, the name of your hand ("(invertida)" in mint when
+  Mão invertida is on), your turn with the countdown, the balance plaque, the actions and your
+  chaos hand. On a phone it is pinned to the bottom, so your cards stay visible on your turn;
+  nothing about you lives under the oval.
+- **The plate** (`SeatPlaque`), 88 px on a phone and 112 px from `sm`:
+  - two face-down cards peek from behind its top edge (24 × 34 on a phone, 40 × 56 from `sm`);
+  - name, then chips or the status: Desistiu and Fora in `ivory-dim`, **All-in in Limelight
+    `gold-light`** (the most dramatic state on the table);
+  - on its turn, a `gold-light` border and the countdown;
+  - **the bet hangs under the plate in a pill** (a chip and the amount on `felt-edge`), and **D,
+    SB or BB sits in a badge on its top-right corner** (D ivory, the blinds lacquer with a gold
+    rule). On a 304 px table no spot on the felt clears both the plates and the board, so only
+    your own bet and marker lie on the felt, in front of you;
+  - a tap opens the public stats in a popover under the plate, over the felt, so the plate never
+    moves;
+  - Carta espiã: the spy sees the spied card face up behind the plate with the chaos ring and the
+    pill "você espiou"; everyone else sees "X espiou Y" on the target.
+- **Board and pot.** Five positions, 40 × 56 on a phone and 56 × 80 from `lg`. The wild card
+  wears the chaos ring with "curinga" in mint under it, once it is dealt. Under the board, the
+  pot plaque in Limelight with each side pot in `ivory-dim`.
+- **The action bar.** On a phone Desistir, Pagar and Aumentar share one row of `tight` buttons;
+  the amount to call sits under "Pagar" so five digits still fit a third of the row. Aumentar
+  opens the sizing (½ pote, Pote, All-in, the amount, the slider, then Voltar and "Aumentar para
+  X"), so a raise takes two taps and a stray tap never raises. From `lg` everything is visible
+  at once and a raise is one tap. Accessible names stay whole ("Pagar 80", "Aumentar para 160").

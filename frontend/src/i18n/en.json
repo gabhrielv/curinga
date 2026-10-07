@@ -32,7 +32,8 @@
       "D": "diamonds",
       "C": "clubs"
     },
-    "wild": "{{name}}, wild"
+    "wild": "{{name}}, wild",
+    "wildTag": "wild"
   },
   "auth": {
     "title": "Take a seat",
@@ -269,7 +270,9 @@
     "fold": "Fold",
     "check": "Check",
     "call": "Call {{amount}}",
+    "callShort": "Call",
     "raise": "Raise to {{amount}}",
+    "raiseOpen": "Raise",
     "allInAction": "All-in {{amount}}",
     "halfPot": "½ pot",
     "fullPot": "Pot",
@@ -301,6 +304,7 @@
       "four_of_a_kind": "Four of a kind",
       "straight_flush": "Straight flush",
       "five_of_a_kind": "Five of a kind"
-    }
+    },
+    "yourSeat": "Your seat"
   }
 }

@@ -5,12 +5,19 @@ import { PlayingCard } from '../../design/PlayingCard'
 export function Board({ cards, wildIndex }: { cards: string[]; wildIndex: number | null }) {
   const { t } = useTranslation()
   return (
-    <div role="group" aria-label={t('poker.board')} className="flex justify-center gap-1 sm:gap-1.5">
+    <div role="group" aria-label={t('poker.board')} className="flex justify-center gap-1 pb-3 sm:gap-1.5">
       {Array.from({ length: 5 }, (_, i) =>
         cards[i] ? (
-          <PlayingCard key={`${i}-${cards[i]}`} card={cards[i]!} size="sm" wild={i === wildIndex} />
+          <span key={`${i}-${cards[i]}`} className="relative">
+            <PlayingCard card={cards[i]!} size="board" wild={i === wildIndex} />
+            {i === wildIndex && (
+              <span aria-hidden className="absolute left-1/2 top-full mt-0.5 -translate-x-1/2 text-[0.625rem] font-semibold whitespace-nowrap text-chaos-mint">
+                {t('cards.wildTag')}
+              </span>
+            )}
+          </span>
         ) : (
-          <span key={i} aria-hidden className="h-14 w-10 shrink-0 rounded-md border border-dashed border-gold/40" />
+          <span key={i} aria-hidden className="h-14 w-10 shrink-0 rounded-md border border-dashed border-gold/40 lg:h-20 lg:w-14" />
         ),
       )}
     </div>
