@@ -18,8 +18,11 @@ export async function signInAsGuest(page: Page): Promise<string> {
   return (await hello.textContent())!.replace('Olá, ', '').trim()
 }
 
-export async function createRoom(page: Page, opts: { seats: number; mode: 'Desligadas' | 'Aleatórias' | 'Draft' }): Promise<string> {
+export async function createRoom(
+  page: Page, opts: { seats: number; mode: 'Desligadas' | 'Aleatórias' | 'Draft'; game?: '21' | 'Poker' },
+): Promise<string> {
   await page.getByRole('button', { name: 'Criar sala' }).click()
+  if (opts.game) await page.getByRole('button', { name: opts.game, exact: true }).click()
   await page.getByRole('combobox', { name: 'Cadeiras' }).selectOption(String(opts.seats))
   await page.getByRole('button', { name: opts.mode, exact: true }).click()
   await page.getByRole('button', { name: 'Criar sala' }).last().click()
@@ -78,4 +81,38 @@ export async function playUntilPodium(page: Page, log: PlayLog = { bets: 0, stan
 /** Names on the lobby podium marked as winners. */
 export async function winners(page: Page): Promise<string[]> {
   return page.getByRole('listitem').filter({ hasText: 'Vencedor' }).getByTestId('podium-name').allTextContents()
+}
+
+/**
+ * Plays a poker seat until the podium: discards when a draft card asks for it, otherwise shoves
+ * (or calls a shove, or checks) so the match ends within a few hands.
+ */
+export async function playPokerUntilPodium(page: Page): Promise<{ actions: number; sideScrollChecks: number }> {
+  const podium = page.getByRole('heading', { name: 'Pódio' })
+  const phone = page.viewportSize()!.width <= 400
+  const log = { actions: 0, sideScrollChecks: 0 }
+  while (!(await podium.isVisible().catch(() => false))) {
+    const discard = await clickable(page, 'Descartar')
+    const shove = await clickable(page, /^All-in [\d.]+$/)
+    const preset = await clickable(page, 'All-in')
+    // On a phone the sizing opens with a tap on Aumentar (DESIGN.md "Mesa de poker").
+    const open = await clickable(page, 'Aumentar')
+    const call = await clickable(page, /^Pagar [\d.]+$/)
+    const check = await clickable(page, 'Passar')
+    if (phone && (shove || preset || open || call || check)) {
+      await expectNoSideScroll(page)
+      log.sideScrollChecks++
+    }
+    const next = discard ?? shove ?? preset ?? open ?? call ?? check
+    if (next) {
+      await next.click().catch(() => {})
+      log.actions++
+    }
+    await page.waitForTimeout(200)
+  }
+  // The last hand's staging plays on the table until "Pular" goes away.
+  await page.getByRole('button', { name: 'Pular' }).waitFor({ state: 'detached', timeout: 15_000 }).catch(() => {})
+  await page.getByRole('dialog', { name: 'Vitória' }).getByRole('button', { name: 'Continuar' })
+    .click({ timeout: 8_000 }).catch(() => {})
+  return log
 }
