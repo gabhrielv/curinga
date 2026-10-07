@@ -29,6 +29,22 @@ export class Timeline {
 
 const reduced = () => prefersReducedMotion()
 
+/**
+ * The one screen-sized, fixed layer every flying effect draws in. It clips: a chip, a spark or a
+ * stamp that starts large near an edge never widens the page (no side scroll at 360 px, where a
+ * phone counts transformed fixed elements in the page width).
+ */
+export function fxLayer(): HTMLElement {
+  let layer = document.querySelector<HTMLElement>('body > .reward-fx-layer')
+  if (!layer) {
+    layer = document.createElement('div')
+    layer.className = 'reward-fx-layer'
+    layer.setAttribute('aria-hidden', 'true')
+    document.body.appendChild(layer)
+  }
+  return layer
+}
+
 function transient(tl: Timeline, parent: Element, el: HTMLElement, ms: number): void {
   parent.appendChild(el)
   tl.at(ms, () => el.remove())
@@ -83,7 +99,7 @@ export function flyChips(tl: Timeline, from: Element | null, to: Element | null,
       { transform: `translate(${tx - sx}px, ${ty - sy}px) scale(.9) rotate(360deg)`, opacity: 1, offset: 0.92 },
       { transform: `translate(${tx - sx}px, ${ty - sy}px) scale(.9)`, opacity: 0 },
     ], { duration: 700, delay: delay + i * 70, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'both' })
-    transient(tl, document.body, chip, delay + i * 70 + 700)
+    transient(tl, fxLayer(), chip, delay + i * 70 + 700)
   }
 }
 

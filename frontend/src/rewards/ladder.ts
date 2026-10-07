@@ -2,7 +2,7 @@ import { boom, chord, clink, fanfare, sweep, thump, tick } from '../audio/sfx'
 import { burstGold, rainDrop } from '../design/effects'
 import { prefersReducedMotion } from '../design/motion'
 import type { HandRank } from '../net/protocol'
-import type { Timeline } from './effects'
+import { fxLayer, type Timeline } from './effects'
 import type { Rung } from './pokerDetect'
 
 /*
@@ -32,7 +32,7 @@ function fixed(tl: Timeline, className: string, at: Point, ms: number, html = ''
   el.style.left = `${at.x}px`
   el.style.top = `${at.y}px`
   el.innerHTML = html
-  document.body.appendChild(el)
+  fxLayer().appendChild(el)
   tl.at(ms, () => el.remove())
   tl.onCancel(() => el.remove())
   return el
