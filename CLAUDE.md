@@ -41,6 +41,7 @@ uv run pytest                                # unit + property + integration
 uv run mypy --strict app && uv run ruff check && uv run ruff format --check
 uv run lint-imports && uv run alembic check
 uv run uvicorn app.main:app --reload         # API on :8000
+uv run python -m app.scripts.verify <match_id>  # re-simulate a finished match and check its seed
 
 cd frontend && npm ci
 npm run dev                                  # Vite on :5173 (proxies /api and /ws to :8000)
