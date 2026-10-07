@@ -1,0 +1,208 @@
+"""Immutable state, config and actions for the poker (No-Limit Texas Hold'em) engine."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+from typing import Literal
+
+from app.engine.core.rng import RngState
+from app.engine.core.types import SeatId
+from app.engine.events.draft import DraftState
+from app.engine.events.modes import EventsMode
+from app.engine.events.scheduler import SchedulerState
+
+# (small, big) per level (spec F2 §3.2); past the table each level doubles the previous one.
+BLIND_LEVELS: tuple[tuple[int, int], ...] = (
+    (10, 20),
+    (15, 30),
+    (25, 50),
+    (50, 100),
+    (75, 150),
+    (100, 200),
+    (150, 300),
+    (200, 400),
+    (300, 600),
+    (400, 800),
+    (600, 1200),
+    (800, 1600),
+    (1000, 2000),
+)
+MAX_HAND_LIMIT = 500
+
+
+def blinds_at(level: int) -> tuple[int, int]:
+    """(small, big) of a 0-based level."""
+    if level < len(BLIND_LEVELS):
+        return BLIND_LEVELS[level]
+    small, big = BLIND_LEVELS[-1]
+    factor = 2 ** (level - len(BLIND_LEVELS) + 1)
+    return small * factor, big * factor
+
+
+class Phase(StrEnum):
+    BETTING = "betting"
+    HAND_END = "hand_end"  # transient inside apply(); never visible outside
+    DISCARDING = "discarding"
+    OVER = "over"
+
+
+class Street(StrEnum):
+    PREFLOP = "preflop"
+    FLOP = "flop"
+    TURN = "turn"
+    RIVER = "river"
+
+
+BOARD_SIZE = {Street.PREFLOP: 0, Street.FLOP: 3, Street.TURN: 4, Street.RIVER: 5}
+NEXT_STREET = {Street.PREFLOP: Street.FLOP, Street.FLOP: Street.TURN, Street.TURN: Street.RIVER}
+
+
+@dataclass(frozen=True, slots=True)
+class PokerConfig:
+    seats: int
+    starting_chips: int = 1000
+    hand_limit: int = 0  # 0 = no limit: play until one player has every chip
+    hands_per_level: int = 10  # blind speed: slow 15, normal 10, turbo 5
+    events_mode: EventsMode = EventsMode.OFF
+    chosen_events: tuple[str, ...] = ()
+    initial_hands: tuple[tuple[str, ...], ...] = ()  # chaos cards per seat (room series)
+
+    def __post_init__(self) -> None:
+        if not 2 <= self.seats <= 6:
+            raise ValueError("seats must be 2..6")
+        if self.starting_chips < 2 * BLIND_LEVELS[0][1]:
+            raise ValueError("starting_chips must cover two big blinds")
+        if not 0 <= self.hand_limit <= MAX_HAND_LIMIT:
+            raise ValueError(f"hand_limit must be 0..{MAX_HAND_LIMIT}")
+        if self.hands_per_level < 1:
+            raise ValueError("hands_per_level must be positive")
+        if self.initial_hands and len(self.initial_hands) != self.seats:
+            raise ValueError("initial_hands must have one entry per seat")
+
+
+@dataclass(frozen=True, slots=True)
+class Stats:
+    """Public per-match counts, built only from public actions (spec F2 §6.1)."""
+
+    hands: int = 0  # hands dealt in
+    vpip: int = 0  # hands with chips put in voluntarily before the flop
+    pfr: int = 0  # hands with a raise before the flop
+    showdowns: int = 0  # hands shown at a showdown
+
+
+@dataclass(frozen=True, slots=True)
+class Player:
+    seat: SeatId
+    chips: int  # behind: not in the pot yet
+    eliminated: bool = False
+    hole: tuple[str, ...] = ()  # secret: only the seat itself sees it
+    folded: bool = False
+    bet: int = 0  # put in during the current street
+    invested: int = 0  # put in during the whole hand (side pots)
+    acted: bool = False  # acted since the street's last full raise
+    voluntary: bool = False  # counted for VPIP this hand
+    raised_pre: bool = False  # counted for PFR this hand
+    stats: Stats = field(default_factory=Stats)
+    chaos_hand: tuple[str, ...] = ()
+    pending_discard: bool = False
+
+    @property
+    def in_hand(self) -> bool:
+        return bool(self.hole) and not self.folded
+
+    @property
+    def all_in(self) -> bool:
+        return self.in_hand and self.chips == 0
+
+
+@dataclass(frozen=True, slots=True)
+class PublicAction:
+    """One line of the hand's public history (blinds included)."""
+
+    seat: SeatId
+    kind: str  # small_blind | big_blind | fold | check | call | raise | all_in
+    amount: int  # the seat's total bet for the street after the action
+    street: Street
+
+
+@dataclass(frozen=True, slots=True)
+class ShownHand:
+    seat: SeatId
+    cards: tuple[str, ...]
+    category: str
+    best: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class PotResult:
+    amount: int
+    winners: tuple[SeatId, ...]
+    eligible: tuple[SeatId, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class HandResult:
+    """The public outcome of a finished hand (spec F2 §7.2). Folded cards never appear."""
+
+    hand_no: int
+    board: tuple[str, ...]
+    wild_index: int | None  # only when the wild position was dealt
+    inverted: bool
+    shown: tuple[ShownHand, ...]
+    pots: tuple[PotResult, ...]
+    deltas: tuple[int, ...]
+    eliminated: tuple[SeatId, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class SpyMark:
+    spy: SeatId
+    target: SeatId
+    card: int  # secret: which of the target's two cards the spy sees
+
+
+@dataclass(frozen=True, slots=True)
+class PokerState:
+    config: PokerConfig
+    phase: Phase
+    hand_no: int
+    button: SeatId
+    players: tuple[Player, ...]
+    deck: tuple[str, ...]  # this hand's shuffled deck; secret
+    deck_pos: int
+    board: tuple[str, ...]
+    street: Street
+    to_act: SeatId | None
+    current_bet: int
+    min_raise: int  # size of the street's last full raise (at least the big blind)
+    blinds: tuple[int, int]  # this hand's (small, big), chaos events included
+    sb_seat: SeatId | None
+    bb_seat: SeatId | None
+    hand_start_chips: tuple[int, ...]
+    history: tuple[PublicAction, ...]
+    scheduler: SchedulerState
+    draft: DraftState
+    deck_rng: RngState
+    events_rng: RngState
+    draft_rng: RngState
+    secret_rng: RngState
+    wild_index: int | None = None  # this hand's wild board position; secret until dealt
+    inverted: bool = False  # this hand's pots go to the weakest hand
+    spy: SpyMark | None = None
+    hand_facts: tuple[str, ...] = ()  # public fact names since the last boundary
+    last_hand: HandResult | None = None
+    draft_awards: tuple[tuple[SeatId, str], ...] = ()
+
+
+ActionKind = Literal[
+    "fold", "check", "call", "raise", "all_in", "play_card", "discard_card", "timeout"
+]
+
+
+@dataclass(frozen=True, slots=True)
+class Action:
+    kind: ActionKind
+    seat: SeatId
+    amount: int = 0  # raise: the seat's total bet for the street
+    index: int = 0  # play_card / discard_card

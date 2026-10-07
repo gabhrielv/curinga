@@ -9,16 +9,10 @@ from typing import Literal
 from app.engine.core.rng import RngState
 from app.engine.core.types import SeatId
 from app.engine.events.draft import DraftState
+from app.engine.events.modes import EventsMode as EventsMode  # re-exported for the 21
 from app.engine.events.scheduler import SchedulerState
 
 MAX_DECKS = 8  # bounds the shoe built on every reshuffle
-
-
-class EventsMode(StrEnum):
-    OFF = "off"
-    CHOSEN = "chosen"
-    RANDOM = "random"
-    DRAFT = "draft"
 
 
 class Phase(StrEnum):

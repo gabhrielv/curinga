@@ -24,7 +24,7 @@ Web app with **21 (blackjack), Texas Hold'em poker and chess**, each with a laye
 
 ```
 backend/   Python 3.12 · uv · FastAPI · SQLAlchemy 2 (async) · Alembic · Postgres 16
-  app/engine/    pure rules: core/ (rng, commit, context, types), events/, blackjack/, bots/
+  app/engine/    pure rules: core/ (rng, commit, context, types), events/, blackjack/, poker/, bots/
   app/services/  business rules (auth, rooms, matches, replays, recovery)
   app/api/ app/ws/ app/db/ app/core/
 frontend/  Vite · React · TypeScript · Tailwind v4 · Motion · Zustand · TanStack Query · react-i18next
