@@ -299,7 +299,8 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
   }, [])
 
   return (
-    <div ref={root} className="pointer-events-none absolute inset-0 z-30">
+    // Clipped to the table: a pop that starts large, or a long ribbon, never widens the page (RF-5).
+    <div ref={root} className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
       {status && <p role="status" className="sr-only">{status}</p>}
       <div ref={nameHost} data-reward="name" className="absolute inset-x-0 h-16" />
       <div ref={valueHost} data-reward="value" className="absolute inset-x-0 h-20" />

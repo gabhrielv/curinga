@@ -103,7 +103,7 @@ describe('PokerRewardLayer, staged on the seats', () => {
     expect(document.querySelector('[data-reward="allin-stamp"]')).toBeNull()
     rerender(<Table view={pokerView({ hand: 12, board: ['KS', '7D', 'QH'], seats: [pokerSeat(0, { chips: 0, bet: 1020, all_in: true }), pokerSeat(1, { chips: 0, bet: 980, all_in: true }), before.seats[2]!],
       you: { ...before.you!, legal: [] } })} />)
-    expect(screen.getByRole('region', { name: 'A Rocha' }).querySelector('[data-reward="allin-stamp"]')).toHaveTextContent('All-in')
+    expect(document.querySelector('.reward-fx-layer [data-reward="allin-stamp"]')).toHaveTextContent('All-in') // clipped to the screen
   })
 
   it('answers chips, folds and all-ins at once, and skips a staging on tap', () => {
@@ -127,5 +127,13 @@ describe('PokerRewardLayer, staged on the seats', () => {
     expect(within(screen.getByRole('region', { name: 'A Rocha' })).getByRole('img', { name: 'ás de espadas' })).toBeInTheDocument()
     expect(announced()).toContain('Ana leva 1.200 com Trinca')
     expect(useRewardStore.getState().held).toBeNull()
+  })
+})
+
+describe('PokerRewardLayer bounds', () => {
+  it('clips what it stages to the table, so a big pop or a long ribbon never scrolls the page sideways', () => {
+    render(<Table view={before} />)
+    const stage = document.querySelector('[data-reward="stage"]')!
+    expect(stage.querySelector('[data-reward="name"]')!.parentElement).toHaveClass('overflow-hidden')
   })
 })
