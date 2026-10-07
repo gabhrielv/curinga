@@ -15,7 +15,17 @@ ENGINE = Path(__file__).resolve().parents[3] / "app" / "engine"
 
 # Extend deliberately, only with modules that do no I/O and hold no clock or entropy source.
 ALLOWED_STDLIB = frozenset(
-    {"__future__", "collections", "dataclasses", "enum", "functools", "hashlib", "hmac", "typing"}
+    {
+        "__future__",
+        "collections",
+        "dataclasses",
+        "enum",
+        "functools",
+        "hashlib",
+        "hmac",
+        "itertools",
+        "typing",
+    }
 )
 FORBIDDEN_NAMES = frozenset(
     {"__builtins__", "__import__", "breakpoint", "compile", "eval", "exec", "input", "open"}
