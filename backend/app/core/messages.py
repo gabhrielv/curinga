@@ -64,6 +64,10 @@ MESSAGES: dict[str, dict[Locale, str]] = {
         "pt-BR": "O replay fica disponível quando a partida termina.",
         "en": "The replay is available once the match ends.",
     },
+    "REPLAY_OUTDATED": {
+        "pt-BR": "Replay indisponível: regras antigas.",
+        "en": "Replay unavailable: old rules.",
+    },
     "INTERNAL_ERROR": {
         "pt-BR": "Algo deu errado do nosso lado.",
         "en": "Something went wrong on our side.",

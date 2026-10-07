@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from app.db.models import Match, MatchAction, Room
 from app.db.repositories import rooms as repo
 from app.db.repositories import users as users_repo
+from app.engine.version import RULES_VERSION
 from app.services.games import adapter_for
 from app.services.matches import MatchService
 from app.services.room_config import RoomConfig
@@ -37,6 +38,12 @@ async def recover(rooms: RoomService, matches: MatchService) -> int:
         for row in open_rooms:
             host = await users_repo.get_user(session, row.host_id)
             match_row = await repo.in_progress_match(session, row.id)
+            if match_row is not None and match_row.rules_version != RULES_VERSION:
+                # Old rules would re-simulate a different match: end it instead.
+                log.warning("aborting match %s played under old rules", match_row.id)
+                await repo.finish_match(session, match_row.id, "aborted", None)
+                await session.commit()
+                match_row = None
             hands = await repo.room_hands(session, row.id)
             actions = list(await repo.actions(session, match_row.id)) if match_row else []
             room = _rebuild_room(row, host.username if host else "?", hands)

@@ -16,6 +16,7 @@ from app.db.repositories import rooms as repo
 from app.db.session import Database
 from app.engine.core.commit import seed_commit
 from app.engine.core.types import EngineError
+from app.engine.version import RULES_VERSION
 from app.services.games import adapter_for
 from app.services.runtime import LiveMatch, RoomRuntime, SeatSlot
 
@@ -71,6 +72,7 @@ class MatchService:
                     config=room.config.model_dump(mode="json"),
                     seed_commit=commit,
                     seed=seed,
+                    rules_version=RULES_VERSION,
                     seats=[
                         {**slot.to_json(), "initial_hand": list(hands[i])}
                         for i, slot in enumerate(seats)
