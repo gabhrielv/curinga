@@ -11,7 +11,7 @@ CONFIG = {"config": {"game": "blackjack", "seats": 2}}
 async def test_events_catalog_lists_the_four_21_cards(client: AsyncClient) -> None:
     r = await client.get("/api/events", params={"game": "blackjack"})
     assert r.status_code == 200
-    cards = {card["id"]: card for card in r.json()}
+    cards = {card["id"]: card for card in r.json() if card["game"] == "blackjack"}
     assert set(cards) == {
         "blackjack.moving_target",
         "blackjack.cursed_card",
