@@ -279,7 +279,7 @@ class MatchService:
             try:
                 action = match.adapter.rules.parse_action(seat, payload)
                 await self.apply(room, action, actor="bot")
-            except AppError as exc:  # a buggy bot must never freeze the table
+            except (AppError, EngineError) as exc:  # a buggy bot must never freeze the table
                 log.warning("bot move rejected (%s); timing the seat out", exc.code)
                 await self.apply(room, match.adapter.timeout_action(seat), actor="system")
 

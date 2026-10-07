@@ -120,3 +120,30 @@ async def test_the_verify_cli_reports_and_exits(
     assert await verify_cli.run(room.match.id) == 1
     assert capsys.readouterr().out.strip() == "replay indisponível: regras antigas"
     assert verify_cli.main(["not-a-uuid"]) == 2
+
+
+async def test_a_match_stopped_before_the_end_says_so_instead_of_waiting(
+    app: FastAPI, services: Any, client: AsyncClient
+) -> None:
+    rooms, _ = services
+    host = await make_user(app, "rules_closed")
+    room, token = await rooms.create(host, BlackjackRoomConfig(seats=2, events_mode="random"))
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    await rooms.start_match(conn, host)
+    assert room.match is not None
+    match_id = room.match.id
+    await rooms.close(conn, host)  # the host closes the room mid-match: the match is aborted
+    r = await client.get(f"/api/replays/{match_id}", headers={"Accept-Language": "pt-BR"})
+    assert r.status_code == 409
+    assert r.json() == {
+        "error": {
+            "REPLAY_ABORTED": {
+                "message": "Essa partida foi interrompida antes do fim e não tem replay."
+            }
+        }
+    }
+    result = await verify_match(app.state.db, match_id)
+    assert not result.ok
+    assert result.message == "a partida foi interrompida antes do fim e não tem replay"

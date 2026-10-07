@@ -229,7 +229,8 @@
     "REPLAY_NOT_AVAILABLE": "The replay is available once the match ends.",
     "INTERNAL_ERROR": "Something went wrong on our side.",
     "NETWORK": "Cannot reach the server.",
-    "REPLAY_OUTDATED": "Replay unavailable: old rules."
+    "REPLAY_OUTDATED": "Replay unavailable: old rules.",
+    "REPLAY_ABORTED": "This match was stopped before the end and has no replay."
   },
   "rewards": {
     "skip": "Skip",

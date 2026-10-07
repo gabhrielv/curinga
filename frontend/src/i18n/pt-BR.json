@@ -229,7 +229,8 @@
     "REPLAY_NOT_AVAILABLE": "O replay fica disponível quando a partida termina.",
     "INTERNAL_ERROR": "Algo deu errado do nosso lado.",
     "NETWORK": "Sem conexão com o servidor.",
-    "REPLAY_OUTDATED": "Replay indisponível: regras antigas."
+    "REPLAY_OUTDATED": "Replay indisponível: regras antigas.",
+    "REPLAY_ABORTED": "Essa partida foi interrompida antes do fim e não tem replay."
   },
   "rewards": {
     "skip": "Pular",

@@ -1,10 +1,6 @@
-import type { components } from '../net/schema'
+import type { Game, PokerRoomConfig, BlackjackRoomConfig } from '../net/protocol'
 
-export type BlackjackRoomConfig = components['schemas']['BlackjackRoomConfig']
-export type PokerRoomConfig = components['schemas']['PokerRoomConfig']
-export type RoomConfig = BlackjackRoomConfig | PokerRoomConfig
-export type Game = RoomConfig['game']
-export type EventsMode = RoomConfig['events_mode']
+export type { BlackjackRoomConfig, EventsMode, Game, PokerRoomConfig, RoomConfig } from '../net/protocol'
 
 export const GAMES: Game[] = ['blackjack', 'poker']
 

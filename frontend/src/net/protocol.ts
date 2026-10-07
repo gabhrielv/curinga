@@ -1,27 +1,11 @@
-export type EventsMode = 'off' | 'chosen' | 'random' | 'draft'
+import type { components } from './schema'
 
-export interface BlackjackRoomConfig {
-  game: 'blackjack'
-  seats: number
-  total_rounds: 10 | 15 | 20
-  events_mode: EventsMode
-  chosen_events: string[]
-  fill_with_bots: boolean
-}
-
-export interface PokerRoomConfig {
-  game: 'poker'
-  seats: number
-  starting_chips: 1000 | 2000
-  hand_limit: 0 | 30 | 50
-  blind_speed: 'slow' | 'normal' | 'turbo'
-  events_mode: EventsMode
-  chosen_events: string[]
-  fill_with_bots: boolean
-}
-
+// Room configs are the generated API schema (npm run gen:api): one definition, never out of step with the server.
+export type BlackjackRoomConfig = components['schemas']['BlackjackRoomConfig']
+export type PokerRoomConfig = components['schemas']['PokerRoomConfig']
 export type RoomConfig = BlackjackRoomConfig | PokerRoomConfig
 export type Game = RoomConfig['game']
+export type EventsMode = RoomConfig['events_mode']
 
 export interface LobbySeat {
   user_id: string

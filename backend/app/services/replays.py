@@ -30,6 +30,8 @@ async def _load(db: Database, match_id: uuid.UUID) -> tuple[Match, Sequence[Matc
         match = await repo.get_match(session, match_id)
         if match is None:
             raise AppError("MATCH_NOT_FOUND", 404)
+        if match.status == "aborted":
+            raise AppError("REPLAY_ABORTED", 409)  # stopped before the end: it never will be
         if match.status != "finished":
             raise AppError("REPLAY_NOT_AVAILABLE", 409)
         if match.rules_version != RULES_VERSION:
@@ -81,6 +83,7 @@ async def verify_match(db: Database, match_id: uuid.UUID) -> Verification:
         messages = {
             "MATCH_NOT_FOUND": "partida não encontrada",
             "REPLAY_NOT_AVAILABLE": "a partida ainda não terminou",
+            "REPLAY_ABORTED": "a partida foi interrompida antes do fim e não tem replay",
             "REPLAY_OUTDATED": "replay indisponível: regras antigas",
         }
         return Verification(False, messages[exc.code])
