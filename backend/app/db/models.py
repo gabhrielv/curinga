@@ -117,8 +117,6 @@ class Match(Base):
     # Secret until the match ends. Never UNIQUE: a violation would print the seed in the log.
     seed: Mapped[bytes] = mapped_column(LargeBinary(16))
     status: Mapped[str] = mapped_column(String(16), default="in_progress", index=True)
-    # The engine rules the match was played under (app.engine.version); 1 = before F2.
-    rules_version: Mapped[int] = mapped_column(Integer, server_default="1")
     seats: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
