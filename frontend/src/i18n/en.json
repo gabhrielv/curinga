@@ -311,6 +311,31 @@
       "straight_flush": "Straight flush",
       "five_of_a_kind": "Five of a kind"
     },
-    "yourSeat": "Your seat"
+    "yourSeat": "Your seat",
+    "said": {
+      "small_blind": "Small blind {{amount}}",
+      "big_blind": "Big blind {{amount}}",
+      "check": "Checked",
+      "call": "Called {{amount}}",
+      "bet": "Bet {{amount}}",
+      "raise": "Raised to {{amount}}",
+      "all_in": "All-in {{amount}}",
+      "fold": "Folded",
+      "timeout": "Time's up",
+      "timeoutCheck": "Checked (time)",
+      "won": "Won {{amount}}"
+    },
+    "told": {
+      "small_blind": "{{name}} posted the small blind of {{amount}}",
+      "big_blind": "{{name}} posted the big blind of {{amount}}",
+      "check": "{{name}} checked",
+      "call": "{{name}} called {{amount}}",
+      "bet": "{{name}} bet {{amount}}",
+      "raise": "{{name}} raised to {{amount}}",
+      "all_in": "{{name}} went all in with {{amount}}",
+      "fold": "{{name}} folded",
+      "timeout": "Time's up for {{name}}",
+      "timeoutCheck": "Time's up for {{name}}, who checked"
+    }
   }
 }

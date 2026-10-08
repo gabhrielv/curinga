@@ -9,9 +9,8 @@ import { ActionBar } from './ActionBar'
 import { Board } from './Board'
 import { BetStack, DealerDisc, Deck, PotPile } from './FeltPieces'
 import { ChaosHand } from './ChaosHand'
-import type { PokerTableProps } from './PokerTable'
+import type { LayoutProps } from './PokerTable'
 import { SeatPlaque } from './SeatPlaque'
-import type { TableData } from './tableData'
 import { TableCard } from './TableCard'
 
 const at = (p: Pt) => {
@@ -25,7 +24,7 @@ const at = (p: Pt) => {
  * my cards lie on the felt at the bottom with my hand's name and my chaos cards beside them, and
  * every action is on one bar under the table.
  */
-export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d }: PokerTableProps & { d: TableData }) {
+export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, rootRef }: LayoutProps) {
   const { t, format, you, me, held, reveal, staging, order, name, spyNote, spiedIndex, faceUp, marker, myTurn, board, wild, complete, live, hole, handRank, inverted, hand, myStaged } = d
   const n = order.length
   const k = (seat: number) => order.indexOf(seat)
@@ -43,7 +42,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d }:
   const status = myTurn ? t('blackjack.yourTurn') : view.to_act !== null ? t('blackjack.waitingFor', { name: name(view.to_act) }) : null
 
   return (
-    <div data-reward="table" data-hand={hand} data-layout="wide" className="flex flex-col gap-3">
+    <div ref={rootRef} data-reward="table" data-hand={hand} data-layout="wide" className="flex flex-col gap-3">
       <div className="flex min-h-11 items-center justify-between gap-6 px-1">
         <p className="flex items-center gap-3 text-sm font-semibold">
           <span>{view.hand_limit ? t('poker.handOf', { hand: view.hand, total: view.hand_limit }) : t('poker.hand', { hand: view.hand })}</span>
@@ -113,7 +112,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d }:
             <div className="absolute inset-x-0 top-0 aspect-[30/17]">
               {/* My cards on the felt; my hand's name to their left and my chaos cards to their right ride with them. */}
               <div className="absolute -translate-x-1/2 -translate-y-1/2" style={at(DESK.myCards)}>
-                <div data-reward="my-seat" className="flex min-h-[118px] min-w-[150px] justify-center">
+                <div data-reward="my-seat" data-place="felt" className="flex min-h-[118px] min-w-[150px] justify-center">
                   {felt.map((card, i) => (
                     <span key={`${hand}-${i}`} className={i === 0 ? '-rotate-6 translate-x-1.5' : 'rotate-6 -translate-x-1.5'}>
                       <TableCard motionKey={`${hand}:me-${i}`} card={card} size="mine" />
@@ -135,7 +134,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d }:
             <div className="pointer-events-auto absolute bottom-0 left-1/2 flex h-[78px] w-[min(calc(100vw-5rem),78rem)] -translate-x-1/2 items-center gap-4 rounded-[20px] border border-gold/45 bg-[linear-gradient(var(--color-room-raised),var(--color-room))] px-4 shadow-[0_18px_30px_-18px_#000]">
               {staging && hole.length > 0 && (
                 // While a finished hand is staged on the felt, the live hand (I may be deciding in it) waits here.
-                <div data-reward="my-seat" className="flex shrink-0 items-center gap-2">
+                <div data-reward="my-seat" data-place="bar" className="flex shrink-0 items-center gap-2">
                   <div className="flex">
                     {hole.map((card, i) => (
                       <span key={`${view.hand}-${i}`} className={i === 0 ? '-rotate-6 translate-x-1' : 'rotate-[5deg] -translate-x-1'}>
