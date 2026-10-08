@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, type RefObject, useRef } from 'react'
 import { BalancePlaque } from '../../design/BalancePlaque'
 import { Chip } from '../../design/Chip'
 import { Countdown } from '../../design/Countdown'
@@ -6,6 +6,7 @@ import { cx } from '../../design/cx'
 import { DESKTOP, useMedia } from '../../design/useMedia'
 import type { ActionPayload, PokerView } from '../../net/protocol'
 import { potLines } from '../../rewards/handLines'
+import { useTableMotion } from '../../table/useTableMotion'
 import { ChaosCartouche } from '../blackjack/ChaosCartouche'
 import { ActionBar } from './ActionBar'
 import { ChaosHand } from './ChaosHand'
@@ -34,8 +35,19 @@ export interface PokerTableProps {
 export function PokerTable(props: PokerTableProps) {
   const desktop = useMedia(DESKTOP)
   const d = useTableData(props.view, props.names)
-  return desktop ? <DeskTable {...props} d={d} /> : <PhoneTable {...props} d={d} />
+  const root = useRef<HTMLDivElement>(null)
+  const live = useRef<HTMLParagraphElement>(null)
+  // The motion layer plays on the live table only (it comes with the reward layer); replays stay still.
+  useTableMotion(root, live, props.view, { enabled: props.rewards !== undefined, staging: d.staging, names: props.names })
+  return (
+    <>
+      {desktop ? <DeskTable {...props} d={d} rootRef={root} /> : <PhoneTable {...props} d={d} rootRef={root} />}
+      <p ref={live} className="sr-only" aria-live="polite" />
+    </>
+  )
 }
+
+export type LayoutProps = PokerTableProps & { d: TableData; rootRef: RefObject<HTMLDivElement | null> }
 
 const at = (spot: Spot) => ({ left: `${spot.left}%`, top: `${spot.top}%` })
 // A plate is centered on its spot but kept whole inside the table box (no side scroll at 360 px).
@@ -44,12 +56,12 @@ const plateAt = (spot: Spot) => ({
   top: `clamp(3.5rem, ${spot.top}%, calc(100% - 3.5rem))`,
 })
 
-function PhoneTable({ view, onAction, deadlines = {}, rewards, names, d }: PokerTableProps & { d: TableData }) {
+function PhoneTable({ view, onAction, deadlines = {}, rewards, names, d, rootRef }: LayoutProps) {
   const { t, format, you, me, held, reveal, order, name, spyNote, spiedIndex, faceUp, marker, myTurn, board, wild, live, hole, handRank, inverted, hand } = d
 
   return (
     // minmax(0, 1fr): the column never grows past the page to fit a long name (no side scroll at 360 px).
-    <div data-reward="table" data-hand={hand} className="grid grid-cols-[minmax(0,1fr)] gap-3">
+    <div ref={rootRef} data-reward="table" data-hand={hand} className="grid grid-cols-[minmax(0,1fr)] gap-3">
       <div data-reward="stage" className="relative flex flex-col gap-2">
         <div className="flex justify-between px-1 text-xs font-semibold sm:text-sm">
           <span>{view.hand_limit ? t('poker.handOf', { hand: view.hand, total: view.hand_limit }) : t('poker.hand', { hand: view.hand })}</span>
@@ -132,7 +144,7 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, names, d }: Poker
           className="sticky bottom-5 z-10 flex flex-col gap-2 rounded-2xl border border-gold/45 bg-room p-3 sm:bottom-7">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2.5">
-              <div data-reward="my-seat" className="flex shrink-0">
+              <div data-reward="my-seat" data-place="bar" className="flex shrink-0">
                 {hole.map((card, i) => (
                   <div key={`${view.hand}-${i}`} className={i === 0 ? '-rotate-6 translate-x-1' : 'rotate-[5deg] -translate-x-1'}>
                     <TableCard motionKey={`${view.hand}:me-${i}`} card={card} size="hand" />

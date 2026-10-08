@@ -311,6 +311,31 @@
       "straight_flush": "Straight flush",
       "five_of_a_kind": "Quina"
     },
-    "yourSeat": "Seu lugar"
+    "yourSeat": "Seu lugar",
+    "said": {
+      "small_blind": "Small blind {{amount}}",
+      "big_blind": "Big blind {{amount}}",
+      "check": "Passou",
+      "call": "Pagou {{amount}}",
+      "bet": "Apostou {{amount}}",
+      "raise": "Aumentou para {{amount}}",
+      "all_in": "All-in {{amount}}",
+      "fold": "Desistiu",
+      "timeout": "Tempo esgotado",
+      "timeoutCheck": "Passou (tempo)",
+      "won": "Ganhou {{amount}}"
+    },
+    "told": {
+      "small_blind": "{{name}} pôs o small blind de {{amount}}",
+      "big_blind": "{{name}} pôs o big blind de {{amount}}",
+      "check": "{{name}} passou",
+      "call": "{{name}} pagou {{amount}}",
+      "bet": "{{name}} apostou {{amount}}",
+      "raise": "{{name}} aumentou para {{amount}}",
+      "all_in": "{{name}} foi all-in com {{amount}}",
+      "fold": "{{name}} desistiu",
+      "timeout": "Tempo esgotado para {{name}}",
+      "timeoutCheck": "Tempo esgotado para {{name}}, que passou"
+    }
   }
 }
