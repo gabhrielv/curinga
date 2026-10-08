@@ -126,6 +126,8 @@ As cadeiras de bot recebem as personalidades em rodízio (Rocha, Maníaco, Pesca
 ## 7. Frontend
 
 ### 7.1 Mesa oval (Salle Privée)
+> **Atualizado em 08/10/2026:** no desktop vale o layout A da spec `2026-10-07-poker-table-motion-design.md` §3 (a mesa ocupa a tela, minhas cartas no feltro, uma barra de ações embaixo).
+
 - Você sempre embaixo; os demais em sentido horário pela borda da mesa oval. No desktop a mesa cresce e as plaquinhas ficam maiores.
 - **Cada cadeira:**
   - nome, fichas e status (Desistiu, All-in ou o cronômetro na vez);
@@ -169,7 +171,7 @@ As cadeiras de bot recebem as personalidades em rodízio (Rocha, Maníaco, Pesca
   | 6 | straight flush ou quina | tudo do 5, mais a sala escurecendo, raios girando e cada letra caindo com um tranco |
 
   **Dobrar o meu stack ou eliminar alguém sobe um degrau** (até o 6) e carimba a faixa "Dobrou!" ou "Eliminou X" no fim. Com movimento reduzido, só o nome e o valor aparecem, e o saldo mostra o valor final.
-- **Instantâneos:** clique de fichas ao apostar, som suave ao desistir. **All-in** (mockup aprovado em 07/10/2026), sem travar a mesa:
+- **Instantâneos** (desde 08/10/2026, cada ação da mesa tem a coreografia da spec `2026-10-07-poker-table-motion-design.md` §4, e mãos que terminam juntas chegam em `recent_hands` e são todas encenadas): clique de fichas ao apostar, som suave ao desistir. **All-in** (mockup aprovado em 07/10/2026), sem travar a mesa:
   - **o meu:** o saldo zera e as fichas deslizam para o feltro na minha frente; "All-in" carimba no meio da mesa com onda de choque, a borda dourada acende e a tela dá um tranco grave; a barra mostra "All-in" no lugar do saldo;
   - **o de outro:** a plaquinha vira "All-in" em dourado e solta um carimbo menor com faíscas; se a decisão é minha, o botão Pagar pulsa com o valor novo;
   - **all-in pago, a mesa corre:** na encenação, as cartas de quem está all-in viram **antes** da mesa correr; cada carta que falta desce virada, balança e só então vira (o river demora mais), num batimento grave que acelera; os nomes das mãos só aparecem com a mesa completa.

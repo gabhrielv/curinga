@@ -186,7 +186,8 @@ The grain sits under every plate and is too faint to move these ratios.
   **action bar pinned to the bottom** in thumb reach (`pb-[env(safe-area-inset-bottom)]`).
 - **Touch targets** at least 44 x 44 px (`min-h-11 min-w-11`), at least 8 px apart.
 - **Containers:** `max-w-5xl mx-auto px-4`, kept inside the gold frame. Full-height screens
-  use `min-h-dvh`, never `h-screen`.
+  use `min-h-dvh`, never `h-screen`. The desktop poker table (layout A, §10) widens the column
+  to 90rem from `lg` (`.salle-column` follows `[data-layout="wide"]`).
 - **Grid over flex math.** CSS Grid for seats and menus; no percentage `calc()` widths.
 - **Z-index scale:** room `-z-10`, content 0, sticky action bar `z-10`, reward layer `z-30`,
   chaos announcement `z-40`, victory screen and dialogs `z-50`.
@@ -194,10 +195,13 @@ The grain sits under every plate and is too faint to move these ratios.
 
 ## 6. Motion & Interaction
 
-- **Every animation answers a game event** (bet, card, result, chaos, victory) or a tap.
-  Nothing loops at rest: no breathing seats, no pulsing glows, no turning background.
-- **Engine:** Motion (`motion/react`) for component motion; the reward layer drives the DOM
-  hooks with WAAPI (`Element.animate`). Animate only `transform`, `opacity` and `filter`.
+- **Every animation answers a game event** (bet, card, result, chaos, victory) or a tap. At
+  rest only the five loops of the live poker table move (§10, "At rest"): the lamp, the dust,
+  the twinkles, the rim light and my cards tilting toward the mouse. They stop under reduced
+  motion and never appear on replays. No breathing seats, no pulsing glows elsewhere.
+- **Engine:** Motion (`motion/react`) for component springs; GSAP (`frontend/src/table/`) for
+  the poker table's motion; the reward layer's stagings keep WAAPI (`Element.animate`). Animate
+  only `transform`, `opacity` and `filter`.
 - **Springs** (`design/motion.ts`): `snap` for cards and chips, `pop` for number bumps. CSS
   transitions use `ease-snappy` (`cubic-bezier(0.16, 1, 0.3, 1)`).
 - **Round outcome** (2 to 4.5 s): the dealer's hole card flips, the dealer draws card by
@@ -248,12 +252,16 @@ The grain sits under every plate and is too faint to move these ratios.
   final value. Components read `usePrefersReducedMotion()`; the app shell sets
   `<html data-reduced-motion>` so the global CSS collapse applies too.
 - **Timers:** the decision countdown is a pill with seconds left; under 5 s it turns
-  `danger`. No ticking sound.
+  `danger`. On the poker table a gold ring drains around the plate whose turn it is; in the
+  last 5 s it turns `danger` and the plate trembles once a second with a short tick.
 
 ## 7. Sound
 
-- Small synthesized effects (`audio/sfx.ts`: card, chips, chaos, win, lose, click, and the
-  reward ticks, chord and clink). CC0 samples replace them in F6. No music.
+- Cards and chips are recorded: Kenney's Casino Audio (CC0) in `frontend/public/sfx` as MP3
+  (`sample()`: shuffle, slide, place, shove, fan, lay, collide, stack, handle). Each family has
+  a few takes, one drawn at random with its speed varied by up to 6%, at most once every 38 ms.
+- Small synthesized effects for the rest (`audio/sfx.ts`: chaos, win, lose, click, the knock
+  of a check, the clock's tick, and the reward ticks, chord, thump and boom). No music.
 - Nothing plays before the first user gesture (`unlockAudio()`), volume 0 to 1 plus mute,
   both stored in the profile.
 
@@ -268,12 +276,13 @@ The grain sits under every plate and is too faint to move these ratios.
 
 ## 9. Anti-Patterns (Banned)
 
-- A moving background, a CRT film, neon outer glows, anything that loops at rest.
+- A moving background, a CRT film, neon outer glows, anything that loops at rest (except the
+  poker table's five, §10).
 - Mint or ultraviolet on anything that is not chaos. Black + `#ffc000` on anything that is
   not victory, boss or ascension.
 - Fan ornaments on the points of the chaos cartouche.
 - Soft blurred drop shadows on plates, glassmorphism, `backdrop-blur` on scrolling content.
-  Gradients only where the material has them (gold leaf, felt, chips).
+  Gradients only where the material has them (gold leaf, felt, chips, the table's lacquer rail).
 - Inter, gradient text, Limelight for paragraphs.
 - Emoji in the interface (suits are typographic glyphs, not emoji).
 - Em dashes in interface copy; generic filler copy ("Unleash", "Seamless").
@@ -285,22 +294,40 @@ The grain sits under every plate and is too faint to move these ratios.
 
 ## 10. Mesa de poker
 
-Approved on 07/10/2026 from the detailed mockup (spec F2 §7.1). Code: `frontend/src/games/poker/`.
+Approved on 07/10/2026 from the detailed mockup (spec F2 §7.1); the desktop layout, the motion
+and the rest on 07/10/2026 too (spec "Mesa de poker: espaço, movimento e vitórias"). Code:
+`frontend/src/games/poker/` and `frontend/src/table/`.
 
-- **Layout.** You sit at the bottom without a plate; the others follow clockwise on the rim of
-  the oval. Phone: the oval is 4:5 inside the content column; from `sm` 7:5. From `lg` the page
-  has two columns, `[1fr 20rem]`: the table grows (5:4) and your seat becomes a side column that
-  sticks to the top.
+- **Layout.** You sit at the bottom; the others follow clockwise on the rim of the oval. Phone:
+  the oval is 4:5 inside the content column, 7:5 from `sm`, your seat in the bar pinned to the
+  bottom. From `lg`, **layout A "Palco"** (`DeskTable`): the table box is 30:17, as large as the
+  screen allows under the header and over the bar, never narrower than 40rem (a 1280 × 720 or
+  1366 × 768 laptop keeps the bar on screen without scrolling); your cards (84 × 118) lie on the
+  felt at the bottom with your hand's name to their left and your chaos cards to their right;
+  every action is on one bar under the table (balance, turn, Desistir, Pagar, Aumentar para X in
+  one tap, and from `xl` the presets). Positions come from
+  `table/geometry.ts`, in pixels of a 1200 × 680 box.
+- **The rail.** A lacquered bordeaux rail (24 px on the desktop, 10 px on a phone) runs around
+  the felt with a gold rule; it is its own element under the felt.
+- **On the desktop felt** (`FeltPieces`): each bet lies as a stack of clay chips (columns of 7,
+  from 1 to 14 chips by the bet in big blinds) with its amount; the pot is a pile of what is
+  already in the middle, with "Pote X" (every chip in) beside it; the deck sits left of the board
+  with the burned cards by it; the dealer's ivory disc lies in front of the button's seat and
+  slides on each hand (the D badge stays on a phone, and for screen readers on the desktop).
 - **Your seat bar** ("Seu lugar"): your cards, the name of your hand ("(invertida)" in mint when
   Mão invertida is on), your turn with the countdown, the balance plaque, the actions and your
   chaos hand. On a phone it is pinned to the bottom, so your cards stay visible on your turn;
-  nothing about you lives under the oval.
-- **The plate** (`SeatPlaque`), 88 px on a phone and 112 px from `sm`:
+  nothing about you lives under the oval. On the desktop your cards lie on the felt and the rest
+  is the bar under the table; while a finished hand is staged on the felt, your live hand waits
+  in the bar.
+- **The plate** (`SeatPlaque`), 88 px on a phone, 112 px from `sm`, 124 px on the desktop table:
   - two face-down cards peek from behind its top edge (24 × 34 on a phone, 40 × 56 from `sm`);
   - name, then chips or the status: Desistiu and Fora in `ivory-dim`, **All-in in Limelight
     `gold-light`** (the most dramatic state on the table);
-  - on its turn, a `gold-light` border and the countdown;
-  - **the bet hangs under the plate in a pill** (a chip and the amount on `felt-edge`), and **D,
+  - on its turn, a `gold-light` border, the countdown and the draining ring, with a light on the
+    felt in front of it;
+  - on a phone **the bet hangs under the plate in a pill** (a chip and the amount on `felt-edge`; on the
+    desktop it lies on the felt as a stack), and **D,
     SB or BB sits in a badge on its top-right corner** (D ivory, the blinds lacquer with a gold
     rule). On a 304 px table no spot on the felt clears both the plates and the board, so only
     your own bet and marker lie on the felt, in front of you;
@@ -308,7 +335,7 @@ Approved on 07/10/2026 from the detailed mockup (spec F2 §7.1). Code: `frontend
     moves;
   - Carta espiã: the spy sees the spied card face up behind the plate with the chaos ring and the
     pill "você espiou"; everyone else sees "X espiou Y" on the target.
-- **Board and pot.** Five positions, 40 × 56 on a phone and 56 × 80 from `lg`. The wild card
+- **Board and pot.** Five positions, 40 × 56 on a phone and 72 × 100 on the desktop table. The wild card
   wears the chaos ring with "curinga" in mint under it, once it is dealt. Under the board, the
   pot plaque in Limelight with each side pot in `ivory-dim`.
 - **The action bar.** On a phone Desistir, Pagar and Aumentar share one row of `tight` buttons;
@@ -316,6 +343,37 @@ Approved on 07/10/2026 from the detailed mockup (spec F2 §7.1). Code: `frontend
   opens the sizing (½ pote, Pote, All-in, the amount, the slider, then Voltar and "Aumentar para
   X"), so a raise takes two taps and a stray tap never raises. From `lg` everything is visible
   at once and a raise is one tap. Accessible names stay whole ("Pagar 80", "Aumentar para 160").
+- **Table cards** (`TableCard`) have both faces; which one shows follows the angle of the turn
+  (`tc-down`), never `backface-visibility`, so a browser that flattens 3D still shows the back.
+- **Motion** (`table/`): after every render the table is read from its data hooks
+  (`data-card-key`, `data-bet-key`, `data-reward="pile"`, the disc) and the difference is
+  played; React always draws the final state. Each action plays as its view arrives; a street
+  waits for the chips in flight, gathers, then deals; a new hand waits for the staging.
+
+  | Event | Motion |
+  |---|---|
+  | New hand | the old cards back to the deck, the disc slides, the deck riffles twice |
+  | Deal | each card spins off the deck to its place, 92 ms apart from the small blind; mine turn up last, with a gold shine |
+  | Check | the plate dips twice with two ripples and two knocks |
+  | Call | 2 to 4 chips arc onto the stack, which takes each one as it lands; a light on the felt |
+  | Bet, raise | more chips, a higher arc, the amount slams (54 px) and shrinks into its pill, a gold ring, sparks, the plate flares |
+  | Pot-sized or more | all that, 76 px, plus a camera punch, a 7 px quake, a vignette and a low thump |
+  | Fold | the cards lift and are thrown spinning to the middle, kick up felt dust, skid and fade; mine turn down first |
+  | Time out | the ring goes red, the plate trembles each second; at zero the fold with "Tempo esgotado" |
+  | Street | the bets swirl into the pot, the pile grows; a burn, then the flop lands stacked, fans and turns one by one |
+  | River (live) | the camera leans in, the edges darken, two heartbeats, the card peeks and turns with a flash |
+  | Another's win | the pile breaks into chips that fly to the plate, "+X" slams over it, "Ganhou X" |
+
+  A pill over the seat says each action (plain, gold for bets and raises, dim for folds, danger
+  for a time out) and a polite live region says it once. Under reduced motion only the pills
+  and the sounds remain; on a phone the particles halve.
+- **At rest** (the live table only; nothing under reduced motion): a warm lamp drifts over the
+  felt (14 s), a light runs along the gold rim (15 s), a star twinkles every 1.1 to 2.5 s on a
+  chip, the disc or the rim, and on the desktop dust floats in the lamp's light and my cards
+  tilt toward the mouse with a gloss.
+- **My win on the desktop:** the ladder (§6) plays above the board, 1.3 times larger: the cards
+  fly to a row 130 px over it, the name stands between that row and the board, and the amount
+  pops where the pot lies; the chips leave the pot's pile for my balance.
 - **All-in** (spec F2 §7.2; instant, never waits behind a staging, nothing under reduced motion):
   - mine: my chips fly from the balance to the felt in front of me, "All-in" stamps over the middle
     of the table (Limelight, 64 px, the reward-pop gold) with a shockwave, the oval's gold rim flares,

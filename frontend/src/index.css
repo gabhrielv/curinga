@@ -459,7 +459,6 @@
   max-width: max(min(100%, 40rem), min(100%, calc((100dvh - 18rem) * 1.765)));
 }
 .desk-felt {
-  --rail: 24px;
   border-radius: 50%;
   border: 2px solid var(--color-gold);
   background: radial-gradient(75% 70% at 50% 34%, #1a6a48, var(--color-felt) 45%, var(--color-felt-edge) 88%);
@@ -468,13 +467,12 @@
     inset 0 0 0 6px rgb(212 175 55 / 0.35),
     inset 0 0 70px rgb(0 0 0 / 0.5);
 }
-/* The lacquered rail around the felt (both tables): a material, so a gradient is allowed (DESIGN.md §9). */
-.felt-rail::before {
-  content: "";
+/* The lacquered rail around the felt (both tables): a material, so a gradient is allowed (DESIGN.md §9).
+   Its own element under the felt, with the felt's box grown by --rail (a pseudo-element of the felt
+   would paint over it whenever an effect transforms the felt). */
+.felt-rail {
   position: absolute;
-  inset: calc(-1 * var(--rail, 10px));
-  z-index: -1;
-  border-radius: inherit;
+  margin: calc(-1 * var(--rail, 10px));
   border: 1px solid rgb(212 175 55 / 0.55);
   background: linear-gradient(180deg, #5a0f1c, #33070f 45%, #1d0409);
   box-shadow: 0 34px 60px -26px #000, inset 0 2px 0 rgb(255 255 255 / 0.1), inset 0 -4px 10px rgb(0 0 0 / 0.5);
