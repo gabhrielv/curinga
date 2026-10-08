@@ -96,7 +96,7 @@ describe('ReplayPage', () => {
       you: null, seats,
       last_hand: { hand: 11, board: ['KS', '7D', 'QH', '2C', '9S'], wild_index: null, inverted: false,
         shown: [{ seat: 1, cards: ['QC', 'QD'], rank: 'three_of_a_kind', best: [] }, { seat: 0, cards: ['AS', 'KH'], rank: 'pair', best: [] }],
-        pots: [{ amount: 400, winners: [1], eligible: [0, 1] }], deltas: [-200, 200], eliminated: [] },
+        pots: [{ amount: 400, winners: [1], eligible: [0, 1], shares: [400] }], deltas: [-200, 200], eliminated: [] },
     })
     renderReplay(new Response(JSON.stringify({
       match_id: MATCH, game: 'poker', seats: ['ana_1', 'Bot 2'], bot_styles: [null, 'maniac'], seed: '00'.repeat(16),

@@ -215,7 +215,8 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
     const table = root.current?.closest('[data-reward="table"]')
     if (!table) return
     const won = new Map<number, number>()
-    for (const pot of last.pots) for (const w of pot.winners) won.set(w, (won.get(w) ?? 0) + Math.floor(pot.amount / pot.winners.length))
+    // What each took, as the engine paid it (odd chips included).
+    for (const pot of last.pots) pot.winners.forEach((w, k) => won.set(w, (won.get(w) ?? 0) + (pot.shares[k] ?? 0)))
     won.delete(seat ?? -1)
     if (won.size === 0) return
     const potEl = table.querySelector('[data-reward="pot"]') ?? table.querySelector('[data-reward="board"]')

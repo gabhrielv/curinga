@@ -14,7 +14,7 @@ const won = (over: Partial<LastHand> = {}): LastHand => ({
     { seat: 0, cards: ['KH', 'KD'], rank: 'three_of_a_kind', best: ['KS', 'KH', 'KD', 'QH', '9S'] },
     { seat: 1, cards: ['AS', 'JD'], rank: 'high_card', best: ['AS', 'KS', 'QH', 'JD', '9S'] },
   ],
-  pots: [{ amount: 1200, winners: [0], eligible: [0, 1] }], deltas: [600, -600, 0], eliminated: [],
+  pots: [{ amount: 1200, winners: [0], eligible: [0, 1], shares: [1200] }], deltas: [600, -600, 0], eliminated: [],
   ...over,
 })
 const before = pokerView({ hand: 12, board: ['KS', '7D', 'QH'] })
@@ -87,7 +87,7 @@ describe('PokerRewardLayer, staged on the seats', () => {
   })
 
   it('stages a pot won without a showdown, turning no cards', () => {
-    const quiet = won({ shown: [], pots: [{ amount: 60, winners: [0], eligible: [0] }], deltas: [40, -20, -20] })
+    const quiet = won({ shown: [], pots: [{ amount: 60, winners: [0], eligible: [0], shares: [60] }], deltas: [40, -20, -20] })
     const { rerender } = render(<Table view={before} />)
     rerender(<Table view={after(quiet, 1020)} />)
     act(() => vi.advanceTimersByTime(1600))
@@ -131,13 +131,25 @@ describe('PokerRewardLayer, staged on the seats', () => {
   })
 
   it('flies a pot another seat won to its plate, with its amount', () => {
-    const lost = won({ pots: [{ amount: 1200, winners: [1], eligible: [0, 1] }], deltas: [-600, 600, 0] })
+    const lost = won({ pots: [{ amount: 1200, winners: [1], eligible: [0, 1], shares: [1200] }], deltas: [-600, 600, 0] })
     const { rerender } = render(<Table view={before} />)
     rerender(<Table view={after(lost, 380)} />)
     act(() => vi.advanceTimersByTime(6000)) // the run-out, the results, then the chips land on A Rocha
     const tags = [...document.querySelectorAll('.reward-fx-layer .tm-tag')].map((el) => el.textContent)
     expect(tags).toContain('Ganhou 1.200')
     expect(document.querySelector('.reward-fx-layer .tm-slam')).toHaveTextContent('+1.200')
+  })
+
+  it('stamps each winner of a split pot with exactly what it took, the odd chip included', () => {
+    const split = won({ pots: [{ amount: 1201, winners: [1, 2], eligible: [0, 1, 2], shares: [601, 600] }], deltas: [-600, 201, 199] })
+    const { rerender } = render(<Table view={before} />)
+    rerender(<Table view={after(split, 380)} />)
+    const slams = new Set<string>()
+    for (let t = 0; t < 8000; t += 100) {
+      act(() => vi.advanceTimersByTime(100))
+      document.querySelectorAll('.reward-fx-layer .tm-slam').forEach((el) => slams.add(el.textContent ?? ''))
+    }
+    expect([...slams]).toEqual(expect.arrayContaining(['+601', '+600']))
   })
 
   it('shows everything at once under reduced motion', () => {
