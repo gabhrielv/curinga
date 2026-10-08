@@ -83,6 +83,7 @@ describe('plan, streets and hands', () => {
     ], [], ctx)
     expect(steps.map((s) => [s.at, s.fx])).toEqual([[150, 'gather'], [220, 'gather'], [840, 'pile'], [1040, 'flop']])
     expect(steps.at(-1)).toMatchObject({ keys: ['12:board-0', '12:board-1', '12:board-2'] })
+    expect(steps.find((s) => s.fx === 'pile')).toMatchObject({ counted: 160 }) // the pot counts the 160 the street brings in
   })
 
   it('feeds the closing call into its stack before the street is gathered', () => {

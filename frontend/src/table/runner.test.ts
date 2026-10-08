@@ -65,4 +65,26 @@ describe('TableMotion', () => {
       document.body.innerHTML = ''
     }
   })
+
+  it('counts the pot up as a street is gathered into it, from the middle to the total', () => {
+    const root = document.createElement('div')
+    root.innerHTML = '<div data-reward="pot" data-amount="370"><span data-reward="pile"><span data-chip></span><span data-chip></span></span><p>Pote 370</p></div>'
+    document.body.appendChild(root)
+    new TableMotion(root).play([{ at: 0, fx: 'pile', from: 0, to: 2, counted: 120 }], texts, 0)
+    vi.advanceTimersByTime(10)
+    expect(root.querySelector('p')).toHaveTextContent('Pote 250')
+    finishTweens()
+    expect(root.querySelector('p')).toHaveTextContent('Pote 370')
+  })
+
+  it('settles a dealt card with a little wobble', () => {
+    const root = table('9S')
+    new TableMotion(root).play([{ at: 0, fx: 'deal', key: '12:board-4', down: false }], texts, 0)
+    vi.advanceTimersByTime(10)
+    finishTweens() // the card lands
+    const card = root.querySelector('[data-card-key]')!
+    expect(gsap.getTweensOf(card).some((t) => 'rotation' in t.vars)).toBe(true)
+    finishTweens()
+    expect(gsap.getTweensOf(card)).toHaveLength(0)
+  })
 })

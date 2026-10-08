@@ -32,8 +32,8 @@ export type Step =
   | { at: number; fx: 'move'; key: string; from: Rect }
   /** A bet swirls into the pot. */
   | { at: number; fx: 'gather'; bet: BetSnap; order: number }
-  /** The pile shows chips `from`..`to`, dropping in. */
-  | { at: number; fx: 'pile'; from: number; to: number }
+  /** The pile shows chips `from`..`to`, dropping in, and the pot's amount counts up by `counted`. */
+  | { at: number; fx: 'pile'; from: number; to: number; counted: number }
   /** A burn, then three cards together, fanned out and turned one by one. */
   | { at: number; fx: 'flop'; keys: string[] }
   /** A burn, then the turn or the river; the live river waits, peeks and turns with a flash. */
@@ -133,7 +133,8 @@ export function plan(changes: Change[], acts: TableAction[], ctx: PlanContext): 
   const start = feeds > 0 || of('chips').length > 0 ? GATHER.afterChips : GATHER.early
   gathered.forEach((c, order) => steps.push({ at: start + order * GATHER.each, fx: 'gather', bet: c.bet, order }))
   const gatheredBy = gathered.length > 0 ? start + (gathered.length - 1) * GATHER.each + GATHER.flight : 0
-  for (const c of of('pile')) if (c.to > c.from) steps.push({ at: gatheredBy, fx: 'pile', from: c.from, to: c.to })
+  const counted = gathered.reduce((sum, c) => sum + c.bet.amount, 0)
+  for (const c of of('pile')) if (c.to > c.from) steps.push({ at: gatheredBy, fx: 'pile', from: c.from, to: c.to, counted })
 
   const board = of('dealt').filter((c) => isBoard(c.key)).map((c) => c.key).sort((a, b) => cardIndex(a) - cardIndex(b))
   const boardAt = gatheredBy > 0 ? gatheredBy + GATHER.board : 0

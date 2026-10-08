@@ -354,7 +354,9 @@ export class TableMotion {
     if (down) card.classList.add('tc-down')
     const deck = this.deck(), at = center(card)
     return gsap.fromTo(card, { x: deck.x - at.x, y: deck.y - at.y, rotation: -170, scale: scale0 },
-      { x: 0, y: 0, rotation: 0, scale: 1, duration: 0.36, delay, ease: 'power3.out', clearProps: 'transform' })
+      { x: 0, y: 0, rotation: 0, scale: 1, duration: 0.36, delay, ease: 'power3.out', clearProps: 'transform',
+        // It settles with a little wobble (spec §4.1).
+        onComplete: () => { gsap.fromTo(card, { rotation: rnd(-5, 5) }, { rotation: 0, duration: 0.45, ease: 'elastic.out(1, 0.4)', clearProps: 'transform' }) } })
   }
 
   private deal(step: StepOf<'deal'>): void {
@@ -405,6 +407,32 @@ export class TableMotion {
     })
     const label = this.root.querySelector('[data-reward="pot"] p')
     if (label) gsap.fromTo(label, { scale: 1.25 }, { scale: 1, duration: 0.4, ease: 'back.out(3)' })
+    this.countPot(step.counted)
+  }
+
+  /** The pot's amount counts up from the middle to the total as a street lands in it (spec §4.1). */
+  private countPot(counted: number): void {
+    const pot = this.root.querySelector('[data-reward="pot"]')
+    const text = pot?.querySelector('p')?.firstChild
+    const total = Number(pot?.getAttribute('data-amount'))
+    if (!text || text.nodeType !== Node.TEXT_NODE || counted <= 0 || !(total > counted)) return
+    const said = text.nodeValue ?? '', final = this.texts.amount(total)
+    if (!said.includes(final)) return
+    let wrote = ''
+    const value = { n: total - counted }
+    const write = () => {
+      wrote = said.replace(final, this.texts.amount(Math.round(value.n)))
+      text.nodeValue = wrote
+    }
+    write()
+    const count = gsap.to(value, {
+      n: total, duration: 0.5, ease: 'power1.out',
+      // React may draw a new amount meanwhile (another bet): it wins, and the count stops.
+      onUpdate: () => (text.nodeValue === wrote ? write() : count.kill()),
+      onComplete: () => {
+        if (text.nodeValue === wrote) text.nodeValue = said
+      },
+    })
   }
 
   /** A burned card slides off the deck and stays beside it a while. */
