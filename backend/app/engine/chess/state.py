@@ -1,0 +1,124 @@
+"""Immutable state, config and actions for the chess engine (spec F3 §3, §5)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Literal
+
+from app.engine.chess.board import Position
+from app.engine.core.rng import RngState
+from app.engine.core.types import SeatId
+from app.engine.events.draft import DraftState
+from app.engine.events.modes import EventsMode
+from app.engine.events.scheduler import SchedulerState
+
+CHESS_CLOCK_STEPS = 20  # the chaos clock climbs 5% per quiet boundary (spec F3 §4.1)
+CHESS_CLOCK_GRACE = 5  # and draws nothing at the first five boundaries
+DRAFT_MOVES = (10, 20)  # the full move whose boundary puts the draft card at stake
+
+
+class Phase(StrEnum):
+    PLAYING = "playing"
+    DISCARDING = "discarding"
+    OVER = "over"
+
+
+@dataclass(frozen=True, slots=True)
+class ChessConfig:
+    clock_ms: int = 600_000  # per side; 0 = no clock
+    increment_ms: int = 5_000
+    white: SeatId | None = None  # the seat that plays white; None = drawn from the seed
+    events_mode: EventsMode = EventsMode.OFF
+    chosen_events: tuple[str, ...] = ()
+    initial_hands: tuple[tuple[str, ...], ...] = ()  # chaos cards per seat (room series)
+    takeback_seats: tuple[SeatId, ...] = ()  # humans facing a bot: one takeback each
+    draw_offers: bool = False  # only between two humans
+    seats: int = 2
+
+    def __post_init__(self) -> None:
+        if self.seats != 2:
+            raise ValueError("chess is played by two seats")
+        if self.clock_ms < 0 or self.increment_ms < 0:
+            raise ValueError("clock values must be non-negative")
+        if self.white not in (None, 0, 1):
+            raise ValueError("white must be seat 0 or 1")
+        if self.initial_hands and len(self.initial_hands) != 2:
+            raise ValueError("initial_hands must have one entry per seat")
+        if any(seat not in (0, 1) for seat in self.takeback_seats):
+            raise ValueError("takeback_seats must name seats 0 or 1")
+
+
+@dataclass(frozen=True, slots=True)
+class Ply:
+    """One move of the public history (spec F3 §5.4)."""
+
+    color: int
+    piece: str  # kind of the moved piece, before any promotion
+    frm: int
+    to: int  # the square played
+    lands: int  # where the piece ended (one further after an Ice slide)
+    board: tuple[int, ...]  # the position right after the move
+    capture: str = ""  # kind taken, "" for none
+    promotion: str = ""
+    castle: str = ""  # "O-O" or "O-O-O"
+    hint: str = ""  # the file or rank that tells two pieces apart
+    check: bool = False
+    mate: bool = False
+    fork: tuple[int, ...] = ()  # squares the moved piece forks
+
+
+@dataclass(frozen=True, slots=True)
+class Result:
+    winners: tuple[SeatId, ...]  # both seats on a draw
+    reason: str  # checkmate | resign | time | forfeit | stalemate | repetition | fifty | material
+    # | agreement | time_vs_material
+
+
+@dataclass(frozen=True, slots=True)
+class ChessState:
+    config: ChessConfig
+    phase: Phase
+    pos: Position
+    colors: tuple[int, int]  # the colour of seat 0 and of seat 1
+    clocks: tuple[int, int]  # ms left per seat
+    history: tuple[Ply, ...]
+    seen: tuple[tuple[object, ...], ...]  # the repetition key of every position so far
+    scheduler: SchedulerState
+    draft: DraftState
+    hands: tuple[tuple[str, ...], tuple[str, ...]]  # chaos hands per seat
+    pending_discard: tuple[bool, bool]
+    events_rng: RngState
+    draft_rng: RngState
+    secret_rng: RngState
+    turn_facts: tuple[str, ...] = ()  # public fact names since the last boundary
+    draw_offer: SeatId | None = None
+    undo: ChessState | None = None  # the state before the last move of a takeback seat
+    takebacks_used: tuple[SeatId, ...] = ()
+    opening: tuple[str, str] | None = None  # (ECO, name) of the last named position reached
+    result: Result | None = None
+    draft_awards: tuple[tuple[SeatId, str], ...] = ()
+
+
+ActionKind = Literal[
+    "move",
+    "play_card",
+    "discard_card",
+    "resign",
+    "offer_draw",
+    "accept_draw",
+    "takeback",
+    "flag",
+    "forfeit",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class Action:
+    kind: ActionKind
+    seat: SeatId
+    frm: int = -1
+    to: int = -1
+    promotion: str = ""
+    index: int = 0
+    elapsed_ms: int = 0  # set by the server from its own clock, never by a client
