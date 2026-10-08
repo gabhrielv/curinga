@@ -1,17 +1,16 @@
-import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BevelButton } from '../../design/BevelButton'
 import type { ActionPayload, PokerView } from '../../net/protocol'
 
 /** My chaos cards with Jogar and Descartar, as the 21 has them. */
-export function ChaosHand({ view, onAction, className, style }: {
-  view: PokerView; onAction: (action: ActionPayload) => void; className?: string; style?: CSSProperties
+export function ChaosHand({ view, onAction, className }: {
+  view: PokerView; onAction: (action: ActionPayload) => void; className?: string
 }) {
   const { t } = useTranslation()
   const you = view.you
   if (!you || you.chaos_hand.length === 0) return null
   return (
-    <div className={className} style={style}>
+    <div className={className}>
       <h3 className="text-sm font-bold">
         {you.legal.includes('discard_card') ? t('blackjack.discardTitle') : t('blackjack.chaosHand')}
       </h3>

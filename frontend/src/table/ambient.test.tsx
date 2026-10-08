@@ -61,6 +61,28 @@ describe('the table at rest (spec §5)', () => {
     expect(measured.mock.calls.length).toBeLessThanOrEqual(1) // a layout read per frame would cost a forced layout each time
   })
 
+  it('floats the dust at the same speed on a 60 Hz screen and a 120 Hz one', () => {
+    const after = (hz: number) => {
+      const frames: FrameRequestCallback[] = []
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
+      vi.stubGlobal('cancelAnimationFrame', () => {})
+      vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+      vi.spyOn(Math, 'random').mockReturnValue(0.5)
+      const ys: number[] = []
+      const pen = { clearRect: vi.fn(), beginPath: () => ys.splice(0), arc: (_x: number, y: number) => ys.push(y), fill: vi.fn(), fillStyle: '' }
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as CanvasRenderingContext2D)
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000)
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500)
+      const { unmount } = render(<Table desk />)
+      for (let i = 0; i <= hz; i++) frames.shift()?.((i * 1000) / hz) // one second
+      unmount()
+      vi.restoreAllMocks()
+      vi.unstubAllGlobals()
+      return ys[0] ?? Number.NaN
+    }
+    expect(after(120)).toBeCloseTo(after(60), 0)
+  })
+
   it('twinkles now and then on the chips, the disc or the rim', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0) // the first star after 1.1 s, on the disc (there are no chips)
     render(<Table desk />)

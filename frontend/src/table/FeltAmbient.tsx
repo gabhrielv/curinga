@@ -24,12 +24,16 @@ function Dust() {
     const resize = new ResizeObserver(fit)
     resize.observe(el)
     let frame = 0
+    let last: number | null = null
     const draw = (t: number) => {
       frame = requestAnimationFrame(draw)
+      // Steps in 60 Hz frames, so a 120 Hz screen floats the dust no faster (and a stall never jumps it far).
+      const step = last === null ? 1 : Math.min(3, (t - last) / (1000 / 60))
+      last = t
       g.clearRect(0, 0, w, h)
       for (const m of motes) {
-        m.x += m.vx
-        m.y += m.vy
+        m.x += m.vx * step
+        m.y += m.vy * step
         if (m.y < -0.05) { m.y = 1.05; m.x = Math.random() }
         if (m.x < -0.05) m.x = 1.05
         if (m.x > 1.05) m.x = -0.05
