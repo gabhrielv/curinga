@@ -101,7 +101,18 @@ export function plan(changes: Change[], acts: TableAction[], ctx: PlanContext): 
   }
 
   const thrown = new Map<number, number>()
+  const dealtKeys = new Set(of('dealt').map((c) => c.key))
+  const slid = new Set<string>()
   for (const c of of('gone')) {
+    // A staged hand takes my live cards from the bar (the phone) to my plate: they slide there, never thrown as a fold.
+    if (ctx.staging && isMine(c.key)) {
+      const plate = `${c.key.split(':')[0]}:seat-${ctx.me}-${cardIndex(c.key)}`
+      if (dealtKeys.has(plate)) {
+        steps.push({ at: 0, fx: 'move', key: plate, from: c.card.rect })
+        slid.add(plate)
+      }
+      continue
+    }
     const seat = seatOfKey(c.key, ctx.me)
     if (seat === null) continue
     const order = thrown.get(seat) ?? 0
@@ -128,7 +139,7 @@ export function plan(changes: Change[], acts: TableAction[], ctx: PlanContext): 
   const boardAt = gatheredBy > 0 ? gatheredBy + GATHER.board : 0
   if (board.length === 3) steps.push({ at: boardAt, fx: 'flop', keys: board })
   else board.forEach((key, j) => steps.push({ at: boardAt + j * 900, fx: 'street', key, suspense: cardIndex(key) === 4 && !ctx.staging }))
-  for (const c of of('dealt')) if (!isBoard(c.key)) steps.push({ at: 0, fx: 'deal', key: c.key, down: false })
+  for (const c of of('dealt')) if (!isBoard(c.key) && !slid.has(c.key)) steps.push({ at: 0, fx: 'deal', key: c.key, down: false })
   for (const c of of('turned')) steps.push({ at: 0, fx: 'flip', key: c.key, up: c.up, lift: !isBoard(c.key) })
   for (const c of of('moved')) steps.push({ at: 0, fx: 'move', key: c.key, from: c.from })
   return steps.sort((a, b) => a.at - b.at)

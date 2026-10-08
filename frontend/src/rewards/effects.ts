@@ -8,22 +8,38 @@ import { tick } from '../audio/sfx'
  * motion when it exists (jsdom has none); the timeouts own the timing either way.
  */
 export class Timeline {
-  private timers: ReturnType<typeof setTimeout>[] = []
-  private cleanups: (() => void)[] = []
+  // A step is forgotten once it has run, and a cleanup once it is withdrawn: a timeline that lives
+  // as long as a table holds only what is still to come.
+  private timers = new Set<ReturnType<typeof setTimeout>>()
+  private cleanups = new Set<() => void>()
 
   at(ms: number, run: () => void): void {
-    this.timers.push(setTimeout(run, ms))
+    const id = setTimeout(() => {
+      this.timers.delete(id)
+      run()
+    }, ms)
+    this.timers.add(id)
   }
 
-  /** Runs on cancel; effects use it to remove what they added to the page. */
-  onCancel(cleanup: () => void): void {
-    this.cleanups.push(cleanup)
+  /** Runs on cancel; effects use it to remove what they added to the page. Returns its withdrawal. */
+  onCancel(cleanup: () => void): () => void {
+    this.cleanups.add(cleanup)
+    return () => {
+      this.cleanups.delete(cleanup)
+    }
+  }
+
+  /** What it still holds: steps to come and cleanups not withdrawn. */
+  get size(): number {
+    return this.timers.size + this.cleanups.size
   }
 
   cancel(): void {
     this.timers.forEach(clearTimeout)
-    this.timers = []
-    this.cleanups.splice(0).forEach((cleanup) => cleanup())
+    this.timers.clear()
+    const cleanups = [...this.cleanups]
+    this.cleanups.clear()
+    cleanups.forEach((cleanup) => cleanup())
   }
 }
 

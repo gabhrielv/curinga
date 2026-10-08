@@ -23,6 +23,14 @@ describe('table fx', () => {
     expect(layer().querySelectorAll('.tm-ripple')).toHaveLength(0)
   })
 
+  it('leaves nothing in its timeline once an effect is gone', () => {
+    const tl = new Timeline()
+    spawn(tl, 'tm-ripple', { x: 10, y: 20 }, 300)
+    coins(tl, { x: 0, y: 0 }, { x: 100, y: 0 }, 3, { arc: 50, ms: 500, stagger: 70 })
+    vi.advanceTimersByTime(1000)
+    expect(tl.size).toBe(0)
+  })
+
   it('flies chips one after the other and lands each in turn', () => {
     const tl = new Timeline()
     const landed: number[] = []

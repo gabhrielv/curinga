@@ -35,12 +35,14 @@ export function spawn(tl: Timeline, className: string, at: Point, ms: number): H
   el.setAttribute('aria-hidden', 'true')
   fxLayer().appendChild(el)
   gsap.set(el, { xPercent: -50, yPercent: -50, x: at.x, y: at.y })
+  let withdraw = () => {}
   const done = () => {
     gsap.killTweensOf(el)
     el.remove()
+    withdraw()
   }
   tl.at(ms, done)
-  tl.onCancel(done)
+  withdraw = tl.onCancel(done)
   return el
 }
 

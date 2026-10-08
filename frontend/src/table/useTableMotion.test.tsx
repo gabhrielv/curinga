@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { gsap } from 'gsap'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setUserReducedMotion } from '../design/motion'
@@ -11,6 +12,8 @@ const NAMES = ['ana', 'A Rocha', 'bia']
 type Line = PokerView['history'][number]
 const line = (seat: number, kind: string, amount: number, timed_out = false): Line => ({ seat, kind, amount, street: 'flop', timed_out })
 const layer = () => document.querySelector('.reward-fx-layer')!
+// GSAP does not tick under jsdom: this plays every running tween to its end, as a browser would.
+const finishTweens = () => gsap.globalTimeline.getChildren(false, true, true).forEach((t) => t.progress(1))
 const desktop = () => vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query === DESKTOP, addEventListener: () => {}, removeEventListener: () => {} })))
 const drawn = () => document.querySelectorAll('.reward-fx-layer .tm')
 const tags = () => [...document.querySelectorAll('.reward-fx-layer .tm-tag')].map((el) => el.textContent)
@@ -221,5 +224,22 @@ describe('the table’s motion layer', () => {
     expect(document.querySelector<HTMLElement>('[data-card-key="12:board-3"]')!.style.opacity).toBe('0') // the turn plays
     act(() => vi.advanceTimersByTime(4000))
     expect(document.querySelector<HTMLElement>('[data-card-key="12:board-3"]')!.style.opacity).toBe('')
+  })
+
+  it('leaves the board face up and the table unzoomed when a street cuts the last one short', () => {
+    desktop()
+    const seats = (bet: number) => [pokerSeat(0, { chips: 1020 }), pokerSeat(1, { bet }), pokerSeat(2, { bet })]
+    const { rerender } = render(<Live view={pokerView({ street: 'preflop', board: [], pot: 160, seats: seats(80), history: [], to_act: 0 })} />)
+    rerender(<Live view={pokerView({ street: 'flop', board: ['KS', '7D', 'QH'], pot: 160, seats: seats(0), history: [] })} />)
+    act(() => vi.advanceTimersByTime(1500)) // the flop lies face down, about to turn
+    const stage = document.querySelector<HTMLElement>('[data-reward="stage"]')!
+    gsap.set(stage, { scale: 1.07 }) // a camera push still under way
+    rerender(<Live view={pokerView({ street: 'turn', board: ['KS', '7D', 'QH', '2C'], pot: 160, seats: seats(0), history: [] })} />)
+    act(() => vi.advanceTimersByTime(8000))
+    finishTweens()
+    for (const key of ['12:board-0', '12:board-1', '12:board-2', '12:board-3']) {
+      expect(document.querySelector(`[data-card-key="${key}"]`)).not.toHaveClass('tc-down')
+    }
+    expect(stage.style.transform).toBe('')
   })
 })
