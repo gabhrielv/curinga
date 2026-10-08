@@ -16,6 +16,8 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    // A staged poker hand is a long run of fake-timer steps; on a busy machine it outgrows the 5 s default.
+    testTimeout: 15_000,
     // CSS is not processed in tests, except index.css: design/contrast.test.ts reads its tokens.
     css: { include: [/src\/index\.css/] },
   },

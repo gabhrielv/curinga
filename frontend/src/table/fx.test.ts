@@ -1,0 +1,72 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Timeline } from '../rewards/effects'
+import { callout, coins, ghost, spawn } from './fx'
+
+const layer = () => document.querySelector('.reward-fx-layer')!
+
+describe('table fx', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    document.body.innerHTML = ''
+  })
+
+  it('draws every effect in the clipping layer and removes it when its time is up', () => {
+    const tl = new Timeline()
+    spawn(tl, 'tm-ripple', { x: 10, y: 20 }, 300)
+    expect(layer().querySelectorAll('.tm-ripple')).toHaveLength(1)
+    expect(layer().querySelector('.tm-ripple')).toHaveAttribute('aria-hidden', 'true')
+    vi.advanceTimersByTime(300)
+    expect(layer().querySelectorAll('.tm-ripple')).toHaveLength(0)
+  })
+
+  it('flies chips one after the other and lands each in turn', () => {
+    const tl = new Timeline()
+    const landed: number[] = []
+    const end = coins(tl, { x: 0, y: 0 }, { x: 100, y: 0 }, 3, { arc: 50, ms: 500, stagger: 70, land: (i) => landed.push(i) })
+    expect(end).toBe(640)
+    vi.advanceTimersByTime(1)
+    expect(layer().querySelectorAll('.tm-coin')).toHaveLength(1)
+    vi.advanceTimersByTime(140)
+    expect(layer().querySelectorAll('.tm-coin')).toHaveLength(3)
+    vi.advanceTimersByTime(500)
+    expect(landed).toEqual([0, 1, 2])
+    vi.advanceTimersByTime(100)
+    expect(layer().querySelectorAll('.tm-coin')).toHaveLength(0)
+  })
+
+  it('cancels everything at once', () => {
+    const tl = new Timeline()
+    coins(tl, { x: 0, y: 0 }, { x: 100, y: 0 }, 4, { arc: 50, ms: 500, stagger: 10 })
+    vi.advanceTimersByTime(50)
+    tl.cancel()
+    expect(layer().children).toHaveLength(0)
+  })
+
+  it('puts a callout over a point in its tone, still when asked', () => {
+    const tl = new Timeline()
+    callout(tl, { x: 50, y: 50 }, 'Aumentou para 80', 'gold', 1400)
+    callout(tl, { x: 90, y: 50 }, 'Passou', 'plain', 1400, true)
+    const [gold, plain] = layer().querySelectorAll('.tm-tag')
+    expect(gold).toHaveTextContent('Aumentou para 80')
+    expect(gold).toHaveClass('tm-tag-gold')
+    expect(plain).toHaveClass('tm-tag-plain')
+    vi.advanceTimersByTime(1800)
+    expect(layer().querySelector('.tm-tag')).toBeNull()
+  })
+
+  it('replays a node the table dropped, where it was, without its layout classes moving it', () => {
+    const tl = new Timeline()
+    const card = document.createElement('span')
+    card.className = 'absolute -translate-x-1/2'
+    card.style.left = '40%'
+    const holder = ghost(tl, card, { x: 200, y: 120, w: 40, h: 56 }, 900)
+    expect(holder.parentElement).toBe(layer())
+    expect(holder.style.width).toBe('40px')
+    expect(card.parentElement).toBe(holder)
+    expect(card.style.position).toBe('static')
+    expect(card.style.left).toBe('auto')
+    vi.advanceTimersByTime(900)
+    expect(holder.isConnected).toBe(false)
+  })
+})

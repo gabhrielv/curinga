@@ -4,9 +4,9 @@ import { SUITS, rankLabel, suitOf } from './cards'
 import { cx } from './cx'
 import { springs, usePrefersReducedMotion } from './motion'
 
-type Size = 'xs' | 'sm' | 'board' | 'hand' | 'md'
+export type CardSize = 'xs' | 'sm' | 'board' | 'hand' | 'md' | 'felt' | 'mine'
 
-const SIZES: Record<Size, { box: string; index: string; pip: string }> = {
+const SIZES: Record<CardSize, { box: string; index: string; pip: string }> = {
   // Face-down cards peeking behind an opponent's plate: 24 x 34 on a phone, 40 x 56 from sm.
   xs: { box: 'h-[2.125rem] w-6 sm:h-14 sm:w-10', index: 'text-[0.625rem] sm:text-xs', pip: 'text-xl max-sm:hidden' },
   sm: { box: 'h-14 w-10', index: 'text-xs', pip: 'text-xl' },
@@ -15,6 +15,9 @@ const SIZES: Record<Size, { box: string; index: string; pip: string }> = {
   // My poker cards in the seat bar: small on a phone, large in the desktop side column.
   hand: { box: 'h-14 w-10 lg:h-24 lg:w-16', index: 'text-xs lg:text-base', pip: 'text-xl lg:text-4xl' },
   md: { box: 'h-20 w-14 sm:h-24 sm:w-16', index: 'text-sm sm:text-base', pip: 'text-3xl sm:text-4xl' },
+  // The desktop table (layout A): the board 72 x 100, my cards 84 x 118 on the felt.
+  felt: { box: 'h-[100px] w-[72px]', index: 'text-[17px]', pip: 'text-[38px]' },
+  mine: { box: 'h-[118px] w-[84px]', index: 'text-[19px]', pip: 'text-[46px]' },
 }
 
 const DEALT = { y: 0, rotate: 0, opacity: 1 }
@@ -23,18 +26,20 @@ const FROM_SHOE = { y: -24, rotate: -6, opacity: 0 }
 export interface PlayingCardProps {
   /** Server card code such as "TH" (ten of hearts); null is a face-down card. */
   card: string | null
-  size?: Size
+  size?: CardSize
+  /** False when something else moves the card in (the poker table's motion layer). */
+  entrance?: boolean
   /** Carries the cursed-card chaos event: a chaos ring plus the word in the accessible name. */
   cursed?: boolean
   /** The poker wild card: the same chaos ring, named as wild. */
   wild?: boolean
 }
 
-export function PlayingCard({ card, size = 'md', cursed = false, wild = false }: PlayingCardProps) {
+export function PlayingCard({ card, size = 'md', entrance = true, cursed = false, wild = false }: PlayingCardProps) {
   const { t } = useTranslation()
   const reduceMotion = usePrefersReducedMotion()
   const dims = SIZES[size]
-  const motionProps = { initial: reduceMotion ? false : FROM_SHOE, animate: DEALT, transition: springs.snap } as const
+  const motionProps = { initial: reduceMotion || !entrance ? false : FROM_SHOE, animate: DEALT, transition: springs.snap } as const
 
   if (card === null) {
     return (
