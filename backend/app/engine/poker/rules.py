@@ -26,7 +26,9 @@ from app.engine.poker.pots import side_pots, split, uncalled
 from app.engine.poker.state import (
     BOARD_SIZE,
     NEXT_STREET,
+    RECENT_HANDS,
     Action,
+    ActionKind,
     HandResult,
     Phase,
     Player,
@@ -242,7 +244,8 @@ class PokerRules:
     def _timeout_action(self, state: PokerState, seat: SeatId) -> Action:
         me = state.players[seat]
         if state.phase is Phase.BETTING and state.to_act == seat:
-            return Action("check" if state.current_bet == me.bet else "fold", seat)
+            kind: ActionKind = "check" if state.current_bet == me.bet else "fold"
+            return Action(kind, seat, timed_out=True)
         if state.phase is Phase.DISCARDING and me.pending_discard:
             return Action("discard_card", seat, index=0)
         raise EngineError("NOT_YOUR_TURN", "nothing is pending for this seat")
@@ -255,7 +258,8 @@ class PokerRules:
 
     def _fold(self, state: PokerState, action: Action) -> tuple[PokerState, list[Fact]]:
         me = self._actor(state, action.seat)
-        state = self._log(self._set(state, replace(me, folded=True)), me.seat, "fold")
+        state = self._set(state, replace(me, folded=True))
+        state = self._log(state, me.seat, "fold", timed_out=action.timed_out)
         return self._advance(
             state, me.seat, Fact("poker_action", {"seat": me.seat, "kind": "fold"})
         )
@@ -264,7 +268,8 @@ class PokerRules:
         me = self._actor(state, action.seat)
         if state.current_bet > me.bet:
             raise EngineError("ILLEGAL_ACTION", "there is a bet to call")
-        state = self._log(self._set(state, replace(me, acted=True)), me.seat, "check")
+        state = self._set(state, replace(me, acted=True))
+        state = self._log(state, me.seat, "check", timed_out=action.timed_out)
         return self._advance(
             state, me.seat, Fact("poker_action", {"seat": me.seat, "kind": "check"})
         )
@@ -345,8 +350,10 @@ class PokerRules:
         )
         return self._set(state, me)
 
-    def _log(self, state: PokerState, seat: SeatId, kind: str) -> PokerState:
-        line = PublicAction(seat, kind, state.players[seat].bet, state.street)
+    def _log(
+        self, state: PokerState, seat: SeatId, kind: str, timed_out: bool = False
+    ) -> PokerState:
+        line = PublicAction(seat, kind, state.players[seat].bet, state.street, timed_out)
         return replace(state, history=(*state.history, line))
 
     def _needs_action(self, state: PokerState, me: Player) -> bool:
@@ -481,20 +488,22 @@ class PokerRules:
             p.chips - start for p, start in zip(players, state.hand_start_chips, strict=True)
         )
         wild = state.wild_index if self.wild_card(state) is not None else None
+        result = HandResult(
+            hand_no=state.hand_no,
+            board=state.board,
+            wild_index=wild,
+            inverted=state.inverted,
+            shown=shown,
+            pots=pots,
+            deltas=deltas,
+            eliminated=tuple(out),
+        )
         state = replace(
             state,
             players=tuple(players),
             to_act=None,
-            last_hand=HandResult(
-                hand_no=state.hand_no,
-                board=state.board,
-                wild_index=wild,
-                inverted=state.inverted,
-                shown=shown,
-                pots=pots,
-                deltas=deltas,
-                eliminated=tuple(out),
-            ),
+            last_hand=result,
+            recent_hands=(*state.recent_hands, result)[-RECENT_HANDS:],
         )
         facts.append(Fact("hand_over", {"hand": state.hand_no, "deltas": list(deltas)}))
         alive = sum(1 for p in state.players if not p.eliminated)
@@ -748,7 +757,13 @@ class PokerRules:
             "min_raise_to": self.min_raise_to(state),
             "seats": [self._render_seat(p, full) for p in state.players],
             "history": [
-                {"seat": a.seat, "kind": a.kind, "amount": a.amount, "street": a.street.value}
+                {
+                    "seat": a.seat,
+                    "kind": a.kind,
+                    "amount": a.amount,
+                    "street": a.street.value,
+                    "timed_out": a.timed_out,
+                }
                 for a in state.history
             ],
             "events": {
@@ -761,6 +776,7 @@ class PokerRules:
             else {"spy": state.spy.spy, "target": state.spy.target}
             | ({"card": state.spy.card} if full else {}),
             "last_hand": self._render_last_hand(state.last_hand),
+            "recent_hands": [self._render_hand(h) for h in state.recent_hands],
             "you": None,
         }
         if seat is not None and 0 <= seat < len(state.players):
@@ -814,8 +830,9 @@ class PokerRules:
         return out
 
     def _render_last_hand(self, last: HandResult | None) -> dict[str, Any] | None:
-        if last is None:
-            return None
+        return None if last is None else self._render_hand(last)
+
+    def _render_hand(self, last: HandResult) -> dict[str, Any]:
         return {
             "hand": last.hand_no,
             "board": list(last.board),

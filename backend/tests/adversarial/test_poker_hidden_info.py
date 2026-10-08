@@ -61,11 +61,11 @@ def _check_view(state: PokerState, seat: int | None) -> None:
     if view["spy"] is not None:
         assert set(view["spy"]) == {"spy", "target"}
     # By value, not by key name: the live table shows no card but the board dealt so far...
-    live = {k: v for k, v in view.items() if k not in ("you", "last_hand")}
+    live = {k: v for k, v in view.items() if k not in ("you", "last_hand", "recent_hands")}
     assert _cards(live) <= set(state.board)
-    # ...the last hand shows only its board and the hands that reached the showdown...
-    last = view["last_hand"]
-    if last is not None:
+    # ...each finished hand shows only its board and the hands that reached the showdown...
+    finished = [view["last_hand"], *view["recent_hands"]]
+    for last in (h for h in finished if h is not None):
         assert _cards(last) <= set(last["board"]) | {
             c for shown in last["shown"] for c in shown["cards"]
         }

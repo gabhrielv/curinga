@@ -29,6 +29,7 @@ BLIND_LEVELS: tuple[tuple[int, int], ...] = (
     (1000, 2000),
 )
 MAX_HAND_LIMIT = 500
+RECENT_HANDS = 3  # finished hands kept public, so a client stages every one of them
 
 
 def blinds_at(level: int) -> tuple[int, int]:
@@ -124,6 +125,7 @@ class PublicAction:
     kind: str  # small_blind | big_blind | fold | check | call | raise | all_in
     amount: int  # the seat's total bet for the street after the action
     street: Street
+    timed_out: bool = False  # the server played it because the seat's clock ran out
 
 
 @dataclass(frozen=True, slots=True)
@@ -192,6 +194,7 @@ class PokerState:
     spy: SpyMark | None = None
     hand_facts: tuple[str, ...] = ()  # public fact names since the last boundary
     last_hand: HandResult | None = None
+    recent_hands: tuple[HandResult, ...] = ()  # the last RECENT_HANDS results, oldest first
     draft_awards: tuple[tuple[SeatId, str], ...] = ()
 
 
@@ -206,3 +209,4 @@ class Action:
     seat: SeatId
     amount: int = 0  # raise: the seat's total bet for the street
     index: int = 0  # play_card / discard_card
+    timed_out: bool = False  # set by the server's timeout only; parse_action never reads it
