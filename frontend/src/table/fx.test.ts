@@ -1,6 +1,7 @@
+import { gsap } from 'gsap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Timeline } from '../rewards/effects'
-import { callout, coins, ghost, spawn } from './fx'
+import { callout, coins, ghost, sparks, spawn } from './fx'
 
 const layer = () => document.querySelector('.reward-fx-layer')!
 
@@ -8,6 +9,8 @@ describe('table fx', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => {
     vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
     document.body.innerHTML = ''
   })
 
@@ -68,5 +71,28 @@ describe('table fx', () => {
     expect(card.style.left).toBe('auto')
     vi.advanceTimersByTime(900)
     expect(holder.isConnected).toBe(false)
+  })
+
+  it('throws half the particles on a phone', () => {
+    const tl = new Timeline()
+    vi.stubGlobal('innerWidth', 1280)
+    sparks(tl, { x: 50, y: 50 }, 10)
+    expect(layer().querySelectorAll('.tm-spark')).toHaveLength(10)
+    tl.cancel()
+    vi.stubGlobal('innerWidth', 360)
+    sparks(tl, { x: 50, y: 50 }, 10)
+    expect(layer().querySelectorAll('.tm-spark')).toHaveLength(5)
+  })
+
+  it('keeps a pill whole on the screen when its seat sits at the edge', () => {
+    vi.stubGlobal('innerWidth', 360)
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(120)
+    const tl = new Timeline()
+    const left = callout(tl, { x: 10, y: 50 }, 'Pagou 80', 'plain', 1400, true)
+    const right = callout(tl, { x: 355, y: 50 }, 'Pagou 80', 'plain', 1400, true)
+    const middle = callout(tl, { x: 180, y: 50 }, 'Pagou 80', 'plain', 1400, true)
+    expect(gsap.getProperty(left, 'x')).toBe(66)
+    expect(gsap.getProperty(right, 'x')).toBe(294)
+    expect(gsap.getProperty(middle, 'x')).toBe(180)
   })
 })

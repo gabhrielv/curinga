@@ -20,6 +20,8 @@ export type TagTone = 'plain' | 'gold' | 'dim' | 'danger' | 'small'
 export const CHIP_COLORS = ['#f3ebd9', '#6b1020', '#14583c']
 const GOLD = ['#f3dd92', '#ffd36b', '#fff6d6', '#d4af37']
 const jitter = (d: number) => (Math.random() * 2 - 1) * d
+/** Half the particles below the desktop (spec §4.4): a phone draws fewer at once. */
+const many = (n: number) => (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1024 ? Math.ceil(n / 2) : n)
 
 export function rectOf(el: Element): Rect {
   const r = el.getBoundingClientRect()
@@ -102,7 +104,7 @@ export function feltFlash(tl: Timeline, at: Point, size = 1): void {
 
 /** Gold sparks thrown up, falling back under gravity. */
 export function sparks(tl: Timeline, at: Point, count: number, power = 1, colors = GOLD): void {
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < many(count); i++) {
     const p = spawn(tl, 'tm-spark', at, 1000)
     p.style.background = colors[i % colors.length]!
     gsap.to(p, { duration: 0.55 + Math.random() * 0.4, physics2D: { velocity: (140 + Math.random() * 220) * power, angle: -170 + Math.random() * 160, gravity: 900 },
@@ -112,7 +114,7 @@ export function sparks(tl: Timeline, at: Point, count: number, power = 1, colors
 
 /** A little felt dust where a card lands. */
 export function puff(tl: Timeline, at: Point, count = 8): void {
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < many(count); i++) {
     const p = spawn(tl, 'tm-puff', { x: at.x + jitter(16), y: at.y + jitter(3) }, 850)
     const left = Math.random() < 0.5
     gsap.to(p, { duration: 0.45 + Math.random() * 0.35, physics2D: { velocity: 30 + Math.random() * 65, angle: left ? 165 + Math.random() * 40 : -25 + Math.random() * 40, gravity: -30 },
@@ -138,6 +140,9 @@ export function slam(tl: Timeline, at: Point, text: string, size: number, holdMs
 export function callout(tl: Timeline, at: Point, text: string, tone: TagTone, ms: number, still = false): HTMLElement {
   const e = spawn(tl, `tm-tag tm-tag-${tone}`, at, ms + 400)
   e.textContent = text
+  // Kept whole on the screen: a seat at the very edge of a phone gets its pill nudged in.
+  const half = e.offsetWidth / 2
+  if (half > 0 && window.innerWidth > 0) gsap.set(e, { x: Math.max(half + 6, Math.min(window.innerWidth - half - 6, at.x)) })
   if (still) return e
   gsap.timeline()
     .fromTo(e, { scale: 0.3, opacity: 0, y: at.y + 12 }, { scale: 1, opacity: 1, y: at.y, duration: 0.4, ease: 'back.out(2.6)' })

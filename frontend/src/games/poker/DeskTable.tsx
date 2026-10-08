@@ -67,8 +67,9 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, r
       {/* The table box (1200 x 680 in the mockup), as large as the screen allows; the bar sits under it. */}
       <div className="desk-stage relative isolate mx-auto flex w-full flex-col gap-[18px]">
         <div data-reward="stage" className="relative aspect-[30/17] w-full">
-          <div aria-hidden data-reward="oval" className="desk-felt felt-rail absolute left-[4.1667%] top-[10.2941%] h-[82.3529%] w-[91.6667%]" />
-          {rewards && <FeltAmbient desk className="left-[4.1667%] top-[10.2941%] h-[82.3529%] w-[91.6667%]" />}
+          <div aria-hidden className="felt-rail inset-x-[4.1667%] bottom-[7.3529%] top-[10.2941%] rounded-[50%] [--rail:24px]" />
+          <div aria-hidden data-reward="oval" className="desk-felt absolute inset-x-[4.1667%] bottom-[7.3529%] top-[10.2941%]" />
+          {rewards && <FeltAmbient desk className="inset-x-[4.1667%] bottom-[7.3529%] top-[10.2941%]" />}
           {order.map((seat, i) => (
             <span key={seat} aria-hidden className={cx('turn-spot h-[190px] w-[380px]', !staging && view.to_act === seat && 'on')} style={at(spotlightPoint(i, n))} />
           ))}
