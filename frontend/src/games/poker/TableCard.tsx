@@ -27,6 +27,7 @@ export function TableCard({ motionKey, card, size, wild = false, className, styl
           <span className="tc-front relative block">
             <PlayingCard card={card} size={size} wild={wild} entrance={false} />
             <span aria-hidden className="tc-shine"><i /></span>
+            <span aria-hidden className="tc-gloss" />
           </span>
         )}
         <span className={cx('tc-back block', card !== null && 'absolute inset-0')} aria-hidden={down ? undefined : true}>
