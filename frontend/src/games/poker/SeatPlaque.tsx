@@ -1,13 +1,33 @@
-import { useId, useState } from 'react'
+import { type CSSProperties, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Chip } from '../../design/Chip'
+import { tock } from '../../audio/sfx'
 import { Countdown } from '../../design/Countdown'
+import { useSecondsLeft } from '../../design/useSecondsLeft'
 import { cx } from '../../design/cx'
 import type { PokerSeatView } from '../../net/protocol'
 import { rate } from './seating'
 import { TableCard } from './TableCard'
 
 export type Marker = 'D' | 'SB' | 'BB'
+
+/** A decision's time (spec F2 §3.4); the ring drains over it. */
+export const DECISION_MS = 30_000
+
+/**
+ * The ring of gold around the plate whose turn it is, draining with the clock (spec §4.1); in the
+ * last five seconds it turns red, and the plate trembles with a tick each second.
+ */
+function TurnRing({ deadline, late }: { deadline: number; late: boolean }) {
+  // When the ring started, measured once: a reload mid-turn starts it part drained.
+  const [elapsed] = useState(() => Math.max(0, DECISION_MS - (deadline - Date.now())))
+  const style = { '--elapsed': `-${elapsed}ms` } as CSSProperties
+  return (
+    <svg aria-hidden className={cx('turn-ring', late && 'late')} viewBox="0 0 130 64" preserveAspectRatio="none" style={style}>
+      <rect x="2" y="2" width="126" height="60" rx="13" pathLength={100} />
+    </svg>
+  )
+}
 
 export interface SeatPlaqueProps {
   seat: PokerSeatView
@@ -47,6 +67,11 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
   const showing = faceUp !== undefined && spiedIndex === null // a replay: every card face up, side by side
   const stat = (count: number) => rate(count, seat.stats.hands)
   const pill = !desk && seat.bet > 0
+  const seconds = useSecondsLeft(isTurn ? deadline : undefined)
+  const late = seconds !== null && seconds <= 5
+  useEffect(() => {
+    if (late && seconds !== null && seconds > 0) tock()
+  }, [late, seconds])
 
   return (
     <section aria-label={name} data-seat={seat.seat} className={cx('relative flex flex-col items-center transition-opacity', desk ? 'w-[124px]' : 'w-[5.5rem] sm:w-28',
@@ -64,7 +89,7 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
       )}
       <div className="relative z-10 w-full">
         <button type="button" aria-expanded={open} aria-controls={statsId} onClick={() => setOpen((v) => !v)}
-          className={cx('w-full min-h-11 rounded-xl border bg-room px-1.5 py-1 text-center shadow-[0_3px_0_rgb(0_0_0/0.45)]',
+          className={cx('relative w-full min-h-11 rounded-xl border bg-room px-1.5 py-1 text-center shadow-[0_3px_0_rgb(0_0_0/0.45)]', late && 'seat-late',
             pill && 'pb-2.5',
             outcome === 'won' ? 'border-gold-light shadow-[0_0_0_2px_var(--color-gold-light),0_3px_0_rgb(0_0_0/0.45)]'
               : isTurn ? 'border-gold-light shadow-[inset_0_0_0_1px_var(--color-gold-light),0_3px_0_rgb(0_0_0/0.45)]' : 'border-gold/50')}>
@@ -74,6 +99,7 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
             {status ?? format(seat.chips)}
           </span>
           {isTurn && <Countdown deadline={deadline} className="mt-0.5 text-xs" />}
+          {isTurn && deadline !== undefined && <TurnRing key={deadline} deadline={deadline} late={late} />}
         </button>
         {marker && (
           <span aria-label={t(`poker.markers.${marker}`)}

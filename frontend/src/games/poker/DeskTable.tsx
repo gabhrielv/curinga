@@ -3,7 +3,7 @@ import { BalancePlaque } from '../../design/BalancePlaque'
 import { Countdown } from '../../design/Countdown'
 import { cx } from '../../design/cx'
 import { potLines } from '../../rewards/handLines'
-import { DESK, betPoint, buttonPoint, pct, type Pt, seatPoint } from '../../table/geometry'
+import { DESK, betPoint, buttonPoint, pct, type Pt, seatPoint, spotlightPoint } from '../../table/geometry'
 import { ChaosCartouche } from '../blackjack/ChaosCartouche'
 import { ActionBar } from './ActionBar'
 import { Board } from './Board'
@@ -42,7 +42,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, r
   const status = myTurn ? t('blackjack.yourTurn') : view.to_act !== null ? t('blackjack.waitingFor', { name: name(view.to_act) }) : null
 
   return (
-    <div ref={rootRef} data-reward="table" data-hand={hand} data-layout="wide" className="flex flex-col gap-3">
+    <div ref={rootRef} data-reward="table" data-hand={hand} data-layout="wide" className="flex flex-col gap-3 overflow-x-clip">
       <div className="flex min-h-11 items-center justify-between gap-6 px-1">
         <p className="flex items-center gap-3 text-sm font-semibold">
           <span>{view.hand_limit ? t('poker.handOf', { hand: view.hand, total: view.hand_limit }) : t('poker.hand', { hand: view.hand })}</span>
@@ -65,6 +65,9 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, r
       <div className="desk-stage relative isolate mx-auto flex w-full flex-col gap-[18px]">
         <div data-reward="stage" className="relative aspect-[30/17] w-full">
           <div aria-hidden data-reward="oval" className="desk-felt felt-rail absolute left-[4.1667%] top-[10.2941%] h-[82.3529%] w-[91.6667%]" />
+          {order.map((seat, i) => (
+            <span key={seat} aria-hidden className={cx('turn-spot h-[190px] w-[380px]', !staging && view.to_act === seat && 'on')} style={at(spotlightPoint(i, n))} />
+          ))}
           <div className="absolute z-[5] -translate-x-1/2 -translate-y-1/2 pt-3" style={at(DESK.board)}>
             {/* The deck rides with the board, 66 px left of its first card, whatever the table's size. */}
             <Deck style={{ left: -66, top: 'calc(50% + 6px)' }} />

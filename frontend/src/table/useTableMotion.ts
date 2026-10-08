@@ -46,7 +46,8 @@ export function useTableMotion(rootRef: RefObject<HTMLElement | null>, liveRef: 
     const changes = diffSnaps(prev, next)
     if (changes.length === 0 && acts.length === 0) return
     motion.current ??= new TableMotion(root)
-    motion.current.play(plan(changes, acts, { me: view.you?.seat ?? null }), { tag })
+    const me = view.you?.seat ?? null
+    motion.current.play(plan(changes, acts, { me }), { tag, amount: format }, me)
     if (acts.length > 0 && liveRef.current) liveRef.current.textContent = acts.map(told).join('. ')
   })
   useEffect(() => () => motion.current?.cancel(), [])
