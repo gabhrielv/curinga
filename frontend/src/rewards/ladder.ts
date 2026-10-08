@@ -89,7 +89,8 @@ export function fanSweep(tl: Timeline, at: Point): void {
 /** A copy of a table card that can fly over the page; the original fades meanwhile. */
 function lift(tl: Timeline, card: Element, ms: number): { el: HTMLElement; from: Point & { w: number; h: number }; wild: boolean } {
   const from = centerOf(card)
-  const el = fixed(tl, 'reward-clone', from, ms, card.innerHTML)
+  // The whole card (a TableCard keeps its faces' rule on its own element), drawn at its place.
+  const el = fixed(tl, 'reward-clone', from, ms, card.outerHTML)
   el.style.width = `${from.w}px`
   el.style.height = `${from.h}px`
   el.style.marginLeft = `${-from.w / 2}px`

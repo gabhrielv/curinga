@@ -444,3 +444,49 @@
 .tc.tc-down > .tc-in > .tc-front {
   visibility: hidden;
 }
+/* The desktop poker table (layout A) widens the page column: header and main follow it. */
+@media (width >= 64rem) {
+  body:has([data-layout="wide"]) .salle-column {
+    max-width: 90rem;
+  }
+  body:has([data-layout="wide"]) main.salle-column {
+    padding-bottom: 0;
+  }
+}
+/* As large as the screen allows at 30:17 under the header and over the bar, never narrower than 40rem:
+   a 1280 x 720 or 1366 x 768 laptop still shows the table and its bar without scrolling. */
+.desk-stage {
+  max-width: max(min(100%, 40rem), min(100%, calc((100dvh - 18rem) * 1.765)));
+}
+.desk-felt {
+  --rail: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--color-gold);
+  background: radial-gradient(75% 70% at 50% 34%, #1a6a48, var(--color-felt) 45%, var(--color-felt-edge) 88%);
+  box-shadow:
+    inset 0 0 0 5px var(--color-felt-edge),
+    inset 0 0 0 6px rgb(212 175 55 / 0.35),
+    inset 0 0 70px rgb(0 0 0 / 0.5);
+}
+/* The lacquered rail around the felt (both tables): a material, so a gradient is allowed (DESIGN.md §9). */
+.felt-rail::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--rail, 10px));
+  z-index: -1;
+  border-radius: inherit;
+  border: 1px solid rgb(212 175 55 / 0.55);
+  background: linear-gradient(180deg, #5a0f1c, #33070f 45%, #1d0409);
+  box-shadow: 0 34px 60px -26px #000, inset 0 2px 0 rgb(255 255 255 / 0.1), inset 0 -4px 10px rgb(0 0 0 / 0.5);
+}
+/* A clay chip seen from the side, in a bet's stack or the pot's pile (FeltPieces). */
+.felt-chip {
+  --c: #6b1020;
+  position: absolute;
+  width: 28px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--c);
+  background-image: repeating-linear-gradient(90deg, transparent 0 5px, rgb(255 255 255 / 0.72) 5px 8px);
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.28), 0 1px 0 rgb(0 0 0 / 0.5);
+}

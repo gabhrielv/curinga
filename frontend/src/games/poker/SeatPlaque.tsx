@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { Chip } from '../../design/Chip'
 import { Countdown } from '../../design/Countdown'
 import { cx } from '../../design/cx'
-import { PlayingCard } from '../../design/PlayingCard'
 import type { PokerSeatView } from '../../net/protocol'
 import { rate } from './seating'
+import { TableCard } from './TableCard'
 
 export type Marker = 'D' | 'SB' | 'BB'
 
@@ -25,6 +25,10 @@ export interface SeatPlaqueProps {
   /** A staged showdown: the name of the hand this seat showed, and whether it won. */
   rank?: string
   outcome?: 'won' | 'lost' | null
+  /** The hand on the table; the motion keys of the cards carry it, so a new hand remounts them. */
+  hand?: number
+  /** The desktop table: a wider plate, and the bet lies on the felt (BetStack) instead of a pill. */
+  desk?: boolean
 }
 
 /**
@@ -32,7 +36,7 @@ export interface SeatPlaqueProps {
  * chips or status, the bet in a pill under the plate and D/SB/BB in a badge on its corner. Tapping
  * the plate opens the public stats in a popover over the felt.
  */
-export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = null, spyNote, marker = null, rank, outcome = null }: SeatPlaqueProps) {
+export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = null, spyNote, marker = null, rank, outcome = null, hand = 0, desk = false }: SeatPlaqueProps) {
   const { t, i18n } = useTranslation()
   const statsId = useId()
   const [open, setOpen] = useState(false)
@@ -42,17 +46,18 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
   const cards = faceUp ?? Array<null>(seat.cards).fill(null)
   const showing = faceUp !== undefined && spiedIndex === null // a replay: every card face up, side by side
   const stat = (count: number) => rate(count, seat.stats.hands)
+  const pill = !desk && seat.bet > 0
 
   return (
-    <section aria-label={name} data-seat={seat.seat} className={cx('relative flex w-[5.5rem] flex-col items-center transition-opacity sm:w-28',
+    <section aria-label={name} data-seat={seat.seat} className={cx('relative flex flex-col items-center transition-opacity', desk ? 'w-[124px]' : 'w-[5.5rem] sm:w-28',
       (seat.folded || seat.eliminated) && 'opacity-50', outcome === 'lost' && 'opacity-45')}>
       {cards.length > 0 && (
         <div className={cx('relative z-0 flex', showing ? '-mb-2 -space-x-4' : '-mb-3 sm:-mb-5')}>
           {cards.map((card, i) => (
-            <span key={`${card}-${i}`} data-card={card ?? undefined}
-              className={cx(!showing && (i === 0 ? '-rotate-6 translate-x-0.5' : 'rotate-6 -translate-x-0.5'),
+            <span key={`${hand}-${i}`}
+              className={cx('block', !showing && (i === 0 ? '-rotate-6 translate-x-0.5' : 'rotate-6 -translate-x-0.5'),
                 spiedIndex === i && 'z-10 rounded-md ring-2 ring-chaos-uv ring-offset-1 ring-offset-chaos-mint')}>
-              <PlayingCard card={card} size={showing ? 'sm' : 'xs'} />
+              <TableCard motionKey={`${hand}:seat-${seat.seat}-${i}`} card={card} size={showing || desk ? 'sm' : 'xs'} />
             </span>
           ))}
         </div>
@@ -60,7 +65,7 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
       <div className="relative z-10 w-full">
         <button type="button" aria-expanded={open} aria-controls={statsId} onClick={() => setOpen((v) => !v)}
           className={cx('w-full min-h-11 rounded-xl border bg-room px-1.5 py-1 text-center shadow-[0_3px_0_rgb(0_0_0/0.45)]',
-            seat.bet > 0 && 'pb-2.5',
+            pill && 'pb-2.5',
             outcome === 'won' ? 'border-gold-light shadow-[0_0_0_2px_var(--color-gold-light),0_3px_0_rgb(0_0_0/0.45)]'
               : isTurn ? 'border-gold-light shadow-[inset_0_0_0_1px_var(--color-gold-light),0_3px_0_rgb(0_0_0/0.45)]' : 'border-gold/50')}>
           <span className="block truncate text-xs font-bold sm:text-sm">{name}</span>
@@ -73,12 +78,13 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
         {marker && (
           <span aria-label={t(`poker.markers.${marker}`)}
             className={cx('absolute -right-2 -top-2 grid size-5 place-items-center rounded-full text-[0.6rem] font-bold shadow-[0_2px_0_rgb(0_0_0/0.4)]',
-              marker === 'D' ? 'bg-ivory text-room' : 'border border-gold bg-room text-gold-light')}>
+              marker === 'D' ? 'bg-ivory text-room' : 'border border-gold bg-room text-gold-light',
+              desk && marker === 'D' && 'sr-only')}>
             {marker}
           </span>
         )}
-        {seat.bet > 0 && (
-          <span data-reward="bet"
+        {pill && (
+          <span data-reward="bet" data-bet-key={seat.seat} data-amount={seat.bet}
             className="absolute left-1/2 top-full flex -translate-x-1/2 -translate-y-[45%] items-center gap-1 whitespace-nowrap rounded-full border border-gold/60 bg-felt-edge py-px pr-2 pl-0.5 text-xs font-bold text-gold-light tabular-nums">
             <Chip size={16} />{format(seat.bet)}
           </span>
@@ -91,12 +97,12 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
         </span>
       )}
       {spyNote && (
-        <span className={cx('rounded-full border border-chaos-mint bg-chaos-ink px-2 text-[0.7rem] font-semibold whitespace-nowrap text-chaos-text', seat.bet > 0 ? 'mt-3.5' : 'mt-1.5')}>
+        <span className={cx('rounded-full border border-chaos-mint bg-chaos-ink px-2 text-[0.7rem] font-semibold whitespace-nowrap text-chaos-text', pill ? 'mt-3.5' : 'mt-1.5')}>
           {spyNote}
         </span>
       )}
       {seat.chaos_hand_size > 0 && (
-        <span className={cx('text-[0.7rem] whitespace-nowrap text-chaos-mint', seat.bet > 0 && !spyNote ? 'mt-3.5' : 'mt-1')}>
+        <span className={cx('text-[0.7rem] whitespace-nowrap text-chaos-mint', pill && !spyNote ? 'mt-3.5' : 'mt-1')}>
           {t('blackjack.chaosCards', { count: seat.chaos_hand_size })}
         </span>
       )}
