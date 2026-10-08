@@ -108,6 +108,18 @@ function fly(clone: ReturnType<typeof lift>, to: Point, scale: number, rotate: n
     { transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(${rotate}deg)` }], { duration: ms, easing: 'cubic-bezier(.5,0,.4,1)', fill: 'forwards' })
 }
 
+/**
+ * Where my win plays over the table (spec "Mesa de poker: espaço, movimento e vitórias", §6): on a
+ * phone around the board, as approved for F2; on the desktop above it and 1.3 times larger: the
+ * cards fly to a row 130 px over the board, the name stands between that row and the board, and the
+ * amount pops where the pot lies. Viewport pixels.
+ */
+export function ladderSpots(board: { left: number; right: number; top: number; bottom: number }, wide: boolean): { hero: Point; nameTop: number; valueTop: number; scale: number } {
+  const x = (board.left + board.right) / 2
+  if (!wide) return { hero: { x, y: (board.top + board.bottom) / 2 }, nameTop: board.bottom + 10, valueTop: board.bottom + 74, scale: 1 }
+  return { hero: { x, y: board.top - 130 }, nameTop: board.top - 78, valueTop: board.bottom + 36, scale: 1.3 }
+}
+
 /** Rung 2: the five cards of my hand bump one by one with rising ticks; the others dim. */
 export function scoreFive(tl: Timeline, best: Element[], others: Element[], start: number): number {
   tl.at(start, () => others.forEach((el) => el.animate?.([{ opacity: 1 }, { opacity: 0.3 }], { duration: 300, fill: 'forwards' })))
@@ -123,14 +135,14 @@ export function scoreFive(tl: Timeline, best: Element[], others: Element[], star
 }
 
 /** Rung 3: the matching cards jump to the middle one at a time, each blow harder (pá, pá, PÁ). */
-export function slams(tl: Timeline, cards: Element[], others: Element[], center: Point, stage: Element | null, start: number, ms: number): number {
+export function slams(tl: Timeline, cards: Element[], others: Element[], center: Point, stage: Element | null, start: number, ms: number, scale = 1): number {
   tl.at(start, () => others.forEach((el) => el.animate?.([{ opacity: 1 }, { opacity: 0.3 }], { duration: 300, fill: 'forwards' })))
   tl.onCancel(() => others.forEach((el) => el.getAnimations?.().forEach((a) => a.cancel())))
-  const gap = 64, n = cards.length
+  const gap = 64 * scale, n = cards.length
   cards.forEach((card, i) => tl.at(start + 250 + i * 400, () => {
     const clone = lift(tl, card, ms - (start + 250 + i * 400))
     const to = { x: center.x + (i - (n - 1) / 2) * gap, y: center.y }
-    fly(clone, to, 58 / clone.from.w, (i - (n - 1) / 2) * 4, 320)
+    fly(clone, to, (58 * scale) / clone.from.w, (i - (n - 1) / 2) * 4, 320)
     tl.at(start + 250 + i * 400 + 320, () => {
       const big = i === n - 1
       ring(tl, to, big ? 3.6 : 1.8 + i * 0.4, big ? 5 : 3)
@@ -146,13 +158,13 @@ export function slams(tl: Timeline, cards: Element[], others: Element[], center:
 }
 
 /** Rung 4: the five cards run to the middle in a cascade, and a giant suit (flush) lights behind. */
-export function cascade(tl: Timeline, cards: Element[], others: Element[], center: Point, glyph: string | null, start: number, ms: number): number {
+export function cascade(tl: Timeline, cards: Element[], others: Element[], center: Point, glyph: string | null, start: number, ms: number, scale = 1): number {
   tl.at(start, () => others.forEach((el) => el.animate?.([{ opacity: 1 }, { opacity: 0.3 }], { duration: 300, fill: 'forwards' })))
   tl.onCancel(() => others.forEach((el) => el.getAnimations?.().forEach((a) => a.cancel())))
   cards.forEach((card, i) => tl.at(start + 250 + i * 110, () => {
     const clone = lift(tl, card, ms - (start + 250 + i * 110))
-    const to = { x: center.x + (i - 2) * 50, y: center.y - (glyph ? 0 : (i - 2) * 6) } // a straight climbs like a staircase
-    fly(clone, to, 50 / clone.from.w, (i - 2) * 3, 300, 40)
+    const to = { x: center.x + (i - 2) * 50 * scale, y: center.y - (glyph ? 0 : (i - 2) * 6 * scale) } // a straight climbs like a staircase
+    fly(clone, to, (50 * scale) / clone.from.w, (i - 2) * 3, 300, 40)
     tl.at(start + 250 + i * 110 + 300, () => { ring(tl, to, 1.4, 2); sparks(tl, to, 8, 50); tick(i * 2, 9) })
   }))
   const done = start + 250 + 4 * 110 + 340
@@ -170,15 +182,15 @@ export function cascade(tl: Timeline, cards: Element[], others: Element[], cente
 }
 
 /** Rungs 5 and 6: the five cards fly into a fan over the board, glowing. */
-export function cardFan(tl: Timeline, cards: Element[], others: Element[], center: Point, stage: Element | null, top: boolean, start: number, ms: number): number {
+export function cardFan(tl: Timeline, cards: Element[], others: Element[], center: Point, stage: Element | null, top: boolean, start: number, ms: number, scale = 1): number {
   tl.at(start, () => others.forEach((el) => el.animate?.([{ opacity: 1 }, { opacity: 0.3 }], { duration: 300, fill: 'forwards' })))
   tl.onCancel(() => others.forEach((el) => el.getAnimations?.().forEach((a) => a.cancel())))
-  const angles = [-30, -15, 0, 15, 30], radius = 112, pivot = { x: center.x, y: center.y + 96 }
+  const angles = [-30, -15, 0, 15, 30], radius = 112 * scale, pivot = { x: center.x, y: center.y + 96 * scale }
   cards.forEach((card, i) => tl.at(start + 250 + i * 90, () => {
     const clone = lift(tl, card, ms - (start + 250 + i * 90))
     const a = ((angles[i] ?? 0) * Math.PI) / 180
     const to = { x: pivot.x + Math.sin(a) * radius, y: pivot.y - Math.cos(a) * radius }
-    fly(clone, to, 62 / clone.from.w, angles[i] ?? 0, 420, 70)
+    fly(clone, to, (62 * scale) / clone.from.w, angles[i] ?? 0, 420, 70)
     tl.at(start + 250 + i * 90 + 420, () => {
       tick(i * 2, 9)
       if (clone.wild) sparks(tl, to, 18, 80, MINT)

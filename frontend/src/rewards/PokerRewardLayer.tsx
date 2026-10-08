@@ -9,7 +9,7 @@ import { countUp, flashClass, flyChips, pop, Timeline } from './effects'
 import { potLines } from './handLines'
 import {
   bannerPop, cardFan, cascade, celebrate, centerOf, CHIPS, confetti, COUNT_MS, fanSweep, flashScreen, heartbeat, heroFor, INTENSITY,
-  letterName, NAME_SIZE, ribbonName, rimFlare, ring, scoreFive, shakeEl, slams, sparks, stampName, stampOn, stampOver, valuePop, vignette,
+  ladderSpots, letterName, NAME_SIZE, ribbonName, rimFlare, ring, scoreFive, shakeEl, slams, sparks, stampName, stampOn, stampOver, valuePop, vignette,
 } from './ladder'
 import { detectPoker, type Banner, type PokerRewardEvent } from './pokerDetect'
 import { signed } from './reveal'
@@ -117,22 +117,27 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
       // Everything is measured once the results are on the table.
       let t0 = resultsAt + 200
       const stage = () => root.current?.closest('[data-reward="stage"]') ?? null
-      const center = () => {
-        const board = stage()?.querySelector('[data-reward="board"]')
-        return board ? centerOf(board) : { x: window.innerWidth / 2, y: window.innerHeight / 2, w: 0, h: 0 }
+      const table = () => root.current?.closest('[data-reward="table"]') ?? null
+      // Around the board on a phone, above it and larger on the desktop (spec §6), measured when needed.
+      const spots = () => {
+        const board = stage()?.querySelector('[data-reward="board"]')?.getBoundingClientRect()
+        const wide = table()?.getAttribute('data-layout') === 'wide'
+        return board ? ladderSpots(board, wide) : { hero: { x: window.innerWidth / 2, y: window.innerHeight / 2 }, nameTop: 0, valueTop: 0, scale: 1 }
       }
-      // Cards of the staged hand live in the stage (board and plates); my seat bar holds the next hand.
-      const cards = (codes: string[]) => codes.map((code) => stage()?.querySelector(`[data-card="${code}"]`) ?? null).filter((el): el is Element => el !== null)
-      const others = (codes: string[]) => [...(stage()?.querySelectorAll('[data-card]') ?? [])].filter((el) => !codes.includes(el.getAttribute('data-card')!))
+      const center = () => ({ ...spots().hero, w: 0, h: 0 })
+      // Cards of the staged hand: the board, the plates and my felt; the live hand in my bar is the next one.
+      const shown = () => [...(table()?.querySelectorAll('[data-card]') ?? [])].filter((el) => !el.closest('[data-place="bar"]'))
+      const cards = (codes: string[]) => codes.map((code) => shown().find((el) => el.getAttribute('data-card') === code) ?? null).filter((el): el is Element => el !== null)
+      const others = (codes: string[]) => shown().filter((el) => !codes.includes(el.getAttribute('data-card')!))
       const best = last.shown.find((s) => s.seat === seat)?.best ?? []
       const name = rank ? t(`poker.hands.${rank}`) : ''
       const hosts = () => ({ name: nameHost.current!, value: valueHost.current! })
       const place = () => {
-        const r = root.current?.getBoundingClientRect(), b = stage()?.querySelector('[data-reward="board"]')?.getBoundingClientRect()
-        if (!r || !b || !nameHost.current || !valueHost.current) return
-        // Under the board, where the pot lines would be: my win tells the story instead.
-        nameHost.current.style.top = `${b.bottom - r.top + 10}px`
-        valueHost.current.style.top = `${b.bottom - r.top + 74}px`
+        const r = root.current?.getBoundingClientRect()
+        if (!r || !nameHost.current || !valueHost.current) return
+        const s = spots()
+        nameHost.current.style.top = `${s.nameTop - r.top}px`
+        valueHost.current.style.top = `${s.valueTop - r.top}px`
       }
       tl.at(resultsAt + 150, place)
       if (rung >= 6) tl.at(t0, () => vignette(tl, 7400))
@@ -147,7 +152,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
         const heroes = matching(last, best)
         const blows = 250 + (heroes.length - 1) * 400 + 420
         tl.at(t0, () => {
-          slams(tl, cards(heroes), others(heroes), center(), stage(), 0, UNTIL_END)
+          slams(tl, cards(heroes), others(heroes), center(), stage(), 0, UNTIL_END, spots().scale)
           if (rung >= 4) tl.at(blows - 300, () => fanSweep(tl, center()))
           tl.at(blows, () => rung >= 4 ? letterName(tl, hosts().name, name, 50, stage(), UNTIL_END) : stampName(tl, hosts().name, name, 52, rung, UNTIL_END))
         })
@@ -156,7 +161,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
         const glyph = rank === 'flush' ? SUITS[suitOf(best[0] ?? 'AS')].glyph : null
         const run = 250 + 4 * 110 + 340 + 150
         tl.at(t0, () => {
-          cascade(tl, cards(best), others(best), center(), glyph, 0, UNTIL_END)
+          cascade(tl, cards(best), others(best), center(), glyph, 0, UNTIL_END, spots().scale)
           tl.at(run, () => letterName(tl, hosts().name, name, 54, stage(), UNTIL_END))
         })
         t0 += run + name.length * 70 + 420
@@ -165,7 +170,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
         const spread = 250 + 4 * 90 + 420 + 220
         const nameDone = spread + (top ? 380 + name.length * 140 + 300 : 700)
         tl.at(t0, () => {
-          cardFan(tl, cards(best), others(best), center(), stage(), top, 0, UNTIL_END)
+          cardFan(tl, cards(best), others(best), center(), stage(), top, 0, UNTIL_END, spots().scale)
           tl.at(spread, () => ribbonName(tl, hosts().name, name, top, stage(), UNTIL_END))
           tl.at(nameDone - 200, () => { shakeEl(stage(), top ? 10 : 8, 560); flashScreen(tl, top ? 0.75 : 0.6) })
         })
