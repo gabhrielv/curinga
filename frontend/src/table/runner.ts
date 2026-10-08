@@ -37,6 +37,8 @@ const center = (el: Element): Point => {
  */
 export class TableMotion {
   private tl = new Timeline()
+  /** Bumped by cancel(): a GSAP callback of an older play finds it changed and does nothing. */
+  private era = 0
   private hidden = new Set<HTMLElement>()
   private structuralUntil = 0
   private texts: Texts = { tag: () => ({ text: '', tone: 'plain' }), amount: String }
@@ -64,6 +66,7 @@ export class TableMotion {
   }
 
   cancel(): void {
+    this.era += 1
     this.tl.cancel()
     this.tl = new Timeline()
     for (const el of this.hidden) {
@@ -302,11 +305,13 @@ export class TableMotion {
     const scale = step.mine ? 0.48 : 1
     if (step.mine) flip(step.card.node, { toUp: false, ms: 200 })
     sample('shove')
+    const era = this.era
     gsap.timeline({ delay: step.mine ? 0.2 : 0 })
       .to(holder, { scale: step.mine ? 1.04 : 1.3, y: rect.y - 12, duration: 0.09, ease: 'power2.out' })
       .to(holder, { motionPath: { path: [{ x: rect.x, y: rect.y - 12 }, mid, land], curviness: 1 }, rotation: (step.order ? -1 : 1) * rnd(260, 420), scale, duration: 0.5, ease: 'power3.out' })
       .fromTo(holder, { filter: 'blur(1.6px)' }, { filter: 'blur(0px)', duration: 0.32, ease: 'power1.in' }, '<')
       .add(() => {
+        if (era !== this.era) return // the table moved on (a cancel, an unmount): no dust, no sound
         sample('place', 0.35)
         puff(this.tl, { x: land.x, y: land.y + 10 }, 7)
       })

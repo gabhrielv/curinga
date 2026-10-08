@@ -35,4 +35,15 @@ describe('TableMotion', () => {
     finishTweens()
     expect(root.querySelector('[data-card-key]')).toHaveClass('tc-down')
   })
+
+  it('lets nothing of a thrown card land after the table is gone: no dust, no sound', () => {
+    const root = table('9S')
+    const node = root.querySelector('[data-card-key]')!
+    const motion = new TableMotion(root)
+    motion.play([{ at: 0, fx: 'throw', key: '12:seat-1-0', card: { face: '9S', place: '', node, rect: { x: 50, y: 50, w: 40, h: 56 } }, seat: 1, order: 0, mine: false }], texts, 0)
+    vi.advanceTimersByTime(10)
+    motion.cancel()
+    finishTweens()
+    expect(document.querySelectorAll('.reward-fx-layer .tm-puff')).toHaveLength(0)
+  })
 })
