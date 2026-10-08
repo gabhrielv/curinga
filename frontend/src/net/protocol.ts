@@ -188,11 +188,14 @@ export interface PokerView {
   current_bet: number
   min_raise_to: number
   seats: PokerSeatView[]
-  history: { seat: number; kind: string; amount: number; street: Street }[]
+  /** This hand's public actions; `timed_out` marks the ones the server played when a clock ran out. */
+  history: { seat: number; kind: string; amount: number; street: Street; timed_out: boolean }[]
   events: { active: ChaosEventView[]; pending: ChaosEventView[] }
   draft: { enabled: boolean; stake: string | null }
   spy: { spy: number; target: number; card?: number } | null
   last_hand: LastHand | null
+  /** The last finished hands, oldest first (last_hand is the newest): a client stages each one. */
+  recent_hands: LastHand[]
   you: {
     seat: number
     hole: string[]

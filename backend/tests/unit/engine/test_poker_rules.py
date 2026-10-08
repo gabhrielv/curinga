@@ -245,6 +245,43 @@ def test_timeouts_check_when_they_can_and_fold_otherwise() -> None:
     assert s.street is Street.FLOP and not s.players[bb].folded
 
 
+def test_a_timeout_marks_its_line_of_the_public_history() -> None:
+    s = table([1000, 1000, 1000], button=0)
+    s = R.apply(s, Action("timeout", 0)).state  # facing the big blind: a fold
+    assert (s.history[-1].seat, s.history[-1].kind, s.history[-1].timed_out) == (0, "fold", True)
+    s = act(s, 1, "call")
+    assert s.history[-1].timed_out is False
+    view = R.view(s, None)
+    assert [line["timed_out"] for line in view["history"]] == [False, False, True, False]
+
+
+def test_a_timeout_that_checks_is_marked_too() -> None:
+    s = table([1000, 1000, 1000], button=0)
+    s = act(s, 0, "call")
+    s = act(s, 1, "call")
+    bb = s.bb_seat
+    assert bb is not None
+    s = R.apply(s, Action("timeout", bb)).state  # nothing to call: a check
+    assert (s.history[-1].seat, s.history[-1].kind, s.history[-1].timed_out) == (bb, "check", True)
+
+
+def test_a_client_cannot_mark_its_own_action_as_a_timeout() -> None:
+    assert R.parse_action(0, {"kind": "fold", "timed_out": True}).timed_out is False
+
+
+def test_the_last_three_finished_hands_stay_public_oldest_first() -> None:
+    s = table([1000, 1000], button=0)
+    finished = []
+    for _ in range(4):
+        finished.append(s.hand_no)
+        s = act(s, s.to_act, "fold")  # type: ignore[arg-type]
+    assert [h.hand_no for h in s.recent_hands] == finished[-3:]
+    assert s.recent_hands[-1] is s.last_hand
+    view = R.view(s, 0)
+    assert [h["hand"] for h in view["recent_hands"]] == finished[-3:]
+    assert view["recent_hands"][-1] == view["last_hand"]
+
+
 def test_acting_out_of_turn_or_checking_a_bet_is_refused() -> None:
     s = table([1000, 1000, 1000], button=0)
     with pytest.raises(EngineError) as turn:
