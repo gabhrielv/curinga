@@ -122,7 +122,8 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
       const spots = () => {
         const board = stage()?.querySelector('[data-reward="board"]')?.getBoundingClientRect()
         const wide = table()?.getAttribute('data-layout') === 'wide'
-        return board ? ladderSpots(board, wide) : { hero: { x: window.innerWidth / 2, y: window.innerHeight / 2 }, nameTop: 0, valueTop: 0, scale: 1 }
+        return board ? ladderSpots(board, wide)
+          : { hero: { x: window.innerWidth / 2, y: window.innerHeight / 2 }, nameTop: 0, valueTop: 0, scale: 1, spacing: ladderSpots({ left: 0, right: 0, top: 0, bottom: 0 }, false).spacing }
       }
       const center = () => ({ ...spots().hero, w: 0, h: 0 })
       // Cards of the staged hand: the board, the plates and my felt; the live hand in my bar is the next one.
@@ -152,7 +153,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
         const heroes = matching(last, best)
         const blows = 250 + (heroes.length - 1) * 400 + 420
         tl.at(t0, () => {
-          slams(tl, cards(heroes), others(heroes), center(), stage(), 0, UNTIL_END, spots().scale)
+          slams(tl, cards(heroes), others(heroes), center(), stage(), 0, UNTIL_END, spots().scale, spots().spacing)
           if (rung >= 4) tl.at(blows - 300, () => fanSweep(tl, center()))
           tl.at(blows, () => rung >= 4 ? letterName(tl, hosts().name, name, 50, stage(), UNTIL_END) : stampName(tl, hosts().name, name, 52, rung, UNTIL_END))
         })
@@ -161,7 +162,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
         const glyph = rank === 'flush' ? SUITS[suitOf(best[0] ?? 'AS')].glyph : null
         const run = 250 + 4 * 110 + 340 + 150
         tl.at(t0, () => {
-          cascade(tl, cards(best), others(best), center(), glyph, 0, UNTIL_END, spots().scale)
+          cascade(tl, cards(best), others(best), center(), glyph, 0, UNTIL_END, spots().scale, spots().spacing)
           tl.at(run, () => letterName(tl, hosts().name, name, 54, stage(), UNTIL_END))
         })
         t0 += run + name.length * 70 + 420
@@ -170,7 +171,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
         const spread = 250 + 4 * 90 + 420 + 220
         const nameDone = spread + (top ? 380 + name.length * 140 + 300 : 700)
         tl.at(t0, () => {
-          cardFan(tl, cards(best), others(best), center(), stage(), top, 0, UNTIL_END, spots().scale)
+          cardFan(tl, cards(best), others(best), center(), stage(), top, 0, UNTIL_END, spots().scale, spots().spacing)
           tl.at(spread, () => ribbonName(tl, hosts().name, name, top, stage(), UNTIL_END))
           tl.at(nameDone - 200, () => { shakeEl(stage(), top ? 10 : 8, 560); flashScreen(tl, top ? 0.75 : 0.6) })
         })
