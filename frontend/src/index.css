@@ -576,21 +576,36 @@
   position: absolute;
   border-radius: 50%;
 }
+/* The lamp drifts on three sines (spec §5): across in 9 s, up and down in 6.5 s, its glow in 4.2 s.
+   Each animation alternates (a full sine is twice its duration) and moves only translate or opacity. */
 .felt-lamp {
   position: absolute;
   left: 12%;
   top: -20%;
   width: 76%;
   height: 100%;
-  border-radius: 50%;
   mix-blend-mode: screen;
-  background: radial-gradient(closest-side, rgb(255 236 190 / 0.24), rgb(255 236 190 / 0.08) 55%, transparent);
-  animation: felt-lamp 14s ease-in-out infinite;
+  animation: felt-lamp-x 4.5s ease-in-out infinite alternate;
 }
-@keyframes felt-lamp {
-  0%, 100% { translate: -46px -10px; opacity: 0.9; }
-  33% { translate: 20px 14px; opacity: 0.65; }
-  66% { translate: 46px -4px; opacity: 0.85; }
+.felt-lamp::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(255 236 190 / 0.24), rgb(255 236 190 / 0.08) 55%, transparent);
+  animation: felt-lamp-y 3.25s ease-in-out infinite alternate, felt-lamp-glow 2.1s ease-in-out infinite alternate;
+}
+@keyframes felt-lamp-x {
+  from { translate: -46px 0; }
+  to { translate: 46px 0; }
+}
+@keyframes felt-lamp-y {
+  from { translate: 0 -10px; }
+  to { translate: 0 14px; }
+}
+@keyframes felt-lamp-glow {
+  from { opacity: 0.9; }
+  to { opacity: 0.62; }
 }
 /* The rim light: the ring is a still mask, and the light under it turns with a transform, so the
    compositor moves it (an animated gradient angle would repaint the whole ring on every frame). */
@@ -637,10 +652,4 @@
   transition: opacity 0.4s;
   background: linear-gradient(110deg, transparent calc(var(--gx, 50%) - 24%), rgb(255 255 255 / 0.75) var(--gx, 50%), transparent calc(var(--gx, 50%) + 24%));
 }
-/* Reduced motion: the lamp and the rim light stand still. */
-@media (prefers-reduced-motion: reduce) {
-  .felt-lamp, .felt-rimlight::before { animation: none !important; }
-}
-:root[data-reduced-motion] .felt-lamp, :root[data-reduced-motion] .felt-rimlight::before {
-  animation: none !important;
-}
+

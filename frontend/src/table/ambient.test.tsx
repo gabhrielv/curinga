@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setUserReducedMotion } from '../design/motion'
 import { useTableAmbient } from './ambient'
 import { FeltAmbient } from './FeltAmbient'
+import css from '../index.css?raw'
 
 function Table({ desk }: { desk: boolean }) {
   const root = useRef<HTMLDivElement>(null)
@@ -118,6 +119,24 @@ describe('the table at rest (spec §5)', () => {
     container.firstElementChild!.dispatchEvent(new PointerEvent('pointermove', { clientX: 300, clientY: 10, bubbles: true }))
     const card = container.querySelector<HTMLElement>('[data-card-key="1:me-0"]')!
     expect(card.style.getPropertyValue('--go')).toBe('1')
+  })
+
+  it('drifts the lamp on three sines: across in 9 s, up and down in 6.5 s, its glow in 4.2 s', () => {
+    const rule = (selector: string) => {
+      const at = css.indexOf(`${selector} {`)
+      return at < 0 ? '' : css.slice(at, css.indexOf('}', at))
+    }
+    // Each one alternates, so a full sine lasts twice its duration.
+    expect(rule('.felt-lamp')).toMatch(/animation: felt-lamp-x 4\.5s ease-in-out infinite alternate/)
+    expect(rule('.felt-lamp::before')).toMatch(/felt-lamp-y 3\.25s ease-in-out infinite alternate/)
+    expect(rule('.felt-lamp::before')).toMatch(/felt-lamp-glow 2\.1s ease-in-out infinite alternate/)
+  })
+
+  it('draws no lamp and no rim light under reduced motion, still or not', () => {
+    setUserReducedMotion(true)
+    const { container } = render(<Table desk />)
+    expect(container.querySelector('.felt-lamp')).toBeNull()
+    expect(container.querySelector('.felt-rimlight')).toBeNull()
   })
 
   it('keeps still under reduced motion', () => {
