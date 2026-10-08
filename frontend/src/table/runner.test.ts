@@ -46,4 +46,23 @@ describe('TableMotion', () => {
     finishTweens()
     expect(document.querySelectorAll('.reward-fx-layer .tm-puff')).toHaveLength(0)
   })
+
+  it('flies 2 to 4 chips for a call and 4 to 12 for a bet, each landing its share of the stack', () => {
+    for (const [power, added, flown] of [['call', 10, 4], ['raise', 1, 4], ['heavy', 20, 12]] as const) {
+      const root = document.createElement('div')
+      root.innerHTML = `<section data-seat="1"></section><div data-bet-key="1">${'<span data-chip></span>'.repeat(added)}</div>`
+      document.body.appendChild(root)
+      const motion = new TableMotion(root)
+      motion.play([{ at: 0, fx: 'chips', key: '1', from: 0, to: added, seat: 1, power, amount: 80 }], texts, 0)
+      const coins = new Set<Element>()
+      for (let t = 0; t < 2000; t += 20) {
+        vi.advanceTimersByTime(20)
+        document.querySelectorAll('.reward-fx-layer .tm-coin').forEach((coin) => coins.add(coin))
+      }
+      expect(coins.size).toBe(flown)
+      expect([...root.querySelectorAll<HTMLElement>('[data-chip]')].every((chip) => chip.style.opacity === '')).toBe(true)
+      motion.cancel()
+      document.body.innerHTML = ''
+    }
+  })
 })

@@ -234,12 +234,14 @@ export class TableMotion {
     const r = stack.getBoundingClientRect()
     const to = chips.length > 0 ? { x: r.left, y: r.top - 5 } : center(stack)
     const f = this.flight(step.power)
+    // Spec §4.1: 2 to 4 chips fly for a call, 4 to 12 for a bet or raise; each one lands its share of the stack's new chips.
+    const [fewest, most] = f.strong ? [4, 12] : [2, 4]
+    const flown = chips.length > 0 ? Math.min(most, Math.max(fewest, chips.length)) : f.count
     sample('handle', 0.45)
-    const end = coins(this.tl, center(from), to, chips.length || f.count, {
+    const end = coins(this.tl, center(from), to, flown, {
       arc: f.arc, ms: f.ms, stagger: f.stagger,
       land: (i) => {
-        const chip = chips[i]
-        if (chip) {
+        for (const chip of chips.slice(Math.floor((i * chips.length) / flown), Math.floor(((i + 1) * chips.length) / flown))) {
           this.show(chip)
           gsap.fromTo(chip, { y: -16 }, { y: 0, duration: 0.32, ease: 'bounce.out' })
         }
