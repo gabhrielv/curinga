@@ -12,6 +12,7 @@ type Line = PokerView['history'][number]
 const line = (seat: number, kind: string, amount: number, timed_out = false): Line => ({ seat, kind, amount, street: 'flop', timed_out })
 const layer = () => document.querySelector('.reward-fx-layer')!
 const desktop = () => vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query === DESKTOP, addEventListener: () => {}, removeEventListener: () => {} })))
+const drawn = () => document.querySelectorAll('.reward-fx-layer .tm')
 const tags = () => [...document.querySelectorAll('.reward-fx-layer .tm-tag')].map((el) => el.textContent)
 
 function Live({ view }: { view: PokerView }) {
@@ -36,6 +37,15 @@ describe('the table’s motion layer', () => {
     expect(screen.getByText('ana pagou 80. Tempo esgotado para bia')).toBeInTheDocument()
     act(() => vi.advanceTimersByTime(2000))
     expect(tags()).toEqual([])
+  })
+
+  it('keeps one pill per seat: a new action replaces the last', () => {
+    const { rerender } = render(<Live view={pokerView({ history: [] })} />)
+    rerender(<Live view={pokerView({ history: [line(1, 'check', 0)] })} />)
+    act(() => vi.advanceTimersByTime(300))
+    rerender(<Live view={pokerView({ history: [line(1, 'check', 0), line(1, 'raise', 80)] })} />)
+    act(() => vi.advanceTimersByTime(10))
+    expect(tags()).toEqual(['Apostou 80'])
   })
 
   it('tells the actions even under reduced motion, without moving them', () => {
@@ -90,5 +100,126 @@ describe('the table’s motion layer', () => {
     act(() => vi.advanceTimersByTime(10))
     expect([...document.querySelectorAll<HTMLElement>('[data-bet-key="1"] [data-chip]')].every((c) => c.style.opacity === '')).toBe(true)
     expect(layer().querySelectorAll('.tm-coin, .tm-ghost')).toHaveLength(0)
+  })
+
+  it('gathers the street into the pile, then deals the flop from the deck', () => {
+    desktop()
+    const seats = (bet: number) => [pokerSeat(0, { chips: 1020 }), pokerSeat(1, { bet }), pokerSeat(2, { bet })]
+    const preflop = pokerView({ street: 'preflop', board: [], pot: 160, seats: seats(80), history: [line(1, 'raise', 80), line(2, 'call', 80)], to_act: 0 })
+    const { rerender } = render(<Live view={preflop} />)
+    rerender(<Live view={pokerView({ street: 'flop', board: ['KS', '7D', 'QH'], pot: 160, seats: seats(0), history: [line(1, 'raise', 80), line(2, 'call', 80)] })} />)
+    const flop = ['12:board-0', '12:board-1', '12:board-2'].map((key) => document.querySelector<HTMLElement>(`[data-card-key="${key}"]`)!)
+    const pile = [...document.querySelectorAll<HTMLElement>('[data-reward="pile"] [data-chip]')]
+    expect(flop.every((c) => c.style.opacity === '0')).toBe(true) // the board waits for the gather
+    expect(pile.every((c) => c.style.opacity === '0')).toBe(true)
+    act(() => vi.advanceTimersByTime(300))
+    expect(layer().querySelectorAll('.tm-ghost [data-bet-key]')).toHaveLength(2) // both bets swirl to the pot
+    act(() => vi.advanceTimersByTime(700))
+    expect(pile.every((c) => c.style.opacity !== '0')).toBe(true)
+    act(() => vi.advanceTimersByTime(800))
+    expect(flop.every((c) => c.style.opacity === '')).toBe(true)
+  })
+
+  it('collects the old hand, deals the new one from the small blind round and turns my cards last', () => {
+    desktop()
+    const { rerender } = render(<Live view={pokerView({ hand: 12 })} />)
+    const old = document.querySelector('[data-card-key="12:board-0"]')!
+    rerender(<Live view={pokerView({ hand: 13, board: [], street: 'preflop', small_blind: 1, big_blind: 2,
+      seats: [pokerSeat(0), pokerSeat(1, { bet: 20 }), pokerSeat(2, { bet: 40 })], you: { ...pokerView().you!, hole: ['2C', '3D'] } })} />)
+    act(() => vi.advanceTimersByTime(10))
+    expect(old.closest('.tm-ghost')).not.toBeNull() // the old board flies back to the deck
+    const mine = document.querySelector<HTMLElement>('[data-card-key="13:me-0"]')!
+    expect(mine.style.opacity).toBe('0')
+    act(() => vi.advanceTimersByTime(1500))
+    expect(mine.style.opacity).toBe('')
+    expect(mine).toHaveClass('tc-down') // dealt face down...
+    act(() => vi.advanceTimersByTime(1500))
+    expect(mine.querySelector('.tc-in')).not.toBeNull() // ...and turned (the flip runs on GSAP's clock)
+  })
+
+  it('lets a bot act while the cards are dealt, without cutting the deal short', () => {
+    desktop()
+    const { rerender } = render(<Live view={pokerView({ hand: 12 })} />)
+    const dealt = (history: PokerView['history']) => pokerView({ hand: 13, board: [], street: 'preflop', small_blind: 1, big_blind: 2, to_act: 0, history,
+      seats: [pokerSeat(0), pokerSeat(1, { bet: 20 }), pokerSeat(2, { bet: 40 })], you: { ...pokerView().you!, hole: ['2C', '3D'] } })
+    rerender(<Live view={dealt([])} />)
+    act(() => vi.advanceTimersByTime(700)) // a bot acts 0.7 s later, mid-deal
+    rerender(<Live view={dealt([{ seat: 1, kind: 'call', amount: 40, street: 'preflop', timed_out: false }])} />)
+    expect(document.querySelector<HTMLElement>('[data-card-key="13:me-1"]')!.style.opacity).toBe('0') // still waiting its turn
+    act(() => vi.advanceTimersByTime(1200))
+    expect(document.querySelector<HTMLElement>('[data-card-key="13:me-1"]')!.style.opacity).toBe('')
+  })
+
+  it('leaves the view that ends a hand to the reward layer’s staging', () => {
+    const { rerender } = render(<Live view={pokerView({ hand: 12 })} />)
+    rerender(<Live view={pokerView({ hand: 13, board: [], last_hand: { hand: 12, board: ['KS', '7D', 'QH'], wild_index: null, inverted: false, shown: [], pots: [], deltas: [0, 0, 0], eliminated: [] } })} />)
+    act(() => vi.advanceTimersByTime(10))
+    expect(document.querySelectorAll('.reward-fx-layer .tm-ghost')).toHaveLength(0)
+    expect(document.querySelector<HTMLElement>('[data-card-key="13:me-0"]')!.style.opacity).toBe('')
+  })
+
+  it('plays nothing on its first render: a table joined or rejoined mid-hand shows as it is', () => {
+    desktop()
+    render(<Live view={pokerView({ seats: [pokerSeat(0, { chips: 1020 }), pokerSeat(1, { bet: 80 }), pokerSeat(2)], history: [line(1, 'raise', 80)] })} />)
+    act(() => vi.advanceTimersByTime(10))
+    expect(tags()).toEqual([])
+    expect([...document.querySelectorAll<HTMLElement>('[data-chip], [data-card-key]')].every((el) => el.style.opacity === '')).toBe(true)
+  })
+
+  it('starts over when the window crosses the desktop breakpoint: nothing flies for the change, the next action moves the new table', () => {
+    const seats = (bet: number) => [pokerSeat(0, { chips: 1020 }), pokerSeat(1, { bet }), pokerSeat(2)]
+    const { rerender } = render(<Live view={pokerView({ seats: seats(0), history: [] })} />) // the phone's table
+    rerender(<Live view={pokerView({ seats: seats(0), history: [line(2, 'check', 0)] })} />) // its motion is under way
+    act(() => vi.advanceTimersByTime(10))
+    desktop()
+    rerender(<Live view={pokerView({ seats: seats(0), history: [line(2, 'check', 0)] })} />)
+    act(() => vi.advanceTimersByTime(10))
+    expect(document.querySelector('[data-layout="wide"]')).not.toBeNull()
+    expect(layer().querySelectorAll('.tm:not(.tm-tag)')).toHaveLength(0) // the phone's pill may still fade out
+    expect(document.querySelector<HTMLElement>('[data-card-key="12:me-0"]')!.style.transform).toBe('')
+    rerender(<Live view={pokerView({ seats: seats(80), history: [line(2, 'check', 0), line(1, 'raise', 80)] })} />)
+    const chips = [...document.querySelectorAll<HTMLElement>('[data-bet-key="1"] [data-chip]')]
+    expect(chips.length).toBeGreaterThan(0)
+    expect(chips.every((c) => c.style.opacity === '0')).toBe(true) // waiting for their chips, on the table now shown
+  })
+
+  it('moves a spectator’s table too, from the seat that acted', () => {
+    desktop()
+    const seats = (bet: number) => [pokerSeat(0, { bet }), pokerSeat(1), pokerSeat(2)]
+    const { rerender } = render(<Live view={pokerView({ you: null, seats: seats(0), history: [] })} />)
+    rerender(<Live view={pokerView({ you: null, seats: seats(80), history: [line(0, 'raise', 80)] })} />)
+    act(() => vi.advanceTimersByTime(30))
+    expect(tags()).toEqual(['Apostou 80'])
+    expect(layer().querySelectorAll('.tm-coin').length).toBeGreaterThan(0)
+    act(() => vi.advanceTimersByTime(3000))
+    expect([...document.querySelectorAll<HTMLElement>('[data-bet-key="0"] [data-chip]')].every((c) => c.style.opacity === '')).toBe(true)
+  })
+
+  it('leaves nothing behind when the table goes away mid-deal', () => {
+    desktop()
+    const { rerender, unmount } = render(<Live view={pokerView({ hand: 12 })} />)
+    rerender(<Live view={pokerView({ hand: 13, board: [], street: 'preflop', small_blind: 1, big_blind: 2,
+      seats: [pokerSeat(0), pokerSeat(1, { bet: 20 }), pokerSeat(2, { bet: 40 })], you: { ...pokerView().you!, hole: ['2C', '3D'] } })} />)
+    act(() => vi.advanceTimersByTime(500))
+    expect(drawn().length).toBeGreaterThan(0)
+    unmount()
+    expect(drawn()).toHaveLength(0)
+    expect(() => act(() => vi.advanceTimersByTime(5000))).not.toThrow()
+    expect(drawn()).toHaveLength(0)
+  })
+
+  it('catches up when it falls more than a second behind: the street that is still playing shows at once', () => {
+    desktop()
+    const seats = (bet: number) => [pokerSeat(0, { chips: 1020 }), pokerSeat(1, { bet }), pokerSeat(2, { bet })]
+    const { rerender } = render(<Live view={pokerView({ street: 'preflop', board: [], pot: 160, seats: seats(80), history: [], to_act: 0 })} />)
+    rerender(<Live view={pokerView({ street: 'flop', board: ['KS', '7D', 'QH'], pot: 160, seats: seats(0), history: [] })} />)
+    act(() => vi.advanceTimersByTime(100)) // the gather and the flop still have ~2.5 s to go
+    const flop = ['12:board-0', '12:board-1', '12:board-2'].map((key) => document.querySelector<HTMLElement>(`[data-card-key="${key}"]`)!)
+    expect(flop.every((c) => c.style.opacity === '0')).toBe(true)
+    rerender(<Live view={pokerView({ street: 'turn', board: ['KS', '7D', 'QH', '2C'], pot: 160, seats: seats(0), history: [] })} />)
+    expect(flop.every((c) => c.style.opacity === '')).toBe(true) // the flop is dropped, its cards shown
+    expect(document.querySelector<HTMLElement>('[data-card-key="12:board-3"]')!.style.opacity).toBe('0') // the turn plays
+    act(() => vi.advanceTimersByTime(4000))
+    expect(document.querySelector<HTMLElement>('[data-card-key="12:board-3"]')!.style.opacity).toBe('')
   })
 })

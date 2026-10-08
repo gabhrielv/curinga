@@ -33,9 +33,11 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, r
   if (!staging && button !== view.button) setButton(view.button)
   const big = view.blinds.big
   const pot = reveal ? reveal.last.pots.reduce((sum, p) => sum + p.amount, 0) : view.pot
+  // The pile holds what is in the middle: a staged hand's whole pot, or the live pot without the street's bets.
+  const middle = reveal ? pot : view.pot - view.seats.reduce((sum, s) => sum + s.bet, 0)
   const pots = reveal ? reveal.last.pots : view.pots
-  // My cards on the felt: the live hand, or mine in the hand being staged (the live one waits in the bar).
-  const felt: (string | null)[] = staging ? (myStaged ? (reveal!.flipped ? myStaged.cards : [null, null]) : []) : hole
+  // My cards on the felt: the live hand, or mine in the hand being staged, face up (they are mine); the live one waits in the bar.
+  const felt: (string | null)[] = staging ? (myStaged?.cards ?? []) : hole
   const feltRank = staging
     ? (myStaged && reveal!.flipped && complete ? t(`poker.hands.${myStaged.rank}`) : null)
     : (handRank && me && !me.folded ? t(`poker.hands.${handRank}`) : null)
@@ -73,13 +75,13 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, r
             <Deck style={{ left: -66, top: 'calc(50% + 6px)' }} />
             <Board cards={board} wildIndex={wild} pending={reveal?.pending ?? null} hand={hand} felt />
           </div>
-          {reveal?.results && !(you && (reveal.last.deltas[you.seat] ?? 0) > 0) ? (
-            <ul aria-hidden className="absolute z-[7] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-gold/45 bg-room/85 px-4 py-1.5 text-center text-base font-bold leading-snug"
-              style={at(DESK.pot)}>
+          {/* The pile stays through the results: its chips fly to the winners from it (PokerRewardLayer). */}
+          <PotPile total={pot} middle={middle} pots={pots} big={big} style={at(DESK.pot)} />
+          {reveal?.results && !(you && (reveal.last.deltas[you.seat] ?? 0) > 0) && (
+            <ul aria-hidden className="absolute z-[7] -translate-x-1/2 rounded-xl border border-gold/45 bg-room/85 px-4 py-1.5 text-center text-base font-bold leading-snug"
+              style={at({ x: DESK.pot.x, y: DESK.pot.y + 26 })}>
               {potLines(t, reveal.last, names, format).map((line, i) => <li key={i}>{line}</li>)}
             </ul>
-          ) : reveal?.results ? null : (
-            <PotPile total={pot} pots={pots} big={big} style={at(DESK.pot)} />
           )}
           {order.map((seat, i) => {
             const staged = d.staged(seat)

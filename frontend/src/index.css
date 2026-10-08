@@ -544,3 +544,26 @@
 :root[data-reduced-motion] .turn-ring rect, :root[data-reduced-motion] .seat-late {
   animation: none !important;
 }
+/* A gold light across a card's face as it turns up (table/runner.ts). */
+.tc-shine {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  pointer-events: none;
+}
+.tc-shine > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -100%;
+  width: 100%;
+  background: linear-gradient(105deg, transparent 20%, rgb(243 221 146 / 0.75) 50%, transparent 80%);
+}
+/* A burned card, beside the deck until the hand ends. */
+.tm-burn {
+  width: 48px;
+  height: 68px;
+  border-radius: 5px;
+  border: 1px solid var(--color-gold);
+}
