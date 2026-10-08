@@ -20,9 +20,11 @@ export interface Snap {
   dealer: Rect | null
 }
 
+/** Where an element is, relative to the table's root: its center, and its size before any transform. */
 export function relRect(el: Element, origin: { left: number; top: number }): Rect {
   const r = el.getBoundingClientRect()
-  return { x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2, w: r.width, h: r.height }
+  const box = el as HTMLElement
+  return { x: r.left - origin.left + r.width / 2, y: r.top - origin.top + r.height / 2, w: box.offsetWidth || r.width, h: box.offsetHeight || r.height }
 }
 
 export function snapshot(root: Element): Snap {

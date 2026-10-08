@@ -490,3 +490,57 @@
   background-image: repeating-linear-gradient(90deg, transparent 0 5px, rgb(255 255 255 / 0.72) 5px 8px);
   box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.28), 0 1px 0 rgb(0 0 0 / 0.5);
 }
+/* The turn (spec §4.1): a ring of gold drains around the plate; red, with a tremor each second, at the end. */
+.turn-ring {
+  position: absolute;
+  inset: -3px;
+  width: calc(100% + 6px);
+  height: calc(100% + 6px);
+  overflow: visible;
+  pointer-events: none;
+}
+.turn-ring rect {
+  fill: none;
+  stroke: var(--color-gold-light);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  vector-effect: non-scaling-stroke;
+  animation: turn-ring 30s linear var(--elapsed, 0ms) both;
+}
+.turn-ring.late rect {
+  stroke: var(--color-danger);
+}
+@keyframes turn-ring {
+  to { stroke-dashoffset: 100; }
+}
+.seat-late {
+  animation: seat-late 1s linear infinite;
+}
+@keyframes seat-late {
+  0%, 12%, 100% { transform: none; }
+  3% { transform: translateX(3px); }
+  6% { transform: translateX(-3px); }
+  9% { transform: translateX(2px); }
+}
+/* The light on the felt in front of whoever is to act. */
+.turn-spot {
+  position: absolute;
+  translate: -50% -50%;
+  border-radius: 50%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0;
+  background: radial-gradient(closest-side, rgb(243 221 146 / 0.2), rgb(243 221 146 / 0.06) 60%, transparent);
+  transition: opacity 0.45s var(--ease-snappy);
+}
+.turn-spot.on {
+  opacity: 1;
+}
+/* Reduced motion: the ring stays whole and the plate still (the countdown and the red still say it). */
+@media (prefers-reduced-motion: reduce) {
+  .turn-ring rect, .seat-late { animation: none !important; }
+}
+:root[data-reduced-motion] .turn-ring rect, :root[data-reduced-motion] .seat-late {
+  animation: none !important;
+}

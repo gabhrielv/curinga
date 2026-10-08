@@ -144,6 +144,23 @@ export function callout(tl: Timeline, at: Point, text: string, tone: TagTone, ms
     .to(e, { opacity: 0, y: at.y - 10, duration: 0.35, delay: Math.max(0, ms / 1000 - 0.4), ease: 'power1.in' })
 }
 
+/** The gold ring of a plate flares once and fades (a bet or raise landed). */
+export function flareRing(el: Element): void {
+  gsap.fromTo(el, { boxShadow: '0 0 0 5px rgb(243 221 146 / 0.95), 0 3px 0 rgb(0 0 0 / 0.45)' },
+    { boxShadow: '0 0 0 0px rgb(243 221 146 / 0), 0 3px 0 rgb(0 0 0 / 0.45)', duration: 0.7, ease: 'power2.out', clearProps: 'boxShadow' })
+}
+
+/** A short quake of `el` with GSAP (so it composes with a camera's scale), fading out. */
+export function quake(el: Element, px: number, ms: number): void {
+  const steps = Math.max(2, Math.round(ms / 40))
+  const tl = gsap.timeline()
+  for (let i = 0; i < steps; i++) {
+    const fade = 1 - i / steps
+    tl.to(el, { x: jitter(px) * fade, y: jitter(px) * fade * 0.6, duration: 0.04, ease: 'none' })
+  }
+  tl.to(el, { x: 0, y: 0, duration: 0.06 })
+}
+
 /** Pushes the camera toward a point of `stage` (a scale around it); 1 brings it back. */
 export function camera(stage: HTMLElement, at: Point, scale: number, ms: number, ease = 'power2.inOut'): void {
   const r = stage.getBoundingClientRect()

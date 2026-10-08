@@ -1,13 +1,14 @@
 import { render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LastHand } from '../../net/protocol'
+import { DESKTOP } from '../../design/useMedia'
 import { useRewardStore } from '../../rewards/store'
 import { chipsFor } from '../../table/chips'
 import { pokerSeat, pokerView } from './fixtures'
 import { PokerTable } from './PokerTable'
 
 const NAMES = ['ana', 'A Rocha', 'bia']
-const desktop = () => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })))
+const desktop = () => vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query === DESKTOP, addEventListener: () => {}, removeEventListener: () => {} })))
 const keys = () => [...document.querySelectorAll('[data-card-key]')].map((el) => el.getAttribute('data-card-key'))
 
 describe('PokerTable on the desktop (layout A)', () => {
