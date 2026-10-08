@@ -1,0 +1,178 @@
+import { useState } from 'react'
+import { BalancePlaque } from '../../design/BalancePlaque'
+import { Countdown } from '../../design/Countdown'
+import { cx } from '../../design/cx'
+import { potLines } from '../../rewards/handLines'
+import { DESK, betPoint, buttonPoint, pct, type Pt, seatPoint } from '../../table/geometry'
+import { ChaosCartouche } from '../blackjack/ChaosCartouche'
+import { ActionBar } from './ActionBar'
+import { Board } from './Board'
+import { BetStack, DealerDisc, Deck, PotPile } from './FeltPieces'
+import { ChaosHand } from './ChaosHand'
+import type { PokerTableProps } from './PokerTable'
+import { SeatPlaque } from './SeatPlaque'
+import type { TableData } from './tableData'
+import { TableCard } from './TableCard'
+
+const at = (p: Pt) => {
+  const { left, top } = pct(p)
+  return { left: `${left}%`, top: `${top}%` }
+}
+
+/**
+ * The desktop poker table, layout A "Palco" (spec "Mesa de poker: espaço, movimento e vitórias",
+ * §3): the table fills the screen, the others sit on the rim with their bets lying on the felt,
+ * my cards lie on the felt at the bottom with my hand's name and my chaos cards beside them, and
+ * every action is on one bar under the table.
+ */
+export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d }: PokerTableProps & { d: TableData }) {
+  const { t, format, you, me, held, reveal, staging, order, name, spyNote, spiedIndex, faceUp, marker, myTurn, board, wild, complete, live, hole, handRank, inverted, hand, myStaged } = d
+  const n = order.length
+  const k = (seat: number) => order.indexOf(seat)
+  // The disc stays where the staged hand had it until the table returns to the live hand.
+  const [button, setButton] = useState(view.button)
+  if (!staging && button !== view.button) setButton(view.button)
+  const big = view.blinds.big
+  const pot = reveal ? reveal.last.pots.reduce((sum, p) => sum + p.amount, 0) : view.pot
+  const pots = reveal ? reveal.last.pots : view.pots
+  // My cards on the felt: the live hand, or mine in the hand being staged (the live one waits in the bar).
+  const felt: (string | null)[] = staging ? (myStaged ? (reveal!.flipped ? myStaged.cards : [null, null]) : []) : hole
+  const feltRank = staging
+    ? (myStaged && reveal!.flipped && complete ? t(`poker.hands.${myStaged.rank}`) : null)
+    : (handRank && me && !me.folded ? t(`poker.hands.${handRank}`) : null)
+  const status = myTurn ? t('blackjack.yourTurn') : view.to_act !== null ? t('blackjack.waitingFor', { name: name(view.to_act) }) : null
+
+  return (
+    <div data-reward="table" data-hand={hand} data-layout="wide" className="flex flex-col gap-3">
+      <div className="flex min-h-11 items-center justify-between gap-6 px-1">
+        <p className="flex items-center gap-3 text-sm font-semibold">
+          <span>{view.hand_limit ? t('poker.handOf', { hand: view.hand, total: view.hand_limit }) : t('poker.hand', { hand: view.hand })}</span>
+          <i aria-hidden className="h-3.5 w-px bg-gold/50" />
+          <span className={cx(view.blinds.doubled && 'text-chaos-mint')}>
+            {t('poker.blinds', { small: format(view.blinds.small), big: format(view.blinds.big) })}
+          </span>
+        </p>
+        <div className="flex items-center gap-3">
+          {view.draft.stake && (
+            <p className="rounded-full border border-chaos-mint bg-chaos-ink px-4 py-1 text-xs font-semibold text-chaos-text">
+              {t('blackjack.draftStake')}: <b className="text-chaos-mint">{t(`events.${view.draft.stake}.name`)}</b>
+            </p>
+          )}
+          <ChaosCartouche active={view.events.active} pending={view.events.pending} names={names} />
+        </div>
+      </div>
+
+      {/* The table box (1200 x 680 in the mockup), as large as the screen allows; the bar sits under it. */}
+      <div className="desk-stage relative isolate mx-auto flex w-full flex-col gap-[18px]">
+        <div data-reward="stage" className="relative aspect-[30/17] w-full">
+          <div aria-hidden data-reward="oval" className="desk-felt felt-rail absolute left-[4.1667%] top-[10.2941%] h-[82.3529%] w-[91.6667%]" />
+          <div className="absolute z-[5] -translate-x-1/2 -translate-y-1/2 pt-3" style={at(DESK.board)}>
+            {/* The deck rides with the board, 66 px left of its first card, whatever the table's size. */}
+            <Deck style={{ left: -66, top: 'calc(50% + 6px)' }} />
+            <Board cards={board} wildIndex={wild} pending={reveal?.pending ?? null} hand={hand} felt />
+          </div>
+          {reveal?.results && !(you && (reveal.last.deltas[you.seat] ?? 0) > 0) ? (
+            <ul aria-hidden className="absolute z-[7] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-gold/45 bg-room/85 px-4 py-1.5 text-center text-base font-bold leading-snug"
+              style={at(DESK.pot)}>
+              {potLines(t, reveal.last, names, format).map((line, i) => <li key={i}>{line}</li>)}
+            </ul>
+          ) : reveal?.results ? null : (
+            <PotPile total={pot} pots={pots} big={big} style={at(DESK.pot)} />
+          )}
+          {order.map((seat, i) => {
+            const staged = d.staged(seat)
+            const spot = at(seatPoint(i, n))
+            if (staged) {
+              if (i === 0 && you) return null // my staged cards lie on the felt, not on a plate
+              return (
+                <div key={seat} className="absolute z-20 -translate-x-1/2 -translate-y-1/2" style={spot}>
+                  <SeatPlaque desk seat={staged.seat} name={name(seat)} isTurn={false} hand={hand}
+                    faceUp={staged.faceUp} rank={staged.rank} outcome={staged.outcome} />
+                </div>
+              )
+            }
+            if (i === 0 && you) return null
+            const data = view.seats[seat]!
+            return (
+              <div key={seat} className="absolute z-20 -translate-x-1/2 -translate-y-1/2" style={spot}>
+                <SeatPlaque desk seat={data} name={name(seat)} isTurn={view.to_act === seat} deadline={deadlines[String(seat)]} hand={hand}
+                  faceUp={faceUp(seat)} spiedIndex={spiedIndex(seat)} spyNote={spyNote(seat)} marker={marker(seat)} />
+              </div>
+            )
+          })}
+          {!staging && order.map((seat, i) => {
+            const bet = view.seats[seat]!.bet
+            return bet > 0 ? <BetStack key={seat} seat={seat} amount={bet} big={big} style={at(betPoint(i, n))} /> : null
+          })}
+          {k(button) >= 0 && <DealerDisc style={at(buttonPoint(k(button), n))} />}
+          {rewards}
+        </div>
+
+        {you && me && (
+          <section aria-label={t('poker.yourSeat')} className="pointer-events-none absolute inset-0 z-30">
+            <div className="absolute inset-x-0 top-0 aspect-[30/17]">
+              {/* My cards on the felt; my hand's name to their left and my chaos cards to their right ride with them. */}
+              <div className="absolute -translate-x-1/2 -translate-y-1/2" style={at(DESK.myCards)}>
+                <div data-reward="my-seat" className="flex min-h-[118px] min-w-[150px] justify-center">
+                  {felt.map((card, i) => (
+                    <span key={`${hand}-${i}`} className={i === 0 ? '-rotate-6 translate-x-1.5' : 'rotate-6 -translate-x-1.5'}>
+                      <TableCard motionKey={`${hand}:me-${i}`} card={card} size="mine" />
+                    </span>
+                  ))}
+                </div>
+                {feltRank && (
+                  <p data-testid={staging ? undefined : 'hand-name'}
+                    className="absolute right-full top-1/2 mr-4 -translate-y-1/2 font-display text-[26px] leading-tight whitespace-nowrap text-gold-light [text-shadow:0_2px_0_rgb(0_0_0/0.5)]">
+                    {feltRank}
+                    {inverted && !staging && <span className="text-base text-chaos-mint"> ({t('poker.inverted')})</span>}
+                  </p>
+                )}
+                {onAction && <ChaosHand view={view} onAction={onAction}
+                  className="pointer-events-auto absolute left-full top-1/2 ml-6 w-56 -translate-y-1/2" />}
+              </div>
+            </div>
+            {/* The bar may run wider than the table (a short screen makes the table narrow), up to 78rem. */}
+            <div className="pointer-events-auto absolute bottom-0 left-1/2 flex h-[78px] w-[min(calc(100vw-5rem),78rem)] -translate-x-1/2 items-center gap-4 rounded-[20px] border border-gold/45 bg-[linear-gradient(var(--color-room-raised),var(--color-room))] px-4 shadow-[0_18px_30px_-18px_#000]">
+              {staging && hole.length > 0 && (
+                // While a finished hand is staged on the felt, the live hand (I may be deciding in it) waits here.
+                <div data-reward="my-seat" className="flex shrink-0 items-center gap-2">
+                  <div className="flex">
+                    {hole.map((card, i) => (
+                      <span key={`${view.hand}-${i}`} className={i === 0 ? '-rotate-6 translate-x-1' : 'rotate-[5deg] -translate-x-1'}>
+                        <TableCard motionKey={`${view.hand}:me-${i}`} card={card} size="sm" />
+                      </span>
+                    ))}
+                  </div>
+                  {handRank && !me.folded && (
+                    <p data-testid="hand-name" className="font-display text-base whitespace-nowrap text-gold-light">{t(`poker.hands.${handRank}`)}</p>
+                  )}
+                </div>
+              )}
+              <div className="flex min-w-0 shrink-0 items-center gap-4">
+                <div className="poker-balance">
+                  {me.all_in && live && !reveal ? (
+                    <p className="font-display text-2xl text-gold-light">{t('poker.allIn')}</p>
+                  ) : (
+                    <BalancePlaque value={me.chips} held={held} />
+                  )}
+                </div>
+                <p aria-live="polite" className="flex min-h-6 items-center gap-1.5 font-display text-sm whitespace-nowrap text-gold-light">
+                  {status}
+                  {view.to_act !== null && <Countdown className="text-xs" deadline={deadlines[String(view.to_act)]} />}
+                </p>
+              </div>
+              {onAction && <ActionBar key={`${view.hand}-${view.street}-${view.current_bet}`} row view={view} you={you} onAction={onAction} />}
+            </div>
+          </section>
+        )}
+        {you && me && <div aria-hidden className="h-[78px]" />}
+        {!you && (
+          <p aria-live="polite" className="min-h-6 text-center font-display text-gold-light">
+            {view.to_act !== null && t('blackjack.waitingFor', { name: name(view.to_act) })}
+            {view.to_act !== null && <Countdown className="ml-2" deadline={deadlines[String(view.to_act)]} />}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}

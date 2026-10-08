@@ -30,6 +30,9 @@ describe('desktop table geometry (layout A)', () => {
         expect(insideFelt(disc)).toBe(true)
         expect(dist(disc, betPoint(k, n))).toBeGreaterThan(40)
         expect(dist(disc, seatPoint(k, n))).toBeLessThan(110)
+        // never toward the rail: above or below the middle, it sits nearer the middle than its plate
+        const seatY = seatPoint(k, n).y
+        if (Math.abs(seatY - 350) > 1) expect(Math.abs(disc.y - 350)).toBeLessThan(Math.abs(seatY - 350))
       }
     }
     expect(buttonPoint(0, 4)).toEqual(DESK.myButton)

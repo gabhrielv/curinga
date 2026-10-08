@@ -12,9 +12,10 @@ type You = NonNullable<PokerView['you']>
 /**
  * Fold, check or call, and a raise the bar keeps at or above the minimum (spec F2 §7.1).
  * On a phone, Desistir, Pagar and Aumentar share one row; Aumentar opens the sizing (presets,
- * slider and "Aumentar para X"), so a raise takes two taps. From lg everything is shown at once.
+ * slider and "Aumentar para X"), so a raise takes two taps. `row` is the desktop table's bar
+ * (layout A): everything on one line, a raise in one tap, the presets from xl.
  */
-export function ActionBar({ view, you, onAction }: { view: PokerView; you: You; onAction: (action: ActionPayload) => void }) {
+export function ActionBar({ view, you, onAction, row = false }: { view: PokerView; you: You; onAction: (action: ActionPayload) => void; row?: boolean }) {
   const { t, i18n } = useTranslation()
   const sizingId = useId()
   const format = (n: number) => new Intl.NumberFormat(i18n.language).format(n)
@@ -34,13 +35,46 @@ export function ActionBar({ view, you, onAction }: { view: PokerView; you: You; 
   }
 
   if (!legal.has('fold')) return null
+  const call = legal.has('check') ? (
+    <BevelButton size="tight" variant="secondary" onClick={() => send({ kind: 'check' })}>{t('poker.check')}</BevelButton>
+  ) : null
+  const raiseLabel = target >= you.raise.max ? t('poker.allInAction', { amount: format(target) }) : t('poker.raise', { amount: format(target) })
+  if (row) {
+    return (
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-2.5">
+        <BevelButton size="tight" variant="danger" onClick={() => send({ kind: 'fold' })}>{t('poker.fold')}</BevelButton>
+        {call ?? (
+          <BevelButton size="tight" variant="secondary" data-reward="call" onClick={() => { play('chips'); send({ kind: 'call' }) }}>
+            {t('poker.call', { amount: format(you.to_call) })}
+          </BevelButton>
+        )}
+        {canRaise && <BevelButton size="tight" className="px-6" onClick={raise}>{raiseLabel}</BevelButton>}
+        {canRaise && (
+          <div className="ml-3 flex items-center gap-2">
+            {legal.has('raise') && (
+              <>
+                <BevelButton size="sm" variant="secondary" className="max-xl:hidden" onClick={() => setAmount(steps.half)}>{t('poker.halfPot')}</BevelButton>
+                <BevelButton size="sm" variant="secondary" className="max-xl:hidden" onClick={() => setAmount(steps.pot)}>{t('poker.fullPot')}</BevelButton>
+              </>
+            )}
+            <BevelButton size="sm" variant="secondary" className="max-xl:hidden" onClick={() => setAmount(steps.max)}>{t('poker.allIn')}</BevelButton>
+            {legal.has('raise') && (
+              <input aria-label={t('poker.amount')} type="range" min={you.raise.min} max={you.raise.max} step={view.blinds.big}
+                value={target} onChange={(e) => setAmount(Number(e.target.value))} className={`w-28 ${CONTROL}`} />
+            )}
+            <output aria-label={t('poker.amount')} className="grid min-h-10 min-w-16 place-items-center rounded-full bg-ivory px-3 font-bold text-room tabular-nums">
+              {format(target)}
+            </output>
+          </div>
+        )}
+      </div>
+    )
+  }
   return (
     <div className="flex flex-col gap-2">
       <div className={cx('grid gap-1.5', canRaise ? 'grid-cols-3 lg:grid-cols-2' : 'grid-cols-2', sizing && 'max-lg:hidden')}>
         <BevelButton size="tight" variant="danger" onClick={() => send({ kind: 'fold' })}>{t('poker.fold')}</BevelButton>
-        {legal.has('check') ? (
-          <BevelButton size="tight" variant="secondary" onClick={() => send({ kind: 'check' })}>{t('poker.check')}</BevelButton>
-        ) : (
+        {call ?? (
           // The amount sits under the verb on a phone, so a five-digit call still fits a third of the row.
           <BevelButton size="tight" variant="secondary" data-reward="call" aria-label={t('poker.call', { amount: format(you.to_call) })}
             onClick={() => { play('chips'); send({ kind: 'call' }) }}>
@@ -78,9 +112,7 @@ export function ActionBar({ view, you, onAction }: { view: PokerView; you: You; 
           )}
           <div className="grid grid-cols-[auto_1fr] gap-1.5 lg:grid-cols-1">
             <BevelButton size="sm" variant="secondary" className="lg:hidden" onClick={() => setSizing(false)}>{t('common.back')}</BevelButton>
-            <BevelButton size="tight" className="lg:px-6 lg:text-base" onClick={raise}>
-              {target >= you.raise.max ? t('poker.allInAction', { amount: format(target) }) : t('poker.raise', { amount: format(target) })}
-            </BevelButton>
+            <BevelButton size="tight" className="lg:px-6 lg:text-base" onClick={raise}>{raiseLabel}</BevelButton>
           </div>
         </div>
       )}

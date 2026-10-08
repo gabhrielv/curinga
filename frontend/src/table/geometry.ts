@@ -18,12 +18,8 @@ export const DESK = {
   board: { x: 600, y: 344 },
   /** The pot pile's foot, under the board. */
   pot: { x: 600, y: 440 },
-  deck: { x: 338, y: 344 },
   myCards: { x: 600, y: 580 },
   myBet: { x: 600, y: 514 },
-  /** The right edge of my hand's name, left of my cards. */
-  myName: { x: 516, y: 584 },
-  myChaos: { x: 764, y: 584 },
   myButton: { x: 692, y: 632 },
 } as const
 
@@ -44,12 +40,14 @@ export function betPoint(k: number, n: number): Pt {
   return { x: CX + RX * 0.64 * Math.cos(a), y: CY + RY * 0.64 * Math.sin(a) }
 }
 
-/** The dealer disc: 62 px from the plate toward the center, 74 px to the side, clear of the bet. */
+/** The dealer disc: 62 px from the plate toward the center, 74 px to the side that leads into the felt, clear of the bet. */
 export function buttonPoint(k: number, n: number): Pt {
   if (k === 0) return DESK.myButton
   const s = seatPoint(k, n)
   const dx = CX - s.x, dy = CY - s.y, len = Math.hypot(dx, dy)
-  return { x: s.x + (dx / len) * 62 + (-dy / len) * 74, y: s.y + (dy / len) * 62 + (dx / len) * 74 }
+  let px = -dy / len, py = dx / len
+  if ((s.y > CY && py > 0) || (s.y < CY && py < 0)) [px, py] = [-px, -py]
+  return { x: s.x + (dx / len) * 62 + px * 74, y: s.y + (dy / len) * 62 + py * 74 }
 }
 
 /** The light on the felt in front of whoever is to act. */

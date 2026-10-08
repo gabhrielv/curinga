@@ -47,7 +47,7 @@ export function AppShell() {
           {t('common.skipToContent')}
         </a>
         <SalleRoom />
-        <header className="mx-auto flex max-w-5xl items-center justify-between gap-4 py-4">
+        <header className="salle-column mx-auto flex max-w-5xl items-center justify-between gap-4 py-4">
           <Link
             to="/"
             translate="no"
@@ -65,7 +65,7 @@ export function AppShell() {
             </Link>
           )}
         </header>
-        <main id="main" tabIndex={-1} className="mx-auto max-w-5xl pb-8">
+        <main id="main" tabIndex={-1} className="salle-column mx-auto max-w-5xl pb-8">
           <Outlet />
         </main>
       </div>

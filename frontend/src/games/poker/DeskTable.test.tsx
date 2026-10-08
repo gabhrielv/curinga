@@ -1,0 +1,73 @@
+import { render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { LastHand } from '../../net/protocol'
+import { useRewardStore } from '../../rewards/store'
+import { chipsFor } from '../../table/chips'
+import { pokerSeat, pokerView } from './fixtures'
+import { PokerTable } from './PokerTable'
+
+const NAMES = ['ana', 'A Rocha', 'bia']
+const desktop = () => vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })))
+const keys = () => [...document.querySelectorAll('[data-card-key]')].map((el) => el.getAttribute('data-card-key'))
+
+describe('PokerTable on the desktop (layout A)', () => {
+  beforeEach(desktop)
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    useRewardStore.getState().reset()
+  })
+
+  it('lays the bets on the felt as stacks, not as pills on the plates', () => {
+    render(<PokerTable view={pokerView()} names={NAMES} onAction={() => {}} />)
+    expect(document.querySelector('[data-layout="wide"]')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'A Rocha' })).queryByText('80')).toBeNull()
+    const stack = document.querySelector('[data-bet-key="1"]')!
+    expect(stack).toHaveAttribute('data-amount', '80')
+    expect(stack.querySelectorAll('[data-chip]')).toHaveLength(chipsFor(80, 40))
+    expect(stack).toHaveTextContent('80')
+    expect(screen.getByText('Pote 240')).toBeInTheDocument()
+    expect(document.querySelector('[data-reward="deck"]')).toBeInTheDocument()
+    expect(document.querySelector('[data-reward="dealer"]')).toBeInTheDocument()
+  })
+
+  it('puts my cards and my hand on the felt and every action on one bar, a raise in one tap', () => {
+    render(<PokerTable view={pokerView()} names={NAMES} onAction={() => {}} />)
+    const mine = within(screen.getByRole('region', { name: 'Seu lugar' }))
+    expect(mine.getByRole('img', { name: 'ás de espadas' })).toBeInTheDocument()
+    expect(mine.getByTestId('hand-name')).toHaveTextContent('Par')
+    expect(mine.getByText('Sua vez')).toBeInTheDocument()
+    expect(mine.getByRole('button', { name: 'Pagar 80' })).toBeInTheDocument()
+    expect(mine.getByRole('button', { name: 'Aumentar para 160' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Aumentar' })).toBeNull() // no two-tap sizing on the desktop
+    expect(screen.queryByRole('region', { name: 'ana' })).toBeNull() // no plate of my own
+  })
+
+  it('names every card spot for the motion layer, with the hand in the key', () => {
+    render(<PokerTable view={pokerView()} names={NAMES} onAction={() => {}} />)
+    expect(keys()).toEqual(expect.arrayContaining(['12:board-0', '12:board-2', '12:me-0', '12:me-1', '12:seat-1-0', '12:seat-1-1']))
+  })
+
+  it('stages a finished hand on the felt and keeps the live hand in the bar', () => {
+    const last: LastHand = {
+      hand: 11, board: ['KS', '7D', 'QH', '2C', '9S'], wild_index: null, inverted: false,
+      shown: [{ seat: 0, cards: ['QC', 'QD'], rank: 'three_of_a_kind', best: ['QC', 'QD', 'QH', 'KS', '9S'] }],
+      pots: [{ amount: 600, winners: [0], eligible: [0, 1] }], deltas: [300, -300, 0], eliminated: [],
+    }
+    useRewardStore.getState().setReveal({ last, board: 5, flipped: true, results: false })
+    render(<PokerTable view={pokerView()} names={NAMES} onAction={() => {}} />)
+    expect(keys()).toEqual(expect.arrayContaining(['11:me-0', '11:board-4', '12:me-0']))
+    const mine = within(screen.getByRole('region', { name: 'Seu lugar' }))
+    expect(mine.getByRole('img', { name: 'dama de paus' })).toBeInTheDocument() // the staged hand, on the felt
+    expect(mine.getByRole('img', { name: 'ás de espadas' })).toBeInTheDocument() // the live one, in the bar
+    expect(mine.getByTestId('hand-name')).toHaveTextContent('Par')
+    expect(document.querySelector('[data-bet-key]')).toBeNull() // no bets of the next hand during the staging
+    expect(screen.getByText('Pote 600')).toBeInTheDocument()
+  })
+
+  it('gives a spectator a plate for every seat, the bottom one included', () => {
+    render(<PokerTable view={pokerView({ you: null, seats: [pokerSeat(0, { chips: 1020, bet: 40 }), pokerView().seats[1]!, pokerView().seats[2]!] })} names={NAMES} />)
+    expect(screen.getByRole('region', { name: 'ana' })).toHaveTextContent('1.020')
+    expect(document.querySelector('[data-bet-key="0"]')).toHaveAttribute('data-amount', '40')
+    expect(screen.queryByRole('region', { name: 'Seu lugar' })).toBeNull()
+  })
+})
