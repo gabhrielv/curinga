@@ -111,6 +111,49 @@ def test_announcements_per_match_follow_the_spec_table(
     assert counts[len(counts) // 10] >= low and counts[(9 * len(counts)) // 10] <= high
 
 
+def test_a_slower_clock_after_a_grace_never_draws_early_then_climbs_by_five_percent() -> None:
+    """Spec F3 §4.1: chess draws nothing at boundaries 1 to 5, then 5% more per quiet one."""
+    rng = Rng.from_seed(seed(7), "events")
+    before = rng.snapshot()
+    state = SchedulerState(pool=IDS, clock_steps=20, grace=5)
+    for _ in range(5):
+        state = boundary(state, [], POOL, rng).state
+    assert rng.snapshot() == before  # no roll at all inside the grace
+    assert state.turn == 5 and state.quiet == 0 and state.pending == ()
+    hits = [clock_hits(Rng.from_seed(seed(n), "events"), 0, 20) for n in range(4000)]
+    assert 0.035 < sum(hits) / len(hits) < 0.065
+    assert not all(clock_hits(Rng.from_seed(seed(n), "events"), 18, 20) for n in range(400))
+    assert all(clock_hits(Rng.from_seed(seed(n), "events"), 19, 20) for n in range(200))
+
+
+@pytest.mark.parametrize(
+    ("turns", "mean", "low", "high"),
+    [(20, 2.6, 2, 4), (40, 6.3, 5, 8), (60, 10.1, 8, 12)],
+)
+def test_announcements_per_chess_match_follow_the_spec(
+    turns: int, mean: float, low: int, high: int
+) -> None:
+    """Spec F3 §2, decision 4: about 6 announcements in 40 full moves."""
+    counts: list[int] = []
+    for n in range(2000):
+        rng = Rng.from_seed(seed(n), "events")
+        state = SchedulerState(pool=IDS, clock_steps=20, grace=5)
+        announced = 0
+        for _ in range(turns):
+            result = boundary(state, [], POOL, rng)
+            announced += sum(1 for f in result.facts if f.name == "event_announced")
+            state = result.state
+        counts.append(announced)
+    counts.sort()
+    assert abs(sum(counts) / len(counts) - mean) < 0.15
+    assert counts[len(counts) // 10] >= low and counts[(9 * len(counts)) // 10] <= high
+
+
+def test_the_defaults_keep_the_21_and_poker_clock() -> None:
+    state = SchedulerState(pool=IDS)
+    assert (state.clock_steps, state.grace) == (10, 0)
+
+
 def test_every_21_card_now_uses_the_random_trigger() -> None:
     assert {c.trigger.kind for c in CATALOG.for_game("blackjack")} == {"random"}
 

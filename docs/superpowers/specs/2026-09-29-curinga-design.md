@@ -173,7 +173,7 @@ params: { targets: [19, 25] }
 ```
 O **comportamento** é uma classe Python `Modifier` inscrita em pontos de regra.
 
-**Gatilho `random` (F2):** desde a F2, todas as cartas dos dois jogos usam o gatilho `random`. O agendador mantém um **relógio de caos**: a cada fronteira, a chance de anunciar é `min(1, 0,10 × k)`, onde *k* conta as fronteiras desde o último anúncio sorteado (ou desde o início). Um acerto sorteia 1 carta do pool pelo fluxo `events`, ponderada por raridade. Não há sorteio na fronteira que abre o último turno de uma partida com limite. Cartas jogadas da mão não zeram o relógio. Números e frequências: spec F2 §5. `every_n_turns` e `on_fact` continuam no agendador para usos futuros.
+**Gatilho `random` (F2):** desde a F2, todas as cartas dos dois jogos usam o gatilho `random`. O agendador mantém um **relógio de caos**: a cada fronteira, a chance de anunciar é `min(1, 0,10 × k)`, onde *k* conta as fronteiras desde o último anúncio sorteado (ou desde o início). Um acerto sorteia 1 carta do pool pelo fluxo `events`, ponderada por raridade. Não há sorteio na fronteira que abre o último turno de uma partida com limite. Cartas jogadas da mão não zeram o relógio. Números e frequências: spec F2 §5. *Revisado em 08/10 (F3):* o relógio tem parâmetros por jogo; no xadrez não há sorteio nas 5 primeiras fronteiras, e a chance sobe 5% por fronteira (spec F3 §4.1). `every_n_turns` e `on_fact` continuam no agendador para usos futuros.
 
 ### 5.2 Turno de evento
 | Jogo | 1 turno de evento = |
