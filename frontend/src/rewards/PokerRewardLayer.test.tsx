@@ -1,6 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setUserReducedMotion } from '../design/motion'
+import { DESKTOP } from '../design/useMedia'
 import { pokerSeat, pokerView } from '../games/poker/fixtures'
 import { PokerTable } from '../games/poker/PokerTable'
 import type { LastHand, PokerView } from '../net/protocol'
@@ -39,6 +40,19 @@ describe('PokerRewardLayer, staged on the seats', () => {
     vi.useRealTimers()
     setUserReducedMotion(null)
     useRewardStore.getState().reset()
+  })
+
+  it('keeps staging a finished hand when the window crosses the desktop breakpoint', () => {
+    const { rerender } = render(<Table view={before} />) // the phone's table
+    rerender(<Table view={after(won())} />)
+    act(() => vi.advanceTimersByTime(1500))
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query === DESKTOP, addEventListener: () => {}, removeEventListener: () => {} })))
+    rerender(<Table view={after(won())} />) // a tablet turned: the desktop's table, with a new reward layer
+    expect(document.querySelector('[data-layout="wide"]')).not.toBeNull()
+    expect(useRewardStore.getState().reveal).not.toBeNull()
+    act(() => vi.advanceTimersByTime(9000))
+    expect(announced()).toContain('Ana leva 1.200 com Trinca')
+    vi.unstubAllGlobals()
   })
 
   it('tells screen readers what the seats do in the next hand while the finished one is staged', () => {

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { boom, chord, play, sample, thump } from '../audio/sfx'
 import { SUITS, suitOf } from '../design/cards'
@@ -32,10 +32,18 @@ function matching(last: LastHand, best: string[]): string[] {
 }
 
 /**
+ * Crossing the desktop breakpoint draws another table, so the layer inside its stage unmounts and a
+ * new one mounts in the same commit: the old one leaves its work here (the last view, the hand being
+ * staged and the queue) and the new one stages that hand again on the table now shown. Unclaimed by
+ * the end of the commit (the table went away), it is dropped and the store reset.
+ */
+let handoff: { view: PokerView | null; pending: PokerRewardEvent[] } | null = null
+
+/**
  * The poker reward layer (spec F2 §7.2, DESIGN.md §6 and §10): it diffs each view against the
  * previous one, answers bets, folds and all-ins at once, and stages the end of every hand on the
  * table itself (the run-out, the cards turning on the seats, the winners lit), then plays my win's
- * rung of the ladder. Mount it once per match, inside the table's stage.
+ * rung of the ladder. Mount it inside the table's stage; a layout change hands its work on (above).
  */
 export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat: number | null; names: string[] }) {
   const { t, i18n } = useTranslation()
@@ -44,7 +52,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
   const valueHost = useRef<HTMLDivElement>(null)
   const prev = useRef<PokerView | null>(null)
   const queue = useRef<PokerRewardEvent[]>([])
-  const current = useRef<{ timeline: Timeline; finish: () => void } | null>(null)
+  const current = useRef<{ timeline: Timeline; finish: () => void; event: PokerRewardEvent } | null>(null)
   // Instant effects (an all-in) never wait behind a staging; they have a timeline of their own.
   const instants = useRef(new Timeline())
   const [status, setStatus] = useState<string | null>(null)
@@ -330,12 +338,24 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
       store().markPlayed(event.kind)
       next()
     }
-    current.current = { timeline, finish }
+    current.current = { timeline, finish, event }
     start(event, timeline, finish)
   }
 
   // Before the paint: a finished hand is staged in the same frame the view that ends it arrives, so
   // the next hand never flashes on the table first (and the table's motion goes straight into the staging).
+  // A layer that unmounted in this same commit (a layout change) handed its work over: take it up
+  // before the first view is read, so the new layer goes on from where the old one was.
+  useLayoutEffect(() => {
+    if (!handoff) return
+    const { view: seen, pending } = handoff
+    handoff = null
+    prev.current = seen
+    queue.current.push(...pending)
+    next()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, at mount
+  }, [])
+
   useLayoutEffect(() => {
     const events = detectPoker(prev.current, view, seat)
     prev.current = view
@@ -348,12 +368,18 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the queue reads the latest closures through refs
   }, [view, seat])
 
-  useEffect(() => () => {
+  // A layout cleanup: it runs before the next layer's layout effects in the same commit.
+  useLayoutEffect(() => () => {
     instants.current.cancel()
     current.current?.timeline.cancel()
+    handoff = { view: prev.current, pending: [...(current.current ? [current.current.event] : []), ...queue.current] }
     current.current = null
     queue.current = []
-    useRewardStore.getState().reset()
+    queueMicrotask(() => {
+      if (!handoff) return
+      handoff = null
+      useRewardStore.getState().reset()
+    })
   }, [])
 
   return (
