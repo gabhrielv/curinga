@@ -3,8 +3,8 @@
     "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
   },
   "attribution": {
-    "commit": "",
-    "pr": "",
+    "commit": false,
+    "pr": false,
     "sessionUrl": false
   }
 }
