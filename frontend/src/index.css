@@ -351,3 +351,96 @@
     display: none;
   }
 }
+
+/* The poker table's motion (table/fx.ts): drawn in the clipping fx layer, removed when it ends. */
+.reward-fx-layer > .tm {
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+.tm-coin {
+  --c: #6b1020;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, var(--c) 0 37%, #fff 38% 41%, var(--c) 42% 62%, transparent 63%),
+    repeating-conic-gradient(var(--c) 0 22deg, #f6f1e4 22deg 34deg);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.35);
+}
+.tm-ripple {
+  width: 48px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgb(243 221 146 / 0.8);
+}
+.tm-ripple-strong {
+  border-width: 3px;
+  border-color: var(--color-gold-light);
+}
+.tm-flash {
+  width: 260px;
+  height: 130px;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  background: radial-gradient(closest-side, rgb(255 226 150 / 0.9), rgb(255 226 150 / 0.28) 50%, transparent);
+}
+.tm-spark {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+.tm-puff {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgb(214 232 220 / 0.5);
+}
+.tm-slam {
+  font-family: var(--font-display);
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--color-gold-light);
+  text-shadow: 0 3px 0 #5a3d0a, 0 6px 14px rgb(0 0 0 / 0.6);
+}
+/* What a seat did, in a pill over it (spec §4.2). */
+.tm-tag {
+  white-space: nowrap;
+  font: 700 14px/1 var(--font-body);
+  padding: 5px 12px 3px;
+  border-radius: 999px;
+  border: 1px solid rgb(212 175 55 / 0.75);
+  background: var(--color-room);
+  color: var(--color-gold-light);
+  box-shadow: 0 3px 0 rgb(0 0 0 / 0.45);
+}
+.tm-tag-gold {
+  font-size: 15px;
+  color: var(--color-room);
+  border-color: var(--color-gold-light);
+  background: linear-gradient(var(--color-gold-light), var(--color-gold-deep));
+}
+.tm-tag-dim {
+  color: var(--color-ivory-dim);
+  border-color: rgb(200 191 166 / 0.5);
+}
+.tm-tag-danger {
+  color: var(--color-danger);
+  border-color: var(--color-danger);
+}
+.tm-tag-small {
+  font-size: 12px;
+  color: var(--color-ivory-dim);
+}
+.tm-ghost > * {
+  display: block;
+}
+/* A table card's two faces (games/poker/TableCard): tc-down decides which one shows, never backface-visibility. */
+.tc-in {
+  position: relative;
+  transform-style: preserve-3d;
+}
+.tc:not(.tc-down) > .tc-in > .tc-back,
+.tc.tc-down > .tc-in > .tc-front {
+  visibility: hidden;
+}

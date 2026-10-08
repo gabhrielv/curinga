@@ -98,3 +98,8 @@ whose name does not end in `_test`.
   only through Caddy, and talks to Postgres as a role that is not a superuser.
 
 The full design lives in `docs/superpowers/specs/2026-09-29-curinga-design.md`.
+
+## Credits
+
+Card and chip sounds: [Casino Audio](https://kenney.nl/assets/casino-audio) by Kenney (CC0), in
+`frontend/public/sfx` with its license.

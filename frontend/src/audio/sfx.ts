@@ -1,4 +1,7 @@
-/** Small synthesized sound effects (no assets). CC0 samples replace them in F6. */
+/**
+ * Sound effects: recorded cards and chips (Kenney's Casino Audio, CC0, in public/sfx) and small
+ * synthesized cues for the rest (ticks, chords, thumps).
+ */
 export type Sfx = 'card' | 'chips' | 'chaos' | 'win' | 'lose' | 'click' | 'fold'
 
 let ctx: AudioContext | null = null
@@ -16,6 +19,62 @@ export function unlockAudio(): void {
   if (typeof AudioContext === 'undefined') return
   ctx ??= new AudioContext()
   if (ctx.state === 'suspended') void ctx.resume()
+  void loadSamples()
+}
+
+/** The recorded families; each has a few takes, one drawn at random every time. */
+export type Sample = 'shuffle' | 'slide' | 'place' | 'shove' | 'fan' | 'lay' | 'collide' | 'stack' | 'handle'
+
+const takes = (name: string, count: number) => Array.from({ length: count }, (_, i) => `${name}-${i + 1}`)
+const SAMPLES: Record<Sample, string[]> = {
+  shuffle: ['card-shuffle'],
+  slide: takes('card-slide', 8),
+  place: takes('card-place', 4),
+  shove: takes('card-shove', 4),
+  fan: takes('card-fan', 2),
+  lay: takes('chip-lay', 3),
+  collide: takes('chips-collide', 4),
+  stack: takes('chips-stack', 6),
+  handle: takes('chips-handle', 6),
+}
+const buffers = new Map<Sample, AudioBuffer[]>()
+const lastPlayed = new Map<Sample, number>()
+let loading: Promise<void> | null = null
+
+/** Fetches and decodes every take once; unlockAudio starts it inside the first gesture. */
+export function loadSamples(): Promise<void> {
+  if (loading) return loading
+  if (!ctx) return Promise.resolve()
+  const audio = ctx
+  loading = Promise.all((Object.entries(SAMPLES) as [Sample, string[]][]).map(async ([kind, files]) => {
+    const decoded = await Promise.all(files.map(async (file) => {
+      try {
+        const response = await fetch(`/sfx/${file}.mp3`)
+        return await audio.decodeAudioData(await response.arrayBuffer())
+      } catch {
+        return null // a missing take only makes its family smaller
+      }
+    }))
+    buffers.set(kind, decoded.filter((b): b is AudioBuffer => b !== null))
+  })).then(() => undefined)
+  return loading
+}
+
+/** One take of a family, its speed varied by up to 6% so repeats never sound mechanical; a family plays at most once every 38 ms. */
+export function sample(kind: Sample, gain = 0.8): void {
+  if (!ctx || volume === 0) return
+  const list = buffers.get(kind)
+  if (!list || list.length === 0) return
+  const now = ctx.currentTime
+  if (now - (lastPlayed.get(kind) ?? -Infinity) < 0.038) return
+  lastPlayed.set(kind, now)
+  const source = ctx.createBufferSource()
+  source.buffer = list[Math.floor(Math.random() * list.length)]!
+  source.playbackRate.value = 0.94 + Math.random() * 0.12
+  const amp = ctx.createGain()
+  amp.gain.value = gain * volume
+  source.connect(amp).connect(ctx.destination)
+  source.start()
 }
 
 function tone(audio: AudioContext, freq: number, start: number, duration: number, type: OscillatorType, gain: number): void {
@@ -98,6 +157,32 @@ export function fanfare(): void {
   if (!ctx || volume === 0) return
   const audio = ctx
   ;[523, 659, 784, 1046].forEach((freq, i) => tone(audio, freq, i * 0.11, 0.5, 'triangle', 0.12))
+}
+
+/** A knuckle on the felt (a check): a short burst of low noise and a dull thud. */
+export function knock(): void {
+  if (!ctx || volume === 0) return
+  const audio = ctx
+  const length = Math.floor(audio.sampleRate * 0.07)
+  const buffer = audio.createBuffer(1, length, audio.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3
+  const source = audio.createBufferSource()
+  source.buffer = buffer
+  const filter = audio.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.frequency.value = 850
+  const amp = audio.createGain()
+  amp.gain.value = 1.1 * volume
+  source.connect(filter).connect(amp).connect(audio.destination)
+  source.start()
+  glide(audio, 150, 60, 0, 0.1, 'sine', 0.4)
+}
+
+/** The last seconds of a decision clock, once a second. */
+export function tock(): void {
+  if (!ctx || volume === 0) return
+  tone(ctx, 1250, 0, 0.05, 'square', 0.035)
 }
 
 /** The fan's sweep behind the board. */
