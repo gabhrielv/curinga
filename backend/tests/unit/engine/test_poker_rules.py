@@ -199,6 +199,9 @@ def test_odd_chips_go_to_the_first_winner_left_of_the_button() -> None:
     last = s.last_hand
     assert last is not None and last.pots[0].amount == 155 and last.pots[0].winners == (1, 2)
     assert last.deltas == (-45, 33, 32, -20)  # 155 = 78 + 77: seat 1 sits first left of the button
+    # What each winner took, aligned with the winners: a client never redoes the odd-chip rule.
+    assert last.pots[0].shares == (78, 77)
+    assert R.view(s, None)["last_hand"]["pots"][0]["shares"] == [78, 77]
 
 
 def test_when_everyone_folds_the_last_seat_wins_without_showing() -> None:
@@ -207,6 +210,7 @@ def test_when_everyone_folds_the_last_seat_wins_without_showing() -> None:
     s = act(s, 1, "fold")
     last = s.last_hand
     assert last is not None and last.shown == () and last.deltas == (0, -10, 10)
+    assert last.pots[0].shares == (last.pots[0].amount,)
     assert s.hand_no == 2
 
 

@@ -429,7 +429,7 @@ class PokerRules:
         winner = next(p for p in state.players if p.in_hand)
         pot = sum(p.invested for p in state.players)
         state = self._set(state, replace(winner, chips=winner.chips + pot))
-        result = PotResult(pot, (winner.seat,), (winner.seat,))
+        result = PotResult(pot, (winner.seat,), (winner.seat,), (pot,))
         fact = Fact("pot_won", {"seat": winner.seat, "amount": pot, "showdown": False})
         state, facts = self._end_hand(state, (result,), ())
         return state, [fact, *facts]
@@ -446,9 +446,10 @@ class PokerRules:
             keys = {seat: values[seat].key for seat in eligible}
             target = min(keys.values()) if state.inverted else max(keys.values())
             winners = tuple(seat for seat in eligible if keys[seat] == target)
-            for seat, chips in split(amount, winners, state.button, len(state.players)).items():
+            paid = split(amount, winners, state.button, len(state.players))
+            for seat, chips in paid.items():
                 awards[seat] += chips
-            results.append(PotResult(amount, winners, eligible))
+            results.append(PotResult(amount, winners, eligible, tuple(paid[w] for w in winners)))
             for seat in winners:
                 facts.append(Fact("pot_won", {"seat": seat, "amount": amount, "showdown": True}))
         state = replace(
@@ -843,7 +844,12 @@ class PokerRules:
                 for s in last.shown
             ],
             "pots": [
-                {"amount": p.amount, "winners": list(p.winners), "eligible": list(p.eligible)}
+                {
+                    "amount": p.amount,
+                    "winners": list(p.winners),
+                    "eligible": list(p.eligible),
+                    "shares": list(p.shares),
+                }
                 for p in last.pots
             ],
             "deltas": list(last.deltas),
