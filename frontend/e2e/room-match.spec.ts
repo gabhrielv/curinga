@@ -24,7 +24,8 @@ test('two friends and a bot play a 10-round draft match, and the winner keeps th
 
   const crowned = await winners(page)
   expect(crowned.length).toBeGreaterThan(0)
-  await expect(page.getByRole('link', { name: 'Ver replay' })).toHaveAttribute('href', /^\/replay\/[0-9a-f-]{36}$/)
+  // The seed is revealed at the end and checked in the browser against the commitment.
+  await expect(page.getByText('✓ Partida verificada')).toBeVisible()
 
   // Rematch: the series keeps each winner's chaos hand (the draft stake goes to the winners).
   await page.getByRole('button', { name: 'Revanche' }).click()

@@ -64,23 +64,43 @@ describe('RoomPage', () => {
     expect(FakeSocket.instances.length).toBeGreaterThan(1)
   })
 
-  it('links the replay only when the server sent a replay path of this site', async () => {
+  it('checks the revealed seed against the commitment on the podium', async () => {
     renderApp(`/r/${TOKEN}`)
     await waitFor(() => expect(FakeSocket.instances).toHaveLength(1))
     const socket = FakeSocket.instances[0]!
     act(() => socket.open())
     act(() => socket.receive(roomState()))
-    const over = (replay_url: string) => ({
-      type: 'match_over', match_id: 'm1', seed: '00', commit: 'ab', replay_url,
-      result: { winners: [0], scores: { '0': 1200, '1': 800 }, seats: ['ana_1', 'Bot 2'], data: {} },
+    // SHA-256(16 zero bytes || "match-1"), as the backend commits it.
+    const commit = '4b18f951572b27117c9b0b227b27e84abead9eed760bde02ad1dcbdbc0afa75a'
+    const over = (match_id: string, seed: string) => ({
+      type: 'match_over', match_id, seed, commit,
+      result: { winners: [1], scores: { '0': 800, '1': 1200 }, seats: ['ana_1', 'Bot 2'], data: {} },
     })
-    act(() => socket.receive(over('https://evil.example/steal')))
+    act(() => socket.receive(over('match-1', '00'.repeat(16))))
     expect(await screen.findByRole('heading', { name: 'Pódio' })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Ver replay' })).toBeNull()
-    act(() => socket.receive(over('/replay/0b0f7a2e-1d3c-4e5f-8a9b-0c1d2e3f4a5b')))
-    expect(await screen.findByRole('link', { name: 'Ver replay' })).toHaveAttribute(
-      'href', '/replay/0b0f7a2e-1d3c-4e5f-8a9b-0c1d2e3f4a5b',
-    )
+    expect(await screen.findByText('✓ Partida verificada')).toBeInTheDocument()
+    expect(screen.getByText(commit)).toBeInTheDocument()
+    act(() => socket.receive(over('match-2', '00'.repeat(16))))
+    expect(await screen.findByText('✗ A seed NÃO confere com o compromisso')).toBeInTheDocument()
+  })
+
+  it('keeps a member without a seat in the lobby while a match runs: there are no spectators', async () => {
+    renderApp(`/r/${TOKEN}`)
+    await waitFor(() => expect(FakeSocket.instances).toHaveLength(1))
+    const socket = FakeSocket.instances[0]!
+    act(() => socket.open())
+    const seats = [
+      { kind: 'user', name: 'bia_2', user_id: 'u2', connected: true, bot_controlled: false },
+      { kind: 'bot', name: 'Bot 2', user_id: null, connected: true, bot_controlled: false },
+    ]
+    act(() => socket.receive(roomState({
+      host_id: 'u2',
+      lobby: [{ user_id: 'u2', name: 'bia_2', connected: true }, null],
+      members: [{ user_id: 'u2', name: 'bia_2' }, { user_id: ME.id, name: 'ana_1' }],
+      match: { id: 'm1', commit: 'ab', version: 3, finished: false, seats },
+    })))
+    expect(await screen.findByRole('status')).toHaveTextContent('Partida em andamento: você entra na próxima.')
+    expect(screen.queryByRole('button', { name: 'Sentar' })).toBeNull()
   })
 
   it('asks before closing the room', async () => {
@@ -201,7 +221,7 @@ describe('RoomPage', () => {
       { kind: 'bot', name: 'Bot 2', user_id: null, connected: true, bot_controlled: false },
     ]
     const over = (winners: number[]) => ({
-      type: 'match_over', match_id: 'm1', seed: '00', commit: 'ab', replay_url: '/replay/0b0f7a2e-1d3c-4e5f-8a9b-0c1d2e3f4a5b',
+      type: 'match_over', match_id: 'm1', seed: '00', commit: 'ab',
       result: { winners, scores: { '0': 1200, '1': 800 }, seats: ['ana_1', 'Bot 2'], data: {} },
     })
     async function finishedRoom() {

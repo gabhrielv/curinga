@@ -36,7 +36,7 @@ export interface SeatPlaqueProps {
   name: string
   isTurn: boolean
   deadline?: number
-  /** Cards shown face up on the plate: a replay's, or the one card the viewer spied. */
+  /** Cards shown face up on the plate: a staged showdown's, or the one card the viewer spied. */
   faceUp?: (string | null)[]
   /** Which of faceUp the viewer spied: that card gets the chaos ring. */
   spiedIndex?: number | null
@@ -66,7 +66,7 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
   const status = seat.eliminated ? t('poker.out') : seat.folded ? t('poker.folded') : seat.all_in ? t('poker.allIn') : null
   const allIn = status !== null && !seat.eliminated && !seat.folded
   const cards = faceUp ?? Array<null>(seat.cards).fill(null)
-  const showing = faceUp !== undefined && spiedIndex === null // a replay: every card face up, side by side
+  const showing = faceUp !== undefined && spiedIndex === null // a showdown: every card face up, side by side
   const stat = (count: number) => rate(count, seat.stats.hands)
   const pill = !desk && seat.bet > 0
   const seconds = useSecondsLeft(isTurn ? deadline : undefined)

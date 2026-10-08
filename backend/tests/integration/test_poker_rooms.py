@@ -15,10 +15,10 @@ from app.core.errors import AppError
 from app.db.repositories import rooms as repo
 from app.services.matches import MatchService
 from app.services.recovery import recover
-from app.services.replays import build_replay
 from app.services.room_config import BlackjackRoomConfig, PokerRoomConfig, parse_room_config
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRegistry
+from app.services.verification import verify_match
 from tests.integration.test_realtime import FakeConnection, eventually, make_user, play_out
 
 
@@ -100,10 +100,11 @@ async def test_a_poker_room_with_bots_plays_to_the_end(app: FastAPI, services: A
     assert room.match is not None
     over = watcher.last("match_over")
     assert over is not None and "hands" not in over["result"]["data"]
-    replay = await build_replay(app.state.db, room.match.id)
-    assert replay["verified"] is True and replay["game"] == "poker"
-    assert replay["frames"][-1]["view"]["phase"] in ("over", "discarding")
-    assert replay["bot_styles"] == [None, "rock", "maniac"]
+    assert (await verify_match(app.state.db, room.match.id)).ok
+    async with app.state.db.session() as session:
+        row = await repo.get_match(session, room.match.id)
+    assert row is not None and row.game == "poker"
+    assert [seat.get("bot_style") for seat in row.seats] == [None, "rock", "maniac"]
 
 
 async def test_a_double_click_on_raise_is_stale(app: FastAPI, services: Any) -> None:

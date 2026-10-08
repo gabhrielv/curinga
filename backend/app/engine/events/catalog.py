@@ -51,8 +51,7 @@ class ActiveEvent:
     """An announced or active chaos event.
 
     ``params`` are public (announced with the event, drawn from the public ``events`` stream).
-    ``secret`` holds hidden values drawn from the ``secret`` stream; it never reaches a player
-    view, only the replay after the match.
+    ``secret`` holds hidden values drawn from the ``secret`` stream; it never leaves the server.
     """
 
     card_id: str

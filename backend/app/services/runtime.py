@@ -195,10 +195,14 @@ class RoomRuntime:
         return {"by": str(self.pause.by), "name": self.pause.name, "resume_in": resume_in}
 
     def view_payload(self, user_id: uuid.UUID) -> dict[str, Any] | None:
+        """The match as one seat sees it. There are no spectators: a member without a seat in this
+        match waits in the lobby and gets no view."""
         match = self.match
         if match is None:
             return None
         seat = match.seat_of(user_id)
+        if seat is None:
+            return None
         now = time.monotonic()
         return {
             "type": "match_view",

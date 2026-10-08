@@ -94,11 +94,6 @@ describe('PokerTable', () => {
     expect(presets(short, { ...short.you!, raise: { min: 100, max: 100 } })).toEqual({ half: 100, pot: 100, max: 100 })
   })
 
-  it('shows every card in a replay', () => {
-    const seats = pokerView().seats.map((s, i) => ({ ...s, hole: [['AS', 'KH'], ['QC', 'QD'], ['2C', '3D']][i]! }))
-    render(<PokerTable view={pokerView({ seats, you: null })} names={NAMES} />)
-    expect(within(screen.getByRole('region', { name: 'A Rocha' })).getByRole('img', { name: 'dama de ouros' })).toBeInTheDocument()
-  })
 })
 
 describe('PokerTable, the approved layout (DESIGN.md "Mesa de poker")', () => {

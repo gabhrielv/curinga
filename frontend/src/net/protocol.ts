@@ -149,8 +149,6 @@ export interface PokerSeatView {
   chaos_hand_size: number
   chaos_hand: null
   pending_discard: boolean
-  /** Replays only: every seat's cards. */
-  hole?: string[]
 }
 
 export interface ShownHand { seat: number; cards: string[]; rank: HandRank; best: string[] }
@@ -224,7 +222,7 @@ export interface MatchResult {
 export type ServerMessage =
   | { type: 'room_state'; room: RoomState }
   | { type: 'match_view'; match_id: string; version: number; seat: number | null; view: MatchView; deadlines: Record<string, number> }
-  | { type: 'match_over'; match_id: string; result: MatchResult; seed: string; commit: string; replay_url: string }
+  | { type: 'match_over'; match_id: string; result: MatchResult; seed: string; commit: string }
   | ({ type: 'error' } & { error: Record<string, { message: string }> })
   | { type: 'pong' }
 

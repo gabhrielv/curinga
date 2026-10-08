@@ -731,14 +731,8 @@ class BlackjackRules:
 
     # ------------------------------------------------------------------ views
     def view(self, state: BlackjackState, seat: SeatId | None) -> View:
-        return self._render(state, seat, full=False)
-
-    def replay_view(self, state: BlackjackState) -> View:
-        return self._render(state, None, full=True)
-
-    def _render(self, state: BlackjackState, seat: SeatId | None, *, full: bool) -> View:
         target = self.target(state)
-        reveal_dealer = full or state.dealer_revealed
+        reveal_dealer = state.dealer_revealed
         dealer_cards = list(state.dealer) if reveal_dealer else list(state.dealer[:1])
         view: View = {
             "game": GAME,
@@ -757,17 +751,14 @@ class BlackjackRules:
             "seats": [self._render_seat(s, target) for s in state.seats],
             "turn": {"seat": state.turn[0], "hand": state.turn[1]} if state.turn else None,
             "events": {
-                "active": [self._render_event(e, full) for e in state.scheduler.active],
-                "pending": [self._render_event(e, full) for e in state.scheduler.pending],
+                "active": [self._render_event(e) for e in state.scheduler.active],
+                "pending": [self._render_event(e) for e in state.scheduler.pending],
             },
             "draft": {"enabled": state.draft.turn > 0, "stake": state.draft.stake},
             "shoe_remaining": len(state.shoe) - state.shoe_pos,
             "last_round": self._render_last_round(state.last_round),
             "you": None,
         }
-        if full:
-            view["curse_index"] = state.curse_index
-            view["shoe_pos"] = state.shoe_pos
         if seat is not None and 0 <= seat < len(state.seats):
             me = state.seats[seat]
             view["you"] = {
@@ -819,8 +810,8 @@ class BlackjackRules:
         }
 
     def _render_seat(self, seat: Seat, target: int) -> dict[str, Any]:
-        """Public seat data. Chaos hands are never listed here, not even in replays: they carry
-        over to the room's next match. A seat sees its own hand only under ``view()["you"]``."""
+        """Public seat data. Chaos hands are never listed here: they carry over to the room's
+        next match. A seat sees its own hand only under ``view()["you"]``."""
         return {
             "seat": seat.seat,
             "chips": seat.chips,
@@ -846,16 +837,14 @@ class BlackjackRules:
             "pending_discard": seat.pending_discard,
         }
 
-    def _render_event(self, event: Any, full: bool) -> dict[str, Any]:
-        out = {
+    def _render_event(self, event: Any) -> dict[str, Any]:
+        """Public event data only: the secret values never leave the server."""
+        return {
             "id": event.card_id,
             "params": dict(event.params),
             "owner": event.owner,
             "remaining": event.remaining,
         }
-        if full:
-            out["secret"] = dict(event.secret)
-        return out
 
     def apply_all(self, state: BlackjackState, actions: Sequence[Action]) -> BlackjackState:
         """Replay helper: apply a sequence of actions."""

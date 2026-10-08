@@ -717,12 +717,6 @@ class PokerRules:
 
     # ------------------------------------------------------------------ views
     def view(self, state: PokerState, seat: SeatId | None) -> View:
-        return self._render(state, seat, full=False)
-
-    def replay_view(self, state: PokerState) -> View:
-        return self._render(state, None, full=True)
-
-    def _render(self, state: PokerState, seat: SeatId | None, *, full: bool) -> View:
         cfg = state.config
         level = (max(state.hand_no, 1) - 1) // cfg.hands_per_level
         wild = self.wild_card(state)
@@ -746,7 +740,7 @@ class PokerRules:
             "big_blind": state.bb_seat,
             "street": state.street.value,
             "board": list(state.board),
-            "wild_index": state.wild_index if (full or wild is not None) else None,
+            "wild_index": state.wild_index if wild is not None else None,
             "inverted": state.inverted,
             "pot": sum(p.invested for p in state.players),
             "pots": [
@@ -756,7 +750,7 @@ class PokerRules:
             "to_act": state.to_act,
             "current_bet": state.current_bet,
             "min_raise_to": self.min_raise_to(state),
-            "seats": [self._render_seat(p, full) for p in state.players],
+            "seats": [self._render_seat(p) for p in state.players],
             "history": [
                 {
                     "seat": a.seat,
@@ -768,14 +762,13 @@ class PokerRules:
                 for a in state.history
             ],
             "events": {
-                "active": [self._render_event(e, full) for e in state.scheduler.active],
-                "pending": [self._render_event(e, full) for e in state.scheduler.pending],
+                "active": [self._render_event(e) for e in state.scheduler.active],
+                "pending": [self._render_event(e) for e in state.scheduler.pending],
             },
             "draft": {"enabled": state.draft.turn > 0, "stake": state.draft.stake},
             "spy": None
             if state.spy is None
-            else {"spy": state.spy.spy, "target": state.spy.target}
-            | ({"card": state.spy.card} if full else {}),
+            else {"spy": state.spy.spy, "target": state.spy.target},
             "last_hand": self._render_last_hand(state.last_hand),
             "recent_hands": [self._render_hand(h) for h in state.recent_hands],
             "you": None,
@@ -805,9 +798,9 @@ class PokerRules:
             "spied": spied,
         }
 
-    def _render_seat(self, p: Player, full: bool) -> dict[str, Any]:
+    def _render_seat(self, p: Player) -> dict[str, Any]:
         """Public seat data: never the hole cards (only their count) nor the chaos hand."""
-        out: dict[str, Any] = {
+        return {
             "seat": p.seat,
             "chips": p.chips,
             "eliminated": p.eliminated,
@@ -826,9 +819,6 @@ class PokerRules:
             "chaos_hand": None,
             "pending_discard": p.pending_discard,
         }
-        if full:
-            out["hole"] = list(p.hole)
-        return out
 
     def _render_last_hand(self, last: HandResult | None) -> dict[str, Any] | None:
         return None if last is None else self._render_hand(last)
@@ -856,16 +846,14 @@ class PokerRules:
             "eliminated": list(last.eliminated),
         }
 
-    def _render_event(self, event: ActiveEvent, full: bool) -> dict[str, Any]:
-        out = {
+    def _render_event(self, event: ActiveEvent) -> dict[str, Any]:
+        """Public event data only: the secret values never leave the server."""
+        return {
             "id": event.card_id,
             "params": dict(event.params),
             "owner": event.owner,
             "remaining": event.remaining,
         }
-        if full:
-            out["secret"] = dict(event.secret)
-        return out
 
     def apply_all(self, state: PokerState, actions: Sequence[Action]) -> PokerState:
         """Replay helper: apply a sequence of actions."""

@@ -98,8 +98,8 @@ describe('room store', () => {
   it('forgets the previous result when the rematch starts', () => {
     const socket = connected()
     socket.receive(view(9, 'm1'))
-    socket.receive({ type: 'match_over', match_id: 'm1', result: { winners: [0], scores: {}, seats: [], data: {} }, seed: 'ab', commit: 'cd', replay_url: '/replay/m1' })
-    expect(useRoomStore.getState().over?.replayUrl).toBe('/replay/m1')
+    socket.receive({ type: 'match_over', match_id: 'm1', result: { winners: [0], scores: {}, seats: [], data: {} }, seed: 'ab', commit: 'cd' })
+    expect(useRoomStore.getState().over).toMatchObject({ matchId: 'm1', seed: 'ab', commit: 'cd' })
     socket.receive(view(0, 'm2'))
     expect(useRoomStore.getState().over).toBeNull()
     expect(useRoomStore.getState().match?.id).toBe('m2')

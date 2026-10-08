@@ -15,7 +15,7 @@ Never edit files owned by other teammates. If you need a change there, message i
 ## Non-negotiable rules
 1. Read `CLAUDE.md`, the spec `docs/superpowers/specs/2026-09-29-curinga-design.md` and your tasks in the current plan under `docs/superpowers/plans/` before coding.
 2. **The engine is pure:** stdlib only; no FastAPI, SQLAlchemy, I/O, clocks, or `random`. All randomness comes from `app.engine.core.rng.Pcg32` sub-streams stored in the state. `apply(state, action)` is a pure function over frozen dataclasses.
-3. **TDD always** (superpowers:test-driven-development): failing test → run it and watch it fail → minimal code → green → refactor. Property tests with hypothesis for invariants (no duplicated cards, chips conserved/non-negative, replay determinism, views never leak hidden info).
+3. **TDD always** (superpowers:test-driven-development): failing test → run it and watch it fail → minimal code → green → refactor. Property tests with hypothesis for invariants (no duplicated cards, chips conserved/non-negative, re-simulation determinism, views never leak hidden info).
 4. `uv run mypy --strict app/engine`, `uv run ruff check` and `uv run ruff format --check` must pass before every commit.
 5. Work in your own git worktree (superpowers:using-git-worktrees), one branch + one small PR per task (`gh pr create`), Conventional Commits.
 6. **Never add any AI trace to commits or PRs**: no `Co-Authored-By`, no `Claude-Session`, no "Generated with". Author is the repository's configured git user.

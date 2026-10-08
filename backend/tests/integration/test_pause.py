@@ -1,6 +1,7 @@
 """The pause (spec §6, Pausa): a seated player stops the table's clocks and bots, and anyone seated
 resumes it. Against bots it is unlimited; with friends each pauses three times a match, and the
-table resumes on its own. It never reaches the match log, so replays stay the same."""
+table resumes on its own. It never reaches the match log, so recovery and the seed check stay
+the same."""
 
 from __future__ import annotations
 

@@ -195,8 +195,6 @@ def test_views_hide_the_hole_card_and_other_hands() -> None:
     assert view["you"]["chaos_hand"] == [MOVING_TARGET]
     assert view["seats"][1]["chaos_hand"] is None and view["seats"][1]["chaos_hand_size"] == 1
     assert "8C" not in str(view["dealer"]) and "shoe_pos" not in view
-    full = R.replay_view(s)
-    assert full["dealer"]["cards"] == ["9D", "8C"]
 
 
 def test_parse_action_rejects_garbage() -> None:
@@ -307,12 +305,12 @@ def test_chaos_cards_stay_in_hand_but_are_not_playable_with_events_off() -> None
     assert exc.value.code == "CARD_NOT_PLAYABLE"
 
 
-def test_replay_view_shows_only_chaos_hand_sizes() -> None:
+def test_views_show_only_chaos_hand_sizes() -> None:
     s = table(initial_hands=((MOVING_TARGET,), (CURSED_CARD, DRUNK_DEALER)))
-    full = R.replay_view(s)
-    assert [seat["chaos_hand_size"] for seat in full["seats"]] == [1, 2]
-    assert all(seat["chaos_hand"] is None for seat in full["seats"])
-    assert MOVING_TARGET not in str(full) and CURSED_CARD not in str(full)
+    public = R.view(s, None)
+    assert [seat["chaos_hand_size"] for seat in public["seats"]] == [1, 2]
+    assert all(seat["chaos_hand"] is None for seat in public["seats"])
+    assert MOVING_TARGET not in str(public) and CURSED_CARD not in str(public)
 
 
 def chaos_table(*hands: tuple[str, ...]) -> BlackjackState:
@@ -329,7 +327,6 @@ def test_cursed_card_position_is_drawn_from_the_secret_stream() -> None:
     event = s.scheduler.pending[0]
     assert event.secret == {"offset": offset} and event.params == {}
     assert "secret" not in str(R.view(s, 1)) and "offset" not in str(R.view(s, 1))
-    assert R.replay_view(s)["events"]["pending"][0]["secret"] == {"offset": offset}
     s = bet_all(rig(s, "TS", "TH", "9D", "9S", "9H", "8C"))
     events_before = s.events_rng
     s = act(act(s, "stand", 0), "stand", 1)

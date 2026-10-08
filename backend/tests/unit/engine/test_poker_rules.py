@@ -336,15 +336,13 @@ def test_public_stats_count_vpip_pfr_and_showdowns() -> None:
     assert s.players[2].stats.hands == 2  # dealt into the next hand
 
 
-def test_views_show_only_my_cards_and_replays_show_every_card() -> None:
+def test_views_show_only_my_cards() -> None:
     s = table([1000, 1000, 1000], button=0)
     mine = R.view(s, 0)
     assert mine["you"]["hole"] == list(s.players[0].hole)
     assert all("hole" not in seat for seat in mine["seats"])
     assert [seat["cards"] for seat in mine["seats"]] == [2, 2, 2]
     assert R.view(s, None)["you"] is None
-    full = R.replay_view(s)
-    assert [seat["hole"] for seat in full["seats"]] == [list(p.hole) for p in s.players]
 
 
 def test_my_view_names_my_hand_and_the_raise_limits() -> None:

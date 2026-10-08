@@ -11,7 +11,7 @@ from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState, 
 from app.engine.core.types import EngineError, Transition
 
 RULES = BlackjackRules()
-# Never in a player or spectator view: shoe order, curse position, hidden event values, RNG state.
+# Never in any view: shoe order, curse position, hidden event values, RNG state.
 SECRET_KEYS = frozenset(
     {
         "shoe",
@@ -49,9 +49,8 @@ def check_views(state: BlackjackState) -> None:
         if not state.dealer_revealed:
             assert view["dealer"]["cards"] == list(state.dealer[:1])
             assert view["dealer"]["hidden"] == len(state.dealer) - len(view["dealer"]["cards"])
-    spectator = RULES.view(state, None)
-    assert spectator["you"] is None and not _keys(spectator) & SECRET_KEYS
-    assert all(s["chaos_hand"] is None for s in RULES.replay_view(state)["seats"])
+    public = RULES.view(state, None)
+    assert public["you"] is None and not _keys(public) & SECRET_KEYS
 
 
 def check_transition(before: BlackjackState, transition: Transition[BlackjackState]) -> None:

@@ -16,10 +16,10 @@ from app.db.repositories import rooms as repo
 from app.services.auth import AuthService
 from app.services.matches import MatchService
 from app.services.recovery import recover
-from app.services.replays import build_replay
 from app.services.room_config import BlackjackRoomConfig
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRegistry, RoomRuntime
+from app.services.verification import verify_match
 
 
 class FakeConnection:
@@ -111,10 +111,7 @@ async def test_full_match_with_bot_takeover(app: FastAPI, services: Any) -> None
     assert [a.seq for a in logged] == list(range(1, room.match.version + 1))
     assert row is not None and row.status == "finished"
 
-    replay = await build_replay(app.state.db, room.match.id)
-    assert replay["verified"] is True
-    assert len(replay["frames"]) == room.match.version + 1
-    assert replay["frames"][-1]["view"]["phase"] == "over"
+    assert (await verify_match(app.state.db, room.match.id)).ok
 
 
 async def test_chaos_hands_never_leave_the_server_when_a_match_ends(
@@ -125,9 +122,9 @@ async def test_chaos_hands_never_leave_the_server_when_a_match_ends(
     host = await make_user(app, "hands_host")
     room, token = await rooms.create(host, BlackjackRoomConfig(seats=3, events_mode="draft"))
     watcher, conn = FakeConnection(), FakeConnection()
-    spectator = await make_user(app, "hands_watch")
+    late = await make_user(app, "hands_watch")
     await rooms.join(conn, host, token)
-    await rooms.join(watcher, spectator, token)
+    await rooms.join(watcher, late, token)
     await rooms.take_seat(conn, host, 0)
     await rooms.start_match(conn, host)
     await play_out(rooms, room, (conn, host))
@@ -142,7 +139,7 @@ async def test_chaos_hands_never_leave_the_server_when_a_match_ends(
     assert set(saved_hands) == {slot.holder for slot in room.match.seats}  # kept server-side
 
 
-async def test_stale_and_spectator_are_rejected(app: FastAPI, services: Any) -> None:
+async def test_stale_and_seatless_intents_are_rejected(app: FastAPI, services: Any) -> None:
     rooms, _ = services
     host = await make_user(app, "host_2")
     friend = await make_user(app, "friend_2")
@@ -165,12 +162,31 @@ async def test_stale_and_spectator_are_rejected(app: FastAPI, services: Any) -> 
     assert stale.value.code == "STALE_ACTION"
     # the friend's decision did not change when the host bet: an older version is still fine
     await rooms.submit(cf, friend, match.id, 0, {"kind": "bet", "amount": 10})
-    with pytest.raises(AppError) as spectator:
+    with pytest.raises(AppError) as seatless:
         await rooms.submit(cw, watcher, match.id, match.version, {"kind": "hit"})
-    assert spectator.value.code == "FORBIDDEN"
-    watcher_view = cw.last("match_view")
-    assert watcher_view is not None and watcher_view["seat"] is None
-    assert watcher_view["view"]["dealer"]["hidden"] in (0, 1)
+    assert seatless.value.code == "FORBIDDEN"
+
+
+async def test_a_member_without_a_seat_waits_in_the_lobby(app: FastAPI, services: Any) -> None:
+    """No spectators (spec F3 §3.4): whoever is in the room without a seat in the running match
+    gets the room state (the lobby, "match in progress"), never a view of the table."""
+    rooms, _ = services
+    host = await make_user(app, "lobby_host")
+    late = await make_user(app, "lobby_late")
+    room, token = await rooms.create(host, BlackjackRoomConfig(seats=2, events_mode="off"))
+    ch, cl = FakeConnection(), FakeConnection()
+    await rooms.join(ch, host, token)
+    await rooms.take_seat(ch, host, 0)
+    await rooms.start_match(ch, host)
+    await rooms.join(cl, late, token)  # arrives with the match running
+    assert ch.last("match_view") is not None
+    assert cl.last("match_view") is None
+    state = cl.last("room_state")
+    assert state is not None and state["room"]["match"] is not None
+    assert state["room"]["match"]["finished"] is False
+    await play_out(rooms, room, (ch, host))
+    assert cl.last("match_view") is None
+    assert cl.last("match_over") is not None  # the end of the match reaches every member
 
 
 async def test_engine_details_never_reach_the_client(app: FastAPI, services: Any) -> None:
@@ -375,39 +391,6 @@ async def test_views_never_carry_hidden_state(app: FastAPI, services: Any) -> No
     assert match.seed.hex() not in text
     for secret in ('"shoe_pos"', '"curse_index"', '"secret"', '"shoe"'):
         assert secret not in text
-
-
-async def test_replays_never_show_chaos_hands(app: FastAPI, services: Any) -> None:
-    """Decision 3: a hand held through a whole match stays secret in its replay."""
-    rooms, _ = services
-    host = await make_user(app, "replay_host")
-    config = BlackjackRoomConfig(
-        seats=2, events_mode="chosen", chosen_events=("blackjack.moving_target",)
-    )
-    room, token = await rooms.create(host, config)
-    room.hands[f"user:{host.id}"] = ("blackjack.cursed_card",)  # never drawn, never played
-    conn = FakeConnection()
-    await rooms.join(conn, host, token)
-    await rooms.take_seat(conn, host, 0)
-    await rooms.start_match(conn, host)
-    await play_out(rooms, room, (conn, host))
-    replay = await build_replay(app.state.db, room.match.id)
-    assert "blackjack.cursed_card" not in json.dumps(replay)
-    assert replay["seats"] == [slot.name for slot in room.match.seats]
-
-
-async def test_a_replay_waits_for_the_end_of_the_match(app: FastAPI, services: Any) -> None:
-    rooms, _ = services
-    host = await make_user(app, "early_host")
-    room, token = await rooms.create(host, BlackjackRoomConfig(seats=2, events_mode="off"))
-    conn = FakeConnection()
-    await rooms.join(conn, host, token)
-    await rooms.take_seat(conn, host, 0)
-    await rooms.start_match(conn, host)
-    assert room.match is not None
-    with pytest.raises(AppError) as exc:
-        await build_replay(app.state.db, room.match.id)
-    assert exc.value.code == "REPLAY_NOT_AVAILABLE"
 
 
 async def test_recovery_rebuilds_the_same_state(

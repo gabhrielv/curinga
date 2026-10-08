@@ -809,51 +809,6 @@
         ]
       }
     },
-    "/api/replays/{match_id}": {
-      "get": {
-        "operationId": "replay_api_replays__match_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "match_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Match Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Replay Api Replays  Match Id  Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Replay",
-        "tags": [
-          "rooms"
-        ]
-      }
-    },
     "/api/rooms": {
       "post": {
         "operationId": "create_room_api_rooms_post",

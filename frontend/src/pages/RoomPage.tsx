@@ -10,8 +10,9 @@ import { Panel } from '../design/Panel'
 import { BlackjackTable } from '../games/blackjack/BlackjackTable'
 import { PauseVeil } from '../games/PauseVeil'
 import { PokerTable } from '../games/poker/PokerTable'
-import { isReplayPath, isRoomToken } from '../games/blackjack/links'
+import { isRoomToken } from '../games/blackjack/links'
 import { seatNames } from '../games/names'
+import { verifyCommit } from '../net/verify'
 import { RoomConfigForm } from '../games/RoomConfigForm'
 import { PokerRewardLayer } from '../rewards/PokerRewardLayer'
 import { useRewardStore } from '../rewards/store'
@@ -45,6 +46,7 @@ function Room({ token }: { token: string }) {
   const [copied, setCopied] = useState(false)
   const [confirmClose, setConfirmClose] = useState(false)
   const [dismissed, setDismissed] = useState<string | null>(null)
+  const [verified, setVerified] = useState<{ matchId: string; ok: boolean } | null>(null)
   const staging = useRewardStore((s) => s.busy)
 
   useEffect(() => {
@@ -76,6 +78,16 @@ function Room({ token }: { token: string }) {
     // Winners get the victory screen's own sequence; everyone else hears the match end.
     if (over && !youWon) play('lose')
   }, [over, youWon])
+  useEffect(() => {
+    // The seed is revealed only now: the browser checks it against the commitment published at
+    // the start, so nobody has to trust the server's word for it.
+    if (!over) return
+    let live = true
+    void verifyCommit(over.seed, over.matchId, over.commit).then((ok) => {
+      if (live) setVerified({ matchId: over.matchId, ok })
+    })
+    return () => { live = false }
+  }, [over])
 
   if (store.closeCode === 4401) {
     return (
@@ -114,7 +126,9 @@ function Room({ token }: { token: string }) {
     ? <BevelButton size="sm" variant="secondary" onClick={store.pause}>{t('room.pause.pause')}</BevelButton>
     : null
   const url = `${window.location.origin}/r/${token}`
-  const replayPath = over && isReplayPath(over.replayUrl) ? over.replayUrl : null
+  const check = over && verified?.matchId === over.matchId ? verified.ok : null
+  // There are no spectators: whoever has no seat in the running match waits for the next one.
+  const waitingForNext = running && mySeat < 0
 
   return (
     <div className="flex flex-col gap-4">
@@ -128,6 +142,7 @@ function Room({ token }: { token: string }) {
         </div>
       )}
       {store.status === 'reconnecting' && <p className="text-sm text-ivory-dim">{t('room.reconnecting')}</p>}
+      {waitingForNext && <Panel><p role="status">{t('room.inProgress')}</p></Panel>}
 
       {!running && (
         <>
@@ -150,11 +165,14 @@ function Room({ token }: { token: string }) {
                   </li>
                 ))}
               </ol>
-              {replayPath && (
-                <Link to={replayPath} className="mt-2 inline-flex min-h-11 items-center underline underline-offset-4">
-                  {t('room.replay')}
-                </Link>
-              )}
+              <p role="status" className="mt-3 text-sm">
+                {check === null ? '…' : check ? `✓ ${t('room.verified')}` : `✗ ${t('room.notVerified')}`}
+              </p>
+              <details className="mt-1 text-xs text-ivory-dim">
+                <summary className="min-h-11 cursor-pointer content-center">{t('room.seedAndCommit')}</summary>
+                <code translate="no" className="block break-all">{over.seed}</code>
+                <code translate="no" className="block break-all">{over.commit}</code>
+              </details>
             </Panel>
           )}
           <Panel className="flex flex-col gap-3">

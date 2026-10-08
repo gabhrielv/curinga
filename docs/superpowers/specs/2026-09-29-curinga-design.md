@@ -16,7 +16,7 @@ Dois modos:
 - **Single player:** uma **run estilo Slay the Spire**, com mapa ramificado, lutas normais (jogos clássicos), elites, eventos, loja, descanso, um boss com evento de caos no fim de cada ato e **níveis de Ascensão** infinitos.
 
 ### 1.1 Objetivo e público
-- **Objetivo principal:** peça de **portfólio para entrevistas**. A prioridade é qualidade de código, decisões explicáveis (servidor autoritativo, RNG com seed e commit-reveal, event sourcing, replay) e um produto polido e publicado.
+- **Objetivo principal:** peça de **portfólio para entrevistas**. A prioridade é qualidade de código, decisões explicáveis (servidor autoritativo, RNG com seed e commit-reveal, event sourcing) e um produto polido e publicado.
 - **Público:** o Gabhriel e os amigos dele, e recrutadores que abrem o link (por isso existe login como convidado).
 - **Escala:** baixa. Um único processo de servidor com salas em memória.
 
@@ -67,7 +67,7 @@ curinga/
 │  │  │  ├─ poker/        (F2)
 │  │  │  ├─ chess/        (F3)
 │  │  │  └─ bots/         bots do 21 (F1), poker (F2), xadrez/minimax (F3)
-│  │  ├─ services/        REGRAS DE NEGÓCIO: auth, rooms, matches, replays, runs, progression
+│  │  ├─ services/        REGRAS DE NEGÓCIO: auth, rooms, matches, verification, runs, progression
 │  │  ├─ api/             rotas REST finas (validam formato → chamam services)
 │  │  ├─ ws/              handlers WebSocket finos (validam formato → chamam services)
 │  │  ├─ db/              models SQLAlchemy, repositórios, migrações Alembic
@@ -108,7 +108,7 @@ engine   →  (nada fora de engine; só stdlib)
    4. grava a ação em `match_actions` (**event sourcing**);
    5. troca o estado em memória;
    6. agenda os timers.
-4. Cada conexão recebe **a sua própria** `view(state, seat)`. Espectadores recebem `view(state, None)`.
+4. Cada conexão recebe **a sua própria** `view(state, seat)`. Não há espectadores (F3): quem está na sala sem cadeira na partida recebe só o estado do lobby.
 5. Qualquer erro vira o envelope da §9.1.
 
 ---
@@ -129,12 +129,11 @@ class GameRules(Protocol[S, A]):
     def legal_actions(self, state: S, seat: SeatId) -> Sequence[A]: ...
     def apply(self, state: S, action: A) -> Transition[S]: ...
     def view(self, state: S, seat: SeatId | None) -> PlayerView: ...
-    def replay_view(self, state: S) -> PlayerView: ...   # informação completa, só para replay
     def outcome(self, state: S) -> Outcome | None: ...
 ```
 
 - **Estado imutável** (dataclasses congeladas / tuplas). `apply` é **pura**: o estado carrega o estado do RNG, os modificadores ativos, a fila do agendador e as mãos de cartas. Nenhuma aleatoriedade vem de fora.
-- **Ações de sistema** também são ações: `timeout`, `bot_action` (registra a decisão do bot) e `disconnect_autoplay`. Todas vão para o log, e é isso que garante o replay determinístico.
+- **Ações de sistema** também são ações: `timeout`, `bot_action` (registra a decisão do bot) e `disconnect_autoplay`. Todas vão para o log, e é isso que garante a re-simulação determinística (recuperação no boot e CLI `verify`).
 - **Fatos** (`Fact`) têm nome + dados. Exemplos: `card_dealt`, `player_busted{seat}`, `round_settled{seat, delta}`, `piece_captured{…}`, `hand_won{seat, inverted, rank, pair_rank}`, `event_announced{id}`, `event_activated{id}`, `match_won{seat, game, active_events_seen}`.
 
 ### 4.2 RuleContext e pontos de regra
@@ -146,7 +145,7 @@ class GameRules(Protocol[S, A]):
 - **Gerador determinístico baseado em SHA-256 em modo contador** (só stdlib) + **Fisher-Yates** próprio. Nada de `random` da stdlib no engine. *Revisado em 30/09 após auditoria de segurança:* o PCG32 original é previsível a partir das próprias saídas (as cartas que os jogadores veem), o que minaria o "provably fair"; o gerador por hash mantém a reprodutibilidade pela seed e é imprevisível sem ela.
 - **Seed** de 128 bits gerada com `secrets.token_bytes(16)` no servidor.
 - **Seed de exatamente 16 bytes.** **Sub-fluxos por finalidade**, com separação de domínio: `key = SHA-256("curinga-stream|" ‖ seed ‖ 0xFF ‖ purpose)` (o byte `0xFF` nunca aparece em UTF-8, então nenhum `match_id` consegue fazer o commit `SHA-256(seed ‖ match_id)` coincidir com uma chave de sub-fluxo, qualquer que seja a seed; com `"|"` existia um contraexemplo com seed forjada) e `bloco_i = SHA-256(key ‖ i)` para `deck`, `events`, `secret`, `bots`, `draft`, `map`. Um sorteio a mais num fluxo não altera os outros. Valores ocultos de eventos (ex.: posição da carta amaldiçoada) vêm do fluxo `secret`, nunca do fluxo público `events`.
-- **Commit-reveal:** no início da partida o servidor publica `commit = SHA-256(seed ‖ match_id)`. A seed só é revelada **depois do fim**. O replay mostra "✓ verificado" quando o hash confere (calculado no navegador via WebCrypto), e existe uma CLI `python -m app.scripts.verify <match_id>` que re-simula a partida a partir do banco (o motor não faz I/O, e o replay público não traz as mãos de caos iniciais).
+- **Commit-reveal:** no início da partida o servidor publica `commit = SHA-256(seed ‖ match_id)`. A seed só é revelada **depois do fim**. A tela de fim mostra "✓ Partida verificada" quando o hash confere (calculado no navegador via WebCrypto), e existe uma CLI `python -m app.scripts.verify <match_id>` que re-simula a partida a partir do banco (o motor não faz I/O). *Revisado em 08/10 (F3):* não há replay por link.
 
 ### 4.4 Bots
 - Os bots recebem **somente `view(state, seat)`**, exatamente o que um humano veria naquela cadeira. Bot não trapaceia, e há teste provando isso.
@@ -203,7 +202,7 @@ Todo o catálogo está sempre disponível para todos (não há desbloqueio de ev
 ### 5.5 Draft e mão de cartas (regra definida pelo Gabhriel)
 - **Meta-evento Draft:** em um turno aleatório do **terço do meio** da partida (sorteado no `setup` pelo fluxo `draft`), **uma carta aleatória** do catálogo do jogo é colocada **em jogo**. Todos veem qual é. Para jogos sem duração fixa (poker sem limite de mãos, xadrez), a janela de turnos do Draft é definida na spec da fase do jogo.
 - **Só o vencedor da partida** recebe a carta (em caso de empate, cada vencedor empatado recebe uma cópia). Na run, se o bot vencer, a carta some.
-- **Decisões do Gabhriel (30/09):** (1) não se pode jogar carta na **última rodada/turno** da partida, porque ela nunca chegaria a valer; (2) com eventos **desligados**, as cartas continuam na mão, mas **não podem ser jogadas**; (3) as mãos de cartas de caos dos outros jogadores **nunca** são reveladas: nem no fim da partida, nem no resultado salvo, nem no replay. Só a quantidade de cartas e as cartas jogadas são públicas.
+- **Decisões do Gabhriel (30/09):** (1) não se pode jogar carta na **última rodada/turno** da partida, porque ela nunca chegaria a valer; (2) com eventos **desligados**, as cartas continuam na mão, mas **não podem ser jogadas**; (3) as mãos de cartas de caos dos outros jogadores **nunca** são reveladas: nem no fim da partida, nem no resultado salvo. Só a quantidade de cartas e as cartas jogadas são públicas.
 - **Mão máxima: 3 cartas.** Ao receber uma 4ª, **ela entra obrigatoriamente** e o jogador escolhe qual das 3 antigas descartar. A escolha é uma ação `discard_card`, gravada no log.
 - **Onde a mão vive:**
   - **Run:** a mão pertence à run e vale contra os próximos oponentes.
@@ -226,7 +225,7 @@ Todo o catálogo está sempre disponível para todos (não há desbloqueio de ev
   - modo de eventos (§5.4);
   - parâmetros do jogo: 21 → rodadas 10/15/20; poker → fichas, velocidade das blinds, limite de mãos; xadrez → relógio 5+3 / 10+5 / 15+10 / sem relógio;
   - completar cadeiras vazias com bots.
-- **Cadeiras:** 2–6 no 21 e no poker; 2 no xadrez. Quem chega com a partida em andamento ou com a mesa cheia entra como **espectador** (vê só a visão pública) e senta na próxima partida da série.
+- **Cadeiras:** 2–6 no 21 e no poker; 2 no xadrez. Quem chega com a partida em andamento ou com a mesa cheia **espera no lobby** ("partida em andamento: você entra na próxima") e senta na próxima partida da série. *Revisado em 08/10 (F3):* não há espectador.
 - **Série:** ao fim de uma partida, o dono clica em "Revanche", que cria uma nova partida com a mesma config e uma nova seed. As mãos de draft continuam.
 - **Fechamento:** a sala fecha quando o dono a encerra ou quando fica 10 min sem nenhum humano conectado.
 - **Desconexão:** a cadeira fica reservada por **90 s** e a reconexão é automática ao reabrir o link.
@@ -344,7 +343,7 @@ Os números finos (blinds, limites de mãos, eventos, bots e interface) estão e
 - **Boss:** um jogo + **evento de assinatura** + 1 evento aleatório (ex.: *A Cartomante*, Carta espiã a favor dela a cada 3 mãos).
 - **Ascensão:** **A1–A10** feitas à mão e cumulativas. Exemplos: A1 elites com +1 evento; A3 loja +20%; A5 mão máxima 2; A7 boss com 2 eventos aleatórios; A10 Vida inicial −25%. Depois vem o **Infinito**, com complicadores sorteados e empilhados.
 - **Recompensa:** vencer o boss de um ato pela 1ª vez em cada Ascensão libera o **cosmético daquele ato e daquela Ascensão**. Zerar a run libera o título "Vencedor A{n}" e a próxima Ascensão.
-- **Técnico:** 1 run ativa por conta, persistida por event sourcing (`run_actions`) e retomável em outro dia. Seed e replay revelados no fim.
+- **Técnico:** 1 run ativa por conta, persistida por event sourcing (`run_actions`) e retomável em outro dia. Seed revelada no fim.
 - **Bônus de missão:** até 3 bônus acumulados de missões diárias são consumidos no início da próxima run.
 
 ---
@@ -359,7 +358,7 @@ O **código é a chave** do objeto `error`. Vale no REST e no WS.
 - Exatamente **uma** chave por resposta de erro. O objeto interno tem só `message` (PT-BR ou EN conforme o `locale` da conta), que o front usa como fallback, porque ele **traduz pelo código**.
 - Formulários também validam no cliente, então o `VALIDATION_ERROR` pode ter uma mensagem-resumo.
 - Handlers globais convertem 404/405/422/500 do FastAPI para o envelope. **Nunca** vai stack trace ao cliente.
-- Catálogo inicial: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `RATE_LIMITED`, `NOT_FOUND`, `USERNAME_TAKEN`, `INVALID_CREDENTIALS`, `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_CLOSED`, `NOT_HOST`, `MATCH_NOT_FOUND`, `NOT_YOUR_TURN`, `ILLEGAL_ACTION`, `STALE_ACTION`, `CARD_NOT_PLAYABLE`, `REPLAY_NOT_AVAILABLE`, `REPLAY_OUTDATED` (F2), `INTERNAL_ERROR`.
+- Catálogo inicial: `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR`, `RATE_LIMITED`, `NOT_FOUND`, `USERNAME_TAKEN`, `INVALID_CREDENTIALS`, `ROOM_NOT_FOUND`, `ROOM_FULL`, `ROOM_CLOSED`, `NOT_HOST`, `MATCH_NOT_FOUND`, `NOT_YOUR_TURN`, `ILLEGAL_ACTION`, `STALE_ACTION`, `CARD_NOT_PLAYABLE`, `INTERNAL_ERROR`. (Os códigos `REPLAY_*` saíram com o replay na F3.)
 
 ### 9.2 REST (F0/F1)
 | Método | Rota | Função |
@@ -373,12 +372,11 @@ O **código é a chave** do objeto `error`. Vale no REST e no WS.
 | GET | `/api/events` | catálogo de cartas de caos (metadados) |
 | POST | `/api/rooms` | cria sala → `{token, url}` |
 | GET | `/api/rooms/{token}` | resumo público da sala |
-| GET | `/api/replays/{match_id}` | só partidas terminadas: config, seed, commit, quadros de replay |
 
 ### 9.3 WebSocket `/ws`
 - **Handshake:** o cookie de sessão é obrigatório e o `Origin` precisa estar na allowlist; caso contrário, fecha com código 4401/4403.
 - **Cliente → servidor:** `join_room{token}`, `leave_room`, `take_seat{seat}`, `update_config{…}` (só o dono), `start_match`, `intent{match_id, expected_version, action}`, `rematch`, `ping`.
-- **Servidor → cliente:** `room_state`, `match_view{version, view}`, `match_over{result, seed, replay_url}`, `error{…envelope…}`, `pong`.
+- **Servidor → cliente:** `room_state`, `match_view{version, view}`, `match_over{result, seed, commit}`, `error{…envelope…}`, `pong`.
 - Sempre é enviada a **view completa** daquela cadeira (os estados são pequenos, sem diffs).
 - Rate limit por conexão: 20 msg/s com rajada de 40.
 
@@ -399,8 +397,8 @@ Tabelas de fases futuras: `runs`, `run_actions` (F4); `cosmetics_owned`, `daily_
 ### 10.2 Event sourcing e recuperação
 - Toda ação aceita é gravada **antes** de o estado em memória ser trocado. A mesma transação atualiza `matches.status` quando a partida termina.
 - **No boot:** o servidor carrega as salas abertas e as partidas `in_progress`, re-aplica `setup(seed)` + as ações e restaura o registry. Os timers voltam com o tempo cheio.
-- **Replay:** `GET /api/replays/{id}` re-simula e devolve os **quadros** (`replay_view` a cada passo). O front navega por eles (passo a passo, velocidade, perspectiva por cadeira) e verifica o commit.
-- **`rules_version` (F2):** cada partida grava a versão das regras do motor. Uma troca de regra que muda o que a mesma seed e as mesmas ações produzem sobe a versão. O replay e a verificação recusam versões diferentes da atual com **"replay indisponível: regras antigas"** (`REPLAY_OUTDATED`), e a recuperação no boot encerra (`aborted`) uma partida em andamento de versão antiga, em vez de re-simular outra partida.
+- **Verificação:** a CLI `verify` re-simula seed + log e confere o resultado salvo; o navegador confere a seed revelada contra o commit na tela de fim. (O replay por link saiu na F3.)
+- **`rules_version` (F2):** cada partida grava a versão das regras do motor. Uma troca de regra que muda o que a mesma seed e as mesmas ações produzem sobe a versão. A CLI `verify` recusa versões diferentes da atual com **"verificação indisponível: regras antigas"**, e a recuperação no boot encerra (`aborted`) uma partida em andamento de versão antiga, em vez de re-simular outra partida.
 
 ---
 
@@ -415,13 +413,13 @@ Tabelas de fases futuras: `runs`, `run_actions` (F4); `cosmetics_owned`, `daily_
 - **Entradas:** toda entrada é validada com Pydantic, com limites de tamanho e enums fechados para ações.
 - **Headers (Caddy):** CSP restritiva, HSTS, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`.
 - **Dependências:** `pip-audit` + `npm audit` no CI.
-- **Testes adversariais** (qa-tester): tentar ler carta alheia, ação fora da vez, versão velha, replay antes do fim, WS sem cookie ou com Origin estranho.
+- **Testes adversariais** (qa-tester): tentar ler carta alheia, ação fora da vez, versão velha, WS sem cookie ou com Origin estranho.
 
 ---
 
 ## 12. Frontend
 
-- **Rotas:** `/` (hub: jogar run, criar sala, perfil) · `/entrar` · `/run` · `/r/:token` · `/replay/:id` · `/perfil` · `/config`.
+- **Rotas:** `/` (hub: jogar run, criar sala, perfil) · `/entrar` · `/run` · `/r/:token` · `/perfil` · `/config`.
 - **Componentes de jogo "burros":** recebem a `view` e emitem intenções. **Nenhuma regra no front.** Os lances legais vêm do servidor.
 - **Rede:** um cliente WS com reconexão automática (backoff) e reenvio de `join_room`, com o estado da partida num store Zustand. O REST passa pelo TanStack Query, com tipos gerados do OpenAPI.
 - **Direção visual aprovada:** "Salle Privée" (revista em 01/10; detalhes em `2026-10-01-salle-privee-design.md`):
@@ -455,13 +453,13 @@ Tabelas de fases futuras: `runs`, `run_actions` (F4); `cosmetics_owned`, `daily_
 - **TDD em todas as tarefas** (teste falhando → código → refatorar), seguindo a skill superpowers:test-driven-development.
 - **Engine:**
   - testes unitários por regra;
-  - **testes de propriedade (hypothesis):** nenhuma carta duplicada no sapato; conservação de fichas (soma das fichas + banca = constante esperada); `replay(seed, ações) == estado ao vivo`; `view(seat)` nunca contém carta fechada alheia; bots só recebem a `view`;
+  - **testes de propriedade (hypothesis):** nenhuma carta duplicada no sapato; conservação de fichas (soma das fichas + banca = constante esperada); `re-simular(seed, ações) == estado ao vivo`; `view(seat)` nunca contém carta fechada alheia; bots só recebem a `view`;
   - valores-ouro do gerador (determinismo, independência dos sub-fluxos, commit ≠ qualquer chave de sub-fluxo);
   - (F3) perft contra o python-chess.
   - mypy `--strict` e cobertura **≥ 90%**.
 - **Services/API/WS:** testes de integração com Postgres real (container no CI) e cliente WS de teste.
 - **Frontend:** Vitest + Testing Library nos componentes e stores.
-- **E2E (Playwright):** dois navegadores jogando uma partida completa de 21 com eventos, em desktop e celular. Reconexão. Replay com verificação.
+- **E2E (Playwright):** dois navegadores jogando uma partida completa de 21 com eventos, em desktop e celular. Reconexão. A seed verificada na tela de fim.
 - **Lint:** ruff, eslint, `tsc --noEmit`, import-linter (§3.2).
 
 ---
@@ -574,7 +572,7 @@ Ativação: `"env": {"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"}` em `.claude/s
 | 14 | Névoa | O xeque continua valendo |
 | 15 | Terreno | Aprovado; **cavalo também escorrega** |
 | 16 | Simultâneos | Até 2 ativos |
-| 17 | Seed | Commit-reveal + replay por link |
+| 17 | Seed | Commit-reveal, com a verificação na tela de fim (o replay por link saiu na F3) |
 | 18 | Social | Só salas por link; sem ranked, matchmaking, lobby ou placar |
 | 19 | Login | Usuário/senha + convidado |
 | 20 | 21 multi | Mesa contra o dealer, placar de fichas |

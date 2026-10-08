@@ -30,7 +30,7 @@ describe('BlackjackTable sounds', () => {
     expect(vi.mocked(play).mock.calls.filter(([sfx]) => sfx === 'card')).toHaveLength(2)
   })
 
-  it('stays silent in replays, which are for study', () => {
+  it('stays silent without the reward layer (a bare table)', () => {
     const { rerender } = render(<BlackjackTable view={view([], [])} names={['Ana']} />)
     rerender(<BlackjackTable view={view(['9D'], ['TS', '6S'])} names={['Ana']} />)
     expect(play).not.toHaveBeenCalled()
