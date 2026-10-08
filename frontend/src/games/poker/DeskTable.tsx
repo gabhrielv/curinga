@@ -3,6 +3,7 @@ import { BalancePlaque } from '../../design/BalancePlaque'
 import { Countdown } from '../../design/Countdown'
 import { cx } from '../../design/cx'
 import { potLines } from '../../rewards/handLines'
+import { FeltAmbient } from '../../table/FeltAmbient'
 import { DESK, betPoint, buttonPoint, pct, type Pt, seatPoint, spotlightPoint } from '../../table/geometry'
 import { ChaosCartouche } from '../blackjack/ChaosCartouche'
 import { ActionBar } from './ActionBar'
@@ -67,6 +68,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, r
       <div className="desk-stage relative isolate mx-auto flex w-full flex-col gap-[18px]">
         <div data-reward="stage" className="relative aspect-[30/17] w-full">
           <div aria-hidden data-reward="oval" className="desk-felt felt-rail absolute left-[4.1667%] top-[10.2941%] h-[82.3529%] w-[91.6667%]" />
+          {rewards && <FeltAmbient desk className="left-[4.1667%] top-[10.2941%] h-[82.3529%] w-[91.6667%]" />}
           {order.map((seat, i) => (
             <span key={seat} aria-hidden className={cx('turn-spot h-[190px] w-[380px]', !staging && view.to_act === seat && 'on')} style={at(spotlightPoint(i, n))} />
           ))}

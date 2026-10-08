@@ -6,6 +6,8 @@ import { cx } from '../../design/cx'
 import { DESKTOP, useMedia } from '../../design/useMedia'
 import type { ActionPayload, PokerView } from '../../net/protocol'
 import { potLines } from '../../rewards/handLines'
+import { useTableAmbient } from '../../table/ambient'
+import { FeltAmbient } from '../../table/FeltAmbient'
 import { useTableMotion } from '../../table/useTableMotion'
 import { ChaosCartouche } from '../blackjack/ChaosCartouche'
 import { ActionBar } from './ActionBar'
@@ -39,6 +41,7 @@ export function PokerTable(props: PokerTableProps) {
   const live = useRef<HTMLParagraphElement>(null)
   // The motion layer plays on the live table only (it comes with the reward layer); replays stay still.
   useTableMotion(root, live, props.view, { enabled: props.rewards !== undefined, staging: d.staging, names: props.names })
+  useTableAmbient(root, { desk: desktop, enabled: props.rewards !== undefined })
   return (
     <>
       {desktop ? <DeskTable {...props} d={d} rootRef={root} /> : <PhoneTable {...props} d={d} rootRef={root} />}
@@ -80,6 +83,7 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, names, d, rootRef
         {/* The oval: plates on the rim, my bet on the felt, the board and the pot in the middle. */}
         <div className="relative isolate mx-auto aspect-[4/5] w-full max-w-[34rem] sm:aspect-[7/5]">
           <div aria-hidden data-reward="oval" className="felt-rail absolute inset-x-[6%] inset-y-[9%] rounded-[50%/46%] border-2 border-gold bg-[radial-gradient(80%_70%_at_50%_30%,var(--color-felt),var(--color-felt-edge)_80%)] shadow-[inset_0_0_0_5px_var(--color-felt-edge),inset_0_0_0_6px_rgb(212_175_55/0.35),0_18px_30px_-18px_#000]" />
+          {rewards && <FeltAmbient desk={false} className="inset-x-[6%] inset-y-[9%] rounded-[50%/46%]" />}
           <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
             {order.map((seat, k) => (
               <span key={`spot-${seat}`} className={cx('turn-spot h-[100px] w-[200px]', !d.staging && view.to_act === seat && 'on')}
