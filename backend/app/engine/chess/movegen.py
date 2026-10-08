@@ -1,0 +1,320 @@
+"""Move generation (spec F3 §5.2).
+
+Pseudo-legal moves come from each piece's atoms; applying a move lets the Ice slide the piece one
+square further; a move is legal when, after it, the mover's own king is not attacked and the king
+did not end on Lava. The search uses the same functions, so chaos rules live in one place.
+"""
+
+from __future__ import annotations
+
+from typing import NamedTuple
+
+from app.engine.chess.board import (
+    BISHOP,
+    BK,
+    BLACK,
+    BQ,
+    KING,
+    KNIGHT,
+    PAWN,
+    ROOK,
+    WHITE,
+    WK,
+    WQ,
+    Position,
+    atoms_of,
+    square_name,
+    with_kind,
+)
+
+# Move flags.
+CAPTURE, EN_PASSANT, CASTLE, DOUBLE, SLIDE, JUMP = 1, 2, 4, 8, 16, 32
+
+
+class Move(NamedTuple):
+    frm: int
+    to: int  # the square the piece is played to
+    lands: int  # where it ends: one further when it slides on Ice
+    promotion: str = ""
+    flags: int = 0
+
+
+def _on(r: int, f: int) -> bool:
+    return 0 <= r < 8 and 0 <= f < 8
+
+
+def _steps(deltas: tuple[tuple[int, int], ...]) -> tuple[tuple[int, ...], ...]:
+    return tuple(
+        tuple((r + dr) * 8 + f + df for dr, df in deltas if _on(r + dr, f + df))
+        for r, f in ((sq // 8, sq % 8) for sq in range(64))
+    )
+
+
+def _rays(dirs: tuple[tuple[int, int], ...]) -> tuple[tuple[tuple[int, ...], ...], ...]:
+    out: list[tuple[tuple[int, ...], ...]] = []
+    for sq in range(64):
+        r0, f0 = divmod(sq, 8)
+        rays: list[tuple[int, ...]] = []
+        for dr, df in dirs:
+            ray: list[int] = []
+            r, f = r0 + dr, f0 + df
+            while _on(r, f):
+                ray.append(r * 8 + f)
+                r, f = r + dr, f + df
+            if ray:
+                rays.append(tuple(ray))
+        out.append(tuple(rays))
+    return tuple(out)
+
+
+KNIGHT_TARGETS = _steps(((-2, -1), (-2, 1), (-1, -2), (-1, 2), (1, -2), (1, 2), (2, -1), (2, 1)))
+KING_TARGETS = _steps(((-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)))
+DIAGONAL_RAYS = _rays(((-1, -1), (-1, 1), (1, -1), (1, 1)))
+ORTHOGONAL_RAYS = _rays(((-1, 0), (1, 0), (0, -1), (0, 1)))
+# The squares a pawn of each colour on a square attacks (white moves toward row 0).
+PAWN_ATTACKS = (_steps(((-1, -1), (-1, 1))), _steps(((1, -1), (1, 1))))
+
+# Castling: (right, king from, king to, rook from, rook to, squares that must be empty).
+CASTLES = (
+    (WK, 60, 62, 63, 61, (61, 62)),
+    (WQ, 60, 58, 56, 59, (57, 58, 59)),
+    (BK, 4, 6, 7, 5, (5, 6)),
+    (BQ, 4, 2, 0, 3, (1, 2, 3)),
+)
+_CORNER_RIGHTS = {63: WK, 56: WQ, 7: BK, 0: BQ}
+_KING_RIGHTS = (WK | WQ, BK | BQ)
+_KING_KIND = 5 << 2  # kind bits of "k" in a packed piece
+_PAWN_KIND = 0
+_ROOK_KIND = 3 << 2
+
+
+def attacked(board: tuple[int, ...], sq: int, by: int) -> bool:
+    """Is ``sq`` attacked by a piece of colour ``by``? Works for any combination of atoms."""
+    mine = 1 | (by << 1)
+    for t in KNIGHT_TARGETS[sq]:
+        p = board[t]
+        if p & 3 == mine and atoms_of(p) & KNIGHT:
+            return True
+    for t in KING_TARGETS[sq]:
+        p = board[t]
+        if p & 3 == mine and atoms_of(p) & KING:
+            return True
+    for t in PAWN_ATTACKS[1 - by][sq]:
+        p = board[t]
+        if p & 3 == mine and atoms_of(p) & PAWN:
+            return True
+    for ray in DIAGONAL_RAYS[sq]:
+        for t in ray:
+            p = board[t]
+            if p:
+                if p & 3 == mine and atoms_of(p) & BISHOP:
+                    return True
+                break
+    for ray in ORTHOGONAL_RAYS[sq]:
+        for t in ray:
+            p = board[t]
+            if p:
+                if p & 3 == mine and atoms_of(p) & ROOK:
+                    return True
+                break
+    return False
+
+
+def in_check(pos: Position) -> bool:
+    king = pos.kings[pos.turn]
+    return king >= 0 and attacked(pos.board, king, 1 - pos.turn)
+
+
+def _sign(x: int) -> int:
+    return (x > 0) - (x < 0)
+
+
+def slide(pos: Position, frm: int, to: int, jump: bool) -> int:
+    """Where a piece played from ``frm`` to ``to`` ends. On Ice it goes one square further in the
+    direction of its move (a knight along the long leg of its L) if that square is on the board
+    and empty; it never captures and never chains."""
+    if to not in pos.ice:
+        return to
+    dr, df = to // 8 - frm // 8, to % 8 - frm % 8
+    step = (_sign(dr), _sign(df))
+    if jump:  # a knight's jump slides along its long leg
+        step = (0, step[1]) if abs(df) == 2 else (step[0], 0)
+    r, f = to // 8 + step[0], to % 8 + step[1]
+    if not _on(r, f):
+        return to
+    nxt = r * 8 + f
+    return nxt if pos.board[nxt] == 0 else to
+
+
+def pseudo_moves(pos: Position) -> list[Move]:
+    board, me = pos.board, pos.turn
+    mine = 1 | (me << 1)
+    out: list[Move] = []
+    for sq, p in enumerate(board):
+        if p & 3 != mine:
+            continue
+        atoms = atoms_of(p)
+        if atoms & PAWN:
+            _pawn_moves(pos, sq, out)
+        if atoms & KNIGHT:
+            for t in KNIGHT_TARGETS[sq]:
+                q = board[t]
+                if q & 3 != mine:
+                    _add(pos, out, sq, t, CAPTURE if q else 0, jump=True)
+        if atoms & KING:
+            for t in KING_TARGETS[sq]:
+                q = board[t]
+                if q & 3 != mine:
+                    _add(pos, out, sq, t, CAPTURE if q else 0, jump=False)
+            if p & 0x1C == _KING_KIND:
+                _castles(pos, sq, out)
+        if atoms & BISHOP:
+            _ray_moves(pos, out, sq, DIAGONAL_RAYS[sq], mine)
+        if atoms & ROOK:
+            _ray_moves(pos, out, sq, ORTHOGONAL_RAYS[sq], mine)
+    return out
+
+
+def _add(pos: Position, out: list[Move], frm: int, to: int, flags: int, *, jump: bool) -> None:
+    lands = slide(pos, frm, to, jump)
+    if lands != to:
+        flags |= SLIDE
+    out.append(Move(frm, to, lands, "", flags | (JUMP if jump else 0)))
+
+
+def _ray_moves(
+    pos: Position, out: list[Move], sq: int, rays: tuple[tuple[int, ...], ...], mine: int
+) -> None:
+    board = pos.board
+    for ray in rays:
+        for t in ray:
+            q = board[t]
+            if q:
+                if q & 3 != mine:
+                    _add(pos, out, sq, t, CAPTURE, jump=False)
+                break
+            _add(pos, out, sq, t, 0, jump=False)
+
+
+def _pawn_moves(pos: Position, sq: int, out: list[Move]) -> None:
+    board, me = pos.board, pos.turn
+    r, f = divmod(sq, 8)
+    step = -1 if me == WHITE else 1
+    nr = r + step
+    if not 0 <= nr < 8:
+        return
+    start_row = 6 if me == WHITE else 1
+    one = nr * 8 + f
+    if board[one] == 0:
+        _pawn_add(pos, out, sq, one, 0)
+        two = (nr + step) * 8 + f
+        if r == start_row and board[two] == 0:
+            _pawn_add(pos, out, sq, two, DOUBLE)
+    for df in (-1, 1):
+        nf = f + df
+        if not 0 <= nf < 8:
+            continue
+        t = nr * 8 + nf
+        q = board[t]
+        if q and (q >> 1) & 1 != me:
+            _pawn_add(pos, out, sq, t, CAPTURE)
+        elif t == pos.ep and not q:
+            _pawn_add(pos, out, sq, t, CAPTURE | EN_PASSANT)
+
+
+def _pawn_add(pos: Position, out: list[Move], frm: int, to: int, flags: int) -> None:
+    lands = slide(pos, frm, to, jump=False)
+    if lands != to:
+        flags |= SLIDE
+    last_row = 0 if pos.turn == WHITE else 7
+    if lands // 8 == last_row:
+        for kind in pos.promotions[pos.turn]:
+            out.append(Move(frm, to, lands, kind, flags))
+    else:
+        out.append(Move(frm, to, lands, "", flags))
+
+
+def _castles(pos: Position, sq: int, out: list[Move]) -> None:
+    board = pos.board
+    rook = 1 | (pos.turn << 1) | _ROOK_KIND
+    for right, king_from, king_to, rook_from, _, empty in CASTLES:
+        if not pos.castling & right or sq != king_from:
+            continue
+        if board[rook_from] & 0x3FF != rook:  # a plain rook (not transformed, not grafted)
+            continue
+        if any(board[t] for t in empty):
+            continue
+        out.append(Move(sq, king_to, king_to, "", CASTLE))
+
+
+def make(pos: Position, move: Move) -> Position:
+    """The position after ``move`` (no legality check). Promotion and transformation keep the
+    piece's id."""
+    board = list(pos.board)
+    me = pos.turn
+    p = board[move.frm]
+    board[move.frm] = 0
+    if move.flags & EN_PASSANT:
+        board[move.to + (8 if me == WHITE else -8)] = 0
+    if move.flags & CASTLE:
+        for _, king_from, king_to, rook_from, rook_to, _ in CASTLES:
+            if king_from == move.frm and king_to == move.to:
+                board[rook_to], board[rook_from] = board[rook_from], 0
+                break
+    board[move.to] = 0
+    board[move.lands] = with_kind(p, move.promotion) if move.promotion else p
+    rights = pos.castling
+    is_king = p & 0x1C == _KING_KIND
+    if is_king:
+        rights &= ~_KING_RIGHTS[me]
+    rights &= ~_CORNER_RIGHTS.get(move.frm, 0) & ~_CORNER_RIGHTS.get(move.to, 0)
+    ep = (move.frm + move.to) // 2 if move.flags & DOUBLE and move.lands == move.to else -1
+    reset = move.flags & CAPTURE or p & 0x1C == _PAWN_KIND
+    kings = pos.kings
+    if is_king:
+        kings = (move.lands, kings[1]) if me == WHITE else (kings[0], move.lands)
+    return Position(
+        board=tuple(board),
+        turn=1 - me,
+        castling=rights,
+        ep=ep,
+        halfmove=0 if reset else pos.halfmove + 1,
+        fullmove=pos.fullmove + (1 if me == BLACK else 0),
+        kings=kings,
+        ice=pos.ice,
+        lava=pos.lava,
+        promotions=pos.promotions,
+    )
+
+
+def is_legal(pos: Position, move: Move, after: Position | None = None) -> bool:
+    me, them = pos.turn, 1 - pos.turn
+    passing = (move.frm + move.to) // 2  # the square a castling king crosses
+    if move.flags & CASTLE and (in_check(pos) or attacked(pos.board, passing, them)):
+        return False
+    nxt = after if after is not None else make(pos, move)
+    king = nxt.kings[me]
+    if king == move.lands and king in pos.lava:  # the king never ends a move on Lava
+        return False
+    return not attacked(nxt.board, king, them)
+
+
+def legal_moves(pos: Position) -> list[Move]:
+    return [m for m in pseudo_moves(pos) if is_legal(pos, m)]
+
+
+def perft(pos: Position, depth: int) -> int:
+    """Leaf nodes at ``depth`` plies (the standard move-generator check)."""
+    if depth == 0:
+        return 1
+    total = 0
+    for m in pseudo_moves(pos):
+        nxt = make(pos, m)
+        if is_legal(pos, m, nxt):
+            total += 1 if depth == 1 else perft(nxt, depth - 1)
+    return total
+
+
+def uci(move: Move) -> str:
+    """The move as python-chess and Stockfish write it (the played square, not the slide)."""
+    return square_name(move.frm) + square_name(move.to) + move.promotion

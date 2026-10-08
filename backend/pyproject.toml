@@ -14,6 +14,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "chess>=1.11.2",
     "httpx>=0.28.1",
     "httpx-ws>=0.9.0",
     "hypothesis>=6.168.3",
