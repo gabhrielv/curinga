@@ -64,7 +64,8 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, names, d, rootRef
 
   return (
     // minmax(0, 1fr): the column never grows past the page to fit a long name (no side scroll at 360 px).
-    <div ref={rootRef} data-reward="table" data-hand={hand} className="grid grid-cols-[minmax(0,1fr)] gap-3">
+    // overflow-x: clip: nothing the table moves or scales (a camera push, a light) ever widens the page (no side scroll at 360 px).
+    <div ref={rootRef} data-reward="table" data-hand={hand} className="grid grid-cols-[minmax(0,1fr)] gap-3 overflow-x-clip">
       <div data-reward="stage" className="relative flex flex-col gap-2">
         <div className="flex justify-between px-1 text-xs font-semibold sm:text-sm">
           <span>{view.hand_limit ? t('poker.handOf', { hand: view.hand, total: view.hand_limit }) : t('poker.hand', { hand: view.hand })}</span>
@@ -83,10 +84,12 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, names, d, rootRef
         <div className="relative isolate mx-auto aspect-[4/5] w-full max-w-[34rem] sm:aspect-[7/5]">
           <div aria-hidden data-reward="oval" className="felt-rail absolute inset-x-[6%] inset-y-[9%] rounded-[50%/46%] border-2 border-gold bg-[radial-gradient(80%_70%_at_50%_30%,var(--color-felt),var(--color-felt-edge)_80%)] shadow-[inset_0_0_0_5px_var(--color-felt-edge),inset_0_0_0_6px_rgb(212_175_55/0.35),0_18px_30px_-18px_#000]" />
           {rewards && <FeltAmbient desk={false} className="inset-x-[6%] inset-y-[9%] rounded-[50%/46%]" />}
-          {order.map((seat, k) => (
-            <span key={`spot-${seat}`} aria-hidden className={cx('turn-spot h-[100px] w-[200px]', !d.staging && view.to_act === seat && 'on')}
-              style={at(feltSpot(rimSpot(k, order.length), 0.3))} />
-          ))}
+          <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+            {order.map((seat, k) => (
+              <span key={`spot-${seat}`} className={cx('turn-spot h-[100px] w-[200px]', !d.staging && view.to_act === seat && 'on')}
+                style={at(feltSpot(rimSpot(k, order.length), 0.3))} />
+            ))}
+          </div>
           {order.map((seat, k) => {
             const spot = rimSpot(k, order.length)
             const data = view.seats[seat]!

@@ -45,7 +45,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, r
   const status = myTurn ? t('blackjack.yourTurn') : view.to_act !== null ? t('blackjack.waitingFor', { name: name(view.to_act) }) : null
 
   return (
-    <div ref={rootRef} data-reward="table" data-hand={hand} data-layout="wide" className="flex flex-col gap-3">
+    <div ref={rootRef} data-reward="table" data-hand={hand} data-layout="wide" className="flex flex-col gap-3 overflow-x-clip">
       <div className="flex min-h-11 items-center justify-between gap-6 px-1">
         <p className="flex items-center gap-3 text-sm font-semibold">
           <span>{view.hand_limit ? t('poker.handOf', { hand: view.hand, total: view.hand_limit }) : t('poker.hand', { hand: view.hand })}</span>
