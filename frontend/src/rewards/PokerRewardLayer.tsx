@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { boom, chord, clink, play, thump } from '../audio/sfx'
+import { boom, chord, play, sample, thump } from '../audio/sfx'
 import { SUITS, suitOf } from '../design/cards'
 import { burstChaos } from '../design/effects'
 import { prefersReducedMotion } from '../design/motion'
@@ -14,6 +14,7 @@ import {
 import { detectPoker, type Banner, type PokerRewardEvent } from './pokerDetect'
 import { signed } from './reveal'
 import { useRewardStore } from './store'
+import { callout, coins, feltFlash, type Point, quake, ripple, slam, sparks as goldSparks } from '../table/fx'
 
 type HandEvent = Extract<PokerRewardEvent, { kind: 'hand' }>
 
@@ -83,14 +84,14 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
     if (event.runOut && showdown) {
       // An all-in: the hands turn up at once, then each missing card lands face down, rocks and turns,
       // to a heartbeat that quickens for the river (DESIGN.md §10, "All-in").
-      tl.at(300, () => { play('card'); store().stepReveal({ flipped: true }) })
+      tl.at(300, () => store().stepReveal({ flipped: true }))
       const oval = () => root.current?.closest('[data-reward="stage"]')?.querySelector('[data-reward="oval"]') ?? null
       let at = 900
       const riverAt = at + (total - event.dealt - 1) * (320 + 640 + 200)
       for (let index = event.dealt; index < total; index++) {
         const wait = index === total - 1 ? 1440 : 640
-        tl.at(at, () => { play('card'); store().stepReveal({ pending: index }) })
-        tl.at(at + 320 + wait, () => { play('card'); thump(); store().stepReveal({ board: index + 1, pending: null }) })
+        tl.at(at, () => store().stepReveal({ pending: index }))
+        tl.at(at + 320 + wait, () => { thump(); store().stepReveal({ board: index + 1, pending: null }) })
         at += 320 + wait + 200
       }
       tl.at(900, () => vignette(tl, at - 900 + 500))
@@ -98,12 +99,15 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
       resultsAt = at + 300
     } else {
       const runOut = Math.max(0, total - event.dealt)
-      for (let i = 1; i <= runOut; i++) tl.at(CARD_MS * i, () => { play('card'); store().stepReveal({ board: event.dealt + i }) })
+      for (let i = 1; i <= runOut; i++) tl.at(CARD_MS * i, () => store().stepReveal({ board: event.dealt + i }))
       const flipAt = CARD_MS * runOut + 300
       resultsAt = flipAt + (showdown ? 600 : 0)
-      tl.at(flipAt, () => { if (showdown) play('card'); store().stepReveal({ flipped: true }) })
+      tl.at(flipAt, () => store().stepReveal({ flipped: true }))
     }
     tl.at(resultsAt, () => { store().stepReveal({ results: true }); setStatus(lines.join('. ')) })
+    // The pots that went to others fly to their plates (mine plays the ladder below); the staging waits for them.
+    const others = new Set(last.pots.flatMap((p) => p.winners).filter((w) => w !== seat)).size
+    tl.at(resultsAt + 150, () => payOthers(tl, last))
 
     const balance = document.querySelector<HTMLElement>('[data-reward="balance-value"]')
     const stack = target()
@@ -171,7 +175,12 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
       // The tail every win plays: the pot bursts into chips that fly to my balance, the amount jumps, the count rises.
       const tail = t0
       tl.at(tail, () => { const c = center(); ring(tl, c, 1.5); sparks(tl, c, 12, 56) })
-      tl.at(tail, () => flyChips(tl, stage()?.querySelector('[data-reward="board"]') ?? null, stack, CHIPS[rung], 90))
+      // The chips leave the pot's pile on the desktop table (it fades as they go), the board on a phone.
+      tl.at(tail, () => {
+        const pile = stage()?.querySelector<HTMLElement>('[data-reward="pile"]') ?? null
+        if (pile) pile.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: 200, fill: 'forwards' })
+        flyChips(tl, pile ?? stage()?.querySelector('[data-reward="board"]') ?? null, stack, CHIPS[rung], 90)
+      })
       tl.at(tail + 260, () => valuePop(tl, hosts().value, signed(delta, format), rung, UNTIL_END))
       countUp(tl, balance, {
         from: before, to: before + delta, ms: COUNT_MS[rung], intensity: INTENSITY[rung], delay: tail + 700, format,
@@ -188,7 +197,48 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
     } else {
       tl.at(0, release)
     }
+    if (others > 0 && !reduced) end = Math.max(end, resultsAt + 150 + (others - 1) * 250 + 890 + 1400)
     tl.at(end, finish)
+  }
+
+  /**
+   * The pots another seat won fly from the pile to its plate (spec §4.1): the plate lights up, two
+   * rings and sparks, "+X" slams over it and "Ganhou X" stays a moment. Nothing under reduced motion.
+   */
+  const payOthers = (tl: Timeline, last: LastHand) => {
+    if (prefersReducedMotion()) return
+    const table = root.current?.closest('[data-reward="table"]')
+    if (!table) return
+    const won = new Map<number, number>()
+    for (const pot of last.pots) for (const w of pot.winners) won.set(w, (won.get(w) ?? 0) + Math.floor(pot.amount / pot.winners.length))
+    won.delete(seat ?? -1)
+    if (won.size === 0) return
+    const potEl = table.querySelector('[data-reward="pot"]') ?? table.querySelector('[data-reward="board"]')
+    const r = potEl?.getBoundingClientRect()
+    const from: Point = r ? (r.width === 0 ? { x: r.left, y: r.top - 10 } : { x: r.left + r.width / 2, y: r.top + r.height / 2 }) : { x: 0, y: 0 }
+    const pile = table.querySelector<HTMLElement>('[data-reward="pile"]')
+    pile?.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 300, fill: 'forwards' })
+    const stage = root.current?.closest('[data-reward="stage"]')
+    sample('handle')
+    let i = 0
+    for (const [w, amount] of won) {
+      const plate = table.querySelector(`[data-seat="${w}"]`)
+      if (!plate) continue
+      const pr = plate.getBoundingClientRect()
+      const to = { x: pr.left + pr.width / 2, y: pr.top + pr.height / 2 }
+      const landed = coins(tl, from, to, 10, { arc: 90, ms: 620, stagger: 30, delay: i * 250, land: (k) => { if (k % 3 === 0) sample('lay', 0.55) } })
+      tl.at(landed, () => {
+        goldSparks(tl, { x: to.x, y: to.y - 10 }, 44, 1.6)
+        ripple(tl, to, 3.6, true)
+        ripple(tl, to, 6, true)
+        feltFlash(tl, to, 1.4)
+        slam(tl, { x: to.x, y: to.y - 92 }, `+${format(amount)}`, 50, 900)
+        callout(tl, { x: to.x, y: to.y + 84 }, t('poker.said.won', { amount: format(amount) }), 'gold', 2600)
+        chord()
+        if (stage) quake(stage, 4, 300)
+      })
+      i += 1
+    }
   }
 
   /** Going all in (DESIGN.md §10): my stack slides to the felt under a big stamp; another's plate gets a small one. */
@@ -229,8 +279,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
   /** Chips, folds and all-ins answer the table as it is now; they never wait behind a staging. */
   const instant = (event: PokerRewardEvent): boolean => {
     switch (event.kind) {
-      case 'chips': clink(); break
-      case 'fold': play('fold'); break
+      case 'chips': case 'fold': break // the table's motion layer moves them, with their sounds
       case 'all_in': chord(); allIn(event.seat); break
       default: return false
     }
@@ -278,7 +327,9 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
     start(event, timeline, finish)
   }
 
-  useEffect(() => {
+  // Before the paint: a finished hand is staged in the same frame the view that ends it arrives, so
+  // the next hand never flashes on the table first (and the table's motion goes straight into the staging).
+  useLayoutEffect(() => {
     const events = detectPoker(prev.current, view, seat)
     prev.current = view
     if (events.length === 0) return

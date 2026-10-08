@@ -135,13 +135,14 @@ export function slam(tl: Timeline, at: Point, text: string, size: number, holdMs
 }
 
 /** The pill over a seat that says what it did ("Aumentou para 80"); `still` under reduced motion. */
-export function callout(tl: Timeline, at: Point, text: string, tone: TagTone, ms: number, still = false): void {
+export function callout(tl: Timeline, at: Point, text: string, tone: TagTone, ms: number, still = false): HTMLElement {
   const e = spawn(tl, `tm-tag tm-tag-${tone}`, at, ms + 400)
   e.textContent = text
-  if (still) return
+  if (still) return e
   gsap.timeline()
     .fromTo(e, { scale: 0.3, opacity: 0, y: at.y + 12 }, { scale: 1, opacity: 1, y: at.y, duration: 0.4, ease: 'back.out(2.6)' })
     .to(e, { opacity: 0, y: at.y - 10, duration: 0.35, delay: Math.max(0, ms / 1000 - 0.4), ease: 'power1.in' })
+  return e
 }
 
 /** The gold ring of a plate flares once and fades (a bet or raise landed). */

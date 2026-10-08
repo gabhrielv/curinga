@@ -36,12 +36,15 @@ export function BetStack({ seat, amount, big, style }: { seat: number; amount: n
   )
 }
 
-/** The pot as a pile of chips under the board, "Pote X" beside it and the side pots under that. */
-export function PotPile({ total, pots, big, style }: { total: number; pots: { amount: number }[]; big: number; style: CSSProperties }) {
+/**
+ * The pot under the board: "Pote X" (every chip in, the street's bets too), the side pots under it,
+ * and a pile of the chips already in the middle; a street's bets join it when they are gathered.
+ */
+export function PotPile({ total, middle, pots, big, style }: { total: number; middle: number; pots: { amount: number }[]; big: number; style: CSSProperties }) {
   const { t, i18n } = useTranslation()
   const format = (n: number) => new Intl.NumberFormat(i18n.language).format(n)
   if (total === 0) return null
-  const n = potChips(total, big)
+  const n = potChips(middle, big)
   return (
     <div data-reward="pot" data-amount={total} className="absolute z-[7] size-0" style={style}>
       <span aria-hidden data-reward="pile" className="absolute bottom-0 left-0 size-0">

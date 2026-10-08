@@ -14,6 +14,13 @@ export interface TableAction {
   timedOut: boolean
 }
 
+/** A new hand's blinds, as the table tells them while it deals. */
+export function blindActions(view: PokerView): TableAction[] {
+  return view.history
+    .filter((line) => line.kind === 'small_blind' || line.kind === 'big_blind')
+    .map((line) => ({ seat: line.seat, kind: line.kind as TableAction['kind'], amount: line.amount, added: line.amount, heavy: false, timedOut: false }))
+}
+
 /** The public actions since the last view of the same hand, in order. */
 export function newActions(prev: PokerView | null, next: PokerView): TableAction[] {
   if (!prev || prev.hand !== next.hand || next.history.length <= prev.history.length) return []

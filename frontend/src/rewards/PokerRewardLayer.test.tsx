@@ -122,6 +122,16 @@ describe('PokerRewardLayer, staged on the seats', () => {
     expect(useRewardStore.getState().held).toBeNull()
   })
 
+  it('flies a pot another seat won to its plate, with its amount', () => {
+    const lost = won({ pots: [{ amount: 1200, winners: [1], eligible: [0, 1] }], deltas: [-600, 600, 0] })
+    const { rerender } = render(<Table view={before} />)
+    rerender(<Table view={after(lost, 380)} />)
+    act(() => vi.advanceTimersByTime(6000)) // the run-out, the results, then the chips land on A Rocha
+    const tags = [...document.querySelectorAll('.reward-fx-layer .tm-tag')].map((el) => el.textContent)
+    expect(tags).toContain('Ganhou 1.200')
+    expect(document.querySelector('.reward-fx-layer .tm-slam')).toHaveTextContent('+1.200')
+  })
+
   it('shows everything at once under reduced motion', () => {
     setUserReducedMotion(true)
     const { rerender } = render(<Table view={before} />)

@@ -49,14 +49,23 @@ export function rungForHand(last: LastHand, seat: number | null, before: number)
 export function detectPoker(prev: PokerView | null, next: PokerView, seat: number | null): PokerRewardEvent[] {
   if (!prev) return []
   const out: PokerRewardEvent[] = []
-  const last = next.last_hand
-  if (last && last.hand !== prev.last_hand?.hand) {
+  // Every hand finished since the last view, oldest first: two can end in one update (a hand that
+  // needs no decision), and each is staged, so every player at the table sees the same hands.
+  const seen = prev.last_hand?.hand ?? 0
+  const finished = (next.recent_hands.length > 0 ? next.recent_hands : next.last_hand ? [next.last_hand] : []).filter((h) => h.hand > seen)
+  const newest = finished.at(-1)
+  if (newest) {
     const now = seat === null ? null : next.seats[seat]
     // The next hand is already dealt: its blind sits in `bet`, so chips + bet is my stack after the hand.
-    const after = now ? now.chips + (next.hand === last.hand ? 0 : now.bet) : 0
-    const before = after - (seat === null ? 0 : last.deltas[seat] ?? 0)
-    const dealt = prev.hand === last.hand ? prev.board.length : 0
-    out.push({ kind: 'hand', last, dealt, before, runOut: dealt < last.board.length, ...rungForHand(last, seat, before) })
+    let after = now ? now.chips + (next.hand === newest.hand ? 0 : now.bet) : 0
+    const hands: PokerRewardEvent[] = []
+    for (const last of [...finished].reverse()) {
+      const before = after - (seat === null ? 0 : last.deltas[seat] ?? 0)
+      const dealt = prev.hand === last.hand ? prev.board.length : 0
+      hands.unshift({ kind: 'hand', last, dealt, before, runOut: dealt < last.board.length, ...rungForHand(last, seat, before) })
+      after = before
+    }
+    out.push(...hands)
   }
   if (next.hand === prev.hand) {
     const was = new Map(prev.seats.map((s) => [s.seat, s]))
