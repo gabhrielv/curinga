@@ -54,17 +54,17 @@ function Dust() {
 
 /**
  * The felt at rest (spec §5): a warm lamp drifting over it, a light running along its gold rim, and
- * on the desktop dust in the lamp's light. Laid over the felt, the same shape; reduced motion stills
- * the CSS loops (index.css) and never starts the dust.
+ * on the desktop dust in the lamp's light. Laid over the felt, the same shape; under reduced motion
+ * none of it is drawn.
  */
 export function FeltAmbient({ desk, className }: { desk: boolean; className: string }) {
-  // Read on every render, so turning reduced motion on mid-game takes the dust away at once.
-  const still = useStill()
+  // Read on every render, so turning reduced motion on mid-game takes it all away at once.
+  if (useStill()) return null
   return (
     <div aria-hidden className={cx('felt-ambient pointer-events-none', className)}>
       <div className="felt-light">
         <div className="felt-lamp" />
-        {desk && !still && <Dust />}
+        {desk && <Dust />}
       </div>
       <div className="felt-rimlight" />
     </div>
