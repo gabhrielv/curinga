@@ -1,7 +1,7 @@
 import { gsap } from 'gsap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Timeline } from '../rewards/effects'
-import { callout, coins, ghost, sparks, spawn } from './fx'
+import { callout, coins, ghost, puff, sparks, spawn } from './fx'
 
 const layer = () => document.querySelector('.reward-fx-layer')!
 
@@ -90,6 +90,25 @@ describe('table fx', () => {
     vi.stubGlobal('innerWidth', 360)
     sparks(tl, { x: 50, y: 50 }, 10)
     expect(layer().querySelectorAll('.tm-spark')).toHaveLength(5)
+  })
+
+  it('never has more than 60 particles on the desktop at once, nor 30 on a phone (spec §11)', () => {
+    const tl = new Timeline()
+    const live = () => layer().querySelectorAll('.tm-spark, .tm-puff').length
+    vi.stubGlobal('innerWidth', 1280)
+    sparks(tl, { x: 50, y: 50 }, 40)
+    sparks(tl, { x: 90, y: 50 }, 40) // two winners' showers at once
+    puff(tl, { x: 90, y: 50 }, 8)
+    expect(live()).toBe(60)
+    vi.advanceTimersByTime(1000) // they fall and go
+    expect(live()).toBe(0)
+    sparks(tl, { x: 50, y: 50 }, 10)
+    expect(live()).toBe(10) // the budget is free again
+    tl.cancel()
+    vi.stubGlobal('innerWidth', 360)
+    sparks(tl, { x: 50, y: 50 }, 40)
+    sparks(tl, { x: 90, y: 50 }, 40)
+    expect(live()).toBe(30)
   })
 
   it('keeps a pill whole on the screen when its seat sits at the edge', () => {
