@@ -63,3 +63,27 @@ describe('reward effects', () => {
     expect(document.querySelectorAll('.reward-fx, .reward-chip')).toHaveLength(0)
   })
 })
+
+describe('the ladder\'s clones', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+    document.body.replaceChildren()
+  })
+
+  it('copies a hero card as a node, never as parsed markup, so CSP style-src self keeps its inline styles', () => {
+    vi.useFakeTimers()
+    const parsed = vi.spyOn(Element.prototype, 'innerHTML', 'set')
+    const card = document.body.appendChild(document.createElement('span'))
+    card.setAttribute('data-card-key', '12:board-0')
+    card.style.setProperty('--tilt', '3deg')
+    const tl = new Timeline()
+    cascade(tl, [card], [], { x: 600, y: 200 }, null, 0, 5000)
+    vi.advanceTimersByTime(300)
+    const clone = document.querySelector<HTMLElement>('.reward-clone [data-card-key="12:board-0"]')
+    expect(clone).not.toBeNull()
+    expect(clone!.style.getPropertyValue('--tilt')).toBe('3deg')
+    expect(parsed).not.toHaveBeenCalledWith(expect.stringContaining('data-card-key'))
+    tl.cancel()
+  })
+})
