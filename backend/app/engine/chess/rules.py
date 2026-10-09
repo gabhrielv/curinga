@@ -13,18 +13,24 @@ from dataclasses import replace
 from typing import Any, ClassVar
 
 from app.engine.catalog import CATALOG
+from app.engine.chess import chaos
 from app.engine.chess.board import (
+    BISHOP,
     BLACK,
     KINDS,
+    KNIGHT,
+    ROOK,
     VALUES,
     WHITE,
     Position,
     color_of,
+    extra_of,
     kind_of,
     shape_of,
     square,
     square_name,
     start,
+    uid_of,
 )
 from app.engine.chess.endings import can_mate, insufficient
 from app.engine.chess.movegen import (
@@ -62,7 +68,16 @@ from app.engine.events.scheduler import SchedulerState, boundary
 GAME = "chess"
 FIFTY_MOVES = 100  # plies without a capture or a pawn move
 _CLIENT_KINDS = frozenset(
-    {"move", "play_card", "discard_card", "resign", "offer_draw", "accept_draw", "takeback"}
+    {
+        "move",
+        "metamorph",
+        "play_card",
+        "discard_card",
+        "resign",
+        "offer_draw",
+        "accept_draw",
+        "takeback",
+    }
 )
 COLOR_NAMES = ("white", "black")
 
@@ -91,6 +106,13 @@ def board_text(board: Sequence[int]) -> str:
             kind = kind_of(p)
             out.append(kind.upper() if color_of(p) == WHITE else kind)
     return "".join(out)
+
+
+def _atom_letters(extra: int) -> str:
+    """Grafted atoms as letters: 'n' knight, 'b' bishop, 'r' rook."""
+    return "".join(
+        letter for atom, letter in ((KNIGHT, "n"), (BISHOP, "b"), (ROOK, "r")) if extra & atom
+    )
 
 
 def fork_targets(board: tuple[int, ...], sq: int) -> tuple[int, ...]:
@@ -195,7 +217,10 @@ class ChessRules:
         return state.colors.index(state.pos.turn)
 
     def legal_moves(self, state: ChessState, seat: SeatId) -> list[Move]:
+        """My moves now: none off turn, and none while a Metamorfose offer waits for my choice."""
         if state.phase is not Phase.PLAYING or self.seat_to_move(state) != seat:
+            return []
+        if state.offers[seat]:
             return []
         return legal_moves(state.pos)
 
@@ -254,6 +279,8 @@ class ChessRules:
             return ()
         kinds: list[str] = []
         mine = self.seat_to_move(state) == seat
+        if mine and state.offers[seat]:
+            return ("metamorph", "resign")
         if mine and self.legal_moves(state, seat):
             kinds.append("move")
         if self.playable_indices(state, seat):
@@ -276,6 +303,7 @@ class ChessRules:
             state.hands[seat],
             state.pending_discard[seat],
             state.takebacks_used,
+            state.offers[seat],
         )
 
     def pending_seats(self, state: ChessState) -> tuple[SeatId, ...]:
@@ -302,6 +330,7 @@ class ChessRules:
             "offer_draw": self._offer_draw,
             "accept_draw": self._accept_draw,
             "takeback": self._takeback,
+            "metamorph": self._metamorph,
             "flag": self._flag,
             "forfeit": self._forfeit,
         }.get(action.kind)
@@ -322,6 +351,8 @@ class ChessRules:
     # ------------------------------------------------------------------ moves
     def _move(self, state: ChessState, action: Action) -> tuple[ChessState, list[Fact]]:
         self._my_turn(state, action.seat)
+        if state.offers[action.seat]:
+            raise EngineError("ILLEGAL_ACTION", "choose a Metamorfose offer first")
         legal = legal_moves(state.pos)
         options = [m for m in legal if m.frm == action.frm and m.to == action.to]
         if not options:
@@ -384,6 +415,7 @@ class ChessRules:
             facts.append(Fact("check", {"seat": seat}))
         undo = replace(before, undo=None) if seat in cfg.takeback_seats else state.undo
         named = opening_at(nxt)
+        uid = uid_of(mover)
         state = replace(
             state,
             pos=nxt,
@@ -393,23 +425,37 @@ class ChessRules:
             draw_offer=state.draw_offer if state.draw_offer == seat else None,
             undo=undo,
             opening=named if named is not None else state.opening,
+            burning=tuple(b for b in state.burning if b[0] != uid),
+            # a temporary pawn that promotes keeps its promotion for good
+            temps=tuple(t for t in state.temps if not (t.uid == uid and move.promotion)),
         )
-        result = self._status(state, seat, replies)
+        if move.lands in nxt.lava:
+            state = chaos.mark_burning(state, move.lands)
+        result = self._status(state)
+        if result is None:
+            if pos.turn == BLACK:  # a full move ends: the event-turn boundary
+                state, more = self._boundary(state)
+                facts += more
+            state, more = self._turn_start(state)
+            facts += more
+            key = position_key(state.pos, state.scheduler)
+            state = replace(state, seen=(*state.seen[:-1], key))
+            result = self._status(state)
         if result is not None:
             state, more = self._end_match(state, result)
-            return state, facts + more
-        if pos.turn == BLACK:  # a full move ends: the event-turn boundary
-            state, more = self._boundary(state)
             facts += more
         return state, facts
 
     def _set_clock(self, state: ChessState, seat: SeatId, value: int) -> tuple[int, int]:
         return (value, state.clocks[1]) if seat == 0 else (state.clocks[0], value)
 
-    def _status(self, state: ChessState, mover: SeatId, replies: Sequence[Move]) -> Result | None:
+    def _status(self, state: ChessState) -> Result | None:
+        """How the position ends the match, judged for the side to move."""
         pos = state.pos
-        if not replies:
-            return Result((mover,), "checkmate") if in_check(pos) else Result((0, 1), "stalemate")
+        if not legal_moves(pos):
+            if in_check(pos):
+                return Result((1 - self.seat_to_move(state),), "checkmate")
+            return Result((0, 1), "stalemate")
         if insufficient(pos.board):
             return Result((0, 1), "material")
         if pos.halfmove >= FIFTY_MOVES:
@@ -422,7 +468,12 @@ class ChessRules:
     def _boundary(self, state: ChessState) -> tuple[ChessState, list[Fact]]:
         live, secret = Rng.from_state(state.events_rng), Rng.from_state(state.secret_rng)
         result = boundary(
-            state.scheduler, [Fact(name) for name in state.turn_facts], self.catalog, live, secret
+            state.scheduler,
+            [Fact(name) for name in state.turn_facts],
+            self.catalog,
+            live,
+            secret,
+            game_state=state,
         )
         state = replace(state, scheduler=result.state, secret_rng=secret.snapshot(), turn_facts=())
         for event in result.expired:
@@ -448,6 +499,42 @@ class ChessRules:
             )
             facts.append(Fact("draft_revealed", {"card_id": stake}))
         return replace(state, events_rng=live.snapshot()), facts
+
+    def _turn_start(self, state: ChessState) -> tuple[ChessState, list[Fact]]:
+        """What the chaos does when a turn begins (spec F3 §4.3): temporary pieces whose time ran
+        out go back, a waiting role swap happens, the Lava takes what stayed, and the seat to
+        move receives its Metamorfose offers."""
+        now = chaos.plies(state)
+        facts: list[Fact] = []
+        for temp in [t for t in state.temps if t.at == now]:
+            state, more = chaos.revert(state, temp)
+            facts += more
+        for swap in [s for s in state.swaps if s.at == now]:
+            state = replace(state, swaps=tuple(s for s in state.swaps if s is not swap))
+            state, more = chaos.apply_swap(state, swap.color, swap.rolls)
+            facts += more
+        for uid, _ in [b for b in state.burning if b[1] == now]:
+            state, more = chaos.burn(state, uid)
+            facts += more
+        seat = self.seat_to_move(state)
+        if state.offer_at[seat] == now:
+            rolls = state.offer_rolls[3 * seat : 3 * seat + 3]
+            picked = chaos.pick_offers(chaos.offers_for(state, state.colors[seat]), rolls)
+            offers = (picked, state.offers[1]) if seat == 0 else (state.offers[0], picked)
+            dealt = (-1, state.offer_at[1]) if seat == 0 else (state.offer_at[0], -1)
+            state = replace(state, offers=offers, offer_at=dealt)
+            if picked:
+                facts.append(Fact("offers_dealt", {"seat": seat, "count": len(picked)}))
+        return state, facts
+
+    def _metamorph(self, state: ChessState, action: Action) -> tuple[ChessState, list[Fact]]:
+        self._my_turn(state, action.seat)
+        offers = state.offers[action.seat]
+        if not 0 <= action.index < len(offers):
+            raise EngineError("ILLEGAL_ACTION", "no such offer")
+        state, facts = chaos.transform(state, offers[action.index])
+        cleared = ((), state.offers[1]) if action.seat == 0 else (state.offers[0], ())
+        return replace(state, offers=cleared), facts
 
     # ------------------------------------------------------------- the end
     def _end_match(self, state: ChessState, result: Result) -> tuple[ChessState, list[Fact]]:
@@ -590,36 +677,46 @@ class ChessRules:
 
     # ------------------------------------------------------------------ views
     def view(self, state: ChessState, seat: SeatId | None) -> View:
+        """What one seat sees. In the Fog (spec F3 §4.7) a seat sees only its own pieces: the
+        other side's pieces, moves and material never leave the server until it lifts, and no
+        other field tells what they did (the opening, captures, my own checks and forks). The
+        end of the match lifts it."""
         pos = state.pos
+        fogged = seat in state.fog and state.phase is Phase.PLAYING
+        hidden = state.colors[1 - seat] if fogged and seat is not None else None
         last = state.history[-1] if state.history else None
+        if (
+            last is not None
+            and hidden is not None
+            and self._ply_hidden(state, len(state.history) - 1, hidden)
+        ):
+            last = None
         king = pos.kings[pos.turn]
-        captured: list[list[str]] = [[], []]
-        for ply in state.history:
-            if ply.capture:
-                captured[state.colors.index(ply.color)].append(ply.capture)
-        material = [0, 0]
-        for p in pos.board:
-            if p:
-                material[state.colors.index(color_of(p))] += VALUES[kind_of(p)]
+        check = in_check(pos) and pos.turn != hidden
         opening = state.opening
         view: View = {
             "game": GAME,
             "phase": state.phase.value,
             "colors": [COLOR_NAMES[c] for c in state.colors],
             "to_act": self.seat_to_move(state) if state.phase is Phase.PLAYING else None,
-            "board": board_text(pos.board),
-            "check": square_name(king) if in_check(pos) else None,
+            "board": board_text(self._masked(pos.board, hidden)),
+            "check": square_name(king) if check else None,
             "last_move": None if last is None else [square_name(last.frm), square_name(last.lands)],
-            "history": [self._render_ply(ply) for ply in state.history],
+            "history": [
+                self._render_ply(state, i, ply, hidden) for i, ply in enumerate(state.history)
+            ],
             "clock": None
             if not state.config.clock_ms
             else {"ms": list(state.clocks), "increment_ms": state.config.increment_ms},
-            "captured": captured,
-            "material": material,
+            "captured": self._captured(state, hidden),
+            "material": None if fogged else self._material(state),
             "opening": None
-            if opening is None
+            if opening is None or fogged
             else {"eco": opening[0], "name": opening[1], "family": family(opening[1])},
-            "in_book": in_book(pos),
+            "in_book": not fogged and in_book(pos),
+            "terrain": self._terrain(state),
+            "marks": self._marks(state, hidden),
+            "fog": {"seats": list(state.fog), "since": state.fog_since if state.fog else None},
             "events": {
                 "active": [self._render_event(e) for e in state.scheduler.active],
                 "pending": [self._render_event(e) for e in state.scheduler.pending],
@@ -636,37 +733,126 @@ class ChessRules:
                     "chaos_hand_size": len(state.hands[s]),
                     "chaos_hand": None,
                     "pending_discard": state.pending_discard[s],
+                    "choosing": bool(state.offers[s]),
                 }
                 for s in (0, 1)
             ],
             "you": None,
         }
         if seat in (0, 1):
-            view["you"] = self._render_you(state, seat)
+            assert seat is not None
+            view["you"] = self._render_you(state, seat, fogged)
         return view
 
-    def _render_you(self, state: ChessState, seat: SeatId) -> dict[str, Any]:
+    def _masked(self, board: Sequence[int], hidden: int | None) -> tuple[int, ...]:
+        if hidden is None:
+            return tuple(board)
+        return tuple(0 if p and color_of(p) == hidden else p for p in board)
+
+    def _ply_hidden(self, state: ChessState, index: int, hidden: int) -> bool:
+        return (
+            state.fog_since >= 0
+            and index >= state.fog_since
+            and state.history[index].color == hidden
+        )
+
+    def _captured(self, state: ChessState, hidden: int | None) -> list[list[dict[str, Any]]]:
+        """What each seat took, the Lava's victims included (marked)."""
+        out: list[list[dict[str, Any]]] = [[], []]
+        for i, ply in enumerate(state.history):
+            if ply.capture and not (hidden is not None and self._ply_hidden(state, i, hidden)):
+                out[state.colors.index(ply.color)].append({"piece": ply.capture, "burned": False})
+        for color, kind in state.burned:
+            out[state.colors.index(1 - color)].append({"piece": kind, "burned": True})
+        return out
+
+    def _material(self, state: ChessState) -> list[int]:
+        material = [0, 0]
+        for p in state.pos.board:
+            if p:
+                material[state.colors.index(color_of(p))] += VALUES[kind_of(p)]
+        return material
+
+    def _terrain(self, state: ChessState) -> dict[str, Any]:
+        announced: dict[str, list[str]] = {"lava": [], "ice": []}
+        for event in state.scheduler.pending:
+            kind = event.card_id.removeprefix("chess.")
+            if kind in announced:
+                announced[kind] = list(event.params.get("squares", []))
+        return {
+            "lava": [square_name(sq) for sq in sorted(state.pos.lava)],
+            "ice": [square_name(sq) for sq in sorted(state.pos.ice)],
+            "announced": announced,
+        }
+
+    def _marks(self, state: ChessState, hidden: int | None) -> dict[str, list[dict[str, Any]]]:
+        """Badges on pieces: how many of its owner's turns a piece has before the Lava takes it
+        or before it goes back to what it was, and the atoms grafted onto it."""
+        board = state.pos.board
+        burning: list[dict[str, Any]] = []
+        for uid, at in state.burning:
+            sq = chaos.find(board, uid)
+            if sq >= 0 and color_of(board[sq]) != hidden:
+                turns = chaos.turns_until(state, color_of(board[sq]), at)
+                burning.append({"square": square_name(sq), "turns": turns})
+        temporary: list[dict[str, Any]] = []
+        for temp in state.temps:
+            sq = chaos.find(board, temp.uid)
+            if sq >= 0 and color_of(board[sq]) != hidden:
+                turns = chaos.turns_until(state, color_of(board[sq]), temp.at + 1)
+                temporary.append({"square": square_name(sq), "turns": turns, "back": temp.kind})
+        grafts = [
+            {"square": square_name(sq), "extra": _atom_letters(extra_of(p))}
+            for sq, p in enumerate(board)
+            if p and extra_of(p) and color_of(p) != hidden
+        ]
+        return {"burning": burning, "temporary": temporary, "grafts": grafts}
+
+    def _render_you(self, state: ChessState, seat: SeatId, fogged: bool) -> dict[str, Any]:
+        color = state.colors[seat]
+        fog_board = state.fog_board if fogged else ()
         return {
             "seat": seat,
-            "color": COLOR_NAMES[state.colors[seat]],
+            "color": COLOR_NAMES[color],
             "legal": list(self.legal_actions(state, seat)),
             "moves": [
                 {
                     "from": square_name(m.frm),
                     "to": square_name(m.to),
                     "lands": square_name(m.lands),
-                    "capture": bool(m.flags & CAPTURE),
+                    "capture": bool(m.flags & CAPTURE) and not fogged,
                     "promotion": m.promotion or None,
                 }
                 for m in self.legal_moves(state, seat)
             ],
+            "promotions": state.pos.promotions[color],
+            "offers": [
+                {
+                    "kind": o.kind,
+                    "square": square_name(o.square),
+                    "from": kind_of(state.pos.board[o.square]),
+                    "to": o.to,
+                    "extra": _atom_letters(o.extra),
+                    "turns": o.turns,
+                }
+                for o in state.offers[seat]
+            ],
+            # The position this seat saw before the Fog: what a human keeps in mind (for bots).
+            "memory": board_text(fog_board) if fog_board else None,
+            "takeback": self.can_take_back(state, seat),
             "chaos_hand": list(state.hands[seat]),
             "playable_cards": list(self.playable_indices(state, seat)),
         }
 
-    def _render_ply(self, ply: Ply) -> dict[str, Any]:
+    def _render_ply(
+        self, state: ChessState, index: int, ply: Ply, hidden: int | None
+    ) -> dict[str, Any]:
+        if hidden is not None and self._ply_hidden(state, index, hidden):
+            return {"color": COLOR_NAMES[ply.color], "hidden": True}
+        masked = hidden is not None and state.fog_since >= 0 and index >= state.fog_since
         return {
             "color": COLOR_NAMES[ply.color],
+            "hidden": False,
             "piece": ply.piece,
             "from": square_name(ply.frm),
             "to": square_name(ply.to),
@@ -675,10 +861,11 @@ class ChessRules:
             "promotion": ply.promotion or None,
             "castle": ply.castle or None,
             "hint": ply.hint,
-            "check": ply.check,
+            # My own moves in the Fog: whom they check or fork would show the hidden pieces.
+            "check": ply.check and not masked,
             "mate": ply.mate,
-            "fork": [square_name(sq) for sq in ply.fork],
-            "board": board_text(ply.board),
+            "fork": [] if masked else [square_name(sq) for sq in ply.fork],
+            "board": board_text(self._masked(ply.board, hidden if masked else None)),
         }
 
     def _render_event(self, event: ActiveEvent) -> dict[str, Any]:

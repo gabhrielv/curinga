@@ -311,5 +311,5 @@ def test_views_name_the_opening_and_count_material_and_captures() -> None:
     assert view["opening"] == {"eco": "C50", "name": "Italian Game", "family": "Italian Game"}
     assert view["in_book"] and view["last_move"] == ["f1", "c4"]
     taken = play(game(), "e2e4 d7d5 e4d5")
-    assert R.view(taken, 0)["captured"] == [["p"], []]
+    assert R.view(taken, 0)["captured"] == [[{"piece": "p", "burned": False}], []]
     assert R.view(taken, 0)["material"] == [39, 38]

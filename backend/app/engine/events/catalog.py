@@ -63,6 +63,8 @@ class ActiveEvent:
 
 Hook = Callable[[Any, ActiveEvent, Mapping[str, Any]], Any]
 Resolver = Callable[[Rng], Mapping[str, Any]]
+# Draws public params that depend on the game when announced (e.g. empty squares for terrain).
+StateResolver = Callable[[Rng, Any], Mapping[str, Any]]
 # Effects are deterministic in (state, event): any randomness is drawn up front by a resolver.
 StateEffect = Callable[[Any, ActiveEvent], Any]
 CanPlay = Callable[[Any, SeatId], bool]
@@ -79,6 +81,7 @@ class ChaosCardDef:
     incompatible_with: frozenset[str] = frozenset()
     resolve: Resolver | None = None  # draws public params when announced ("events" stream)
     resolve_secret: Resolver | None = None  # draws hidden values when announced ("secret" stream)
+    resolve_on: StateResolver | None = None  # draws public params from the game state ("events")
     hooks: Mapping[str, Hook] = field(default_factory=dict)
     on_activate: StateEffect | None = None
     on_expire: StateEffect | None = None
