@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { cx } from '../design/cx'
 import { prefersReducedMotion } from '../design/motion'
 import { useStill } from './ambient'
+import { useSlowFrames, useWatchFrames } from './slowFrames'
 
 /** Dust in the lamp's light: at most 48 motes, desktop only (spec §5). */
 function Dust() {
@@ -59,11 +60,14 @@ function Dust() {
 /**
  * The felt at rest (spec §5): a warm lamp drifting over it, a light running along its gold rim, and
  * on the desktop dust in the lamp's light. Laid over the felt, the same shape; under reduced motion
- * none of it is drawn.
+ * none of it is drawn, nor where the browser cannot keep them over 25 frames a second.
  */
 export function FeltAmbient({ desk, className }: { desk: boolean; className: string }) {
   // Read on every render, so turning reduced motion on mid-game takes it all away at once.
-  if (useStill()) return null
+  const still = useStill()
+  const slow = useSlowFrames()
+  useWatchFrames(!still && !slow)
+  if (still || slow) return null
   return (
     <div aria-hidden className={cx('felt-ambient pointer-events-none', className)}>
       <div className="felt-light">

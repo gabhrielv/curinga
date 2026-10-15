@@ -28,6 +28,29 @@ function Swapping({ desk }: { desk: boolean }) {
   return <div ref={root} key={desk ? 'desk' : 'phone'}><span data-reward="dealer" /></div>
 }
 
+/**
+ * The browser's frames, by hand: each one runs every callback asked for before it, as a real
+ * frame does (the dust and the frame watch each keep a loop).
+ */
+function stubFrames(): (t: number) => void {
+  const asked = new Map<number, FrameRequestCallback>()
+  let id = 0
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { asked.set(++id, cb); return id })
+  vi.stubGlobal('cancelAnimationFrame', (n: number) => asked.delete(n))
+  return (t) => {
+    const now = [...asked.values()]
+    asked.clear()
+    act(() => now.forEach((cb) => cb(t)))
+  }
+}
+
+/** Frames every `ms` from `from` up to `to` (both in ms); returns where it stopped. */
+function play(frame: (t: number) => void, from: number, to: number, ms: number): number {
+  let t = from
+  for (; t <= to; t += ms) frame(t)
+  return t
+}
+
 describe('the table at rest (spec §5)', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => {
@@ -35,6 +58,7 @@ describe('the table at rest (spec §5)', () => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
     setUserReducedMotion(null)
+    sessionStorage.clear()
     document.querySelector('.reward-fx-layer')?.remove()
   })
 
@@ -48,24 +72,20 @@ describe('the table at rest (spec §5)', () => {
   })
 
   it('draws the dust every frame without measuring its canvas every frame', () => {
-    const frames: FrameRequestCallback[] = []
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
-    vi.stubGlobal('cancelAnimationFrame', () => {})
+    const frame = stubFrames()
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
     const pen = { clearRect: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(), fillStyle: '' }
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(pen as unknown as CanvasRenderingContext2D)
     const measured = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800)
     render(<Table desk />)
-    for (let i = 0; i < 30; i++) frames.shift()?.(i * 16)
+    for (let i = 0; i < 30; i++) frame(i * 16)
     expect(pen.clearRect).toHaveBeenCalledTimes(30)
     expect(measured.mock.calls.length).toBeLessThanOrEqual(1) // a layout read per frame would cost a forced layout each time
   })
 
   it('floats the dust at the same speed on a 60 Hz screen and a 120 Hz one', () => {
     const after = (hz: number) => {
-      const frames: FrameRequestCallback[] = []
-      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
-      vi.stubGlobal('cancelAnimationFrame', () => {})
+      const frame = stubFrames()
       vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
       vi.spyOn(Math, 'random').mockReturnValue(0.5)
       const ys: number[] = []
@@ -74,13 +94,95 @@ describe('the table at rest (spec §5)', () => {
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000)
       vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500)
       const { unmount } = render(<Table desk />)
-      for (let i = 0; i <= hz; i++) frames.shift()?.((i * 1000) / hz) // one second
+      for (let i = 0; i <= hz; i++) frame((i * 1000) / hz) // one second
       unmount()
       vi.restoreAllMocks()
       vi.unstubAllGlobals()
       return ys[0] ?? Number.NaN
     }
     expect(after(120)).toBeCloseTo(after(60), 0)
+  })
+
+  describe('on a browser that cannot keep up (no GPU, a blocked driver)', () => {
+    const lit = (c: HTMLElement) => ({
+      lamp: c.querySelector('.felt-lamp') !== null, rim: c.querySelector('.felt-rimlight') !== null, dust: c.querySelector('canvas') !== null,
+    })
+    beforeEach(() => vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} }))
+
+    it('puts out the lamp, the rim light and the dust when the felt draws under 25 frames a second', () => {
+      const frame = stubFrames()
+      const { container } = render(<Table desk />)
+      play(frame, 0, 2900, 50) // 20 fps, not yet a whole measure
+      expect(lit(container)).toEqual({ lamp: true, rim: true, dust: true })
+      play(frame, 2950, 3500, 50)
+      expect(lit(container)).toEqual({ lamp: false, rim: false, dust: false })
+    })
+
+    it('keeps them at 30 frames a second, where battery savers cap the browser', () => {
+      const frame = stubFrames()
+      const { container } = render(<Table desk />)
+      play(frame, 0, 10_000, 1000 / 30)
+      expect(lit(container)).toEqual({ lamp: true, rim: true, dust: true })
+    })
+
+    it('shrugs off a few long stalls, like a page opening with its shaders still to compile', () => {
+      const frame = stubFrames()
+      const { container } = render(<Table desk />)
+      let t = 0
+      for (const stall of [500, 533, 683, 733]) t = play(frame, t + stall, t + stall + 140, 16) // 2.4 s of 3 frozen
+      play(frame, t, t + 4000, 16)
+      expect(lit(container)).toEqual({ lamp: true, rim: true, dust: true })
+    })
+
+    it('does not count the time a hidden tab draws nothing', () => {
+      const frame = stubFrames()
+      const { container } = render(<Table desk />)
+      const t = play(frame, 0, 3020, 16) // a measure ends at 3008 and the next one has drawn a frame
+      play(frame, t + 8000, t + 12_000, 16) // back from another tab
+      expect(lit(container)).toEqual({ lamp: true, rim: true, dust: true })
+    })
+
+    it('keeps the felt light for the rest of the session, on any table it draws next', () => {
+      const frame = stubFrames()
+      const first = render(<Table desk />)
+      play(frame, 0, 3500, 50)
+      first.unmount()
+      const { container } = render(<Table desk={false} />)
+      expect(lit(container)).toEqual({ lamp: false, rim: false, dust: false })
+    })
+
+    it('goes light just the same where the browser blocks sessionStorage', () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('blocked', 'SecurityError') })
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('blocked', 'SecurityError') })
+      const frame = stubFrames()
+      const { container } = render(<Table desk />)
+      play(frame, 0, 3500, 50)
+      expect(lit(container)).toEqual({ lamp: false, rim: false, dust: false })
+    })
+
+    it('leaves the stars and the tilt, which cost next to nothing', () => {
+      vi.spyOn(Math, 'random').mockReturnValue(0) // the first star after 1.1 s, on the disc
+      const frame = stubFrames()
+      const { container } = render(<Table desk />)
+      play(frame, 0, 3500, 50)
+      act(() => vi.advanceTimersByTime(1150))
+      expect(document.querySelectorAll('.reward-fx-layer .tm-twinkle')).toHaveLength(1)
+      container.firstElementChild!.dispatchEvent(new PointerEvent('pointermove', { clientX: 300, clientY: 10, bubbles: true }))
+      expect(container.querySelector<HTMLElement>('[data-card-key="1:me-0"]')!.style.getPropertyValue('--go')).toBe('1')
+      vi.restoreAllMocks()
+    })
+
+    it('stops watching the frames once the felt is light, on this table and the next', () => {
+      const asked = vi.fn()
+      const frame = stubFrames()
+      const first = render(<Table desk />)
+      play(frame, 0, 3500, 50)
+      vi.stubGlobal('requestAnimationFrame', asked)
+      frame(3600)
+      first.unmount()
+      render(<Table desk />)
+      expect(asked).not.toHaveBeenCalled()
+    })
   })
 
   it('twinkles now and then on the chips, the disc or the rim', () => {
