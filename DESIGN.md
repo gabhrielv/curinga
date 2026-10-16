@@ -8,7 +8,7 @@ the code disagree, fix one of them in the same PR. The reasoning behind the dire
 > **Design read.** A late-night card room for friends (and recruiters opening a link),
 > played on a phone held in one hand as often as on a laptop. The language is the
 > **Salle Privée**: the private room of a 1920s casino. Lacquered green-black walls, a double
-> gold rule around the screen, an art deco fan behind the dealer, ivory cards and clay chips.
+> gold rule around the screen, an art deco fan behind the dealer, ivory cards and flat Valor chips.
 > The room stays still and quiet; the dopamine is spent on wins (Balatro-style reward
 > sequences) and on chaos, which breaks the room with mint and ultraviolet on purpose.
 
@@ -147,10 +147,17 @@ The grain sits under every plate and is too faint to move these ratios.
 - Accessible names are translated: "10 of hearts" / "10 de copas", "face-down card" /
   "carta virada para baixo".
 
-### Chip and ChipStack (`design/Chip.tsx`)
-- A clay chip drawn with gradients: body, striped edge spots and an inlay ring, in ivory,
-  bordeaux or green. `ChipStack` shows 1 to 8 chips from the side and carries
-  `data-reward="stack"` for the reward layer.
+### Chip, ChipSprite and ChipStack (`design/Chip.tsx`, `design/chipArt.ts`)
+- **The Valor chip**: flat and seen from above, six inserts on the edge, the value engraved in
+  Limelight under its suit. The color says the value and reads on the green felt: pearl grey 1,
+  ivory 5, bordeaux 25, onyx 100, gold 500 (no green chip: it vanishes on the felt). Under 24 px
+  the lite drawing drops the engraving.
+- Each value is drawn once per page in `ChipSprite` (mounted by the app shell); every chip is an
+  `<svg>` that points to it with `<use>`, so a pot of 120 chips stays light. The flat shadow and
+  the rim stay put (the light comes from above) and only the face turns. Effects outside React
+  build the same chip with `chipNode`.
+- `ChipStack` is a short tower (1 to 8 chips, 3 px a chip) beside a balance, the big chips at the
+  bottom, and carries `data-reward="stack"` for the reward layer.
 
 ### BalancePlaque (`design/BalancePlaque.tsx`)
 - The player's balance: a chip stack and the number in Limelight `gold-light`, tabular.
@@ -313,9 +320,17 @@ and the rest on 07/10/2026 too (spec "Mesa de poker: espaço, movimento e vitór
   `table/geometry.ts`, in pixels of a 1200 × 680 box.
 - **The rail.** A lacquered bordeaux rail (24 px on the desktop, 10 px on a phone) runs around
   the felt with a gold rule; it is its own element under the felt.
-- **On the desktop felt** (`FeltPieces`): each bet lies as a stack of clay chips (columns of 7,
-  from 1 to 14 chips by the bet in big blinds) with its amount; the pot is a pile of what is
-  already in the middle, with "Pote X" (every chip in) beside it; the deck sits left of the board
+- **On the desktop felt** (`FeltPieces`, `table/pile.ts`): the chips always add up to the amount
+  they show, and a pyramid decides which: a few of the top chip the amount can hold (it holds a
+  chip once it is worth 1.6 of it), more of each chip below.
+  - **A bet**: towers of up to 20 in a row, loose chips at the end and its amount beside them;
+    30 chips at most, full at 1.000.
+  - **The pot**: what is already in the middle, as a pile that grows with it (a curve, 120 chips
+    full at 4.000, every chip of a table of four); past full the same chips color up. Each color
+    stands 12, 9, 6 and 3 high, the tallest at the back, and the bigger the pile, the more chips lie
+    loose along its front (one for every 16, 8 at most). The pile fits between the board and my
+    cards; "Pote X" (every chip in) stands to its right.
+  - The deck sits left of the board
   with the burned cards by it; the dealer's ivory disc lies in front of the button's seat and
   slides on each hand (the D badge stays on a phone, and for screen readers on the desktop).
 - **Your seat bar** ("Seu lugar"): your cards, the name of your hand ("(invertida)" in mint when

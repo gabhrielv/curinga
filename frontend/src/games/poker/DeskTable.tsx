@@ -32,7 +32,6 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, r
   // The disc stays where the staged hand had it until the table returns to the live hand.
   const [button, setButton] = useState(view.button)
   if (!staging && button !== view.button) setButton(view.button)
-  const big = view.blinds.big
   const pot = reveal ? reveal.last.pots.reduce((sum, p) => sum + p.amount, 0) : view.pot
   // The pile holds what is in the middle: a staged hand's whole pot, or the live pot without the street's bets.
   const middle = reveal ? pot : view.pot - view.seats.reduce((sum, s) => sum + s.bet, 0)
@@ -79,7 +78,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, r
             <Board cards={board} wildIndex={wild} pending={reveal?.pending ?? null} hand={hand} felt />
           </div>
           {/* The pile stays through the results: its chips fly to the winners from it (PokerRewardLayer). */}
-          <PotPile total={pot} middle={middle} pots={pots} big={big} style={at(DESK.pot)} />
+          <PotPile total={pot} middle={middle} pots={pots} style={at(DESK.pot)} />
           {reveal?.results && !(you && (reveal.last.deltas[you.seat] ?? 0) > 0) && (
             <ul aria-hidden className="absolute z-[7] -translate-x-1/2 rounded-xl border border-gold/45 bg-room/85 px-4 py-1.5 text-center text-base font-bold leading-snug"
               style={at({ x: DESK.pot.x, y: DESK.pot.y + 26 })}>
@@ -109,7 +108,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, r
           })}
           {!staging && order.map((seat, i) => {
             const bet = view.seats[seat]!.bet
-            return bet > 0 ? <BetStack key={seat} seat={seat} amount={bet} big={big} style={at(betPoint(i, n))} /> : null
+            return bet > 0 ? <BetStack key={seat} seat={seat} amount={bet} style={at(betPoint(i, n))} /> : null
           })}
           {k(button) >= 0 && <DealerDisc style={at(buttonPoint(k(button), n))} />}
           {rewards}

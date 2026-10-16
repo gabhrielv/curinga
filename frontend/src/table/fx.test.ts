@@ -46,6 +46,17 @@ describe('table fx', () => {
     expect(layer().querySelectorAll('.tm-coin')).toHaveLength(0)
   })
 
+  it('flies Valor chips, the values it is given in turn, or a mix', () => {
+    const tl = new Timeline()
+    coins(tl, { x: 0, y: 0 }, { x: 100, y: 0 }, 2, { arc: 50, ms: 500, stagger: 10, values: [500, 100] })
+    coins(tl, { x: 0, y: 0 }, { x: 100, y: 0 }, 1, { arc: 50, ms: 500, stagger: 10, delay: 100 })
+    const drawn = () => [...layer().querySelectorAll('.tm-coin use')].map((u) => u.getAttribute('href'))
+    vi.advanceTimersByTime(30)
+    expect(drawn()).toEqual(['#chip-500-lite', '#chip-100-lite'])
+    vi.advanceTimersByTime(100)
+    expect(drawn()[2]).toMatch(/^#chip-\d+-lite$/)
+  })
+
   it('cancels everything at once', () => {
     const tl = new Timeline()
     coins(tl, { x: 0, y: 0 }, { x: 100, y: 0 }, 4, { arc: 50, ms: 500, stagger: 10 })

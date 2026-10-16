@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet } from 'react-router'
 import { setVolume, unlockAudio } from '../audio/sfx'
+import { ChipSprite } from '../design/Chip'
 import { setUserReducedMotion } from '../design/motion'
 import { SalleRoom } from '../design/SalleRoom'
 import { detectLocale } from '../i18n'
@@ -47,6 +48,7 @@ export function AppShell() {
           {t('common.skipToContent')}
         </a>
         <SalleRoom />
+        <ChipSprite />
         <header className="salle-column mx-auto flex max-w-5xl items-center justify-between gap-4 py-4">
           <Link
             to="/"

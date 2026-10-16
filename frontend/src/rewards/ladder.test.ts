@@ -45,6 +45,17 @@ describe('the ladder\'s heroes', () => {
 describe('reward effects', () => {
   afterEach(() => document.body.replaceChildren())
 
+  it('fly Valor chips to the balance, as on the felt', () => {
+    const tl = new Timeline()
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    flyChips(tl, target, target, 3, 0)
+    const drawn = [...document.querySelectorAll('.reward-chip use')].map((u) => u.getAttribute('href'))
+    expect(drawn).toHaveLength(3)
+    expect(drawn.every((href) => /^#chip-\d+$/.test(href ?? ''))).toBe(true)
+    tl.cancel()
+  })
+
   it('draw inside one clipping layer, so a big effect near the edge never scrolls the page sideways', () => {
     const tl = new Timeline()
     const target = document.createElement('div')
