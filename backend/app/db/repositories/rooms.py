@@ -84,6 +84,10 @@ async def actions(db: AsyncSession, match_id: uuid.UUID) -> Sequence[MatchAction
     return result.scalars().all()
 
 
+async def save_analysis(db: AsyncSession, match_id: uuid.UUID, analysis: Mapping[str, Any]) -> None:
+    await db.execute(update(Match).where(Match.id == match_id).values(analysis=dict(analysis)))
+
+
 async def finish_match(
     db: AsyncSession, match_id: uuid.UUID, status: str, result: Mapping[str, Any] | None
 ) -> None:

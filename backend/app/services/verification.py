@@ -5,6 +5,7 @@ action against the engine, and the re-simulated result against the stored one. U
 from __future__ import annotations
 
 import uuid
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -24,13 +25,17 @@ class Verification:
     message: str
 
 
-def initial_state(match: Match) -> tuple[GameAdapter, Any]:
+def setup_state(
+    game: str, config: Mapping[str, Any], seats: Sequence[Mapping[str, Any]], seed: bytes
+) -> tuple[GameAdapter, Any]:
     """The engine state a stored match started from (its config, seats, chaos hands and seed)."""
-    adapter = adapter_for(match.game)
-    config = adapter.build_config(
-        parse_room_config(match.config), MatchSeats.from_rows(match.seats)
-    )
-    return adapter, adapter.rules.setup(config, match.seed)
+    adapter = adapter_for(game)
+    built = adapter.build_config(parse_room_config(config), MatchSeats.from_rows(seats))
+    return adapter, adapter.rules.setup(built, seed)
+
+
+def initial_state(match: Match) -> tuple[GameAdapter, Any]:
+    return setup_state(match.game, match.config, match.seats, match.seed)
 
 
 async def verify_match(db: Database, match_id: uuid.UUID) -> Verification:

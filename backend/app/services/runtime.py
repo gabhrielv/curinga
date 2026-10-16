@@ -106,6 +106,9 @@ class RoomRuntime:
     # A chess clock's running turn: its key and when it began (monotonic), from which the server
     # measures each move's time (spec F3 §3.3).
     turn: tuple[Hashable, float] | None = None
+    # The last chess review sent to the room (match_extras), kept until the next match ends, so
+    # someone who joins later gets it too.
+    extras: dict[str, Any] | None = None
     timer_task: asyncio.Task[None] | None = None
     bot_task: asyncio.Task[None] | None = None
     idle_task: asyncio.Task[None] | None = None
@@ -236,6 +239,9 @@ class RoomRuntime:
     async def send_all(self, payload: dict[str, Any]) -> None:
         for user_id in list(self.members):
             await self._send(user_id, payload)
+
+    async def send_to(self, user_id: uuid.UUID, payload: dict[str, Any]) -> None:
+        await self._send(user_id, payload)
 
     async def _send(self, user_id: uuid.UUID, *payloads: dict[str, Any] | None) -> None:
         """Sends under the room lock, so each send is bounded: a client that stopped reading or a

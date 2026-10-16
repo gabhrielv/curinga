@@ -13,6 +13,7 @@ from app.core.errors import install_error_handlers
 from app.core.ratelimit import Limits
 from app.db.session import Database
 from app.services import maintenance
+from app.services.analysis import AnalysisService
 from app.services.bots import BotRunner
 from app.services.matches import MatchService
 from app.services.recovery import recover
@@ -30,12 +31,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Rooms and running matches come back from the event log; timers restart in full.
         await app.state.bots.warm()
+        app.state.analysis.start()
         await recover(app.state.rooms, app.state.matches)
         housekeeping = asyncio.create_task(maintenance.run_forever(app.state.db, settings))
         yield
         housekeeping.cancel()
         for room in app.state.rooms.registry.all():
             room.cancel_tasks()
+        await app.state.analysis.stop()
         await app.state.bots.close()
         await app.state.db.dispose()
 
@@ -54,7 +57,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.limits = Limits(settings)
     app.state.sockets = SessionSockets()
     app.state.bots = BotRunner.from_settings(settings)
-    app.state.matches = MatchService(app.state.db, settings, app.state.bots)
+    app.state.analysis = AnalysisService(app.state.db, settings, app.state.bots)
+    app.state.matches = MatchService(app.state.db, settings, app.state.bots, app.state.analysis)
     app.state.rooms = RoomService(app.state.db, settings, RoomRegistry(), app.state.matches)
     install_error_handlers(app)
     app.include_router(health.router)

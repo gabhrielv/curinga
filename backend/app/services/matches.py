@@ -17,6 +17,7 @@ from app.db.session import Database
 from app.engine.core.commit import seed_commit
 from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
+from app.services.analysis import AnalysisService
 from app.services.bots import BotRunner
 from app.services.games import MatchSeats, adapter_for
 from app.services.runtime import LiveMatch, Pause, RoomRuntime, SeatSlot
@@ -27,10 +28,17 @@ SERVER_ONLY_OUTCOME = frozenset({"hands"})
 
 
 class MatchService:
-    def __init__(self, db: Database, settings: Settings, bots: BotRunner) -> None:
+    def __init__(
+        self,
+        db: Database,
+        settings: Settings,
+        bots: BotRunner,
+        analysis: AnalysisService | None = None,
+    ) -> None:
         self.db = db
         self.settings = settings
         self.bots = bots
+        self.analysis = analysis
 
     # ------------------------------------------------------------------ start
     async def start(self, room: RoomRuntime, user_id: uuid.UUID) -> LiveMatch:
@@ -192,6 +200,9 @@ class MatchService:
         room.hands.update(new_hands)
         match.finished = True
         room.deadlines.clear()
+        room.extras = None  # the last review was of the match before this one
+        if match.adapter.reviewed and self.analysis is not None:
+            self.analysis.submit(room, match.id)
         self._clear_pause(room)
         if room.timer_task is not None:
             room.timer_task.cancel()

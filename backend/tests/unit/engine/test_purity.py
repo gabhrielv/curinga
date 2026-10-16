@@ -24,6 +24,7 @@ ALLOWED_STDLIB = frozenset(
         "hashlib",
         "hmac",
         "itertools",
+        "math",  # the review's winning-chance curve (spec F3 §6.5); pure functions only
         "typing",
     }
 )

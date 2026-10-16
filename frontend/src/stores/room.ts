@@ -1,15 +1,7 @@
 import { create } from 'zustand'
 import { api, unwrap } from '../net/api'
 import { ApiError, parseEnvelope, type ErrorInfo } from '../net/errors'
-import type {
-  ActionPayload,
-  ClientMessage,
-  MatchResult,
-  MatchView,
-  RoomConfig,
-  RoomState,
-  ServerMessage,
-} from '../net/protocol'
+import type { ActionPayload, ChessAnalysis, ClientMessage, MatchResult, MatchView, RoomConfig, RoomState, ServerMessage } from '../net/protocol'
 import { RoomSocket, defaultWsUrl, type SocketFactory, type SocketStatus } from '../net/ws'
 
 interface MatchSnapshot {
@@ -28,12 +20,20 @@ interface MatchOver {
   commit: string
 }
 
+/** A chess match's end-of-match review, which arrives after match_over (spec F3 §6.5). */
+interface MatchExtras {
+  matchId: string
+  analysis: ChessAnalysis
+}
+
 interface RoomStore {
   status: SocketStatus | 'idle'
   closeCode: number | null
   room: RoomState | null
   match: MatchSnapshot | null
   over: MatchOver | null
+  /** The last chess review, kept until the next match ends (the server sends it to late arrivals too). */
+  extras: MatchExtras | null
   lastError: ErrorInfo | null
   /** When this client saw the table paused (epoch ms): its clocks stand still from then. */
   pausedAt: number | null
@@ -84,7 +84,10 @@ export const useRoomStore = create<RoomStore>((set, get) => {
         break
       }
       case 'match_over':
-        set({ over: { matchId: msg.match_id, result: msg.result, seed: msg.seed, commit: msg.commit } })
+        set({ over: { matchId: msg.match_id, result: msg.result, seed: msg.seed, commit: msg.commit }, extras: null })
+        break
+      case 'match_extras':
+        set({ extras: { matchId: msg.match_id, analysis: msg.analysis } })
         break
       case 'error':
         set({ lastError: parseEnvelope(msg) })
@@ -105,11 +108,12 @@ export const useRoomStore = create<RoomStore>((set, get) => {
     room: null,
     match: null,
     over: null,
+    extras: null,
     lastError: null,
     pausedAt: null,
     connect(token, factory) {
       socket?.close()
-      set({ status: 'connecting', closeCode: null, room: null, match: null, over: null, lastError: null, pausedAt: null })
+      set({ status: 'connecting', closeCode: null, room: null, match: null, over: null, extras: null, lastError: null, pausedAt: null })
       socket = new RoomSocket({
         url: defaultWsUrl(),
         token,
@@ -123,7 +127,7 @@ export const useRoomStore = create<RoomStore>((set, get) => {
     disconnect() {
       socket?.close()
       socket = null
-      set({ status: 'idle', room: null, match: null, over: null, pausedAt: null })
+      set({ status: 'idle', room: null, match: null, over: null, extras: null, pausedAt: null })
     },
     takeSeat: (seat) => send({ type: 'take_seat', seat }),
     leaveSeat: () => send({ type: 'leave_seat' }),
