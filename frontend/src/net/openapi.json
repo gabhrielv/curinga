@@ -56,12 +56,79 @@
         "title": "BlackjackRoomConfig",
         "type": "object"
       },
+      "ChessRoomConfig": {
+        "additionalProperties": false,
+        "description": "Spec F3 \u00a73.1: always two seats.",
+        "properties": {
+          "ai_level": {
+            "default": "club",
+            "enum": [
+              "beginner",
+              "club",
+              "strong"
+            ],
+            "title": "Ai Level",
+            "type": "string"
+          },
+          "chosen_events": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Chosen Events",
+            "type": "array"
+          },
+          "clock": {
+            "default": "10+5",
+            "enum": [
+              "5+3",
+              "10+5",
+              "15+10",
+              "none"
+            ],
+            "title": "Clock",
+            "type": "string"
+          },
+          "events_mode": {
+            "default": "random",
+            "enum": [
+              "off",
+              "chosen",
+              "random",
+              "draft"
+            ],
+            "title": "Events Mode",
+            "type": "string"
+          },
+          "fill_with_bots": {
+            "default": true,
+            "title": "Fill With Bots",
+            "type": "boolean"
+          },
+          "game": {
+            "const": "chess",
+            "default": "chess",
+            "title": "Game",
+            "type": "string"
+          },
+          "seats": {
+            "const": 2,
+            "default": 2,
+            "title": "Seats",
+            "type": "integer"
+          }
+        },
+        "title": "ChessRoomConfig",
+        "type": "object"
+      },
       "CreateRoomIn": {
         "properties": {
           "config": {
             "discriminator": {
               "mapping": {
                 "blackjack": "#/components/schemas/BlackjackRoomConfig",
+                "chess": "#/components/schemas/ChessRoomConfig",
                 "poker": "#/components/schemas/PokerRoomConfig"
               },
               "propertyName": "game"
@@ -72,6 +139,9 @@
               },
               {
                 "$ref": "#/components/schemas/PokerRoomConfig"
+              },
+              {
+                "$ref": "#/components/schemas/ChessRoomConfig"
               }
             ],
             "title": "Config"
@@ -680,7 +750,8 @@
                 {
                   "enum": [
                     "blackjack",
-                    "poker"
+                    "poker",
+                    "chess"
                   ],
                   "type": "string"
                 },

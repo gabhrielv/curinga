@@ -81,6 +81,8 @@ async def room_summary(token: str, request: Request) -> RoomSummary:
 
 
 @router.get("/events")
-async def events_catalog(game: Literal["blackjack", "poker"] | None = None) -> list[EventCardOut]:
+async def events_catalog(
+    game: Literal["blackjack", "poker", "chess"] | None = None,
+) -> list[EventCardOut]:
     cards = CATALOG.for_game(game) if game else CATALOG.all()
     return [EventCardOut.model_validate(card.metadata()) for card in cards]

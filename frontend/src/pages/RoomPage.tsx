@@ -233,10 +233,11 @@ function Room({ token }: { token: string }) {
         // A paused table (spec §6, Pausa): its clocks stand still under a veil that says who paused it.
         <div className="relative">
           <FrozenClock.Provider value={paused ? store.pausedAt : null}>
-            {store.match.view.game === 'blackjack' ? (
+            {store.match.view.game === 'blackjack' && (
               <BlackjackTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines} rewards
                 onAction={act} toolbar={pauseButton} />
-            ) : (
+            )}
+            {store.match.view.game === 'poker' && (
               <PokerTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines}
                 rewards={<PokerRewardLayer view={store.match.view} seat={store.match.seat} names={names} />}
                 onAction={act} toolbar={pauseButton} />

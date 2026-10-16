@@ -3,7 +3,8 @@ import type { components } from './schema'
 // Room configs are the generated API schema (npm run gen:api): one definition, never out of step with the server.
 export type BlackjackRoomConfig = components['schemas']['BlackjackRoomConfig']
 export type PokerRoomConfig = components['schemas']['PokerRoomConfig']
-export type RoomConfig = BlackjackRoomConfig | PokerRoomConfig
+export type ChessRoomConfig = components['schemas']['ChessRoomConfig']
+export type RoomConfig = BlackjackRoomConfig | PokerRoomConfig | ChessRoomConfig
 export type Game = RoomConfig['game']
 export type EventsMode = RoomConfig['events_mode']
 
@@ -210,7 +211,82 @@ export interface PokerView {
   } | null
 }
 
-export type MatchView = BlackjackView | PokerView
+/** Squares by name ("e4"); a board is 64 characters from a8 to h1, "." empty, upper case white. */
+export type Square = string
+export type ChessColor = 'white' | 'black'
+export type ChessActionKind =
+  | 'move' | 'metamorph' | 'play_card' | 'discard_card' | 'resign' | 'offer_draw' | 'accept_draw' | 'takeback'
+
+export interface ChessMoveView { from: Square; to: Square; lands: Square; capture: boolean; promotion: string | null }
+
+/** One line of the move list; a move hidden by the Fog is only its colour. */
+export type ChessPly =
+  | { color: ChessColor; hidden: true }
+  | {
+    color: ChessColor
+    hidden: false
+    piece: string
+    from: Square
+    to: Square
+    lands: Square
+    capture: string | null
+    promotion: string | null
+    castle: 'O-O' | 'O-O-O' | null
+    hint: string
+    check: boolean
+    mate: boolean
+    fork: Square[]
+    board: string
+  }
+
+export interface ChessOfferView { kind: string; square: Square; from: string; to: string; extra: string; turns: number }
+
+export interface ChessView {
+  game: 'chess'
+  phase: 'playing' | 'discarding' | 'over'
+  colors: [ChessColor, ChessColor]
+  to_act: number | null
+  board: string
+  /** In the Fog: only my side's rights, no en passant square and no 50-move count. */
+  castling: string
+  ep: Square | null
+  halfmove: number | null
+  fullmove: number
+  check: Square | null
+  last_move: [Square, Square] | null
+  history: ChessPly[]
+  clock: { ms: [number, number]; increment_ms: number } | null
+  captured: [{ piece: string; burned: boolean }[], { piece: string; burned: boolean }[]]
+  material: [number, number] | null
+  opening: { eco: string; name: string; family: string } | null
+  in_book: boolean
+  terrain: { lava: Square[]; ice: Square[]; announced: { lava: Square[]; ice: Square[] } }
+  marks: {
+    burning: { square: Square; turns: number }[]
+    temporary: { square: Square; turns: number; back: string }[]
+    grafts: { square: Square; extra: string }[]
+  }
+  fog: { seats: number[]; since: number | null }
+  events: { active: ChaosEventView[]; pending: ChaosEventView[] }
+  draft: { enabled: boolean; stake: string | null }
+  draw_offer: number | null
+  result: { winners: number[]; reason: string } | null
+  seats: { seat: number; color: ChessColor; chaos_hand_size: number; chaos_hand: null; pending_discard: boolean; choosing: boolean }[]
+  you: {
+    seat: number
+    color: ChessColor
+    legal: ChessActionKind[]
+    moves: ChessMoveView[]
+    promotions: string
+    offers: ChessOfferView[]
+    memory: string | null
+    takeback: boolean
+    chaos_hand: string[]
+    playable_cards: number[]
+  } | null
+}
+
+export type MatchView = BlackjackView | PokerView | ChessView
 
 export interface MatchResult {
   winners: number[]
@@ -221,12 +297,24 @@ export interface MatchResult {
 
 export type ServerMessage =
   | { type: 'room_state'; room: RoomState }
-  | { type: 'match_view'; match_id: string; version: number; seat: number | null; view: MatchView; deadlines: Record<string, number> }
+  | {
+    type: 'match_view'; match_id: string; version: number; seat: number | null; view: MatchView
+    deadlines: Record<string, number>
+    /** When the running turn began, server time in ms (a chess clock counts from it). */
+    clock_started_at: number | null
+  }
   | { type: 'match_over'; match_id: string; result: MatchResult; seed: string; commit: string }
   | ({ type: 'error' } & { error: Record<string, { message: string }> })
   | { type: 'pong' }
 
-export type ActionPayload = { kind: BlackjackActionKind | PokerActionKind; amount?: number; index?: number }
+export type ActionPayload = {
+  kind: BlackjackActionKind | PokerActionKind | ChessActionKind
+  amount?: number
+  index?: number
+  from?: Square
+  to?: Square
+  promotion?: string
+}
 
 export type ClientMessage =
   | { type: 'join_room'; token: string }

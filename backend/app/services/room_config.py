@@ -48,10 +48,31 @@ class PokerRoomConfig(_GameRoomConfig):
     blind_speed: Literal["slow", "normal", "turbo"] = "normal"
 
 
-RoomConfig = Annotated[BlackjackRoomConfig | PokerRoomConfig, Field(discriminator="game")]
-_ROOM_CONFIG: TypeAdapter[BlackjackRoomConfig | PokerRoomConfig] = TypeAdapter(RoomConfig)
+# Seconds per side and seconds added per move (spec F3 §3.1); "none" plays without a clock.
+CLOCKS: dict[str, tuple[int, int]] = {
+    "5+3": (300, 3),
+    "10+5": (600, 5),
+    "15+10": (900, 10),
+    "none": (0, 0),
+}
+ClockName = Literal["5+3", "10+5", "15+10", "none"]
+AiLevel = Literal["beginner", "club", "strong"]
 
 
-def parse_room_config(data: Any) -> BlackjackRoomConfig | PokerRoomConfig:
+class ChessRoomConfig(_GameRoomConfig):
+    """Spec F3 §3.1: always two seats."""
+
+    game: Literal["chess"] = "chess"
+    seats: Literal[2] = 2
+    clock: ClockName = "10+5"
+    ai_level: AiLevel = "club"
+
+
+AnyRoomConfig = BlackjackRoomConfig | PokerRoomConfig | ChessRoomConfig
+RoomConfig = Annotated[AnyRoomConfig, Field(discriminator="game")]
+_ROOM_CONFIG: TypeAdapter[AnyRoomConfig] = TypeAdapter(RoomConfig)
+
+
+def parse_room_config(data: Any) -> AnyRoomConfig:
     """A stored or received config, validated for its game."""
     return _ROOM_CONFIG.validate_python(data)

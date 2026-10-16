@@ -33,8 +33,16 @@ async def test_events_catalog_filters_by_game(client: AsyncClient) -> None:
     everything = (await client.get("/api/events")).json()
     games = [card["game"] for card in everything]
     assert (games.count("blackjack"), games.count("poker"), games.count("chess")) == (4, 4, 6)
-    # Chess cards are in the catalog, but no room plays chess yet (the platform task opens it).
-    assert (await client.get("/api/events", params={"game": "chess"})).status_code == 422
+    chess = (await client.get("/api/events", params={"game": "chess"})).json()
+    assert {card["id"] for card in chess} == {
+        "chess.lava",
+        "chess.ice",
+        "chess.role_swap",
+        "chess.fog",
+        "chess.mutation",
+        "chess.metamorphosis",
+    }
+    assert (await client.get("/api/events", params={"game": "go"})).status_code == 422
 
 
 async def test_a_guest_creates_a_room_and_anyone_with_the_link_sees_its_summary(
