@@ -214,10 +214,55 @@ export interface components {
              */
             total_rounds: 10 | 15 | 20;
         };
+        /**
+         * ChessRoomConfig
+         * @description Spec F3 §3.1: always two seats.
+         */
+        ChessRoomConfig: {
+            /**
+             * Ai Level
+             * @default club
+             * @enum {string}
+             */
+            ai_level: "beginner" | "club" | "strong";
+            /**
+             * Chosen Events
+             * @default []
+             */
+            chosen_events: string[];
+            /**
+             * Clock
+             * @default 10+5
+             * @enum {string}
+             */
+            clock: "5+3" | "10+5" | "15+10" | "none";
+            /**
+             * Events Mode
+             * @default random
+             * @enum {string}
+             */
+            events_mode: "off" | "chosen" | "random" | "draft";
+            /**
+             * Fill With Bots
+             * @default true
+             */
+            fill_with_bots: boolean;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            game: "chess";
+            /**
+             * Seats
+             * @default 2
+             * @constant
+             */
+            seats: 2;
+        };
         /** CreateRoomIn */
         CreateRoomIn: {
             /** Config */
-            config: components["schemas"]["BlackjackRoomConfig"] | components["schemas"]["PokerRoomConfig"];
+            config: components["schemas"]["BlackjackRoomConfig"] | components["schemas"]["PokerRoomConfig"] | components["schemas"]["ChessRoomConfig"];
         };
         /** CreateRoomOut */
         CreateRoomOut: {
@@ -540,7 +585,7 @@ export interface operations {
     events_catalog_api_events_get: {
         parameters: {
             query?: {
-                game?: ("blackjack" | "poker") | null;
+                game?: ("blackjack" | "poker" | "chess") | null;
             };
             header?: never;
             path?: never;

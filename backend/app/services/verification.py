@@ -14,7 +14,7 @@ from app.db.session import Database
 from app.engine.core.commit import verify_commit
 from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
-from app.services.games import GameAdapter, adapter_for
+from app.services.games import GameAdapter, MatchSeats, adapter_for
 from app.services.room_config import parse_room_config
 
 
@@ -27,8 +27,9 @@ class Verification:
 def initial_state(match: Match) -> tuple[GameAdapter, Any]:
     """The engine state a stored match started from (its config, seats, chaos hands and seed)."""
     adapter = adapter_for(match.game)
-    hands = tuple(tuple(seat.get("initial_hand", [])) for seat in match.seats)
-    config = adapter.build_config(parse_room_config(match.config), len(match.seats), hands)
+    config = adapter.build_config(
+        parse_room_config(match.config), MatchSeats.from_rows(match.seats)
+    )
     return adapter, adapter.rules.setup(config, match.seed)
 
 

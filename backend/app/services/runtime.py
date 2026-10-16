@@ -85,6 +85,7 @@ class Pause:
     name: str
     left: dict[int, tuple[Hashable, float]]
     resume_at: float | None
+    since: float = 0.0  # when it began (monotonic): a chess clock's turn moves on by the pause
 
 
 @dataclass(eq=False)
@@ -102,6 +103,9 @@ class RoomRuntime:
     closed: bool = False
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     deadlines: dict[int, tuple[Hashable, float]] = field(default_factory=dict)
+    # A chess clock's running turn: its key and when it began (monotonic), from which the server
+    # measures each move's time (spec F3 §3.3).
+    turn: tuple[Hashable, float] | None = None
     timer_task: asyncio.Task[None] | None = None
     bot_task: asyncio.Task[None] | None = None
     idle_task: asyncio.Task[None] | None = None
@@ -210,6 +214,10 @@ class RoomRuntime:
             "version": match.version,
             "seat": seat,
             "view": match.adapter.rules.view(match.state, seat),
+            # When the running turn began, server time in ms (chess clocks count from it).
+            "clock_started_at": None
+            if self.turn is None
+            else round((time.time() - (now - self.turn[1])) * 1000),
             # seconds left per waiting seat, so clients can show a countdown (visual only)
             "deadlines": {
                 str(s): round(max(0.0, deadline - now), 1)

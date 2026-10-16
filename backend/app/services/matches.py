@@ -18,7 +18,7 @@ from app.engine.core.commit import seed_commit
 from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
 from app.services.bots import BotRunner
-from app.services.games import adapter_for
+from app.services.games import MatchSeats, adapter_for
 from app.services.runtime import LiveMatch, Pause, RoomRuntime, SeatSlot
 
 log = logging.getLogger("curinga.matches")
@@ -53,7 +53,7 @@ class MatchService:
                         name=f"Bot {index + 1}",
                         holder=f"bot:{index}",
                         lobby_index=index,
-                        bot_style=adapter.bot_style(bots),
+                        bot_style=adapter.bot_style(room.config, bots),
                     )
                 )
                 bots += 1
@@ -62,7 +62,9 @@ class MatchService:
             raise AppError("NOT_ENOUGH_PLAYERS", 409)
 
         hands = tuple(room.hands.get(slot.holder, ()) for slot in seats)
-        engine_config = adapter.build_config(room.config, len(seats), hands)
+        white = self._rematch_white(room, adapter, seats)
+        kinds = tuple(slot.kind for slot in seats)
+        engine_config = adapter.build_config(room.config, MatchSeats(kinds, hands, white))
         seed = secrets.token_bytes(16)
         match_id = uuid.uuid4()
         commit = seed_commit(seed, str(match_id))
@@ -79,7 +81,11 @@ class MatchService:
                     seed=seed,
                     rules_version=RULES_VERSION,
                     seats=[
-                        {**slot.to_json(), "initial_hand": list(hands[i])}
+                        {
+                            **slot.to_json(),
+                            "initial_hand": list(hands[i]),
+                            **({"white": True} if i == white else {}),
+                        }
                         for i, slot in enumerate(seats)
                     ],
                 ),
@@ -91,6 +97,7 @@ class MatchService:
         live.refresh_keys()
         room.match = live
         room.deadlines.clear()
+        room.turn = None
         self._clear_pause(room)
         room.pauses_used.clear()
         # A player who is gone when a rematch starts gets the usual grace, then a bot.
@@ -99,6 +106,16 @@ class MatchService:
                 self.on_disconnect(room, slot.user_id)
         await self.after_change(room)
         return live
+
+    @staticmethod
+    def _rematch_white(room: RoomRuntime, adapter: Any, seats: list[SeatSlot]) -> int | None:
+        """Chess: whoever played black in the room's last match plays white now (spec F3 §3.2);
+        the first match of a series leaves it to the seed."""
+        previous = room.match
+        if adapter.black_seat is None or previous is None or previous.adapter is not adapter:
+            return None
+        holder = previous.seats[adapter.black_seat(previous.state)].holder
+        return next((i for i, slot in enumerate(seats) if slot.holder == holder), None)
 
     # ----------------------------------------------------------------- submit
     async def submit(
@@ -131,6 +148,10 @@ class MatchService:
         match = room.running_match()
         if match is None:
             raise AppError("MATCH_NOT_FOUND", 404)
+        if match.adapter.stamp is not None and room.turn is not None:
+            # The server's own measure of the turn, written into the action before it is applied
+            # and logged (a client never sends it).
+            action = match.adapter.stamp(action, time.monotonic() - room.turn[1])
         try:
             transition = match.adapter.rules.apply(match.state, action)
         except EngineError as exc:
@@ -227,6 +248,7 @@ class MatchService:
                 for seat, (key, deadline) in room.deadlines.items()
             },
             resume_at=None if alone else now + wait,
+            since=now,
         )
         if not alone:
             room.pause_task = asyncio.create_task(self._resume_later(room, wait))
@@ -250,6 +272,8 @@ class MatchService:
         if pause is not None:
             now = time.monotonic()
             room.deadlines = {seat: (key, now + left) for seat, (key, left) in pause.left.items()}
+            if room.turn is not None:  # a chess clock stood still in the pause
+                room.turn = (room.turn[0], room.turn[1] + now - pause.since)
         await self.after_change(room)
 
     def _clear_pause(self, room: RoomRuntime) -> None:
@@ -266,9 +290,22 @@ class MatchService:
 
     # ---------------------------------------------------- timers and bots
     async def after_change(self, room: RoomRuntime) -> None:
+        self._track_turn(room)
         self._schedule_timer(room)
         self._schedule_bot(room)
         await room.broadcast()
+
+    @staticmethod
+    def _track_turn(room: RoomRuntime) -> None:
+        """A chess clock's turn begins when its key changes (after a restart, it begins again:
+        the time the server was down is not charged, spec F3 §3.3)."""
+        match = room.running_match()
+        if match is None or match.adapter.turn_key is None:
+            room.turn = None
+            return
+        key = match.adapter.turn_key(match.state)
+        if room.turn is None or room.turn[0] != key:
+            room.turn = (key, time.monotonic())
 
     def _schedule_timer(self, room: RoomRuntime) -> None:
         if room.pause is not None:  # the clocks wait in the pause
@@ -281,17 +318,20 @@ class MatchService:
             room.deadlines.clear()
             return
         rules = match.adapter.rules
-        seconds = (
-            self.settings.bet_seconds
-            if match.adapter.timer_kind(match.state) == "bet"
-            else self.settings.turn_seconds
-        )
+        kind = match.adapter.timer_kind(match.state)
+        seconds = self.settings.bet_seconds if kind == "bet" else self.settings.turn_seconds
         now = time.monotonic()
         waiting: dict[int, tuple[Any, float]] = {}
         for seat in rules.pending_seats(match.state):
             if match.seats[seat].is_bot_driven:
                 continue
             key = match.keys[seat]
+            if kind == "clock":  # the flag falls when the seat's own time runs out
+                assert match.adapter.clock_left is not None and room.turn is not None
+                left = match.adapter.clock_left(match.state, seat)
+                if left is not None:
+                    waiting[seat] = (key, room.turn[1] + left / 1000)
+                continue
             previous = room.deadlines.get(seat)
             waiting[seat] = previous if previous and previous[0] == key else (key, now + seconds)
         room.deadlines = waiting
@@ -389,6 +429,9 @@ class MatchService:
                 return
             seat = match.seat_of(user_id)
             if seat is None:
+                return
+            if match.adapter.abandon_action is not None:  # chess: a loss by abandonment
+                await self.apply(room, match.adapter.abandon_action(seat), actor="system")
                 return
             match.seats[seat].bot_controlled = True
             await self.after_change(room)

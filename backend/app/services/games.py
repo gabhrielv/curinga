@@ -2,38 +2,77 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+import math
+from collections.abc import Callable, Hashable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 from app.engine.blackjack.rules import BlackjackRules
 from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState, EventsMode, Phase
 from app.engine.bots.blackjack import decide as blackjack_decide
+from app.engine.bots.chess import decide as chess_decide
 from app.engine.bots.poker import ROTATION
 from app.engine.bots.poker import decide as poker_decide
+from app.engine.chess.board import BLACK, square, square_name
+from app.engine.chess.rules import ChessRules
+from app.engine.chess.state import Action as ChessAction
+from app.engine.chess.state import ChessConfig, ChessState
+from app.engine.chess.state import Phase as ChessPhase
 from app.engine.core.rng import Rng
 from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action as PokerAction
 from app.engine.poker.state import PokerConfig
-from app.services.room_config import BlackjackRoomConfig, PokerRoomConfig
+from app.services.room_config import CLOCKS, BlackjackRoomConfig, ChessRoomConfig, PokerRoomConfig
 
-TimerKind = Literal["bet", "turn"]
+# "clock": a chess clock, the seat to move's own time left (spec F3 §3.3); the others are the
+# room's fixed timers for a bet or a turn.
+TimerKind = Literal["bet", "turn", "clock"]
 Hands = tuple[tuple[str, ...], ...]
 BotDecide = Callable[[dict[str, Any], str | None, Rng], dict[str, Any] | None]
+
+
+@dataclass(frozen=True)
+class MatchSeats:
+    """Who sits in a match, as its stored seats keep it: a person or a bot on each seat, the chaos
+    hands carried from the room, and (chess) the seat that plays white when the room chose it."""
+
+    kinds: tuple[str, ...]  # "user" or "bot" per seat
+    hands: Hands
+    white: int | None = None  # None: the engine draws it from the seed
+
+    @classmethod
+    def from_rows(cls, rows: Sequence[Mapping[str, Any]]) -> MatchSeats:
+        white = next((i for i, row in enumerate(rows) if row.get("white")), None)
+        return cls(
+            kinds=tuple(str(row["kind"]) for row in rows),
+            hands=tuple(tuple(row.get("initial_hand", [])) for row in rows),
+            white=white,
+        )
 
 
 @dataclass(frozen=True)
 class GameAdapter:
     game_id: str
     rules: Any
-    build_config: Callable[[Any, int, Hands], Any]
+    build_config: Callable[[Any, MatchSeats], Any]
     bot_decide: BotDecide  # (view, personality, the bot's random stream) -> payload
-    bot_style: Callable[[int], str | None]  # personality of the n-th bot seat of a match
+    bot_style: Callable[[Any, int], str | None]  # (room config, n) -> the n-th bot's personality
     takeover_style: str | None  # personality that plays for a disconnected human
     timer_kind: Callable[[Any], TimerKind]
     timeout_action: Callable[[int], Any]
     action_to_json: Callable[[Any], dict[str, Any]]
     action_from_json: Callable[[Mapping[str, Any]], Any]
+    # A chess clock (spec F3 §3.3). ``turn_key`` changes when a new turn starts (a chaos card
+    # played on my turn does not start one); ``clock_left`` is the seat's time left in ms (None
+    # without a clock); ``stamp`` writes the measured time into an action before it is applied.
+    turn_key: Callable[[Any], Hashable] | None = None
+    clock_left: Callable[[Any, int], int | None] | None = None
+    stamp: Callable[[Any, float], Any] | None = None
+    # What a seat that stays away past the grace does: None, a bot takes it over (21, poker);
+    # chess loses by abandonment instead (spec F3 §3.4).
+    abandon_action: Callable[[int], Any] | None = None
+    # The seat that played black, so a rematch gives it white (chess, spec F3 §3.2).
+    black_seat: Callable[[Any], int] | None = None
 
 
 def _codec(
@@ -59,15 +98,15 @@ def _codec(
 
 
 # ---------------------------------------------------------------------------------------- 21
-def _blackjack_config(cfg: Any, seats: int, hands: Hands) -> BlackjackConfig:
+def _blackjack_config(cfg: Any, seats: MatchSeats) -> BlackjackConfig:
     if not isinstance(cfg, BlackjackRoomConfig):
         raise TypeError("a 21 room needs a 21 config")
     return BlackjackConfig(
-        seats=seats,
+        seats=len(seats.kinds),
         total_rounds=cfg.total_rounds,
         events_mode=EventsMode(cfg.events_mode),
         chosen_events=tuple(cfg.chosen_events),
-        initial_hands=hands,
+        initial_hands=seats.hands,
     )
 
 
@@ -88,7 +127,7 @@ BLACKJACK = GameAdapter(
     rules=BlackjackRules(),
     build_config=_blackjack_config,
     bot_decide=_blackjack_bot,
-    bot_style=lambda n: None,
+    bot_style=lambda cfg, n: None,
     takeover_style=None,
     timer_kind=_blackjack_timer,
     timeout_action=lambda seat: Action("timeout", seat),
@@ -101,17 +140,17 @@ BLACKJACK = GameAdapter(
 HANDS_PER_LEVEL = {"slow": 15, "normal": 10, "turbo": 5}
 
 
-def _poker_config(cfg: Any, seats: int, hands: Hands) -> PokerConfig:
+def _poker_config(cfg: Any, seats: MatchSeats) -> PokerConfig:
     if not isinstance(cfg, PokerRoomConfig):
         raise TypeError("a poker room needs a poker config")
     return PokerConfig(
-        seats=seats,
+        seats=len(seats.kinds),
         starting_chips=cfg.starting_chips,
         hand_limit=cfg.hand_limit,
         hands_per_level=HANDS_PER_LEVEL[cfg.blind_speed],
         events_mode=EventsMode(cfg.events_mode),
         chosen_events=tuple(cfg.chosen_events),
-        initial_hands=hands,
+        initial_hands=seats.hands,
     )
 
 
@@ -124,7 +163,7 @@ POKER = GameAdapter(
     rules=PokerRules(),
     build_config=_poker_config,
     bot_decide=poker_decide,
-    bot_style=lambda n: ROTATION[n % len(ROTATION)],
+    bot_style=lambda cfg, n: ROTATION[n % len(ROTATION)],
     takeover_style="rock",  # spec F2 §3.4: A Rocha plays for a disconnected human
     timer_kind=lambda state: "turn",  # 30 s per decision
     timeout_action=lambda seat: PokerAction("timeout", seat),
@@ -132,7 +171,95 @@ POKER = GameAdapter(
     action_from_json=_pk_from_json,
 )
 
-GAMES: dict[str, GameAdapter] = {"blackjack": BLACKJACK, "poker": POKER}
+
+# ------------------------------------------------------------------------------------- chess
+def _chess_config(cfg: Any, seats: MatchSeats) -> ChessConfig:
+    if not isinstance(cfg, ChessRoomConfig):
+        raise TypeError("a chess room needs a chess config")
+    seconds, increment = CLOCKS[cfg.clock]
+    people = tuple(seat for seat, kind in enumerate(seats.kinds) if kind == "user")
+    return ChessConfig(
+        clock_ms=seconds * 1000,
+        increment_ms=increment * 1000,
+        white=seats.white,
+        events_mode=EventsMode(cfg.events_mode),
+        chosen_events=tuple(cfg.chosen_events),
+        initial_hands=seats.hands,
+        # A takeback only against the AI (one each), a draw offer only between two people.
+        takeback_seats=people if len(people) == 1 else (),
+        draw_offers=len(people) == 2,
+    )
+
+
+def _chess_clock_left(state: ChessState, seat: int) -> int | None:
+    return state.clocks[seat] if state.config.clock_ms else None
+
+
+def _chess_stamp(action: ChessAction, seconds: float) -> ChessAction:
+    """Moves and flags carry the time since the turn began (rounded up, so a flag at the instant
+    the clock reaches zero is never a millisecond short); a client never sends it."""
+    if action.kind in ("move", "flag"):
+        return replace(action, elapsed_ms=math.ceil(seconds * 1000))
+    return action
+
+
+_CHESS_FIELDS: dict[str, tuple[str, ...]] = {
+    "move": ("from", "to", "promotion", "elapsed_ms"),
+    "flag": ("elapsed_ms",),
+    "metamorph": ("index",),
+    "play_card": ("index",),
+    "discard_card": ("index",),
+}
+
+
+def _chess_to_json(action: ChessAction) -> dict[str, Any]:
+    out: dict[str, Any] = {"kind": action.kind, "seat": action.seat}
+    for name in _CHESS_FIELDS.get(action.kind, ()):
+        if name == "from":
+            out["from"] = square_name(action.frm)
+        elif name == "to":
+            out["to"] = square_name(action.to)
+        else:
+            out[name] = getattr(action, name)
+    return out
+
+
+def _chess_from_json(data: Mapping[str, Any]) -> ChessAction:
+    return ChessAction(
+        kind=data["kind"],
+        seat=int(data["seat"]),
+        frm=square(str(data["from"])) if "from" in data else -1,
+        to=square(str(data["to"])) if "to" in data else -1,
+        promotion=str(data.get("promotion", "")),
+        index=int(data.get("index", 0)),
+        elapsed_ms=int(data.get("elapsed_ms", 0)),
+    )
+
+
+CHESS = GameAdapter(
+    game_id="chess",
+    rules=ChessRules(),
+    build_config=_chess_config,
+    bot_decide=chess_decide,
+    bot_style=lambda cfg, n: cfg.ai_level,
+    takeover_style=None,  # nobody plays for a chess player who left: they lose by abandonment
+    # The chess clock times the moves; a won draft's discard gets a turn's time, as in poker.
+    timer_kind=lambda state: "clock" if state.phase is ChessPhase.PLAYING else "turn",
+    timeout_action=lambda seat: ChessAction("flag", seat),
+    action_to_json=_chess_to_json,
+    action_from_json=_chess_from_json,
+    turn_key=lambda state: (
+        state.phase is ChessPhase.PLAYING,
+        len(state.history),
+        state.takebacks_used,
+    ),
+    clock_left=_chess_clock_left,
+    stamp=_chess_stamp,
+    abandon_action=lambda seat: ChessAction("forfeit", seat),
+    black_seat=lambda state: state.colors.index(BLACK),
+)
+
+GAMES: dict[str, GameAdapter] = {"blackjack": BLACKJACK, "poker": POKER, "chess": CHESS}
 
 
 def adapter_for(game: str) -> GameAdapter:

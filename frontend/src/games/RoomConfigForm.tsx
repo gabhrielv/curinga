@@ -54,15 +54,14 @@ export function RoomConfigForm({ initial, submitLabel, busy, onSubmit }: {
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3">
-        {select('seats', t('room.seats'), config.seats, numbers([2, 3, 4, 5, 6]),
+        {config.game !== 'chess' && select('seats', t('room.seats'), config.seats, numbers([2, 3, 4, 5, 6]),
           (v) => setConfig({ ...config, seats: Number(v) }))}
-        {config.game === 'blackjack'
-          ? select('rounds', t('room.rounds'), config.total_rounds, numbers([10, 15, 20]),
-            (v) => setConfig({ ...config, total_rounds: Number(v) as 10 | 15 | 20 }))
-          : select('chips', t('room.startingChips'), config.starting_chips, numbers([1000, 2000]),
-            (v) => setConfig({ ...config, starting_chips: Number(v) as 1000 | 2000 }))}
+        {config.game === 'blackjack' && select('rounds', t('room.rounds'), config.total_rounds, numbers([10, 15, 20]),
+          (v) => setConfig({ ...config, total_rounds: Number(v) as 10 | 15 | 20 }))}
         {config.game === 'poker' && (
           <>
+            {select('chips', t('room.startingChips'), config.starting_chips, numbers([1000, 2000]),
+              (v) => setConfig({ ...config, starting_chips: Number(v) as 1000 | 2000 }))}
             {select('hands', t('room.handLimit'), config.hand_limit,
               [{ value: 0, label: t('room.noLimit') }, ...numbers([30, 50])],
               (v) => setConfig({ ...config, hand_limit: Number(v) as 0 | 30 | 50 }))}

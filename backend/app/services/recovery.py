@@ -10,11 +10,11 @@ from app.db.models import Match, MatchAction, Room
 from app.db.repositories import rooms as repo
 from app.db.repositories import users as users_repo
 from app.engine.version import RULES_VERSION
-from app.services.games import adapter_for
 from app.services.matches import MatchService
 from app.services.room_config import parse_room_config
 from app.services.rooms import RoomService
 from app.services.runtime import LiveMatch, RoomRuntime, SeatSlot
+from app.services.verification import initial_state
 
 log = logging.getLogger("curinga.recovery")
 
@@ -82,11 +82,8 @@ def _rebuild_room(row: Room, host_name: str, hands: dict[str, list[str]]) -> Roo
 
 
 def _rebuild_match(row: Match, actions: Sequence[MatchAction]) -> LiveMatch:
-    adapter = adapter_for(row.game)
     seats = [_slot(seat) for seat in row.seats]
-    hands = tuple(tuple(seat.get("initial_hand", [])) for seat in row.seats)
-    config = adapter.build_config(parse_room_config(row.config), len(seats), hands)
-    state = adapter.rules.setup(config, row.seed)
+    adapter, state = initial_state(row)
     for action in actions:
         state = adapter.rules.apply(state, adapter.action_from_json(action.action)).state
     live = LiveMatch(
