@@ -154,6 +154,36 @@ describe('PokerRewardLayer, staged on the seats', () => {
     expect(document.querySelector('.reward-fx-layer .tm-slam')).toHaveTextContent('+1.200')
   })
 
+  it('brings the pot’s pile back once a staged pot has flown off, mine or another’s', () => {
+    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({ matches: query === DESKTOP, addEventListener: () => {}, removeEventListener: () => {} })))
+    // jsdom draws no animations: record each one, and whether it was undone.
+    const played: { el: Element; cancelled: boolean }[] = []
+    Object.defineProperty(Element.prototype, 'animate', {
+      configurable: true,
+      value(this: Element) {
+        const a = { el: this, cancelled: false, onfinish: null, cancel: () => { a.cancelled = true } }
+        played.push(a)
+        return a
+      },
+    })
+    try {
+      for (const last of [won(), won({ pots: [{ amount: 1200, winners: [1], eligible: [0, 1], shares: [1200] }], deltas: [-600, 600, 0] })]) {
+        played.length = 0
+        const { rerender, unmount } = render(<Table view={before} />)
+        rerender(<Table view={after(last, last.deltas[0]! > 0 ? 1580 : 380)} />)
+        act(() => vi.advanceTimersByTime(20_000)) // the staging plays to its end
+        const fades = played.filter((a) => a.el.getAttribute('data-reward') === 'pile')
+        expect(fades.length).toBeGreaterThan(0)
+        expect(fades.every((a) => a.cancelled)).toBe(true)
+        unmount()
+        useRewardStore.getState().reset()
+      }
+    } finally {
+      delete (Element.prototype as { animate?: unknown }).animate
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('stamps each winner of a split pot with exactly what it took, the odd chip included', () => {
     const split = won({ pots: [{ amount: 1201, winners: [1, 2], eligible: [0, 1, 2], shares: [601, 600] }], deltas: [-600, 201, 199] })
     const { rerender } = render(<Table view={before} />)
