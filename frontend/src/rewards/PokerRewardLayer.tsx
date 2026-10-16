@@ -192,7 +192,9 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
       // The chips leave the pot's pile on the desktop table (it fades as they go), the board on a phone.
       tl.at(tail, () => {
         const pile = stage()?.querySelector<HTMLElement>('[data-reward="pile"]') ?? null
-        if (pile) pile.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: 200, fill: 'forwards' })
+        // The fade holds until the staging ends; the same pile shows the next hand's pot.
+        const fade = pile?.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: 200, fill: 'forwards' })
+        if (fade) tl.onCancel(() => fade.cancel())
         flyChips(tl, pile ?? stage()?.querySelector('[data-reward="board"]') ?? null, stack, CHIPS[rung], 90)
       })
       tl.at(tail + 260, () => valuePop(tl, hosts().value, signed(delta, format), rung, UNTIL_END))
@@ -232,7 +234,8 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
     const r = potEl?.getBoundingClientRect()
     const from: Point = r ? (r.width === 0 ? { x: r.left, y: r.top - 10 } : { x: r.left + r.width / 2, y: r.top + r.height / 2 }) : { x: 0, y: 0 }
     const pile = table.querySelector<HTMLElement>('[data-reward="pile"]')
-    pile?.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 300, fill: 'forwards' })
+    const fade = pile?.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 400, delay: 300, fill: 'forwards' })
+    if (fade) tl.onCancel(() => fade.cancel())
     const stage = root.current?.closest('[data-reward="stage"]')
     sample('handle')
     let i = 0
