@@ -14,6 +14,7 @@ from app.engine.chess.board import (
     BK,
     BLACK,
     BQ,
+    KIND_ATOMS,
     KING,
     KNIGHT,
     PAWN,
@@ -92,30 +93,31 @@ _ROOK_KIND = 3 << 2
 def attacked(board: tuple[int, ...], sq: int, by: int) -> bool:
     """Is ``sq`` attacked by a piece of colour ``by``? Works for any combination of atoms."""
     mine = 1 | (by << 1)
+    atoms = KIND_ATOMS
     for t in KNIGHT_TARGETS[sq]:
         p = board[t]
-        if p & 3 == mine and atoms_of(p) & KNIGHT:
+        if p & 3 == mine and (atoms[(p >> 2) & 7] | (p >> 5)) & KNIGHT:
             return True
     for t in KING_TARGETS[sq]:
         p = board[t]
-        if p & 3 == mine and atoms_of(p) & KING:
+        if p & 3 == mine and (atoms[(p >> 2) & 7] | (p >> 5)) & KING:
             return True
     for t in PAWN_ATTACKS[1 - by][sq]:
         p = board[t]
-        if p & 3 == mine and atoms_of(p) & PAWN:
+        if p & 3 == mine and atoms[(p >> 2) & 7] & PAWN:
             return True
     for ray in DIAGONAL_RAYS[sq]:
         for t in ray:
             p = board[t]
             if p:
-                if p & 3 == mine and atoms_of(p) & BISHOP:
+                if p & 3 == mine and (atoms[(p >> 2) & 7] | (p >> 5)) & BISHOP:
                     return True
                 break
     for ray in ORTHOGONAL_RAYS[sq]:
         for t in ray:
             p = board[t]
             if p:
-                if p & 3 == mine and atoms_of(p) & ROOK:
+                if p & 3 == mine and (atoms[(p >> 2) & 7] | (p >> 5)) & ROOK:
                     return True
                 break
     return False
@@ -169,31 +171,83 @@ def slide(pos: Position, frm: int, to: int, jump: bool) -> int:
 
 
 def pseudo_moves(pos: Position) -> list[Move]:
+    """Every move by the pieces' atoms, legal or not (the search's hot path: without Ice on the
+    board a move lands where it is played, so it skips the slide)."""
     board, me = pos.board, pos.turn
     mine = 1 | (me << 1)
+    ice = pos.ice
     out: list[Move] = []
+    append = out.append
     for sq, p in enumerate(board):
         if p & 3 != mine:
             continue
-        atoms = atoms_of(p)
+        atoms = KIND_ATOMS[(p >> 2) & 7] | ((p >> 5) & 31)
         if atoms & PAWN:
             _pawn_moves(pos, sq, out)
         if atoms & KNIGHT:
             for t in KNIGHT_TARGETS[sq]:
                 q = board[t]
                 if q & 3 != mine:
-                    _add(pos, out, sq, t, CAPTURE if q else 0, jump=True)
+                    flags = (CAPTURE if q else 0) | JUMP
+                    if ice:
+                        _add(pos, out, sq, t, flags, jump=True)
+                    else:
+                        append(Move(sq, t, t, "", flags))
         if atoms & KING:
             for t in KING_TARGETS[sq]:
                 q = board[t]
                 if q & 3 != mine:
-                    _add(pos, out, sq, t, CAPTURE if q else 0, jump=False)
+                    if ice:
+                        _add(pos, out, sq, t, CAPTURE if q else 0, jump=False)
+                    else:
+                        append(Move(sq, t, t, "", CAPTURE if q else 0))
             if p & 0x1C == _KING_KIND:
                 _castles(pos, sq, out)
         if atoms & BISHOP:
             _ray_moves(pos, out, sq, DIAGONAL_RAYS[sq], mine)
         if atoms & ROOK:
             _ray_moves(pos, out, sq, ORTHOGONAL_RAYS[sq], mine)
+    return out
+
+
+def pseudo_captures(pos: Position) -> list[Move]:
+    """Only the captures and promotions (the quiescence search's moves)."""
+    board, me = pos.board, pos.turn
+    mine = 1 | (me << 1)
+    enemy = 1 | ((1 - me) << 1)
+    ice = pos.ice
+    out: list[Move] = []
+    for sq, p in enumerate(board):
+        if p & 3 != mine:
+            continue
+        atoms = KIND_ATOMS[(p >> 2) & 7] | ((p >> 5) & 31)
+        if atoms & PAWN:
+            moves: list[Move] = []
+            _pawn_moves(pos, sq, moves)
+            out += [m for m in moves if m.flags & CAPTURE or m.promotion]
+        for flag, targets, jump in (
+            (KNIGHT, KNIGHT_TARGETS[sq], True),
+            (KING, KING_TARGETS[sq], False),
+        ):
+            if atoms & flag:
+                for t in targets:
+                    if board[t] & 3 == enemy:
+                        if ice:
+                            _add(pos, out, sq, t, CAPTURE, jump=jump)
+                        else:
+                            out.append(Move(sq, t, t, "", CAPTURE | (JUMP if jump else 0)))
+        for flag, rays in ((BISHOP, DIAGONAL_RAYS[sq]), (ROOK, ORTHOGONAL_RAYS[sq])):
+            if atoms & flag:
+                for ray in rays:
+                    for t in ray:
+                        q = board[t]
+                        if q:
+                            if q & 3 == enemy:
+                                if ice:
+                                    _add(pos, out, sq, t, CAPTURE, jump=False)
+                                else:
+                                    out.append(Move(sq, t, t, "", CAPTURE))
+                            break
     return out
 
 
@@ -208,14 +262,25 @@ def _ray_moves(
     pos: Position, out: list[Move], sq: int, rays: tuple[tuple[int, ...], ...], mine: int
 ) -> None:
     board = pos.board
+    if pos.ice:
+        for ray in rays:
+            for t in ray:
+                q = board[t]
+                if q:
+                    if q & 3 != mine:
+                        _add(pos, out, sq, t, CAPTURE, jump=False)
+                    break
+                _add(pos, out, sq, t, 0, jump=False)
+        return
+    append = out.append
     for ray in rays:
         for t in ray:
             q = board[t]
             if q:
                 if q & 3 != mine:
-                    _add(pos, out, sq, t, CAPTURE, jump=False)
+                    append(Move(sq, t, t, "", CAPTURE))
                 break
-            _add(pos, out, sq, t, 0, jump=False)
+            append(Move(sq, t, t, "", 0))
 
 
 def _pawn_moves(pos: Position, sq: int, out: list[Move]) -> None:
