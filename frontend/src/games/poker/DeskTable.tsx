@@ -128,7 +128,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, r
                   ))}
                 </div>
                 {feltRank && (
-                  <p data-testid={staging ? undefined : 'hand-name'}
+                  <p data-testid={staging ? undefined : 'hand-name'} data-reward="my-rank"
                     className="absolute right-full top-1/2 mr-4 -translate-y-1/2 font-display text-[26px] leading-tight whitespace-nowrap text-gold-light [text-shadow:0_2px_0_rgb(0_0_0/0.5)]">
                     {feltRank}
                     {inverted && !staging && <span className="text-base text-chaos-mint"> ({t('poker.inverted')})</span>}
