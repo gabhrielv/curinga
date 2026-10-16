@@ -38,6 +38,7 @@ cp .env.example .env                         # once: compose needs POSTGRES_PASS
 docker compose up -d db                      # Postgres for dev/tests on localhost:5433 (5432 is usually a local Postgres)
 cd backend && uv sync
 uv run pytest                                # unit + property + integration
+uv run pytest -m rooms -n auto               # every poker room setting played to the end (slow)
 uv run mypy --strict app && uv run ruff check && uv run ruff format --check
 uv run lint-imports && uv run alembic check
 uv run uvicorn app.main:app --reload         # API on :8000
