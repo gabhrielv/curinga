@@ -92,6 +92,25 @@ describe('table fx', () => {
     expect(holder.isConnected).toBe(false)
   })
 
+  it('replays a copy of a node the page still shows, and never takes that node from its place', () => {
+    // A node still in the document belongs to React: moving it away breaks React's next removal.
+    const tl = new Timeline()
+    const seat = document.createElement('div')
+    const bet = document.createElement('div')
+    bet.style.left = '40%'
+    bet.textContent = '80'
+    seat.appendChild(bet)
+    document.body.appendChild(seat)
+    const holder = ghost(tl, bet, { x: 200, y: 120, w: 40, h: 20 }, 900)
+    expect(holder.textContent).toBe('80')
+    expect(holder.firstElementChild).not.toBe(bet)
+    expect(bet.parentElement).toBe(seat)
+    expect(bet.style.left).toBe('40%')
+    vi.advanceTimersByTime(900)
+    expect(bet.parentElement).toBe(seat)
+    seat.remove()
+  })
+
   it('throws half the particles on a phone', () => {
     const tl = new Timeline()
     vi.stubGlobal('innerWidth', 1280)
