@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { play } from '../../audio/sfx'
 import { BalancePlaque } from '../../design/BalancePlaque'
@@ -26,6 +26,8 @@ export interface BlackjackTableProps {
   deadlines?: Record<string, number> // seat -> epoch ms
   held?: number | null // overrides the balance the reward layer holds (tests)
   rewards?: boolean // stage outcomes, wins and sounds: the live table only, never replays
+  /** Controls for the table's header (the pause), right of its numbers. */
+  toolbar?: ReactNode
 }
 
 function SeatBox({ seat, name, isTurn, isYou, target }: {
@@ -84,7 +86,7 @@ function BetControl({ min, max, onBet }: { min: number; max: number; onBet: (amo
   )
 }
 
-export function BlackjackTable({ view, names, onAction, deadlines = {}, held = null, rewards = false }: BlackjackTableProps) {
+export function BlackjackTable({ view, names, onAction, deadlines = {}, held = null, rewards = false, toolbar = null }: BlackjackTableProps) {
   const { t } = useTranslation()
   const you = view.you
   const mySeat = you ? view.seats[you.seat] : undefined
@@ -107,6 +109,7 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
           <span className={cx('text-right', view.target !== 21 && 'text-chaos-mint')}>{t('blackjack.target', { target: view.target })}</span>
           <span className="text-ivory-dim">{t('blackjack.dealerStands', { n: view.dealer_threshold })}</span>
           <span className="text-right text-ivory-dim">{t('blackjack.shoe', { count: view.shoe_remaining })}</span>
+          {toolbar && <span className="col-span-2 justify-self-end sm:col-span-1">{toolbar}</span>}
         </div>
 
         <ChaosCartouche active={view.events.active} pending={view.events.pending} names={names} />

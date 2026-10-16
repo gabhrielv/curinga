@@ -131,6 +131,70 @@ describe('RoomPage', () => {
     expect(screen.getByRole('region', { name: 'ana_1' })).toBeInTheDocument()
   })
 
+  describe('the pause', () => {
+    const seats = [
+      { kind: 'user', name: 'ana_1', user_id: ME.id, connected: true, bot_controlled: false },
+      { kind: 'user', name: 'bia_2', user_id: 'u2', connected: true, bot_controlled: false },
+    ]
+    const view = (deadlines: Record<string, number> = {}) => ({
+      type: 'match_view', match_id: 'm1', version: 3, seat: 0, deadlines,
+      view: {
+        game: 'blackjack', phase: 'betting', round: 2, total_rounds: 10, target: 21, dealer_threshold: 17, min_bet: 10, max_bet: 500,
+        dealer: { cards: [], hidden: 0, total: null }, turn: null, events: { active: [], pending: [] },
+        draft: { enabled: false, stake: null }, shoe_remaining: 300, last_round: null,
+        you: { seat: 0, chaos_hand: [], legal: ['bet'], playable_cards: [], bet_limits: { min: 10, max: 500 } },
+        seats: [0, 1].map((seat) => ({ seat, chips: 1000, eliminated: false, bet: null, hands: [], insurance_uses: 0,
+          chaos_hand_size: 0, chaos_hand: null, pending_discard: false })),
+      },
+    })
+    async function playing(paused: unknown = null) {
+      renderApp(`/r/${TOKEN}`)
+      await waitFor(() => expect(FakeSocket.instances).toHaveLength(1))
+      const socket = FakeSocket.instances[0]!
+      act(() => socket.open())
+      act(() => socket.receive(roomState({ paused, match: { id: 'm1', commit: 'ab', version: 3, finished: false, seats } })))
+      act(() => socket.receive(view({ '0': 18 })))
+      return socket
+    }
+
+    it('pauses from a button on the table, or with the P key', async () => {
+      const socket = await playing()
+      await userEvent.click(await screen.findByRole('button', { name: 'Pausar' }))
+      expect(socket.sent).toContainEqual({ type: 'pause_match' })
+      socket.sent.length = 0
+      await userEvent.keyboard('p')
+      expect(socket.sent).toContainEqual({ type: 'pause_match' })
+    })
+
+    it('veils the table while paused, says who paused, and resumes on Continuar or P', async () => {
+      const socket = await playing({ by: ME.id, name: 'ana_1', resume_in: null })
+      const veil = await screen.findByRole('dialog', { name: 'Pausado' })
+      expect(veil).toHaveTextContent('Você pausou. Os relógios pararam.')
+      expect(screen.queryByRole('button', { name: 'Pausar' })).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+      expect(socket.sent).toContainEqual({ type: 'resume_match' })
+      socket.sent.length = 0
+      await userEvent.keyboard('p')
+      expect(socket.sent).toContainEqual({ type: 'resume_match' })
+    })
+
+    it('with friends, counts down to the table resuming on its own', async () => {
+      await playing({ by: 'u2', name: 'bia_2', resume_in: 90 })
+      const veil = await screen.findByRole('dialog', { name: 'Pausado' })
+      expect(veil).toHaveTextContent('bia_2 pausou.')
+      expect(veil).toHaveTextContent('A mesa volta sozinha em 1:30.')
+    })
+
+    it('freezes the clocks while paused', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      await playing({ by: ME.id, name: 'ana_1', resume_in: null })
+      const timer = await screen.findByRole('timer')
+      const shown = timer.textContent
+      act(() => vi.advanceTimersByTime(5000))
+      expect(screen.getByRole('timer').textContent).toBe(shown)
+    })
+  })
+
   describe('when the match ends', () => {
     const seats = [
       { kind: 'user', name: 'ana_1', user_id: ME.id, connected: true, bot_controlled: false },

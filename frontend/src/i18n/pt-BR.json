@@ -109,6 +109,14 @@
       "slow": "Lenta",
       "normal": "Normal",
       "turbo": "Turbo"
+    },
+    "pause": {
+      "pause": "Pausar",
+      "title": "Pausado",
+      "mine": "Você pausou. Os relógios pararam.",
+      "theirs": "{{name}} pausou.",
+      "resumesIn": "A mesa volta sozinha em {{time}}.",
+      "resume": "Continuar"
     }
   },
   "blackjack": {
@@ -230,7 +238,11 @@
     "INTERNAL_ERROR": "Algo deu errado do nosso lado.",
     "NETWORK": "Sem conexão com o servidor.",
     "REPLAY_OUTDATED": "Replay indisponível: regras antigas.",
-    "REPLAY_ABORTED": "Essa partida foi interrompida antes do fim e não tem replay."
+    "REPLAY_ABORTED": "Essa partida foi interrompida antes do fim e não tem replay.",
+    "GAME_PAUSED": "A mesa está pausada.",
+    "ALREADY_PAUSED": "A mesa já está pausada.",
+    "NOT_PAUSED": "A mesa não está pausada.",
+    "PAUSE_LIMIT": "Você já usou as suas pausas desta partida."
   },
   "rewards": {
     "skip": "Pular",

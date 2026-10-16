@@ -25,7 +25,7 @@ const at = (p: Pt) => {
  * my cards lie on the felt at the bottom with my hand's name and my chaos cards beside them, and
  * every action is on one bar under the table.
  */
-export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, rootRef }: LayoutProps) {
+export function DeskTable({ view, names, onAction, deadlines = {}, rewards, toolbar, d, rootRef }: LayoutProps) {
   const { t, format, you, me, held, reveal, staging, order, name, spyNote, spiedIndex, faceUp, marker, myTurn, board, wild, complete, live, hole, handRank, inverted, hand, myStaged } = d
   const n = order.length
   const k = (seat: number) => order.indexOf(seat)
@@ -60,6 +60,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, d, r
             </p>
           )}
           <ChaosCartouche active={view.events.active} pending={view.events.pending} names={names} />
+          {toolbar}
         </div>
       </div>
 

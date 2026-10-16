@@ -5,8 +5,10 @@ import { useMe } from '../app/session'
 import { play } from '../audio/sfx'
 import { BevelButton } from '../design/BevelButton'
 import { FIELD } from '../design/fields'
+import { FrozenClock } from '../design/useSecondsLeft'
 import { Panel } from '../design/Panel'
 import { BlackjackTable } from '../games/blackjack/BlackjackTable'
+import { PauseVeil } from '../games/PauseVeil'
 import { PokerTable } from '../games/poker/PokerTable'
 import { isReplayPath, isRoomToken } from '../games/blackjack/links'
 import { seatNames } from '../games/names'
@@ -50,6 +52,21 @@ function Room({ token }: { token: string }) {
     return () => useRoomStore.getState().disconnect()
   }, [token])
 
+  // P pauses and resumes (spec §6, Pausa), for whoever sits in the running match, unless typing.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'p' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+      const el = e.target instanceof HTMLElement ? e.target : null
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return
+      const s = useRoomStore.getState()
+      if (!s.room?.match || s.room.match.finished || s.match === null || s.match.seat === null) return
+      if (s.room.paused) s.resume()
+      else s.pause()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
   const over = store.over
   const mySeat = me ? store.room?.match?.seats.findIndex((s) => s.user_id === me.id) ?? -1 : -1
   const youWon = Boolean(over && mySeat >= 0 && over.result.winners.includes(mySeat))
@@ -90,6 +107,12 @@ function Room({ token }: { token: string }) {
   // The server's names are a fallback: the table's names translate bot personalities.
   const podiumName = (seat: number) =>
     (over && names.length === over.result.seats.length ? names[seat] : over?.result.seats[seat]) ?? `#${seat + 1}`
+  const paused = running ? room.paused ?? null : null
+  const seated = running && store.match !== null && store.match.seat !== null
+  const act = seated && !paused ? store.act : undefined
+  const pauseButton = seated && !paused
+    ? <BevelButton size="sm" variant="secondary" onClick={store.pause}>{t('room.pause.pause')}</BevelButton>
+    : null
   const url = `${window.location.origin}/r/${token}`
   const replayPath = over && isReplayPath(over.replayUrl) ? over.replayUrl : null
 
@@ -188,14 +211,25 @@ function Room({ token }: { token: string }) {
           isHost={isHost} onRematch={store.start} onClose={() => setDismissed(over.matchId)} />
       )}
       {/* One table instance per match, live or finished, so the last round's staging is not cut off. */}
-      {store.match && (running || match?.finished) && (store.match.view.game === 'blackjack' ? (
-        <BlackjackTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines} rewards
-          onAction={running && store.match.seat !== null ? store.act : undefined} />
-      ) : (
-        <PokerTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines}
-          rewards={<PokerRewardLayer view={store.match.view} seat={store.match.seat} names={names} />}
-          onAction={running && store.match.seat !== null ? store.act : undefined} />
-      ))}
+      {store.match && (running || match?.finished) && (
+        // A paused table (spec §6, Pausa): its clocks stand still under a veil that says who paused it.
+        <div className="relative">
+          <FrozenClock.Provider value={paused ? store.pausedAt : null}>
+            {store.match.view.game === 'blackjack' ? (
+              <BlackjackTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines} rewards
+                onAction={act} toolbar={pauseButton} />
+            ) : (
+              <PokerTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines}
+                rewards={<PokerRewardLayer view={store.match.view} seat={store.match.seat} names={names} />}
+                onAction={act} toolbar={pauseButton} />
+            )}
+          </FrozenClock.Provider>
+          {paused && (
+            <PauseVeil key={`${paused.by}-${store.pausedAt}`} name={paused.name} mine={paused.by === me?.id}
+              resumeIn={paused.resume_in} onResume={seated ? store.resume : undefined} />
+          )}
+        </div>
+      )}
     </div>
   )
 }

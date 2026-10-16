@@ -36,12 +36,17 @@ interface RoomStore {
   match: MatchSnapshot | null
   over: MatchOver | null
   lastError: ErrorInfo | null
+  /** When this client saw the table paused (epoch ms): its clocks stand still from then. */
+  pausedAt: number | null
   connect(token: string, factory?: SocketFactory): void
   disconnect(): void
   takeSeat(seat: number): void
   leaveSeat(): void
   updateConfig(config: RoomConfig): void
   start(): void
+  /** Stops the table's clocks and bots (spec §6, Pausa); anyone seated resumes. */
+  pause(): void
+  resume(): void
   act(action: ActionPayload): void
   closeRoom(): void
   clearError(): void
@@ -63,12 +68,13 @@ export const useRoomStore = create<RoomStore>((set, get) => {
   const handle = (msg: ServerMessage): void => {
     switch (msg.type) {
       case 'room_state':
-        set({ room: msg.room })
+        set({ room: msg.room, pausedAt: msg.room.paused ? (get().pausedAt ?? Date.now()) : null })
         break
       case 'match_view': {
         const current = get().match
         if (current && current.id === msg.match_id && current.version > msg.version) break
-        const now = Date.now()
+        // A paused table's seconds left are counted from the moment it paused, so they never drift.
+        const now = get().pausedAt ?? Date.now()
         const deadlines = Object.fromEntries(
           Object.entries(msg.deadlines ?? {}).map(([seat, seconds]) => [seat, now + seconds * 1000]),
         )
@@ -101,9 +107,10 @@ export const useRoomStore = create<RoomStore>((set, get) => {
     match: null,
     over: null,
     lastError: null,
+    pausedAt: null,
     connect(token, factory) {
       socket?.close()
-      set({ status: 'connecting', closeCode: null, room: null, match: null, over: null, lastError: null })
+      set({ status: 'connecting', closeCode: null, room: null, match: null, over: null, lastError: null, pausedAt: null })
       socket = new RoomSocket({
         url: defaultWsUrl(),
         token,
@@ -117,12 +124,14 @@ export const useRoomStore = create<RoomStore>((set, get) => {
     disconnect() {
       socket?.close()
       socket = null
-      set({ status: 'idle', room: null, match: null, over: null })
+      set({ status: 'idle', room: null, match: null, over: null, pausedAt: null })
     },
     takeSeat: (seat) => send({ type: 'take_seat', seat }),
     leaveSeat: () => send({ type: 'leave_seat' }),
     updateConfig: (config) => send({ type: 'update_config', config }),
     start: () => send({ type: 'start_match' }),
+    pause: () => send({ type: 'pause_match' }),
+    resume: () => send({ type: 'resume_match' }),
     closeRoom: () => send({ type: 'close_room' }),
     act(action) {
       const match = get().match
