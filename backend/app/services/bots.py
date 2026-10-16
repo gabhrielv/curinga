@@ -1,0 +1,94 @@
+"""Every bot decision of every room (spec F3 §6.4): computed once, off the event loop, in a pool of
+worker processes, from the bot's own view and its stream of the match seed. For chess the order
+is the book, then Stockfish on clean positions, then our own search; a Stockfish that fails or
+answers a move the server does not allow hands the decision back to our search."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
+from typing import Any
+
+from app.core.config import Settings
+from app.engine.bots import chess as chess_bot
+from app.engine.core.rng import Rng
+from app.services.games import adapter_for
+from app.services.stockfish import StockfishClient
+
+log = logging.getLogger("curinga.bots")
+
+Payload = dict[str, Any]
+
+
+def think(
+    game: str, view: dict[str, Any], style: str | None, seed: bytes, stream: str, ask: bool
+) -> Payload | chess_bot.AskStockfish | None:
+    """One decision, in a worker process (or inline): the game's pure bot on its own stream."""
+    rng = Rng.from_seed(seed, stream)
+    if game == "chess":
+        return (chess_bot.plan if ask else chess_bot.decide)(view, style, rng)
+    return adapter_for(game).bot_decide(view, style, rng)
+
+
+def _warm() -> None:
+    """Nothing to do: running it imports this module in a fresh worker, and with it the engines
+    and the opening book, before the worker's first decision."""
+
+
+class BotRunner:
+    def __init__(self, workers: int, stockfish: StockfishClient | None = None) -> None:
+        # Spawned, not forked: a fork of a running event loop and its threads is unsafe.
+        self.pool = (
+            ProcessPoolExecutor(workers, mp_context=get_context("spawn")) if workers > 0 else None
+        )
+        self.workers = workers
+        self.stockfish = stockfish
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> BotRunner:
+        return cls(settings.bot_workers, StockfishClient.from_settings(settings))
+
+    async def warm(self) -> None:
+        if self.pool is not None:
+            loop = asyncio.get_running_loop()
+            await asyncio.gather(
+                *(loop.run_in_executor(self.pool, _warm) for _ in range(self.workers))
+            )
+
+    async def decide(
+        self, game: str, view: dict[str, Any], style: str | None, seed: bytes, stream: str
+    ) -> Payload | None:
+        out = await self._think(game, view, style, seed, stream, ask=self.stockfish is not None)
+        if isinstance(out, chess_bot.AskStockfish):
+            assert self.stockfish is not None
+            payload = chess_bot.engine_payload(
+                view, await self.stockfish.best_move(out.fen, out.level)
+            )
+            if payload is not None:
+                return payload
+            log.info("no usable move from Stockfish; our own search decides")
+            out = await self._think(game, view, style, seed, stream, ask=False)
+        return None if isinstance(out, chess_bot.AskStockfish) else out
+
+    async def close(self) -> None:
+        if self.pool is not None:
+            self.pool.shutdown(wait=False, cancel_futures=True)
+        if self.stockfish is not None:
+            await self.stockfish.close()
+
+    async def _think(
+        self,
+        game: str,
+        view: dict[str, Any],
+        style: str | None,
+        seed: bytes,
+        stream: str,
+        *,
+        ask: bool,
+    ) -> Payload | chess_bot.AskStockfish | None:
+        if self.pool is None:  # inline: tests, or a server configured with no workers
+            return think(game, view, style, seed, stream, ask)
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(self.pool, think, game, view, style, seed, stream, ask)

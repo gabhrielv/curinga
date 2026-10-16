@@ -13,6 +13,8 @@ from pydantic import ValidationError
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.db.repositories import rooms as repo
+from app.engine.bots.poker import decide as poker_decide
+from app.services.games import GAMES, POKER
 from app.services.matches import MatchService
 from app.services.recovery import recover
 from app.services.room_config import BlackjackRoomConfig, PokerRoomConfig, parse_room_config
@@ -134,7 +136,7 @@ async def test_a_double_click_on_raise_is_stale(app: FastAPI, services: Any) -> 
 
 
 async def test_a_disconnected_player_is_played_by_the_rock_from_the_view_only(
-    app: FastAPI, services: Any
+    app: FastAPI, services: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     rooms, _ = services
     host, friend = await make_user(app, "pk_host"), await make_user(app, "pk_gone")
@@ -150,15 +152,14 @@ async def test_a_disconnected_player_is_played_by_the_rock_from_the_view_only(
     match = room.match
     assert match is not None
     calls: list[tuple[int, str | None]] = []
-    original = match.adapter.bot_decide
 
     def spy(view: dict[str, Any], style: str | None, rng: Any) -> dict[str, Any] | None:
         seat = view["you"]["seat"]
         assert view == match.adapter.rules.view(match.state, seat)  # exactly the seat's view
         calls.append((seat, style))
-        return original(view, style, rng)
+        return poker_decide(view, style, rng)
 
-    match.adapter = replace(match.adapter, bot_decide=spy)
+    monkeypatch.setitem(GAMES, "poker", replace(POKER, bot_decide=spy))
     await rooms.leave(c_friend, friend)
     await eventually(lambda: match.seats[1].bot_controlled)
     await eventually(lambda: (1, "rock") in calls)
@@ -181,7 +182,7 @@ async def test_recovery_rebuilds_a_poker_match(app: FastAPI, services: Any, fast
         styles = [slot.bot_style for slot in match.seats]
         room.cancel_tasks()
         slow = fast.model_copy(update={"bot_delay_seconds": 60, "reconnect_grace_seconds": 60})
-        matches2 = MatchService(app.state.db, slow)
+        matches2 = MatchService(app.state.db, slow, app.state.bots)
         rooms2 = RoomService(app.state.db, slow, RoomRegistry(), matches2)
         try:
             assert await recover(rooms2, matches2) >= 1
@@ -197,8 +198,36 @@ async def test_recovery_rebuilds_a_poker_match(app: FastAPI, services: Any, fast
                 other.cancel_tasks()
 
 
+async def test_each_bot_decision_is_thought_once(
+    app: FastAPI, services: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Spec F3 §6.4: F2 thought each decision twice (once only to see that a bot had one)."""
+    thought: list[int] = []
+
+    def counting(view: dict[str, Any], style: str | None, rng: Any) -> dict[str, Any] | None:
+        thought.append(view["you"]["seat"])
+        return poker_decide(view, style, rng)
+
+    monkeypatch.setitem(GAMES, "poker", replace(POKER, bot_decide=counting))
+    rooms, _ = services
+    host = await make_user(app, "pk_once")
+    room, token = await rooms.create(
+        host, PokerRoomConfig(seats=3, hand_limit=30, blind_speed="turbo", events_mode="off")
+    )
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    await rooms.start_match(conn, host)
+    await play_out(rooms, room, (conn, host))
+    assert room.match is not None
+    async with app.state.db.session() as session:
+        logged = await repo.actions(session, room.match.id)
+    bot_moves = [a.action["seat"] for a in logged if a.actor == "bot"]
+    assert bot_moves and thought == bot_moves
+
+
 async def test_a_bot_move_the_engine_cannot_even_read_never_freezes_the_table(
-    app: FastAPI, services: Any
+    app: FastAPI, services: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     rooms, _ = services
     host = await make_user(app, "pk_badbot")
@@ -210,9 +239,8 @@ async def test_a_bot_move_the_engine_cannot_even_read_never_freezes_the_table(
     match = room.match
     assert match is not None
     await eventually(lambda: match.state.to_act == 0)
-    match.adapter = replace(
-        match.adapter, bot_decide=lambda view, style, rng: {"kind": "raise", "amount": "lots"}
-    )
+    bad = replace(POKER, bot_decide=lambda view, style, rng: {"kind": "raise", "amount": "lots"})
+    monkeypatch.setitem(GAMES, "poker", bad)  # bots think from the registry, as worker processes do
     while match.state.to_act == 0:  # play the host's turns until the bot has to decide
         legal = match.adapter.rules.view(match.state, 0)["you"]["legal"]
         kind = "check" if "check" in legal else "call"

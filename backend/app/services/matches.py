@@ -15,9 +15,9 @@ from app.db.models import Match
 from app.db.repositories import rooms as repo
 from app.db.session import Database
 from app.engine.core.commit import seed_commit
-from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
+from app.services.bots import BotRunner
 from app.services.games import adapter_for
 from app.services.runtime import LiveMatch, Pause, RoomRuntime, SeatSlot
 
@@ -27,9 +27,10 @@ SERVER_ONLY_OUTCOME = frozenset({"hands"})
 
 
 class MatchService:
-    def __init__(self, db: Database, settings: Settings) -> None:
+    def __init__(self, db: Database, settings: Settings, bots: BotRunner) -> None:
         self.db = db
         self.settings = settings
+        self.bots = bots
 
     # ------------------------------------------------------------------ start
     async def start(self, room: RoomRuntime, user_id: uuid.UUID) -> LiveMatch:
@@ -321,13 +322,20 @@ class MatchService:
     def _schedule_bot(self, room: RoomRuntime) -> None:
         if room.pause is not None or (room.bot_task is not None and not room.bot_task.done()):
             return
-        if self._bot_move(room) is not None:
+        if self._bot_pending(room):
             room.bot_task = asyncio.create_task(self._bot_step(room))
 
-    def _bot_move(self, room: RoomRuntime) -> tuple[int, dict[str, Any]] | None:
-        """The next bot decision, if a bot-driven seat is pending. Each decision draws from its
-        own stream of the match seed ("bots", per version and seat), so asking twice gives the
-        same answer and a restart does not change what a bot would do."""
+    def _bot_pending(self, room: RoomRuntime) -> bool:
+        match = room.running_match()
+        return match is not None and any(
+            match.seats[seat].is_bot_driven
+            for seat in match.adapter.rules.pending_seats(match.state)
+        )
+
+    async def _bot_move(self, room: RoomRuntime) -> tuple[int, dict[str, Any]] | None:
+        """The next bot decision, if a bot-driven seat has one, thought once in the bot pool (the
+        room waits for it, the other rooms play on). Each decision draws from its own stream of
+        the match seed ("bots", per version and seat), so a restart does not change it."""
         match = room.running_match()
         if match is None:
             return None
@@ -337,8 +345,9 @@ class MatchService:
             if not slot.is_bot_driven:
                 continue
             style = slot.bot_style if slot.kind == "bot" else match.adapter.takeover_style
-            rng = Rng.from_seed(match.seed, f"bots:{match.version}:{seat}")
-            payload = match.adapter.bot_decide(rules.view(match.state, seat), style, rng)
+            view = rules.view(match.state, seat)
+            stream = f"bots:{match.version}:{seat}"
+            payload = await self.bots.decide(match.adapter.game_id, view, style, match.seed, stream)
             if payload is not None:
                 return seat, payload
         return None
@@ -349,7 +358,7 @@ class MatchService:
             room.bot_task = None
             if room.pause is not None:
                 return
-            move = self._bot_move(room)
+            move = await self._bot_move(room)
             match = room.running_match()
             if move is None or match is None:
                 return

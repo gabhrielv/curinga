@@ -3,7 +3,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import NonNegativeFloat, PositiveFloat, PositiveInt
+from pydantic import NonNegativeFloat, NonNegativeInt, PositiveFloat, PositiveInt
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     turn_seconds: PositiveFloat = 30
     reconnect_grace_seconds: PositiveFloat = 90
     bot_delay_seconds: NonNegativeFloat = 0.7
+    # Bots think in this many worker processes (spec F3 §6.4); 0 thinks inline, on the event loop
+    # (tests). Stockfish plays chess positions without chaos; an empty path turns it off.
+    bot_workers: NonNegativeInt = 2
+    stockfish_path: str = "/usr/games/stockfish"
+    stockfish_movetime_ms: PositiveInt = 300
     # The pause (spec §6, Pausa): with friends the table resumes on its own after this long,
     # and each player pauses this many times a match.
     pause_auto_resume_seconds: PositiveFloat = 120
