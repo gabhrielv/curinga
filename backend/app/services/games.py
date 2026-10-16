@@ -73,6 +73,8 @@ class GameAdapter:
     abandon_action: Callable[[int], Any] | None = None
     # The seat that played black, so a rematch gives it white (chess, spec F3 §3.2).
     black_seat: Callable[[Any], int] | None = None
+    # A finished match gets the end-of-match review (chess, spec F3 §6.5).
+    reviewed: bool = False
 
 
 def _codec(
@@ -257,6 +259,7 @@ CHESS = GameAdapter(
     stamp=_chess_stamp,
     abandon_action=lambda seat: ChessAction("forfeit", seat),
     black_seat=lambda state: state.colors.index(BLACK),
+    reviewed=True,
 )
 
 GAMES: dict[str, GameAdapter] = {"blackjack": BLACKJACK, "poker": POKER, "chess": CHESS}

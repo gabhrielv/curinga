@@ -13,7 +13,8 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from app.engine.bots.chess_eval import evaluate
-from app.engine.bots.chess_search import Pending, Searcher, Seen
+from app.engine.bots.chess_search import MATE, Pending, Searcher, Seen
+from app.engine.chess.analysis import Line
 from app.engine.chess.board import (
     BISHOP,
     BK,
@@ -294,3 +295,21 @@ def _decide(
     if ask and is_clean(view):
         return AskStockfish(to_fen(pos), name)
     return _payload(_search(view, pos, name, rng))
+
+
+def review_lines(pos: Position, budget: int) -> list[Line]:
+    """The two best lines of a position by our own search, for the end-of-match review of the
+    positions Stockfish does not know (spec F3 §6.5). Exact scores, as the review compares them."""
+    moves = legal_moves(pos)
+    if not moves:
+        return []
+    _, _, ranked = Searcher(budget, exact=True).best(pos, moves)
+    return [_line(move, score) for move, score in ranked[:2]]
+
+
+def _line(move: Move, score: int) -> Line:
+    uci = square_name(move.frm) + square_name(move.to) + move.promotion
+    if abs(score) >= MATE - 100:  # a mate found ``MATE - score`` plies away
+        moves = (MATE - abs(score) + 1) // 2
+        return Line(uci, mate=moves if score > 0 else -moves)
+    return Line(uci, cp=score)

@@ -288,6 +288,27 @@ export interface ChessView {
 
 export type MatchView = BlackjackView | PokerView | ChessView
 
+/** A key moment of a chess match (spec F3 §6.5); the screen words it from its kind. */
+export interface ChessMoment {
+  kind: 'missed_mate' | 'chaos' | 'swing'
+  ply: number
+  color: ChessColor
+  piece: string
+  square: Square
+  before: number
+  after: number
+  mate?: number
+  event?: 'burn' | 'slip' | 'swap'
+}
+
+/** The end-of-match review: white's winning chance after each move (from the start), the marks
+ * from each mover's side, and up to four key moments. It never names a better move. */
+export interface ChessAnalysis {
+  chances: number[]
+  marks: ('??' | '?' | '!' | null)[]
+  moments: ChessMoment[]
+}
+
 export interface MatchResult {
   winners: number[]
   scores: Record<string, number>
@@ -304,6 +325,7 @@ export type ServerMessage =
     clock_started_at: number | null
   }
   | { type: 'match_over'; match_id: string; result: MatchResult; seed: string; commit: string }
+  | { type: 'match_extras'; match_id: string; analysis: ChessAnalysis }
   | ({ type: 'error' } & { error: Record<string, { message: string }> })
   | { type: 'pong' }
 

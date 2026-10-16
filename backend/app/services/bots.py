@@ -7,12 +7,15 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from concurrent.futures import ProcessPoolExecutor
 from multiprocessing import get_context
 from typing import Any
 
 from app.core.config import Settings
 from app.engine.bots import chess as chess_bot
+from app.engine.chess.analysis import Line
+from app.engine.chess.board import Position
 from app.engine.core.rng import Rng
 from app.services.games import adapter_for
 from app.services.stockfish import StockfishClient
@@ -71,6 +74,18 @@ class BotRunner:
             log.info("no usable move from Stockfish; our own search decides")
             out = await self._think(game, view, style, seed, stream, ask=False)
         return None if isinstance(out, chess_bot.AskStockfish) else out
+
+    async def review_lines(self, pos: Position, budget: int) -> list[Line]:
+        """Our search's two best lines for the end-of-match review, off the event loop."""
+        return await self.compute(chess_bot.review_lines, pos, budget)
+
+    async def compute[T](self, fn: Callable[..., T], *args: Any) -> T:
+        """Pure CPU work off the event loop, in the same worker processes (inline without them).
+        ``fn`` and what goes in and out must pickle."""
+        if self.pool is None:
+            return fn(*args)
+        loop = asyncio.get_running_loop()
+        return await loop.run_in_executor(self.pool, fn, *args)
 
     async def close(self) -> None:
         if self.pool is not None:

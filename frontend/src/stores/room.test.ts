@@ -105,6 +105,17 @@ describe('room store', () => {
     expect(useRoomStore.getState().match?.id).toBe('m2')
   })
 
+  it('keeps the review of the last chess match until the next one ends', () => {
+    const socket = connected()
+    const analysis = { chances: [50, 48], marks: [null], moments: [] }
+    socket.receive({ type: 'match_extras', match_id: 'm1', analysis })
+    expect(useRoomStore.getState().extras).toEqual({ matchId: 'm1', analysis })
+    socket.receive(view(0, 'm2'))
+    expect(useRoomStore.getState().extras).toEqual({ matchId: 'm1', analysis })  // the rematch is still on
+    socket.receive({ type: 'match_over', match_id: 'm2', result: { winners: [0], scores: {}, seats: [], data: {} }, seed: 'ab', commit: 'cd' })
+    expect(useRoomStore.getState().extras).toBeNull()
+  })
+
   it('reconnects with backoff and re-joins, but not after 4401', () => {
     useRoomStore.getState().connect('tok', factory)
     FakeSocket.instances[0]!.open()

@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     bot_workers: NonNegativeInt = 2
     stockfish_path: str = "/usr/games/stockfish"
     stockfish_movetime_ms: PositiveInt = 300
+    # The end-of-match review of chess: our search's budget per position with chaos.
+    chess_review_budget: PositiveInt = 5_000
     # The pause (spec §6, Pausa): with friends the table resumes on its own after this long,
     # and each player pauses this many times a match.
     pause_auto_resume_seconds: PositiveFloat = 120

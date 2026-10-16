@@ -88,6 +88,8 @@ class RoomService:
                 room.idle_task = None
             await self.matches.on_reconnect(room, user.id)
             await room.broadcast()
+            if room.extras is not None:  # the last chess review, for a late arrival
+                await room.send_to(user.id, room.extras)
         return room
 
     async def leave(self, conn: Connection, user: User) -> None:

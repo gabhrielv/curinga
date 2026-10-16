@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from app.core.config import Settings
+from app.engine.chess.analysis import Line
 from app.services.stockfish import StockfishClient
 
 FAKE = Path(__file__).resolve().parents[2] / "fixtures" / "fake_uci.py"
@@ -48,6 +49,21 @@ async def test_the_level_is_set_once_until_it_changes(tmp_path: Path) -> None:
     lines = said(tmp_path)
     assert lines.count("setoption name UCI_Elo value 2100") == 1
     assert "setoption name Skill Level value 1" in lines
+    await client.close()
+
+
+async def test_a_review_reads_the_two_best_lines_at_full_strength(tmp_path: Path) -> None:
+    client = fake(tmp_path, "lines")
+    assert await client.lines(START) == [Line("d2d4", cp=35), Line("f2f3", mate=-3)]
+    lines = said(tmp_path)
+    assert "setoption name MultiPV value 2" in lines and "go depth 12" in lines
+    assert "setoption name UCI_LimitStrength value false" in lines
+    await client.best_move(START, "club")  # a bot's move goes back to one line, at its level
+    assert said(tmp_path)[-5:-2] == [
+        "setoption name UCI_LimitStrength value true",
+        "setoption name UCI_Elo value 1700",
+        "setoption name MultiPV value 1",
+    ]
     await client.close()
 
 
@@ -100,4 +116,6 @@ async def test_the_real_stockfish_answers_a_legal_move_in_time() -> None:
     move = await client.best_move("6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", "strong")
     assert move == "a1a8"  # the back-rank mate
     assert time.monotonic() - started < 2
+    lines = await client.lines("6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1")
+    assert lines is not None and lines[0] == Line("a1a8", mate=1) and len(lines) == 2
     await client.close()
