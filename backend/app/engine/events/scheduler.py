@@ -20,7 +20,7 @@ from app.engine.events.catalog import (
 )
 
 MAX_ACTIVE = 2
-CLOCK_STEPS = 10  # the chaos clock's chance grows by 1/CLOCK_STEPS per quiet boundary
+CLOCK_STEPS = 10  # 21 and poker: the chaos clock's chance grows by 1/10 per quiet boundary
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +31,8 @@ class SchedulerState:
     # Announced events. Instants activate at the next boundary; slot events leave in FIFO order.
     pending: tuple[ActiveEvent, ...] = ()
     quiet: int = 0  # boundaries since the last drawn announcement (or the start)
+    clock_steps: int = CLOCK_STEPS  # the chance grows by 1/clock_steps per quiet boundary
+    grace: int = 0  # the first ``grace`` boundaries never draw (chess keeps its opening clean)
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,11 +61,12 @@ def conflicts(card: ChaosCardDef, state: SchedulerState, owner: SeatId | None) -
     return not (per_owner and distinct_owners)
 
 
-def clock_hits(rng: Rng, quiet: int) -> bool:
-    """The chaos clock: chance ``min(1, k / 10)`` at the k-th boundary since the last drawn
-    announcement (10%, 20%... 100% at the 10th). One draw from the public stream per call."""
+def clock_hits(rng: Rng, quiet: int, steps: int = CLOCK_STEPS) -> bool:
+    """The chaos clock: chance ``min(1, k / steps)`` at the k-th boundary since the last drawn
+    announcement (with 10 steps: 10%, 20%... 100% at the 10th). One draw from the public stream
+    per call."""
     k = quiet + 1
-    return rng.randbelow(CLOCK_STEPS) < min(k, CLOCK_STEPS)
+    return rng.randbelow(steps) < min(k, steps)
 
 
 def _announce(
@@ -96,9 +99,10 @@ def boundary(
     1. expire active events whose duration ended;
     2. activate pending events in FIFO order while there is room; instant events never need
        room, so they never wait behind a queued event;
-    3. unless ``draw`` is False (no turn left for an announcement to reach), evaluate the
-       triggers of the pool against the finished turn's public facts, roll the chaos clock for
-       the ``random`` cards, and announce at most one drawn event.
+    3. unless ``draw`` is False (no turn left for an announcement to reach) or the boundary is
+       inside the state's ``grace``, evaluate the triggers of the pool against the finished
+       turn's public facts, roll the chaos clock for the ``random`` cards, and announce at most
+       one drawn event. Without a draw the clock does not advance.
     """
     turn = state.turn + 1
     out: list[Fact] = []
@@ -125,16 +129,14 @@ def boundary(
         activated.append(event)
         out.append(Fact("event_activated", {"card_id": event.card_id, "owner": event.owner}))
 
-    next_state = SchedulerState(
-        pool=state.pool, turn=turn, active=tuple(kept), pending=tuple(pending), quiet=state.quiet
-    )
-    if not draw:
+    next_state = replace(state, turn=turn, active=tuple(kept), pending=tuple(pending))
+    if not draw or turn <= state.grace:
         return BoundaryResult(next_state, tuple(activated), tuple(expired), tuple(out))
 
     cards = [catalog.get(card_id) for card_id in state.pool]
     fired = [card for card in cards if card.trigger.fires(turn, facts)]
     random_cards = [card for card in cards if card.trigger.kind == "random"]
-    if random_cards and clock_hits(rng, state.quiet):
+    if random_cards and clock_hits(rng, state.quiet, state.clock_steps):
         fired += random_cards
     candidates = [card for card in fired if not conflicts(card, next_state, None)]
     if candidates:
