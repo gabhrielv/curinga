@@ -123,6 +123,23 @@ describe('the table’s motion layer', () => {
     expect(flop.every((c) => c.style.opacity === '')).toBe(true)
   })
 
+  it('gathers my bet off the phone’s felt but leaves my blind’s marker to React, which drops it at the next hand', () => {
+    // My bet and my marker share one element on the phone's felt: the bet may fly to the pot, the
+    // element stays React's. Taking it away made React's next removal throw (removeChild).
+    const seats = (bet: number) => [pokerSeat(0, { bet, chips: 940 }), pokerSeat(1, { bet }), pokerSeat(2, { folded: true, in_hand: false, cards: 0 }), pokerSeat(3, { folded: true, in_hand: false, cards: 0 })]
+    const mine = () => document.querySelector('[data-reward="my-bet"]')
+    const preflop = pokerView({ street: 'preflop', board: [], pot: 160, seats: seats(80), history: [line(1, 'call', 80)], to_act: 0 })
+    const { rerender } = render(<Live view={preflop} />)
+    rerender(<Live view={pokerView({ pot: 160, seats: seats(0), history: [line(1, 'call', 80), line(0, 'check', 0)] })} />)
+    act(() => vi.advanceTimersByTime(300))
+    expect(layer().querySelectorAll('.tm-ghost')).toHaveLength(2) // both bets swirl to the pot
+    act(() => vi.advanceTimersByTime(1000))
+    expect(mine()?.textContent).toBe('BB') // the marker is still on the felt
+    const next = pokerView({ hand: 13, street: 'preflop', board: [], button: 1, small_blind: 2, big_blind: 3, pot: 0, seats: seats(0), history: [] })
+    expect(() => rerender(<Live view={next} />)).not.toThrow()
+    expect(mine()).toBeNull()
+  })
+
   it('collects the old hand, deals the new one from the small blind round and turns my cards last', () => {
     desktop()
     const { rerender } = render(<Live view={pokerView({ hand: 12 })} />)
