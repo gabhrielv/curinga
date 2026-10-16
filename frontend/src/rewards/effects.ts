@@ -14,6 +14,7 @@ export class Timeline {
   private timers = new Set<ReturnType<typeof setTimeout>>()
   private cleanups = new Set<() => void>()
 
+  /** Runs `run` in `ms` from now: a step scheduled inside another step counts from that step. */
   at(ms: number, run: () => void): void {
     const id = setTimeout(() => {
       this.timers.delete(id)

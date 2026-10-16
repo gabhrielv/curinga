@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { tick } from '../audio/sfx'
 import { flyChips, Timeline } from './effects'
-import { cascade, ladderSpots, ring, sparks, stampOn, stampOver } from './ladder'
+import { cardFan, cascade, ladderSpots, ring, slams, sparks, stampOn, stampOver } from './ladder'
+
+vi.mock('../audio/sfx', async (load) => ({ ...await load<typeof import('../audio/sfx')>(), tick: vi.fn() }))
 
 describe('ladderSpots', () => {
   const board = { left: 400, right: 800, top: 300, bottom: 400 }
@@ -39,6 +42,41 @@ describe('the ladder\'s heroes', () => {
     }
     expect([...lefts]).toEqual([460, 530, 600, 670, 740])
     tl.cancel()
+  })
+})
+
+describe('the ladder\'s impacts', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.mocked(tick).mockReset()
+    document.body.replaceChildren()
+  })
+
+  // Each card ticks as it lands. The run starts at 0 on a fake clock, so the ticks' times are the landings.
+  const landings = (play: (tl: Timeline, cards: Element[]) => void, n: number): number[] => {
+    vi.useFakeTimers({ now: 0 })
+    const times: number[] = []
+    vi.mocked(tick).mockImplementation(() => { times.push(Date.now()) })
+    const tl = new Timeline()
+    play(tl, Array.from({ length: n }, () => document.body.appendChild(document.createElement('span'))))
+    vi.advanceTimersByTime(3000)
+    tl.cancel()
+    return times
+  }
+
+  it('land each blow of a trips as its card arrives (pá, pá, PÁ), not later by the card\'s own start', () => {
+    // A card leaves 250 + 400 i ms in and flies 320 ms.
+    expect(landings((tl, cards) => slams(tl, cards, [], { x: 600, y: 200 }, null, 0, 5000), 3)).toEqual([570, 970, 1370])
+  })
+
+  it('land each card of a straight as it arrives', () => {
+    // A card leaves 250 + 110 i ms in and flies 300 ms.
+    expect(landings((tl, cards) => cascade(tl, cards, [], { x: 600, y: 200 }, null, 0, 5000), 5)).toEqual([550, 660, 770, 880, 990])
+  })
+
+  it('light each card of the fan as it arrives', () => {
+    // A card leaves 250 + 90 i ms in and flies 420 ms.
+    expect(landings((tl, cards) => cardFan(tl, cards, [], { x: 600, y: 200 }, null, false, 0, 5000), 5)).toEqual([670, 760, 850, 940, 1030])
   })
 })
 

@@ -152,7 +152,7 @@ export function slams(tl: Timeline, cards: Element[], others: Element[], center:
     const clone = lift(tl, card, ms - (start + 250 + i * 400))
     const to = { x: center.x + (i - (n - 1) / 2) * gap, y: center.y }
     fly(clone, to, (58 * scale) / clone.from.w, (i - (n - 1) / 2) * 4, 320)
-    tl.at(start + 250 + i * 400 + 320, () => {
+    tl.at(320, () => {
       const big = i === n - 1
       ring(tl, to, big ? 3.6 : 1.8 + i * 0.4, big ? 5 : 3)
       sparks(tl, to, big ? 30 : 12 + i * 6, big ? 150 : 70 + i * 20)
@@ -174,7 +174,7 @@ export function cascade(tl: Timeline, cards: Element[], others: Element[], cente
     const clone = lift(tl, card, ms - (start + 250 + i * 110))
     const to = { x: center.x + (i - 2) * spacing.cascade, y: center.y - (glyph ? 0 : (i - 2) * 6 * scale) } // a straight climbs like a staircase
     fly(clone, to, (50 * scale) / clone.from.w, (i - 2) * 3, 300, 40)
-    tl.at(start + 250 + i * 110 + 300, () => { ring(tl, to, 1.4, 2); sparks(tl, to, 8, 50); tick(i * 2, 9) })
+    tl.at(300, () => { ring(tl, to, 1.4, 2); sparks(tl, to, 8, 50); tick(i * 2, 9) })
   }))
   const done = start + 250 + 4 * 110 + 340
   tl.at(done - 150, () => fanSweep(tl, center))
@@ -200,7 +200,7 @@ export function cardFan(tl: Timeline, cards: Element[], others: Element[], cente
     const a = ((angles[i] ?? 0) * Math.PI) / 180
     const to = { x: pivot.x + Math.sin(a) * radius, y: pivot.y - Math.cos(a) * radius }
     fly(clone, to, (62 * scale) / clone.from.w, angles[i] ?? 0, 420, 70)
-    tl.at(start + 250 + i * 90 + 420, () => {
+    tl.at(420, () => {
       tick(i * 2, 9)
       if (clone.wild) sparks(tl, to, 18, 80, MINT)
       clone.el.animate?.([{ filter: 'brightness(1.6) drop-shadow(0 0 10px rgba(255,200,80,.9))' }, { filter: 'brightness(1) drop-shadow(0 0 6px rgba(255,200,80,.6))' }],
