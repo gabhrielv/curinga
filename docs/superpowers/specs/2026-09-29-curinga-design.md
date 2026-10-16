@@ -300,6 +300,8 @@ Os números finos (blinds, limites de mãos, eventos, bots e interface) estão e
 - Bots com personalidade: **A Rocha** (tight-passiva), **O Maníaco** (loose-agressivo), **O Pescador** (calling station), usando `RuleContext` para reagir aos eventos.
 
 ### 7.3 Xadrez (F3, resumo; números finos na spec da F3)
+Os números finos estão em `docs/superpowers/specs/2026-10-08-f3-chess-design.md`, que muda quatro pontos deste resumo: a Névoa esconde **todas** as peças adversárias; na Metamorfose sorteada os dois jogadores escolhem, cada um na sua vez (jogada da mão, só o dono); toda transformação e a volta dela acontecem no início da vez do adversário do dono (a regra de ouro: o caos nunca cria posição ilegal); e a Mutação dura 6 turnos.
+
 - **Motor próprio**: gerador de lances com todas as regras (roque, en passant, promoção, xeque, mate, afogamento, repetição tripla, 50 lances). **IA minimax + alpha-beta** com avaliação ciente de terreno e eventos. O **python-chess** entra só como oráculo de **perft** nos testes do modo clássico (100% de igualdade).
 - **Lava** (4 turnos):
   - Aparece em 4 casas **vazias** das fileiras 3–6. Atravessar a lava não faz nada.

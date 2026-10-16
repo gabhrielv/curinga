@@ -64,5 +64,7 @@ def play_from_hand(
     if index not in allowed:
         raise EngineError("CARD_NOT_PLAYABLE", "that card cannot be played now")
     card_id, rest = remove_at(tuple(hand), index)
-    scheduler, announced = announce_played(scheduler, catalog.get(card_id), owner, rng, secret_rng)
+    scheduler, announced = announce_played(
+        scheduler, catalog.get(card_id), owner, rng, secret_rng, game_state
+    )
     return scheduler, rest, (Fact("card_played", {"seat": owner, "card_id": card_id}), announced)

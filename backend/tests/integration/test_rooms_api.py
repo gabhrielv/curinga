@@ -31,7 +31,9 @@ async def test_events_catalog_filters_by_game(client: AsyncClient) -> None:
         "poker.double_blinds",
     }
     everything = (await client.get("/api/events")).json()
-    assert len(everything) == 8
+    games = [card["game"] for card in everything]
+    assert (games.count("blackjack"), games.count("poker"), games.count("chess")) == (4, 4, 6)
+    # Chess cards are in the catalog, but no room plays chess yet (the platform task opens it).
     assert (await client.get("/api/events", params={"game": "chess"})).status_code == 422
 
 

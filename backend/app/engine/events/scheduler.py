@@ -70,11 +70,19 @@ def clock_hits(rng: Rng, quiet: int, steps: int = CLOCK_STEPS) -> bool:
 
 
 def _announce(
-    card: ChaosCardDef, owner: SeatId | None, rng: Rng, secret_rng: Rng | None
+    card: ChaosCardDef,
+    owner: SeatId | None,
+    rng: Rng,
+    secret_rng: Rng | None,
+    game_state: Any = None,
 ) -> ActiveEvent:
     """Public params come from ``rng`` (everything it yields is published); hidden values come
-    only from ``secret_rng``."""
+    only from ``secret_rng``. A card may also read the game it is announced in (``resolve_on``)."""
     params = dict(card.resolve(rng)) if card.resolve else {}
+    if card.resolve_on is not None:
+        if game_state is None:
+            raise ValueError(f"{card.id} reads the game: pass the game state")
+        params.update(card.resolve_on(rng, game_state))
     secret: dict[str, Any] = {}
     if card.resolve_secret is not None:
         if secret_rng is None:
@@ -93,6 +101,7 @@ def boundary(
     secret_rng: Rng | None = None,
     *,
     draw: bool = True,
+    game_state: Any = None,
 ) -> BoundaryResult:
     """Process one event-turn boundary.
 
@@ -141,7 +150,7 @@ def boundary(
     candidates = [card for card in fired if not conflicts(card, next_state, None)]
     if candidates:
         pick = candidates[rng.weighted_index([RARITY_WEIGHT[c.rarity] for c in candidates])]
-        event = _announce(pick, None, rng, secret_rng)
+        event = _announce(pick, None, rng, secret_rng, game_state)
         next_state = replace(next_state, pending=(*next_state.pending, event), quiet=0)
         out.append(
             Fact(
@@ -160,6 +169,7 @@ def announce_played(
     owner: SeatId,
     rng: Rng,
     secret_rng: Rng | None = None,
+    game_state: Any = None,
 ) -> tuple[SchedulerState, Fact]:
     """A player plays a chaos card from their hand: it is announced now and activates
     at the next boundary like any other event.
@@ -169,7 +179,7 @@ def announce_played(
     ``can_play``."""
     if conflicts(card, state, owner):
         raise EngineError("CARD_NOT_PLAYABLE", f"{card.id} conflicts with a current event")
-    event = _announce(card, owner, rng, secret_rng)
+    event = _announce(card, owner, rng, secret_rng, game_state)
     fact = Fact(
         "event_announced", {"card_id": card.id, "params": dict(event.params), "owner": owner}
     )
