@@ -201,7 +201,9 @@ The grain sits under every plate and is too faint to move these ratios.
   motion and never appear on replays. No breathing seats, no pulsing glows elsewhere.
 - **Engine:** Motion (`motion/react`) for component springs; GSAP (`frontend/src/table/`) for
   the poker table's motion; the reward layer's stagings keep WAAPI (`Element.animate`). Animate
-  only `transform`, `opacity` and `filter`.
+  only `transform`, `opacity` and `filter`, with two exceptions on one element each: the turn
+  ring's `stroke-dashoffset` (one SVG ring draining over 30 s) and a plate's `box-shadow` flare
+  when its bet or raise lands (0.7 s).
 - **Springs** (`design/motion.ts`): `snap` for cards and chips, `pop` for number bumps. CSS
   transitions use `ease-snappy` (`cubic-bezier(0.16, 1, 0.3, 1)`).
 - **Round outcome** (2 to 4.5 s): the dealer's hole card flips, the dealer draws card by

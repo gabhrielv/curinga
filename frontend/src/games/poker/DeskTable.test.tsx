@@ -52,7 +52,7 @@ describe('PokerTable on the desktop (layout A)', () => {
     const last: LastHand = {
       hand: 11, board: ['KS', '7D', 'QH', '2C', '9S'], wild_index: null, inverted: false,
       shown: [{ seat: 0, cards: ['QC', 'QD'], rank: 'three_of_a_kind', best: ['QC', 'QD', 'QH', 'KS', '9S'] }],
-      pots: [{ amount: 600, winners: [0], eligible: [0, 1] }], deltas: [300, -300, 0], eliminated: [],
+      pots: [{ amount: 600, winners: [0], eligible: [0, 1], shares: [600] }], deltas: [300, -300, 0], eliminated: [],
     }
     useRewardStore.getState().setReveal({ last, board: 5, flipped: true, results: false })
     render(<PokerTable view={pokerView()} names={NAMES} onAction={() => {}} />)

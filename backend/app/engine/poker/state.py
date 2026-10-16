@@ -141,6 +141,7 @@ class PotResult:
     amount: int
     winners: tuple[SeatId, ...]
     eligible: tuple[SeatId, ...]
+    shares: tuple[int, ...]  # what each winner took, aligned with winners (odd chips included)
 
 
 @dataclass(frozen=True, slots=True)

@@ -89,8 +89,10 @@ export function fanSweep(tl: Timeline, at: Point): void {
 /** A copy of a table card that can fly over the page; the original fades meanwhile. */
 function lift(tl: Timeline, card: Element, ms: number): { el: HTMLElement; from: Point & { w: number; h: number }; wild: boolean } {
   const from = centerOf(card)
-  // The whole card (a TableCard keeps its faces' rule on its own element), drawn at its place.
-  const el = fixed(tl, 'reward-clone', from, ms, card.outerHTML)
+  // The whole card (a TableCard keeps its faces' rule on its own element), drawn at its place. A copy
+  // of the node, never parsed markup: CSP style-src 'self' would drop the inline styles of parsed HTML.
+  const el = fixed(tl, 'reward-clone', from, ms)
+  el.appendChild(card.cloneNode(true))
   el.style.width = `${from.w}px`
   el.style.height = `${from.h}px`
   el.style.marginLeft = `${-from.w / 2}px`
@@ -108,16 +110,23 @@ function fly(clone: ReturnType<typeof lift>, to: Point, scale: number, rotate: n
     { transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(${rotate}deg)` }], { duration: ms, easing: 'cubic-bezier(.5,0,.4,1)', fill: 'forwards' })
 }
 
+/** How far apart the hero cards land: pairs and trips, a straight's cascade, the fan's pivot (under the row) and radius. */
+export interface Spacing { pair: number; cascade: number; fanDrop: number; fanRadius: number }
+/** As approved for F2. */
+const PHONE_SPACING: Spacing = { pair: 64, cascade: 50, fanDrop: 96, fanRadius: 112 }
+/** Spec §6: pairs and trips 82 px apart, a cascade 70 px, the fan on a pivot 150 px under the row with its middle card on it. */
+const DESK_SPACING: Spacing = { pair: 82, cascade: 70, fanDrop: 150, fanRadius: 150 }
+
 /**
  * Where my win plays over the table (spec "Mesa de poker: espaço, movimento e vitórias", §6): on a
  * phone around the board, as approved for F2; on the desktop above it and 1.3 times larger: the
- * cards fly to a row 130 px over the board, the name stands between that row and the board, and the
- * amount pops where the pot lies. Viewport pixels.
+ * cards fly to a row 182 px over the board's top (y ≈ 230 of 900), the name stands 100 px under that
+ * row (y ≈ 330), and the amount pops where the pot lies (y ≈ 548). Viewport pixels.
  */
-export function ladderSpots(board: { left: number; right: number; top: number; bottom: number }, wide: boolean): { hero: Point; nameTop: number; valueTop: number; scale: number } {
+export function ladderSpots(board: { left: number; right: number; top: number; bottom: number }, wide: boolean): { hero: Point; nameTop: number; valueTop: number; scale: number; spacing: Spacing } {
   const x = (board.left + board.right) / 2
-  if (!wide) return { hero: { x, y: (board.top + board.bottom) / 2 }, nameTop: board.bottom + 10, valueTop: board.bottom + 74, scale: 1 }
-  return { hero: { x, y: board.top - 130 }, nameTop: board.top - 78, valueTop: board.bottom + 36, scale: 1.3 }
+  if (!wide) return { hero: { x, y: (board.top + board.bottom) / 2 }, nameTop: board.bottom + 10, valueTop: board.bottom + 74, scale: 1, spacing: PHONE_SPACING }
+  return { hero: { x, y: board.top - 182 }, nameTop: board.top - 82, valueTop: board.bottom + 36, scale: 1.3, spacing: DESK_SPACING }
 }
 
 /** Rung 2: the five cards of my hand bump one by one with rising ticks; the others dim. */
@@ -135,10 +144,10 @@ export function scoreFive(tl: Timeline, best: Element[], others: Element[], star
 }
 
 /** Rung 3: the matching cards jump to the middle one at a time, each blow harder (pá, pá, PÁ). */
-export function slams(tl: Timeline, cards: Element[], others: Element[], center: Point, stage: Element | null, start: number, ms: number, scale = 1): number {
+export function slams(tl: Timeline, cards: Element[], others: Element[], center: Point, stage: Element | null, start: number, ms: number, scale = 1, spacing = PHONE_SPACING): number {
   tl.at(start, () => others.forEach((el) => el.animate?.([{ opacity: 1 }, { opacity: 0.3 }], { duration: 300, fill: 'forwards' })))
   tl.onCancel(() => others.forEach((el) => el.getAnimations?.().forEach((a) => a.cancel())))
-  const gap = 64 * scale, n = cards.length
+  const gap = spacing.pair, n = cards.length
   cards.forEach((card, i) => tl.at(start + 250 + i * 400, () => {
     const clone = lift(tl, card, ms - (start + 250 + i * 400))
     const to = { x: center.x + (i - (n - 1) / 2) * gap, y: center.y }
@@ -158,12 +167,12 @@ export function slams(tl: Timeline, cards: Element[], others: Element[], center:
 }
 
 /** Rung 4: the five cards run to the middle in a cascade, and a giant suit (flush) lights behind. */
-export function cascade(tl: Timeline, cards: Element[], others: Element[], center: Point, glyph: string | null, start: number, ms: number, scale = 1): number {
+export function cascade(tl: Timeline, cards: Element[], others: Element[], center: Point, glyph: string | null, start: number, ms: number, scale = 1, spacing = PHONE_SPACING): number {
   tl.at(start, () => others.forEach((el) => el.animate?.([{ opacity: 1 }, { opacity: 0.3 }], { duration: 300, fill: 'forwards' })))
   tl.onCancel(() => others.forEach((el) => el.getAnimations?.().forEach((a) => a.cancel())))
   cards.forEach((card, i) => tl.at(start + 250 + i * 110, () => {
     const clone = lift(tl, card, ms - (start + 250 + i * 110))
-    const to = { x: center.x + (i - 2) * 50 * scale, y: center.y - (glyph ? 0 : (i - 2) * 6 * scale) } // a straight climbs like a staircase
+    const to = { x: center.x + (i - 2) * spacing.cascade, y: center.y - (glyph ? 0 : (i - 2) * 6 * scale) } // a straight climbs like a staircase
     fly(clone, to, (50 * scale) / clone.from.w, (i - 2) * 3, 300, 40)
     tl.at(start + 250 + i * 110 + 300, () => { ring(tl, to, 1.4, 2); sparks(tl, to, 8, 50); tick(i * 2, 9) })
   }))
@@ -182,10 +191,10 @@ export function cascade(tl: Timeline, cards: Element[], others: Element[], cente
 }
 
 /** Rungs 5 and 6: the five cards fly into a fan over the board, glowing. */
-export function cardFan(tl: Timeline, cards: Element[], others: Element[], center: Point, stage: Element | null, top: boolean, start: number, ms: number, scale = 1): number {
+export function cardFan(tl: Timeline, cards: Element[], others: Element[], center: Point, stage: Element | null, top: boolean, start: number, ms: number, scale = 1, spacing = PHONE_SPACING): number {
   tl.at(start, () => others.forEach((el) => el.animate?.([{ opacity: 1 }, { opacity: 0.3 }], { duration: 300, fill: 'forwards' })))
   tl.onCancel(() => others.forEach((el) => el.getAnimations?.().forEach((a) => a.cancel())))
-  const angles = [-30, -15, 0, 15, 30], radius = 112 * scale, pivot = { x: center.x, y: center.y + 96 * scale }
+  const angles = [-30, -15, 0, 15, 30], radius = spacing.fanRadius, pivot = { x: center.x, y: center.y + spacing.fanDrop }
   cards.forEach((card, i) => tl.at(start + 250 + i * 90, () => {
     const clone = lift(tl, card, ms - (start + 250 + i * 90))
     const a = ((angles[i] ?? 0) * Math.PI) / 180

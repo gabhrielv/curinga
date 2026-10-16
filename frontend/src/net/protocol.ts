@@ -152,7 +152,8 @@ export interface PokerSeatView {
 }
 
 export interface ShownHand { seat: number; cards: string[]; rank: HandRank; best: string[] }
-export interface PotResultView { amount: number; winners: number[]; eligible: number[] }
+/** A finished pot; `shares` is what each winner took, aligned with `winners` (odd chips included). */
+export interface PotResultView { amount: number; winners: number[]; eligible: number[]; shares: number[] }
 
 /** The public outcome of the hand that just ended (the server deals the next one at once). */
 export interface LastHand {

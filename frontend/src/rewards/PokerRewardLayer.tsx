@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { boom, chord, play, sample, thump } from '../audio/sfx'
 import { SUITS, suitOf } from '../design/cards'
@@ -32,10 +32,18 @@ function matching(last: LastHand, best: string[]): string[] {
 }
 
 /**
+ * Crossing the desktop breakpoint draws another table, so the layer inside its stage unmounts and a
+ * new one mounts in the same commit: the old one leaves its work here (the last view, the hand being
+ * staged and the queue) and the new one stages that hand again on the table now shown. Unclaimed by
+ * the end of the commit (the table went away), it is dropped and the store reset.
+ */
+let handoff: { view: PokerView | null; pending: PokerRewardEvent[] } | null = null
+
+/**
  * The poker reward layer (spec F2 §7.2, DESIGN.md §6 and §10): it diffs each view against the
  * previous one, answers bets, folds and all-ins at once, and stages the end of every hand on the
  * table itself (the run-out, the cards turning on the seats, the winners lit), then plays my win's
- * rung of the ladder. Mount it once per match, inside the table's stage.
+ * rung of the ladder. Mount it inside the table's stage; a layout change hands its work on (above).
  */
 export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat: number | null; names: string[] }) {
   const { t, i18n } = useTranslation()
@@ -44,7 +52,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
   const valueHost = useRef<HTMLDivElement>(null)
   const prev = useRef<PokerView | null>(null)
   const queue = useRef<PokerRewardEvent[]>([])
-  const current = useRef<{ timeline: Timeline; finish: () => void } | null>(null)
+  const current = useRef<{ timeline: Timeline; finish: () => void; event: PokerRewardEvent } | null>(null)
   // Instant effects (an all-in) never wait behind a staging; they have a timeline of their own.
   const instants = useRef(new Timeline())
   const [status, setStatus] = useState<string | null>(null)
@@ -122,7 +130,8 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
       const spots = () => {
         const board = stage()?.querySelector('[data-reward="board"]')?.getBoundingClientRect()
         const wide = table()?.getAttribute('data-layout') === 'wide'
-        return board ? ladderSpots(board, wide) : { hero: { x: window.innerWidth / 2, y: window.innerHeight / 2 }, nameTop: 0, valueTop: 0, scale: 1 }
+        return board ? ladderSpots(board, wide)
+          : { hero: { x: window.innerWidth / 2, y: window.innerHeight / 2 }, nameTop: 0, valueTop: 0, scale: 1, spacing: ladderSpots({ left: 0, right: 0, top: 0, bottom: 0 }, false).spacing }
       }
       const center = () => ({ ...spots().hero, w: 0, h: 0 })
       // Cards of the staged hand: the board, the plates and my felt; the live hand in my bar is the next one.
@@ -152,7 +161,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
         const heroes = matching(last, best)
         const blows = 250 + (heroes.length - 1) * 400 + 420
         tl.at(t0, () => {
-          slams(tl, cards(heroes), others(heroes), center(), stage(), 0, UNTIL_END, spots().scale)
+          slams(tl, cards(heroes), others(heroes), center(), stage(), 0, UNTIL_END, spots().scale, spots().spacing)
           if (rung >= 4) tl.at(blows - 300, () => fanSweep(tl, center()))
           tl.at(blows, () => rung >= 4 ? letterName(tl, hosts().name, name, 50, stage(), UNTIL_END) : stampName(tl, hosts().name, name, 52, rung, UNTIL_END))
         })
@@ -161,7 +170,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
         const glyph = rank === 'flush' ? SUITS[suitOf(best[0] ?? 'AS')].glyph : null
         const run = 250 + 4 * 110 + 340 + 150
         tl.at(t0, () => {
-          cascade(tl, cards(best), others(best), center(), glyph, 0, UNTIL_END, spots().scale)
+          cascade(tl, cards(best), others(best), center(), glyph, 0, UNTIL_END, spots().scale, spots().spacing)
           tl.at(run, () => letterName(tl, hosts().name, name, 54, stage(), UNTIL_END))
         })
         t0 += run + name.length * 70 + 420
@@ -170,7 +179,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
         const spread = 250 + 4 * 90 + 420 + 220
         const nameDone = spread + (top ? 380 + name.length * 140 + 300 : 700)
         tl.at(t0, () => {
-          cardFan(tl, cards(best), others(best), center(), stage(), top, 0, UNTIL_END, spots().scale)
+          cardFan(tl, cards(best), others(best), center(), stage(), top, 0, UNTIL_END, spots().scale, spots().spacing)
           tl.at(spread, () => ribbonName(tl, hosts().name, name, top, stage(), UNTIL_END))
           tl.at(nameDone - 200, () => { shakeEl(stage(), top ? 10 : 8, 560); flashScreen(tl, top ? 0.75 : 0.6) })
         })
@@ -215,7 +224,8 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
     const table = root.current?.closest('[data-reward="table"]')
     if (!table) return
     const won = new Map<number, number>()
-    for (const pot of last.pots) for (const w of pot.winners) won.set(w, (won.get(w) ?? 0) + Math.floor(pot.amount / pot.winners.length))
+    // What each took, as the engine paid it (odd chips included).
+    for (const pot of last.pots) pot.winners.forEach((w, k) => won.set(w, (won.get(w) ?? 0) + (pot.shares[k] ?? 0)))
     won.delete(seat ?? -1)
     if (won.size === 0) return
     const potEl = table.querySelector('[data-reward="pot"]') ?? table.querySelector('[data-reward="board"]')
@@ -328,12 +338,24 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
       store().markPlayed(event.kind)
       next()
     }
-    current.current = { timeline, finish }
+    current.current = { timeline, finish, event }
     start(event, timeline, finish)
   }
 
   // Before the paint: a finished hand is staged in the same frame the view that ends it arrives, so
   // the next hand never flashes on the table first (and the table's motion goes straight into the staging).
+  // A layer that unmounted in this same commit (a layout change) handed its work over: take it up
+  // before the first view is read, so the new layer goes on from where the old one was.
+  useLayoutEffect(() => {
+    if (!handoff) return
+    const { view: seen, pending } = handoff
+    handoff = null
+    prev.current = seen
+    queue.current.push(...pending)
+    next()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, at mount
+  }, [])
+
   useLayoutEffect(() => {
     const events = detectPoker(prev.current, view, seat)
     prev.current = view
@@ -346,12 +368,18 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the queue reads the latest closures through refs
   }, [view, seat])
 
-  useEffect(() => () => {
+  // A layout cleanup: it runs before the next layer's layout effects in the same commit.
+  useLayoutEffect(() => () => {
     instants.current.cancel()
     current.current?.timeline.cancel()
+    handoff = { view: prev.current, pending: [...(current.current ? [current.current.event] : []), ...queue.current] }
     current.current = null
     queue.current = []
-    useRewardStore.getState().reset()
+    queueMicrotask(() => {
+      if (!handoff) return
+      handoff = null
+      useRewardStore.getState().reset()
+    })
   }, [])
 
   return (

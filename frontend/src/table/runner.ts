@@ -37,6 +37,8 @@ const center = (el: Element): Point => {
  */
 export class TableMotion {
   private tl = new Timeline()
+  /** Bumped by cancel(): a GSAP callback of an older play finds it changed and does nothing. */
+  private era = 0
   private hidden = new Set<HTMLElement>()
   private structuralUntil = 0
   private texts: Texts = { tag: () => ({ text: '', tone: 'plain' }), amount: String }
@@ -64,6 +66,7 @@ export class TableMotion {
   }
 
   cancel(): void {
+    this.era += 1
     this.tl.cancel()
     this.tl = new Timeline()
     for (const el of this.hidden) {
@@ -231,12 +234,14 @@ export class TableMotion {
     const r = stack.getBoundingClientRect()
     const to = chips.length > 0 ? { x: r.left, y: r.top - 5 } : center(stack)
     const f = this.flight(step.power)
+    // Spec §4.1: 2 to 4 chips fly for a call, 4 to 12 for a bet or raise; each one lands its share of the stack's new chips.
+    const [fewest, most] = f.strong ? [4, 12] : [2, 4]
+    const flown = chips.length > 0 ? Math.min(most, Math.max(fewest, chips.length)) : f.count
     sample('handle', 0.45)
-    const end = coins(this.tl, center(from), to, chips.length || f.count, {
+    const end = coins(this.tl, center(from), to, flown, {
       arc: f.arc, ms: f.ms, stagger: f.stagger,
       land: (i) => {
-        const chip = chips[i]
-        if (chip) {
+        for (const chip of chips.slice(Math.floor((i * chips.length) / flown), Math.floor(((i + 1) * chips.length) / flown))) {
           this.show(chip)
           gsap.fromTo(chip, { y: -16 }, { y: 0, duration: 0.32, ease: 'bounce.out' })
         }
@@ -302,11 +307,13 @@ export class TableMotion {
     const scale = step.mine ? 0.48 : 1
     if (step.mine) flip(step.card.node, { toUp: false, ms: 200 })
     sample('shove')
+    const era = this.era
     gsap.timeline({ delay: step.mine ? 0.2 : 0 })
       .to(holder, { scale: step.mine ? 1.04 : 1.3, y: rect.y - 12, duration: 0.09, ease: 'power2.out' })
       .to(holder, { motionPath: { path: [{ x: rect.x, y: rect.y - 12 }, mid, land], curviness: 1 }, rotation: (step.order ? -1 : 1) * rnd(260, 420), scale, duration: 0.5, ease: 'power3.out' })
       .fromTo(holder, { filter: 'blur(1.6px)' }, { filter: 'blur(0px)', duration: 0.32, ease: 'power1.in' }, '<')
       .add(() => {
+        if (era !== this.era) return // the table moved on (a cancel, an unmount): no dust, no sound
         sample('place', 0.35)
         puff(this.tl, { x: land.x, y: land.y + 10 }, 7)
       })
@@ -347,7 +354,9 @@ export class TableMotion {
     if (down) card.classList.add('tc-down')
     const deck = this.deck(), at = center(card)
     return gsap.fromTo(card, { x: deck.x - at.x, y: deck.y - at.y, rotation: -170, scale: scale0 },
-      { x: 0, y: 0, rotation: 0, scale: 1, duration: 0.36, delay, ease: 'power3.out', clearProps: 'transform' })
+      { x: 0, y: 0, rotation: 0, scale: 1, duration: 0.36, delay, ease: 'power3.out', clearProps: 'transform',
+        // It settles with a little wobble (spec §4.1).
+        onComplete: () => { gsap.fromTo(card, { rotation: rnd(-5, 5) }, { rotation: 0, duration: 0.45, ease: 'elastic.out(1, 0.4)', clearProps: 'transform' }) } })
   }
 
   private deal(step: StepOf<'deal'>): void {
@@ -398,6 +407,32 @@ export class TableMotion {
     })
     const label = this.root.querySelector('[data-reward="pot"] p')
     if (label) gsap.fromTo(label, { scale: 1.25 }, { scale: 1, duration: 0.4, ease: 'back.out(3)' })
+    this.countPot(step.counted)
+  }
+
+  /** The pot's amount counts up from the middle to the total as a street lands in it (spec §4.1). */
+  private countPot(counted: number): void {
+    const pot = this.root.querySelector('[data-reward="pot"]')
+    const text = pot?.querySelector('p')?.firstChild
+    const total = Number(pot?.getAttribute('data-amount'))
+    if (!text || text.nodeType !== Node.TEXT_NODE || counted <= 0 || !(total > counted)) return
+    const said = text.nodeValue ?? '', final = this.texts.amount(total)
+    if (!said.includes(final)) return
+    let wrote = ''
+    const value = { n: total - counted }
+    const write = () => {
+      wrote = said.replace(final, this.texts.amount(Math.round(value.n)))
+      text.nodeValue = wrote
+    }
+    write()
+    const count = gsap.to(value, {
+      n: total, duration: 0.5, ease: 'power1.out',
+      // React may draw a new amount meanwhile (another bet): it wins, and the count stops.
+      onUpdate: () => (text.nodeValue === wrote ? write() : count.kill()),
+      onComplete: () => {
+        if (text.nodeValue === wrote) text.nodeValue = said
+      },
+    })
   }
 
   /** A burned card slides off the deck and stays beside it a while. */

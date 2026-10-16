@@ -27,4 +27,13 @@ describe('useMedia', () => {
     })
     expect(screen.getByText('phone')).toBeInTheDocument()
   })
+
+  it('subscribes once, however often the component renders', () => {
+    const subscribe = vi.fn()
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false, addEventListener: subscribe, removeEventListener: () => {} })))
+    const { rerender } = render(<Probe />)
+    rerender(<Probe />)
+    rerender(<Probe />)
+    expect(subscribe).toHaveBeenCalledOnce()
+  })
 })

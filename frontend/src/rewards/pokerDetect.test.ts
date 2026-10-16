@@ -6,7 +6,7 @@ import { detectPoker, rungForHand } from './pokerDetect'
 const hand = (over: Partial<LastHand> = {}): LastHand => ({
   hand: 12, board: ['KS', '7D', 'QH', '2C', '9S'], wild_index: null, inverted: false,
   shown: [{ seat: 0, cards: ['AS', 'KH'], rank: 'pair', best: ['KS', 'KH', 'AS', 'QH', '9S'] }],
-  pots: [{ amount: 400, winners: [0], eligible: [0, 1] }], deltas: [200, -200, 0], eliminated: [],
+  pots: [{ amount: 400, winners: [0], eligible: [0, 1], shares: [400] }], deltas: [200, -200, 0], eliminated: [],
   ...over,
 })
 
@@ -57,7 +57,7 @@ describe('detectPoker', () => {
   it('stages every hand that finished since the last view, oldest first, each from my stack before it', () => {
     const prev = pokerView({ hand: 12, board: ['KS', '7D', 'QH'], last_hand: hand({ hand: 11 }) })
     const h12 = hand({ hand: 12, deltas: [200, -200, 0] })
-    const h13 = hand({ hand: 13, board: ['2C', '3D', '4H', '5S', '6C'], shown: [], deltas: [-20, 20, 0], pots: [{ amount: 40, winners: [1], eligible: [0, 1] }] })
+    const h13 = hand({ hand: 13, board: ['2C', '3D', '4H', '5S', '6C'], shown: [], deltas: [-20, 20, 0], pots: [{ amount: 40, winners: [1], eligible: [0, 1], shares: [40] }] })
     const next = pokerView({ hand: 14, board: [], last_hand: h13, recent_hands: [hand({ hand: 11 }), h12, h13], seats: [pokerSeat(0, { chips: 1160, bet: 20 })] })
     const staged = detectPoker(prev, next, 0).filter((e) => e.kind === 'hand')
     expect(staged.map((e) => e.kind === 'hand' && [e.last.hand, e.before, e.dealt, e.runOut])).toEqual([[12, 1000, 3, true], [13, 1200, 0, true]])

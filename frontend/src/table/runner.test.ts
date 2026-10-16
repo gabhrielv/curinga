@@ -35,4 +35,56 @@ describe('TableMotion', () => {
     finishTweens()
     expect(root.querySelector('[data-card-key]')).toHaveClass('tc-down')
   })
+
+  it('lets nothing of a thrown card land after the table is gone: no dust, no sound', () => {
+    const root = table('9S')
+    const node = root.querySelector('[data-card-key]')!
+    const motion = new TableMotion(root)
+    motion.play([{ at: 0, fx: 'throw', key: '12:seat-1-0', card: { face: '9S', place: '', node, rect: { x: 50, y: 50, w: 40, h: 56 } }, seat: 1, order: 0, mine: false }], texts, 0)
+    vi.advanceTimersByTime(10)
+    motion.cancel()
+    finishTweens()
+    expect(document.querySelectorAll('.reward-fx-layer .tm-puff')).toHaveLength(0)
+  })
+
+  it('flies 2 to 4 chips for a call and 4 to 12 for a bet, each landing its share of the stack', () => {
+    for (const [power, added, flown] of [['call', 10, 4], ['raise', 1, 4], ['heavy', 20, 12]] as const) {
+      const root = document.createElement('div')
+      root.innerHTML = `<section data-seat="1"></section><div data-bet-key="1">${'<span data-chip></span>'.repeat(added)}</div>`
+      document.body.appendChild(root)
+      const motion = new TableMotion(root)
+      motion.play([{ at: 0, fx: 'chips', key: '1', from: 0, to: added, seat: 1, power, amount: 80 }], texts, 0)
+      const coins = new Set<Element>()
+      for (let t = 0; t < 2000; t += 20) {
+        vi.advanceTimersByTime(20)
+        document.querySelectorAll('.reward-fx-layer .tm-coin').forEach((coin) => coins.add(coin))
+      }
+      expect(coins.size).toBe(flown)
+      expect([...root.querySelectorAll<HTMLElement>('[data-chip]')].every((chip) => chip.style.opacity === '')).toBe(true)
+      motion.cancel()
+      document.body.innerHTML = ''
+    }
+  })
+
+  it('counts the pot up as a street is gathered into it, from the middle to the total', () => {
+    const root = document.createElement('div')
+    root.innerHTML = '<div data-reward="pot" data-amount="370"><span data-reward="pile"><span data-chip></span><span data-chip></span></span><p>Pote 370</p></div>'
+    document.body.appendChild(root)
+    new TableMotion(root).play([{ at: 0, fx: 'pile', from: 0, to: 2, counted: 120 }], texts, 0)
+    vi.advanceTimersByTime(10)
+    expect(root.querySelector('p')).toHaveTextContent('Pote 250')
+    finishTweens()
+    expect(root.querySelector('p')).toHaveTextContent('Pote 370')
+  })
+
+  it('settles a dealt card with a little wobble', () => {
+    const root = table('9S')
+    new TableMotion(root).play([{ at: 0, fx: 'deal', key: '12:board-4', down: false }], texts, 0)
+    vi.advanceTimersByTime(10)
+    finishTweens() // the card lands
+    const card = root.querySelector('[data-card-key]')!
+    expect(gsap.getTweensOf(card).some((t) => 'rotation' in t.vars)).toBe(true)
+    finishTweens()
+    expect(gsap.getTweensOf(card)).toHaveLength(0)
+  })
 })

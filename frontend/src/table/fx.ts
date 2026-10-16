@@ -20,8 +20,11 @@ export type TagTone = 'plain' | 'gold' | 'dim' | 'danger' | 'small'
 export const CHIP_COLORS = ['#f3ebd9', '#6b1020', '#14583c']
 const GOLD = ['#f3dd92', '#ffd36b', '#fff6d6', '#d4af37']
 const jitter = (d: number) => (Math.random() * 2 - 1) * d
+const phone = () => typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1024
 /** Half the particles below the desktop (spec §4.4): a phone draws fewer at once. */
-const many = (n: number) => (typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1024 ? Math.ceil(n / 2) : n)
+const many = (n: number) => (phone() ? Math.ceil(n / 2) : n)
+/** How many more sparks or dust motes fit on the page now: spec §11 allows 60 at once on the desktop, 30 on a phone. */
+const room = () => Math.max(0, (phone() ? 30 : 60) - fxLayer().querySelectorAll('.tm-spark, .tm-puff').length)
 
 export function rectOf(el: Element): Rect {
   const r = el.getBoundingClientRect()
@@ -106,7 +109,8 @@ export function feltFlash(tl: Timeline, at: Point, size = 1): void {
 
 /** Gold sparks thrown up, falling back under gravity. */
 export function sparks(tl: Timeline, at: Point, count: number, power = 1, colors = GOLD): void {
-  for (let i = 0; i < many(count); i++) {
+  const n = Math.min(many(count), room())
+  for (let i = 0; i < n; i++) {
     const p = spawn(tl, 'tm-spark', at, 1000)
     p.style.background = colors[i % colors.length]!
     gsap.to(p, { duration: 0.55 + Math.random() * 0.4, physics2D: { velocity: (140 + Math.random() * 220) * power, angle: -170 + Math.random() * 160, gravity: 900 },
@@ -116,7 +120,8 @@ export function sparks(tl: Timeline, at: Point, count: number, power = 1, colors
 
 /** A little felt dust where a card lands. */
 export function puff(tl: Timeline, at: Point, count = 8): void {
-  for (let i = 0; i < many(count); i++) {
+  const n = Math.min(many(count), room())
+  for (let i = 0; i < n; i++) {
     const p = spawn(tl, 'tm-puff', { x: at.x + jitter(16), y: at.y + jitter(3) }, 850)
     const left = Math.random() < 0.5
     gsap.to(p, { duration: 0.45 + Math.random() * 0.35, physics2D: { velocity: 30 + Math.random() * 65, angle: left ? 165 + Math.random() * 40 : -25 + Math.random() * 40, gravity: -30 },

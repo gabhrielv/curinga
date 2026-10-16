@@ -24,12 +24,16 @@ function Dust() {
     const resize = new ResizeObserver(fit)
     resize.observe(el)
     let frame = 0
+    let last: number | null = null
     const draw = (t: number) => {
       frame = requestAnimationFrame(draw)
+      // Steps in 60 Hz frames, so a 120 Hz screen floats the dust no faster (and a stall never jumps it far).
+      const step = last === null ? 1 : Math.min(3, (t - last) / (1000 / 60))
+      last = t
       g.clearRect(0, 0, w, h)
       for (const m of motes) {
-        m.x += m.vx
-        m.y += m.vy
+        m.x += m.vx * step
+        m.y += m.vy * step
         if (m.y < -0.05) { m.y = 1.05; m.x = Math.random() }
         if (m.x < -0.05) m.x = 1.05
         if (m.x > 1.05) m.x = -0.05
@@ -54,17 +58,17 @@ function Dust() {
 
 /**
  * The felt at rest (spec §5): a warm lamp drifting over it, a light running along its gold rim, and
- * on the desktop dust in the lamp's light. Laid over the felt, the same shape; reduced motion stills
- * the CSS loops (index.css) and never starts the dust.
+ * on the desktop dust in the lamp's light. Laid over the felt, the same shape; under reduced motion
+ * none of it is drawn.
  */
 export function FeltAmbient({ desk, className }: { desk: boolean; className: string }) {
-  // Read on every render, so turning reduced motion on mid-game takes the dust away at once.
-  const still = useStill()
+  // Read on every render, so turning reduced motion on mid-game takes it all away at once.
+  if (useStill()) return null
   return (
     <div aria-hidden className={cx('felt-ambient pointer-events-none', className)}>
       <div className="felt-light">
         <div className="felt-lamp" />
-        {desk && !still && <Dust />}
+        {desk && <Dust />}
       </div>
       <div className="felt-rimlight" />
     </div>
