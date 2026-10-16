@@ -5,7 +5,15 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from app.engine.chess.board import BLACK, MUTANT_PROMOTIONS, WHITE, kind_of, square, start
+from app.engine.chess.board import (
+    BLACK,
+    MUTANT_PROMOTIONS,
+    WHITE,
+    from_fen,
+    kind_of,
+    square,
+    start,
+)
 from app.engine.chess.endings import can_mate, insufficient
 from app.engine.chess.movegen import (
     CAPTURE,
@@ -15,6 +23,8 @@ from app.engine.chess.movegen import (
     in_check,
     legal_moves,
     make,
+    pseudo_captures,
+    pseudo_moves,
 )
 from tests.unit.engine.chess_helpers import KINGS_ONLY, position, targets
 
@@ -160,3 +170,16 @@ def test_can_mate_needs_more_than_a_lone_minor() -> None:
     assert not can_mate(board, WHITE) and not can_mate(board, BLACK)
     rooked = position("k7/r7/8/8/8/8/8/7K w - - 0 1").board
     assert can_mate(rooked, BLACK) and not can_mate(rooked, WHITE)
+
+
+def test_the_capture_generator_lists_exactly_the_captures_and_promotions() -> None:
+    for fen in (
+        "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+        "r3k2r/Pppp1ppp/1b3nbN/nP6/BBP1P3/q4N2/Pp1P2PP/R2Q1RK1 w kq - 0 1",
+        "rnbq1k1r/pp1Pbppp/2p5/8/2B5/8/PPP1NnPP/RNBQK2R w KQ - 1 8",
+    ):
+        pos = from_fen(fen)
+        wanted = {m for m in pseudo_moves(pos) if m.flags & CAPTURE or m.promotion}
+        assert set(pseudo_captures(pos)) == wanted
+    iced = position(KINGS_ONLY.replace("7K", "R6K"), ice="a4", a4=(BLACK, "n"))
+    assert {m.lands for m in pseudo_captures(iced)} == {square("a5")}

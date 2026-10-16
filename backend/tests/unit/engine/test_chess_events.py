@@ -214,16 +214,19 @@ def test_in_the_fog_each_side_sees_only_its_own_pieces_and_moves() -> None:
 
 
 def test_the_fog_leaks_nothing_beyond_my_legal_moves() -> None:
-    """Spec F3 §4.7 and §11.3: in the Fog my view does not tell the opening the other side's
-    hidden move reached, which of my moves capture, nor whom my own moves check or fork."""
+    """Spec F3 §4.7 and §11.3: in the Fog my view does not tell the other side's castling rights,
+    the en passant square or the 50-move count its hidden move left, the opening that move
+    reached, which of my moves capture, nor whom my own moves check or fork."""
     state = announce(R.setup(ChessConfig(white=0), bytes(16)), FOG)
     state = play(state, "e2e4 e7e5 d2d4")  # the Fog comes, then a hidden double step
     black = R.view(state, 1)
+    assert black["castling"] == "kq" and black["ep"] is None and black["halfmove"] is None
     assert black["opening"] is None and black["in_book"] is False
     assert not any(m["capture"] for m in black["you"]["moves"])  # e5xd4 is there, unmarked
     checked = play(announce(R.setup(ChessConfig(white=0), bytes(16)), FOG), "e2e4 f7f6 d1h5")
     mine = R.view(checked, 0)["history"][-1]  # Qh5+ forks the hidden king and h7
     assert mine["to"] == "h5" and mine["check"] is False and mine["fork"] == []
+    assert R.view(checked, 0)["castling"] == "KQ"
 
 
 def test_the_fog_lifts_when_the_match_ends() -> None:
@@ -233,7 +236,7 @@ def test_the_fog_lifts_when_the_match_ends() -> None:
     assert over.fog == (0, 1)  # it never expired, yet the end shows everything
     white = R.view(over, 0)
     assert white["board"][:8] == "rnbqkbnr" and white["history"][-1]["check"] is True
-    assert white["opening"] is not None
+    assert white["opening"] is not None and white["halfmove"] == 1
 
 
 def test_a_fog_played_from_a_hand_blinds_only_the_opponent() -> None:

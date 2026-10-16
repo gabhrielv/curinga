@@ -16,12 +16,16 @@ from app.engine.catalog import CATALOG
 from app.engine.chess import chaos
 from app.engine.chess.board import (
     BISHOP,
+    BK,
     BLACK,
+    BQ,
     KINDS,
     KNIGHT,
     ROOK,
     VALUES,
     WHITE,
+    WK,
+    WQ,
     Position,
     color_of,
     extra_of,
@@ -80,6 +84,7 @@ _CLIENT_KINDS = frozenset(
     }
 )
 COLOR_NAMES = ("white", "black")
+_RIGHTS = (WK | WQ, BK | BQ)  # each colour's castling rights
 
 
 def position_key(pos: Position, scheduler: SchedulerState) -> tuple[object, ...]:
@@ -94,6 +99,11 @@ def position_key(pos: Position, scheduler: SchedulerState) -> tuple[object, ...]
         tuple(sorted(pos.lava)),
         tuple((e.card_id, e.remaining) for e in scheduler.active),
     )
+
+
+def castling_text(rights: int) -> str:
+    letters = ((WK, "K"), (WQ, "Q"), (BK, "k"), (BQ, "q"))
+    return "".join(letter for bit, letter in letters if rights & bit)
 
 
 def board_text(board: Sequence[int]) -> str:
@@ -679,8 +689,8 @@ class ChessRules:
     def view(self, state: ChessState, seat: SeatId | None) -> View:
         """What one seat sees. In the Fog (spec F3 §4.7) a seat sees only its own pieces: the
         other side's pieces, moves and material never leave the server until it lifts, and no
-        other field tells what they did (the opening, captures, my own checks and forks). The
-        end of the match lifts it."""
+        other field tells what they did (castling rights, en passant, the 50-move count, the
+        opening, captures, my own checks and forks). The end of the match lifts it."""
         pos = state.pos
         fogged = seat in state.fog and state.phase is Phase.PLAYING
         hidden = state.colors[1 - seat] if fogged and seat is not None else None
@@ -693,6 +703,7 @@ class ChessRules:
             last = None
         king = pos.kings[pos.turn]
         check = in_check(pos) and pos.turn != hidden
+        rights = pos.castling if hidden is None else pos.castling & ~_RIGHTS[hidden]
         opening = state.opening
         view: View = {
             "game": GAME,
@@ -700,6 +711,11 @@ class ChessRules:
             "colors": [COLOR_NAMES[c] for c in state.colors],
             "to_act": self.seat_to_move(state) if state.phase is Phase.PLAYING else None,
             "board": board_text(self._masked(pos.board, hidden)),
+            # The public rest of the position (what a FEN carries), for bots and engines.
+            "castling": castling_text(rights),
+            "ep": square_name(pos.ep) if pos.ep >= 0 and not fogged else None,
+            "halfmove": None if fogged else pos.halfmove,
+            "fullmove": pos.fullmove,
             "check": square_name(king) if check else None,
             "last_move": None if last is None else [square_name(last.frm), square_name(last.lands)],
             "history": [

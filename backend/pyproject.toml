@@ -44,10 +44,14 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 asyncio_default_test_loop_scope = "session"
 testpaths = ["tests"]
-# Every poker room setting played to the end is slow (~6 min on one core): CI runs it on every
-# core with `pytest -m rooms -n auto`; a plain `pytest` leaves it out.
-markers = ["rooms: every poker room setting played to the end (slow; run with -m rooms -n auto)"]
-addopts = "-m 'not rooms'"
+# Every poker room setting played to the end (~6 min on one core) and the bots' strength (~2 min)
+# are slow: CI runs them on every core with `pytest -m "rooms or slow" -n auto`; a plain `pytest`
+# leaves them out.
+markers = [
+    "rooms: every poker room setting played to the end (run with -m rooms -n auto)",
+    "slow: long tests such as a bot's strength over many games (run with -m slow -n auto)",
+]
+addopts = "-m 'not rooms and not slow'"
 
 [tool.mypy]
 strict = true
