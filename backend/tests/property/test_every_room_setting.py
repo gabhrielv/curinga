@@ -1,0 +1,238 @@
+"""Every room setting the API accepts, played to the end through the room's game adapter.
+
+Each setting gets one seeded match whose seats mix the ways a seat is played in a room: a person
+choosing any legal action (chaos cards included, on and off turn), a person who keeps every chaos
+card, a bot of the room's rotation, the bot that takes over a disconnected person, and the turn
+clock running out. After every action
+the engine's invariants hold; at the end the match has an outcome, and its action log, sent
+through the adapter's JSON codec as the event store keeps it, replays to the same final state.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import itertools
+import json
+import random
+from collections.abc import Iterator
+from typing import Any, get_args
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from app.engine.blackjack.events import BLACKJACK_CARDS
+from app.engine.blackjack.state import Phase as BlackjackPhase
+from app.engine.core.rng import Rng
+from app.engine.core.types import EngineError
+from app.engine.events.modes import EventsMode
+from app.engine.poker.events import POKER_CARDS
+from app.engine.poker.state import Phase as PokerPhase
+from app.services.games import BLACKJACK, POKER, GameAdapter
+from app.services.room_config import BlackjackRoomConfig, EventsModeName, PokerRoomConfig
+from tests.property.test_blackjack_properties import check_transition, check_views
+
+SEATS = range(2, 7)
+MODES: tuple[str, ...] = get_args(EventsModeName)
+# A person who plays a chaos card now and then, one who keeps every card, a bot of the room's
+# rotation and the bot that takes over a disconnected person.
+SEAT_KINDS = ("person", "keeper", "bot", "takeover")
+MAX_ACTIONS = 40_000
+POKER_SECRETS = frozenset(
+    {"deck", "deck_pos", "hole", "secret", "seed", "key", "deck_rng", "events_rng", "draft_rng"}
+)
+
+
+def _keys(obj: Any) -> set[str]:
+    if isinstance(obj, dict):
+        return set(obj) | {key for value in obj.values() for key in _keys(value)}
+    if isinstance(obj, list):
+        return {key for value in obj for key in _keys(value)}
+    return set()
+
+
+def _events(mode: str, cards: tuple[str, ...]) -> dict[str, Any]:
+    return {"events_mode": mode, "chosen_events": cards if mode == "chosen" else ()}
+
+
+def blackjack_rooms() -> Iterator[BlackjackRoomConfig]:
+    cards = tuple(c.id for c in BLACKJACK_CARDS)
+    for seats, mode, rounds in itertools.product(SEATS, MODES, (10, 15, 20)):
+        yield BlackjackRoomConfig(seats=seats, total_rounds=rounds, **_events(mode, cards))
+
+
+def poker_rooms() -> Iterator[PokerRoomConfig]:
+    cards = tuple(c.id for c in POKER_CARDS)
+    for seats, mode, chips, limit, speed in itertools.product(
+        SEATS, MODES, (1000, 2000), (0, 30, 50), ("slow", "normal", "turbo")
+    ):
+        yield PokerRoomConfig(
+            seats=seats,
+            starting_chips=chips,
+            hand_limit=limit,
+            blind_speed=speed,
+            **_events(mode, cards),
+        )
+
+
+def _chips(state: Any) -> int:
+    return sum(p.chips + p.invested for p in state.players)
+
+
+def _people(state: Any) -> Any:
+    return state.players if hasattr(state, "players") else state.seats
+
+
+def _check_poker(before: Any, after: Any, seats: int) -> None:
+    assert _chips(after) == _chips(before), "poker chips are never made or lost"
+    assert all(p.chips >= 0 for p in after.players)
+    for seat in range(seats):
+        view = POKER.rules.view(after, seat)
+        assert not _keys({k: v for k, v in view.items() if k != "you"}) & POKER_SECRETS
+        assert view["you"]["hole"] == list(after.players[seat].hole)
+        json.dumps(view)
+    spectator = POKER.rules.view(after, None)
+    assert spectator["you"] is None and not _keys(spectator) & POKER_SECRETS
+    # Chaos cards are playable only with events on and never in a limited match's last hand.
+    cfg = after.config
+    for seat in range(seats):
+        if "play_card" in POKER.rules.legal_actions(after, seat):
+            assert cfg.events_mode is not EventsMode.OFF
+            assert not (cfg.hand_limit and after.hand_no >= cfg.hand_limit)
+
+
+def _person(adapter: GameAdapter, state: Any, seat: int, rng: random.Random, keeps: bool) -> Any:
+    """Any legal action, as a person could send it. A chaos card goes now and then (never, for a
+    keeper), so hands also reach the end of a match full and a won draft forces a discard."""
+    rules = adapter.rules
+    legal = rules.legal_actions(state, seat)
+    moves = [k for k in legal if k != "play_card"]
+    plays = "play_card" in legal and not keeps and (not moves or rng.random() < 0.1)
+    kind = "play_card" if plays else rng.choice(moves)
+    data: dict[str, Any] = {"kind": kind}
+    if kind == "play_card":
+        data["index"] = rng.choice(rules.playable_indices(state, seat))
+    elif kind == "discard_card":
+        data["index"] = rng.randrange(3)  # one of the three old cards
+    elif kind == "raise":
+        me = state.players[seat]
+        data["amount"] = rng.randint(rules.min_raise_to(state), me.bet + me.chips)
+    elif kind == "bet":
+        cfg = state.config
+        data["amount"] = rng.randint(cfg.min_bet, min(cfg.max_bet, state.seats[seat].chips))
+    return rules.parse_action(seat, data)
+
+
+def _next(
+    adapter: GameAdapter, state: Any, kinds: list[str], seed: bytes, step: int, rng: random.Random
+) -> Any:
+    rules = adapter.rules
+    # Off turn, a person may play a chaos card now and then (poker: any time in a hand).
+    if rng.random() < 0.05:
+        idle = [
+            s
+            for s, kind in enumerate(kinds)
+            if kind == "person" and "play_card" in rules.legal_actions(state, s)
+        ]
+        if idle:
+            seat = rng.choice(idle)
+            return rules.parse_action(
+                seat,
+                {"kind": "play_card", "index": rng.choice(rules.playable_indices(state, seat))},
+            )
+    pending = rules.pending_seats(state)
+    assert pending, "someone always has to act"
+    seat = rng.choice(pending)
+    if rng.random() < 0.03:  # the turn clock runs out, whoever holds the seat
+        return adapter.timeout_action(seat)
+    if kinds[seat] in ("person", "keeper"):
+        return _person(adapter, state, seat, rng, keeps=kinds[seat] == "keeper")
+    style = adapter.bot_style(seat) if kinds[seat] == "bot" else adapter.takeover_style
+    bot_rng = Rng.from_seed(seed, f"bots:{step}:{seat}")
+    payload = adapter.bot_decide(rules.view(state, seat), style, bot_rng)
+    if payload is None:  # a bot with nothing to say waits for its clock
+        return adapter.timeout_action(seat)
+    return rules.parse_action(seat, payload)
+
+
+def play_room(adapter: GameAdapter, room: Any, seed: bytes, rng: random.Random) -> None:
+    rules = adapter.rules
+    over = PokerPhase.OVER if adapter is POKER else BlackjackPhase.OVER
+    cards = [c.id for c in (POKER_CARDS if adapter is POKER else BLACKJACK_CARDS)]
+    # The room's carried chaos hands, from an earlier match: half the seats start full, so a
+    # draft won there brings a 4th card and its discard.
+    sizes = (0, 1, 2, 3, 3, 3)
+    hands = tuple(tuple(rng.choices(cards, k=rng.choice(sizes))) for _ in range(room.seats))
+    kinds = [rng.choice(SEAT_KINDS) for _ in range(room.seats)]
+    config = adapter.build_config(room, room.seats, hands)
+    state = rules.setup(config, seed)
+    log: list[dict[str, Any]] = []
+    for step in range(MAX_ACTIONS):
+        if state.phase is over:
+            break
+        action = _next(adapter, state, kinds, seed, step, rng)
+        before = state
+        try:
+            transition = rules.apply(state, action)
+        except EngineError as exc:
+            raise AssertionError(f"{kinds[action.seat]} sent a refused {action}: {exc}") from exc
+        state = transition.state
+        if adapter is POKER:
+            _check_poker(before, state, room.seats)
+        else:
+            check_transition(before, transition)
+            check_views(state)
+        # At most 3 chaos cards; a 4th only while its owner picks which old one to discard.
+        assert all(len(p.chaos_hand) <= 3 + p.pending_discard for p in _people(state))
+        stored = adapter.action_to_json(action)
+        assert adapter.action_from_json(json.loads(json.dumps(stored))) == action
+        log.append(stored)
+    else:
+        raise AssertionError(f"no end after {MAX_ACTIONS} actions with {kinds}")
+    outcome = rules.outcome(state)
+    assert outcome is not None and outcome.winners
+    # The event store's log rebuilds the match exactly (recovery after a restart).
+    again = rules.setup(adapter.build_config(room, room.seats, hands), seed)
+    for stored in log:
+        again = rules.apply(again, adapter.action_from_json(stored)).state
+    assert again == state
+
+
+def _name(room: BlackjackRoomConfig | PokerRoomConfig) -> str:
+    """A test id like ``6seats-draft-r20`` or ``6seats-random-2000chips-nolimit-turbo``."""
+    head = f"{room.seats}seats-{room.events_mode}"
+    if isinstance(room, BlackjackRoomConfig):
+        return f"{head}-r{room.total_rounds}"
+    limit = f"{room.hand_limit}hands" if room.hand_limit else "nolimit"
+    return f"{head}-{room.starting_chips}chips-{limit}-{room.blind_speed}"
+
+
+def _seed(*parts: object) -> bytes:
+    """A different match seed for every setting."""
+    return hashlib.sha256(repr(parts).encode()).digest()[:16]
+
+
+@pytest.mark.parametrize("room", list(blackjack_rooms()), ids=_name)
+def test_every_21_room_plays_to_the_end(room: BlackjackRoomConfig) -> None:
+    play_room(BLACKJACK, room, _seed("21", room), random.Random(repr(room)))
+
+
+@pytest.mark.rooms  # 360 settings, about 6 min on one core: `pytest -m rooms -n auto`
+@pytest.mark.parametrize("room", list(poker_rooms()), ids=_name)
+def test_every_poker_room_plays_to_the_end(room: PokerRoomConfig) -> None:
+    play_room(POKER, room, _seed("poker", room), random.Random(repr(room)))
+
+
+@settings(max_examples=40, deadline=None)
+@given(
+    game=st.sampled_from(["21", "poker"]),
+    index=st.integers(0, 10_000),
+    seed=st.binary(min_size=16, max_size=16),
+    choices=st.integers(0, 2**32),
+)
+def test_any_room_with_any_seed_plays_to_the_end(
+    game: str, index: int, seed: bytes, choices: int
+) -> None:
+    rooms = list(blackjack_rooms() if game == "21" else poker_rooms())
+    adapter = BLACKJACK if game == "21" else POKER
+    play_room(adapter, rooms[index % len(rooms)], seed, random.Random(choices))
