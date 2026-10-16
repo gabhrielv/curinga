@@ -11,7 +11,7 @@ import { diffSnaps, type Snap, snapshot } from './snapshot'
  * The live poker table's motion layer (spec §8): after every render it reads what the table shows,
  * compares it with the last read and plays the difference, and says each action once for screen
  * readers in `liveRef`, the table's polite live region (written directly: no render per action).
- * Off for replays.
+ * Off without the reward layer (a bare table).
  */
 export function useTableMotion(rootRef: RefObject<HTMLElement | null>, liveRef: RefObject<HTMLElement | null>, view: PokerView,
   opts: { enabled: boolean; staging: boolean; names: string[] }): void {

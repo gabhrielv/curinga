@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from typing import Any, Literal
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Request, status
 from pydantic import BaseModel
@@ -9,7 +9,6 @@ from pydantic import BaseModel
 from app.api.deps import LimitsDep, UserDep
 from app.core.origin import require_trusted_origin
 from app.engine.catalog import CATALOG
-from app.services.replays import build_replay
 from app.services.room_config import RoomConfig
 from app.services.rooms import RoomService
 
@@ -85,8 +84,3 @@ async def room_summary(token: str, request: Request) -> RoomSummary:
 async def events_catalog(game: Literal["blackjack", "poker"] | None = None) -> list[EventCardOut]:
     cards = CATALOG.for_game(game) if game else CATALOG.all()
     return [EventCardOut.model_validate(card.metadata()) for card in cards]
-
-
-@router.get("/replays/{match_id}")
-async def replay(match_id: uuid.UUID, request: Request) -> dict[str, Any]:
-    return await build_replay(request.app.state.db, match_id)

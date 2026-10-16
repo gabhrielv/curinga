@@ -22,10 +22,10 @@ const ACTION_ORDER: BlackjackActionKind[] = ['hit', 'stand', 'double', 'split', 
 export interface BlackjackTableProps {
   view: BlackjackView
   names: string[]
-  onAction?: (action: ActionPayload) => void // omitted = read-only (spectator/replay)
+  onAction?: (action: ActionPayload) => void // omitted = read-only (the match is over)
   deadlines?: Record<string, number> // seat -> epoch ms
   held?: number | null // overrides the balance the reward layer holds (tests)
-  rewards?: boolean // stage outcomes, wins and sounds: the live table only, never replays
+  rewards?: boolean // stage outcomes, wins and sounds (the room's table); off, the table is bare
   /** Controls for the table's header (the pause), right of its numbers. */
   toolbar?: ReactNode
 }

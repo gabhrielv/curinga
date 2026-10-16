@@ -59,7 +59,7 @@ describe('the table’s motion layer', () => {
     expect(tags()).toEqual(['Apostou 300'])
   })
 
-  it('stays still on a replay', () => {
+  it('stays still without the reward layer (a bare table)', () => {
     const { rerender } = render(<PokerTable view={pokerView({ history: [] })} names={NAMES} />)
     rerender(<PokerTable view={pokerView({ history: [line(1, 'raise', 300)] })} names={NAMES} />)
     act(() => vi.advanceTimersByTime(10))

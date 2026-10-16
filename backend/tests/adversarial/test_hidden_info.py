@@ -123,6 +123,7 @@ async def test_a_player_never_receives_another_player_s_chaos_hand(
 async def test_a_running_match_has_no_replay(
     app: FastAPI, services: Any, client: AsyncClient
 ) -> None:
+    """There is no replay at all (spec F3 §7.4): nothing about a running match leaves by URL."""
     rooms, _ = services
     host = await make_user(app, "early_replay")
     room, token = await rooms.create(host, BlackjackRoomConfig(seats=2, events_mode="off"))
@@ -133,5 +134,5 @@ async def test_a_running_match_has_no_replay(
     assert room.match is not None
     await eventually(lambda: room.match is not None)
     r = await client.get(f"/api/replays/{room.match.id}")
-    assert r.status_code == 409 and "REPLAY_NOT_AVAILABLE" in r.json()["error"]
+    assert r.status_code == 404 and "NOT_FOUND" in r.json()["error"]
     assert room.match.seed.hex() not in r.text

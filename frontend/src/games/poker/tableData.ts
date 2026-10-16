@@ -35,8 +35,6 @@ export function useTableData(view: PokerView, names: string[]) {
   const spiedIndex = (seat: number): number | null =>
     you?.spied && you.spied.seat === seat && view.seats[seat]!.cards === 2 ? (spy?.card ?? 0) : null
   const faceUp = (seat: number): (string | null)[] | undefined => {
-    const shown = view.seats[seat]?.hole
-    if (shown && shown.length > 0) return shown // replays show every card
     const index = spiedIndex(seat)
     if (index !== null) return [index === 0 ? you!.spied!.card : null, index === 1 ? you!.spied!.card : null]
     return undefined

@@ -6,9 +6,9 @@ chaos is strategy, not just luck. Friends play in private rooms opened by link; 
 Slay-the-Spire-style solo run comes later.
 
 This repository is a portfolio project: the interesting parts are a server-authoritative design,
-a deterministic and provably fair engine, event sourcing with replay, and a juicy,
+a deterministic and provably fair engine, event sourcing with boot recovery, and a juicy,
 Balatro-inspired UI. Phase F1 (this code) ships multiplayer 21 with four chaos cards, the draft,
-bots, reconnection, rematches and verified replays.
+bots, reconnection, rematches and a seed every player can verify when the match ends.
 
 ## Architecture
 
@@ -21,7 +21,7 @@ bots, reconnection, rematches and verified replays.
  backend/app
    api/, ws/     thin: parse, authenticate, call a service, translate errors
    services/     business rules: auth, rooms, matches (timers, bots, reconnection),
-                 replays, boot recovery, housekeeping
+                 verification, boot recovery, housekeeping
    engine/       pure rules, stdlib only: RNG, commit-reveal, chaos events, 21, bots
    db/           SQLAlchemy models, repositories, Alembic migrations
 ```
@@ -39,7 +39,7 @@ bots, reconnection, rematches and verified replays.
 - **One error envelope** for REST and WebSocket: `{"error": {"CODE": {"message": "..."}}}`. The
   frontend translates by code (PT-BR and EN).
 
-## Provably fair replays
+## Provably fair matches
 
 1. When a match starts the server draws a 128-bit seed (`secrets.token_bytes(16)`) and publishes
    only `commit = SHA-256(seed ‖ match_id)`.
@@ -48,9 +48,10 @@ bots, reconnection, rematches and verified replays.
    for `deck`, `events`, `secret`, `bots`, `draft`. Players see outputs (the cards), but without
    the seed they cannot predict the next ones. The `0xFF` byte never occurs in UTF-8, so no
    match id can make a public commit collide with a stream key.
-3. When the match ends the seed is revealed. `GET /api/replays/{id}` re-simulates seed + action
-   log into frames, and the replay page recomputes the commit in the browser (WebCrypto) and shows
-   "verified" only if it matches what was published at the start.
+3. When the match ends the seed is revealed. The end screen recomputes the commit in every
+   player's browser (WebCrypto) and shows "verified" only if it matches what was published at the
+   start. `uv run python -m app.scripts.verify <match_id>` goes further: it re-simulates the seed
+   and the action log from the database and checks the stored result.
 
 ## Run it
 

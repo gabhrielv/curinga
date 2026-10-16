@@ -13,7 +13,7 @@ import uuid
 
 from app.core.config import get_settings
 from app.db.session import Database
-from app.services.replays import verify_match
+from app.services.verification import verify_match
 
 
 async def run(match_id: uuid.UUID) -> int:

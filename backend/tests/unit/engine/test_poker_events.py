@@ -63,7 +63,6 @@ def test_the_wild_position_stays_secret_until_that_card_is_dealt() -> None:
     s = rig(s, {0: "AS AD", 1: "7C 2H"}, board="AH AC KD 9S 4H")
     for seat in (0, 1, None):
         assert R.view(s, seat)["wild_index"] is None
-    assert R.replay_view(s)["wild_index"] == 3
     s = act(s, s.to_act, "call")  # type: ignore[arg-type]
     s = act(s, s.to_act, "check")  # type: ignore[arg-type]
     assert len(s.board) == 3 and R.view(s, 0)["wild_index"] is None  # the flop: positions 0-2
@@ -127,7 +126,7 @@ def test_the_spy_sees_one_card_and_everyone_sees_who_spied_whom() -> None:
         assert view["spy"] == {"spy": 0, "target": 2}
         if view["you"] is not None:
             assert view["you"]["spied"] is None
-    assert R.replay_view(s)["spy"] == {"spy": 0, "target": 2, "card": 1}
+    assert s.spy is not None and s.spy.card == 1
     assert next_hand(s).spy is None  # one hand only
 
 

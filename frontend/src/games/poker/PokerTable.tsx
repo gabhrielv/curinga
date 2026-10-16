@@ -22,9 +22,9 @@ import { TableCard } from './TableCard'
 export interface PokerTableProps {
   view: PokerView
   names: string[]
-  onAction?: (action: ActionPayload) => void // omitted = read-only (spectator/replay)
+  onAction?: (action: ActionPayload) => void // omitted = read-only (the match is over)
   deadlines?: Record<string, number> // seat -> epoch ms
-  /** The reward layer for this table (PokerRewardLayer); the live table only, never replays. */
+  /** The reward layer for this table (PokerRewardLayer); omitted, the table is bare and still. */
   rewards?: ReactNode
   /** Controls for the table's header (the pause), right of the hand and blinds. */
   toolbar?: ReactNode
@@ -41,7 +41,7 @@ export function PokerTable(props: PokerTableProps) {
   const d = useTableData(props.view, props.names)
   const root = useRef<HTMLDivElement>(null)
   const live = useRef<HTMLParagraphElement>(null)
-  // The motion layer plays on the live table only (it comes with the reward layer); replays stay still.
+  // The motion layer comes with the reward layer; a bare table stays still.
   useTableMotion(root, live, props.view, { enabled: props.rewards !== undefined, staging: d.staging, names: props.names })
   useTableAmbient(root, { desk: desktop, enabled: props.rewards !== undefined })
   return (

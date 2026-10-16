@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     room_idle_seconds: PositiveFloat = 600
     # A client that stops reading is dropped after this long, so it cannot hold a room's lock.
     send_timeout_seconds: PositiveFloat = 2
-    max_room_members: PositiveInt = 24  # players and spectators
+    max_room_members: PositiveInt = 24  # the seated and those waiting for the next match
     max_tabs_per_member: PositiveInt = 4
 
 

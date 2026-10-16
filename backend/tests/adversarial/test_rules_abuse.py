@@ -78,7 +78,9 @@ async def test_illegal_intents_are_refused_and_change_nothing(
     assert await _rejected(rooms, room, who["h"], payload) == code
 
 
-async def test_intents_for_another_match_or_from_a_spectator(app: FastAPI, services: Any) -> None:
+async def test_intents_for_another_match_or_from_a_seatless_member(
+    app: FastAPI, services: Any
+) -> None:
     rooms, _ = services
     room, who = await _setup(app, rooms, "other")
     assert (

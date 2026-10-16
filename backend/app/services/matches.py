@@ -152,7 +152,7 @@ class MatchService:
         outcome = match.adapter.rules.outcome(match.state)
         assert outcome is not None
         # Every seat's chaos hand seeds the room's next match, but other players' hands are
-        # never revealed (decision 3): they stay out of match_over, the saved result and replays.
+        # never revealed (decision 3): they stay out of match_over and the saved result.
         result = {
             "winners": list(outcome.winners),
             "scores": {str(k): v for k, v in outcome.scores.items()},
@@ -181,7 +181,6 @@ class MatchService:
                 "result": result,
                 "seed": match.seed.hex(),
                 "commit": match.commit,
-                "replay_url": f"/replay/{match.id}",
             }
         )
 

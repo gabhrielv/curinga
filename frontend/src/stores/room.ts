@@ -26,7 +26,6 @@ interface MatchOver {
   result: MatchResult
   seed: string
   commit: string
-  replayUrl: string
 }
 
 interface RoomStore {
@@ -85,7 +84,7 @@ export const useRoomStore = create<RoomStore>((set, get) => {
         break
       }
       case 'match_over':
-        set({ over: { matchId: msg.match_id, result: msg.result, seed: msg.seed, commit: msg.commit, replayUrl: msg.replay_url } })
+        set({ over: { matchId: msg.match_id, result: msg.result, seed: msg.seed, commit: msg.commit } })
         break
       case 'error':
         set({ lastError: parseEnvelope(msg) })

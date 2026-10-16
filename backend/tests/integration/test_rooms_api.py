@@ -99,8 +99,7 @@ async def test_room_creation_is_limited_per_user(
     assert (await other.post("/api/rooms", json=CONFIG)).status_code == 201
 
 
-async def test_replays_of_unknown_or_malformed_matches(client: AsyncClient) -> None:
-    missing = await client.get(f"/api/replays/{uuid.uuid4()}")
-    assert missing.status_code == 404 and "MATCH_NOT_FOUND" in missing.json()["error"]
-    malformed = await client.get("/api/replays/not-a-uuid")
-    assert malformed.status_code == 422 and "VALIDATION_ERROR" in malformed.json()["error"]
+async def test_there_is_no_replay_route(client: AsyncClient) -> None:
+    """Replays left the project (spec F3 §7.4): the old route is just an unknown path."""
+    r = await client.get(f"/api/replays/{uuid.uuid4()}")
+    assert r.status_code == 404 and "NOT_FOUND" in r.json()["error"]

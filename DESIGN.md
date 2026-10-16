@@ -205,9 +205,9 @@ The grain sits under every plate and is too faint to move these ratios.
 - **Every animation answers a game event** (bet, card, result, chaos, victory) or a tap. At
   rest only the five loops of the live poker table move (§10, "At rest"): the lamp, the dust,
   the twinkles, the rim light and my cards tilting toward the mouse. They stop under reduced
-  motion and never appear on replays. Where the browser cannot hold 25 fps with them (no GPU),
-  the lamp, the rim light and the dust go out for the tab's session (§10, "At rest"). No
-  breathing seats, no pulsing glows elsewhere.
+  motion. Where the browser cannot hold 25 fps with them (no GPU), the lamp, the rim light and
+  the dust go out for the tab's session (§10, "At rest"). No breathing seats, no pulsing glows
+  elsewhere.
 - **Engine:** Motion (`motion/react`) for component springs; GSAP (`frontend/src/table/`) for
   the poker table's motion; the reward layer's stagings keep WAAPI (`Element.animate`). Animate
   only `transform`, `opacity` and `filter`, with two exceptions on one element each: the turn
@@ -221,7 +221,6 @@ The grain sits under every plate and is too faint to move these ratios.
   Bets, dealt cards and busts answer at once. Stagings (a settled round, a chaos announcement,
   a won chaos card) play one at a time over the table, so the action bar stays usable. The
   plaque holds the old balance from the moment the result arrives until the count ends.
-  Replays never mount the layer: they are for study.
 - **Hand win tiers** by `delta / initial bet` of my seat: **3** if 2 or more, **2** on
   blackjack or 1.5 or more, **1** otherwise.
 
