@@ -41,6 +41,14 @@ describe('PokerRewardLayer, staged on the seats', () => {
     useRewardStore.getState().reset()
   })
 
+  it('tells screen readers what the seats do in the next hand while the finished one is staged', () => {
+    const { rerender } = render(<Table view={before} />)
+    rerender(<Table view={after(won())} />)
+    act(() => vi.advanceTimersByTime(400))
+    rerender(<Table view={{ ...after(won()), history: [{ seat: 1, kind: 'call', amount: 40, street: 'preflop', timed_out: false }] }} />)
+    expect(screen.getByText(/^A Rocha pagou/)).toBeInTheDocument()
+  })
+
   it('turns the all-in hands up, then runs the board out card by card and pops my hand', () => {
     const { rerender } = render(<Table view={before} />)
     rerender(<Table view={after(won())} />)

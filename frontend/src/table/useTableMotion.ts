@@ -49,9 +49,12 @@ export function useTableMotion(rootRef: RefObject<HTMLElement | null>, liveRef: 
     // A view that finishes a hand is drawn for one render before the reward layer stages that hand:
     // the motion skips it and goes on from what was shown before, into the staging.
     const finished = !opts.staging && lastView.current !== null && (view.last_hand?.hand ?? 0) > (lastView.current.last_hand?.hand ?? 0)
-    // While a finished hand is staged the live hand plays on unseen: its actions are not told on the table.
-    const acts = opts.staging || finished ? [] : newActions(lastView.current, view)
+    // While a finished hand is staged the live hand plays on unseen: its actions get no pill on the
+    // table, but screen readers still hear each one, once.
+    const said = newActions(lastView.current, view)
+    const acts = opts.staging || finished ? [] : [...said]
     lastView.current = view
+    if ((opts.staging || finished) && said.length > 0 && liveRef.current) liveRef.current.textContent = said.map(told).join('. ')
     if (finished && prev) return
     last.current = next
     if (!prev) return

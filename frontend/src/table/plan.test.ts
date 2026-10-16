@@ -20,6 +20,21 @@ describe('plan, callouts', () => {
 
 const card = { face: 'back', place: '', node: {} as Element, rect: { x: 0, y: 0, w: 40, h: 56 } }
 
+describe('plan, my cards when a hand is staged', () => {
+  it('slides my live cards from the bar to my plate instead of throwing them as a fold', () => {
+    const bar = (i: number) => ({ ...card, face: 'KH', rect: { x: 100 + i * 50, y: 600, w: 40, h: 56 } })
+    const steps = plan([
+      { kind: 'gone', key: '12:me-0', card: bar(0) }, { kind: 'gone', key: '12:me-1', card: bar(1) },
+      { kind: 'dealt', key: '12:seat-0-0' }, { kind: 'dealt', key: '12:seat-0-1' },
+    ], [], { me: 0, staging: true })
+    expect(steps.filter((s) => s.fx === 'throw' || s.fx === 'deal')).toEqual([])
+    expect(steps.filter((s) => s.fx === 'move')).toEqual([
+      { at: 0, fx: 'move', key: '12:seat-0-0', from: bar(0).rect },
+      { at: 0, fx: 'move', key: '12:seat-0-1', from: bar(1).rect },
+    ])
+  })
+})
+
 describe('plan, actions', () => {
   it('flies a call’s chips plainly and a raise’s higher, a pot-sized one hardest', () => {
     const chips = (key: string) => ({ kind: 'chips' as const, key, from: 0, to: 4, amount: 80, added: 80 })

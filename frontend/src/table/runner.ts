@@ -73,6 +73,20 @@ export class TableMotion {
     }
     this.hidden.clear()
     this.structuralUntil = 0
+    // A dropped flip or camera return would leave a card face down, or the table zoomed: every card
+    // goes back to the face React draws, and the stage to rest.
+    for (const card of this.root.querySelectorAll<HTMLElement>('[data-card-key]')) {
+      const inner = card.querySelector('.tc-in')
+      gsap.killTweensOf([card, inner])
+      gsap.set(card, { clearProps: 'transform' })
+      if (inner) gsap.set(inner, { clearProps: 'transform' })
+      card.classList.toggle('tc-down', card.getAttribute('data-face') === 'back')
+    }
+    const stage = this.root.querySelector('[data-reward="stage"]')
+    if (stage) {
+      gsap.killTweensOf(stage)
+      gsap.set(stage, { clearProps: 'transform' })
+    }
   }
 
   private hide(el: HTMLElement | null): void {
@@ -410,6 +424,8 @@ export class TableMotion {
       gsap.timeline({ delay: 0.3 + i * 0.06 })
         .fromTo(card, { x: deck.x - at.x, y: deck.y - at.y, scale: 0.66, rotation: -20 }, { x: first.x - at.x, y: first.y - at.y - i * 1.5, scale: 1, rotation: 0, duration: 0.38, ease: 'power3.out' })
         .to(card, { x: 0, y: 0, duration: 0.34, delay: 0.24 - i * 0.06, ease: 'power3.out', clearProps: 'transform' })
+      // A card the staging still hides (an all-in run-out) stays face down: the staging turns it.
+      if (card.getAttribute('data-face') === 'back') return
       this.tl.at(1300 + i * 150, () => {
         flip(card, { toUp: true })
         this.shine(card)
@@ -429,6 +445,8 @@ export class TableMotion {
       sample('slide')
       this.fly(card, true, 0, 0.66)
     })
+    // A card the staging still hides (an all-in run-out) arrives face down and stays so: the staging turns it.
+    if (card.getAttribute('data-face') === 'back') return
     const turnAt = step.suspense ? 2000 : 750
     if (step.suspense) {
       const stage = this.root.querySelector<HTMLElement>('[data-reward="stage"]')
