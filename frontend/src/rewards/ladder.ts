@@ -1,5 +1,6 @@
 import { boom, chord, clink, fanfare, sweep, thump, tick } from '../audio/sfx'
 import { burstGold, rainDrop } from '../design/effects'
+import { CHIP_MIX, chipNode } from '../design/chipArt'
 import { prefersReducedMotion } from '../design/motion'
 import type { HandRank } from '../net/protocol'
 import { fxLayer, type Timeline } from './effects'
@@ -15,7 +16,6 @@ import type { Rung } from './pokerDetect'
 const reduced = () => prefersReducedMotion()
 const GOLD = ['#ffe08a', '#fff1b8', '#f3dd92']
 const MINT = ['#3cffd0', '#eafff7', '#7a4dff']
-const CHIP_COLORS = ['#f3ebd9', '#6b1020', '#14583c']
 
 export interface Point { x: number; y: number }
 
@@ -224,7 +224,7 @@ export function chipFountain(tl: Timeline, at: Point, count: number, delay: numb
   for (let i = 0; i < count; i++) {
     tl.at(delay + i * 14, () => {
       const c = fixed(tl, 'reward-chip reward-chip-sm', at, 1800)
-      c.style.setProperty('--c', CHIP_COLORS[i % CHIP_COLORS.length]!)
+      c.appendChild(chipNode(CHIP_MIX[i % CHIP_MIX.length]!, 18, (i * 47) % 360))
       const vx = (Math.random() - 0.5) * 300, up = 110 + Math.random() * 130, fall = window.innerHeight - at.y + 40
       c.animate?.([{ transform: 'scale(.5)', opacity: 1 }, { transform: `translate(${vx * 0.45}px, ${-up}px) scale(1.2) scaleX(.3)`, offset: 0.35 },
         { transform: `translate(${vx * 0.75}px, ${-up * 0.6}px) scale(1.1)`, offset: 0.55 }, { transform: `translate(${vx}px, ${fall}px) scaleX(.4)`, opacity: 0.9 }],
@@ -238,7 +238,7 @@ export function coinRain(tl: Timeline, count: number, delay: number): void {
   for (let i = 0; i < count; i++) {
     tl.at(delay + Math.random() * 900, () => {
       const c = fixed(tl, 'reward-chip reward-chip-sm', { x: 20 + Math.random() * (window.innerWidth - 40), y: -24 }, 2000)
-      c.style.setProperty('--c', CHIP_COLORS[i % CHIP_COLORS.length]!)
+      c.appendChild(chipNode(CHIP_MIX[i % CHIP_MIX.length]!, 18, (i * 47) % 360))
       c.animate?.([{ transform: 'none' }, { transform: `translateY(${window.innerHeight * 0.5}px) scaleX(.2)`, offset: 0.5 }, { transform: `translateY(${window.innerHeight + 40}px)` }],
         { duration: 1100 + Math.random() * 700, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'forwards' })
       if (i % 5 === 0) clink()

@@ -43,6 +43,13 @@ describe('app shell', () => {
     expect(screen.getByRole('link', { name: 'Pular para o conteúdo' })).toHaveAttribute('href', '#main')
   })
 
+  it('draws every chip value once for the whole page, so each chip on it is a cheap reference', async () => {
+    mockApi({ 'GET /api/me': me() })
+    renderApp('/')
+    await screen.findByRole('heading', { name: 'Olá, ana_1' })
+    expect(document.querySelectorAll('symbol[id^="chip-"]')).toHaveLength(10)
+  })
+
   it('answers an unknown address with a way back', async () => {
     mockApi({ 'GET /api/me': me() })
     renderApp('/nada-aqui')

@@ -6,6 +6,7 @@ import { vignette } from '../rewards/ladder'
 import type { TableAction } from './actions'
 import { callout, camera, coins, feltFlash, flareRing, ghost, type Point, puff, quake, type Rect, ripple, slam, spawn, sparks, type TagTone } from './fx'
 import { flip } from './flip'
+import { DENOMINATIONS, type Denomination } from './pile'
 import type { Step } from './plan'
 
 export interface Texts {
@@ -25,6 +26,11 @@ const LENGTH: Record<Step['fx'], number> = {
 /** Steps that rebuild the table (a street, a hand): a new one more than a second behind cuts them short. */
 const STRUCTURAL = new Set<Step['fx']>(['collect', 'gather', 'flop', 'street', 'deal', 'pile'])
 const rnd = (a: number, b: number) => a + Math.random() * (b - a)
+/** The value a chip on the felt carries (data-value), for the chip flown to it. */
+const valueOf = (chip: Element | undefined): Denomination | undefined => {
+  const v = Number(chip?.getAttribute('data-value'))
+  return DENOMINATIONS.includes(v as Denomination) ? (v as Denomination) : undefined
+}
 const center = (el: Element): Point => {
   const r = el.getBoundingClientRect()
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
@@ -245,6 +251,7 @@ export class TableMotion {
     sample('handle', 0.45)
     const end = coins(this.tl, center(from), to, flown, {
       arc: f.arc, ms: f.ms, stagger: f.stagger,
+      values: Array.from({ length: flown }, (_, i) => valueOf(chips[Math.floor((i * chips.length) / flown)])),
       land: (i) => {
         for (const chip of chips.slice(Math.floor((i * chips.length) / flown), Math.floor(((i + 1) * chips.length) / flown))) {
           this.show(chip)
@@ -287,7 +294,8 @@ export class TableMotion {
     const to = this.abs(step.bet.rect)
     const f = this.flight(step.power)
     sample('handle', 0.45)
-    coins(this.tl, center(from), { x: to.x, y: to.y - 5 }, f.count, { arc: f.arc, ms: f.ms, stagger: f.stagger, land: (i) => sample(i === 0 ? 'collide' : 'lay', 0.75) })
+    const values = [...step.bet.node.querySelectorAll('[data-chip]')].reverse().map(valueOf)
+    coins(this.tl, center(from), { x: to.x, y: to.y - 5 }, f.count, { arc: f.arc, ms: f.ms, stagger: f.stagger, values, land: (i) => sample(i === 0 ? 'collide' : 'lay', 0.75) })
   }
 
   private knock(seat: number, still: boolean): void {

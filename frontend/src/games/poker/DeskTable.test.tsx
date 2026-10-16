@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LastHand } from '../../net/protocol'
 import { DESKTOP } from '../../design/useMedia'
 import { useRewardStore } from '../../rewards/store'
-import { chipsFor } from '../../table/chips'
 import { pokerSeat, pokerView } from './fixtures'
 import { PokerTable } from './PokerTable'
 
@@ -24,7 +23,10 @@ describe('PokerTable on the desktop (layout A)', () => {
     expect(within(screen.getByRole('region', { name: 'A Rocha' })).queryByText('80')).toBeNull()
     const stack = document.querySelector('[data-bet-key="1"]')!
     expect(stack).toHaveAttribute('data-amount', '80')
-    expect(stack.querySelectorAll('[data-chip]')).toHaveLength(chipsFor(80, 40))
+    // Valor chips that add up to the bet, and the pot as a pile that adds up to what is in the middle.
+    const worth = (el: Element) => [...el.querySelectorAll('[data-chip]')].reduce((s, c) => s + Number(c.getAttribute('data-value')), 0)
+    expect(worth(stack)).toBe(80)
+    expect(worth(document.querySelector('[data-reward="pile"]')!)).toBe(240 - pokerView().seats.reduce((s, x) => s + x.bet, 0))
     expect(stack).toHaveTextContent('80')
     expect(screen.getByText('Pote 240')).toBeInTheDocument()
     expect(document.querySelector('[data-reward="deck"]')).toBeInTheDocument()

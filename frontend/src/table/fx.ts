@@ -1,7 +1,9 @@
 import { gsap } from 'gsap'
 import { MotionPathPlugin } from 'gsap/MotionPathPlugin'
 import { Physics2DPlugin } from 'gsap/Physics2DPlugin'
+import { CHIP_MIX, chipNode } from '../design/chipArt'
 import { fxLayer, type Timeline } from '../rewards/effects'
+import type { Denomination } from './pile'
 
 gsap.registerPlugin(MotionPathPlugin, Physics2DPlugin)
 
@@ -17,7 +19,6 @@ export interface Point { x: number; y: number }
 export interface Rect extends Point { w: number; h: number }
 export type TagTone = 'plain' | 'gold' | 'dim' | 'danger' | 'small'
 
-export const CHIP_COLORS = ['#f3ebd9', '#6b1020', '#14583c']
 const GOLD = ['#f3dd92', '#ffd36b', '#fff6d6', '#d4af37']
 const jitter = (d: number) => (Math.random() * 2 - 1) * d
 const phone = () => typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1024
@@ -70,9 +71,11 @@ export interface Flight {
   delay?: number
   /** Runs as each chip touches down, in order. */
   land?: (i: number) => void
+  /** The chip each one is, in turn (the chips it lands as); a mix without. */
+  values?: (Denomination | undefined)[]
 }
 
-/** Clay chips arcing from one point to another, flipping in the air. Returns when the last one lands (ms). */
+/** Valor chips arcing from one point to another, flipping in the air. Returns when the last one lands (ms). */
 export function coins(tl: Timeline, from: Point, to: Point, count: number, f: Flight): number {
   const delay = f.delay ?? 0
   for (let i = 0; i < count; i++) {
@@ -80,7 +83,7 @@ export function coins(tl: Timeline, from: Point, to: Point, count: number, f: Fl
     tl.at(start, () => {
       const sx = from.x + jitter(8), sy = from.y + jitter(6), ex = to.x + jitter(2), ey = to.y + jitter(2)
       const c = spawn(tl, 'tm-coin', { x: sx, y: sy }, f.ms + 60)
-      c.style.setProperty('--c', CHIP_COLORS[i % CHIP_COLORS.length]!)
+      c.appendChild(chipNode(f.values?.[i] ?? CHIP_MIX[i % CHIP_MIX.length]!, 22, (i * 47) % 360))
       const mid = { x: (sx + ex) / 2 + jitter(12), y: Math.min(sy, ey) - f.arc + jitter(10) }
       const s = f.ms / 1000
       gsap.timeline()

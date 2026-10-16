@@ -1,4 +1,5 @@
 import { burstGold } from '../design/effects'
+import { CHIP_MIX, chipNode } from '../design/chipArt'
 import { prefersReducedMotion } from '../design/motion'
 import { tick } from '../audio/sfx'
 
@@ -89,9 +90,7 @@ export function pop(tl: Timeline, host: Element, text: string, opts: { top: numb
   transient(tl, host, el, delay + 1500)
 }
 
-const CHIP_COLORS = ['#f3ebd9', '#6b1020', '#14583c']
-
-/** Clay chips arcing from the hand to the balance stack, drawn in a fixed layer so no stage clips them. */
+/** Valor chips arcing from the hand to the balance stack, drawn in a fixed layer so no stage clips them. */
 export function flyChips(tl: Timeline, from: Element | null, to: Element | null, count: number, delay: number): void {
   if (reduced() || !to || count === 0) return
   const target = to.getBoundingClientRect()
@@ -102,7 +101,7 @@ export function flyChips(tl: Timeline, from: Element | null, to: Element | null,
     const chip = document.createElement('div')
     chip.className = 'reward-chip'
     chip.setAttribute('aria-hidden', 'true')
-    chip.style.setProperty('--c', CHIP_COLORS[i % CHIP_COLORS.length]!)
+    chip.appendChild(chipNode(CHIP_MIX[i % CHIP_MIX.length]!, 30, (i * 47) % 360))
     const sx = source.left + source.width / 2 - 15 + (Math.random() * 60 - 30)
     const sy = source.top + source.height / 2 - 15 + (Math.random() * 30 - 15)
     chip.style.left = `${sx}px`
