@@ -179,6 +179,16 @@ class RoomService:
             await self.matches.submit(room, user.id, match_id, version, dict(action))
 
     # ----------------------------------------------------------------- close
+    async def pause(self, conn: Connection, user: User) -> None:
+        room = self.room_of(conn)
+        async with room.lock:
+            await self.matches.pause(room, user.id)
+
+    async def resume(self, conn: Connection, user: User) -> None:
+        room = self.room_of(conn)
+        async with room.lock:
+            await self.matches.resume(room, user.id)
+
     async def close(self, conn: Connection, user: User) -> None:
         room = self.room_of(conn)
         if user.id != room.host_id:

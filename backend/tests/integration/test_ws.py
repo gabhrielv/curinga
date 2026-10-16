@@ -211,3 +211,24 @@ async def test_a_full_turn_over_the_socket(app: FastAPI) -> None:
         rooms = app.state.rooms
         for room in rooms.registry.all():
             room.cancel_tasks()
+
+
+async def test_pausing_and_resuming_over_the_socket(app: FastAPI) -> None:
+    async with ws_client_for(app) as ws_client:
+        token = await _create_room(ws_client)
+        async with aconnect_ws("/ws", ws_client) as ws:
+            await ws.send_json({"type": "join_room", "token": token})
+            await ws.send_json({"type": "take_seat", "seat": 0})
+            await ws.send_json({"type": "start_match"})
+            state: dict[str, Any] = {}
+            while state.get("type") != "room_state" or state["room"]["match"] is None:
+                state = await recv(ws)
+            await ws.send_json({"type": "pause_match"})
+            while state.get("type") != "room_state" or state["room"]["paused"] is None:
+                state = await recv(ws)
+            assert state["room"]["paused"]["resume_in"] is None  # alone against bots
+            await ws.send_json({"type": "resume_match"})
+            while state.get("type") != "room_state" or state["room"]["paused"] is not None:
+                state = await recv(ws)
+        for room in app.state.rooms.registry.all():
+            room.cancel_tasks()
