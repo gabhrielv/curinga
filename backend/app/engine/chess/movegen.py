@@ -23,6 +23,7 @@ from app.engine.chess.board import (
     WQ,
     Position,
     atoms_of,
+    square,
     square_name,
     with_kind,
 )
@@ -118,6 +119,27 @@ def attacked(board: tuple[int, ...], sq: int, by: int) -> bool:
                     return True
                 break
     return False
+
+
+def attacks_from(board: tuple[int, ...], sq: int) -> list[int]:
+    """The squares the piece on ``sq`` attacks (for forks and threats), whatever stands there."""
+    p = board[sq]
+    atoms = atoms_of(p)
+    out: list[int] = []
+    if atoms & KNIGHT:
+        out += KNIGHT_TARGETS[sq]
+    if atoms & KING:
+        out += KING_TARGETS[sq]
+    if atoms & PAWN:
+        out += PAWN_ATTACKS[(p >> 1) & 1][sq]
+    for flag, rays in ((BISHOP, DIAGONAL_RAYS[sq]), (ROOK, ORTHOGONAL_RAYS[sq])):
+        if atoms & flag:
+            for ray in rays:
+                for t in ray:
+                    out.append(t)
+                    if board[t]:
+                        break
+    return out
 
 
 def in_check(pos: Position) -> bool:
@@ -313,6 +335,28 @@ def perft(pos: Position, depth: int) -> int:
         if is_legal(pos, m, nxt):
             total += 1 if depth == 1 else perft(nxt, depth - 1)
     return total
+
+
+def move_from_uci(pos: Position, text: str) -> Move:
+    """A move written in UCI ("e2e4", "e7e8q"), built without generating moves: for trusted
+    sources (the opening book). Untrusted ones are matched against ``legal_moves``."""
+    frm, to, promotion = square(text[:2]), square(text[2:4]), text[4:]
+    p, target = pos.board[frm], pos.board[to]
+    dr, df = abs(to // 8 - frm // 8), abs(to % 8 - frm % 8)
+    jump = (dr, df) in ((1, 2), (2, 1))
+    flags = CAPTURE if target else 0
+    kind_bits = p & 0x1C
+    if kind_bits == _KING_KIND and df == 2:
+        return Move(frm, to, to, "", CASTLE)
+    if kind_bits == _PAWN_KIND:
+        if dr == 2:
+            flags |= DOUBLE
+        elif df and not target:
+            flags |= CAPTURE | EN_PASSANT
+    lands = slide(pos, frm, to, jump)
+    if lands != to:
+        flags |= SLIDE
+    return Move(frm, to, lands, promotion, flags | (JUMP if jump else 0))
 
 
 def uci(move: Move) -> str:
