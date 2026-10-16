@@ -77,6 +77,32 @@ describe('TableMotion', () => {
     expect(root.querySelector('p')).toHaveTextContent('Pote 370')
   })
 
+  it('keeps a card that moves later where it was until its turn: my live hand waits in the bar while a new hand is shuffled', () => {
+    const root = table('9S')
+    const card = root.querySelector('[data-card-key]')!
+    new TableMotion(root).play([{ at: 1100, fx: 'move', key: '12:board-4', from: { x: 300, y: 400, w: 40, h: 56 } }], texts, 0)
+    // Out of sight where the bar drew it (under the bar), so nothing of the new hand shows before its deal.
+    expect([gsap.getProperty(card, 'x'), gsap.getProperty(card, 'y')]).toEqual([300, 400])
+    expect((card as HTMLElement).style.opacity).toBe('0')
+    vi.advanceTimersByTime(1100)
+    expect((card as HTMLElement).style.opacity).toBe('')
+    finishTweens()
+    expect([gsap.getProperty(card, 'x'), gsap.getProperty(card, 'y'), gsap.getProperty(card, 'scale')]).toEqual([0, 0, 1])
+  })
+
+  it('shows my hand\'s name on the felt only when my cards get there', () => {
+    const root = document.createElement('div')
+    root.innerHTML = '<div data-place="felt"><span data-card-key="13:me-0" data-face="7S" class="tc"><span class="tc-in"></span></span></div><p data-reward="my-rank">Par</p>'
+    document.body.appendChild(root)
+    const name = root.querySelector<HTMLElement>('[data-reward="my-rank"]')!
+    new TableMotion(root).play([{ at: 1100, fx: 'move', key: '13:me-0', from: { x: 300, y: 400, w: 40, h: 56 } }], texts, 0)
+    expect(name.style.opacity).toBe('0')
+    vi.advanceTimersByTime(1100)
+    finishTweens() // the cards land
+    finishTweens() // the name fades in
+    expect(name.style.opacity).toBe('1')
+  })
+
   it('settles a dealt card with a little wobble', () => {
     const root = table('9S')
     new TableMotion(root).play([{ at: 0, fx: 'deal', key: '12:board-4', down: false }], texts, 0)

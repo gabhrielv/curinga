@@ -40,6 +40,8 @@ export class TableMotion {
   /** Bumped by cancel(): a GSAP callback of an older play finds it changed and does nothing. */
   private era = 0
   private hidden = new Set<HTMLElement>()
+  /** Cards a later move keeps where they were until their turn. */
+  private held = new Set<HTMLElement>()
   private structuralUntil = 0
   private texts: Texts = { tag: () => ({ text: '', tone: 'plain' }), amount: String }
   private me: number | null = null
@@ -75,6 +77,7 @@ export class TableMotion {
       el.style.removeProperty('opacity')
     }
     this.hidden.clear()
+    this.held.clear()
     this.structuralUntil = 0
     // A dropped flip or camera return would leave a card face down, or the table zoomed: every card
     // goes back to the face React draws, and the stage to rest.
@@ -103,9 +106,11 @@ export class TableMotion {
     this.hidden.delete(el)
   }
 
-  /** Before the first paint: what a step brings in waits hidden until its turn. */
+  /** Before the first paint: what a step brings in waits hidden until its turn, and a card that
+   * moves later waits where it was (my live hand in the bar while a new hand is shuffled). */
   private prepare(step: Step): void {
     switch (step.fx) {
+      case 'move': if (step.at > 0) this.hold(step); break
       case 'chips': this.chipsOf(step.key, step.from, step.to).forEach((chip) => this.hide(chip)); break
       case 'deal': case 'street': this.hide(this.card(step.key)); break
       case 'flop': step.keys.forEach((key) => this.hide(this.card(key))); break
@@ -379,11 +384,37 @@ export class TableMotion {
     this.tl.at(200, () => sample('place'))
   }
 
-  private move(step: StepOf<'move'>): void {
+  private hold(step: StepOf<'move'>): void {
     const card = this.card(step.key)
     if (!card) return
     const was = this.abs(step.from), now = center(card)
+    // Hidden where it was drawn, at that size (under the bar): it rises from there when its turn comes.
+    const width = card.offsetWidth
+    gsap.set(card, { x: was.x - now.x, y: was.y - now.y, scale: width > 0 ? step.from.w / width : 1 })
+    this.hide(card)
+    this.held.add(card)
+    // My hand's name stands beside my cards on the felt: it waits for them.
+    if (card.closest('[data-place="felt"]')) this.hide(this.root.querySelector<HTMLElement>('[data-reward="my-rank"]'))
+  }
+
+  private move(step: StepOf<'move'>): void {
+    const card = this.card(step.key)
+    if (!card) return
     sample('slide', 0.6)
+    if (this.held.delete(card)) {
+      const name = this.root.querySelector<HTMLElement>('[data-reward="my-rank"]')
+      this.show(card)
+      gsap.to(card, {
+        x: 0, y: 0, scale: 1, duration: 0.5, ease: 'power3.inOut',
+        onComplete: () => {
+          if (!name || !this.hidden.has(name)) return
+          this.show(name)
+          gsap.from(name, { opacity: 0, duration: 0.25 })
+        },
+      })
+      return
+    }
+    const was = this.abs(step.from), now = center(card)
     gsap.from(card, { x: was.x - now.x, y: was.y - now.y, duration: 0.5, ease: 'power3.inOut' })
   }
 
