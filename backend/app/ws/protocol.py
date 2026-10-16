@@ -50,6 +50,14 @@ class Intent(_Msg):
     action: dict[str, Any] = Field(max_length=4)
 
 
+class PauseMatch(_Msg):
+    type: Literal["pause_match"]
+
+
+class ResumeMatch(_Msg):
+    type: Literal["resume_match"]
+
+
 class CloseRoom(_Msg):
     type: Literal["close_room"]
 
@@ -66,6 +74,8 @@ AnyMessage = (
     | UpdateConfig
     | StartMatch
     | Intent
+    | PauseMatch
+    | ResumeMatch
     | CloseRoom
     | Ping
 )

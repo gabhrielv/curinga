@@ -56,6 +56,22 @@ MESSAGES: dict[str, dict[Locale, str]] = {
         "pt-BR": "A mesa mudou antes da sua jogada chegar.",
         "en": "The table changed before your action arrived.",
     },
+    "GAME_PAUSED": {
+        "pt-BR": "A mesa está pausada.",
+        "en": "The table is paused.",
+    },
+    "ALREADY_PAUSED": {
+        "pt-BR": "A mesa já está pausada.",
+        "en": "The table is already paused.",
+    },
+    "NOT_PAUSED": {
+        "pt-BR": "A mesa não está pausada.",
+        "en": "The table is not paused.",
+    },
+    "PAUSE_LIMIT": {
+        "pt-BR": "Você já usou as suas pausas desta partida.",
+        "en": "You have used your pauses for this match.",
+    },
     "CARD_NOT_PLAYABLE": {
         "pt-BR": "Essa carta não pode ser jogada agora.",
         "en": "That card cannot be played now.",

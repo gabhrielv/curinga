@@ -76,6 +76,17 @@ class LiveMatch:
         self.keys = new_keys
 
 
+@dataclass(frozen=True)
+class Pause:
+    """A paused table (spec §6, Pausa): who paused it, what each waiting clock had left, and when it
+    resumes on its own (None against bots)."""
+
+    by: uuid.UUID
+    name: str
+    left: dict[int, tuple[Hashable, float]]
+    resume_at: float | None
+
+
 @dataclass(eq=False)
 class RoomRuntime:
     id: uuid.UUID
@@ -95,6 +106,9 @@ class RoomRuntime:
     bot_task: asyncio.Task[None] | None = None
     idle_task: asyncio.Task[None] | None = None
     disconnect_tasks: dict[uuid.UUID, asyncio.Task[None]] = field(default_factory=dict)
+    pause: Pause | None = None
+    pause_task: asyncio.Task[None] | None = None
+    pauses_used: dict[uuid.UUID, int] = field(default_factory=dict)
     send_timeout: float = 2.0
 
     def is_connected(self, user_id: uuid.UUID) -> bool:
@@ -110,7 +124,13 @@ class RoomRuntime:
         return self.match if self.match is not None and not self.match.finished else None
 
     def cancel_tasks(self) -> None:
-        tasks = [self.timer_task, self.bot_task, self.idle_task, *self.disconnect_tasks.values()]
+        tasks = [
+            self.timer_task,
+            self.bot_task,
+            self.idle_task,
+            self.pause_task,
+            *self.disconnect_tasks.values(),
+        ]
         for task in tasks:
             if task is not None and task is not asyncio.current_task():
                 task.cancel()
@@ -142,6 +162,7 @@ class RoomRuntime:
                     for uid, conns in self.members.items()
                     if conns
                 ],
+                "paused": self._pause_payload(),
                 "match": None
                 if match is None
                 else {
@@ -165,6 +186,14 @@ class RoomRuntime:
             },
         }
 
+    def _pause_payload(self) -> dict[str, Any] | None:
+        if self.pause is None:
+            return None
+        resume_in = None
+        if self.pause.resume_at is not None:
+            resume_in = round(max(0.0, self.pause.resume_at - time.monotonic()), 1)
+        return {"by": str(self.pause.by), "name": self.pause.name, "resume_in": resume_in}
+
     def view_payload(self, user_id: uuid.UUID) -> dict[str, Any] | None:
         match = self.match
         if match is None:
@@ -181,7 +210,9 @@ class RoomRuntime:
             "deadlines": {
                 str(s): round(max(0.0, deadline - now), 1)
                 for s, (_, deadline) in self.deadlines.items()
-            },
+            }
+            if self.pause is None
+            else {str(s): round(left, 1) for s, (_, left) in self.pause.left.items()},
         }
 
     async def broadcast(self) -> None:

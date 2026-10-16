@@ -233,6 +233,10 @@ Todo o catálogo está sempre disponível para todos (não há desbloqueio de ev
   - Enquanto isso o jogo segue: no poker, passa ou desiste; no 21, para; no xadrez, o relógio corre.
   - Depois dos 90 s, **no poker e no 21 um bot assume** e o humano pode voltar quando quiser. **No xadrez 1v1 é derrota por abandono.**
 - **Timers:** 30 s por decisão no poker e no 21 (fase de aposta do 21: 20 s, e o timeout aposta o mínimo). Relógio no xadrez.
+- **Pausa:** quem está sentado pausa a partida, e qualquer pessoa sentada continua. Enquanto está pausada, os relógios congelam com o que faltava, os bots param e ninguém joga nem usa carta do caos (erro `GAME_PAUSED`). Quem guarda a pausa é o servidor, e ela não entra no log da partida, então o replay não muda.
+  - **Contra bots** (um só humano na partida): pausa quando quiser, pelo tempo que quiser.
+  - **Com amigos:** cada pessoa pausa até **3 vezes** por partida (`PAUSE_LIMIT`), e a mesa continua sozinha depois de **2 min**. Todo mundo vê quem pausou e quanto falta.
+  - Uma partida nova começa sem pausa e com todas as pausas de volta.
 
 ---
 

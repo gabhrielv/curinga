@@ -26,7 +26,9 @@ from app.ws.protocol import (
     JoinRoom,
     LeaveRoom,
     LeaveSeat,
+    PauseMatch,
     Ping,
+    ResumeMatch,
     StartMatch,
     TakeSeat,
     UpdateConfig,
@@ -148,6 +150,10 @@ async def _dispatch(
             await rooms.start_match(conn, user)
         case Intent(match_id=match_id, expected_version=version, action=action):
             await rooms.submit(conn, user, match_id, version, action)
+        case PauseMatch():
+            await rooms.pause(conn, user)
+        case ResumeMatch():
+            await rooms.resume(conn, user)
         case CloseRoom():
             await rooms.close(conn, user)
         case Ping():

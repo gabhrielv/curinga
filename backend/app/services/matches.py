@@ -19,7 +19,7 @@ from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
 from app.services.games import adapter_for
-from app.services.runtime import LiveMatch, RoomRuntime, SeatSlot
+from app.services.runtime import LiveMatch, Pause, RoomRuntime, SeatSlot
 
 log = logging.getLogger("curinga.matches")
 
@@ -90,6 +90,8 @@ class MatchService:
         live.refresh_keys()
         room.match = live
         room.deadlines.clear()
+        self._clear_pause(room)
+        room.pauses_used.clear()
         # A player who is gone when a rematch starts gets the usual grace, then a bot.
         for slot in seats:
             if slot.user_id is not None and not room.is_connected(slot.user_id):
@@ -113,6 +115,8 @@ class MatchService:
         seat = match.seat_of(user_id)
         if seat is None:
             raise AppError("FORBIDDEN", 403)
+        if room.pause is not None:
+            raise AppError("GAME_PAUSED", 409)
         if expected_version > match.version or expected_version < match.last_change[seat]:
             raise AppError("STALE_ACTION", 409)
         try:
@@ -166,6 +170,7 @@ class MatchService:
         room.hands.update(new_hands)
         match.finished = True
         room.deadlines.clear()
+        self._clear_pause(room)
         if room.timer_task is not None:
             room.timer_task.cancel()
         await room.broadcast()
@@ -188,6 +193,76 @@ class MatchService:
             await repo.finish_match(session, match.id, "aborted", None)
             await session.commit()
         match.finished = True
+        self._clear_pause(room)
+
+    # -------------------------------------------------------------- pause
+    async def pause(self, room: RoomRuntime, user_id: uuid.UUID) -> None:
+        """A seated player stops the clocks and the bots (spec §6, Pausa). Against bots it is
+        unlimited; with friends each pauses a few times a match and the table resumes on its own.
+        The pause lives in the room, never in the match log. Caller holds ``room.lock``."""
+        match = room.running_match()
+        if match is None:
+            raise AppError("MATCH_NOT_FOUND", 404)
+        if match.seat_of(user_id) is None:
+            raise AppError("FORBIDDEN", 403)
+        if room.pause is not None:
+            raise AppError("ALREADY_PAUSED", 409)
+        alone = sum(1 for slot in match.seats if slot.kind == "user") == 1
+        if not alone:
+            used = room.pauses_used.get(user_id, 0)
+            if used >= self.settings.pauses_per_player:
+                raise AppError("PAUSE_LIMIT", 409)
+            room.pauses_used[user_id] = used + 1
+        for task in (room.timer_task, room.bot_task):
+            if task is not None:
+                task.cancel()
+        room.timer_task = room.bot_task = None
+        now = time.monotonic()
+        wait = self.settings.pause_auto_resume_seconds
+        room.pause = Pause(
+            by=user_id,
+            name=room.names.get(user_id, "?"),
+            left={
+                seat: (key, max(0.0, deadline - now))
+                for seat, (key, deadline) in room.deadlines.items()
+            },
+            resume_at=None if alone else now + wait,
+        )
+        if not alone:
+            room.pause_task = asyncio.create_task(self._resume_later(room, wait))
+        await room.broadcast()
+
+    async def resume(self, room: RoomRuntime, user_id: uuid.UUID) -> None:
+        """Anyone seated resumes: each clock gets back what it had left.
+        Caller holds ``room.lock``."""
+        match = room.running_match()
+        if match is None:
+            raise AppError("MATCH_NOT_FOUND", 404)
+        if match.seat_of(user_id) is None:
+            raise AppError("FORBIDDEN", 403)
+        if room.pause is None:
+            raise AppError("NOT_PAUSED", 409)
+        await self._unpause(room)
+
+    async def _unpause(self, room: RoomRuntime) -> None:
+        pause = room.pause
+        self._clear_pause(room)
+        if pause is not None:
+            now = time.monotonic()
+            room.deadlines = {seat: (key, now + left) for seat, (key, left) in pause.left.items()}
+        await self.after_change(room)
+
+    def _clear_pause(self, room: RoomRuntime) -> None:
+        if room.pause_task is not None and room.pause_task is not asyncio.current_task():
+            room.pause_task.cancel()
+        room.pause_task = None
+        room.pause = None
+
+    async def _resume_later(self, room: RoomRuntime, delay: float) -> None:
+        await asyncio.sleep(delay)
+        async with room.lock:
+            if room.pause is not None and room.running_match() is not None:
+                await self._unpause(room)
 
     # ---------------------------------------------------- timers and bots
     async def after_change(self, room: RoomRuntime) -> None:
@@ -196,6 +271,8 @@ class MatchService:
         await room.broadcast()
 
     def _schedule_timer(self, room: RoomRuntime) -> None:
+        if room.pause is not None:  # the clocks wait in the pause
+            return
         match = room.running_match()
         if room.timer_task is not None:
             room.timer_task.cancel()
@@ -227,7 +304,7 @@ class MatchService:
         async with room.lock:
             room.timer_task = None
             match = room.running_match()
-            if match is None:
+            if match is None or room.pause is not None:
                 return
             now = time.monotonic()
             for seat, (key, deadline) in sorted(room.deadlines.items()):
@@ -243,7 +320,7 @@ class MatchService:
                 self._schedule_timer(room)
 
     def _schedule_bot(self, room: RoomRuntime) -> None:
-        if room.bot_task is not None and not room.bot_task.done():
+        if room.pause is not None or (room.bot_task is not None and not room.bot_task.done()):
             return
         if self._bot_move(room) is not None:
             room.bot_task = asyncio.create_task(self._bot_step(room))
@@ -271,6 +348,8 @@ class MatchService:
         await asyncio.sleep(self.settings.bot_delay_seconds)
         async with room.lock:
             room.bot_task = None
+            if room.pause is not None:
+                return
             move = self._bot_move(room)
             match = room.running_match()
             if move is None or match is None:

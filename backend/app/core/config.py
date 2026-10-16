@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     turn_seconds: PositiveFloat = 30
     reconnect_grace_seconds: PositiveFloat = 90
     bot_delay_seconds: NonNegativeFloat = 0.7
+    # The pause (spec §6, Pausa): with friends the table resumes on its own after this long,
+    # and each player pauses this many times a match.
+    pause_auto_resume_seconds: PositiveFloat = 120
+    pauses_per_player: PositiveInt = 3
     room_idle_seconds: PositiveFloat = 600
     # A client that stops reading is dropped after this long, so it cannot hold a room's lock.
     send_timeout_seconds: PositiveFloat = 2
