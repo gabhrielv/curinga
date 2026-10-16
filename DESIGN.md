@@ -198,7 +198,9 @@ The grain sits under every plate and is too faint to move these ratios.
 - **Every animation answers a game event** (bet, card, result, chaos, victory) or a tap. At
   rest only the five loops of the live poker table move (§10, "At rest"): the lamp, the dust,
   the twinkles, the rim light and my cards tilting toward the mouse. They stop under reduced
-  motion and never appear on replays. No breathing seats, no pulsing glows elsewhere.
+  motion and never appear on replays. Where the browser cannot hold 25 fps with them (no GPU),
+  the lamp, the rim light and the dust go out for the tab's session (§10, "At rest"). No
+  breathing seats, no pulsing glows elsewhere.
 - **Engine:** Motion (`motion/react`) for component springs; GSAP (`frontend/src/table/`) for
   the poker table's motion; the reward layer's stagings keep WAAPI (`Element.animate`). Animate
   only `transform`, `opacity` and `filter`, with two exceptions on one element each: the turn
@@ -372,7 +374,10 @@ and the rest on 07/10/2026 too (spec "Mesa de poker: espaço, movimento e vitór
 - **At rest** (the live table only; nothing under reduced motion): a warm lamp drifts over the
   felt (14 s), a light runs along the gold rim (15 s), a star twinkles every 1.1 to 2.5 s on a
   chip, the disc or the rim, and on the desktop dust floats in the lamp's light and my cards
-  tilt toward the mouse with a gloss.
+  tilt toward the mouse with a gloss. The felt watches its own frames in 3 s measures: when the
+  median frame is slower than 25 fps (a browser drawing without the GPU: 12 fps on a laptop that
+  holds 60 without them), the lamp, the rim light and the dust go out until the tab closes. A
+  30 fps cap (battery savers) keeps them; a few long stalls and a hidden tab do not count.
 - **My win on the desktop:** the ladder (§6) plays above the board, 1.3 times larger: the cards
   fly to a row 130 px over it, the name stands between that row and the board, and the amount
   pops where the pot lies; the chips leave the pot's pile for my balance.
