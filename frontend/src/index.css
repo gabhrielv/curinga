@@ -497,6 +497,10 @@
 .turn-ring.late rect {
   stroke: var(--color-danger);
 }
+/* A paused table (spec §6, Pausa): the ring holds where it was. */
+.turn-ring.frozen rect {
+  animation-play-state: paused;
+}
 @keyframes turn-ring {
   to { stroke-dashoffset: 100; }
 }

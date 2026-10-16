@@ -26,6 +26,8 @@ export interface PokerTableProps {
   deadlines?: Record<string, number> // seat -> epoch ms
   /** The reward layer for this table (PokerRewardLayer); the live table only, never replays. */
   rewards?: ReactNode
+  /** Controls for the table's header (the pause), right of the hand and blinds. */
+  toolbar?: ReactNode
 }
 
 /**
@@ -59,7 +61,7 @@ const plateAt = (spot: Spot) => ({
   top: `clamp(3.5rem, ${spot.top}%, calc(100% - 3.5rem))`,
 })
 
-function PhoneTable({ view, onAction, deadlines = {}, rewards, names, d, rootRef }: LayoutProps) {
+function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d, rootRef }: LayoutProps) {
   const { t, format, you, me, held, reveal, order, name, spyNote, spiedIndex, faceUp, marker, myTurn, board, wild, live, hole, handRank, inverted, hand } = d
 
   return (
@@ -72,6 +74,7 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, names, d, rootRef
           <span className={cx(view.blinds.doubled && 'text-chaos-mint')}>
             {t('poker.blinds', { small: format(view.blinds.small), big: format(view.blinds.big) })}
           </span>
+          {toolbar}
         </div>
         <ChaosCartouche active={view.events.active} pending={view.events.pending} names={names} />
         {view.draft.stake && (

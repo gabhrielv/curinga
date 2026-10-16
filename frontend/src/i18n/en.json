@@ -109,6 +109,14 @@
       "slow": "Slow",
       "normal": "Normal",
       "turbo": "Turbo"
+    },
+    "pause": {
+      "pause": "Pause",
+      "title": "Paused",
+      "mine": "You paused. The clocks stopped.",
+      "theirs": "{{name}} paused.",
+      "resumesIn": "The table resumes on its own in {{time}}.",
+      "resume": "Resume"
     }
   },
   "blackjack": {
@@ -230,7 +238,11 @@
     "INTERNAL_ERROR": "Something went wrong on our side.",
     "NETWORK": "Cannot reach the server.",
     "REPLAY_OUTDATED": "Replay unavailable: old rules.",
-    "REPLAY_ABORTED": "This match was stopped before the end and has no replay."
+    "REPLAY_ABORTED": "This match was stopped before the end and has no replay.",
+    "GAME_PAUSED": "The table is paused.",
+    "ALREADY_PAUSED": "The table is already paused.",
+    "NOT_PAUSED": "The table is not paused.",
+    "PAUSE_LIMIT": "You have used your pauses for this match."
   },
   "rewards": {
     "skip": "Skip",

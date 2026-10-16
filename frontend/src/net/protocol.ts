@@ -32,6 +32,8 @@ export interface RoomState {
   lobby: (LobbySeat | null)[]
   members: { user_id: string; name: string }[]
   match: { id: string; commit: string; version: number; finished: boolean; seats: MatchSeat[] } | null
+  /** The table is paused (spec §6, Pausa): who paused it and, with friends, when it resumes on its own. */
+  paused?: { by: string; name: string; resume_in: number | null } | null
 }
 
 export interface ChaosEventView {
@@ -236,5 +238,7 @@ export type ClientMessage =
   | { type: 'update_config'; config: RoomConfig }
   | { type: 'start_match' }
   | { type: 'intent'; match_id: string; expected_version: number; action: ActionPayload }
+  | { type: 'pause_match' }
+  | { type: 'resume_match' }
   | { type: 'close_room' }
   | { type: 'ping' }
