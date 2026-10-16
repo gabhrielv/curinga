@@ -37,6 +37,8 @@ jobs:
       - name: Create test databases
         run: psql postgresql://curinga:curinga@localhost:5433/curinga -f scripts/init-test-db.sql
       - run: uv sync --frozen
+      - name: Stockfish, for the chess client's test against the real binary
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends stockfish
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run mypy app

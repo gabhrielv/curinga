@@ -1,6 +1,7 @@
 """The chess bot's own brain (spec F3 §6): the opening book, then the minimax search, plus the
 choices around a move (Metamorfose offers, chaos cards, discards). Stockfish, which plays the
-clean positions, is the service's job (it is I/O); this module stays pure.
+clean positions, is the service's job (it is I/O); this module stays pure: ``plan`` leaves a
+clean position out of the book to Stockfish, ``decide`` plays everything with our own search.
 
 The bot reads only its seat's ``view``. In the Fog it searches its own pieces plus the other
 side's as it last saw them (``memory``), the same picture a human keeps in mind.
@@ -30,6 +31,7 @@ from app.engine.chess.board import (
     piece,
     square,
     square_name,
+    to_fen,
 )
 from app.engine.chess.events import FOG, ICE, LAVA, METAMORPHOSIS, MUTATION, ROLE_SWAP
 from app.engine.chess.movegen import Move, legal_moves, move_from_uci, pseudo_moves
@@ -159,12 +161,49 @@ def _book(view: dict[str, Any], pos: Position, rng: Rng) -> Move | None:
     return move_from_uci(pos, options[rng.randbelow(len(options))])
 
 
+@dataclass(frozen=True, slots=True)
+class AskStockfish:
+    """A clean position out of the book: the service asks Stockfish for the move (spec F3 §6.1)."""
+
+    fen: str
+    level: str
+
+
+def is_clean(view: dict[str, Any]) -> bool:
+    """What any chess engine understands: no event active or announced, no terrain, only the six
+    classical pieces with nothing grafted or temporary, and nobody in the Fog."""
+    terrain, marks = view["terrain"], view["marks"]
+    return (
+        not view["events"]["active"]
+        and not view["events"]["pending"]
+        and not view["fog"]["seats"]
+        and not (terrain["lava"] or terrain["ice"])
+        and not (terrain["announced"]["lava"] or terrain["announced"]["ice"])
+        and not (marks["burning"] or marks["temporary"] or marks["grafts"])
+        and all(ch in ".pnbrqkPNBRQK" for ch in view["board"])
+    )
+
+
+def engine_payload(view: dict[str, Any], uci: str | None) -> Payload | None:
+    """Stockfish's answer as a move payload, if it is one of the moves the server allows."""
+    if not uci or len(uci) not in (4, 5):
+        return None
+    for m in view["you"]["moves"]:
+        if (m["from"], m["to"], m["promotion"] or "") == (uci[:2], uci[2:4], uci[4:]):
+            return {"kind": "move", "from": m["from"], "to": m["to"], "promotion": m["promotion"]}
+    return None
+
+
 def choose_move(view: dict[str, Any], level: str, rng: Rng) -> Move:
     """The book move if there is one, otherwise the search's (a beginner sometimes slips)."""
     pos = position_from_view(view)
     book = _book(view, pos, rng)
     if book is not None:
         return book
+    return _search(view, pos, level, rng)
+
+
+def _search(view: dict[str, Any], pos: Position, level: str, rng: Rng) -> Move:
     spec = LEVELS.get(level, LEVELS[DEFAULT_LEVEL])
     searcher = Searcher(spec.budget, _pending(view), exact=spec.wobble > 0, seen=_seen(view))
     move, score, ranked = searcher.best(pos, _roots(view, pos))
@@ -218,7 +257,21 @@ def _card_to_play(view: dict[str, Any], pos: Position, rng: Rng) -> int | None:
 
 
 def decide(view: dict[str, Any], level: str | None, rng: Rng) -> Payload | None:
-    """What the bot sends, as a client would (or None when nothing is pending for it)."""
+    """What the bot sends with its own brain only, as a client would (or None when nothing is
+    pending for it): the book, then the search."""
+    out = _decide(view, level, rng, ask=False)
+    return None if isinstance(out, AskStockfish) else out
+
+
+def plan(view: dict[str, Any], level: str | None, rng: Rng) -> Payload | AskStockfish | None:
+    """Like ``decide``, but a clean position out of the book is left to Stockfish. If Stockfish
+    fails, ``decide`` on the same view and stream makes the same choices up to the search."""
+    return _decide(view, level, rng, ask=True)
+
+
+def _decide(
+    view: dict[str, Any], level: str | None, rng: Rng, *, ask: bool
+) -> Payload | AskStockfish | None:
     me = view.get("you")
     if not me or not me["legal"]:
         return None
@@ -235,4 +288,9 @@ def decide(view: dict[str, Any], level: str | None, rng: Rng) -> Payload | None:
         index = _card_to_play(view, pos, rng)
         if index is not None:
             return {"kind": "play_card", "index": index}
-    return _payload(choose_move(view, name, rng))
+    book = _book(view, pos, rng)
+    if book is not None:
+        return _payload(book)
+    if ask and is_clean(view):
+        return AskStockfish(to_fen(pos), name)
+    return _payload(_search(view, pos, name, rng))

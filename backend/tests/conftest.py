@@ -32,6 +32,8 @@ def settings() -> Settings:
         database_url=TEST_DB,
         allowed_origins=[ORIGIN],
         cookie_secure=True,
+        bot_workers=0,  # bots think inline: fast, and one process to reason about
+        stockfish_path="",  # our own chess AI; the Stockfish tests start their own engine
     )
 
 
