@@ -53,12 +53,14 @@ export function spawn(tl: Timeline, className: string, at: Point, ms: number): H
 /**
  * A node the table no longer shows (a folded card, a gathered bet), replayed over the page from
  * where it was. Its layout classes and inline position are neutralized: the holder places it.
+ * A node React removed flies as itself; one still in the page is React's (my bet shares its
+ * element with my blind's marker on the phone's felt), so only a copy of it flies.
  */
 export function ghost(tl: Timeline, node: Element, rect: Rect, ms: number): HTMLElement {
   const holder = spawn(tl, 'tm-ghost', rect, ms)
   holder.style.width = `${rect.w}px`
   holder.style.height = `${rect.h}px`
-  const el = node as HTMLElement
+  const el = (node.isConnected ? node.cloneNode(true) : node) as HTMLElement
   Object.assign(el.style, { position: 'static', left: 'auto', top: 'auto', translate: 'none', transform: 'none', margin: '0', opacity: '1' })
   holder.appendChild(el)
   return holder
