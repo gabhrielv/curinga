@@ -2,6 +2,7 @@
    (.superpowers/brainstorm/xadrez-motor/engine.js). The scene assembles a Frame every animation
    frame; the renderer draws it in three passes (see shaders.ts). */
 
+import type { BakedSprite } from './bake'
 import { camera } from './camera'
 import {
   FS_BLIT, FS_BLOB, FS_BLUR, FS_BOARD, FS_BRIGHT, FS_FLAT, FS_LINE, FS_PART, FS_POST, FS_SHADOW, FS_SHARD,
@@ -12,19 +13,8 @@ export type Vec2 = [number, number]
 export type Vec3 = [number, number, number]
 
 /** A baked piece or table object: two RGBA textures (normal + coverage, thickness/gold/AO/height)
- * and, for the clock and the book, a float texture of material ids. */
-export interface Sprite {
-  type: string
-  pose: string
-  scale: number
-  elev: number
-  w: number
-  h: number
-  ax: number
-  ay: number
-  t0: Uint8Array
-  t1: Uint8Array
-  t2: Float32Array | null
+ * and, for the clock and the book, a float texture of material ids; with its GPU copies once added. */
+export interface Sprite extends BakedSprite {
   tex0?: WebGLTexture
   tex1?: WebGLTexture
   tex2?: WebGLTexture
@@ -44,7 +34,7 @@ export interface SpriteDraw {
   lift: number
   dust: number
   frost: number
-  tint: number[]
+  tint: [number, number, number, number]
   axisPx: number
   z: number
   order?: number
@@ -152,6 +142,10 @@ type Programs = Record<
 >
 
 const ZERO4 = new Float32Array(4)
+// the dynamic buffers' sizes: a frame never draws more than these
+const MAX_PART = 4000
+const MAX_LINE = 600
+const MAX_SHARD_V = 6000
 
 export class Renderer {
   readonly canvas: HTMLCanvasElement
@@ -177,9 +171,13 @@ export class Renderer {
   private readonly vaoEmpty: WebGLVertexArrayObject
   private readonly dummy: WebGLTexture
   private readonly dummyF: WebGLTexture
+  private readonly maxTex: number
+  /** Every texture this renderer made (the render targets aside): dispose frees them. */
+  private readonly textures = new Set<WebGLTexture>()
   private targets: Targets | null = null
   private frameNo = 0
   private boardValid = false
+  private disposed = false
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -191,6 +189,7 @@ export class Renderer {
     this.aniso = gl.getExtension('EXT_texture_filter_anisotropic')
     this.anisoMax = this.aniso ? Math.min(16, gl.getParameter(this.aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) : 1
     gl.getExtension('OES_texture_float_linear')
+    this.maxTex = (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) || 4096
     this.p = {
       board: this.prog(VS_FULL, FS_BOARD), sprite: this.prog(VS_SPRITE, FS_SPRITE), shadow: this.prog(VS_SPRITE, FS_SHADOW),
       blob: this.prog(VS_BLOB, FS_BLOB), shard: this.prog(VS_SHARD, FS_SHARD), line: this.prog(VS_LINE, FS_LINE),
@@ -205,9 +204,8 @@ export class Renderer {
     gl.bindVertexArray(this.vaoQuad)
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
     // particles
-    const maxPart = 4000
-    this.partData = new Float32Array(maxPart * 12)
-    this.ovData = new Float32Array(maxPart * 12)
+    this.partData = new Float32Array(MAX_PART * 12)
+    this.ovData = new Float32Array(MAX_PART * 12)
     this.partBuf = must(gl.createBuffer())
     gl.bindBuffer(gl.ARRAY_BUFFER, this.partBuf)
     gl.bufferData(gl.ARRAY_BUFFER, this.partData.byteLength, gl.DYNAMIC_DRAW)
@@ -220,10 +218,9 @@ export class Renderer {
       gl.enableVertexAttribArray(1 + i); gl.vertexAttribPointer(1 + i, 4, gl.FLOAT, false, 48, i * 16); gl.vertexAttribDivisor(1 + i, 1)
     }
     // lines
-    const maxLine = 600
     this.lineBuf = must(gl.createBuffer())
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf)
-    gl.bufferData(gl.ARRAY_BUFFER, maxLine * 10 * 4, gl.DYNAMIC_DRAW)
+    gl.bufferData(gl.ARRAY_BUFFER, MAX_LINE * 10 * 4, gl.DYNAMIC_DRAW)
     this.vaoLine = must(gl.createVertexArray())
     gl.bindVertexArray(this.vaoLine)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quad)
@@ -233,10 +230,9 @@ export class Renderer {
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 40, 16); gl.vertexAttribDivisor(2, 1)
     gl.enableVertexAttribArray(3); gl.vertexAttribPointer(3, 2, gl.FLOAT, false, 40, 32); gl.vertexAttribDivisor(3, 1)
     // shards
-    const maxShardV = 6000
     this.shardBuf = must(gl.createBuffer())
     gl.bindBuffer(gl.ARRAY_BUFFER, this.shardBuf)
-    gl.bufferData(gl.ARRAY_BUFFER, maxShardV * 6 * 4, gl.DYNAMIC_DRAW)
+    gl.bufferData(gl.ARRAY_BUFFER, MAX_SHARD_V * 6 * 4, gl.DYNAMIC_DRAW)
     this.vaoShard = must(gl.createVertexArray())
     gl.bindVertexArray(this.vaoShard)
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 24, 0)
@@ -253,14 +249,33 @@ export class Renderer {
     this.vaoEmpty = must(gl.createVertexArray())
     gl.bindVertexArray(null)
     this.dummy = this.texFrom(1, 1, new Uint8Array([0, 0, 0, 0]), false)
-    this.dummyF = must(gl.createTexture()); gl.bindTexture(gl.TEXTURE_2D, this.dummyF)
+    this.dummyF = this.own(must(gl.createTexture())); gl.bindTexture(gl.TEXTURE_2D, this.dummyF)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(4))
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
   }
 
-  /** Stops drawing. The context stays with its canvas (React may mount the same canvas again, as
-   * StrictMode does), and goes with it when the canvas leaves the page. */
+  /** Stops drawing and frees on the GPU everything it made. The context itself stays with its
+   * canvas (React may mount the same canvas again, as StrictMode does), and goes with it when the
+   * canvas leaves the page. */
   dispose(): void {
+    if (this.disposed) return
+    this.disposed = true
+    const gl = this.gl
+    this.dropTargets()
+    for (const t of this.textures) gl.deleteTexture(t)
+    this.textures.clear()
+    for (const p of Object.values(this.p)) gl.deleteProgram(p)
+    this.locCache.clear()
+    for (const b of [this.quad, this.partBuf, this.lineBuf, this.shardBuf, this.flatBuf]) gl.deleteBuffer(b)
+    for (const v of [this.vaoQuad, this.vaoPart, this.vaoLine, this.vaoShard, this.vaoFlat, this.vaoEmpty]) gl.deleteVertexArray(v)
+  }
+
+  private own(t: WebGLTexture): WebGLTexture { this.textures.add(t); return t }
+
+  private dropTargets(): void {
+    const gl = this.gl, old = this.targets
+    if (!old) return
+    for (const k of ['board', 'bg', 'scene', 'b1', 'b1b', 'b2', 'b2b'] as const) { gl.deleteTexture(old[k].t); gl.deleteFramebuffer(old[k].fb) }
     this.targets = null
   }
 
@@ -272,8 +287,11 @@ export class Renderer {
       return s
     }
     const p = must(gl.createProgram())
-    gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs))
+    const v = mk(gl.VERTEX_SHADER, vs), f = mk(gl.FRAGMENT_SHADER, fs)
+    gl.attachShader(p, v); gl.attachShader(p, f)
     gl.linkProgram(p)
+    // the shaders go with the program from here on
+    gl.deleteShader(v); gl.deleteShader(f)
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('link: ' + (gl.getProgramInfoLog(p) ?? ''))
     return p
   }
@@ -287,7 +305,7 @@ export class Renderer {
   }
 
   private texFrom(width: number, height: number, data: Uint8Array, mip: boolean): WebGLTexture {
-    const gl = this.gl, t = must(gl.createTexture())
+    const gl = this.gl, t = this.own(must(gl.createTexture()))
     gl.bindTexture(gl.TEXTURE_2D, t)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, data)
@@ -300,7 +318,7 @@ export class Renderer {
   }
 
   texCanvas(cv: HTMLCanvasElement): WebGLTexture {
-    const gl = this.gl, t = must(gl.createTexture())
+    const gl = this.gl, t = this.own(must(gl.createTexture()))
     gl.bindTexture(gl.TEXTURE_2D, t)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv)
     if (this.aniso) gl.texParameterf(gl.TEXTURE_2D, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, this.anisoMax)
@@ -324,7 +342,7 @@ export class Renderer {
     s.tex0 = this.texFrom(s.w, s.h, s.t0, true)
     s.tex1 = this.texFrom(s.w, s.h, s.t1, true)
     if (s.t2) {
-      const gl = this.gl, t = must(gl.createTexture())
+      const gl = this.gl, t = this.own(must(gl.createTexture()))
       gl.bindTexture(gl.TEXTURE_2D, t)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, s.w, s.h, 0, gl.RGBA, gl.FLOAT, s.t2)
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST)
@@ -350,12 +368,10 @@ export class Renderer {
   }
 
   resize(w: number, h: number): void {
-    const gl = this.gl
+    if (this.disposed) return
+    w = Math.max(1, Math.min(Math.round(w), this.maxTex)); h = Math.max(1, Math.min(Math.round(h), this.maxTex))
     if (this.targets && this.targets.w === w && this.targets.h === h) return
-    if (this.targets) {
-      const old = this.targets
-      for (const k of ['board', 'bg', 'scene', 'b1', 'b1b', 'b2', 'b2b'] as const) { gl.deleteTexture(old[k].t); gl.deleteFramebuffer(old[k].fb) }
-    }
+    this.dropTargets()
     this.frameNo = 0; this.boardValid = false
     const w2 = Math.max(1, w >> 1), h2 = Math.max(1, h >> 1), w4 = Math.max(1, w >> 2), h4 = Math.max(1, h >> 2)
     this.targets = {
@@ -478,9 +494,9 @@ export class Renderer {
       p = P.part; gl.useProgram(p)
       gl.uniformMatrix3fv(this.u(p, 'uCam'), false, cam); gl.uniform2fv(this.u(p, 'uRes'), res)
       gl.bindBuffer(gl.ARRAY_BUFFER, this.partBuf)
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.partData, 0, f.partN * 12)
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.partData, 0, Math.min(f.partN, MAX_PART) * 12)
       gl.bindVertexArray(this.vaoPart)
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.partN)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.min(f.partN, MAX_PART))
     }
 
     // ---- pass C: bloom + post
@@ -517,9 +533,9 @@ export class Renderer {
       p = P.part; gl.useProgram(p)
       gl.uniformMatrix3fv(this.u(p, 'uCam'), false, cam); gl.uniform2fv(this.u(p, 'uRes'), res)
       gl.bindBuffer(gl.ARRAY_BUFFER, this.partBuf)
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.ovData, 0, f.ovN * 12)
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, f.ovData, 0, Math.min(f.ovN, MAX_PART) * 12)
       gl.bindVertexArray(this.vaoPart)
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.ovN)
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, Math.min(f.ovN, MAX_PART))
     }
   }
 
@@ -598,10 +614,11 @@ export class Renderer {
     gl.uniform4fv(this.u(p, 'uTint'), [0, 0, 0, 0])
     gl.uniform1f(this.u(p, 'uAxisPx'), item.axisPx); gl.uniform1f(this.u(p, 'uLens'), 0)
     gl.uniform3fv(this.u(p, 'uGlow'), [0, 0, 0])
+    const n = Math.min(item.n, MAX_SHARD_V)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.shardBuf)
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, item.data, 0, item.n * 6)
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, item.data, 0, n * 6)
     gl.bindVertexArray(this.vaoShard)
-    gl.drawArrays(gl.TRIANGLES, 0, item.n)
+    gl.drawArrays(gl.TRIANGLES, 0, n)
   }
 
   private drawLines(item: LinesDraw, f: Frame, res: Float32Array): void {
@@ -610,14 +627,15 @@ export class Renderer {
     gl.uniformMatrix3fv(this.u(p, 'uCam'), false, f.cam); gl.uniform2fv(this.u(p, 'uRes'), res)
     this.bindT(0, must(item.spr.tex0)); gl.uniform1i(this.u(p, 'uT0'), 0)
     gl.uniform3fv(this.u(p, 'uCol'), item.col)
+    const n = Math.min(item.n, MAX_LINE)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lineBuf)
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, item.data, 0, item.n * 10)
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, item.data, 0, n * 10)
     gl.bindVertexArray(this.vaoLine)
     // first the dark split, then a thin line of light inside it
     gl.uniform1i(this.u(p, 'uMode'), 0); gl.uniform1f(this.u(p, 'uWMul'), item.glowW)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, item.n)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n)
     gl.uniform1i(this.u(p, 'uMode'), 1); gl.uniform1f(this.u(p, 'uWMul'), 0.85)
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, item.n)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n)
   }
 }
 
