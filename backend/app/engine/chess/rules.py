@@ -41,6 +41,7 @@ from app.engine.chess.movegen import (
     CAPTURE,
     CASTLE,
     EN_PASSANT,
+    KNOCK,
     Move,
     attacks_from,
     in_check,
@@ -85,11 +86,14 @@ _CLIENT_KINDS = frozenset(
 )
 COLOR_NAMES = ("white", "black")
 _RIGHTS = (WK | WQ, BK | BQ)  # each colour's castling rights
+# Each colour's half of the board: what the Fog hides of that colour (spec F3 §4.7).
+HALF = (frozenset(range(32, 64)), frozenset(range(0, 32)))  # white: ranks 1-4; black: 5-8
 
 
 def position_key(pos: Position, scheduler: SchedulerState) -> tuple[object, ...]:
     """What makes two positions "the same" for repetition: the pieces (with their kind and
-    grafts, not their ids), the side to move, castling, en passant, terrain and active events."""
+    grafts, not their ids), the side to move, castling, en passant, terrain, the pieces the Ice
+    holds and active events."""
     return (
         tuple(shape_of(p) for p in pos.board),
         pos.turn,
@@ -97,6 +101,7 @@ def position_key(pos: Position, scheduler: SchedulerState) -> tuple[object, ...]
         pos.ep,
         tuple(sorted(pos.ice)),
         tuple(sorted(pos.lava)),
+        tuple(sorted(pos.locked)),
         tuple((e.card_id, e.remaining) for e in scheduler.active),
     )
 
@@ -387,6 +392,7 @@ class ChessRules:
         captured = pos.board[move.to]
         if move.flags & EN_PASSANT:
             captured = pos.board[move.to + (8 if pos.turn == WHITE else -8)]
+        knocked = pos.board[move.lands] if move.flags & KNOCK else 0
         nxt = make(pos, move)
         replies = legal_moves(nxt)
         check = in_check(nxt)
@@ -407,6 +413,7 @@ class ChessRules:
             check=check,
             mate=check and not replies,
             fork=fork_targets(nxt.board, move.lands),
+            knocked=kind_of(knocked) if knocked else "",
         )
         facts: list[Fact] = [
             Fact(
@@ -419,8 +426,9 @@ class ChessRules:
                 },
             )
         ]
-        if ply.capture:
-            facts.append(Fact("piece_captured", {"seat": seat, "piece": ply.capture}))
+        for taken in (ply.capture, ply.knocked):
+            if taken:
+                facts.append(Fact("piece_captured", {"seat": seat, "piece": taken}))
         if check:
             facts.append(Fact("check", {"seat": seat}))
         undo = replace(before, undo=None) if seat in cfg.takeback_seats else state.undo
@@ -687,10 +695,11 @@ class ChessRules:
 
     # ------------------------------------------------------------------ views
     def view(self, state: ChessState, seat: SeatId | None) -> View:
-        """What one seat sees. In the Fog (spec F3 §4.7) a seat sees only its own pieces: the
-        other side's pieces, moves and material never leave the server until it lifts, and no
-        other field tells what they did (castling rights, en passant, the 50-move count, the
-        opening, captures, my own checks and forks). The end of the match lifts it."""
+        """What one seat sees. In the Fog (spec F3 §4.7) a seat loses the other side's half: the
+        other side's pieces there, its moves that start or end there and its material never
+        leave the server until the Fog lifts, and no other field tells what they did (castling
+        rights, en passant, the 50-move count, the opening, captures, my own checks and forks).
+        The end of the match lifts it."""
         pos = state.pos
         fogged = seat in state.fog and state.phase is Phase.PLAYING
         hidden = state.colors[1 - seat] if fogged and seat is not None else None
@@ -730,7 +739,7 @@ class ChessRules:
             if opening is None or fogged
             else {"eco": opening[0], "name": opening[1], "family": family(opening[1])},
             "in_book": not fogged and in_book(pos),
-            "terrain": self._terrain(state),
+            "terrain": self._terrain(state, hidden),
             "marks": self._marks(state, hidden),
             "fog": {"seats": list(state.fog), "since": state.fog_since if state.fog else None},
             "events": {
@@ -760,24 +769,35 @@ class ChessRules:
             view["you"] = self._render_you(state, seat, fogged)
         return view
 
+    def _unseen(self, board: Sequence[int], sq: int, hidden: int | None) -> bool:
+        """Is the piece on ``sq`` one the Fog hides: the hidden colour's, on its own half?"""
+        p = board[sq]
+        return hidden is not None and bool(p) and color_of(p) == hidden and sq in HALF[hidden]
+
     def _masked(self, board: Sequence[int], hidden: int | None) -> tuple[int, ...]:
         if hidden is None:
             return tuple(board)
-        return tuple(0 if p and color_of(p) == hidden else p for p in board)
+        return tuple(0 if self._unseen(board, sq, hidden) else p for sq, p in enumerate(board))
 
     def _ply_hidden(self, state: ChessState, index: int, hidden: int) -> bool:
+        """A move of the hidden side made in the Fog that starts or ends on its half."""
+        ply = state.history[index]
         return (
             state.fog_since >= 0
             and index >= state.fog_since
-            and state.history[index].color == hidden
+            and ply.color == hidden
+            and any(sq in HALF[hidden] for sq in (ply.frm, ply.to, ply.lands))
         )
 
     def _captured(self, state: ChessState, hidden: int | None) -> list[list[dict[str, Any]]]:
-        """What each seat took, the Lava's victims included (marked)."""
+        """What each seat took (the Ice's knock-outs too), the Lava's victims included (marked)."""
         out: list[list[dict[str, Any]]] = [[], []]
         for i, ply in enumerate(state.history):
-            if ply.capture and not (hidden is not None and self._ply_hidden(state, i, hidden)):
-                out[state.colors.index(ply.color)].append({"piece": ply.capture, "burned": False})
+            if hidden is not None and self._ply_hidden(state, i, hidden):
+                continue
+            for taken in (ply.capture, ply.knocked):
+                if taken:
+                    out[state.colors.index(ply.color)].append({"piece": taken, "burned": False})
         for color, kind in state.burned:
             out[state.colors.index(1 - color)].append({"piece": kind, "burned": True})
         return out
@@ -789,7 +809,7 @@ class ChessRules:
                 material[state.colors.index(color_of(p))] += VALUES[kind_of(p)]
         return material
 
-    def _terrain(self, state: ChessState) -> dict[str, Any]:
+    def _terrain(self, state: ChessState, hidden: int | None) -> dict[str, Any]:
         announced: dict[str, list[str]] = {"lava": [], "ice": []}
         for event in state.scheduler.pending:
             kind = event.card_id.removeprefix("chess.")
@@ -798,6 +818,12 @@ class ChessRules:
         return {
             "lava": [square_name(sq) for sq in sorted(state.pos.lava)],
             "ice": [square_name(sq) for sq in sorted(state.pos.ice)],
+            # the pieces the Ice holds (but not the hidden ones in the Fog)
+            "locked": [
+                square_name(sq)
+                for sq in sorted(state.pos.locked)
+                if not self._unseen(state.pos.board, sq, hidden)
+            ],
             "announced": announced,
         }
 
@@ -808,19 +834,19 @@ class ChessRules:
         burning: list[dict[str, Any]] = []
         for uid, at in state.burning:
             sq = chaos.find(board, uid)
-            if sq >= 0 and color_of(board[sq]) != hidden:
+            if sq >= 0 and not self._unseen(board, sq, hidden):
                 turns = chaos.turns_until(state, color_of(board[sq]), at)
                 burning.append({"square": square_name(sq), "turns": turns})
         temporary: list[dict[str, Any]] = []
         for temp in state.temps:
             sq = chaos.find(board, temp.uid)
-            if sq >= 0 and color_of(board[sq]) != hidden:
+            if sq >= 0 and not self._unseen(board, sq, hidden):
                 turns = chaos.turns_until(state, color_of(board[sq]), temp.at + 1)
                 temporary.append({"square": square_name(sq), "turns": turns, "back": temp.kind})
         grafts = [
             {"square": square_name(sq), "extra": _atom_letters(extra_of(p))}
             for sq, p in enumerate(board)
-            if p and extra_of(p) and color_of(p) != hidden
+            if p and extra_of(p) and not self._unseen(board, sq, hidden)
         ]
         return {"burning": burning, "temporary": temporary, "grafts": grafts}
 
@@ -866,6 +892,7 @@ class ChessRules:
         if hidden is not None and self._ply_hidden(state, index, hidden):
             return {"color": COLOR_NAMES[ply.color], "hidden": True}
         masked = hidden is not None and state.fog_since >= 0 and index >= state.fog_since
+        own = ply.color != hidden  # my own moves in the Fog: whom they check or fork is hidden
         return {
             "color": COLOR_NAMES[ply.color],
             "hidden": False,
@@ -874,13 +901,14 @@ class ChessRules:
             "to": square_name(ply.to),
             "lands": square_name(ply.lands),
             "capture": ply.capture or None,
+            "knocked": ply.knocked or None,
             "promotion": ply.promotion or None,
             "castle": ply.castle or None,
             "hint": ply.hint,
             # My own moves in the Fog: whom they check or fork would show the hidden pieces.
-            "check": ply.check and not masked,
+            "check": ply.check and not (masked and own),
             "mate": ply.mate,
-            "fork": [] if masked else [square_name(sq) for sq in ply.fork],
+            "fork": [] if masked and own else [square_name(sq) for sq in ply.fork],
             "board": board_text(self._masked(ply.board, hidden if masked else None)),
         }
 

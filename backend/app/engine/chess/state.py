@@ -66,6 +66,7 @@ class Ply:
     check: bool = False
     mate: bool = False
     fork: tuple[int, ...] = ()  # squares the moved piece forks
+    knocked: str = ""  # kind the Ice's slide knocked out on the landing square, "" for none
 
 
 @dataclass(frozen=True, slots=True)

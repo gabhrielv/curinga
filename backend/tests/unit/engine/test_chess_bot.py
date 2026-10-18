@@ -128,6 +128,31 @@ def test_in_the_fog_the_bot_plays_against_the_pieces_it_remembers() -> None:
     assert (payload["from"], payload["to"]) in allowed
 
 
+def test_in_the_fog_the_bot_remembers_only_the_hidden_half() -> None:
+    """What stands on my own half is in sight: a piece remembered there that has gone is gone, and
+    a king seen in my half is not also remembered on its old square."""
+    state = announce(R.setup(ChessConfig(white=0), bytes(16)), FOG)
+    state = play(state, "e2e4 d7d5")  # the Fog comes
+    view = R.view(state, 1)
+    memory = view["you"]["memory"]
+    e6, e5 = square("e6"), square("e5")
+    view["you"]["memory"] = memory[:e6] + "N" + memory[e6 + 1 :]  # remembered on e6, now gone
+    view["board"] = view["board"][:e5] + "K" + view["board"][e5 + 1 :]  # white's king seen on e5
+    pos = position_from_view(view)
+    assert pos.board[square("e4")] and pos.board[square("g1")]  # white's half, as remembered
+    assert not pos.board[e6]  # black's own half is in sight: e6 is empty
+    assert pos.board[e5] and not pos.board[square("e1")]  # one white king, the seen one
+
+
+def test_the_bot_knows_which_pieces_the_ice_holds() -> None:
+    state = announce(
+        R.setup(ChessConfig(white=0), bytes(16)), "chess.ice", squares=["e4", "b5", "c6", "h3"]
+    )
+    state = play(state, "e2e4 e7e5")  # the Ice forms under the pawn on e4
+    pos = position_from_view(R.view(state, 0))
+    assert pos.locked == {square("e4")}
+
+
 def test_a_bot_with_nothing_to_decide_sends_nothing() -> None:
     state = R.setup(ChessConfig(white=0), bytes(16))
     assert decide(R.view(state, 1), "club", rng()) is None

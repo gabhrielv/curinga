@@ -6,6 +6,8 @@ from dataclasses import replace
 from typing import Any
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from app.engine.catalog import CATALOG
 from app.engine.chess import chaos
@@ -21,7 +23,16 @@ from app.engine.chess.board import (
     square,
     uid_of,
 )
-from app.engine.chess.events import FOG, ICE, LAVA, METAMORPHOSIS, MUTATION, ROLE_SWAP
+from app.engine.chess.events import (
+    FOG,
+    ICE,
+    LAVA,
+    METAMORPHOSIS,
+    MUTATION,
+    ROLE_SWAP,
+    terrain_scores,
+)
+from app.engine.chess.movegen import legal_moves
 from app.engine.chess.rules import ChessRules, position_key
 from app.engine.chess.state import Action, ChessConfig, ChessState, Temp
 from app.engine.core.rng import Rng
@@ -80,13 +91,58 @@ def test_the_catalog_holds_six_chess_cards_with_their_incompatibilities() -> Non
 
 
 # ----------------------------------------------------------------------------------------- Lava
-def test_terrain_squares_are_four_empty_squares_of_ranks_3_to_6_drawn_at_announcement() -> None:
-    state = R.setup(ChessConfig(white=0), bytes(16))
-    for n in range(30):
-        params = CATALOG.get(LAVA).resolve_on(Rng.from_seed(bytes([n]) * 16, "events"), state)  # type: ignore[misc]
+MIDGAME = "r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 8"
+WHITE_HALF = range(32, 48)  # ranks 4 and 3
+BLACK_HALF = range(16, 32)  # ranks 6 and 5
+
+
+def _near_king(state: ChessState, sq: int) -> bool:
+    return any(
+        k >= 0 and max(abs(k // 8 - sq // 8), abs(k % 8 - sq % 8)) <= 1 for k in state.pos.kings
+    )
+
+
+@settings(max_examples=60, deadline=None)
+@given(seed=st.binary(min_size=16, max_size=16))
+def test_terrain_falls_near_the_fight_two_squares_per_half(seed: bytes) -> None:
+    """Spec F3 §4.4: two empty squares on ranks 3-4 and two on ranks 5-6, never next to a king,
+    picked among the five most contested of each half."""
+    for state in (at(MIDGAME), at("4k3/8/8/3p4/4P3/8/8/4K3 w - - 0 1")):
+        params = CATALOG.get(LAVA).resolve_on(Rng.from_seed(seed, "events"), state)  # type: ignore[misc]
         squares = [square(s) for s in params["squares"]]
-        assert len(squares) == 4 and all(16 <= sq < 48 for sq in squares)
-        assert all(state.pos.board[sq] == 0 for sq in squares)
+        assert len(set(squares)) == 4
+        assert sum(sq in WHITE_HALF for sq in squares) == 2
+        assert sum(sq in BLACK_HALF for sq in squares) == 2
+        assert all(state.pos.board[sq] == 0 and not _near_king(state, sq) for sq in squares)
+        for half in (WHITE_HALF, BLACK_HALF):
+            scores = terrain_scores(state, half)
+            best = sorted(scores.values(), reverse=True)[:5]
+            for sq in squares:
+                if sq in half:
+                    assert scores[sq] + 80 >= best[-1]  # among the top five, give or take the draw
+
+
+def test_terrain_scores_favour_contested_crowded_squares() -> None:
+    state = at("4k3/8/2n5/3p4/4P3/5N2/8/4K3 w - - 0 1")
+    scores = terrain_scores(state, range(16, 48))
+    assert scores[square("d4")] == 300 + 2 * 60  # both knights attack it; d5 and e4 beside it
+    assert scores[square("c4")] == 120 + 60  # black's pawn attacks it; d5 beside it
+    assert scores[square("a3")] == 0
+    assert square("e4") not in scores and square("d5") not in scores  # occupied
+
+
+def test_terrain_never_falls_on_live_or_announced_terrain() -> None:
+    state = at(MIDGAME)
+    state = replace(state, pos=replace(state.pos, ice=frozenset({square("e4"), square("b4")})))
+    state = announce(state, FOG)
+    taken = announce(state, LAVA, squares=["g4", "a5", "b5", "h6"])
+    for n in range(40):
+        params = CATALOG.get(ICE).resolve_on(Rng.from_seed(bytes([n]) * 16, "events"), taken)  # type: ignore[misc]
+        assert not {"e4", "b4", "g4", "a5", "b5", "h6"} & set(params["squares"])
+
+
+def test_announced_terrain_shows_in_the_view() -> None:
+    state = R.setup(ChessConfig(white=0), bytes(16))
     announced = announce(state, LAVA, squares=["a4", "b5", "c6", "h3"])
     assert R.view(announced, 0)["terrain"]["announced"]["lava"] == ["a4", "b5", "c6", "h3"]
 
@@ -158,7 +214,66 @@ def test_the_ice_opens_at_the_boundary_and_pieces_slide_on_it() -> None:
     assert R.view(state, 0)["terrain"]["ice"] == ["c6", "b5", "a4", "h3"]
 
 
-# ------------------------------------------------------------------------------ Troca de papéis
+def test_a_knock_out_on_the_ice_counts_as_a_capture() -> None:
+    state = announce(at("4k3/8/8/n7/8/8/8/R3K3 w - - 0 1"), ICE, squares=["a4", "b5", "c6", "h3"])
+    state = play(state, "e1d1 e8d8")
+    out = R.apply(state, Action("move", 0, square("a1"), square("a4")))
+    ply = out.state.history[-1]
+    assert ply.lands == square("a5") and ply.capture == "" and ply.knocked == "n"
+    assert ("piece_captured", {"seat": 0, "piece": "n"}) in [(f.name, f.data) for f in out.facts]
+    view = R.view(out.state, 1)
+    assert view["captured"][0] == [{"piece": "n", "burned": False}]
+    assert view["history"][-1]["knocked"] == "n" and view["material"] == [5, 0]
+    assert out.state.pos.halfmove == 0
+
+
+def test_the_ice_locks_a_piece_standing_on_it_until_it_melts() -> None:
+    state = announce(at("4k3/8/8/8/R7/8/8/4K3 w - - 0 1"), ICE, squares=["a4", "b5", "c6", "h3"])
+    state = play(state, "e1d1 e8d8")  # the Ice forms under the rook
+    assert state.pos.locked == {square("a4")}
+    assert not any(m.frm == square("a4") for m in R.legal_moves(state, 0))
+    view = R.view(state, 0)
+    assert view["terrain"]["locked"] == ["a4"]
+    assert not any(m["from"] == "a4" for m in view["you"]["moves"])
+    state = play(state, "d1e1 d8e8 e1d1 e8d8 d1e1 d8e8 e1d1 e8d8")  # four full moves: it melts
+    assert state.pos.ice == frozenset() and state.pos.locked == frozenset()
+    assert any(m.frm == square("a4") for m in R.legal_moves(state, 0))
+
+
+def test_a_locked_piece_still_gives_check_and_can_be_taken() -> None:
+    state = announce(at("3k4/8/8/8/R6r/8/8/4K3 w - - 0 1"), ICE, squares=["a4", "b5", "c6", "h3"])
+    state = play(state, "e1e2 d8d7")
+    assert state.pos.locked == {square("a4")}
+    state = play(state, "e2e3 h4a4")  # black's rook takes it
+    assert state.pos.locked == frozenset() and kind_at(state, "a4") == "r"
+
+
+def test_the_ice_never_forms_under_a_king() -> None:
+    state = announce(at("4k3/8/8/8/8/8/R7/4K3 w - - 0 1"), ICE, squares=["d2", "b5", "c6", "h3"])
+    state = play(state, "e1d2 e8d7")  # the king stands on d2 when the Ice forms
+    assert square("d2") not in state.pos.ice and state.pos.locked == frozenset()
+    assert len(state.pos.ice) == 3
+
+
+def test_the_ice_never_locks_the_side_to_move_out_of_every_move() -> None:
+    """Spec F3 §4.3: the chaos never stalemates nor mates on its own. White's king has no square
+    and its rook on c4 is its only mobile piece: the Ice there leaves it free."""
+    squares = ["c4", "b5", "d6", "e6"]
+    stuck = announce(at("k5r1/8/8/8/2R5/7p/7P/7K b - - 0 1"), ICE, squares=squares)
+    stuck = mv(stuck, "a8b8")  # the boundary: the Ice forms
+    assert square("c4") in stuck.pos.ice and stuck.pos.locked == frozenset()
+    assert legal_moves(stuck.pos)
+    free = announce(at("k5r1/8/8/8/2R5/7p/7P/N6K b - - 0 1"), ICE, squares=squares)
+    free = mv(free, "a8b8")  # the knight can still move, so the rook is held
+    assert free.pos.locked == {square("c4")}
+
+
+def test_locked_pieces_belong_to_the_repetition_key() -> None:
+    state = at("4k3/8/8/8/R7/8/8/4K3 w - - 0 1")
+    locked = replace(state, pos=replace(state.pos, locked=frozenset({square("a4")})))
+    assert position_key(state.pos, state.scheduler) != position_key(locked.pos, state.scheduler)
+
+
 def test_a_role_swap_changes_black_at_the_boundary_and_white_one_ply_later() -> None:
     state = announce(at("r3k3/8/8/8/8/8/8/4K2R w - - 0 1"), ROLE_SWAP, rolls=[0, 0, 0, 0])
     state = play(state, "e1d1 e8d8")
@@ -196,21 +311,33 @@ def test_a_temporary_piece_goes_back_and_a_pawn_on_the_last_rank_becomes_a_queen
 
 
 # ---------------------------------------------------------------------------------------- Fog
-def test_in_the_fog_each_side_sees_only_its_own_pieces_and_moves() -> None:
+def test_in_the_fog_each_side_loses_only_the_other_side_s_half() -> None:
     state = announce(R.setup(ChessConfig(white=0), bytes(16)), FOG)
-    state = play(state, "e2e4 e7e5")  # the Fog comes
-    state = play(state, "g1f3")
+    state = play(state, "e2e4 d7d5")  # the Fog comes
     black = R.view(state, 1)
-    assert not any(ch.isupper() for ch in black["board"])  # no white piece at all
+    assert not any(ch.isupper() for ch in black["board"])  # every white piece is on its half
+    white = R.view(state, 0)
+    assert not any(ch.islower() for ch in white["board"])
+    state = play(state, "e4d5")  # white takes on black's half, from its own
+    black = R.view(state, 1)
     assert black["history"][-1] == {"color": "white", "hidden": True}
+    assert black["board"][square("d5")] == "P"  # the pawn now stands on black's half, in sight
     assert black["last_move"] is None and black["material"] is None
     assert black["you"]["memory"] is not None and "N" in black["you"]["memory"]
-    white = R.view(state, 0)
-    assert not any(ch.islower() for ch in white["board"]) and white["history"][-1]["to"] == "f3"
-    assert {"piece": "p", "burned": False} not in black["captured"][0]
-    state = play(state, "b8c6")  # the Fog lifts at this boundary
-    assert any(ch.isupper() for ch in R.view(state, 1)["board"])
-    assert R.view(state, 1)["history"][-2]["to"] == "f3"
+
+
+def test_in_the_fog_a_move_is_hidden_when_it_starts_or_ends_in_the_hidden_half() -> None:
+    """The Fog lasts one full move, so black is the one who sees white's move in it."""
+    fen = "4k3/7p/8/3N4/8/8/8/4K3 b - - 0 1"
+    state = mv(announce(at(fen), FOG), "h7h6")  # the Fog comes; white's knight is on black's half
+    inside = mv(state, "d5b6")  # a move inside black's half
+    black = R.view(inside, 1)
+    assert black["history"][-1]["to"] == "b6" and black["board"][square("b6")] == "N"
+    assert black["last_move"] == ["d5", "b6"]
+    away = mv(state, "d5e3")  # the knight goes back to white's half
+    black = R.view(away, 1)
+    assert black["history"][-1] == {"color": "white", "hidden": True}
+    assert "N" not in black["board"] and black["last_move"] is None
 
 
 def test_the_fog_leaks_nothing_beyond_my_legal_moves() -> None:
@@ -244,7 +371,7 @@ def test_a_fog_played_from_a_hand_blinds_only_the_opponent() -> None:
     state = play(state, "e2e4 e7e5")
     assert state.fog == (1,)
     assert any(ch.islower() for ch in R.view(state, 0)["board"])
-    assert not any(ch.isupper() for ch in R.view(state, 1)["board"])
+    assert not any(ch.isupper() for ch in R.view(state, 1)["board"][32:])  # white's half
 
 
 # ------------------------------------------------------------------------------------ Mutação

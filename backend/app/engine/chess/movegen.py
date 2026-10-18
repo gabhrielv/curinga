@@ -1,8 +1,9 @@
 """Move generation (spec F3 §5.2).
 
-Pseudo-legal moves come from each piece's atoms; applying a move lets the Ice slide the piece one
-square further; a move is legal when, after it, the mover's own king is not attacked and the king
-did not end on Lava. The search uses the same functions, so chaos rules live in one place.
+Pseudo-legal moves come from each piece's atoms (a piece the Ice holds has none); applying a move
+lets the Ice slide the piece one square further, knocking out an enemy piece there; a move is legal
+when, after it, the mover's own king is not attacked and the king did not end on Lava. The search
+uses the same functions, so chaos rules live in one place.
 """
 
 from __future__ import annotations
@@ -29,8 +30,8 @@ from app.engine.chess.board import (
     with_kind,
 )
 
-# Move flags.
-CAPTURE, EN_PASSANT, CASTLE, DOUBLE, SLIDE, JUMP = 1, 2, 4, 8, 16, 32
+# Move flags. KNOCK: the slide knocks out the enemy piece on the square after the Ice.
+CAPTURE, EN_PASSANT, CASTLE, DOUBLE, SLIDE, JUMP, KNOCK = 1, 2, 4, 8, 16, 32, 64
 
 
 class Move(NamedTuple):
@@ -156,7 +157,8 @@ def _sign(x: int) -> int:
 def slide(pos: Position, frm: int, to: int, jump: bool) -> int:
     """Where a piece played from ``frm`` to ``to`` ends. On Ice it goes one square further in the
     direction of its move (a knight along the long leg of its L) if that square is on the board
-    and empty; it never captures and never chains."""
+    and empty or holds an enemy piece other than the king, which it knocks out; it never
+    chains."""
     if to not in pos.ice:
         return to
     dr, df = to // 8 - frm // 8, to % 8 - frm % 8
@@ -167,7 +169,10 @@ def slide(pos: Position, frm: int, to: int, jump: bool) -> int:
     if not _on(r, f):
         return to
     nxt = r * 8 + f
-    return nxt if pos.board[nxt] == 0 else to
+    q = pos.board[nxt]
+    if q == 0 or ((q >> 1) & 1 != pos.turn and q & 0x1C != _KING_KIND):
+        return nxt
+    return to
 
 
 def pseudo_moves(pos: Position) -> list[Move]:
@@ -176,10 +181,11 @@ def pseudo_moves(pos: Position) -> list[Move]:
     board, me = pos.board, pos.turn
     mine = 1 | (me << 1)
     ice = pos.ice
+    locked = pos.locked
     out: list[Move] = []
     append = out.append
     for sq, p in enumerate(board):
-        if p & 3 != mine:
+        if p & 3 != mine or (locked and sq in locked):
             continue
         atoms = KIND_ATOMS[(p >> 2) & 7] | ((p >> 5) & 31)
         if atoms & PAWN:
@@ -211,14 +217,18 @@ def pseudo_moves(pos: Position) -> list[Move]:
 
 
 def pseudo_captures(pos: Position) -> list[Move]:
-    """Only the captures and promotions (the quiescence search's moves)."""
+    """Only the captures (knock-outs on the Ice included) and promotions (the quiescence search's
+    moves)."""
+    if pos.ice:
+        return [m for m in pseudo_moves(pos) if m.flags & (CAPTURE | KNOCK) or m.promotion]
     board, me = pos.board, pos.turn
     mine = 1 | (me << 1)
     enemy = 1 | ((1 - me) << 1)
     ice = pos.ice
+    locked = pos.locked
     out: list[Move] = []
     for sq, p in enumerate(board):
-        if p & 3 != mine:
+        if p & 3 != mine or (locked and sq in locked):
             continue
         atoms = KIND_ATOMS[(p >> 2) & 7] | ((p >> 5) & 31)
         if atoms & PAWN:
@@ -251,10 +261,15 @@ def pseudo_captures(pos: Position) -> list[Move]:
     return out
 
 
+def _slid(pos: Position, to: int, lands: int, flags: int) -> int:
+    if lands != to:
+        flags |= SLIDE | (KNOCK if pos.board[lands] else 0)
+    return flags
+
+
 def _add(pos: Position, out: list[Move], frm: int, to: int, flags: int, *, jump: bool) -> None:
     lands = slide(pos, frm, to, jump)
-    if lands != to:
-        flags |= SLIDE
+    flags = _slid(pos, to, lands, flags)
     out.append(Move(frm, to, lands, "", flags | (JUMP if jump else 0)))
 
 
@@ -311,8 +326,7 @@ def _pawn_moves(pos: Position, sq: int, out: list[Move]) -> None:
 
 def _pawn_add(pos: Position, out: list[Move], frm: int, to: int, flags: int) -> None:
     lands = slide(pos, frm, to, jump=False)
-    if lands != to:
-        flags |= SLIDE
+    flags = _slid(pos, to, lands, flags)
     last_row = 0 if pos.turn == WHITE else 7
     if lands // 8 == last_row:
         for kind in pos.promotions[pos.turn]:
@@ -355,8 +369,15 @@ def make(pos: Position, move: Move) -> Position:
     if is_king:
         rights &= ~_KING_RIGHTS[me]
     rights &= ~_CORNER_RIGHTS.get(move.frm, 0) & ~_CORNER_RIGHTS.get(move.to, 0)
+    rights &= ~_CORNER_RIGHTS.get(move.lands, 0)
     ep = (move.frm + move.to) // 2 if move.flags & DOUBLE and move.lands == move.to else -1
-    reset = move.flags & CAPTURE or p & 0x1C == _PAWN_KIND
+    reset = move.flags & (CAPTURE | KNOCK) or p & 0x1C == _PAWN_KIND
+    locked = pos.locked
+    if locked:  # a piece taken from the Ice takes its lock with it
+        gone = {move.to, move.lands}
+        if move.flags & EN_PASSANT:
+            gone.add(move.to + (8 if me == WHITE else -8))
+        locked = locked - gone
     kings = pos.kings
     if is_king:
         kings = (move.lands, kings[1]) if me == WHITE else (kings[0], move.lands)
@@ -371,6 +392,7 @@ def make(pos: Position, move: Move) -> Position:
         ice=pos.ice,
         lava=pos.lava,
         promotions=pos.promotions,
+        locked=locked,
     )
 
 
@@ -419,8 +441,7 @@ def move_from_uci(pos: Position, text: str) -> Move:
         elif df and not target:
             flags |= CAPTURE | EN_PASSANT
     lands = slide(pos, frm, to, jump)
-    if lands != to:
-        flags |= SLIDE
+    flags = _slid(pos, to, lands, flags)
     return Move(frm, to, lands, promotion, flags | (JUMP if jump else 0))
 
 

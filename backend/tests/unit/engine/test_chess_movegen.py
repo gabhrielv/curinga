@@ -18,8 +18,10 @@ from app.engine.chess.endings import can_mate, insufficient
 from app.engine.chess.movegen import (
     CAPTURE,
     EN_PASSANT,
+    KNOCK,
     SLIDE,
     Move,
+    attacked,
     in_check,
     legal_moves,
     make,
@@ -94,8 +96,39 @@ def test_promotion_offers_four_pieces_or_the_mutant_three() -> None:
 def test_a_slider_slides_one_square_further_if_it_is_free() -> None:
     pos = position(KINGS_ONLY.replace("7K", "R6K"), ice="a4")
     assert targets(pos, "a1")["a4"] == "a5"
-    blocked = position(KINGS_ONLY.replace("7K", "R6K"), ice="a4", a5=(BLACK, "p"))
-    assert targets(blocked, "a1")["a4"] == "a4"  # the slide never captures: it stays on the Ice
+    blocked = position(KINGS_ONLY.replace("7K", "R6K"), ice="a4", a5=(WHITE, "p"))
+    assert targets(blocked, "a1")["a4"] == "a4"  # its own piece stops it on the Ice
+
+
+def test_a_slide_knocks_out_an_enemy_piece_on_the_next_square() -> None:
+    pos = position(KINGS_ONLY.replace("7K", "R6K"), ice="a4", a5=(BLACK, "p"))
+    move = next(m for m in legal_moves(pos) if m.frm == square("a1") and m.to == square("a4"))
+    assert move.lands == square("a5") and move.flags & SLIDE and move.flags & KNOCK
+    assert not move.flags & CAPTURE  # nothing stood on a4
+    after = make(replace(pos, halfmove=7), move)
+    assert after.board[square("a4")] == 0 and kind_of(after.board[square("a5")]) == "r"
+    assert after.halfmove == 0
+
+
+def test_a_slide_never_knocks_out_a_king() -> None:
+    pos = position("8/8/8/k7/8/8/8/R6K w - - 0 1", ice="a4")
+    assert targets(pos, "a1")["a4"] == "a4"  # the king on a5 stops the slide (and is in check)
+
+
+def test_a_capture_on_ice_may_knock_out_a_second_piece() -> None:
+    pos = position(KINGS_ONLY.replace("7K", "R6K"), ice="a4", a4=(BLACK, "n"), a5=(BLACK, "b"))
+    move = next(m for m in legal_moves(pos) if m.frm == square("a1") and m.to == square("a4"))
+    assert move.lands == square("a5") and move.flags & CAPTURE and move.flags & KNOCK
+    after = make(pos, move)
+    assert after.board[square("a4")] == 0 and kind_of(after.board[square("a5")]) == "r"
+
+
+def test_knights_and_pawns_knock_out_along_their_slide() -> None:
+    knight = position(KINGS_ONLY.replace("7K", "6NK"), ice="f3", f4=(BLACK, "q"))
+    assert targets(knight, "g1")["f3"] == "f4"
+    pawn = position("k7/8/8/4P3/8/8/8/7K w - - 0 1", ice="e6", e7=(BLACK, "r"))
+    move = next(m for m in legal_moves(pawn) if m.frm == square("e5"))
+    assert move.lands == square("e7") and move.flags & KNOCK
 
 
 def test_the_slide_never_chains() -> None:
@@ -141,6 +174,21 @@ def test_legality_is_judged_where_the_piece_lands() -> None:
     pos = position("k7/8/8/r7/8/4K3/8/8 w - - 0 1", ice="e4")  # e4 slides the king to e5
     assert "e4" not in targets(pos, "e3")
     assert "d4" in targets(pos, "e3")
+
+
+def test_a_locked_piece_does_not_move_but_still_attacks_and_can_be_taken() -> None:
+    pos = replace(position("4k3/8/8/8/R7/8/8/4K3 w - - 0 1"), locked=frozenset({square("a4")}))
+    assert targets(pos, "a4") == {}
+    assert attacked(pos.board, square("a8"), WHITE)  # it still attacks along its file
+    taker = replace(position("4k3/8/8/8/R6r/8/8/4K3 b - - 0 1"), locked=frozenset({square("a4")}))
+    capture = next(m for m in legal_moves(taker) if m.to == square("a4"))
+    assert make(taker, capture).locked == frozenset()  # the lock goes with the piece
+
+
+def test_the_capture_generator_counts_knock_outs_as_captures() -> None:
+    pos = position(KINGS_ONLY.replace("7K", "R6K"), ice="a4", a5=(BLACK, "p"))
+    knock, take = (square("a4"), square("a5")), (square("a5"), square("a5"))
+    assert {(m.to, m.lands) for m in pseudo_captures(pos)} == {knock, take}
 
 
 # ---------------------------------------------------------------------------------------- Lava

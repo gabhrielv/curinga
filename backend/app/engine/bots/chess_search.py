@@ -49,7 +49,7 @@ class Pending:
 
 
 def _key(pos: Position) -> TTKey:
-    return (pos.board, pos.turn, pos.castling, pos.ep, pos.lava, pos.ice)
+    return (pos.board, pos.turn, pos.castling, pos.ep, pos.lava, pos.ice, pos.locked)
 
 
 class Searcher:

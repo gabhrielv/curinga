@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
 from app.engine.chess import chaos
-from app.engine.chess.board import MUTANT_PROMOTIONS, STANDARD_PROMOTIONS, square, square_name
+from app.engine.chess.board import (
+    BLACK,
+    MUTANT_PROMOTIONS,
+    STANDARD_PROMOTIONS,
+    WHITE,
+    color_of,
+    square,
+    square_name,
+)
+from app.engine.chess.movegen import attacked, legal_moves
 from app.engine.chess.state import ChessState
 from app.engine.core.rng import Rng
 from app.engine.events.catalog import ActiveEvent, ChaosCardDef, Rarity, Trigger, WhenPlayed
@@ -18,16 +27,62 @@ ROLE_SWAP = "chess.role_swap"
 FOG = "chess.fog"
 MUTATION = "chess.mutation"
 METAMORPHOSIS = "chess.metamorphosis"
-TERRAIN_SQUARES = 4
+# Where Lava and Ice may fall, half by half (spec F3 §4.4): white's side (ranks 3 and 4) and
+# black's side (ranks 5 and 6), each listed rank by rank from the a-file.
+HALVES = (tuple(range(40, 48)) + tuple(range(32, 40)), tuple(range(24, 32)) + tuple(range(16, 24)))
+PER_HALF = 2
+SHORTLIST = 5  # the most contested squares of a half...
+PICK_AMONG = 3  # ...of which each pick takes one of the first three
+CONTESTED, ATTACKED, NEIGHBOUR, DRAW = 300, 120, 60, 81
 
 
-def _empty_middle(rng: Rng, state: Any) -> Mapping[str, Any]:
-    """Four empty squares of ranks 3 to 6, drawn when the card is announced: everyone knows
-    where the terrain will open one turn ahead."""
+def _taken(state: ChessState) -> set[int]:
+    """Squares with terrain live or announced."""
+    taken = set(state.pos.lava | state.pos.ice)
+    for event in (*state.scheduler.active, *state.scheduler.pending):
+        taken.update(square(name) for name in event.params.get("squares", ()))
+    return taken
+
+
+def terrain_scores(state: ChessState, squares: Sequence[int]) -> dict[int, int]:
+    """How contested each square that terrain may take is: empty, without terrain, never next to
+    a king. Attacked by both sides 300, by one 120, plus 60 for every piece around it."""
     board = state.pos.board
-    empty = [sq for sq in chaos.MIDDLE if board[sq] == 0]
-    picked = sorted(rng.shuffled(empty)[:TERRAIN_SQUARES])
-    return {"squares": [square_name(sq) for sq in picked]}
+    kings = [k for k in state.pos.kings if k >= 0]
+    taken = _taken(state)
+    out: dict[int, int] = {}
+    for sq in squares:
+        if board[sq] or sq in taken:
+            continue
+        r, f = divmod(sq, 8)
+        if any(max(abs(k // 8 - r), abs(k % 8 - f)) <= 1 for k in kings):
+            continue
+        by_white, by_black = attacked(board, sq, WHITE), attacked(board, sq, BLACK)
+        score = CONTESTED if by_white and by_black else ATTACKED if by_white or by_black else 0
+        for dr in (-1, 0, 1):
+            for df in (-1, 0, 1):
+                rr, ff = r + dr, f + df
+                if (dr or df) and 0 <= rr < 8 and 0 <= ff < 8 and board[rr * 8 + ff]:
+                    score += NEIGHBOUR
+        out[sq] = score
+    return out
+
+
+def _near_fight(rng: Rng, state: Any) -> Mapping[str, Any]:
+    """Four squares near the fight, drawn when the card is announced (everyone knows where the
+    terrain will open one turn ahead): two on each side's half, among its most contested."""
+    picked: list[int] = []
+    for half in HALVES:
+        scores = terrain_scores(state, half)
+        drawn = [
+            (score + rng.randbelow(DRAW), i, sq) for i, (sq, score) in enumerate(scores.items())
+        ]
+        shortlist = [sq for _, _, sq in sorted(drawn, key=lambda d: (-d[0], d[1]))[:SHORTLIST]]
+        for _ in range(PER_HALF):
+            if not shortlist:
+                break
+            picked.append(shortlist.pop(rng.randbelow(min(PICK_AMONG, len(shortlist)))))
+    return {"squares": [square_name(sq) for sq in sorted(picked)]}
 
 
 def _rolls(n: int) -> Any:
@@ -59,11 +114,23 @@ def _lava_off(state: ChessState, event: ActiveEvent) -> ChessState:
 
 
 def _ice_on(state: ChessState, event: ActiveEvent) -> ChessState:
-    return replace(state, pos=replace(state.pos, ice=frozenset(_squares(event))))
+    """The Ice forms, never under a king, and holds the pieces standing on it until it melts;
+    but it never leaves the side to move without a move (the golden rule): then that side's
+    pieces stay free."""
+    kings = set(state.pos.kings)
+    squares = frozenset(sq for sq in _squares(event) if sq not in kings)
+    pos = replace(state.pos, ice=squares)
+    held = frozenset(sq for sq in squares if pos.board[sq])
+    pos = replace(pos, locked=held)
+    if held and not legal_moves(pos):
+        mover = pos.turn
+        pos = replace(pos, locked=frozenset(sq for sq in held if color_of(pos.board[sq]) != mover))
+    return replace(state, pos=pos)
 
 
 def _ice_off(state: ChessState, event: ActiveEvent) -> ChessState:
-    return replace(state, pos=replace(state.pos, ice=frozenset()))
+    """The Ice melts: whatever it held is free."""
+    return replace(state, pos=replace(state.pos, ice=frozenset(), locked=frozenset()))
 
 
 def _swap_on(state: ChessState, event: ActiveEvent) -> ChessState:
@@ -120,7 +187,7 @@ CHESS_CARDS: tuple[ChaosCardDef, ...] = (
         duration=4,
         when_played=WhenPlayed.SYMMETRIC,
         incompatible_with=frozenset({ICE}),
-        resolve_on=_empty_middle,
+        resolve_on=_near_fight,
         on_activate=_lava_on,
         on_expire=_lava_off,
     ),
@@ -132,7 +199,7 @@ CHESS_CARDS: tuple[ChaosCardDef, ...] = (
         duration=4,
         when_played=WhenPlayed.SYMMETRIC,
         incompatible_with=frozenset({LAVA}),
-        resolve_on=_empty_middle,
+        resolve_on=_near_fight,
         on_activate=_ice_on,
         on_expire=_ice_off,
     ),

@@ -64,15 +64,19 @@ _ATOMS = {"n": KNIGHT, "b": BISHOP, "r": ROOK}
 
 
 def position_from_view(view: dict[str, Any]) -> Position:
-    """The position as this seat knows it (with its memory of the other side in the Fog)."""
+    """The position as this seat knows it: in the Fog, the other side's half as it last saw it
+    (``memory``); the rest of the board is in sight."""
     me = view["you"]
     color = WHITE if me["color"] == "white" else BLACK
     memory: str | None = me.get("memory")
+    hidden_half = range(0, 32) if color == WHITE else range(32, 64)
+    their_king = "k" if color == WHITE else "K"
+    king_seen = their_king in view["board"]
     board: list[int] = []
     for i, ch in enumerate(view["board"]):
-        if ch == "." and memory and memory[i] != ".":
+        if ch == "." and memory and memory[i] != "." and i in hidden_half:
             remembered = WHITE if memory[i].isupper() else BLACK
-            if remembered != color:
+            if remembered != color and not (memory[i] == their_king and king_seen):
                 ch = memory[i]
         board.append(0 if ch == "." else piece(WHITE if ch.isupper() else BLACK, ch.lower()))
     for graft in view["marks"]["grafts"]:
@@ -98,6 +102,7 @@ def position_from_view(view: dict[str, Any]) -> Position:
         ice=frozenset(square(s) for s in terrain["ice"]),
         lava=frozenset(square(s) for s in terrain["lava"]),
         promotions=(promotions[0], promotions[1]),
+        locked=frozenset(square(s) for s in terrain.get("locked", ())),
     )
 
 

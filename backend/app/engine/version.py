@@ -6,4 +6,6 @@ trigger, a changed rule). Matches store it; recovery and the verify CLI refuse a
 
 # 2: random chaos triggers for every card (F2). 3: a short big blind keeps the full call.
 # 4: short all-ins that add up to a full raise reopen the action (TDA).
-RULES_VERSION = 4
+# 5: chess terrain as the mockup plays it: it falls near the fight, the Ice's slide knocks out an
+# enemy piece and the Ice holds the pieces it forms under; the Fog hides only the other half.
+RULES_VERSION = 5

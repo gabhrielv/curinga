@@ -1,6 +1,6 @@
 """Adversarial: the Fog (spec F3 §4.7, §11.3). A seat in the Fog learns nothing about the other
-side's hidden move but what its own legal moves tell: two different hidden moves leave the same
-view, apart from my moves and whether I am in check."""
+side's hidden move but what its own legal moves tell: two different moves inside the hidden half
+leave the same view, apart from my moves and whether I am in check."""
 
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ from hypothesis import strategies as st
 from app.engine.catalog import CATALOG
 from app.engine.chess.board import WHITE
 from app.engine.chess.events import FOG
-from app.engine.chess.movegen import CAPTURE, Move, uci
+from app.engine.chess.movegen import CAPTURE, KNOCK, Move, uci
 from app.engine.chess.openings import book_moves
-from app.engine.chess.rules import ChessRules
+from app.engine.chess.rules import HALF, ChessRules
 from app.engine.chess.state import Action, ChessConfig, ChessState
 from app.engine.events.catalog import ActiveEvent
 
@@ -66,7 +66,11 @@ def test_two_hidden_moves_look_the_same_from_the_fog(
     if fogged is None:
         return
     assert fogged.fog == (0, 1) and fogged.pos.turn == WHITE
-    quiet = [m for m in sorted(R.legal_moves(fogged, 0)) if not m.flags & CAPTURE]
+    quiet = [
+        m
+        for m in sorted(R.legal_moves(fogged, 0))
+        if not m.flags & (CAPTURE | KNOCK) and m.frm in HALF[WHITE] and m.lands in HALF[WHITE]
+    ]
     if len(quiet) < 2:
         return
     first = quiet[picks[0] % len(quiet)]
