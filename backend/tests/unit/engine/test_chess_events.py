@@ -1,4 +1,5 @@
-"""The six chess chaos cards and the golden rule (spec F3 §4)."""
+"""The chess chaos cards and the golden rule (spec F3 §4). The three cards that wait for later
+(spec F3 §14) are played through a catalog that holds them."""
 
 from __future__ import annotations
 
@@ -26,6 +27,7 @@ from app.engine.chess.board import (
 from app.engine.chess.events import (
     FOG,
     ICE,
+    LATER_CHESS_CARDS,
     LAVA,
     METAMORPHOSIS,
     MUTATION,
@@ -37,9 +39,10 @@ from app.engine.chess.rules import ChessRules, position_key
 from app.engine.chess.state import Action, ChessConfig, ChessState, Temp
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
-from app.engine.events.catalog import ActiveEvent
+from app.engine.events.catalog import ActiveEvent, Catalog
 
-R = ChessRules()
+FULL = Catalog((*CATALOG.all(), *LATER_CHESS_CARDS))
+R = ChessRules(FULL)
 
 
 def at(fen: str, **config: Any) -> ChessState:
@@ -52,7 +55,7 @@ def announce(
     state: ChessState, card_id: str, owner: int | None = None, **params: Any
 ) -> ChessState:
     """Put an announced event in line: it activates at the next boundary (after black moves)."""
-    event = ActiveEvent(card_id, params, owner, CATALOG.get(card_id).duration)
+    event = ActiveEvent(card_id, params, owner, FULL.get(card_id).duration)
     return replace(
         state, scheduler=replace(state.scheduler, pending=(*state.scheduler.pending, event))
     )
@@ -75,8 +78,8 @@ def kind_at(state: ChessState, name: str) -> str:
     return kind_of(p) if p else ""
 
 
-def test_the_catalog_holds_six_chess_cards_with_their_incompatibilities() -> None:
-    cards = {c.id: c for c in CATALOG.for_game("chess")}
+def test_the_six_cards_of_08_10_keep_their_incompatibilities() -> None:
+    cards = {c.id: c for c in FULL.for_game("chess")}
     assert set(cards) == {LAVA, ICE, ROLE_SWAP, FOG, MUTATION, METAMORPHOSIS}
     assert cards[LAVA].incompatible_with == {ICE}
     assert cards[ROLE_SWAP].incompatible_with == {METAMORPHOSIS}

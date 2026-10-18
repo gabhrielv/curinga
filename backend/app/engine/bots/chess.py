@@ -1,5 +1,5 @@
 """The chess bot's own brain (spec F3 §6): the opening book, then the minimax search, plus the
-choices around a move (Metamorfose offers, chaos cards, discards). Stockfish, which plays the
+choices around a move (Metamorfose offers, chaos cards). Stockfish, which plays the
 clean positions, is the service's job (it is I/O); this module stays pure: ``plan`` leaves a
 clean position out of the book to Stockfish, ``decide`` plays everything with our own search.
 
@@ -283,8 +283,6 @@ def _decide(
         return None
     legal: list[str] = me["legal"]
     name = level or DEFAULT_LEVEL
-    if "discard_card" in legal:
-        return {"kind": "discard_card", "index": 0}
     if "metamorph" in legal:
         return {"kind": "metamorph", "index": _choose_offer(view, name)}
     if "move" not in legal:

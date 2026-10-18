@@ -32,16 +32,9 @@ async def test_events_catalog_filters_by_game(client: AsyncClient) -> None:
     }
     everything = (await client.get("/api/events")).json()
     games = [card["game"] for card in everything]
-    assert (games.count("blackjack"), games.count("poker"), games.count("chess")) == (4, 4, 6)
+    assert (games.count("blackjack"), games.count("poker"), games.count("chess")) == (4, 4, 3)
     chess = (await client.get("/api/events", params={"game": "chess"})).json()
-    assert {card["id"] for card in chess} == {
-        "chess.lava",
-        "chess.ice",
-        "chess.role_swap",
-        "chess.fog",
-        "chess.mutation",
-        "chess.metamorphosis",
-    }
+    assert {card["id"] for card in chess} == {"chess.lava", "chess.ice", "chess.fog"}
     assert (await client.get("/api/events", params={"game": "go"})).status_code == 422
 
 

@@ -9,19 +9,26 @@ from typing import Literal
 from app.engine.chess.board import Position
 from app.engine.core.rng import RngState
 from app.engine.core.types import SeatId
-from app.engine.events.draft import DraftState
 from app.engine.events.modes import EventsMode
 from app.engine.events.scheduler import SchedulerState
 
 CHESS_CLOCK_STEPS = 20  # the chaos clock climbs 5% per quiet boundary (spec F3 §4.1)
 CHESS_CLOCK_GRACE = 5  # and draws nothing at the first five boundaries
-DRAFT_MOVES = (10, 20)  # the full move whose boundary puts the draft card at stake
+DEAL_EVERY = 15  # full moves between two cards dealt to each person (spec F3 §4.1)
+HAND_MAX = 2  # a chess hand holds two cards; one more is lost
 
 
 class Phase(StrEnum):
     PLAYING = "playing"
-    DISCARDING = "discarding"
     OVER = "over"
+
+
+class HandRule(StrEnum):
+    """How chaos cards reach a hand in chess (spec F3 §4.1, the mockup's rule; no Draft)."""
+
+    NONE = "none"
+    DEAL = "deal"  # two people: one card at the start and one every 15 full moves, 2 at most
+    ICE = "ice"  # a person facing the AI: one Ice card at the start, no more
 
 
 @dataclass(frozen=True, slots=True)
@@ -29,9 +36,9 @@ class ChessConfig:
     clock_ms: int = 600_000  # per side; 0 = no clock
     increment_ms: int = 5_000
     white: SeatId | None = None  # the seat that plays white; None = drawn from the seed
-    events_mode: EventsMode = EventsMode.OFF
-    chosen_events: tuple[str, ...] = ()
-    initial_hands: tuple[tuple[str, ...], ...] = ()  # chaos cards per seat (room series)
+    events_mode: EventsMode = EventsMode.OFF  # chess plays its chaos on (RANDOM) or OFF
+    hand: HandRule = HandRule.NONE
+    hand_seats: tuple[SeatId, ...] = ()  # the seats that get cards (people, never the AI)
     takeback_seats: tuple[SeatId, ...] = ()  # humans facing a bot: one takeback each
     draw_offers: bool = False  # only between two humans
     seats: int = 2
@@ -43,10 +50,10 @@ class ChessConfig:
             raise ValueError("clock values must be non-negative")
         if self.white not in (None, 0, 1):
             raise ValueError("white must be seat 0 or 1")
-        if self.initial_hands and len(self.initial_hands) != 2:
-            raise ValueError("initial_hands must have one entry per seat")
-        if any(seat not in (0, 1) for seat in self.takeback_seats):
-            raise ValueError("takeback_seats must name seats 0 or 1")
+        if self.events_mode not in (EventsMode.OFF, EventsMode.RANDOM):
+            raise ValueError("chess plays its chaos on or off")
+        if any(seat not in (0, 1) for seat in (*self.hand_seats, *self.takeback_seats)):
+            raise ValueError("hand_seats and takeback_seats must name seats 0 or 1")
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,11 +125,9 @@ class ChessState:
     history: tuple[Ply, ...]
     seen: tuple[tuple[object, ...], ...]  # the repetition key of every position so far
     scheduler: SchedulerState
-    draft: DraftState
     hands: tuple[tuple[str, ...], tuple[str, ...]]  # chaos hands per seat
-    pending_discard: tuple[bool, bool]
     events_rng: RngState
-    draft_rng: RngState
+    deal_rng: RngState  # the cards dealt to the hands (the "draft" stream)
     secret_rng: RngState
     turn_facts: tuple[str, ...] = ()  # public fact names since the last boundary
     draw_offer: SeatId | None = None
@@ -130,7 +135,6 @@ class ChessState:
     takebacks_used: tuple[SeatId, ...] = ()
     opening: tuple[str, str] | None = None  # (ECO, name) of the last named position reached
     result: Result | None = None
-    draft_awards: tuple[tuple[SeatId, str], ...] = ()
     # Chaos (spec F3 §4): what the cards left on the board, keyed by piece id and history length.
     burning: tuple[tuple[int, int], ...] = ()  # (piece id, plies at which the Lava takes it)
     burned: tuple[tuple[int, str], ...] = ()  # (colour, kind) of every piece the Lava took
@@ -148,7 +152,6 @@ ActionKind = Literal[
     "move",
     "metamorph",
     "play_card",
-    "discard_card",
     "resign",
     "offer_draw",
     "accept_draw",

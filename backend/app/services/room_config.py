@@ -60,10 +60,11 @@ AiLevel = Literal["beginner", "club", "strong"]
 
 
 class ChessRoomConfig(_GameRoomConfig):
-    """Spec F3 §3.1: always two seats."""
+    """Spec F3 §3.1: always two seats; the chaos is on or off (no chosen cards, no draft)."""
 
     game: Literal["chess"] = "chess"
     seats: Literal[2] = 2
+    events_mode: Literal["off", "random"] = "random"
     clock: ClockName = "10+5"
     ai_level: AiLevel = "club"
 
