@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any
 
-from app.engine.bots.chess_eval import evaluate
+from app.engine.bots.chess_eval import LAVA_RISK, LOCK_COST, evaluate
 from app.engine.bots.chess_search import MATE, Pending, Searcher, Seen
 from app.engine.chess.analysis import Line
 from app.engine.chess.board import (
@@ -47,14 +47,19 @@ class Level:
     budget: int  # positions the search may visit for one move
     wobble: int  # chance in 100 of playing one of the near-best moves instead of the best
     margin: int = 150  # how far below the best a "near-best" move may be, in centipawns
+    # How much of the chaos the level understands (spec F3 §6.2):
+    sees_ice: bool = True  # the Ice's slide, its knock-outs and the pieces it holds
+    lava_risk: float = LAVA_RISK  # how much of a piece left on the Lava counts as lost
+    plans_ahead: bool = True  # the terrain announced for the next turn
 
 
 # Budgets measured on the development machine (about 9,000 positions a second): the strong
 # level fits in about 2 s. The calibration script (scripts/calibrate_chess.py) tunes them against
-# Stockfish's levels.
+# Stockfish's levels. The beginner sees neither the slide nor what is announced and fears the Lava
+# little; the club level sees the live terrain only; the strong level sees it all.
 LEVELS = {
-    "beginner": Level(budget=600, wobble=35),
-    "club": Level(budget=5_000, wobble=0),
+    "beginner": Level(budget=600, wobble=35, sees_ice=False, lava_risk=0.25, plans_ahead=False),
+    "club": Level(budget=5_000, wobble=0, plans_ahead=False),
     "strong": Level(budget=16_000, wobble=0),
 }
 DEFAULT_LEVEL = "club"
@@ -209,10 +214,26 @@ def choose_move(view: dict[str, Any], level: str, rng: Rng) -> Move:
     return _search(view, pos, level, rng)
 
 
+def understood(view: dict[str, Any], pos: Position, spec: Level) -> tuple[Position, Pending | None]:
+    """The position and the coming terrain as a level grasps them. The moves it may choose still
+    come from the server, so a move picked on a partial view is always legal."""
+    if not spec.sees_ice:
+        pos = replace(pos, ice=frozenset())
+    return pos, _pending(view) if spec.plans_ahead else None
+
+
 def _search(view: dict[str, Any], pos: Position, level: str, rng: Rng) -> Move:
     spec = LEVELS.get(level, LEVELS[DEFAULT_LEVEL])
-    searcher = Searcher(spec.budget, _pending(view), exact=spec.wobble > 0, seen=_seen(view))
-    move, score, ranked = searcher.best(pos, _roots(view, pos))
+    seen_pos, pending = understood(view, pos, spec)
+    searcher = Searcher(
+        spec.budget,
+        pending,
+        exact=spec.wobble > 0,
+        seen=_seen(view),
+        lava_risk=spec.lava_risk,
+        lock_cost=LOCK_COST if spec.sees_ice else 0.0,
+    )
+    move, score, ranked = searcher.best(seen_pos, _roots(view, seen_pos))
     if spec.wobble and rng.randbelow(100) < spec.wobble:
         near = [m for m, s in ranked[:4] if s >= score - spec.margin]
         move = near[rng.randbelow(len(near))]

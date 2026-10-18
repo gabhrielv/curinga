@@ -7,7 +7,8 @@ from dataclasses import replace
 
 import pytest
 
-from app.engine.bots.chess import LEVELS, decide, position_from_view
+from app.engine.bots.chess import LEVELS, decide, position_from_view, understood
+from app.engine.bots.chess_eval import evaluate
 from app.engine.bots.chess_search import Pending, Searcher
 from app.engine.chess.board import WHITE, Position, from_fen, square, square_name
 from app.engine.chess.events import FOG
@@ -89,6 +90,55 @@ def test_stepping_onto_the_lava_weighs_against_a_move() -> None:
     assert uci(searched(develop)) == "b1c3"
     lava = frozenset({square("c3"), square("a3")})
     assert searched(replace(develop, lava=lava)).lands not in lava
+
+
+def test_the_ice_that_opens_inside_the_search_holds_what_stands_on_it() -> None:
+    """The strong level plans for the announced Ice: at the boundary it locks the pieces standing
+    there, and a locked piece weighs against its owner."""
+    pos = replace(from_fen(QUIET), turn=1)
+    reply = next(m for m in legal_moves(pos) if uci(m) == "e8d8")
+    child, rest = Searcher(1_000)._child(pos, reply, Pending(ice=frozenset({square("d4")})))
+    assert rest is None and child.locked == {square("d4")}
+    free = from_fen(QUIET)
+    assert evaluate(replace(free, locked=frozenset({square("d4")}))) < evaluate(free)
+
+
+ICE_KNOCK = "7k/8/8/8/5q2/8/8/K5N1 w - - 0 1"  # g1-f3 slides into f4 and knocks the queen out
+
+
+def _iced_view(fen: str, ice: str, announced_lava: str = "") -> dict[str, object]:
+    state = R.setup(ChessConfig(white=0), bytes(16))
+    pos = from_fen(fen)
+    state = replace(state, pos=replace(pos, ice=frozenset(square(s) for s in ice.split())))
+    if announced_lava:
+        state = announce(state, "chess.lava", squares=announced_lava.split())
+    return R.view(state, 0)
+
+
+def test_each_level_understands_its_share_of_the_chaos() -> None:
+    """Spec F3 §6.2: the beginner sees neither the Ice's slide nor what is announced and fears the
+    Lava little; the club level sees the live Lava and Ice; the strong level also plans for the
+    announced terrain."""
+    view = _iced_view(ICE_KNOCK, "f3", announced_lava="a3 b4 c6 d6")
+    pos = position_from_view(view)
+    beginner, club, strong = (understood(view, pos, LEVELS[name]) for name in LEVELS)
+    assert beginner[0].ice == frozenset() and beginner[1] is None
+    assert club[0].ice == {square("f3")} and club[1] is None
+    assert strong[0].ice == {square("f3")} and strong[1] is not None
+    assert LEVELS["beginner"].lava_risk < LEVELS["club"].lava_risk == LEVELS["strong"].lava_risk
+
+
+def test_only_a_level_that_sees_the_ice_knocks_the_queen_out() -> None:
+    view = _iced_view(ICE_KNOCK, "f3")
+    assert decide(view, "club", rng()) == {
+        "kind": "move",
+        "from": "g1",
+        "to": "f3",
+        "promotion": None,
+    }
+    for n in range(8):  # the beginner sees a knight left en prise, whatever its slip
+        payload = decide(view, "beginner", rng(n))
+        assert payload is not None and (payload["from"], payload["to"]) != ("g1", "f3")
 
 
 def test_the_search_never_goes_past_its_budget() -> None:
