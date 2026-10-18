@@ -107,7 +107,7 @@ def boundary(
 
     1. expire active events whose duration ended;
     2. activate pending events in FIFO order while there is room; instant events never need
-       room, so they never wait behind a queued event;
+       room, so they never wait behind a queued event; an event on hold waits one more;
     3. unless ``draw`` is False (no turn left for an announcement to reach) or the boundary is
        inside the state's ``grace``, evaluate the triggers of the pool against the finished
        turn's public facts, roll the chaos clock for the ``random`` cards, and announce at most
@@ -129,6 +129,9 @@ def boundary(
     activated: list[ActiveEvent] = []
     pending: list[ActiveEvent] = []  # slot events still waiting, in FIFO order
     for event in state.pending:
+        if event.hold:  # it waits one more boundary (chess: black's card)
+            pending.append(replace(event, hold=event.hold - 1))
+            continue
         instant = catalog.get(event.card_id).duration == 0
         if not instant:
             if pending or len(kept) >= MAX_ACTIVE:

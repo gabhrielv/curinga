@@ -8,10 +8,10 @@ from dataclasses import replace
 import pytest
 
 from app.engine.chess.board import BLACK, WHITE, from_fen, square
+from app.engine.chess.events import ICE
 from app.engine.chess.rules import ChessRules, position_key
-from app.engine.chess.state import Action, ChessConfig, ChessState, Phase, Result
+from app.engine.chess.state import Action, ChessConfig, ChessState, HandRule, Phase, Result
 from app.engine.core.types import EngineError
-from app.engine.events.catalog import Catalog, ChaosCardDef, Rarity, Trigger, WhenPlayed
 from app.engine.events.modes import EventsMode
 
 R = ChessRules()
@@ -52,14 +52,6 @@ def test_setup_starts_both_clocks_and_a_slow_chaos_clock() -> None:
     assert state.clocks == (300_000, 300_000) and state.phase is Phase.PLAYING
     assert (state.scheduler.clock_steps, state.scheduler.grace) == (20, 5)
     assert R.pending_seats(state) == (0,)
-
-
-def test_the_draft_goes_on_stake_between_moves_10_and_20() -> None:
-    turns = {
-        R.setup(ChessConfig(events_mode=EventsMode.DRAFT), bytes([n]) * 16).draft.turn
-        for n in range(200)
-    }
-    assert min(turns) >= 10 and max(turns) <= 20 and len(turns) > 5
 
 
 def test_parse_action_takes_squares_and_refuses_the_server_s_kinds() -> None:
@@ -240,68 +232,32 @@ def test_one_event_turn_is_one_full_move() -> None:
     assert state.scheduler.turn == 2
 
 
-def test_chaos_cards_are_played_on_my_turn_and_the_draft_is_awarded() -> None:
-    card = ChaosCardDef(
-        id="chess.test",
-        game="chess",
-        rarity=Rarity.COMMON,
-        trigger=Trigger("random"),
-        duration=1,
-        when_played=WhenPlayed.SYMMETRIC,
+def test_chaos_cards_are_played_on_my_turn_before_i_move() -> None:
+    config = ChessConfig(
+        white=0, events_mode=EventsMode.RANDOM, hand=HandRule.ICE, hand_seats=(0, 1)
     )
-    rules = ChessRules(Catalog([card]))
-    config = ChessConfig(white=0, events_mode=EventsMode.DRAFT, initial_hands=(("chess.test",), ()))
-    state = rules.setup(config, SEED)
-    assert rules.playable_indices(state, 0) == (0,) and rules.playable_indices(state, 1) == ()
+    state = R.setup(config, SEED)
+    assert state.hands == ((ICE,), (ICE,))
+    assert R.playable_indices(state, 0) == (0,) and R.playable_indices(state, 1) == ()
     with pytest.raises(EngineError):
-        rules.apply(state, Action("play_card", 1, index=0))
-    state = rules.apply(state, Action("play_card", 0, index=0)).state
-    assert state.hands[0] == () and [e.card_id for e in state.scheduler.pending] == ["chess.test"]
-    state = replace(state, draft=replace(state.draft, turn=1))
-    state = rules.apply(state, Action("move", 0, square("e2"), square("e4"))).state
-    state = rules.apply(state, Action("move", 1, square("e7"), square("e5"))).state
-    assert state.draft.stake == "chess.test"
-    assert [e.card_id for e in state.scheduler.active] == ["chess.test"]
-    over = rules.apply(state, Action("resign", 1)).state
-    assert over.hands[0] == ("chess.test",) and over.draft_awards == ((0, "chess.test"),)
-
-
-def test_a_seat_out_of_time_or_gone_while_it_discards_drops_its_oldest_card() -> None:
-    """A won draft that overfills a hand waits for a discard. A flag or an abandonment then
-    drops the oldest card, as a timeout does in 21 and poker, so the match always ends."""
-    cards = [
-        ChaosCardDef(
-            id=f"chess.{name}",
-            game="chess",
-            rarity=Rarity.COMMON,
-            trigger=Trigger("random"),
-            duration=1,
-            when_played=WhenPlayed.SYMMETRIC,
-        )
-        for name in "abcd"
-    ]
-    rules = ChessRules(Catalog(cards))
-    full = ("chess.a", "chess.b", "chess.c")
-    config = ChessConfig(white=0, events_mode=EventsMode.DRAFT, initial_hands=(full, ()))
-    state = rules.setup(config, SEED)
-    state = replace(state, draft=replace(state.draft, stake="chess.d"))
-    waiting = rules.apply(state, Action("resign", 1)).state
-    assert waiting.phase is Phase.DISCARDING and waiting.pending_discard == (True, False)
-    for kind in ("flag", "forfeit"):
-        over = rules.apply(waiting, Action(kind, 0)).state  # type: ignore[arg-type]
-        assert over.phase is Phase.OVER and over.hands[0] == ("chess.b", "chess.c", "chess.d")
-        with pytest.raises(EngineError):
-            rules.apply(waiting, Action(kind, 1))  # type: ignore[arg-type]
+        R.apply(state, Action("play_card", 1, index=0))
+    state = R.apply(state, Action("play_card", 0, index=0)).state
+    assert state.hands[0] == () and [e.card_id for e in state.scheduler.pending] == [ICE]
+    assert R.seat_to_move(state) == 0  # playing a card spends no move
+    state = R.apply(state, Action("move", 0, square("e2"), square("e4"))).state
+    state = R.apply(state, Action("move", 1, square("e7"), square("e5"))).state
+    assert [e.card_id for e in state.scheduler.active] == [ICE]
 
 
 # ------------------------------------------------------------------------------------ views
 def test_views_show_my_moves_only_and_never_a_chaos_hand() -> None:
-    state = game(initial_hands=((), ()))
+    state = game(events_mode=EventsMode.RANDOM, hand=HandRule.DEAL, hand_seats=(0, 1))
     mine = R.view(state, 0)
     assert mine["board"][:8] == "rnbqkbnr" and mine["board"][-8:] == "RNBQKBNR"
     assert len(mine["you"]["moves"]) == 20 and mine["you"]["color"] == "white"
     assert R.view(state, 1)["you"]["moves"] == []
     assert all(seat["chaos_hand"] is None for seat in mine["seats"])
+    assert len(mine["you"]["chaos_hand"]) == 1 and mine["seats"][1]["chaos_hand_size"] == 1
     assert R.view(state, None)["you"] is None
 
 

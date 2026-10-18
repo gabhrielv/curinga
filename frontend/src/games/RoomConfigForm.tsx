@@ -7,6 +7,8 @@ import { api, unwrap } from '../net/api'
 import { eventName, type EventsMode, type PokerRoomConfig, type RoomConfig } from './config'
 
 const MODES: EventsMode[] = ['off', 'chosen', 'random', 'draft']
+/** Chess plays its chaos on or off (spec F3 §3.1). */
+const CHESS_MODES: EventsMode[] = ['off', 'random']
 const MODE_KEY: Record<EventsMode, string> = {
   off: 'room.eventsOff', chosen: 'room.eventsChosen', random: 'room.eventsRandom', draft: 'room.eventsDraft',
 }
@@ -74,10 +76,10 @@ export function RoomConfigForm({ initial, submitLabel, busy, onSubmit }: {
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 text-sm">{t('room.events')}</legend>
         <div className="grid grid-cols-2 gap-2">
-          {MODES.map((mode) => (
+          {(config.game === 'chess' ? CHESS_MODES : MODES).map((mode) => (
             <BevelButton key={mode} size="sm" aria-pressed={config.events_mode === mode}
               variant={config.events_mode === mode ? 'primary' : 'secondary'}
-              onClick={() => setConfig({ ...config, events_mode: mode })}>
+              onClick={() => setConfig({ ...config, events_mode: mode } as RoomConfig)}>
               {t(MODE_KEY[mode])}
             </BevelButton>
           ))}

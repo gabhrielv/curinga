@@ -37,6 +37,7 @@ from app.engine.chess.board import (
     uid_of,
 )
 from app.engine.chess.endings import can_mate, insufficient
+from app.engine.chess.events import ICE, LAVA
 from app.engine.chess.movegen import (
     CAPTURE,
     CASTLE,
@@ -52,10 +53,12 @@ from app.engine.chess.openings import family, in_book, opening_at
 from app.engine.chess.state import (
     CHESS_CLOCK_GRACE,
     CHESS_CLOCK_STEPS,
-    DRAFT_MOVES,
+    DEAL_EVERY,
+    HAND_MAX,
     Action,
     ChessConfig,
     ChessState,
+    HandRule,
     Phase,
     Ply,
     Result,
@@ -64,8 +67,6 @@ from app.engine.core.context import RuleContext
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError, Fact, Outcome, SeatId, Transition, View
 from app.engine.events.catalog import ActiveEvent, Catalog
-from app.engine.events.draft import DraftState, reveal
-from app.engine.events.hand import HAND_LIMIT, award, discard_old
 from app.engine.events.modes import EventsMode
 from app.engine.events.play import play_from_hand, playable_indices
 from app.engine.events.scheduler import SchedulerState, boundary
@@ -77,7 +78,6 @@ _CLIENT_KINDS = frozenset(
         "move",
         "metamorph",
         "play_card",
-        "discard_card",
         "resign",
         "offer_draw",
         "accept_draw",
@@ -176,25 +176,14 @@ class ChessRules:
     def setup(self, config: ChessConfig, seed: bytes) -> ChessState:
         deck = Rng.from_seed(seed, "deck")
         events = Rng.from_seed(seed, "events")
-        draft = Rng.from_seed(seed, "draft")
+        deal = Rng.from_seed(seed, "draft")
         secret = Rng.from_seed(seed, "secret")
         white = config.white if config.white is not None else deck.randbelow(2)
-        hands = config.initial_hands or ((), ())
-        for hand in hands:
-            if len(hand) > HAND_LIMIT:
-                raise ValueError("a chaos hand holds at most 3 cards")
-            for card_id in hand:
-                if self.catalog.get(card_id).game != GAME:
-                    raise ValueError(f"{card_id} is not a chess card")
-        draft_state = DraftState()
-        if config.events_mode is EventsMode.DRAFT:
-            low, high = DRAFT_MOVES
-            draft_state = DraftState(turn=low + draft.randbelow(high - low + 1))
         scheduler = SchedulerState(
             pool=self._pool(config), clock_steps=CHESS_CLOCK_STEPS, grace=CHESS_CLOCK_GRACE
         )
         pos = start()
-        return ChessState(
+        state = ChessState(
             config=config,
             phase=Phase.PLAYING,
             pos=pos,
@@ -203,26 +192,49 @@ class ChessRules:
             history=(),
             seen=(position_key(pos, scheduler),),
             scheduler=scheduler,
-            draft=draft_state,
-            hands=(tuple(hands[0]), tuple(hands[1])),
-            pending_discard=(False, False),
+            hands=((), ()),
             events_rng=events.snapshot(),
-            draft_rng=draft.snapshot(),
+            deal_rng=deal.snapshot(),
             secret_rng=secret.snapshot(),
         )
+        if config.events_mode is EventsMode.OFF:
+            return state
+        if config.hand is HandRule.ICE:
+            hands = tuple((ICE,) if seat in config.hand_seats else () for seat in (0, 1))
+            return replace(state, hands=(hands[0], hands[1]))
+        state, _ = self._deal(state)
+        return state
 
     def _pool(self, config: ChessConfig) -> tuple[str, ...]:
         if config.events_mode is EventsMode.OFF:
             return ()
-        if config.events_mode is EventsMode.CHOSEN:
-            pool: list[str] = []
-            for card_id in config.chosen_events:
-                if self.catalog.get(card_id).game != GAME:
-                    raise ValueError(f"{card_id} is not a chess card")
-                if card_id not in pool:
-                    pool.append(card_id)
-            return tuple(pool)
         return tuple(card.id for card in self.catalog.for_game(GAME))
+
+    def _deal(self, state: ChessState) -> tuple[ChessState, list[Fact]]:
+        """One card to each seat of a two-person match, white's first; a hand holds two, and a
+        card that would make three is lost (spec F3 §4.1)."""
+        if state.config.hand is not HandRule.DEAL:
+            return state, []
+        cards = [card.id for card in self.catalog.for_game(GAME)]
+        rng = Rng.from_state(state.deal_rng)
+        hands = list(state.hands)
+        facts: list[Fact] = []
+        for color in (WHITE, BLACK):
+            seat = state.colors.index(color)
+            if seat not in state.config.hand_seats:
+                continue
+            card_id = cards[rng.randbelow(len(cards))]
+            kept = len(hands[seat]) < HAND_MAX
+            if kept:
+                hands[seat] = (*hands[seat], card_id)
+            facts.append(Fact("card_dealt", {"seat": seat, "kept": kept}))
+        return replace(state, hands=(hands[0], hands[1]), deal_rng=rng.snapshot()), facts
+
+    def _next_deal(self, state: ChessState) -> int | None:
+        """The full move whose boundary deals the next cards, if any."""
+        if state.config.hand is not HandRule.DEAL or state.config.events_mode is EventsMode.OFF:
+            return None
+        return (state.scheduler.turn // DEAL_EVERY + 1) * DEAL_EVERY
 
     # ------------------------------------------------------------- questions
     def ctx(self, state: ChessState) -> RuleContext:
@@ -249,11 +261,15 @@ class ChessRules:
         )
 
     def playable_indices(self, state: ChessState, seat: SeatId) -> tuple[int, ...]:
-        """Chess timing for chaos cards: on my turn, before I move (spec F3 §4.1)."""
+        """Chess timing for chaos cards (spec F3 §4.1): on my turn, before I move, on a board
+        without Lava, without Ice and with nothing announced."""
+        scheduler = state.scheduler
         if (
             state.phase is not Phase.PLAYING
             or state.config.events_mode is EventsMode.OFF
             or self.seat_to_move(state) != seat
+            or scheduler.pending
+            or any(e.card_id in (LAVA, ICE) for e in scheduler.active)
         ):
             return ()
         return playable_indices(
@@ -288,8 +304,6 @@ class ChessRules:
     def legal_actions(self, state: ChessState, seat: SeatId) -> tuple[str, ...]:
         if seat not in (0, 1):
             return ()
-        if state.phase is Phase.DISCARDING:
-            return ("discard_card",) if state.pending_discard[seat] else ()
         if state.phase is not Phase.PLAYING:
             return ()
         kinds: list[str] = []
@@ -316,7 +330,6 @@ class ChessRules:
             len(state.history),
             state.draw_offer,
             state.hands[seat],
-            state.pending_discard[seat],
             state.takebacks_used,
             state.offers[seat],
         )
@@ -324,8 +337,6 @@ class ChessRules:
     def pending_seats(self, state: ChessState) -> tuple[SeatId, ...]:
         if state.phase is Phase.PLAYING:
             return (self.seat_to_move(state),)
-        if state.phase is Phase.DISCARDING:
-            return tuple(seat for seat in (0, 1) if state.pending_discard[seat])
         return ()
 
     def apply(self, state: ChessState, action: Action) -> Transition[ChessState]:
@@ -333,14 +344,9 @@ class ChessRules:
             raise EngineError("ILLEGAL_ACTION", "the match is over")
         if action.seat not in (0, 1):
             raise EngineError("ILLEGAL_ACTION", "no such seat")
-        if state.phase is Phase.DISCARDING and action.kind in ("flag", "forfeit"):
-            # Out of time or gone while a won draft waits for the discard: the oldest card
-            # goes, as a timeout does in 21 and poker, so the match always ends.
-            action = replace(action, kind="discard_card", index=0)
         handler = {
             "move": self._move,
             "play_card": self._play_card,
-            "discard_card": self._discard,
             "resign": self._resign,
             "offer_draw": self._offer_draw,
             "accept_draw": self._accept_draw,
@@ -351,8 +357,6 @@ class ChessRules:
         }.get(action.kind)
         if handler is None:
             raise EngineError("ILLEGAL_ACTION", "unknown action")
-        if state.phase is Phase.DISCARDING and action.kind != "discard_card":
-            raise EngineError("NOT_YOUR_TURN", "only discards are pending")
         new_state, facts = handler(state, action)
         public = tuple(f.name for f in facts if f.public)  # triggers only ever see public facts
         return Transition(
@@ -491,6 +495,8 @@ class ChessRules:
             self.catalog,
             live,
             secret,
+            # while black's card waits its extra boundary, the chaos clock draws nothing
+            draw=not any(e.hold for e in state.scheduler.pending),
             game_state=state,
         )
         state = replace(state, scheduler=result.state, secret_rng=secret.snapshot(), turn_facts=())
@@ -503,19 +509,9 @@ class ChessRules:
             if card.on_activate is not None:
                 state = card.on_activate(state, event)
         facts = list(result.facts)
-        cards = [c.id for c in self.catalog.for_game(GAME)]
-        if (
-            state.draft.turn
-            and state.draft.stake is None
-            and result.state.turn == state.draft.turn
-            and cards
-        ):
-            draft_rng = Rng.from_state(state.draft_rng)
-            stake = reveal(draft_rng, cards)
-            state = replace(
-                state, draft=replace(state.draft, stake=stake), draft_rng=draft_rng.snapshot()
-            )
-            facts.append(Fact("draft_revealed", {"card_id": stake}))
+        if state.config.events_mode is not EventsMode.OFF and result.state.turn % DEAL_EVERY == 0:
+            state, dealt = self._deal(state)
+            facts += dealt
         return replace(state, events_rng=live.snapshot()), facts
 
     def _turn_start(self, state: ChessState) -> tuple[ChessState, list[Fact]]:
@@ -557,25 +553,7 @@ class ChessRules:
     # ------------------------------------------------------------- the end
     def _end_match(self, state: ChessState, result: Result) -> tuple[ChessState, list[Fact]]:
         facts = [Fact("match_over", {"winners": list(result.winners), "reason": result.reason})]
-        awards: list[tuple[SeatId, str]] = []
-        hands = list(state.hands)
-        pending = [False, False]
-        stake = state.draft.stake
-        if stake is not None:
-            for seat in result.winners:
-                hands[seat], pending[seat] = award(hands[seat], stake)
-                awards.append((seat, stake))
-                facts.append(Fact("draft_awarded", {"seat": seat, "card_id": stake}))
-        state = replace(
-            state,
-            result=result,
-            hands=(hands[0], hands[1]),
-            pending_discard=(pending[0], pending[1]),
-            draft_awards=tuple(awards),
-            draw_offer=None,
-            undo=None,
-            phase=Phase.DISCARDING if any(pending) else Phase.OVER,
-        )
+        state = replace(state, result=result, draw_offer=None, undo=None, phase=Phase.OVER)
         return state, facts
 
     def _time_out(self, state: ChessState, seat: SeatId) -> tuple[ChessState, list[Fact]]:
@@ -639,6 +617,8 @@ class ChessRules:
         self._my_turn(state, action.seat)
         if state.config.events_mode is EventsMode.OFF:
             raise EngineError("CARD_NOT_PLAYABLE", "chaos cards are off in this room")
+        if action.index not in self.playable_indices(state, action.seat):
+            raise EngineError("CARD_NOT_PLAYABLE", "that card cannot be played now")
         live, secret = Rng.from_state(state.events_rng), Rng.from_state(state.secret_rng)
         scheduler, rest, facts = play_from_hand(
             state.hands[action.seat],
@@ -651,6 +631,11 @@ class ChessRules:
             rng=live,
             secret_rng=secret,
         )
+        if state.colors[action.seat] == BLACK:
+            # The boundary comes right after black's own move: black's card waits one more, so
+            # white gets a move to answer it, as black does after white's card.
+            held = replace(scheduler.pending[-1], hold=1)
+            scheduler = replace(scheduler, pending=(*scheduler.pending[:-1], held))
         hands = (rest, state.hands[1]) if action.seat == 0 else (state.hands[0], rest)
         state = replace(
             state,
@@ -661,36 +646,17 @@ class ChessRules:
         )
         return state, list(facts)
 
-    def _discard(self, state: ChessState, action: Action) -> tuple[ChessState, list[Fact]]:
-        seat = action.seat
-        if state.phase is not Phase.DISCARDING or not state.pending_discard[seat]:
-            raise EngineError("NOT_YOUR_TURN", "no discard pending")
-        hand = discard_old(state.hands[seat], action.index)
-        hands = (hand, state.hands[1]) if seat == 0 else (state.hands[0], hand)
-        pending = (
-            (False, state.pending_discard[1]) if seat == 0 else (state.pending_discard[0], False)
-        )
-        state = replace(state, hands=hands, pending_discard=pending)
-        if not any(pending):
-            state = replace(state, phase=Phase.OVER)
-        return state, [Fact("card_discarded", {"seat": seat, "index": action.index})]
-
     # --------------------------------------------------------------- outcome
     def outcome(self, state: ChessState) -> Outcome | None:
-        """Winners get 1, the others 0 (on a draw both seats are winners). ``data["hands"]`` is
-        SERVER-INTERNAL (the platform strips it)."""
+        """Winners get 1, the others 0 (on a draw both seats are winners). Chess hands never carry
+        into the rematch, so the outcome has none."""
         if state.phase is not Phase.OVER or state.result is None:
             return None
         winners = state.result.winners
         return Outcome(
             winners=winners,
             scores={seat: 1 if seat in winners else 0 for seat in (0, 1)},
-            data={
-                "reason": state.result.reason,
-                "moves": len(state.history),
-                "draft_awards": [[seat, card] for seat, card in state.draft_awards],
-                "hands": {str(seat): list(state.hands[seat]) for seat in (0, 1)},
-            },
+            data={"reason": state.result.reason, "moves": len(state.history)},
         )
 
     # ------------------------------------------------------------------ views
@@ -746,7 +712,7 @@ class ChessRules:
                 "active": [self._render_event(e) for e in state.scheduler.active],
                 "pending": [self._render_event(e) for e in state.scheduler.pending],
             },
-            "draft": {"enabled": state.draft.turn > 0, "stake": state.draft.stake},
+            "hand": {"rule": self._hand_rule(state), "next_deal": self._next_deal(state)},
             "draw_offer": state.draw_offer,
             "result": None
             if state.result is None
@@ -757,7 +723,6 @@ class ChessRules:
                     "color": COLOR_NAMES[state.colors[s]],
                     "chaos_hand_size": len(state.hands[s]),
                     "chaos_hand": None,
-                    "pending_discard": state.pending_discard[s],
                     "choosing": bool(state.offers[s]),
                 }
                 for s in (0, 1)
@@ -773,6 +738,11 @@ class ChessRules:
         """Is the piece on ``sq`` one the Fog hides: the hidden colour's, on its own half?"""
         p = board[sq]
         return hidden is not None and bool(p) and color_of(p) == hidden and sq in HALF[hidden]
+
+    def _hand_rule(self, state: ChessState) -> str:
+        if state.config.events_mode is EventsMode.OFF:
+            return HandRule.NONE.value
+        return state.config.hand.value
 
     def _masked(self, board: Sequence[int], hidden: int | None) -> tuple[int, ...]:
         if hidden is None:

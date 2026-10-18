@@ -215,7 +215,7 @@ export interface PokerView {
 export type Square = string
 export type ChessColor = 'white' | 'black'
 export type ChessActionKind =
-  | 'move' | 'metamorph' | 'play_card' | 'discard_card' | 'resign' | 'offer_draw' | 'accept_draw' | 'takeback'
+  | 'move' | 'metamorph' | 'play_card' | 'resign' | 'offer_draw' | 'accept_draw' | 'takeback'
 
 export interface ChessMoveView { from: Square; to: Square; lands: Square; capture: boolean; promotion: string | null }
 
@@ -245,7 +245,7 @@ export interface ChessOfferView { kind: string; square: Square; from: string; to
 
 export interface ChessView {
   game: 'chess'
-  phase: 'playing' | 'discarding' | 'over'
+  phase: 'playing' | 'over'
   colors: [ChessColor, ChessColor]
   to_act: number | null
   board: string
@@ -272,10 +272,12 @@ export interface ChessView {
   }
   fog: { seats: number[]; since: number | null }
   events: { active: ChaosEventView[]; pending: ChaosEventView[] }
-  draft: { enabled: boolean; stake: string | null }
+  /** How cards reach a hand (spec F3 §4.1): dealt to two people every 15 full moves, one Ice card
+   * for a person facing the AI, or none with the chaos off; ``next_deal`` is the full move. */
+  hand: { rule: 'deal' | 'ice' | 'none'; next_deal: number | null }
   draw_offer: number | null
   result: { winners: number[]; reason: string } | null
-  seats: { seat: number; color: ChessColor; chaos_hand_size: number; chaos_hand: null; pending_discard: boolean; choosing: boolean }[]
+  seats: { seat: number; color: ChessColor; chaos_hand_size: number; chaos_hand: null; choosing: boolean }[]
   you: {
     seat: number
     color: ChessColor

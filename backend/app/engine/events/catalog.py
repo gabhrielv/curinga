@@ -59,6 +59,7 @@ class ActiveEvent:
     owner: SeatId | None
     remaining: int
     secret: Mapping[str, Any] = field(default_factory=dict)
+    hold: int = 0  # boundaries an announced card still waits before it may activate
 
 
 Hook = Callable[[Any, ActiveEvent, Mapping[str, Any]], Any]

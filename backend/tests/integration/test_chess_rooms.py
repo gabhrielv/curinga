@@ -6,17 +6,16 @@ from __future__ import annotations
 
 import asyncio
 import random
-from dataclasses import replace
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
+from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.db.models import User
 from app.db.repositories import rooms as repo
 from app.engine.chess.board import WHITE
-from app.engine.chess.state import Phase as ChessPhase
 from app.services.matches import MatchService
 from app.services.recovery import recover
 from app.services.room_config import CLOCKS, ChessRoomConfig
@@ -46,12 +45,12 @@ async def seated(
 
 
 def my_turn(room: RoomRuntime, seat: int) -> bool:
-    """Whether the seat has something to do now: a move, a Metamorfose offer or a discard."""
+    """Whether the seat has something to do now: a move or a Metamorfose offer."""
     match = room.match
     if match is None or match.finished:
         return False
     legal = match.adapter.rules.legal_actions(match.state, seat)
-    return bool({"move", "metamorph", "discard_card"} & set(legal))
+    return bool({"move", "metamorph"} & set(legal))
 
 
 async def move(
@@ -143,26 +142,29 @@ async def test_the_flag_falls_when_my_time_runs_out(
     assert flag.action["elapsed_ms"] >= 1000
 
 
-async def test_a_won_draft_s_discard_is_timed_like_a_turn_with_or_without_a_clock(
-    app: FastAPI, services: Any
-) -> None:
-    """Whoever wins the draft with a full hand picks the card to drop within a turn's time, not
-    on the chess clock; past it the oldest card goes and the match ends (spec F3 §4.1)."""
+async def test_a_chess_room_deals_the_mockup_s_hand(app: FastAPI, services: Any) -> None:
+    """Spec F3 §4.1: a person facing the AI starts with one Ice card and the AI with none; two
+    friends each start with one card; nothing carries into the rematch, and no draft."""
     rooms, _ = services
-    for clock in ("15+10", "none"):
-        config = ChessRoomConfig(events_mode="draft", clock=clock)
-        room, _, me, other = await seated(app, rooms, f"ch_drop_{clock[:2]}", config, friend=True)
-        assert other is not None and room.match is not None
-        match = room.match
-        full = ("chess.lava", "chess.ice", "chess.fog")
-        stake = replace(match.state.draft, stake="chess.mutation")
-        match.state = replace(match.state, hands=(full, ()), draft=stake)
-        await rooms.submit(*other, match.id, match.version, {"kind": "resign"})
-        assert match.state.phase is ChessPhase.DISCARDING and not match.finished
-        await eventually(lambda live=match: live.finished, timeout=3)  # a turn: 0.2 s in tests
-        assert room.hands[f"user:{me.id}"] == ("chess.ice", "chess.fog", "chess.mutation")
-        last = (await logged(app, room))[-1]
-        assert last.actor == "system" and last.action["kind"] == "flag"
+    room, _, _, _ = await seated(app, rooms, "ch_hand_ai", ChessRoomConfig())
+    assert room.match is not None
+    assert room.match.state.hands == (("chess.ice",), ())
+    room, _, _, other = await seated(app, rooms, "ch_hand_fr", ChessRoomConfig(), friend=True)
+    assert other is not None and room.match is not None
+    assert [len(hand) for hand in room.match.state.hands] == [1, 1]
+    await rooms.submit(*other, room.match.id, room.match.version, {"kind": "resign"})
+    await eventually(lambda: bool(room.match and room.match.finished))
+    assert all(hand == () for hand in room.hands.values())
+    off, _, _, _ = await seated(app, rooms, "ch_hand_off", ChessRoomConfig(events_mode="off"))
+    assert off.match is not None and off.match.state.hands == ((), ())
+
+
+def test_a_chess_room_plays_its_chaos_on_or_off_only() -> None:
+    for mode in ("draft", "chosen"):
+        with pytest.raises(ValidationError):
+            ChessRoomConfig(
+                events_mode=mode, chosen_events=("chess.lava",) if mode == "chosen" else ()
+            )
 
 
 async def test_a_pause_stops_my_chess_clock(app: FastAPI, services: Any) -> None:

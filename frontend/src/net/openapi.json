@@ -58,7 +58,7 @@
       },
       "ChessRoomConfig": {
         "additionalProperties": false,
-        "description": "Spec F3 \u00a73.1: always two seats.",
+        "description": "Spec F3 \u00a73.1: always two seats; the chaos is on or off (no chosen cards, no draft).",
         "properties": {
           "ai_level": {
             "default": "club",
@@ -94,9 +94,7 @@
             "default": "random",
             "enum": [
               "off",
-              "chosen",
-              "random",
-              "draft"
+              "random"
             ],
             "title": "Events Mode",
             "type": "string"

@@ -54,9 +54,11 @@ MODES: tuple[str, ...] = get_args(EventsModeName)
 SEAT_KINDS = ("person", "keeper", "bot", "takeover")
 CHESS_SEAT_KINDS = ("person", "keeper", "bot", "leaves")
 MAX_ACTIONS = 40_000
-# The chess bot's levels differ by their search budget; a few dozen positions keep 48 settings fast.
+# The chess bot's levels differ by their search budget; a few dozen positions keep 24 settings fast.
 TINY_LEVELS = {name: replace(level, budget=40) for name, level in chess_bot.LEVELS.items()}
-CHESS_SECRETS = frozenset({"rng", "key", "buffer", "counter", "seed", "chaos_rng", "draft_rng"})
+CHESS_SECRETS = frozenset(
+    {"rng", "key", "buffer", "counter", "seed", "chaos_rng", "draft_rng", "deal_rng"}
+)
 POKER_SECRETS = frozenset(
     {"deck", "deck_pos", "hole", "secret", "seed", "key", "deck_rng", "events_rng", "draft_rng"}
 )
@@ -95,9 +97,11 @@ def poker_rooms() -> Iterator[PokerRoomConfig]:
 
 
 def chess_rooms() -> Iterator[ChessRoomConfig]:
-    cards = tuple(c.id for c in CHESS_CARDS)
-    for clock, mode, level in itertools.product(get_args(ClockName), MODES, get_args(AiLevel)):
-        yield ChessRoomConfig(clock=clock, ai_level=level, **_events(mode, cards))
+    """Chess plays its chaos on or off (spec F3 §3.1): no chosen cards, no draft."""
+    for clock, mode, level in itertools.product(
+        get_args(ClockName), ("off", "random"), get_args(AiLevel)
+    ):
+        yield ChessRoomConfig(clock=clock, ai_level=level, events_mode=mode)
 
 
 def _check_chess(after: Any) -> None:
@@ -133,8 +137,6 @@ def _chess_person(state: Any, seat: int, rng: random.Random, keeps: bool, leaves
     if leaves and rng.random() < 0.01:
         return CHESS.abandon_action(seat)  # type: ignore[misc]
     roll = rng.random()
-    if "discard_card" in legal:
-        return rules.parse_action(seat, {"kind": "discard_card", "index": rng.randrange(3)})
     if "metamorph" in legal:
         offers = CHESS.rules.view(state, seat)["you"]["offers"]
         return rules.parse_action(seat, {"kind": "metamorph", "index": rng.randrange(len(offers))})
@@ -297,8 +299,10 @@ def play_room(adapter: GameAdapter, room: Any, seed: bytes, rng: random.Random) 
             check_transition(before, transition)
             check_views(state)
         # At most 3 chaos cards; a 4th only while its owner picks which old one to discard.
+        # Chess holds 2 at most, dealt to people only (spec F3 §4.1).
         if adapter is CHESS:
-            assert all(len(state.hands[s]) <= 3 + state.pending_discard[s] for s in (0, 1))
+            assert all(len(state.hands[s]) <= 2 for s in (0, 1))
+            assert all(not state.hands[s] for s in (0, 1) if seats.kinds[s] == "bot")
         else:
             assert all(len(p.chaos_hand) <= 3 + p.pending_discard for p in _people(state))
         stored = adapter.action_to_json(action)
@@ -317,7 +321,7 @@ def play_room(adapter: GameAdapter, room: Any, seed: bytes, rng: random.Random) 
 
 def _name(room: BlackjackRoomConfig | PokerRoomConfig | ChessRoomConfig) -> str:
     """A test id like ``6seats-draft-r20``, ``6seats-random-2000chips-nolimit-turbo`` or
-    ``chess-draft-5+3-strong``."""
+    ``chess-random-5+3-strong``."""
     if isinstance(room, ChessRoomConfig):
         return f"chess-{room.events_mode}-{room.clock}-{room.ai_level}"
     head = f"{room.seats}seats-{room.events_mode}"

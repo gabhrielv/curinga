@@ -1,4 +1,4 @@
-"""The six chess chaos cards (spec F3 §4.2)."""
+"""The chess chaos cards (spec F3 §4.2): Lava, Ice and Fog, plus the three that wait for later."""
 
 from __future__ import annotations
 
@@ -178,6 +178,7 @@ def _metamorphosis_on(state: ChessState, event: ActiveEvent) -> ChessState:
     return replace(state, offer_at=(at[0], at[1]), offer_rolls=tuple(event.params["rolls"]))
 
 
+# The cards chess plays now (spec F3 §4.2): the mockup's three.
 CHESS_CARDS: tuple[ChaosCardDef, ...] = (
     ChaosCardDef(
         id=LAVA,
@@ -204,6 +205,21 @@ CHESS_CARDS: tuple[ChaosCardDef, ...] = (
         on_expire=_ice_off,
     ),
     ChaosCardDef(
+        id=FOG,
+        game="chess",
+        rarity=Rarity.RARE,
+        trigger=Trigger("random"),
+        duration=1,
+        when_played=WhenPlayed.OWNER_BENEFITS,
+        on_activate=_fog_on,
+        on_expire=_fog_off,
+    ),
+)
+
+# Approved on 08/10/2026 and kept with their tests, but out of the catalog until they come back
+# (spec F3 §14): tests build a catalog with them to play them.
+LATER_CHESS_CARDS: tuple[ChaosCardDef, ...] = (
+    ChaosCardDef(
         id=ROLE_SWAP,
         game="chess",
         rarity=Rarity.RARE,
@@ -213,16 +229,6 @@ CHESS_CARDS: tuple[ChaosCardDef, ...] = (
         incompatible_with=frozenset({METAMORPHOSIS}),
         resolve=_rolls(4),
         on_activate=_swap_on,
-    ),
-    ChaosCardDef(
-        id=FOG,
-        game="chess",
-        rarity=Rarity.RARE,
-        trigger=Trigger("random"),
-        duration=1,
-        when_played=WhenPlayed.OWNER_BENEFITS,
-        on_activate=_fog_on,
-        on_expire=_fog_off,
     ),
     ChaosCardDef(
         id=MUTATION,

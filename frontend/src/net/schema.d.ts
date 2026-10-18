@@ -216,7 +216,7 @@ export interface components {
         };
         /**
          * ChessRoomConfig
-         * @description Spec F3 §3.1: always two seats.
+         * @description Spec F3 §3.1: always two seats; the chaos is on or off (no chosen cards, no draft).
          */
         ChessRoomConfig: {
             /**
@@ -241,7 +241,7 @@ export interface components {
              * @default random
              * @enum {string}
              */
-            events_mode: "off" | "chosen" | "random" | "draft";
+            events_mode: "off" | "random";
             /**
              * Fill With Bots
              * @default true

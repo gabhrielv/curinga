@@ -1,20 +1,33 @@
-"""Random games with every chaos card: the golden rule holds after every action, the side to move
+"""Random games with every chaos card (the three that wait for later included, through a catalog
+that holds them): the golden rule holds after every action, the side to move
 always has a move or the match is over, the Fog never shows the other side's pieces on its half,
 the Ice never holds a king, and the same seed and log replay the same match (spec F3 §4.3)."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from app.engine.catalog import CATALOG
 from app.engine.chess.board import WHITE, kind_of
-from app.engine.chess.events import FOG, ICE, LAVA, METAMORPHOSIS, MUTATION, ROLE_SWAP
+from app.engine.chess.events import (
+    FOG,
+    ICE,
+    LATER_CHESS_CARDS,
+    LAVA,
+    METAMORPHOSIS,
+    MUTATION,
+    ROLE_SWAP,
+)
 from app.engine.chess.movegen import attacked, legal_moves
 from app.engine.chess.rules import HALF, ChessRules
 from app.engine.chess.state import Action, ChessConfig, ChessState, Phase
+from app.engine.events.catalog import Catalog
 from app.engine.events.modes import EventsMode
 
-RULES = ChessRules()
+RULES = ChessRules(Catalog((*CATALOG.all(), *LATER_CHESS_CARDS)))
 HANDS = ((FOG, LAVA, METAMORPHOSIS), (ROLE_SWAP, ICE, MUTATION))
 
 
@@ -36,8 +49,8 @@ def _next(state: ChessState, pick: int) -> Action:
     picks=st.lists(st.integers(min_value=0, max_value=10_000), min_size=40, max_size=160),
 )
 def test_the_chaos_never_creates_an_illegal_position(seed: bytes, picks: list[int]) -> None:
-    config = ChessConfig(events_mode=EventsMode.RANDOM, initial_hands=HANDS)
-    state = RULES.setup(config, seed)
+    config = ChessConfig(events_mode=EventsMode.RANDOM)
+    state = replace(RULES.setup(config, seed), hands=HANDS)
     log: list[Action] = []
     for pick in picks:
         if state.phase is not Phase.PLAYING:
@@ -57,4 +70,4 @@ def test_the_chaos_never_creates_an_illegal_position(seed: bytes, picks: list[in
                 for sq, ch in enumerate(board)
                 if ch != "." and sq in HALF[hidden]
             )
-    assert RULES.apply_all(RULES.setup(config, seed), log) == state
+    assert RULES.apply_all(replace(RULES.setup(config, seed), hands=HANDS), log) == state
