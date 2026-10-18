@@ -29,6 +29,7 @@ ATOM_VALUE = {
     KING: 0,
 }
 LAVA_RISK = 0.6  # a piece standing on the Lava is mostly lost
+LOCK_COST = 0.1  # a piece the Ice holds can neither escape nor help
 ENDGAME_MATERIAL = 2600  # pieces (not pawns) on the board below which kings walk to the centre
 MOP_UP_MARGIN = 300  # in an endgame this far ahead, the stronger side herds the other king
 
@@ -132,9 +133,10 @@ def _info(shape: int) -> tuple[int, tuple[int, ...], bool, bool]:
     return ATOM_VALUE.get(atoms, 900), _table(atoms), bool(atoms & KING), bool(atoms & PAWN)
 
 
-def evaluate(pos: Position) -> int:
-    """Material and placement for both sides, minus most of what stands on the Lava."""
-    board, lava = pos.board, pos.lava
+def evaluate(pos: Position, lava_risk: float = LAVA_RISK, lock_cost: float = LOCK_COST) -> int:
+    """Material and placement for both sides, minus most of what stands on the Lava and a part of
+    what the Ice holds (how much each weighs is the level's grasp of the chaos)."""
+    board, lava, locked = pos.board, pos.lava, pos.locked
     total = heavy = 0
     material = [0, 0]  # white, black
     kings: list[tuple[int, int]] = []
@@ -151,7 +153,9 @@ def evaluate(pos: Position) -> int:
         material[1 if black else 0] += worth
         w = worth + table[sq ^ 56 if black else sq]
         if lava and sq in lava:
-            w -= int(worth * LAVA_RISK)
+            w -= int(worth * lava_risk)
+        if locked and sq in locked:
+            w -= int(worth * lock_cost)
         total += -w if black else w
     kings_table = _KING_END if heavy <= ENDGAME_MATERIAL else _KING_MIDDLE
     for sq, p in kings:

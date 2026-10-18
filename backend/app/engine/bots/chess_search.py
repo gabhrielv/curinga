@@ -12,8 +12,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from app.engine.bots.chess_eval import evaluate, value
-from app.engine.chess.board import BLACK, Position
+from app.engine.bots.chess_eval import LAVA_RISK, LOCK_COST, evaluate, value
+from app.engine.chess.board import BLACK, Position, kind_of
 from app.engine.chess.movegen import (
     CAPTURE,
     Move,
@@ -60,9 +60,13 @@ class Searcher:
         *,
         exact: bool = False,
         seen: Seen = frozenset(),
+        lava_risk: float = LAVA_RISK,
+        lock_cost: float = LOCK_COST,
     ) -> None:
         self.budget = budget
         self.pending = pending
+        self.lava_risk = lava_risk
+        self.lock_cost = lock_cost
         # A position the game already had, or one earlier on the line being searched, is a draw:
         # a side that is ahead looks for another way instead of walking into a repetition.
         self.seen = seen
@@ -112,7 +116,15 @@ class Searcher:
     ) -> tuple[Position, Pending | None]:
         child = make(pos, move)
         if pending is not None and pos.turn == BLACK:  # the boundary: the terrain opens
-            child = replace(child, lava=child.lava | pending.lava, ice=child.ice | pending.ice)
+            board = child.board
+            # the Ice holds what stands on it (the search skips the golden rule's guard)
+            held = frozenset(sq for sq in pending.ice if board[sq] and kind_of(board[sq]) != "k")
+            child = replace(
+                child,
+                lava=child.lava | pending.lava,
+                ice=child.ice | pending.ice,
+                locked=child.locked | held,
+            )
             pending = None
         return child, pending
 
@@ -205,7 +217,7 @@ class Searcher:
         self._count()
         if in_check(pos):
             return self._evade(pos, alpha, beta, depth, ply)
-        stand = evaluate(pos)
+        stand = evaluate(pos, self.lava_risk, self.lock_cost)
         if stand >= beta or depth == 0:
             return stand
         alpha = max(alpha, stand)
@@ -229,7 +241,7 @@ class Searcher:
             if not is_legal(pos, move, child):
                 continue
             if depth == 0:
-                return evaluate(pos)  # not mated; the quiescence stops here
+                return evaluate(pos, self.lava_risk, self.lock_cost)  # not mated: stop here
             score = -self._quiesce(child, -beta, -alpha, depth - 1, ply + 1)
             if score >= beta:
                 return score
