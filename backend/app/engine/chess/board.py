@@ -95,8 +95,8 @@ def is_light(sq: int) -> bool:
 @dataclass(frozen=True, slots=True)
 class Position:
     """What the move generator needs: pieces, the side to move, castling, en passant, the
-    clocks for the 50-move rule, the terrain that changes how pieces land, and which pieces each
-    side may promote to."""
+    clocks for the 50-move rule, the terrain that changes how pieces land, the pieces the Ice
+    holds in place, and which pieces each side may promote to."""
 
     board: tuple[int, ...]
     turn: int = WHITE
@@ -108,6 +108,7 @@ class Position:
     ice: frozenset[int] = field(default_factory=frozenset)
     lava: frozenset[int] = field(default_factory=frozenset)
     promotions: tuple[str, str] = (STANDARD_PROMOTIONS, STANDARD_PROMOTIONS)
+    locked: frozenset[int] = field(default_factory=frozenset)  # pieces the Ice holds in place
 
 
 def find_kings(board: tuple[int, ...]) -> tuple[int, int]:

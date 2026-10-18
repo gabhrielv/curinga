@@ -26,7 +26,6 @@ from app.engine.chess.state import ChessState, Offer, Swap, Temp
 from app.engine.core.types import Fact
 
 SWAP_KINDS = "pnbrq"
-MIDDLE = range(16, 48)  # ranks 6 to 3, where terrain may appear
 
 
 def find(board: Sequence[int], uid: int) -> int:

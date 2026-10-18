@@ -1,15 +1,16 @@
-"""Random games with every chaos card: the golden rule holds after every action, the Fog never
-shows the other side's pieces, and the same seed and log replay the same match (spec F3 §4.3)."""
+"""Random games with every chaos card: the golden rule holds after every action, the side to move
+always has a move or the match is over, the Fog never shows the other side's pieces on its half,
+the Ice never holds a king, and the same seed and log replay the same match (spec F3 §4.3)."""
 
 from __future__ import annotations
 
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.engine.chess.board import WHITE
+from app.engine.chess.board import WHITE, kind_of
 from app.engine.chess.events import FOG, ICE, LAVA, METAMORPHOSIS, MUTATION, ROLE_SWAP
-from app.engine.chess.movegen import attacked
-from app.engine.chess.rules import ChessRules
+from app.engine.chess.movegen import attacked, legal_moves
+from app.engine.chess.rules import HALF, ChessRules
 from app.engine.chess.state import Action, ChessConfig, ChessState, Phase
 from app.engine.events.modes import EventsMode
 
@@ -46,10 +47,14 @@ def test_the_chaos_never_creates_an_illegal_position(seed: bytes, picks: list[in
         state = RULES.apply(state, action).state
         pos = state.pos
         assert not attacked(pos.board, pos.kings[1 - pos.turn], pos.turn)
+        assert state.phase is not Phase.PLAYING or legal_moves(pos)
+        assert all(kind_of(pos.board[sq]) != "k" for sq in pos.locked)
         for seat in state.fog:
             board = RULES.view(state, seat)["board"]
-            hidden_white = state.colors[1 - seat] == WHITE
+            hidden = state.colors[1 - seat]
             assert not any(
-                ch.isupper() if hidden_white else ch.islower() for ch in board if ch != "."
+                (ch.isupper() if hidden == WHITE else ch.islower())
+                for sq, ch in enumerate(board)
+                if ch != "." and sq in HALF[hidden]
             )
     assert RULES.apply_all(RULES.setup(config, seed), log) == state

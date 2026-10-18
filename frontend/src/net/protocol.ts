@@ -230,6 +230,8 @@ export type ChessPly =
     to: Square
     lands: Square
     capture: string | null
+    /** The enemy piece the Ice's slide knocked out on the landing square. */
+    knocked: string | null
     promotion: string | null
     castle: 'O-O' | 'O-O-O' | null
     hint: string
@@ -247,7 +249,8 @@ export interface ChessView {
   colors: [ChessColor, ChessColor]
   to_act: number | null
   board: string
-  /** In the Fog: only my side's rights, no en passant square and no 50-move count. */
+  /** In the Fog (the other side's half hidden): only my side's rights, no en passant square and
+   * no 50-move count. */
   castling: string
   ep: Square | null
   halfmove: number | null
@@ -260,7 +263,8 @@ export interface ChessView {
   material: [number, number] | null
   opening: { eco: string; name: string; family: string } | null
   in_book: boolean
-  terrain: { lava: Square[]; ice: Square[]; announced: { lava: Square[]; ice: Square[] } }
+  /** ``locked``: pieces the Ice holds in place until it melts. */
+  terrain: { lava: Square[]; ice: Square[]; locked: Square[]; announced: { lava: Square[]; ice: Square[] } }
   marks: {
     burning: { square: Square; turns: number }[]
     temporary: { square: Square; turns: number; back: string }[]

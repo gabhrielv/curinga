@@ -26,9 +26,10 @@ from hypothesis import strategies as st
 from app.engine.blackjack.events import BLACKJACK_CARDS
 from app.engine.blackjack.state import Phase as BlackjackPhase
 from app.engine.bots import chess as chess_bot
-from app.engine.chess.board import BLACK, WHITE
+from app.engine.chess.board import BLACK, WHITE, kind_of
 from app.engine.chess.events import CHESS_CARDS
 from app.engine.chess.movegen import in_check
+from app.engine.chess.rules import HALF
 from app.engine.chess.state import Phase as ChessPhase
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
@@ -114,8 +115,13 @@ def _check_chess(after: Any) -> None:
         assert all(s["chaos_hand"] is None for s in view["seats"])  # hands show only in "you"
         assert view["you"]["chaos_hand"] == list(after.hands[seat])
         if seat in after.fog and after.phase is ChessPhase.PLAYING:  # the end lifts the Fog
+            hidden = 1 - after.colors[seat]  # the other side, on its own half
             theirs = str.islower if after.colors[seat] == WHITE else str.isupper
-            assert not any(theirs(ch) for ch in view["board"]), "the Fog let a piece through"
+            board = view["board"]
+            assert not any(theirs(board[sq]) for sq in HALF[hidden]), "the Fog let a piece through"
+        assert all(
+            after.pos.board[sq] and kind_of(after.pos.board[sq]) != "k" for sq in after.pos.locked
+        )
     assert after.colors in ((WHITE, BLACK), (BLACK, WHITE))
 
 
