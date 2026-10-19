@@ -2,9 +2,11 @@ import { defineConfig, devices } from '@playwright/test'
 
 // PW_CHANNEL=chrome uses the installed Google Chrome when the bundled browser cannot be downloaded.
 const channel = process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}
-// PW_GPU=1 draws WebGL on the machine's GPU (the chess table in 3D; Linux with Vulkan, as these flags
-// ask). Without it headless Chrome draws on the CPU, and the chess table takes its flat board.
-const gpu = process.env.PW_GPU ? { launchOptions: { args: ['--enable-gpu', '--use-angle=vulkan'] } } : {}
+// PW_GPU=1 draws WebGL on this machine's GPU (Linux with Vulkan, as these flags ask): the chess table
+// plays in 3D. Otherwise WebGL is switched off, so every other run (CI included) is the same: the chess
+// table takes its flat board. Headless Chrome's software WebGL takes seconds a frame, and not every
+// build flags it as slow.
+const gpu = { launchOptions: { args: process.env.PW_GPU ? ['--enable-gpu', '--use-angle=vulkan'] : ['--disable-3d-apis'] } }
 
 export default defineConfig({
   testDir: './e2e',
