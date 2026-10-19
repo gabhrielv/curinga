@@ -97,7 +97,7 @@ export class TableController {
     this.busy = true
     const prev = this.prev
     // after the end nothing moves on the board again (the beaten army stays sand)
-    if (prev?.result && step.view.result) {
+    if (prev?.result && step.view.result && !this.structural(prev, step.view)) {
       this.prev = step.view; this.setClocks(step.view, step.deadline); this.answered(step.view)
       this.next()
       return
@@ -106,6 +106,8 @@ export class TableController {
     if (!prev || this.queue.length > 1 || this.structural(prev, step.view)) {
       const last = this.queue.length > 1 ? this.queue.splice(0).pop()! : step
       this.setup(last.view, last.deadline)
+      // an end told at once has no scene to wait for: the victory screen may show
+      if (last.view.result) this.o.staging?.(false)
       this.busy = false
       this.refreshPickable()
       if (this.queue.length) this.next()
@@ -278,7 +280,11 @@ export class TableController {
     const s = this.s, st = s.st, tl = gsap.timeline(), words = this.o.words
     // pieces the Lava took at the start of this turn: they were burning, are gone now, and the
     // view counts a new burnt piece of their kind. One the Fog now hides is alive, only unseen.
-    const burnt = (v: ChessView) => v.captured.flat().filter((c) => c.burned).map((c) => c.piece)
+    // keyed by the burnt piece's colour: a seat's captures are the other colour's pieces
+    const burnt = (v: ChessView) => v.captured.flatMap((list, seat) => {
+      const victims: Color = this.colorOfSeat(v, seat) === 'w' ? 'b' : 'w'
+      return list.filter((c) => c.burned).map((c) => victims + c.piece)
+    })
     const fresh = burnt(next)
     for (const k of burnt(prev)) { const i = fresh.indexOf(k); if (i >= 0) fresh.splice(i, 1) }
     // a piece that left its square this turn escaped (the moves play before the boundary)
@@ -288,7 +294,7 @@ export class TableController {
       const p = s.at(...s.drawn(b.square))
       if (!p || next.board[squareIndex(b.square)] !== '.') continue
       if (fogged(next) && p.color !== s.me && p.r >= 4) continue
-      const i = fresh.indexOf(kindLetter(p.type))
+      const i = fresh.indexOf(p.color + kindLetter(p.type))
       if (i < 0) continue
       fresh.splice(i, 1)
       tl.add(burnUp(s, p, words, () => undefined))
@@ -473,10 +479,11 @@ export class TableController {
   drop(p: ScenePiece, square: [number, number] | null): void {
     if (!square) { this.s.select(null); return }
     const target = this.s.st.legal.find((m) => m.f === square[0] && m.r === square[1])
-    if (target) { this.dropped = p; void this.move(p, target.to) } else this.s.putBack(p)
+    if (target) void this.move(p, target.to, true)
+    else this.s.putBack(p)
   }
 
-  private async move(p: ScenePiece, to: string): Promise<void> {
+  private async move(p: ScenePiece, to: string, dragged = false): Promise<void> {
     const options = this.movesOf(p).filter((m) => m.to === to)
     const first = options[0]
     if (!first) { this.s.putBack(p); return }
@@ -489,6 +496,7 @@ export class TableController {
     this.s.select(null)
     this.waiting = true
     this.sentAt = this.prev?.history.length ?? 0
+    this.dropped = dragged ? p : null
     this.o.send({ kind: 'move', from: first.from, to: first.to, ...(promotion ? { promotion } : {}) })
   }
 
@@ -497,7 +505,6 @@ export class TableController {
     this.waiting = false; this.sentAt = null
     if (this.dropped?.state === 'board') this.s.putBack(this.dropped)
     this.dropped = null
-    this.refreshPickable()
   }
 }
 

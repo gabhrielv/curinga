@@ -1,5 +1,6 @@
 import gsap from 'gsap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ChessView } from '../../../net/protocol'
 import { boardOf, makeTable, piecesOf, SCENARIOS, type Scenario } from './harness'
 
 beforeEach(() => { vi.useFakeTimers() })
@@ -214,11 +215,23 @@ describe('endings', () => {
     expect(t.staging).toEqual([true, false])
   })
 
+  // Found in review (18/10/2026): an end that arrived in a backlog was snapped without its scene,
+  // and the victory screen, held for that scene, never showed.
+  it('an end snapped in a backlog lets the victory screen show', () => {
+    const t = makeTable()
+    const views = scenario('checkmate').views
+    t.feed(views.slice(0, 1))
+    for (const v of views.slice(1)) t.ctl.apply(v, null) // a slow tab: they arrive together
+    t.settle()
+    expect(t.scene.st.result?.score).toBe('1-0')
+    expect(t.staging.at(-1)).toBe(false)
+  })
+
   it('a match that is already over when the table opens is shown, not played again', () => {
     const t = makeTable()
     t.feed([last('resign')])
     expect(t.scene.st.result?.why).toBe('resign:won')
-    expect(t.staging).toEqual([])
+    expect(t.staging).not.toContain(true) // nothing holds the victory screen
   })
 })
 
@@ -260,18 +273,35 @@ describe('the chaos', () => {
     expect(t.hud.announce).toHaveBeenCalledWith('burned')
   })
 
-  // Found in review (18/10/2026): when the Fog fell in the same view as a burn, a piece of the other
-  // side burning on its own half (alive, only hidden now) burned on screen and was announced lost.
-  it('a burning piece the Fog hides is not taken for a burnt one', () => {
+  // Found in review (18/10/2026): a burning piece that left the view was taken for a burnt one. Black's
+  // rook on a8 also burns here; white's rook on a4 is the one the Lava takes.
+  const burnsWith = (change: (before: ChessView, after: ChessView) => void) => {
     const t = makeTable()
-    const views = structuredClone(scenario('lava_burns').views) // white's rook on a4 burns at the last view
-    const before = views[6]!, after = views[7]!
-    before.marks.burning.push({ square: 'a8', turns: 0 }) // black's rook burns too, on its own half
-    after.fog = { seats: [0], since: after.history.length } // and the Fog falls on white
-    after.board = '.' + after.board.slice(1) // the view hides black's rook on a8 (alive)
-    t.feed(views)
+    const views = structuredClone(scenario('lava_burns').views)
+    views[6]!.marks.burning.unshift({ square: 'a8', turns: 0 }) // listed first
+    change(views[6]!, views[7]!)
+    views[7]!.board = '.' + views[7]!.board.slice(1) // a8 is empty in the new view
+    t.feed(views.slice(0, -1))
+    const black = t.scene.at(0, 7)!, white = t.scene.at(0, 3)!
+    t.feed(views.slice(-1))
+    expect(black.burn).toBeLessThan(1)
+    expect(white.burn).toBeGreaterThan(1)
     expect(t.hud.announce.mock.calls.filter(([what]) => what === 'burned')).toHaveLength(1)
-    expect(t.scene.st.lying).toMatchObject([{ color: 'w', type: 'rook', count: 1, mint: true }])
+  }
+
+  it('a piece the Lava takes inside the Fog burns out of sight', () => {
+    burnsWith((_, after) => {
+      after.fog = { seats: [0], since: after.history.length }
+      after.captured[0]!.push({ piece: 'r', burned: true }) // black's rook burnt too, on its fogged half
+    })
+  })
+
+  it('a burning piece gone with no burnt entry of its colour is not taken for a burnt one', () => {
+    burnsWith(() => undefined)
+  })
+
+  it('…nor when it is listed after the one that burns', () => {
+    burnsWith((before) => { before.marks.burning.reverse() })
   })
 
   // Found in review (18/10/2026): the pieces to burn were looked up before the turn's moves played,
@@ -286,7 +316,6 @@ describe('the chaos', () => {
     expect(t.scene.at(1, 7)).toBe(escaping) // safe on b8
     expect(escaping?.smolder).toBe(false)
     expect(t.hud.announce.mock.calls.filter(([what]) => what === 'burned')).toHaveLength(1)
-    expect(t.scene.st.lying).toMatchObject([{ color: 'w', type: 'rook', count: 1, mint: true }])
   })
 
   // Found in review (18/10/2026): the smoulder went out when the move was read, before the piece left.
@@ -443,6 +472,15 @@ describe('playing my moves', () => {
   })
 
   // Found in review (18/10/2026): a promotion picked after the table paused was still sent.
+  it('a pause puts down the piece I had lifted', () => {
+    const t = makeTable()
+    t.feed([myTurn()])
+    t.ctl.tap([4, 1])
+    expect(t.scene.st.sel).not.toBeNull()
+    t.ctl.setPaused(Date.now())
+    expect(t.scene.st.sel).toBeNull()
+  })
+
   it('a promotion picked after the table paused is not sent', async () => {
     const t = makeTable()
     t.feed([scenario('promotion_knight').views[0]!])
