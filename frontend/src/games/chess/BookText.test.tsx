@@ -1,0 +1,54 @@
+import { render, screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import type { ChessAnalysis } from '../../net/protocol'
+import { BookText } from './BookText'
+import { SCENARIOS } from './scene/harness'
+
+const book = () => screen.getByRole('region', { name: 'Caderno com as jogadas e os eventos de caos' })
+const rows = () => within(book()).getAllByRole('row').slice(1).map((r) => r.textContent)
+
+describe('the score book as text (the flat board, and screen readers on the 3D table)', () => {
+  it('writes the moves in Portuguese notation, one row per full move, and the opening', () => {
+    render(<BookText view={SCENARIOS.opening.views.at(-1)!} events={[]} analysis={null} verified={null} />)
+    expect(rows()).toEqual(['1.e4e5', '2.Cf3Cc6'])
+    expect(within(book()).getByText(/^Abertura /)).toHaveTextContent(/Abertura \S+/)
+  })
+
+  it('writes a move the Fog hides as "…" and the move once it lifts', () => {
+    const views = SCENARIOS.fog_drawn_black_sees.views
+    const { rerender } = render(<BookText view={views[4]!} events={[]} analysis={null} verified={null} />)
+    expect(rows()).toEqual(['1.e4d5', '2.…'])
+    rerender(<BookText view={views.at(-1)!} events={[]} analysis={null} verified={null} />)
+    expect(rows()).toEqual(['1.e4d5', '2.exd5Cf6'])
+  })
+
+  it('lists the chaos with the move it came after, or says there was none', () => {
+    const view = SCENARIOS.card_by_white.views.at(-1)!
+    const { rerender } = render(<BookText view={view} events={[{ kind: 'ice', how: 'card', after: 0 }, { kind: 'ice', how: 'opened', after: 1 }]} analysis={null} verified={null} />)
+    const items = within(book()).getAllByRole('listitem').map((li) => li.textContent)
+    expect(items).toEqual(['Carta: Gelo lance 1', 'Gelo formou lance 2'])
+    rerender(<BookText view={view} events={[]} analysis={null} verified={null} />)
+    expect(within(book()).getByText('Nenhum evento ainda')).toBeInTheDocument()
+  })
+
+  it('after the end: the score and why, the seed check and the review (or that it is coming)', () => {
+    const view = SCENARIOS.resign.views.at(-1)!
+    const { rerender } = render(<BookText view={view} events={[]} analysis={null} verified={null} />)
+    expect(within(book()).getByText('1-0')).toBeInTheDocument()
+    expect(within(book()).getByText('o adversário abandonou')).toBeInTheDocument()
+    expect(within(book()).getByText('analisando…')).toBeInTheDocument()
+    const analysis: ChessAnalysis = { chances: [50, 20], marks: [null, '??'], moments: [{ kind: 'swing', ply: 0, color: 'white', piece: 'p', square: 'e4', before: 50, after: 20 }] }
+    rerender(<BookText view={view} events={[]} analysis={analysis} verified />)
+    expect(within(book()).getByText('✓ partida verificada')).toBeInTheDocument()
+    expect(within(book()).queryByText('analisando…')).not.toBeInTheDocument()
+    expect(within(book()).getByText('1. a partida virou (50% → 20%)')).toBeInTheDocument()
+    rerender(<BookText view={view} events={[]} analysis={analysis} verified={false} />)
+    expect(within(book()).getByText('✗ a seed NÃO confere')).toBeInTheDocument()
+  })
+
+  it('shows no result while the match is on', () => {
+    render(<BookText view={SCENARIOS.opening.views.at(-1)!} events={[]} analysis={null} verified={null} />)
+    expect(within(book()).queryByText('Análise')).not.toBeInTheDocument()
+    expect(within(book()).queryByText(/^(1-0|0-1|½-½)$/)).not.toBeInTheDocument()
+  })
+})

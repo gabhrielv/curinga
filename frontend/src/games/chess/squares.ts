@@ -1,0 +1,43 @@
+/** A square as both boards say it (the flat board's cells, the 3D table's keyboard squares), read
+ * from the server's view alone: the piece on it, the Fog, the terrain, a piece the Ice holds or the
+ * Lava burns. */
+
+import type { ChessView } from '../../net/protocol'
+import { fogged } from './book'
+
+type Translate = (key: string, vars?: Record<string, unknown>) => string
+
+const FILES = 'abcdefgh'
+
+/** The piece standing on a square ("e4"), as the view's board has it. */
+export function pieceOn(view: ChessView, name: string): { kind: string; white: boolean } | null {
+  const ch = view.board[(8 - Number(name[1])) * 8 + FILES.indexOf(name[0]!)]
+  if (!ch || ch === '.') return null
+  return { kind: ch.toLowerCase(), white: ch === ch.toUpperCase() }
+}
+
+/** In the Fog, the other side's half is hidden from me. */
+export function inTheFog(view: ChessView, name: string): boolean {
+  if (!fogged(view)) return false
+  const rank = Number(name[1])
+  return view.you?.color === 'black' ? rank <= 4 : rank >= 5
+}
+
+export function squareLabel(view: ChessView, name: string, t: Translate, mark?: 'selected' | 'dest'): string {
+  const piece = pieceOn(view, name)
+  let label: string
+  if (piece) label = t('chess.square', { square: name, piece: t(`chess.named.${piece.kind}_${piece.white ? 'w' : 'b'}`) })
+  else if (inTheFog(view, name)) label = t('chess.fogSquare', { square: name })
+  else label = t('chess.empty', { square: name })
+  const extra: string[] = []
+  if (view.terrain.lava.includes(name)) extra.push(t('chess.terrain.lava'))
+  if (view.terrain.ice.includes(name)) extra.push(t('chess.terrain.ice'))
+  if (view.terrain.announced.lava.includes(name)) extra.push(t('chess.terrain.annLava'))
+  if (view.terrain.announced.ice.includes(name)) extra.push(t('chess.terrain.annIce'))
+  if (view.terrain.locked.includes(name)) extra.push(t('chess.terrain.held'))
+  if (view.marks.burning.some((b) => b.square === name)) extra.push(t('chess.terrain.burning'))
+  label = [label, ...extra].join(', ')
+  if (mark === 'selected') return t('chess.selected', { label })
+  if (mark === 'dest') return t('chess.dest', { label })
+  return label
+}

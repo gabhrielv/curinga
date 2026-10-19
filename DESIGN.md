@@ -206,8 +206,9 @@ The grain sits under every plate and is too faint to move these ratios.
   rest only the five loops of the live poker table move (§10, "At rest"): the lamp, the dust,
   the twinkles, the rim light and my cards tilting toward the mouse. They stop under reduced
   motion. Where the browser cannot hold 25 fps with them (no GPU), the lamp, the rim light and
-  the dust go out for the tab's session (§10, "At rest"). No breathing seats, no pulsing glows
-  elsewhere.
+  the dust go out for the tab's session (§10, "At rest"). The chess table (§11) has its own
+  rest: the lamp, the dust in its light, and live terrain while it is in play (Lava, Ice mist,
+  Fog). No breathing seats, no pulsing glows elsewhere.
 - **Engine:** Motion (`motion/react`) for component springs; GSAP (`frontend/src/table/`) for
   the poker table's motion; the reward layer's stagings keep WAAPI (`Element.animate`). Animate
   only `transform`, `opacity` and `filter`, with two exceptions on one element each: the turn
@@ -287,8 +288,9 @@ The grain sits under every plate and is too faint to move these ratios.
 ## 9. Anti-Patterns (Banned)
 
 - A moving background, a CRT film, neon outer glows, anything that loops at rest (except the
-  poker table's five, §10).
-- Mint or ultraviolet on anything that is not chaos. Black + `#ffc000` on anything that is
+  poker table's five, §10, and the chess table's lamp, dust and live terrain, §11).
+- Mint or ultraviolet on anything that is not chaos. (Chess terrain is matter, not chaos ink:
+  Lava orange, Ice blue, Fog smoke, §11.) Black + `#ffc000` on anything that is
   not victory, boss or ascension.
 - Fan ornaments on the points of the chaos cartouche.
 - Soft blurred drop shadows on plates, glassmorphism, `backdrop-blur` on scrolling content.
@@ -296,7 +298,7 @@ The grain sits under every plate and is too faint to move these ratios.
 - Inter, gradient text, Limelight for paragraphs.
 - Emoji in the interface (suits are typographic glyphs, not emoji).
 - Em dashes in interface copy; generic filler copy ("Unleash", "Seamless").
-- Confetti outside a tier 2+ win (21), a rung 3+ win (poker), the match victory and the chaos announcement; flicker or
+- Confetti outside a tier 2+ win (21), a rung 3+ win (poker), my taking of the queen and my checkmate (chess), the match victory and the chaos announcement; flicker or
   strobe effects; custom cursors.
 - Hover-only affordances (phones have no hover); targets under 44 px.
 - `h-screen`, horizontal scroll at 360 px, z-index values outside the scale.
@@ -404,3 +406,53 @@ and the rest on 07/10/2026 too (spec "Mesa de poker: espaço, movimento e vitór
   - an all-in run-out on the stage: the hands turn up first; each missing card lands face down and
     rocks (`reward-wobble`, 640 ms for the turn, 1,440 ms for the river) before it turns, under a
     vignette and a double heartbeat that quickens for the river. Hand names wait for the full board.
+
+## 11. Mesa de xadrez
+
+Approved from the mockup `xadrez-motor`, played by the owner in six rounds (16 to 18/10/2026;
+spec F3 §8, contract `.impeccable/surfaces/frontend-src-games-chess.md`). Code:
+`frontend/src/games/chess/`.
+
+- **An engine, not a page.** One WebGL2 canvas fills the screen while the match is on
+  (`render/Renderer.ts`, three passes: the board and the table, the lit pieces, bloom and post).
+  The pieces, the clock and the book are signed-distance models baked once in workers
+  (`render/bake.worker.ts`) into normal, thickness, gold and occlusion textures, and lit every
+  frame by a lamp that leans toward whoever plays. The render uses the screen's own density
+  (phone up to 4x, desktop up to 2x); a slow device drops effects, never resolution. Without
+  WebGL2, or when the browser would draw it on the CPU (no GPU: `failIfMajorPerformanceCaveat`),
+  the same view plays on a flat board (`FlatBoard.tsx`) with the same plates, running clocks and
+  the score book written as text beside it (`BookText.tsx`; on the phone, behind "Jogadas"). The
+  text book is also in the 3D table for screen readers.
+- **Materials.** Board of brushed old gold and mirror green lacquer, in a carved black lacquer
+  frame with a brass filet, brass corner caps and coordinates engraved on brass plates. White
+  is milky crystal, black is obsidian, each with gold collars and only a short sheen at its base.
+  The table is dark rosewood under lacquer. The clock is bordeaux lacquer and brass with black
+  glass displays; the score book is open leather with the ink bent on its pages.
+- **Composition.** Desktop: the board centred with its whole frame, the book on the left, the
+  clock turned 20° on the right with the captured pieces lying before it, one per kind with a
+  round brass "×N" badge on the piece's own corner; the chaos cartouche at the top; the plates
+  above and below the board. Phone: each thing in its own band and nothing over the board (the
+  cartouche and the corner's buttons, the other side's plate, its captures, the board, mine, my
+  plate with my clock, the actions); the board fills the width with a 4 px margin and may run up
+  to 15% deeper into spare height; the book opens full screen from "Jogadas".
+- **Plates and words.** Limelight for names, clocks and stamps; Josefin Sans for everything
+  read. "Branco"/"Preto" name the sides; the other side's chaos cards show as backs.
+- **Moves.** The touched square decides; a second tap puts the piece down; legal moves are
+  dots drawn above the pieces and the fog; drag works with finger and mouse; every square is a
+  button for the keyboard, named with its piece, "selecionada" and "lance possível". A move
+  lifts, travels and lands with weight; the clock jolts and its button slams; the move is inked
+  in the book.
+- **The ladder.** A pawn flies to the tray; a minor piece or a rook breaks as glass with a hit
+  stop; check stamps over the king; my taking of the queen explodes with its crown, a gold sweep,
+  confetti and "Dama!"; checkmate is a scene (dark room, spotlight, heartbeats, the king cracks
+  and bursts in slow motion, the beaten army runs out as sand, "Xeque-mate" letter by letter).
+  My own losses break too, without celebration.
+- **Terrain is matter.** Lava is a crater with a charred rim, glowing seams, bubbles, heat haze
+  and orange light on the pieces near it; Ice is a thick slab with cold mist, and the piece it
+  holds frosts over; the Fog covers the other side's half under the pieces, and each of my
+  pieces keeps its square clear. Announced terrain is marked on its squares one turn ahead.
+- **The end.** The result, the review (White's winning chance as a gold line over the 50% rule,
+  up to four key moments, the marks ?? ? ! beside the moves) and "✓ partida verificada" are
+  written in the book.
+- **Reduced motion.** No travel, shake, hit stop, shards or particles; terrain appears in place;
+  the result and the values still show.

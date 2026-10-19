@@ -1,6 +1,9 @@
 import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import chessViews from '../games/chess/fixtures/views.json'
+import { ChessScene } from '../games/chess/scene/Scene'
+import { TableController } from '../games/chess/scene/sync'
 import { useRewardStore } from '../rewards/store'
 import { useRoomStore } from '../stores/room'
 import { me, mockApi } from '../test/api'
@@ -274,4 +277,61 @@ describe('RoomPage', () => {
       expect(await screen.findByRole('dialog', { name: 'Vitória' })).toBeInTheDocument()
     })
   })
+
+  describe('a chess match', () => {
+    const seats = [
+      { kind: 'user', name: 'ana_1', user_id: ME.id, connected: true, bot_controlled: false },
+      { kind: 'bot', name: 'Bot', user_id: null, connected: true, bot_controlled: false },
+    ]
+    const config = { game: 'chess', seats: 2, events_mode: 'random', chosen_events: [], clock: '10+5', ai_level: 'club' }
+    const views = chessViews as unknown as Record<string, { views: unknown[] }>
+    const matchView = (view: unknown, version = 1) => ({ type: 'match_view', match_id: 'm1', version, seat: 0, deadlines: { '0': 600 }, view })
+    async function chess(paused: unknown = null) {
+      renderApp(`/r/${TOKEN}`)
+      await waitFor(() => expect(FakeSocket.instances).toHaveLength(1))
+      const socket = FakeSocket.instances[0]!
+      act(() => socket.open())
+      act(() => socket.receive(roomState({ game: 'chess', config, paused, match: { id: 'm1', commit: 'ab', version: 1, finished: false, seats } })))
+      act(() => socket.receive(matchView(views.opening!.views[0])))
+      return socket
+    }
+
+    it('opens the chess table and names the AI by its level', async () => {
+      await chess()
+      expect(await screen.findByRole('region', { name: 'Mesa de xadrez' })).toBeInTheDocument()
+      expect(await screen.findByText('Bot Clube')).toBeInTheDocument()
+    })
+
+    it('veils the chess table once when paused (the veil goes inside the table)', async () => {
+      await chess({ by: ME.id, name: 'ana_1', resume_in: null })
+      await screen.findByRole('region', { name: 'Mesa de xadrez' })
+      expect(await screen.findAllByRole('dialog', { name: 'Pausado' })).toHaveLength(1)
+    })
+
+    it('after the end, the table stays until its player goes back to the room', async () => {
+      const socket = await chess()
+      await screen.findByRole('region', { name: 'Mesa de xadrez' })
+      act(() => socket.receive(matchView(views.resign!.views.at(-1), 2)))
+      act(() => socket.receive(roomState({ game: 'chess', config, match: { id: 'm1', commit: 'ab', version: 2, finished: true, seats } })))
+      act(() => socket.receive({ type: 'match_over', match_id: 'm1', seed: '00', commit: 'ab', result: { winners: [0], scores: { '0': 1, '1': 0 }, seats: ['ana_1', 'Bot'], data: {} } }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Voltar à sala' }))
+      expect(screen.queryByRole('region', { name: 'Mesa de xadrez' })).toBeNull()
+      expect(screen.getByRole('heading', { name: 'Pódio' })).toBeInTheDocument()
+    })
+
+    it('a move the server refused frees the chess table to play again', async () => {
+      const start = vi.spyOn(ChessScene.prototype, 'start').mockResolvedValue()
+      const apply = vi.spyOn(TableController.prototype, 'apply').mockImplementation(() => {})
+      const release = vi.spyOn(TableController.prototype, 'release')
+      try {
+        const socket = await chess()
+        await screen.findByRole('region', { name: 'Mesa de xadrez' })
+        await waitFor(() => expect(start).toHaveBeenCalled())
+        release.mockClear()
+        act(() => socket.receive({ type: 'error', error: { STALE_ACTION: { message: 'stale' } } }))
+        await waitFor(() => expect(release).toHaveBeenCalled())
+      } finally { start.mockRestore(); apply.mockRestore(); release.mockRestore() }
+    })
+  })
 })
+
