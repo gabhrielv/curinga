@@ -221,10 +221,10 @@ Ficam para depois (§14). As regras aprovadas em 08/10/2026 estão no histórico
 - **Informação oculta:** nada sai da `view`, e as mãos de caos alheias nunca saem (spec principal §5.5).
 
 ### 5.5 Notação e abertura
-- **Notação figurativa:** o desenho da peça + casa (♞e4, ♗xd5+), igual nas duas línguas e já preparada para Chanceler, Arcebispo e enxertos. O motor manda a notação estruturada; o front desenha.
+- **Notação algébrica com as letras da língua de quem lê** (revisto em 18/10/2026, como no caderno do mockup `xadrez-motor`): R D T B C em português (Cf3, Bxd5+, a8=D), K Q R B N em inglês. O motor manda o lance estruturado; o front escreve (`notation.ts`). Um lance escondido pela Névoa fica "…" até ela se dissipar. A notação figurativa (♞e4) volta a ser considerada quando entrarem Chanceler, Arcebispo e enxertos (§14).
 - **Livro de aberturas:**
   - a lista do Lichess (`lichess-org/chess-openings`, CC0, cerca de 3.400 linhas) vira um **módulo Python gerado** (`openings_data.py`) por um script de desenvolvimento, porque o motor não lê arquivo;
-  - as ~60 famílias têm nome traduzido no i18n; as variantes ficam como no original.
+  - as famílias têm nome traduzido no front (`openings.ts`, ao lado da notação); as variantes ficam como no original.
 
 ## 6. IA
 

@@ -119,7 +119,10 @@
       "theirs": "{{name}} paused.",
       "resumesIn": "The table resumes on its own in {{time}}.",
       "resume": "Resume"
-    }
+    },
+    "clock": "Clock",
+    "noClock": "No clock",
+    "aiLevel": "AI level"
   },
   "blackjack": {
     "round": "Round {{round}}/{{total}}",
@@ -189,6 +192,20 @@
         "name": "Double blinds",
         "desc": "Small and big blinds are doubled for 3 hands."
       }
+    },
+    "chess": {
+      "lava": {
+        "name": "Lava",
+        "desc": "A piece that ends its move on it burns on the 2nd turn"
+      },
+      "ice": {
+        "name": "Ice",
+        "desc": "Holds the piece it forms under; a piece that stops on it slides"
+      },
+      "fog": {
+        "name": "Fog",
+        "desc": "The other side's half disappears in the fog"
+      }
     }
   },
   "notFound": {
@@ -250,7 +267,8 @@
   },
   "games": {
     "blackjack": "21",
-    "poker": "Poker"
+    "poker": "Poker",
+    "chess": "Chess"
   },
   "poker": {
     "bots": {
@@ -330,6 +348,177 @@
       "fold": "{{name}} folded",
       "timeout": "Time's up for {{name}}",
       "timeoutCheck": "Time's up for {{name}}, who checked"
+    }
+  },
+  "chess": {
+    "you": "You",
+    "white": "White",
+    "black": "Black",
+    "yourTurn": "Your move",
+    "theirTurn": "Their move",
+    "botTurn": "The bot's move",
+    "won": "Victory",
+    "lost": "Defeat",
+    "draw": "Draw",
+    "bot": "{{level}} bot",
+    "level": "{{level}} level",
+    "engineStockfish": "Stockfish",
+    "engineChaos": "chaos bot",
+    "thinking": "thinking",
+    "levels": {
+      "beginner": "Beginner",
+      "club": "Club",
+      "strong": "Strong"
+    },
+    "chaos": {
+      "none": "No chaos in play",
+      "noneDesc": "The next event shows here one turn ahead",
+      "pure": "Pure chess",
+      "pureDesc": "No chaos cards in this match",
+      "next": "Next turn:",
+      "nothing": "nothing announced",
+      "turns_other": "{{count}} turns",
+      "byYou": "your card",
+      "byThem": "their card",
+      "turns_one": "{{count}} turn"
+    },
+    "actions": {
+      "resign": "Resign",
+      "resignConfirm": "Tap again to resign",
+      "takeback": "Take back",
+      "takebackShort": "Back",
+      "offerDraw": "Offer a draw",
+      "offerDrawShort": "Draw",
+      "acceptDraw": "Accept the draw",
+      "acceptDrawShort": "Accept",
+      "drawOffered": "Draw offered",
+      "drawOfferedThem": "They offer a draw",
+      "rematch": "Rematch",
+      "lobby": "Back to the room",
+      "play": "Play",
+      "playCard": "Play the {{card}} card",
+      "jogadas": "Moves",
+      "closeSheet": "Close and play",
+      "pause": "Pause"
+    },
+    "hand": {
+      "label": "Your chaos cards",
+      "theirs_other": "{{count}} cards in hand",
+      "newCard": "New card in hand: {{card}}",
+      "blocked": "A card plays on a board with no Lava, no Ice and nothing announced",
+      "notTurn": "A card plays on your turn, before your move",
+      "nextDeal": "new card on move {{n}}",
+      "theirs_one": "{{count}} card in hand"
+    },
+    "book": {
+      "match": "Match",
+      "white": "White",
+      "black": "Black",
+      "chaos": "Chaos",
+      "opening": "Opening",
+      "noEvents": "No events\nyet",
+      "after": "move {{n}}",
+      "label": "Score book with the moves and the chaos events",
+      "review": "Review",
+      "analysing": "analysing…",
+      "whiteChance": "white's chance",
+      "verified": "match verified",
+      "notVerified": "the seed does NOT match"
+    },
+    "events": {
+      "lava": "Lava opened",
+      "ice": "Ice formed",
+      "fog": "Fog",
+      "myFog": "Your Fog",
+      "cardLava": "Card: Lava",
+      "cardIce": "Card: Ice",
+      "cardFog": "Card: Fog"
+    },
+    "promote": {
+      "title": "Promote the pawn to",
+      "q": "Queen",
+      "r": "Rook",
+      "b": "Bishop",
+      "n": "Knight",
+      "cancel": "Cancel"
+    },
+    "named": {
+      "p_w": "white pawn",
+      "p_b": "black pawn",
+      "n_w": "white knight",
+      "n_b": "black knight",
+      "b_w": "white bishop",
+      "b_b": "black bishop",
+      "r_w": "white rook",
+      "r_b": "black rook",
+      "q_w": "white queen",
+      "q_b": "black queen",
+      "k_w": "white king",
+      "k_b": "black king"
+    },
+    "say": {
+      "move": "{{who}}: {{san}}",
+      "youMoved": "You: {{san}}",
+      "theyMoved": "Opponent: {{san}}",
+      "capture": "{{attacker}} takes {{victim}} on {{square}}",
+      "againstMe": "Your {{victim}} was taken on {{square}}",
+      "queenMine": "Queen!",
+      "queenTheirs": "Your queen fell",
+      "check": "Check",
+      "promoted": "{{piece}} promoted",
+      "landed": "{{piece}} landed on the lava",
+      "burned": "{{piece}} burnt in the lava",
+      "slid": "{{piece}} slid to {{square}}",
+      "slidKnock": "{{piece}} slid to {{square}} and knocked out {{victim}}",
+      "held": "{{piece}}: held by the ice until it melts",
+      "freed": "{{piece}} is free",
+      "fog": "Fog: their half is gone; their pieces on your half stay in sight",
+      "myFog": "Your fog: they lost sight of your half",
+      "seal": "2nd turn: it burns"
+    },
+    "end": {
+      "stamp": {
+        "checkmate": "Checkmate",
+        "resign": "Resigned",
+        "forfeit": "Abandoned",
+        "time": "Time",
+        "stalemate": "Stalemate",
+        "repetition": "Draw",
+        "fifty": "Draw",
+        "material": "Draw",
+        "agreement": "Draw",
+        "time_vs_material": "Draw"
+      },
+      "why": {
+        "checkmate": "checkmate on move {{n}}",
+        "resignYou": "you resigned",
+        "resignThem": "they resigned",
+        "forfeitYou": "you left the table",
+        "forfeitThem": "they left the table",
+        "timeYou": "your time ran out",
+        "timeThem": "their time ran out",
+        "stalemate": "stalemate",
+        "repetition": "the same position three times",
+        "fifty": "50 moves without a capture",
+        "material": "no material to mate",
+        "agreement": "agreed draw",
+        "time_vs_material": "time, no material to mate"
+      }
+    },
+    "loading": "Setting the table",
+    "noWebgl": "This browser cannot draw the table; the board shows flat.",
+    "board": "Chess table",
+    "squares": "Board squares. Use the arrows to move and Enter to choose.",
+    "square": "{{square}}, {{piece}}",
+    "empty": "{{square}}, empty",
+    "selected": "{{label}}, selected",
+    "dest": "{{label}}, legal move",
+    "moment": {
+      "missed_mate": "{{n}}. there was mate in {{mate}}",
+      "chaos_burn": "{{n}}. the Lava decided ({{before}}% → {{after}}%)",
+      "chaos_slip": "{{n}}. the Ice decided ({{before}}% → {{after}}%)",
+      "chaos_swap": "{{n}}. the chaos decided ({{before}}% → {{after}}%)",
+      "swing": "{{n}}. the match turned ({{before}}% → {{after}}%)"
     }
   }
 }

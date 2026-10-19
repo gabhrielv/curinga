@@ -11,6 +11,16 @@ export function setVolume(value: number): void {
   volume = Math.max(0, Math.min(1, value))
 }
 
+/** The shared context once a gesture has unlocked it (the chess table synthesizes on it too). */
+export function audioContext(): AudioContext | null {
+  return ctx
+}
+
+/** The player's volume, 0 to 1. */
+export function currentVolume(): number {
+  return volume
+}
+
 /**
  * Call from a user gesture (tap, click, key). Browsers, iOS Safari in particular, only let a
  * context start inside a gesture, so it is created and resumed here rather than on first play.
