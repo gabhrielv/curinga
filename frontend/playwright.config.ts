@@ -2,6 +2,9 @@ import { defineConfig, devices } from '@playwright/test'
 
 // PW_CHANNEL=chrome uses the installed Google Chrome when the bundled browser cannot be downloaded.
 const channel = process.env.PW_CHANNEL ? { channel: process.env.PW_CHANNEL } : {}
+// PW_GPU=1 draws WebGL on the machine's GPU (the chess table in 3D; Linux with Vulkan, as these flags
+// ask). Without it headless Chrome draws on the CPU, and the chess table takes its flat board.
+const gpu = process.env.PW_GPU ? { launchOptions: { args: ['--enable-gpu', '--use-angle=vulkan'] } } : {}
 
 export default defineConfig({
   testDir: './e2e',
@@ -17,9 +20,10 @@ export default defineConfig({
     trace: 'retain-on-failure',
     locale: 'pt-BR',
     ...channel,
+    ...gpu,
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, ...channel } },
-    { name: 'phone', use: { ...devices['Pixel 7'], viewport: { width: 360, height: 740 }, ...channel } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 }, ...channel, ...gpu } },
+    { name: 'phone', use: { ...devices['Pixel 7'], viewport: { width: 360, height: 740 }, ...channel, ...gpu } },
   ],
 })

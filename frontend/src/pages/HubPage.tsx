@@ -44,7 +44,7 @@ export function HubPage() {
             <>
               <fieldset className="flex flex-col gap-2">
                 <legend className="mb-1 text-sm">{t('hub.game')}</legend>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-3 gap-2">
                   {GAMES.map((g) => (
                     <BevelButton key={g} size="sm" aria-pressed={game === g} variant={game === g ? 'primary' : 'secondary'}
                       onClick={() => setGame(g)}>

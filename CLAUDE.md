@@ -48,6 +48,8 @@ cd frontend && npm ci
 npm run dev                                  # Vite on :5173 (proxies /api and /ws to :8000)
 npm run lint && npm run typecheck && npm test && npm run build
 npm run gen:api                              # regenerate TS types from the backend OpenAPI
+npx playwright test                          # E2E against https://localhost (E2E_BASE_URL=http://localhost:5173 for the dev servers)
+PW_GPU=1 npx playwright test e2e/chess.spec.ts  # the chess table in 3D on this machine's GPU (Linux + Vulkan; without it, the flat board)
 
 docker compose up --build                    # full stack on https://localhost
 ```

@@ -60,6 +60,16 @@ export function RoomConfigForm({ initial, submitLabel, busy, onSubmit }: {
           (v) => setConfig({ ...config, seats: Number(v) }))}
         {config.game === 'blackjack' && select('rounds', t('room.rounds'), config.total_rounds, numbers([10, 15, 20]),
           (v) => setConfig({ ...config, total_rounds: Number(v) as 10 | 15 | 20 }))}
+        {config.game === 'chess' && (
+          <>
+            {select('clock', t('room.clock'), config.clock,
+              (['5+3', '10+5', '15+10', 'none'] as const).map((c) => ({ value: c, label: c === 'none' ? t('room.noClock') : c })),
+              (v) => setConfig({ ...config, clock: v as typeof config.clock }))}
+            {select('level', t('room.aiLevel'), config.ai_level,
+              (['beginner', 'club', 'strong'] as const).map((l) => ({ value: l, label: t(`chess.levels.${l}`) })),
+              (v) => setConfig({ ...config, ai_level: v as typeof config.ai_level }))}
+          </>
+        )}
         {config.game === 'poker' && (
           <>
             {select('chips', t('room.startingChips'), config.starting_chips, numbers([1000, 2000]),
