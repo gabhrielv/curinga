@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { useMe } from '../app/session'
@@ -18,6 +18,11 @@ import { PokerRewardLayer } from '../rewards/PokerRewardLayer'
 import { useRewardStore } from '../rewards/store'
 import { VictoryScreen } from '../rewards/VictoryScreen'
 import { useRoomStore } from '../stores/room'
+import { ChunkBoundary } from '../app/ChunkBoundary'
+import type { RoomState } from '../net/protocol'
+
+// the chess table (WebGL scene, shaders, the openings) loads only when a chess match is on
+const ChessTable = lazy(() => import('../games/chess/ChessTable').then((m) => ({ default: m.ChessTable })))
 
 export function RoomPage() {
   const { token = '' } = useParams()
@@ -47,6 +52,8 @@ function Room({ token }: { token: string }) {
   const [confirmClose, setConfirmClose] = useState(false)
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [verified, setVerified] = useState<{ matchId: string; ok: boolean } | null>(null)
+  // A finished chess table stays on screen until its player goes back to the room.
+  const [chessClosed, setChessClosed] = useState<string | null>(null)
   const staging = useRewardStore((s) => s.busy)
 
   useEffect(() => {
@@ -242,13 +249,49 @@ function Room({ token }: { token: string }) {
                 rewards={<PokerRewardLayer view={store.match.view} seat={store.match.seat} names={names} />}
                 onAction={act} toolbar={pauseButton} />
             )}
+            {store.match.view.game === 'chess' && chessClosed !== store.match.id && (
+              <ChunkBoundary fallback={<ChessLoading failed />}>
+              <Suspense fallback={<ChessLoading />}>
+                <ChessTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines}
+                  botLevel={chessBot(match?.seats, store.match.seat, room.config)} onAction={act} toolbar={pauseButton}
+                  pausedAt={paused ? store.pausedAt : null} refused={store.lastError} reconnecting={store.status === 'reconnecting'}
+                  veil={paused && (
+                    <PauseVeil key={`${paused.by}-${store.pausedAt}`} name={paused.name} mine={paused.by === me?.id}
+                      resumeIn={paused.resume_in} onResume={seated ? store.resume : undefined} />
+                  )}
+                  onRematch={match?.finished && isHost ? store.start : undefined}
+                  onLobby={match?.finished ? () => setChessClosed(store.match?.id ?? null) : undefined}
+                  analysis={store.extras?.matchId === store.match.id ? store.extras.analysis : null}
+                  verified={over?.matchId === store.match.id ? check : null} />
+              </Suspense>
+              </ChunkBoundary>
+            )}
           </FrozenClock.Provider>
-          {paused && (
+          {paused && store.match.view.game !== 'chess' && (
             <PauseVeil key={`${paused.by}-${store.pausedAt}`} name={paused.name} mine={paused.by === me?.id}
               resumeIn={paused.resume_in} onResume={seated ? store.resume : undefined} />
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+/** The other seat's AI level when it is a bot (the chess plates name it). */
+function chessBot(seats: { kind: 'user' | 'bot' }[] | undefined, mine: number | null, config: RoomState['config']): string | null {
+  if (!seats || mine === null || config.game !== 'chess') return null
+  return seats[1 - mine]?.kind === 'bot' ? config.ai_level : null
+}
+
+/** While the chess table's code arrives: the same veil the table shows while it bakes its pieces.
+ * If it never arrives (a deploy, a bad network), a reload brings it. */
+function ChessLoading({ failed = false }: { failed?: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <div className="fixed inset-0 z-40 grid place-content-center justify-items-center gap-3.5 bg-room px-4 text-center" role={failed ? 'alert' : 'status'}>
+      <h2 className="m-0 font-display text-[2.75rem] font-normal text-gold-light">{t('app.name')}</h2>
+      <p className="m-0 text-ivory-dim">{t(failed ? 'chess.loadFailed' : 'chess.loading')}</p>
+      {failed && <BevelButton onClick={() => window.location.reload()}>{t('chess.reload')}</BevelButton>}
     </div>
   )
 }

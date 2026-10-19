@@ -351,7 +351,7 @@ Ficam para depois (§14). As regras aprovadas em 08/10/2026 estão no histórico
 - **Câmera ortográfica 3/4:** 46° no desktop e 56° no celular. No celular, a altura que sobra aprofunda o plano do tabuleiro em até 15% (casas mais fundas, mesmas peças); a largura vem primeiro.
 - **Nitidez:** o render usa sempre a densidade da própria tela (celular até 4x, desktop até 2x), nunca menos. As peças são assadas a cerca de 2x o tamanho na tela. Os aros dourados misturam por cobertura e o especular tem anti-serrilhado (Toksvig), para não piscar.
 - **Aparelho lento:** liga o modo leve (menos partículas e efeitos); a resolução não cai. Nada desenha com a aba escondida.
-- **Sem WebGL:** um tabuleiro 2D plano equivalente, jogável, com os mesmos dados.
+- **Sem WebGL** (ou com o WebGL desenhado no processador, sem placa de vídeo): um tabuleiro 2D plano equivalente, jogável, com os mesmos dados: as placas, os relógios correndo, o último lance, o xeque e o caderno de partidas em texto ao lado (no celular, em "Jogadas"). O caderno em texto também fica na mesa 3D para leitores de tela.
 - **Código:** `frontend/src/games/chess/` em TypeScript; GSAP para as linhas do tempo (como na mesa do poker); sem biblioteca de 3D.
 
 ### 8.2 A mesa e os objetos

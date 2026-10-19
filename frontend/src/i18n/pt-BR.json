@@ -519,6 +519,17 @@
       "chaos_slip": "{{n}}. o Gelo decidiu ({{before}}% → {{after}}%)",
       "chaos_swap": "{{n}}. o caos decidiu ({{before}}% → {{after}}%)",
       "swing": "{{n}}. a partida virou ({{before}}% → {{after}}%)"
-    }
+    },
+    "fogSquare": "{{square}}, na Névoa",
+    "terrain": {
+      "lava": "Lava",
+      "ice": "Gelo",
+      "annLava": "Lava anunciada",
+      "annIce": "Gelo anunciado",
+      "held": "presa no Gelo",
+      "burning": "queimando"
+    },
+    "loadFailed": "A mesa não carregou. Recarregue a página para jogar.",
+    "reload": "Recarregar"
   }
 }

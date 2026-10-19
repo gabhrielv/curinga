@@ -519,6 +519,17 @@
       "chaos_slip": "{{n}}. the Ice decided ({{before}}% → {{after}}%)",
       "chaos_swap": "{{n}}. the chaos decided ({{before}}% → {{after}}%)",
       "swing": "{{n}}. the match turned ({{before}}% → {{after}}%)"
-    }
+    },
+    "fogSquare": "{{square}}, in the Fog",
+    "terrain": {
+      "lava": "Lava",
+      "ice": "Ice",
+      "annLava": "Lava announced",
+      "annIce": "Ice announced",
+      "held": "held by the Ice",
+      "burning": "burning"
+    },
+    "loadFailed": "The table did not load. Reload the page to play.",
+    "reload": "Reload"
   }
 }
