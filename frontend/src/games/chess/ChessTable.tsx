@@ -86,6 +86,8 @@ export function ChessTable(props: ChessTableProps) {
   // the wait ends when a view goes past it, or the server refuses
   const [refusalSeen, setRefusalSeen] = useState(refused)
   if (refused !== refusalSeen) { setRefusalSeen(refused); if (refused) setFlatSent(null) }
+  const [wasReconnecting, setWasReconnecting] = useState(reconnecting)
+  if (reconnecting !== wasReconnecting) { setWasReconnecting(reconnecting); if (!reconnecting) setFlatSent(null) }
   if (flatSent !== null && view.history.length !== flatSent) setFlatSent(null)
   const d = hudData(view)
   const mine = useMemo(() => ({ seat: d.mySeat, color: (d.myColor === 'white' ? 'w' : 'b') as Color }), [d.mySeat, d.myColor])
@@ -192,11 +194,15 @@ export function ChessTable(props: ChessTableProps) {
   deadlineRef.current = deadline
   useEffect(() => { if (progress === null && !flat) ctlRef.current?.apply(view, deadline) }, [view, deadline, progress, flat])
   useEffect(() => { ctlRef.current?.setPaused(pausedAt) }, [pausedAt])
+  // a refusal from before this table opened (the store keeps the last error) is not this table's
+  const firstRefusal = useRef(refused)
   useEffect(() => {
-    if (!refused) return
+    if (!refused || refused === firstRefusal.current) return
     ctlRef.current?.release()
     showToast(t(`errors.${refused.code}`, { defaultValue: refused.message }))
   }, [refused]) // eslint-disable-line react-hooks/exhaustive-deps
+  // back from a dropped connection: a move sent meanwhile may never have reached the server
+  useEffect(() => { if (!reconnecting) ctlRef.current?.release() }, [reconnecting])
   // after the end, the book takes the review and the seed's check
   useEffect(() => {
     const scene = sceneRef.current

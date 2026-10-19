@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import chessViews from '../games/chess/fixtures/views.json'
@@ -317,6 +317,13 @@ describe('RoomPage', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Voltar à sala' }))
       expect(screen.queryByRole('region', { name: 'Mesa de xadrez' })).toBeNull()
       expect(screen.getByRole('heading', { name: 'Pódio' })).toBeInTheDocument()
+    })
+
+    it('says over the chess table that it is reconnecting', async () => {
+      await chess()
+      const tableRegion = await screen.findByRole('region', { name: 'Mesa de xadrez' })
+      act(() => useRoomStore.setState({ status: 'reconnecting' }))
+      expect(await within(tableRegion).findByText('Reconectando…')).toBeInTheDocument()
     })
 
     it('a move the server refused frees the chess table to play again', async () => {

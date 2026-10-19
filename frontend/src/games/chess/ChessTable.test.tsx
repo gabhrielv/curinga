@@ -16,12 +16,15 @@ const last = (name: keyof typeof SCENARIOS) => SCENARIOS[name].views.at(-1)!
 
 function table(view: ChessView, props: Partial<ChessTableProps> = {}) {
   const sent: ActionPayload[] = []
-  const utils = render(
+  const ui = (v: ChessView, p: Partial<ChessTableProps>) => (
     <StrictMode>
-      <ChessTable view={view} names={['Ana', 'Bia']} botLevel="club" onAction={(a) => sent.push(a)} {...props} />
-    </StrictMode>,
+      <ChessTable view={v} names={['Ana', 'Bia']} botLevel="club" onAction={(a) => sent.push(a)} {...p} />
+    </StrictMode>
   )
-  return { ...utils, sent }
+  const utils = render(ui(view, props))
+  /** The same table, a new view or new props (what it sends still lands in `sent`). */
+  const again = (v: ChessView, p: Partial<ChessTableProps> = {}) => utils.rerender(ui(v, { ...props, ...p }))
+  return { ...utils, sent, again }
 }
 
 describe('ChessTable without WebGL', () => {
@@ -136,9 +139,9 @@ describe('ChessTable without WebGL', () => {
 
   it('never holds the victory screen without a scene to play (the flat board)', async () => {
     const views = SCENARIOS.resign.views
-    const { rerender } = table(views.at(-2)!)
+    const { again } = table(views.at(-2)!)
     await act(async () => { await Promise.resolve() })
-    rerender(<StrictMode><ChessTable view={views.at(-1)!} names={['Ana', 'Bia']} botLevel="club" /></StrictMode>)
+    again(views.at(-1)!)
     expect(useRewardStore.getState().busy).toBe(false)
   })
 
@@ -230,8 +233,6 @@ function with3d(test: (spies: { apply: ReturnType<typeof vi.spyOn>; release: Ret
   }
 }
 const up = () => waitFor(() => expect(screen.queryByText('Preparando a mesa')).not.toBeInTheDocument())
-const rerenderWith = (rerender: (ui: React.ReactNode) => void, view: ChessView, props: Partial<ChessTableProps> = {}) =>
-  rerender(<StrictMode><ChessTable view={view} names={['Ana', 'Bia']} botLevel="club" {...props} /></StrictMode>)
 
 // Found in review (18/10/2026), the table component
 describe('ChessTable, found in review', () => {
@@ -245,17 +246,17 @@ describe('ChessTable, found in review', () => {
     const start = vi.spyOn(ChessScene.prototype, 'start').mockReturnValue(new Promise(() => {})) // never done
     try {
       const views = SCENARIOS.resign.views
-      const { rerender } = table(views.at(-2)!)
-      rerenderWith(rerender, views.at(-1)!)
+      const { again } = table(views.at(-2)!)
+      again(views.at(-1)!)
       expect(useRewardStore.getState().busy).toBe(false)
     } finally { start.mockRestore() }
   })
 
   it('lets the victory screen show when the GPU drops the table during the end', with3d(async () => {
     const views = SCENARIOS.resign.views
-    const { rerender, container } = table(views.at(-2)!)
+    const { again, container } = table(views.at(-2)!)
     await up()
-    rerenderWith(rerender, views.at(-1)!)
+    again(views.at(-1)!)
     expect(useRewardStore.getState().busy).toBe(true) // held for the scene of the end
     act(() => { container.querySelector('.chess-stage > canvas')!.dispatchEvent(new Event('webglcontextlost')) })
     expect(useRewardStore.getState().busy).toBe(false)
@@ -273,9 +274,9 @@ describe('ChessTable, found in review', () => {
   })
 
   it('says why the server refused my move, and frees the table', with3d(async ({ release }) => {
-    const { rerender } = table(first('opening'))
+    const { again } = table(first('opening'))
     await up()
-    rerenderWith(rerender, first('opening'), { refused: { code: 'STALE_ACTION', message: '' } })
+    again(first('opening'), { refused: { code: 'STALE_ACTION', message: '' } })
     expect(release).toHaveBeenCalled()
     expect(screen.getByText('A mesa mudou antes da sua jogada chegar.')).toBeInTheDocument()
   }))
@@ -296,13 +297,13 @@ describe('ChessTable, found in review', () => {
 
   it('waits for the server after a move on the flat board', async () => {
     const views = SCENARIOS.opening.views
-    const { sent, rerender } = table(views[0]!)
+    const { sent, again } = table(views[0]!)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('gridcell', { name: 'e2, peão branco' }))
     await user.click(screen.getByRole('gridcell', { name: 'e4, vazia, lance possível' }))
     await user.click(screen.getByRole('gridcell', { name: 'd2, peão branco' }))
     expect(screen.queryByRole('gridcell', { name: /selecionada/ })).toBeNull() // nothing lifts meanwhile
-    rerenderWith(rerender, views[2]!) // e4 e5: my turn again
+    again(views[2]!) // e4 e5: my turn again
     await user.click(screen.getByRole('gridcell', { name: 'd2, peão branco' }))
     expect(screen.getByRole('gridcell', { name: 'd2, peão branco, selecionada' })).toBeInTheDocument()
     expect(sent).toEqual([{ kind: 'move', from: 'e2', to: 'e4' }])
@@ -310,13 +311,51 @@ describe('ChessTable, found in review', () => {
 
   it('sends no promotion picked after the table moved on (flat board)', async () => {
     const views = SCENARIOS.promotion_knight.views
-    const { sent, rerender } = table(views[0]!)
+    const { sent, again } = table(views[0]!)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('gridcell', { name: 'a7, peão branco' }))
     await user.click(screen.getByRole('gridcell', { name: 'a8, vazia, lance possível' }))
-    rerenderWith(rerender, views[0]!, { pausedAt: Date.now() }) // the table pauses with the sheet open
+    again(views[0]!, { pausedAt: Date.now() }) // the table pauses with the sheet open
     await user.click(screen.getByRole('button', { name: /Cavalo/ }))
     expect(sent).toEqual([])
+  })
+
+  it('a refused move frees the flat board to play again', async () => {
+    const { again } = table(first('opening'))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('gridcell', { name: 'e2, peão branco' }))
+    await user.click(screen.getByRole('gridcell', { name: 'e4, vazia, lance possível' }))
+    again(first('opening'), { refused: { code: 'STALE_ACTION', message: '' } })
+    await user.click(screen.getByRole('gridcell', { name: 'e2, peão branco' }))
+    expect(screen.getByRole('gridcell', { name: 'e2, peão branco, selecionada' })).toBeInTheDocument()
+  })
+
+  it('a move lost while the connection dropped does not lock the table', async () => {
+    const { again } = table(first('opening'))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('gridcell', { name: 'e2, peão branco' }))
+    await user.click(screen.getByRole('gridcell', { name: 'e4, vazia, lance possível' }))
+    again(first('opening'), { reconnecting: true })
+    again(first('opening'), { reconnecting: false }) // back, and the server never had the move
+    await user.click(screen.getByRole('gridcell', { name: 'e2, peão branco' }))
+    expect(screen.getByRole('gridcell', { name: 'e2, peão branco, selecionada' })).toBeInTheDocument()
+  })
+
+  it("a refusal from before the table opened is not said on it", async () => {
+    const { again } = table(first('opening'), { refused: { code: 'STALE_ACTION', message: '' } })
+    await screen.findByRole('grid', { name: /^Casas do tabuleiro/ })
+    expect(screen.queryByText('A mesa mudou antes da sua jogada chegar.')).toBeNull()
+    again(first('opening'), { refused: { code: 'NOT_YOUR_TURN', message: '' } })
+    expect(screen.getByText(/vez/i, { selector: '.chess-toast' })).toBeInTheDocument()
+  })
+
+  it('nothing plays behind the promotion sheet', async () => {
+    const { container } = table(first('promotion_knight'))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('gridcell', { name: 'a7, peão branco' }))
+    expect(container.querySelector('.chess-play')).not.toHaveAttribute('inert')
+    await user.click(screen.getByRole('gridcell', { name: 'a8, vazia, lance possível' }))
+    expect(container.querySelector('.chess-play')).toHaveAttribute('inert')
   })
 
   it('closes the promotion sheet on Escape, sending nothing', async () => {

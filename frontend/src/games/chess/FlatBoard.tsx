@@ -66,7 +66,7 @@ export const FlatBoard = memo(function FlatBoard({ view, onMove, disabled = fals
             const piece = pieceOn(view, name)
             const light = (f + r) % 2 === 1
             const cls = [light ? 'light' : 'dark', sel === name && 'sel', dests.has(name) && 'dest', lava.has(name) && 'lava', ice.has(name) && 'ice',
-              announced.has(name) && 'ann', inTheFog(view, name) && 'fog', held.has(name) && 'held', burning.has(name) && 'burning'].filter(Boolean).join(' ')
+              announced.has(name) && 'ann', !piece && inTheFog(view, name) && 'fog', held.has(name) && 'held', burning.has(name) && 'burning'].filter(Boolean).join(' ')
             return (
               <button key={name} type="button" role="gridcell" className={cls} data-square={name} tabIndex={name === focus ? 0 : -1}
                 aria-label={squareLabel(view, name, t, sel === name ? 'selected' : dests.has(name) ? 'dest' : undefined)}
