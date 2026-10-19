@@ -65,4 +65,22 @@ describe('HubPage', () => {
     const catalogCalls = fetch.mock.calls.map(([r]) => new URL(r.url)).filter((u) => u.pathname === '/api/events')
     expect(catalogCalls.map((u) => u.searchParams.get('game'))).toContain('poker')
   })
+
+  it('creates a chess room: its clock and the AI level, the chaos only on or off', async () => {
+    const fetch = mockApi({ 'GET /api/me': me(), 'GET /api/events': CATALOG, 'POST /api/rooms': CREATED })
+    const router = renderApp('/')
+    await userEvent.click(await screen.findByRole('button', { name: 'Criar sala' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Xadrez' }))
+    expect(screen.queryByLabelText('Cadeiras')).toBeNull() // always two
+    expect(screen.queryByRole('button', { name: 'Escolhidas a dedo' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Draft' })).toBeNull()
+    await userEvent.selectOptions(screen.getByLabelText('Relógio'), 'Sem relógio')
+    await userEvent.selectOptions(screen.getByLabelText('Nível da IA'), 'Forte')
+    await userEvent.click(screen.getByRole('button', { name: 'Desligadas' }))
+    await userEvent.click(screen.getAllByRole('button', { name: 'Criar sala' }).at(-1)!)
+    await waitFor(() => expect(router.state.location.pathname).toBe('/r/tok_abcdefghijklmnop'))
+    expect(await bodiesOf(fetch, 'POST /api/rooms')).toEqual([{
+      config: { game: 'chess', seats: 2, clock: 'none', ai_level: 'strong', events_mode: 'off', chosen_events: [], fill_with_bots: true },
+    }])
+  })
 })

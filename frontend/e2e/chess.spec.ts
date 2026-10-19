@@ -1,0 +1,173 @@
+import { expect, test, type Page } from '@playwright/test'
+import { expectNoSideScroll, newPlayer, signInAsGuest } from './fixtures'
+
+async function createChessRoom(page: Page, opts: { chaos: boolean; level?: 'Iniciante' | 'Clube' | 'Forte' }): Promise<string> {
+  await page.getByRole('button', { name: 'Criar sala' }).click()
+  await page.getByRole('button', { name: 'Xadrez', exact: true }).click()
+  await page.getByRole('button', { name: opts.chaos ? 'Aleatórias' : 'Desligadas', exact: true }).click()
+  if (opts.level) await page.getByRole('combobox', { name: 'Nível da IA' }).selectOption({ label: opts.level })
+  await page.getByRole('button', { name: 'Criar sala' }).last().click()
+  await expect(page).toHaveURL(/\/r\/[A-Za-z0-9_-]{43}$/)
+  return new URL(page.url()).pathname
+}
+
+/** PW_GPU=1: Chrome draws on the GPU and the 3D table plays; without it, the flat board. */
+const GPU = Boolean(process.env.PW_GPU)
+
+/** The table is up, on the board this run is meant to test: the 3D one (its pieces baked) or the flat one. */
+async function tableReady(page: Page): Promise<void> {
+  await expect(page.locator('.chess-table')).toBeVisible()
+  await expect(page.locator('.chess-loading')).toHaveCount(0, { timeout: 120_000 })
+  await expect(page.locator(GPU ? '.chess-squares' : '.chess-flat')).toBeAttached()
+}
+
+const book = (page: Page) => page.getByRole('region', { name: 'Caderno com as jogadas e os eventos de caos' })
+/** The moves the score book holds (white's and black's cells). */
+const plies = async (page: Page) => (await book(page).getByRole('cell').allTextContents()).filter(Boolean).length
+
+const squares = (page: Page) => page.locator('.chess-sq, .chess-flat [role="gridcell"]')
+
+/** Nothing on the table covers anything else: plates, cartouche, actions, corner, board, book. */
+async function expectHudClear(page: Page): Promise<void> {
+  const boxes = await page.locator('.chess-chaos, .chess-opp, .chess-me, .chess-actions, .chess-corner, .chess-flat, .chess-flat-book')
+    .evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).map((e) => {
+      const r = e.getBoundingClientRect()
+      return { name: e.className, x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }
+    }))
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i]!, b = boxes[j]!
+    const overlap = a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.y0 < b.y1 - 1 && b.y0 < a.y1 - 1
+    expect(overlap, `${a.name} covers ${b.name}`).toBe(false)
+  }
+  // Bug found while testing (18/10/2026): the flat board's empty ranks were squashed.
+  const heights = await page.locator('.chess-flat [role="gridcell"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))
+  if (heights.length) expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(1)
+}
+
+/** Plays one legal move of my side by keyboard on the squares (the table's accessible way) and
+ * waits until the server has it (the book holds one move more). The knights go first, then the board
+ * in order: pawn moves let the AI mate in a few moves (1.f3 e5 2.g4 Qh4#). */
+async function playOneMove(page: Page): Promise<void> {
+  await expect(page.locator('.chess-me .status')).toHaveText('Sua vez')
+  const before = await plies(page)
+  const mine = (await page.locator('.chess-me .what').textContent())?.trim() === 'Branco' ? /branc[oa]/ : /pret[oa]/
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const all = await squares(page).all()
+    const labels = await Promise.all(all.map((s) => s.getAttribute('aria-label')))
+    const own = all.map((sq, i) => ({ sq, label: labels[i] ?? '' })).filter((x) => mine.test(x.label))
+    const order = [...own.filter((x) => /cavalo/.test(x.label)), ...own.filter((x) => !/cavalo/.test(x.label))]
+    for (const { sq } of order) {
+      await sq.focus()
+      await page.keyboard.press('Enter')
+      await page.waitForTimeout(80)
+      const dest = page.locator('.chess-sq[aria-label*="lance possível"], .chess-flat [role="gridcell"][aria-label*="lance possível"]')
+      if (await dest.count()) {
+        await dest.first().focus()
+        await page.keyboard.press('Enter')
+        await expect.poll(() => plies(page)).toBeGreaterThan(before)
+        return
+      }
+    }
+    await page.waitForTimeout(300) // the last move may still be landing
+  }
+  throw new Error('no legal move found')
+}
+
+test('a match against the AI with chaos: moves on the table, a resignation, the seed verified', async ({ page }, testInfo) => {
+  await signInAsGuest(page)
+  await createChessRoom(page, { chaos: true, level: 'Iniciante' })
+  await page.getByRole('button', { name: 'Sentar' }).first().click()
+  await page.getByRole('button', { name: 'Começar', exact: true }).click()
+  await tableReady(page)
+  await expect(page.locator('.chess-opp .who')).toHaveText('Bot Iniciante')
+  const phone = testInfo.project.name === 'phone'
+  await expectHudClear(page)
+  // my Gelo card on my first turn (no chaos is drawn in the first five moves, so it is playable):
+  // announced for the next turn and noted in the book
+  await expect(page.locator('.chess-me .status')).toHaveText('Sua vez')
+  await expect(page.locator('.chess-card:not(.idle)')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Jogar a carta Gelo' }).click()
+  await expect(page.locator('.chess-next')).toContainText('Gelo')
+  await expect(book(page).getByRole('listitem').filter({ hasText: 'Carta: Gelo' })).toHaveCount(1)
+  for (let n = 0; n < 6; n++) {
+    await playOneMove(page)
+    await expectHudClear(page)
+    if (phone) {
+      await expectNoSideScroll(page)
+      // Bug found while playing (18/10/2026): on the phone, the corner's buttons covered the cartouche.
+      const chaos = (await page.locator('.chess-chaos').boundingBox())!
+      const corner = (await page.locator('.chess-corner').boundingBox())!
+      expect(chaos.x + chaos.width).toBeLessThanOrEqual(corner.x)
+    }
+  }
+  // the score book has my moves (desktop: on the table; phone: full screen from "Jogadas")
+  if (phone) {
+    await expect(page.locator('.chess-me .status')).toHaveText('Sua vez') // no move lands while it is open
+    await page.getByRole('button', { name: 'Jogadas' }).click()
+    const sheet = page.getByRole('dialog', { name: 'Caderno com as jogadas e os eventos de caos' })
+    await expect(sheet).toBeVisible()
+    // Bug found while testing (18/10/2026): the 3D table's page was drawn again on every clock tick,
+    // its paper grain shimmering. It is drawn when it opens and when a move lands, not in between.
+    const page3d = sheet.locator('canvas')
+    await expect(page3d).toHaveCount(GPU ? 1 : 0) // the flat board writes the book as text instead
+    if (GPU) {
+      // once a landing move is inked, the page stands still for over a second (clock ticks included)
+      await expect.poll(async () => {
+        const a = await page3d.screenshot()
+        await page.waitForTimeout(1200)
+        return Buffer.compare(a, await page3d.screenshot())
+      }, { timeout: 15_000 }).toBe(0)
+    }
+    await page.getByRole('button', { name: 'Fechar e jogar' }).click()
+  }
+  await expect(page.locator('.chess-me .status')).toHaveText('Sua vez')
+  // Found in review (18/10/2026): a pause put my running clock back to the turn's start. It stands
+  // where it was until the table plays again.
+  await page.getByRole('button', { name: 'Pausar' }).click()
+  await expect(page.getByRole('dialog', { name: 'Pausado' })).toBeVisible()
+  // once the last move's animation lands, the clock shows the server's frozen time and holds it
+  const clock = page.locator('.chess-me .chess-ph-clock')
+  await expect.poll(async () => {
+    const held = await clock.textContent()
+    await page.waitForTimeout(2200)
+    return held === await clock.textContent()
+  }, { timeout: 20_000 }).toBe(true)
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await expect(page.locator('.chess-me .status')).toHaveText('Sua vez')
+  // a move taken back against the AI: its reply and mine come off the book
+  const before = await plies(page)
+  await page.getByRole('button', { name: 'Voltar lance' }).click()
+  await expect.poll(() => plies(page)).toBe(before - 2)
+  await expect(page.locator('.chess-me .status')).toHaveText('Sua vez')
+  await expectHudClear(page)
+  await page.getByRole('button', { name: 'Abandonar' }).click()
+  await page.getByRole('button', { name: 'Abandonar' }).click()
+  await expect(page.locator('.chess-me .status')).toHaveText('Derrota')
+  await page.getByRole('button', { name: 'Voltar à sala' }).click()
+  await expect(page.getByRole('heading', { name: 'Pódio' })).toBeVisible()
+  await expect(page.getByText('✓ Partida verificada')).toBeVisible()
+})
+
+test('two friends play without chaos and agree a draw', async ({ page, browser }, testInfo) => {
+  await signInAsGuest(page)
+  const roomPath = await createChessRoom(page, { chaos: false })
+  await page.getByRole('button', { name: 'Sentar' }).first().click()
+  const friendContext = await newPlayer(browser, testInfo)
+  const friend = await friendContext.newPage()
+  const friendName = await signInAsGuest(friend)
+  await friend.goto(roomPath)
+  await friend.getByRole('button', { name: 'Sentar' }).first().click()
+  await expect(page.getByText(friendName)).toBeVisible()
+  await page.getByRole('button', { name: 'Começar', exact: true }).click()
+  await Promise.all([tableReady(page), tableReady(friend)])
+  await expect(page.getByText('Xadrez puro')).toBeVisible()
+  const white = (await page.locator('.chess-me .what').textContent())?.trim() === 'Branco' ? page : friend
+  const black = white === page ? friend : page
+  await playOneMove(white)
+  await expect(black.locator('.chess-me .status')).toHaveText('Sua vez')
+  await black.getByRole('button', { name: 'Propor empate' }).click()
+  await white.getByRole('button', { name: 'Aceitar empate' }).click()
+  await expect(page.locator('.chess-me .status')).toHaveText('Empate')
+  await expect(friend.locator('.chess-me .status')).toHaveText('Empate')
+  await friendContext.close()
+})

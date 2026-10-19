@@ -2,8 +2,8 @@ import type { BlackjackRoomConfig, ChessRoomConfig, Game, PokerRoomConfig } from
 
 export type { BlackjackRoomConfig, ChessRoomConfig, EventsMode, Game, PokerRoomConfig, RoomConfig } from '../net/protocol'
 
-/** The games the hub offers (chess joins with its table). */
-export const GAMES: Game[] = ['blackjack', 'poker']
+/** The games the hub offers. */
+export const GAMES: Game[] = ['blackjack', 'poker', 'chess']
 
 /** The forms' starting values: the server's defaults (spec §7.1, F2 §3.1, F3 §3.1). */
 export const DEFAULT_CONFIGS: { blackjack: BlackjackRoomConfig; poker: PokerRoomConfig; chess: ChessRoomConfig } = {
