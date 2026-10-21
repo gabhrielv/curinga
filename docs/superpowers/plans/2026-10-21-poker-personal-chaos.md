@@ -21,7 +21,7 @@ The current poker table plays all of this until the engine-look table (Part 2) r
 **Tech Stack:** Python 3.12, FastAPI, pytest + hypothesis + pytest-xdist, mypy strict, ruff, import-linter · React 19, TypeScript, Vitest, Playwright.
 
 **Spec:** `docs/superpowers/specs/2026-10-02-f2-poker-design.md` (merged in #93), revision of 20/10/2026:
-- decisions 14 to 20;
+- decisions 14 to 18 (19 and 20 are the engine-look table, Part 2);
 - §3.5, §4, §6.3, §8 and §9;
 - §10, deliveries 1 to 3.
 
@@ -66,9 +66,9 @@ The engine-look table (deliveries 4 to 7) is Part 2, planned separately. The app
 1. **The state.**
    - `PokerState` gains:
      - `plays: tuple[ChaosPlay, ...]`, one per card played this hand;
-     - `spies: tuple[SpyMark, ...]`;
-     - `run_out: bool`, set when the board must run to the river after a CHOOSING pause.
-   - `Player` gains `wild: str | None` and `wild_pending: bool`.
+     - `spies: tuple[SpyMark, ...]`.
+   - `Player` gains `wild: str | None` (Task 1) and `wild_pending: bool` (Task 2).
+   - Whether the board runs out after a CHOOSING pause is computed (one player or none in the hand with chips), not stored.
    - All of these reset in `_start_hand`. The next deal is computed from `hand_no` (`hand_no >= 3 and (hand_no - 3) % 4 == 0`), not stored.
 2. **What leaves poker** (Task 1):
    - the Blinds dobram card and its hook;
@@ -97,14 +97,14 @@ The engine-look table (deliveries 4 to 7) is Part 2, planned separately. The app
    - `you.wild_choices` (Task 2);
    - `you.hand_rank`, which uses my wild and my third card;
    - `outcome().data` is `{}` (no card carries to the next match).
-8. **The takeover never plays the absent person's cards.** `services/games.py` gains `takeover_view(view) -> dict`. It returns a copy with `you.chaos_hand`, `you.playable_cards` and `you.needs` emptied and `play_card` out of `you.legal`, but keeps `choose_wild`. `_bot_move` (`services/matches.py`) decides on it when `slot.kind == "user"`. The harness's takeover seats use it too.
+8. **The poker takeover never plays the absent person's cards.** `GameAdapter` gains `takeover_view: Callable[[dict[str, Any]], dict[str, Any]] | None = None`, set only on `POKER` (the 21's takeover keeps playing its cards). `services/games.py` defines `poker_takeover_view(view) -> dict`. It returns a copy with `you.chaos_hand`, `you.playable_cards` and `you.needs` emptied and `play_card` out of `you.legal`, but keeps `choose_wild`. `_bot_move` (`services/matches.py`) decides on it when `slot.kind == "user"` and the adapter has one. The harness's takeover seats use it too.
 
 ## Review Focus
 
 These failure modes are implied by the spec, but no main test exercises them. Each one names the test that pins it, in the task that owns the code.
 
 1. **An old poker room stored with `chosen_events: ["poker.double_blinds"]`** must still come back at boot and start its next match with chaos on. → Task 1, `test_recovery_restores_an_old_poker_room_with_chosen_double_blinds`.
-2. **A bot that plays a Coringa before the flop** must never freeze the room when the flop comes. → Task 2, `test_a_bots_only_room_with_preflop_wilds_plays_to_the_end` and the harness rule that a pending poker bot always answers (Task 1).
+2. **A bot that plays a Coringa before the flop** must never freeze the room when the flop comes. → Task 2, `test_a_room_of_bots_and_an_absent_person_with_preflop_wilds_plays_to_the_end` and the harness rule that a pending poker bot always answers (Task 1).
 3. **A Coringa played before the flop by someone who then folds** must never stop the hand at the flop. → Task 2, `test_a_folded_owner_loses_the_pending_wild_and_the_flop_plays_on`.
 4. **A Coringa played before the flop when everyone is all in** must still let its owner choose before the board runs out. → Task 2, `test_a_preflop_wild_is_chosen_before_an_all_in_board_runs_out`.
 5. **An absent person's seat under the takeover** keeps its cards and keeps the hands moving. → Task 1, `test_the_takeover_never_spends_the_absent_persons_cards`.
@@ -115,7 +115,7 @@ These failure modes are implied by the spec, but no main test exercises them. Ea
 
 Branch `feat/poker-personal-chaos`. Owners, in commit order: `engine-coder`, `platform-coder`, `qa-tester`, `frontend`.
 
-What a person gets after this task: every card plays at once on their turn. The Espiã asks whom to spy when two or more opponents are in the hand. The Coringa asks which board card, and **is not playable before the flop until Task 2** (it stays out of `playable_cards` preflop). Accepted gaps until Task 4: the board does not mark wild cards (my `hand_rank` already counts mine), and the plates do not show chaos counts.
+What a person gets after this task: every card plays at once on their turn. The Espiã asks whom to spy when two or more opponents are in the hand. The Coringa asks which board card, and **is not playable before the flop until Task 2** (it stays out of `playable_cards` preflop). Accepted gaps until Task 4: the board does not mark wild cards (my `hand_rank` already counts mine), the plates do not show chaos counts, and a played card makes no chaos sound (`pokerDetect` still listens to `pending`).
 
 **Files:**
 - `engine-coder`:
@@ -125,9 +125,9 @@ What a person gets after this task: every card plays at once on their turn. The 
   - Create `backend/app/engine/poker/choices.py`;
   - `backend/app/engine/bots/poker.py`: the minimal change, below;
   - `backend/app/engine/version.py`: `RULES_VERSION = 6`;
-  - Tests: `backend/tests/unit/engine/test_poker_events.py` (rewrite), `test_poker_rules.py`, `test_poker_bot.py`, `backend/tests/property/test_poker_properties.py`, `backend/tests/property/test_every_room_setting.py`.
+  - Tests: `backend/tests/unit/engine/test_poker_events.py` (rewrite), `test_poker_rules.py`, `test_poker_bot.py`, `poker_helpers.py` (it still sets `scheduler`), `backend/tests/property/test_poker_properties.py`, `backend/tests/property/test_every_room_setting.py`.
 - `platform-coder`:
-  - `backend/app/services/games.py`: the codec, `_poker_config`, `takeover_view`;
+  - `backend/app/services/games.py`: the codec, `_poker_config`, `GameAdapter.takeover_view` and `poker_takeover_view`;
   - `backend/app/services/matches.py`: `_bot_move` uses `takeover_view`;
   - `backend/app/services/room_config.py`;
   - Tests: `backend/tests/integration/test_poker_rooms.py`, `test_rooms_api.py`.
@@ -138,7 +138,8 @@ What a person gets after this task: every card plays at once on their turn. The 
   - `frontend/src/net/protocol.ts` (`PokerSeat.wild`, `invested`; `PokerYou.needs`; `spies`);
   - `frontend/src/net/schema.d.ts` (`npm run gen:api`);
   - the i18n files: add `events.poker.three_cards.{name,desc}`, remove `events.poker.double_blinds.*`.
-  - Tests: Create `frontend/src/games/poker/ChaosHand.test.tsx`; modify `RoomConfigForm.test.tsx`.
+  - `frontend/src/games/poker/fixtures.ts` (the hand-built views gain the new keys);
+  - Tests: Create `frontend/src/games/poker/ChaosHand.test.tsx` and `frontend/src/games/RoomConfigForm.test.tsx`.
 
 **Interfaces (produced):**
 - `ChaosPlay(card_id: str, owner: SeatId, street: Street, at: int)`, frozen.
@@ -154,7 +155,7 @@ What a person gets after this task: every card plays at once on their turn. The 
 - `Action("play_card", seat, index=i, card=c, target=t)`. `parse_action` reads `card` as a string and `target` as an integer, with the same type checks as `index`.
 - `choices.best_wild(hole: Sequence[str], board: Sequence[str], options: Sequence[str]) -> str`: the option giving the highest `hand_key`; ties go to the first option.
 - `choices.spy_target(seats: Sequence[Mapping[str, Any]], spy: int) -> int`: among the view's seats that are `in_hand` and not `spy`, the one with the most `invested`, then the most `chips`, then the first seat after `spy`.
-- `games.takeover_view(view: dict[str, Any]) -> dict[str, Any]` (decision 8).
+- `games.poker_takeover_view(view: dict[str, Any]) -> dict[str, Any]`, set as `POKER.takeover_view` (decision 8).
 - The poker codec stores `{"raise": ("amount",), "play_card": ("index", "card", "target")}`. `_codec.from_json` builds each kind from its field map (a field missing from the log keeps the `Action` default), so the 21's `Action` gets exactly the fields it has today.
 
 - [ ] **Step 1: Write the failing engine tests** (`engine-coder`)
@@ -163,7 +164,8 @@ What a person gets after this task: every card plays at once on their turn. The 
     - at hand 3 every live seat holds 1 card, and at hand 7 it holds 2;
     - at hand 11 every seat still holds 2, and `draft_rng` is the same as before that hand's start;
     - with events off, every hand is still empty at hand 11.
-  - `test_a_full_seat_spends_no_draw`: with seat 1 holding 2 and seat 2 holding 1 at hand 7, only seat 2 gets a card. Seat 2's card equals the one a fresh `draft` stream gives for one draw.
+  - `test_a_full_seat_spends_no_draw`: with seat 1 holding 2 and seat 2 holding 1 at hand 7, only seat 2 gets a card. Seat 2's card equals the first weighted draw from a copy of `draft_rng` taken before the hand; the copy's state after the deal equals `draft_rng` after it (one draw spent).
+  - `test_cards_are_drawn_by_rarity_weight`: over 600 seeds, the share of common cards (Espiã, Três cartas) dealt at hand 3 is within 0.62 to 0.71 (expected 120/180 = 0.667; the mockup drew uniformly, 0.5).
   - `test_cards_go_first_to_the_seat_after_the_button`: with every seat empty at hand 3, the draws go in order from `button + 1`.
   - `test_a_card_is_played_only_on_my_turn_without_spending_it`: seat 1's `play_card` leaves `to_act == 1`. `"play_card"` is in seat 1's `legal_actions`, and is not in any other seat's.
   - `test_a_card_is_refused_off_turn_folded_or_all_in`: each raises `EngineError("CARD_NOT_PLAYABLE")`, the state is unchanged, and the index is not in `playable_cards`.
@@ -216,7 +218,7 @@ What a person gets after this task: every card plays at once on their turn. The 
   - with no off-turn poker plays, the `_next` off-turn branch skips poker;
   - `_check_poker` drops the last-hand assertion;
   - poker hands hold at most `HAND_CAP`;
-  - a poker seat played by the takeover decides on `takeover_view(view)`;
+  - a poker seat played by the takeover decides on `POKER.takeover_view(view)`; a 21 takeover seat stays as it is;
   - **a pending poker bot or takeover must answer**: `payload is None` fails the test for poker instead of timing the seat out.
 - [ ] **Step 5: Write the failing platform tests** (`platform-coder`)
   - `test_poker_events_are_on_or_off`: `POST /api/rooms` with a poker `events_mode` of `"chosen"` or `"draft"` gets 422.
@@ -228,12 +230,15 @@ What a person gets after this task: every card plays at once on their turn. The 
     - with a pinned seed, the stored action log has a `play_card` with `target` and one with `card`;
     - the match ends;
     - `verify_match` returns ok.
+  - `test_the_21_takeover_still_plays_its_cards`: `BLACKJACK.takeover_view is None`, and a 21 seat under the takeover still plays a held chaos card when its bot would.
   - `test_rooms_api.py:31`: the poker catalog lists `poker.three_cards`, not `poker.double_blinds`.
+  - Two existing cases in `test_poker_rooms.py` change: `test_poker_configs_validate_their_own_fields_and_cards` (the dump has no chosen poker cards, and the poker `chosen` case becomes a 422) and `test_a_poker_room_with_bots_plays_to_the_end` (`events_mode="random"` instead of `"draft"`).
+  - A "pinned seed" in these tests means `monkeypatch.setattr("app.services.matches.secrets.token_bytes", ...)`, as `test_auth.py:240` does for tokens; the server has no seed hook.
 - [ ] **Step 6: Implement the platform side.**
   - `PokerRoomConfig.events_mode: Literal["off", "random"] = "random"`. The inherited `chosen_events` stays, always empty, as in `ChessRoomConfig`.
   - `parse_room_config` maps a stored poker `chosen` or `draft` to `random` and drops `chosen_events`, before validation.
   - `_poker_config` passes neither `chosen_events` nor hands.
-  - Add the codec, `takeover_view` and the `_bot_move` change.
+  - Add the codec, `poker_takeover_view` on `POKER` and the `_bot_move` change.
 - [ ] **Step 7: Update the adversarial tests** (`qa-tester`, `test_poker_hidden_info.py`):
   - replace the `DOUBLE_BLINDS`, `state.spy`, `state.wild_index` and `draft_awards` uses;
   - add `test_no_view_shows_another_seats_chaos_cards_third_card_or_spied_card`: over many seeded hands with plays, no seat's view holds another seat's `chaos_hand` entry, third card or spied card, and `wild` is the same in every view.
@@ -268,18 +273,19 @@ Branch `feat/poker-preflop-wild`. Owners, in commit order: `engine-coder`, `plat
   - modify `ActionBar.tsx`, `PokerTable.tsx`, `DeskTable.tsx`, `protocol.ts` and the i18n files (`choice.*`).
 
 **Interfaces:**
-- Consumes: Task 1's `Player.wild`, `Player.wild_pending`, `PokerState.run_out`, `card_needs`, `choices.best_wild`.
+- Consumes: Task 1's `Player.wild`, `card_needs`, `choices.best_wild`.
 - Produces:
   - `Action("choose_wild", seat, card=c)`;
   - `phase == "choosing"`;
   - the chooser, derived and not stored: the first seat from the button's left that is in the hand with `wild_pending`;
+  - in CHOOSING, `to_act` is `None` (nobody bets), so the current table shows no betting countdown;
   - `seats[i].choosing`, true only for the chooser;
   - `you.wild_choices: list[str] | null`, the 3 flop cards, only for the chooser.
 
 - [ ] **Step 1: Write the failing engine tests**
   - `test_a_preflop_wild_waits_for_the_flop_and_holds_the_hand`, which checks that:
-    - preflop, `play_card` with no `card` sets `wild_pending`;
-    - when the flop is dealt, `phase == "choosing"`, `pending_seats == (s,)`, and `you.wild_choices` is the flop for `s` only;
+    - preflop, `play_card` with no `card` sets `wild_pending` (the field arrives in this task);
+    - when the flop is dealt, `phase == "choosing"`, `to_act is None`, `pending_seats == (s,)`, and `you.wild_choices` is the flop for `s` only;
     - betting actions raise `NOT_YOUR_TURN`;
     - `choose_wild` with a flop card sets `wild` and returns to BETTING with the seat that should act.
   - `test_two_pending_wilds_choose_one_at_a_time_from_the_button`, which checks that:
@@ -295,12 +301,12 @@ Branch `feat/poker-preflop-wild`. Owners, in commit order: `engine-coder`, `plat
   - Harness: the person answers `choose_wild` with a random flop card, while the bot and the takeover answer through `decide`.
 - [ ] **Step 2: Run them and see them fail**: `uv run pytest tests/unit/engine/test_poker_wild.py -q`.
 - [ ] **Step 3: Implement.**
-  - When the flop is dealt and an in-hand player has `wild_pending`, `_end_street` sets CHOOSING (and `run_out` when one player or none can still bet).
-  - `_choose_wild` checks the chooser and the card, sets `wild` and clears `wild_pending`. When nobody is left to choose, it resumes as `_end_street` would have: `_advance` from the button, or the run-out to the showdown.
+  - When the flop is dealt and an in-hand player has `wild_pending`, `_end_street` sets CHOOSING with `to_act=None`.
+  - `_choose_wild` checks the chooser and the card, sets `wild` and clears `wild_pending`. When nobody is left to choose, it resumes as `_end_street` would have (the run-out is computed again): `_advance` from the button, or the run-out to the showdown.
   - A fold clears its seat's `wild_pending`.
 - [ ] **Step 4: Write the failing platform tests and implement**
   - `test_the_codec_round_trips_choose_wild`.
-  - `test_a_bots_only_room_with_preflop_wilds_plays_to_the_end` (Review Focus 2): a pinned seed whose log has a preflop `play_card` of a Coringa and a `choose_wild`, with `verify_match` ok.
+  - `test_a_room_of_bots_and_an_absent_person_with_preflop_wilds_plays_to_the_end` (Review Focus 2; a match needs a person, so one person sits and is taken over): a pinned seed whose log has a bot's preflop `play_card` of a Coringa and its `choose_wild`, with `verify_match` ok.
   - `test_a_persons_pending_wild_times_out_to_the_best_card`: the turn timer fires on the chooser, and the stored `choose_wild` card equals `best_wild`.
   - `test_the_takeover_chooses_a_pending_wild`: a person who played a Coringa preflop and was taken over has it chosen at the flop, and the hand goes on.
 - [ ] **Step 5: Write the failing frontend tests and implement**
@@ -339,7 +345,7 @@ Branch `feat/poker-bots-personal-chaos`. Owner: `engine-coder`.
 
 ### Task 4: The current table tells personal chaos, and the old keys leave
 
-Branch `feat/poker-table-personal-chaos`. Owners, in commit order: `engine-coder` (the fixtures script), `frontend`, `qa-tester` (E2E), `engine-coder` (the old keys leave).
+Branch `feat/poker-table-personal-chaos`. Owners, in commit order: `engine-coder` (the fixtures script), `frontend`, `qa-tester` (E2E and the adversarial keys), `engine-coder` (the old keys leave).
 
 **Files:**
 - `engine-coder`:
@@ -353,7 +359,7 @@ Branch `feat/poker-table-personal-chaos`. Owners, in commit order: `engine-coder
   - `rewards/pokerDetect.ts`, `PokerRewardLayer.tsx`: a new `events.active` entry plays the chaos sound once; the wilds come from `shown[].wild`;
   - `protocol.ts`, `fixtures.ts`.
   - Tests: Create `Board.test.tsx`; modify `SeatPlaque.test.tsx`, `PokerTable.test.tsx` and `pokerDetect.test.ts`, run on `fixtures/views.json`.
-- `qa-tester`: `frontend/e2e/poker.spec.ts`.
+- `qa-tester`: `frontend/e2e/poker.spec.ts`, and `backend/tests/adversarial/test_poker_hidden_info.py` (its checks at lines 57-62 read the old `wild_index` and `spy` keys: move them to `seats[].wild` and `spies` before the keys leave).
 - `engine-coder`: `rules.py` removes decision 6's keys, with the test `test_the_view_has_no_legacy_keys`; the fixtures are regenerated.
 
 - [ ] **Step 1: Write the fixture script and its test, and run it** (`engine-coder`).
@@ -364,7 +370,7 @@ Branch `feat/poker-table-personal-chaos`. Owners, in commit order: `engine-coder
   - `pokerDetect: a new active card plays the chaos sound once`.
   - `PokerTable and DeskTable: no draft stake, no doubled blinds, no pending pill`.
 - [ ] **Step 3: Implement**, in the Salle Privée components (`DESIGN.md` §4).
-- [ ] **Step 4: The E2E** (`qa-tester`): `a poker match with chaos on deals cards and plays them`, on desktop and phone, in a two-seat room against one bot with 2000 chips and a 30-hand limit.
+- [ ] **Step 4: The E2E** (`qa-tester`): `a poker match with chaos on deals cards and plays them`, on desktop and phone, in a three-seat room against two bots (so the Espiã asks for a target while both are in the hand) with 2000 chips and a 30-hand limit.
   - The person folds to any raise, so they reach hand 3 and hold a card.
   - They play every card they are dealt at its first chance, through the UI: an Espiã picks the first offered opponent, a Coringa the first board card, and the wild chooser the first flop card.
   - The test asserts:
