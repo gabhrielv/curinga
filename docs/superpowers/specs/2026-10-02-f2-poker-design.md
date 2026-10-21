@@ -1,13 +1,16 @@
 # Curinga F2: poker (Texas Hold'em) com caos, bots fortes e mesa oval
 
 - **Data:** 02/10/2026
-- **Status:** aprovada (07/10/2026)
+- **Status:** aprovada (07/10/2026); revista em 20/10/2026 (o caos pessoal e a mesa do mockup `poker-motor`, decisões 9 a 20)
 - **Spec principal:** `docs/superpowers/specs/2026-09-29-curinga-design.md` (§7.2 resume o poker; esta spec traz os números finos)
 - **Design visual:** `DESIGN.md` e `docs/superpowers/specs/2026-10-01-salle-privee-design.md`
+- **Mesa do motor (19–20/10/2026):** o mockup `.superpowers/brainstorm/poker-motor/`, jogado pelo dono em três rodadas e aprovado em 20/10/2026, e o contrato de direção `.impeccable/surfaces/frontend-src-games-poker.md` (§7). A pasta é ignorada pelo git; esta spec descreve o que foi aprovado. A mesa oval e a mesa em movimento (`2026-10-07-poker-table-motion-design.md`) saem do poker quando a mesa do motor entrar.
 
 ## 1. Objetivo
 
-Jogar poker com os amigos numa sala por link, com bots que dão trabalho e a mesma camada de caos do 21, no visual da Salle Privée. A F2 também troca o gatilho de todos os eventos (poker e 21) por um gatilho aleatório, para que o próximo evento não seja previsível.
+Jogar poker com os amigos numa sala por link, com bots que dão trabalho e cartas de caos, no visual da Salle Privée. A F2 também troca o gatilho de todos os eventos (poker e 21) por um gatilho aleatório, para que o próximo evento não seja previsível.
+
+**Revisão de 20/10/2026.** O poker deixa o caos anunciado: **cada jogador tem as suas cartas**, joga na própria vez e a carta vale **na hora, nesta mão, só para quem jogou** (menos a Mão invertida, que vale para a mesa). Nada é anunciado antes, então ninguém foge de um evento desistindo no small blind. *Blinds dobram* sai e entra **Três cartas**. A mesa vira a **mesa do motor** do mockup `poker-motor` (WebGL, uma lâmpada sobre o feltro, cartas e fichas de verdade).
 
 ## 2. Decisões tomadas nesta conversa
 
@@ -21,6 +24,18 @@ Jogar poker com os amigos numa sala por link, com bots que dão trabalho e a mes
 | 6 | Bots | Mais difíceis: faixas de mãos, odds do pote, posição, push-or-fold, tamanhos e blefes balanceados, estatísticas públicas da mesa. |
 | 7 | Cartas jogadas | Podem ser jogadas **a qualquer momento da mão** e valem na mão seguinte (refina o "entre mãos" da spec principal). |
 | 8 | Showdown | Todas as mãos que chegam ao showdown abrem; não existe esconder a mão (muck). |
+| 9 | Mesa (19/10, substitui a 3 e a mesa oval) | A **mesa do motor** (§7): WebGL com câmera 3/4 ortográfica, composição "O poço de luz" (sala escura, a mesa numa poça de luz de uma lâmpada que se inclina devagar para quem age), feltro verde, couro bordô, jacarandá. **Sem mesa plana**: sem GPU, o mesmo WebGL roda em software num modo leve. |
+| 10 | Luz (19/10) | **Calma e nítida:** a lâmpada não balança, sem névoa animada, sem clarão de tela; o brilho é só um filete na borda. A força dos efeitos vem do movimento, do som e da matéria. |
+| 11 | Efeitos (19/10) | **Matéria e luz:** folha de ouro em vez de confete, letras de latão fundido, holofote na vitória, lâmpada que esfria na derrota. A base serve depois ao 21. |
+| 12 | Escada (19–20/10) | **A mão dá a assinatura, o pote dá o volume** (§7.6). Showdown com suspense, chafariz de fichas com o saldo subindo, impacto em cada ação, flop que bate carta a carta, sequência de vitórias que cresce. |
+| 13 | Celular (19–20/10) | **A tela inteira é a mesa:** feltro de ponta a ponta, o couro como moldura, 2 cadeiras em cada lado comprido e 1 no topo. |
+| 14 | Cartas (19/10, substitui a 2) | **Três cartas** entra no lugar de *Blinds dobram*: quem joga recebe uma 3ª carta e joga com as 3 até o fim. |
+| 15 | Caos (20/10, substitui a 7) | **Sem anúncio e pessoal:** a mesa não sorteia evento no poker; toda carta vem da mão de alguém, vale na hora, nesta mão, e só para quem jogou (Mão invertida vale para a mesa). |
+| 16 | Mão de caos (20/10) | **Como no mockup:** cada jogador recebe 1 carta na 3ª mão e mais 1 a cada 4 mãos, segura no máximo 2. **Sem Draft no poker.** Eventos só ligados ou desligados. |
+| 17 | Coringa (20/10) | **Escolhível:** quem joga escolhe qual carta da mesa vira o seu curinga; antes do flop, escolhe entre as cartas do flop quando ele sai. |
+| 18 | Espiã (20/10) | **Escolhível:** quem joga escolhe quem espiar; com um adversário só na mão, vai direto nele. |
+| 19 | Fichas (20/10) | **Só fichas de argila**, a de 500 amarela; sem placas de madrepérola. |
+| 20 | Leitura da mão (20/10) | O nome da minha mão só aparece **no resultado**, depois do showdown; durante a mão, nada. |
 
 ## 3. Regras e números
 
@@ -31,11 +46,11 @@ Jogar poker com os amigos numa sala por link, com bots que dão trabalho e a mes
 | Fichas iniciais | 1000 ou 2000 | 1000 |
 | Limite de mãos | sem limite, 30, 50 | 30 |
 | Velocidade das blinds | lenta (sobe a cada 15 mãos), normal (10), turbo (5) | normal |
-| Eventos | desligados, escolhidos a dedo, aleatórios, draft (spec principal §5.4) | aleatórios |
+| Eventos | ligados ou desligados (decisão 16) | ligados |
 | Completar com bots | sim/não | sim |
 
 ### 3.2 Blinds
-Níveis: 10/20 → 15/30 → 25/50 → 50/100 → 75/150 → 100/200 → 150/300 → 200/400 → 300/600 → 400/800 → 600/1200 → 800/1600 → 1000/2000, e daí em diante cada nível dobra o anterior. Sem ante. O nível sobe no começo da mão seguinte à última mão do nível. O evento *Blinds dobram* multiplica o nível vigente por 2 (§4).
+Níveis: 10/20 → 15/30 → 25/50 → 50/100 → 75/150 → 100/200 → 150/300 → 200/400 → 300/600 → 400/800 → 600/1200 → 800/1600 → 1000/2000, e daí em diante cada nível dobra o anterior. Sem ante. O nível sobe no começo da mão seguinte à última mão do nível. (*Blinds dobram* saiu na revisão de 20/10.)
 
 ### 3.3 A mão (padrão de torneio, com as simplificações marcadas)
 - **Botão:** a primeira posição é sorteada no fluxo `deck`, antes do primeiro embaralhamento. Depois ele passa ao próximo jogador ainda na partida. **Simplificação:** não existe "botão morto"; o small blind e o big blind são sempre os dois jogadores seguintes ao botão.
@@ -44,7 +59,7 @@ Níveis: 10/20 → 15/30 → 25/50 → 50/100 → 75/150 → 100/200 → 150/300
 - **No-Limit:** a aposta mínima é 1 big blind. O aumento mínimo é igual ao último aumento da rodada (no mínimo 1 big blind). Um all-in menor que um aumento completo **não reabre** a ação para quem já agiu naquela rodada; mas, como na regra de torneio (TDA), se os all-ins curtos que essa pessoa enfrenta desde que agiu **somam** pelo menos um aumento completo, ela pode aumentar de novo. Um big blind curto vai all-in com o que tem, e os outros continuam pagando o big blind cheio.
 - **Rodadas:** pré-flop, flop (3 cartas), turn, river. Se todos menos um desistem, ele leva o pote sem mostrar. Se todos os que restam estão all-in (ou só um ainda tem fichas), as cartas comunitárias que faltam saem direto.
 - **Potes:** potes laterais em camadas pelo valor investido de cada um. Uma aposta não paga volta para quem apostou. Em empate, o pote é dividido em partes iguais e as fichas ímpares vão ao primeiro vencedor à esquerda do botão.
-- **Showdown:** as mãos de todos os que ainda estão na mão abrem ao mesmo tempo. Cada jogador usa a melhor combinação de 5 entre as suas 2 cartas e as 5 da mesa.
+- **Showdown:** as mãos de todos os que ainda estão na mão abrem ao mesmo tempo. Cada jogador usa a melhor combinação de 5 entre as suas 2 cartas (3, com Três cartas) e as 5 da mesa.
 - **Eliminação:** quem termina a mão com 0 fichas está fora da partida e fica na mesa assistindo (visão pública).
 
 ### 3.4 Tempo, desconexão e fim
@@ -53,27 +68,41 @@ Níveis: 10/20 → 15/30 → 25/50 → 50/100 → 75/150 → 100/200 → 150/300
 - **Fim:** quando um jogador tem todas as fichas, ou ao terminar a última mão do limite. Vence quem tem mais fichas; empatados vencem juntos.
 
 ### 3.5 Caos dentro da partida
-- **1 turno de evento = 1 mão.** A fronteira fica no fim de cada mão, depois das eliminações.
-- **Jogar carta da mão** (`play_card`): permitido a qualquer momento durante a mão, para quem tem cartas e ainda está na partida. A jogada não gasta a vez de ninguém. A carta é anunciada na hora e ativa na próxima fronteira, pelo ciclo normal (limite de 2 ativos, fila, incompatibilidades).
-  - Com limite de mãos, **não se joga carta na última mão** (ela nunca chegaria a valer).
-  - Com eventos desligados, as cartas ficam na mão e não podem ser jogadas (spec principal §5.5).
-- **Draft:** com limite *L*, a carta entra em jogo numa mão sorteada (fluxo `draft`, no `setup`) entre as mãos ⌈L/3⌉+1 e ⌊2L/3⌋; sem limite, entre as mãos 10 e 20. Se a partida acabar antes, o draft não acontece.
-- **Descarte:** quem ganha uma 4ª carta escolhe qual das 3 antigas sai (fase de descarte no fim da partida, como no 21).
+
+> **Revisto em 20/10/2026** (decisões 15 a 18). No poker não há relógio de caos, anúncio nem fronteira entre mãos: o caos vem da mão de cada jogador e vale na hora.
+
+- **A mão de caos (como no mockup).** Sem Draft no poker; as cartas não passam de uma partida para a revanche.
+  - Cada jogador ainda na partida (humano ou bot) recebe **1 carta na 3ª mão** e mais 1 a cada 4 mãos (7ª, 11ª, 15ª…), no começo da mão, antes das blinds. A mão segura **no máximo 2**; a carta que passaria disso se perde.
+  - As cartas saem do fluxo `draft`, ponderadas por raridade (60/30, comum/rara), primeiro para a cadeira depois do botão.
+  - **Eventos desligados:** ninguém recebe carta.
+  - Os outros veem só o verso (quantas cartas cada um tem), nunca quais.
+- **Jogar carta** (`play_card`): **na própria vez**, antes de apostar, sem gastar a vez, por quem ainda está na mão (não desistiu, não está all-in). A carta vale **na hora, nesta mão**, e acaba no fim da mão.
+  - Um jogador pode jogar mais de uma carta na mesma mão, mas **não a mesma carta duas vezes**.
+  - **Mão invertida** vale uma vez por mão (é da mesa). **Coringa × Mão invertida** não valem juntos: com qualquer Coringa ativo não se joga Mão invertida, e vice-versa.
+  - Com limite de mãos, joga-se carta também na última mão (ela vale na hora).
+  - Fora dessas regras: `CARD_NOT_PLAYABLE`.
+- **Escolhas.** O Coringa e a Espiã pedem uma escolha a quem jogou (§4). A escolha vai **junto com a carta** (`play_card`), dentro dos 30 s da vez; se a vez acaba antes, vale o timeout da vez e a carta não sai da mão. A única escolha separada é a do **Coringa jogado antes do flop** (`choose_wild`, quando o flop sai), com 30 s próprios e, no timeout, o motor escolhe por ele (§4). Os bots escolhem na hora.
 
 ## 4. Eventos do poker
 
-| Evento | Raridade | Gatilho | Duração | Jogada da mão | Efeito |
-|---|---|---|---|---|---|
-| **Coringa temporário** (`poker.wild_card`) | rara | aleatório | 1 mão | simétrica | No início da mão, o fluxo `secret` sorteia qual posição da mesa (1ª a 5ª carta comunitária) será curinga. Ninguém sabe até aquela carta ser revelada; aí ela é marcada e vale **qualquer carta** para todos. Existe **quina** (cinco iguais), acima do straight flush. Se a mão acabar antes de a carta sair, não há curinga. |
-| **Mão invertida** (`poker.inverted_hand`) | rara | aleatório | 1 mão | simétrica | Cada jogador continua usando a sua melhor combinação de 5 pela avaliação normal; no showdown, **cada pote** (laterais inclusos) vai para a combinação **mais fraca** entre as elegíveis. Se todos menos um desistem, quem sobrou leva normalmente. |
-| **Carta espiã** (`poker.spy_card`) | comum | aleatório | 1 mão | quem jogou é o espião | No início da mão, um espião e um alvo são sorteados (fluxo `events`, público) entre os jogadores da mão; jogada da mão, o espião é quem jogou e só o alvo é sorteado. Todos veem "X espiou Y". Qual das duas cartas do alvo foi vista sai do fluxo `secret`, e **só o espião** a vê. |
-| **Blinds dobram** (`poker.double_blinds`) | comum | aleatório | 3 mãos | simétrica | Small e big blind valem o dobro do nível vigente. |
-| **Draft** (meta) | — | §3.5 | — | — | spec principal §5.5 |
+> **Revisto em 20/10/2026.** As quatro cartas abaixo, todas pessoais (menos a Mão invertida), todas valendo só na mão em que são jogadas. *Blinds dobram* sai do catálogo (o código fica no motor, fora do catálogo, com os seus testes).
 
-- **Incompatível:** Coringa temporário × Mão invertida (spec principal).
-- **Pontos de regra do poker:** `poker.blinds` (multiplicador do nível), `poker.wild_board_index` (posição curinga ou nenhuma), `poker.showdown_order` (`high` ou `low`). A Carta espiã age no `on_activate` (sorteio e marca no estado), não num ponto de regra.
+| Evento (`id`) | Raridade | Para quem | Efeito |
+|---|---|---|---|
+| **Coringa** (`poker.wild_card`) | rara | só quem jogou | Quem joga **escolhe uma carta da mesa**, que vira o seu curinga: vale **qualquer carta, só para ele**. Antes do flop, a escolha fica para quando o flop sai, entre as 3 cartas dele. Existe **quina** (cinco iguais), acima do straight flush. Todos veem qual carta é o curinga de quem. |
+| **Mão invertida** (`poker.inverted_hand`) | rara | a mesa | Daqui até o fim da mão, cada jogador continua usando a sua melhor combinação de 5 pela avaliação normal; no showdown, **cada pote** (laterais inclusos) vai para a combinação **mais fraca** entre as elegíveis. Se todos menos um desistem, quem sobrou leva normalmente. |
+| **Carta espiã** (`poker.spy_card`) | comum | só quem jogou | Quem joga **escolhe um adversário ainda na mão** (com um só, vai direto nele) e vê **uma** das cartas dele, sorteada no fluxo `secret`. Todos veem "X espiou Y"; só o espião vê a carta. |
+| **Três cartas** (`poker.three_cards`) | comum | só quem jogou | Quem joga recebe **na hora uma 3ª carta fechada** (a próxima do baralho) e joga com as 3 até o fim: a melhor combinação de 5 entre as suas 3 e as da mesa. Todos veem que ele tem 3 cartas. |
+
+- **Coringa antes do flop:** quando o flop sai (também num all-in, antes de a mesa correr), a mão para numa fase de escolha: cada dono de Coringa pendente ainda na mão escolhe uma das 3 cartas do flop, em ordem a partir do botão; só então a mão segue. Se ele desistiu antes, o Coringa se perde. **No timeout** (30 s), o motor fica com a carta que dá a **melhor mão** a ele (desempate: a primeira do flop).
+- **Escolha dos bots e da Rocha** (que assume uma cadeira ausente): o Coringa vai para a carta que dá a melhor mão; a Espiã, para o adversário que **pôs mais fichas** na mão (desempate: maior pilha, depois a primeira cadeira depois do espião).
+- **Avaliação:** cada jogador é avaliado com o **seu** curinga (ou nenhum). Mão invertida inverte a ordem de todos.
+- **Pontos de regra do poker:** `poker.showdown_order` (`high` ou `low`). O curinga por cadeira, a 3ª carta e a espiã ficam no estado da mão, não em pontos de regra.
+- **`rules_version` 6:** as cartas pessoais mudam o que a mesma seed e as mesmas ações produzem.
 
 ## 5. Gatilho aleatório (poker e 21)
+
+> **Revisto em 20/10/2026:** o poker **sai do relógio de caos** (decisão 15); nenhuma carta do poker é sorteada pela mesa. O relógio continua valendo para o 21, como abaixo.
 
 - Novo tipo de gatilho **`random`** no agendador compartilhado. **Todas as cartas dos dois jogos passam a usar `random`**, inclusive as quatro do 21 (o *Dealer bêbado* deixa de disparar quando alguém estoura). O tipo `on_fact` continua existindo no agendador para usos futuros (bosses da run), sem nenhuma carta usando.
 - **Relógio de caos:** a cada fronteira, a chance de anunciar um evento é `p = min(1, 0,10 + 0,10 × (k − 1))`, onde *k* é o número de fronteiras desde o último anúncio sorteado (ou desde o início da partida). Ou seja: 10%, 20%, 30%… até 100% na 10ª fronteira sem anúncio.
@@ -96,11 +125,11 @@ Níveis: 10/20 → 15/30 → 25/50 → 50/100 → 75/150 → 100/200 → 150/300
 
 ## 6. Bots
 
-Regras da spec principal §4.4: o bot só recebe `view(seat)`, decide pelo `RuleContext` (eventos ativos e anunciados), usa o fluxo `bots` e cada decisão vai para o log como `bot_action`.
+Regras da spec principal §4.4: o bot só recebe `view(seat)`, decide pelo `RuleContext` (os eventos ativos da mão), usa o fluxo `bots` e cada decisão vai para o log como `bot_action`.
 
 ### 6.1 Base comum (o que os deixa fortes)
 - **Pré-flop:** pontuação por tabela (pares, mesmo naipe, conectores, cartas altas), ajustada pela **posição** (mais mãos no botão, menos nas primeiras posições).
-- **Pós-flop: equidade por simulação** contra as **faixas** prováveis de cada adversário: ~300 finais sorteados, aceitando só mãos coerentes com as ações públicas (quem aumentou antes do flop recebe uma faixa forte; quem só pagou, uma média). Usa o mesmo avaliador do motor, então respeita Mão invertida e o curinga já revelado.
+- **Pós-flop: equidade por simulação** contra as **faixas** prováveis de cada adversário: ~300 finais sorteados, aceitando só mãos coerentes com as ações públicas (quem aumentou antes do flop recebe uma faixa forte; quem só pagou, uma média). Usa o mesmo avaliador do motor, então respeita Mão invertida, o **seu** curinga e a **sua** 3ª carta.
 - **Odds do pote:** paga quando a equidade supera o preço; ataca potes em que todos passaram.
 - **Stack curto (< ~12 big blinds):** push-or-fold por tabela.
 - **Tamanhos e blefes:** blefe e aposta de valor usam os mesmos tamanhos; no river, cerca de 1 blefe para 2 apostas de valor; check-raise e semi-blefe com projetos. A variação vem do fluxo `bots`.
@@ -117,81 +146,121 @@ Regras da spec principal §4.4: o bot só recebe `view(seat)`, decide pelo `Rule
 As cadeiras de bot recebem as personalidades em rodízio (Rocha, Maníaco, Pescador…). Os nomes aparecem traduzidos na interface.
 
 ### 6.3 Eventos e cartas na mão
-- **Mão invertida** anunciada ou ativa: a equidade sai invertida e eles jogam mãos fracas; o Maníaco aproveita mais.
+
+> **Revisto em 20/10/2026.**
+
+- **Mão invertida ativa:** a equidade sai invertida e eles jogam mãos fracas; o Maníaco aproveita mais.
 - **Carta espiã:** o bot espião trata a carta vista como conhecida na simulação.
-- **Blinds dobram:** a Rocha aperta; o Maníaco rouba mais blinds.
-- **Coringa temporário:** ignorado até a carta aparecer (a posição é secreta).
-- **Cartas na mão** (após um draft): espiã na mão seguinte; Coringa ou Mão invertida quando está atrás em fichas; Blinds dobram quando é o maior stack. No descarte, fica a carta que a personalidade usa melhor.
+- **O Coringa e a 3ª carta** de um bot entram na equidade dele; os de outro jogador só como informação pública (aquela carta da mesa vale qualquer carta para aquele jogador).
+- **Quando jogam uma carta**, na própria vez, antes de agir: Espiã e Três cartas **no pré-flop ou no flop**; Coringa e Mão invertida **quando estão atrás em fichas** (pilha abaixo de 60% da maior). Cumprida a condição, jogam com 40% de chance por vez (fluxo `bots`).
+- **Escolhas:** o Coringa vai para a carta que dá a melhor mão ao bot; a Espiã, para o adversário que pôs mais fichas na mão (§4).
 
 ## 7. Frontend
 
-### 7.1 Mesa oval (Salle Privée)
-> **Atualizado em 08/10/2026:** no desktop vale o layout A da spec `2026-10-07-poker-table-motion-design.md` §3 (a mesa ocupa a tela, minhas cartas no feltro, uma barra de ações embaixo).
+> **Revisto em 20/10/2026** (decisões 9 a 13, 19 e 20). A mesa do poker passa a ser a **mesa do motor** do mockup `poker-motor`. Substitui a mesa oval desta seção e a mesa em movimento de `2026-10-07-poker-table-motion-design.md`; dela o poker guarda só os sons gravados e o GSAP.
 
-- Você sempre embaixo; os demais em sentido horário pela borda da mesa oval. No desktop a mesa cresce e as plaquinhas ficam maiores.
-- **Cada cadeira:**
-  - nome, fichas e status (Desistiu, All-in ou o cronômetro na vez);
-  - cartas viradas, que abrem no showdown;
-  - fichas da aposta no feltro à frente, mais as marcas D, SB e BB;
-  - tocar na plaquinha abre as estatísticas públicas do jogador (VPIP, PFR, showdowns).
-- **Centro:** a mesa (5 posições), a carta curinga marcada em menta quando revelada, e a placa do pote com os potes laterais.
-- **Acima da mesa oval:** a cartela de caos e a pílula do próximo turno (componentes da F1).
-- **Você:**
-  - cartas grandes e a placa de saldo;
-  - abaixo das cartas, o **nome da sua mão agora** ("Dois pares", "Flush"), com "(invertida)" quando Mão invertida está ativa.
-- **Carta espiã:** quem espiou vê a carta aberta na cadeira do alvo, com anel menta e "você espiou". Os demais veem "X espiou Y" na cadeira do alvo.
-- **Barra de ação:**
-  - Desistir (`danger`), Passar ou Pagar X (`secondary`), Aumentar (`primary`);
-  - presets ½ pote, Pote e All-in, um slider e o valor; o aumento mínimo é imposto pela barra;
-  - as cartas de caos ficam na barra com "Jogar", como no 21.
-- **Antes de implementar a mesa:** mockup detalhado (desktop e 360 px) da plaquinha, do showdown e do pop do nome da mão, para aprovação.
+### 7.1 O motor de render
+- **WebGL 2**, câmera **ortográfica 3/4** (45° no desktop, 62° no celular), um canvas para a mesa inteira; o HUD é DOM por cima.
+- **Luz:** uma lâmpada de abajur sobre a mesa, com sombra (shadow map com PCF), poça de luz suave e uma inclinação lenta para quem age (meio segundo); o resto da mesa fica bem iluminado. Sem névoa animada e sem clarão de tela; o bloom é um filete curto na borda.
+- **Passes:** sombra, opacos com MSAA, vidro (refração do que está atrás), partículas (folha de ouro, fagulhas, poeira, fumaça), pós filmic com uma **nitidez adaptativa** leve (sem halo) e mipmaps das texturas de carta e ficha um pouco mais nítidos.
+- **Sem mesa plana:** sem GPU, o mesmo WebGL roda em software num **modo leve** (sem MSAA, bloom, fumaça e poeira; menos partículas), **na resolução da tela**. A CI testa esse mesmo modo.
+- **Desempenho:** 60 fps a 1440 × 900 no iGPU de referência (Ice Lake).
 
-### 7.2 Recompensas (camada da F1, `frontend/src/rewards/`)
-- **`last_hand`** (público, equivalente a `last_round`):
+### 7.2 A mesa e os objetos
+- **Mesa:** feltro verde com fibra, almofada de couro bordô com costura e filete de latão, borda de jacarandá envernizado. No desktop, oval 5,5 × 3,1; no celular, um retângulo arredondado (superelipse) que ocupa a tela.
+- **Cartas físicas:** espessura, leve curva, brilho da lâmpada; as faces de hoje com **figuras art déco** nos J, Q, K; verso em laca com treliça de ouro.
+- **Fichas de argila** de 1, 5, 25, 100 e **500 (amarela)**, empilhadas em **montes de colunas** (grade hexagonal, nunca uma dentro da outra); um monte tem **no máximo 7 colunas** (9 no pote) e passa disso crescendo para cima.
+- **Cada cadeira:** um **medalhão de latão** com o retrato (monograma até os retratos chegarem) sobre uma **placa de latão** com nome e fichas. A placa também grava, por um instante, a ação de um bot ("Aumenta 180") e, no showdown, o nome da mão dele até a mão seguinte; e mostra o verso das cartas de caos que ele tem.
+- **Kit do dealer:** caixa do baralho em laca preta com cantoneiras, faixas e base de latão, no feltro; montinho das queimadas; botão do dealer de marfim; fichas SB/BB de laca bordô; **ampulheta de latão** para a vez.
+- **Só no desktop:** mesinhas laterais com um copo de uísque lapidado (facetas de verdade, gelo) e um cinzeiro de ônix com um cigarro numa piteira déco de ébano e latão (fumaça na luz).
 
-  ```json
-  { "hand": 12, "board": ["KS", "7D", "QH", "2C", "9S"], "wild_index": 1, "inverted": false,
-    "shown": [{ "seat": 0, "cards": ["AS", "KH"], "rank": "two_pair", "best": ["KS", "KH", "QH", "AS", "7D"] },
-              { "seat": 2, "cards": ["QC", "JD"], "rank": "pair", "best": ["QC", "QH", "KS", "JD", "9S"] }],
-    "pots": [{ "amount": 820, "winners": [0], "eligible": [0, 2] }],
-    "deltas": [410, 0, -410, 0], "eliminated": [2] }
-  ```
+### 7.3 Encaixe: nada encosta em nada
+- **Regra:** nenhum objeto encosta em outro **na tela**: cartas, colunas de fichas (com a altura que escondem atrás de si), caixa, discos, ampulheta, placas e medalhões (como aparecem na tela) e palavras de latão (na altura em que flutuam).
+- As posições de cada cadeira (cartas, monte, aposta, ampulheta, botão, blind), do pote, da caixa, das queimadas e das cartas de caos ativas saem de uma **busca de encaixe** sobre o feltro, para 6 cadeiras no desktop (o lado direito espelha o esquerdo) e para o celular. Palavras de latão procuram feltro livre; sem espaço, encolhem antes de mudar de lugar.
+- **Minhas fichas** são o saldo do HUD nos dois formatos (nenhum monte desenhado); o pote ganho voa até a minha mão.
+- **Desktop:** a ampulheta fica no couro, ao lado da placa de quem age. **Celular:** a ampulheta só aparece na minha vez; a vez de um bot aparece pela placa acesa e pela lâmpada. As fichas SB/BB vão em cima da aposta do blind.
+- Um **teste de encaixe** (§9) passa a mesa cheia (todas as cadeiras com fichas, aposta e cartas, mesa, pote, discos, a ampulheta em cada cadeira, as mãos abertas, carta de caos ativa) nos tamanhos de referência e falha em qualquer toque.
 
-  Mãos desistidas nunca aparecem.
-- **Encenação do fim da mão, nas cadeiras** (opção A do mockup aprovado em 07/10/2026): a mesa continua à vista e mostra a mão que terminou. A mesa sai até o fim, as cartas do showdown viram em cada plaquinha com o nome da mão embaixo, a vencedora acende e as fichas deslizam do pote para quem ganhou. A barra de ação continua valendo para a mão seguinte. Tocar pula.
-- **A escada da minha vitória** (substitui os três níveis): o degrau vem da mão, e cada degrau soma um momento próprio aos de baixo.
+### 7.4 Jogar
+- **Barra de ação:** Desistir, Passar ou Pagar X, ½ pote, Pote, All-in, slider e Aumentar; quando estou all-in, a barra diz "All-in" e some com o tamanho e o Aumentar.
+- **Gestos:** arrastar das fichas para aumentar, jogar as cartas para o meio para desistir, toque duplo no feltro para passar.
+- **Minhas cartas** abrem sozinhas; segurar levanta e inclina a carta para a luz.
+- **Desistir:** as cartas são jogadas um pouco para a frente e somem.
+- **Cartas de caos:** as minhas ficam no feltro ao lado da minha mão (no celular, em pé entre o saldo e as minhas cartas). Tocar abre "Jogar a carta" ou "Guardar". O **Coringa** e a **Espiã** abrem o **painel menta** de escolha (as cartas da mesa, ou os adversários na mão) e a mesa aceita o toque direto na carta ou na placa/cartas do jogador; as opções pulsam em menta. O relógio da minha vez para enquanto a carta entra.
 
-  | Degrau | Mão | Momento próprio |
-  |---|---|---|
-  | 1 | todos desistiram (sem showdown) | o pote estoura em fichas que voam para o saldo; o valor salta com faíscas; o saldo conta subindo |
-  | 2 | carta alta ou par | as cinco cartas da mão pontuam uma por uma; o nome carimba com um tranco |
-  | 3 | dois pares ou trinca | as cartas iguais saltam para o centro em golpes (pá, pá, PÁ) e o último solta um chafariz de fichas |
-  | 4 | sequência ou flush | as cinco cartas correm para o centro em cascata, o naipe gigante acende (no flush), o leque varre e o nome entra letra por letra |
-  | 5 | full house ou quadra | as cartas abrem em leque, o nome desenrola numa faixa de folha de ouro, fogos, chuva de fichas, flash e fogo no saldo |
-  | 6 | straight flush ou quina | tudo do 5, mais a sala escurecendo, raios girando e cada letra caindo com um tranco |
+### 7.5 O caos como objeto
+- Quando uma carta é jogada, ela **voa da mão ou da placa** de quem jogou para o **centro da mesa**, ao lado do pote, bate com estrondo, solta luz menta e fagulhas; mais de uma ficam em leque. A **cartela de caos** do HUD acende com o nome e de quem é ("Coringa (você, A Rocha)"). No celular o nome também cai em latão na faixa livre do meio.
+- **Coringa:** o meu curinga queima em menta e vira o desenho do curinga; o de outro jogador dá um lampejo menta na carta e o seu nome com a carta aparece na placa dele ("Curinga 7♦").
+- **Mão invertida:** as cartas da mesa giram de ponta-cabeça e a luz vem de baixo.
+- **Carta espiã:** uma lupa de latão vai até a carta do alvo, que desliza para o lado da parceira e abre só para o espião.
+- **Três cartas:** a 3ª carta sai do baralho enquanto as outras duas abrem espaço.
+- **No fim da mão**, as cartas de caos ativas saem como na desistência.
 
-  **Dobrar o meu stack ou eliminar alguém sobe um degrau** (até o 6) e carimba a faixa "Dobrou!" ou "Eliminou X" no fim. Com movimento reduzido, só o nome e o valor aparecem, e o saldo mostra o valor final.
-- **Instantâneos** (desde 08/10/2026, cada ação da mesa tem a coreografia da spec `2026-10-07-poker-table-motion-design.md` §4, e mãos que terminam juntas chegam em `recent_hands` e são todas encenadas): clique de fichas ao apostar, som suave ao desistir. **All-in** (mockup aprovado em 07/10/2026), sem travar a mesa:
-  - **o meu:** o saldo zera e as fichas deslizam para o feltro na minha frente; "All-in" carimba no meio da mesa com onda de choque, a borda dourada acende e a tela dá um tranco grave; a barra mostra "All-in" no lugar do saldo;
-  - **o de outro:** a plaquinha vira "All-in" em dourado e solta um carimbo menor com faíscas; se a decisão é minha, o botão Pagar pulsa com o valor novo;
-  - **all-in pago, a mesa corre:** na encenação, as cartas de quem está all-in viram **antes** da mesa correr; cada carta que falta desce virada, balança e só então vira (o river demora mais), num batimento grave que acelera; os nomes das mãos só aparecem com a mesa completa.
-- **Vitória da partida:** a tela da F1 (#32), sem mudanças.
+### 7.6 A escada da minha vitória
+**A mão dá a assinatura, o pote dá o volume.** As cartas da mão vencedora **acendem onde estão** (sobem um pouco, douram uma a uma, as outras escurecem); nenhuma carta passa por cima de outra.
 
-### 7.3 Outras telas
-- **Hub:** escolha de jogo (21 ou Poker), com o formulário de sala de cada um (fichas, limite de mãos, velocidade das blinds).
-- **Replay:** como a partida acabou, mostra todas as cartas e uma faixa de texto com o desfecho de cada mão.
-- **Lobby, podium e configurações:** sem mudanças além dos textos do poker.
+| Mão | Assinatura |
+|---|---|
+| sem showdown | o pote voa para mim |
+| carta alta | a carta pega a luz |
+| par / dois pares | um arco de ouro liga as cartas iguais por cima do feltro (dois arcos nos dois pares) |
+| trinca | três golpes, cada carta pega a luz |
+| sequência | a luz corre pelas cinco, em ordem, como lâmpadas de letreiro |
+| flush | as cinco acendem e o naipe queima no feltro (só a borda em brasa) |
+| full house / quadra | as cartas pegam a luz uma a uma, golpes, folha de ouro |
+| straight flush, royal, quina | a sala escurece, um holofote nas cartas da mão, a luz corre duas vezes, chuva de folha de ouro |
+
+- Depois da assinatura, **o pote corre primeiro**: estoura num **chafariz de fichas** que voa até a minha mão, e o **saldo conta subindo** com o tique das moedas. Só então o nome da mão cai em latão onde o pote estava. O "+N" vai para o feltro livre à direita da mesa (desktop) ou ao lado do saldo (celular).
+- **O volume** (quantidade de fichas, folha de ouro, tremor) cresce com o pote em big blinds.
+- **Camadas:** dobrar o meu stack ("Dobrou!"), eliminar alguém ("Eliminou X") e **vitórias seguidas**: a pílula "N seguidas" no HUD e, a partir da 2ª, um arpejo que sobe, mais folha de ouro e a câmera se aproximando um pouco.
+- **Folha de ouro** se espalha pela mesa toda e some ao sair do feltro (na tela) ou ao passar na frente de uma placa; nunca descansa sobre uma carta.
+
+### 7.7 Ritmo e impacto
+- **Showdown com suspense:** a câmera se aproxima um pouco (só no desktop), um som que sobe, as mãos abrem uma de cada vez, carta a carta, batendo; se a minha mão está viva, dois batimentos antes da última; uma pausa; então o resultado. A ampulheta sai da mesa.
+- **Flop** chega virado e vira no lugar, carta a carta, batendo no feltro; turn e river viram com peso; o river com mão minha viva pode ter batimento e espiada.
+- **Apostas** pousam com baque, um anel no feltro e poeira, mais forte quanto maior; o **all-in** tem a câmera se aproximando, um grave que cresce, "All-in" em latão e uma pausa de impacto.
+- **Movimento reduzido:** sem tremor, zoom, chafariz ou folha de ouro; os números e nomes aparecem direto.
+
+### 7.8 Cerimônias de fim de partida
+- **Vitória:** a sala escurece, holofote nas minhas cartas, "Vitória" em letras de latão uma a uma, chuva de folha de ouro, gongo; o botão, as blinds e a ampulheta saem da mesa.
+- **Derrota:** a lâmpada esfria, a cor esvazia, "Fora em Nº" em cobre.
+
+### 7.9 Som
+Amostras gravadas (Kenney, CC0) de cartas e fichas e sons sintetizados (batida de carta, moeda, subida, arpejo da sequência, batimento, gongo, chama, lente, ampulheta).
+
+### 7.10 Celular
+A tela inteira é a mesa: feltro de ponta a ponta, o couro como moldura nas bordas. A cartela de caos no topo, sobre o feltro; os adversários em 2 + 1 + 2; a mesa e o pote no meio; minhas cartas grandes em pé embaixo, com o saldo à esquerda e a barra de ação no pé. Testado em 390 × 844 e 412 × 915.
+
+### 7.11 HUD
+- **Cartela de caos:** desligada, "Cada jogador tem suas cartas de caos e pode jogá-las na sua vez"; com cartas ativas, os nomes e de quem são; pulsa quando uma carta entra.
+- **Saldo** (conta subindo quando ganho), **nome da minha mão só no resultado**, a pílula "N seguidas", pote e blinds; "Sua vez" com os segundos.
+
+### 7.12 Hub e sala
+- **Hub:** escolha de jogo (21, Poker ou Xadrez), com o formulário de sala de cada um. No poker: cadeiras, fichas, limite de mãos, velocidade das blinds e **eventos ligados ou desligados**.
+- **Lobby, pódio e configurações:** sem mudanças além dos textos do poker.
+
+### 7.13 Mudanças no `DESIGN.md`
+- **§10 (poker):** reescrita para a mesa do motor (§7.1 a §7.11).
+- **Linguagem dos efeitos:** "matéria e luz" (folha de ouro, latão, holofote, lâmpada que esfria), a base que o 21 reaproveita.
+- **§11 (xadrez):** o fim da partida refeito no mesmo kit (estilhaço em onda no mate, letras de latão, folha de ouro).
 
 ## 8. Plataforma
 
-- **`RoomConfig`** vira uma união por `game`: `BlackjackRoomConfig` (como hoje) e `PokerRoomConfig` (§3.1). A validação é por jogo; eventos escolhidos precisam ser do jogo da sala.
+- **`RoomConfig`** vira uma união por `game`: `BlackjackRoomConfig` (como hoje) e `PokerRoomConfig` (§3.1). A validação é por jogo. **Revisão de 20/10:** no poker, `events` é só ligado ou desligado.
 - **Adaptador do poker** no registro `GAMES`:
   - monta a config do motor e atribui as personalidades dos bots;
-  - um tipo de timer (30 s); timeout como ação do motor;
-  - codec de ações: `fold`, `check`, `call`, `raise {amount}` (valor = total da aposta na rodada), `all_in`, `play_card {index}`, `discard_card {index}`.
-- **Recuperação:** o serviço atual; depois de 90 s a cadeira passa para a decisão da Rocha.
-- **Protocolo:** `match_view.view` vira uma união por `game` (`PokerView` ao lado de `BlackjackView`); tipos do OpenAPI regenerados (`npm run gen:api`). O catálogo público filtra por jogo.
-- **Dados:** a coluna `matches.game` já aceita `'poker'`; logs, commit-reveal e mãos de caos por série funcionam iguais. A CLI `verify` e o replay escolhem o motor por `game` e checam `rules_version` (§5).
+  - um tipo de timer (30 s) para a vez e para as escolhas de caos; timeout como ação do motor;
+  - codec de ações: `fold`, `check`, `call`, `raise {amount}` (valor = total da aposta na rodada), `all_in`, `play_card {index, card?, target?}` (`card`: a carta da mesa do Coringa; `target`: a cadeira da Espiã) e **`choose_wild {card}`** (o Coringa jogado antes do flop, escolhido quando o flop sai). `discard_card` sai do poker com o Draft.
+- **Recuperação:** o serviço atual; depois de 90 s a cadeira passa para a decisão da Rocha, que também faz a escolha do Coringa pendente.
+- **Salas antigas:** uma sala de poker gravada com eventos `chosen` ou `draft` abre como eventos ligados.
+- **Protocolo:** `match_view.view` é uma união por `game` (`PokerView` ao lado das outras); tipos do OpenAPI regenerados (`npm run gen:api`). **Revisão de 20/10** na `PokerView`:
+  - sai `events.pending` (nada é anunciado) e sai `draft`; sai `blinds.doubled`;
+  - `events.active` traz cada carta com o dono (`{ id, owner }`);
+  - `phase` ganha `choosing` (a escolha do Coringa jogado antes do flop);
+  - por cadeira: `cards` (2, ou 3 com Três cartas) e `chaos_hand_size` (quantas cartas de caos tem), como hoje; e os novos `wild` (a carta da mesa que é o curinga daquela cadeira, pública), `choosing` (essa cadeira escolhe agora) e `invested` (o que pôs na mão, público);
+  - `spies` (lista pública de `{ spy, target }`); em `you`, as cartas vistas (só para o espião), as minhas cartas de caos com o que cada uma pede para ser jogada (`needs`: `card` com as cartas da mesa, `target` com as cadeiras), `wild_choices` (as cartas do flop quando é a minha escolha) e `hand_rank` calculado com o meu curinga;
+  - `last_hand` e `recent_hands` passam a dizer o curinga de cada mão aberta (`wild`) e a 3ª carta (as `cards` de quem a tinha).
+- **Dados:** logs, commit-reveal e a verificação na tela de fim funcionam iguais; `rules_version` 6.
 
 ## 9. Testes
 
@@ -207,7 +276,28 @@ As cadeiras de bot recebem as personalidades em rodízio (Rocha, Maníaco, Pesca
 - **Frontend:** mesa, barra (aumento mínimo, presets), espiã, nome da mão, `detect` do poker e níveis com relógio falso, reduzir animações.
 - **E2E:** uma partida de poker no desktop e no celular até o pódio, e o replay verificado.
 
+**Revisão de 20/10/2026:**
+- **Caos pessoal no motor:** a mão de caos (3ª mão e a cada 4, máximo 2, nada com eventos desligados); `play_card` só na própria vez, na mão, sem gastar a vez; a mesma carta não duas vezes; Mão invertida uma vez por mão; Coringa × Mão invertida; cada escolha, o timeout de cada escolha (melhor mão; quem pôs mais fichas) e o Coringa antes do flop (escolha depois do flop; perdido se o dono desistiu); a avaliação com o curinga **de cada um** e com a 3ª carta; tudo acaba no fim da mão.
+- **Propriedades:** determinismo por seed com cartas jogadas e escolhas no log; fichas conservadas; o baralho nunca dá a mesma carta duas vezes com Três cartas; a partida sempre termina com bots jogando cartas.
+- **Adversariais:** nenhuma visão mostra as cartas de caos de outro (só a contagem), a carta vista para quem não é o espião, ou a 3ª carta de outro; o curinga de cada cadeira é público.
+- **Salas:** `test_every_room_setting.py` ganha eventos ligados/desligados no poker, com bots que jogam cartas e escolhem.
+- **Mesa do motor:** o teste de encaixe (§7.3) nos tamanhos de referência (desktop 1280, 1440 e 1920; celular 390 × 844 e 412 × 915, pilhas normais e grandes) e durante cada cena; um teste por bug de reaproveitamento de objetos (uma carta jogada fora e dada de novo na mão seguinte não some nem anda); a escada sem nenhuma carta da mão visível não quebra.
+- **E2E:** uma partida de poker com caos ligado no desktop e no celular até o pódio, jogando um Coringa (escolhendo a carta) e uma Espiã (escolhendo o alvo), com a GPU da máquina (`PW_GPU=1`) e em software.
+
 ## 10. Entregas (um PR por etapa, nesta ordem)
+
+**Revisão de 20/10/2026** (o plano detalhado fica em `docs/superpowers/plans/`):
+
+1. **Caos pessoal no motor:** a mão de caos, `play_card` na vez com escolha, `choose_wild`, as quatro cartas pessoais, Três cartas no lugar de Blinds dobram, o poker fora do relógio, a avaliação por cadeira, `rules_version` 6, e os bots jogando e escolhendo.
+2. **Plataforma do caos pessoal:** config com eventos ligados/desligados, codec, timer das escolhas, Rocha nas escolhas pendentes, `PokerView`, salas.
+3. **A mesa de hoje entende o caos pessoal:** a barra e a mesa oval mostram as cartas, os donos, o curinga de cada um, a 3ª carta e as escolhas, até a mesa do motor entrar.
+4. **Motor de render da mesa:** WebGL, materiais, objetos, luz, partículas, pós, modo leve.
+5. **Cena e controlador:** a mesa a partir das visões do servidor (fixtures geradas do motor), encaixe, ações, caos, escada, cerimônias, som.
+6. **A mesa no jogo:** `PokerTable` com a mesa do motor, HUD, barra, gestos, escolhas, celular; sai a mesa oval.
+7. **E2E** do poker com caos (desktop e celular, GPU e software) e as rodadas reais finais com o dono.
+
+**Entregas originais (F2, todas feitas):**
+
 
 1. **Agendador aleatório:** gatilho `random` com a rampa, as cartas do 21 em `random`, `rules_version` e a recusa no replay e no `verify`.
 2. **Avaliador de mãos:** melhor 5 de 7, curinga, quina, ordem invertida.
@@ -228,10 +318,12 @@ As cadeiras de bot recebem as personalidades em rodízio (Rocha, Maníaco, Pesca
 4. Um reinício da API não perde a partida.
 5. Os bots vencem o bot ingênuo com significância estatística e decidem em menos de 100 ms.
 6. O 21 continua funcionando, agora com eventos aleatórios; partidas antigas recusam o replay com a mensagem clara.
+7. **(20/10)** Com eventos ligados, cada jogador recebe e joga as suas cartas; elas valem na hora, só para quem jogou (menos a Mão invertida), com as escolhas do Coringa e da Espiã; nada é anunciado antes.
+8. **(20/10)** A mesa do motor joga a partida inteira no desktop e no celular, a 60 fps no iGPU de referência, e o teste de encaixe passa nos tamanhos de referência.
 
 ## 12. Fora de escopo
 
-Outras variantes (Limit, Pot-Limit, Omaha), torneio com várias mesas, rebuy, ante, time bank, esconder a mão no showdown, botão morto, bots no nível de "solver", novos eventos de poker além dos quatro.
+Outras variantes (Limit, Pot-Limit, Omaha), torneio com várias mesas, rebuy, ante, time bank, esconder a mão no showdown, botão morto, bots no nível de "solver", novos eventos de poker além dos quatro. **Revisão de 20/10:** o Draft no poker, cartas de caos que passam de uma partida para a outra, a mesa plana sem GPU e o tapete da sala.
 
 ## 13. Mudanças na spec principal
 
@@ -241,3 +333,6 @@ Outras variantes (Limit, Pot-Limit, Omaha), torneio com várias mesas, rebuy, an
 - **§7.2:** os números finos do poker ficam nesta spec (blinds, limites, eventos, bots).
 - **§9 / §10:** `rules_version` gravado em cada partida; replay e `verify` recusam versões diferentes.
 - **§4.4:** estatísticas públicas por jogador na visão do poker, usadas pelos bots e visíveis para todos.
+- **(20/10) §5.1 e §5.5:** no poker não há sorteio nem anúncio; cada jogador tem as suas cartas (mão de caos do poker, §3.5 desta spec), joga na própria vez e a carta vale na hora, só para quem jogou (menos a Mão invertida). O 21 continua anunciando.
+- **(20/10) §5.4:** os modos de eventos do poker ficam só ligados/desligados; o Draft sai do poker.
+- **(20/10) §7.2:** *Blinds dobram* sai e entra *Três cartas*; Coringa e Espiã viram escolhas de quem joga.

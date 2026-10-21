@@ -1,6 +1,6 @@
 # Curinga
 
-Web app with **21 (blackjack), Texas Hold'em poker and chess**, each with a layer of **chaos cards** (events with trigger, rarity and duration, announced one turn ahead). Multiplayer = private rooms by link; single player = Slay-the-Spire-style run. Portfolio project.
+Web app with **21 (blackjack), Texas Hold'em poker and chess**, each with a layer of **chaos cards** (in 21 and chess, events with trigger, rarity and duration, announced one turn ahead; in poker, cards in each player's hand that act at once, only for whoever plays them). Multiplayer = private rooms by link; single player = Slay-the-Spire-style run. Portfolio project.
 
 - Spec (source of truth): `docs/superpowers/specs/2026-09-29-curinga-design.md`
 - Plans: `docs/superpowers/plans/`
