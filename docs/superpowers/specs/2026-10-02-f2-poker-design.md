@@ -218,7 +218,7 @@ As cadeiras de bot recebem as personalidades em rodízio (Rocha, Maníaco, Pesca
 - **Folha de ouro** se espalha pela mesa toda e some ao sair do feltro (na tela) ou ao passar na frente de uma placa; nunca descansa sobre uma carta.
 
 ### 7.7 Ritmo e impacto
-- **Showdown com suspense:** a câmera se aproxima um pouco (só no desktop), um som que sobe, as mãos abrem uma de cada vez, carta a carta, batendo; se a minha mão está viva, dois batimentos antes da última; uma pausa; então o resultado. A ampulheta sai da mesa.
+- **Showdown com suspense:** a câmera se aproxima um pouco (5% no desktop, 1,5% no celular), um som que sobe, as mãos abrem uma de cada vez, carta a carta, batendo; se a minha mão está viva, dois batimentos antes da última; uma pausa; então o resultado. A ampulheta sai da mesa.
 - **Flop** chega virado e vira no lugar, carta a carta, batendo no feltro; turn e river viram com peso; o river com mão minha viva pode ter batimento e espiada.
 - **Apostas** pousam com baque, um anel no feltro e poeira, mais forte quanto maior; o **all-in** tem a câmera se aproximando, um grave que cresce, "All-in" em latão e uma pausa de impacto.
 - **Movimento reduzido:** sem tremor, zoom, chafariz ou folha de ouro; os números e nomes aparecem direto.
