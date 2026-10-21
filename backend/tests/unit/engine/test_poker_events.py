@@ -240,6 +240,49 @@ def test_a_missing_or_invalid_choice_is_illegal() -> None:
         assert refused(w, Action("play_card", 0, card=card)) == "ILLEGAL_ACTION", card
 
 
+def test_parse_action_refuses_a_card_that_is_not_a_card_code() -> None:
+    """A choice reaches the action log: only "" or one of the 52 codes may get there (a NUL or a
+    lone surrogate would break the stored JSON; junk would be stored as is)."""
+    for card in ("\u0000", "\ud800", "A" * 3000, "ZZ", "as", "AS ", "1S"):
+        for kind in ("play_card", "fold"):
+            with pytest.raises(EngineError) as exc:
+                R.parse_action(0, {"kind": kind, "index": 0, "card": card})
+            assert exc.value.code == "ILLEGAL_ACTION", (kind, card[:8])
+    for card in ("", "AS", "TD", "2C", "9H"):
+        assert R.parse_action(0, {"kind": "play_card", "card": card}).card == card
+
+
+def test_parse_action_refuses_a_target_out_of_seat_range() -> None:
+    for target in (int("9" * 900), -int("9" * 900), -2, 6):
+        for kind in ("play_card", "fold"):
+            with pytest.raises(EngineError) as exc:
+                R.parse_action(0, {"kind": kind, "index": 0, "target": target})
+            assert exc.value.code == "ILLEGAL_ACTION", (kind, str(target)[:8])
+    for target in (-1, 0, 5):
+        assert R.parse_action(0, {"kind": "play_card", "target": target}).target == target
+
+
+def test_a_choice_the_card_does_not_take_is_illegal() -> None:
+    held = {0: (THREE_CARDS,), 1: (THREE_CARDS, INVERTED_HAND, SPY_CARD)}
+    s = table([1000, 1000], button=1, chaos=held, events_mode=ON)  # heads-up: the button acts
+    assert s.to_act == 1
+    for index, extra in ((0, {"card": "AS"}), (1, {"target": 0}), (2, {"card": "AS"})):
+        code = refused(s, Action("play_card", 1, index=index, **extra))  # type: ignore[arg-type]
+        assert code == "ILLEGAL_ACTION", (held[1][index], extra)
+    assert s.players[1].chaos_hand == held[1] and s.plays == () and len(s.players[1].hole) == 2
+    # Off turn the card cannot go at all: that comes before any choice.
+    assert refused(s, Action("play_card", 0, card="AS")) == "CARD_NOT_PLAYABLE"
+    # A heads-up Espiã may name its only opponent, or leave it out.
+    assert play(s, 1, index=2, target=0).spies[0].target == 0
+    assert play(s, 1, index=2).spies[0].target == 0
+
+    w = table([1000, 1000, 1000], button=2, chaos={0: (WILD_CARD,)}, events_mode=ON)
+    w = act(act(act(w, 2, "call"), 0, "call"), 1, "check")
+    assert w.street is Street.FLOP and w.to_act == 0
+    assert refused(w, Action("play_card", 0, card=w.board[0], target=1)) == "ILLEGAL_ACTION"
+    assert play(w, 0, card=w.board[0]).players[0].wild == w.board[0]
+
+
 # ------------------------------------------------------------------------------------ the effects
 def test_the_spy_sees_one_card_of_the_chosen_target() -> None:
     s = table([1000] * 4, button=0, chaos={1: (SPY_CARD,)}, events_mode=ON)  # SB 1, BB 2, 3 opens
@@ -279,6 +322,27 @@ def test_the_wild_is_only_its_owners() -> None:
     assert shown == {0: ("four_of_a_kind", "7D"), 1: ("pair", None), 2: ("high_card", None)}
     rendered = R.view(s, None)["last_hand"]["shown"]
     assert [x["wild"] for x in rendered] == ["7D", None, None]
+
+
+def test_two_seats_may_pick_the_same_board_card() -> None:
+    """Spec F2 §4: each seat's wild is its own, even when two of them chose the same card."""
+    held = {0: (WILD_CARD,), 1: (WILD_CARD,)}
+    s = table([1000, 1000, 1000], button=2, chaos=held, events_mode=ON)
+    s = rig(s, {0: "AS AH", 1: "KS KH", 2: "QC JC"}, board="AC 7D 2S 9H 4C")
+    s = act(act(act(s, 2, "call"), 0, "call"), 1, "check")
+    s = act(play(s, 0, card="7D"), 0, "check")
+    s = act(play(s, 1, card="7D"), 1, "check")
+    assert s.players[0].wild == s.players[1].wild == "7D" and s.players[2].wild is None
+    s = check_down(s)
+    last = s.last_hand
+    assert last is not None and last.pots[0].winners == (0,)
+    shown = {h.seat: (h.category, h.wild) for h in last.shown}
+    # Four aces and three kings, each with the 7 as its own; seat 2 has no wild.
+    assert shown == {
+        0: ("four_of_a_kind", "7D"),
+        1: ("three_of_a_kind", "7D"),
+        2: ("high_card", None),
+    }
 
 
 def test_three_cards_gives_only_the_owner_a_third_hole_card() -> None:

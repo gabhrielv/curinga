@@ -26,6 +26,7 @@ BLIND_LEVELS: tuple[tuple[int, int], ...] = (
     (800, 1600),
     (1000, 2000),
 )
+MAX_SEATS = 6
 MAX_HAND_LIMIT = 500
 RECENT_HANDS = 3  # finished hands kept public, so a client stages every one of them
 # The chaos hand (spec F2 §3.5): every player still in the match gets a card at hand 3 and then
@@ -70,8 +71,8 @@ class PokerConfig:
     events_mode: EventsMode = EventsMode.OFF  # poker chaos is on (RANDOM) or off, nothing else
 
     def __post_init__(self) -> None:
-        if not 2 <= self.seats <= 6:
-            raise ValueError("seats must be 2..6")
+        if not 2 <= self.seats <= MAX_SEATS:
+            raise ValueError(f"seats must be 2..{MAX_SEATS}")
         if self.starting_chips < 2 * BLIND_LEVELS[0][1]:
             raise ValueError("starting_chips must cover two big blinds")
         if not 0 <= self.hand_limit <= MAX_HAND_LIMIT:

@@ -27,6 +27,7 @@ from app.engine.poker.state import (
     CARD_EVERY,
     CARD_FIRST_HAND,
     HAND_CAP,
+    MAX_SEATS,
     NEXT_STREET,
     RECENT_HANDS,
     Action,
@@ -48,6 +49,10 @@ from app.engine.poker.state import (
 GAME = "poker"
 _CATEGORY_LABELS = {category.value: category.label for category in Category}
 _CLIENT_KINDS = frozenset({"fold", "check", "call", "raise", "all_in", "play_card"})
+# A choice goes into the action log as sent, so only these may get there: no card ("") or one of
+# the 52 codes, and no seat (-1) or a seat a table can have.
+_CARD_CHOICES = frozenset({"", *new_deck()})
+_TARGET_CHOICES = range(-1, MAX_SEATS)
 # The chaos hand's deal: one card by rarity weight (common 60, rare 30) over the four.
 _DEAL = tuple(card.id for card in POKER_CARDS)
 _DEAL_WEIGHTS = tuple(RARITY_WEIGHT[card.rarity] for card in POKER_CARDS)
@@ -103,8 +108,10 @@ class PokerRules:
         for value in (amount, index, target):
             if isinstance(value, bool) or not isinstance(value, int):
                 raise EngineError("ILLEGAL_ACTION", "amount, index and target must be integers")
+        if target not in _TARGET_CHOICES:
+            raise EngineError("ILLEGAL_ACTION", "target must be a seat")
         card = data.get("card", "")
-        if not isinstance(card, str):
+        if not isinstance(card, str) or card not in _CARD_CHOICES:
             raise EngineError("ILLEGAL_ACTION", "card must be a card code")
         return Action(kind=kind, seat=seat, amount=amount, index=index, card=card, target=target)  # type: ignore[arg-type]
 
@@ -512,7 +519,9 @@ class PokerRules:
     def _play_card(self, state: PokerState, action: Action) -> tuple[PokerState, list[Fact]]:
         """Play a card of my chaos hand on my turn: it acts at once and the turn stays mine.
         A card that cannot be played now is CARD_NOT_PLAYABLE; a choice that is missing or not
-        valid (a card off the board, a seat out of the hand) is ILLEGAL_ACTION."""
+        valid (a card off the board, a seat out of the hand), or one the card does not take (a
+        ``card`` on anything but a Coringa, a ``target`` on anything but an Espiã), is
+        ILLEGAL_ACTION."""
         seat = action.seat
         if action.index not in self.playable_indices(state, seat):
             raise EngineError("CARD_NOT_PLAYABLE", "that card cannot be played now")
@@ -521,6 +530,8 @@ class PokerRules:
         me = replace(
             me, chaos_hand=me.chaos_hand[: action.index] + me.chaos_hand[action.index + 1 :]
         )
+        if (action.card and card_id != WILD_CARD) or (action.target != -1 and card_id != SPY_CARD):
+            raise EngineError("ILLEGAL_ACTION", "this card takes no such choice")
         play = ChaosPlay(card_id, seat, state.street, len(state.history))
         changes: dict[str, Any] = {"plays": (*state.plays, play)}
         public: dict[str, Any] = {"seat": seat, "card_id": card_id}
