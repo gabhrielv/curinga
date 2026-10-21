@@ -60,7 +60,9 @@
    All of these reset at the start of every hand. `scheduler` stays in the state with an empty pool, and `boundary` is never called for poker.
 2. **Three cards** is `poker.three_cards` (common).
    - It appends `deck[deck_pos]` to the player's hole and advances `deck_pos`. The board is dealt from the same `deck_pos`, so no card can come twice.
-   - `poker.double_blinds` leaves `POKER_CARDS` but stays in `events.py` as `LEGACY_DOUBLE_BLINDS` with its tests (spec §4).
+   - **Blinds dobram leaves the engine** (spec §4): the card, its hook, the `poker.blinds` and `poker.wild_board_index` transforms in `_start_hand`, and their tests.
+   - The chaos hand has no cap of active cards and no queue: poker never calls the scheduler (trigger `never`, empty pool).
+   - Playing a card restarts the seat's 30 s (today's `decision_key` already includes `players[seat]`; keep it).
 3. **The view keeps its old keys until Task 5:** `events.pending` (always `[]`), `draft` (`{"enabled": false, "stake": null}`), `blinds.doubled` (always `false`), `spy` (the first `SpyMark` or `null`) and `wild_index` (`null`). Task 5 removes them once the table reads the new ones.
 4. **`hand_key` and `best_five` take up to 8 cards** (3 hole + 5 board). The tests pin 8.
 5. **The evaluation is per seat:** `best_five((*p.hole, *board), p.wild)`. `HandResult` replaces `wild_index` with `wilds: tuple[tuple[SeatId, str], ...]` (the seats that showed down and their wild card).
@@ -83,7 +85,7 @@ The spec implies these but no task's main tests exercise them. Each line names t
 Owner: `engine-coder`. Branch `feat/poker-personal-chaos-engine`.
 
 **Files:**
-- Modify: `backend/app/engine/poker/events.py`. Define the cards `WILD_CARD`, `INVERTED_HAND`, `SPY_CARD` and `THREE_CARDS = "poker.three_cards"`. `POKER_CARDS` holds those four with `Trigger("never")`. `LEGACY_DOUBLE_BLINDS` stays out of `POKER_CARDS`.
+- Modify: `backend/app/engine/poker/events.py`. Define the cards `WILD_CARD`, `INVERTED_HAND`, `SPY_CARD` and `THREE_CARDS = "poker.three_cards"`. `POKER_CARDS` holds those four with `Trigger("never")`. `DOUBLE_BLINDS` and its hook are deleted.
 - Modify: `backend/app/engine/poker/state.py`:
   - add the constants `CARD_FIRST_HAND = 3`, `CARD_EVERY = 4` and `HAND_CAP = 2`;
   - add `ChaosPlay`;
@@ -116,7 +118,8 @@ Owner: `engine-coder`. Branch `feat/poker-personal-chaos-engine`.
     - `"play_card"` is in seat 1's `legal_actions`;
     - for seat 2 off turn, `"play_card"` is not in its `legal_actions`.
   - `test_a_card_is_refused_off_turn_folded_or_all_in`: each of the three raises `EngineError("CARD_NOT_PLAYABLE")`, and the state is unchanged.
-  - `test_the_same_card_twice_and_two_inverted_hands_are_refused`: a seat with two spy cards plays one, and the second raises `CARD_NOT_PLAYABLE` in the same hand but is playable in the next. A second `INVERTED_HAND` in the hand (by anyone) raises.
+  - `test_the_same_type_twice_and_two_inverted_hands_are_refused`: a seat with two spy cards plays one, and the second raises `CARD_NOT_PLAYABLE` in the same hand but is playable in the next. A second `INVERTED_HAND` in the hand (by anyone) raises. Two different seats may each play a Coringa in the same hand.
+  - `test_playing_a_card_restarts_the_turn_key`: `decision_key(state, seat)` differs before and after the play (the service gives a fresh 30 s).
   - `test_three_cards_gives_only_the_owner_a_third_hole_card`: after play, `len(hole) == 3` only for the owner, and the next street's board cards are not in anybody's hole.
   - `test_best_five_reads_eight_cards_with_a_wild` (Review Focus 3): `best_five(("AS","AH","AD","AC","KD","KC","7H","9D"), "9D").category is Category.FIVE_OF_A_KIND`, and `hand_key` of the same 8 cards with no wild is `FOUR_OF_A_KIND`.
   - `test_the_inverted_hand_plays_from_now_for_everyone`: played on the turn, every pot of this hand goes to the weakest hand. The next hand is not inverted.
@@ -164,7 +167,8 @@ Owner: `engine-coder`. Branch `feat/poker-chosen-wild` (on Task 1).
   - `test_the_wild_choice_times_out_to_the_best_card`: `timeout` in CHOOSING picks `best_wild(...)`, and the fact `wild_chosen` has `timed_out: true`.
   - `test_a_folded_owner_loses_the_pending_wild_and_the_flop_plays_on` (Review Focus 1).
   - `test_a_preflop_wild_is_chosen_before_an_all_in_board_runs_out` (Review Focus 2): with everyone all in preflop, the flop is dealt, `phase == "choosing"`, then after the choice the board runs to the river and the showdown pays.
-  - `test_wild_and_inverted_never_share_a_hand`: any wild (set or pending) refuses `INVERTED_HAND`, and an inverted hand refuses `WILD_CARD`.
+  - `test_wild_and_inverted_never_share_a_hand`: any Coringa played in the hand (chosen, pending, or by a seat that later folded) refuses `INVERTED_HAND`, and an inverted hand refuses `WILD_CARD`.
+  - `test_two_seats_may_choose_the_same_board_card`.
   - `test_best_wild_and_spy_target`: pure cases with known answers, including the ties (the first option; the bigger stack, then the first seat after the spy).
 - [ ] **Step 2: Run them and see them fail** — `uv run pytest tests/unit/engine/test_poker_wild.py -q`.
 - [ ] **Step 3: Implement.** `_end_street` deals the flop and then, if any in-hand player has `wild_pending`, sets `phase=CHOOSING` and marks the choosers in seat order from the button. `_choose_wild` validates that the card is a flop card, sets `wild`, clears the flags, and when nobody is left resumes either `_advance` from the button or the run-out (deal to the river and show down), as `_end_street` would have.
@@ -205,7 +209,7 @@ Owner: `platform-coder` (`qa-tester` for the adversarial step). Branch `feat/pok
 - Modify: `backend/app/services/games.py`:
   - `_poker_config` ignores the carried hands (`initial_hands=()`) and passes the events mode;
   - the codec becomes `{"raise": ("amount",), "play_card": ("index", "card", "target"), "choose_wild": ("card",)}`, with `discard_card` gone from poker;
-  - the takeover answers `choose_wild` through the bot rules (it already calls `bot_decide` with `takeover_style`).
+  - the takeover answers `choose_wild` through the bot rules (it already calls `bot_decide` with `takeover_style`) but **never plays the absent person's chaos cards**: the takeover strips `play_card` from what it sends (a flag to `bot_decide`, or filtering its payload).
 - Modify: `backend/app/core/messages.py` only if a new code is needed (none expected: `ILLEGAL_ACTION`, `CARD_NOT_PLAYABLE` and `NOT_YOUR_TURN`).
 - Test: `backend/tests/unit/services/test_room_config.py`, `backend/tests/integration/test_poker_rooms.py`, `backend/tests/property/test_every_room_setting.py` (with `engine-coder`: poker rooms become events on/off, and the random player sends `play_card` with valid `card`/`target` from `card_needs` and answers `choose_wild`), and `backend/tests/adversarial/test_poker_hidden_info.py` (`qa-tester`).
 
@@ -218,6 +222,8 @@ Owner: `platform-coder` (`qa-tester` for the adversarial step). Branch `feat/pok
     - the match ends;
     - `verify` passes on the stored log.
   - Integration `test_the_takeover_chooses_a_pending_wild`: a person who played Coringa preflop disconnects past the grace, and the Rocha chooses at the flop.
+  - Integration `test_the_takeover_never_spends_the_absent_persons_cards`: over many hands under the Rocha, the absent seat's `chaos_hand` never shrinks.
+  - `test_stored_poker_hands_are_ignored`: a room series whose stored hands hold `poker.double_blinds` starts the next poker match with empty hands and no error.
   - Adversarial `test_no_view_shows_another_seats_chaos_cards_third_card_or_spied_card`, with these checks:
     - every seat's view, over many seeded hands with plays, contains no other seat's `chaos_hand` entry, third card or spied card;
     - `wild` is the same in every view.
