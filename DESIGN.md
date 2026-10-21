@@ -210,12 +210,12 @@ The grain sits under every plate and is too faint to move these ratios.
 > match end in the kit ships with the chess match-end redo (§11 status). Until then `main` keeps
 > the oval poker table's rules: five loops at rest (the lamp, the dust, the twinkles, the rim
 > light and my cards tilting toward the mouse; the lamp, the rim light and the dust go out for the
-> tab's session where the browser cannot hold 25 fps), GSAP in `frontend/src/table/`, two
-> animation exceptions on one element each (the turn ring's `stroke-dashoffset` draining over
-> 30 s, a plate's `box-shadow` flare when its bet or raise lands, 0.7 s), the gold turn ring
-> turning `danger` in the last 5 s with a tremble and a tick, the rim flare (a 50 px glow through
-> `box-shadow`), the all-in screen flash, and the ladder "A escada" with confetti from rung 3, a
-> flash and the fire aura, its stagings on WAAPI like the 21's (`rewards/ladder.ts`,
+> tab's session where the browser cannot hold 25 fps), GSAP in `frontend/src/table/`, three
+> animation exceptions (the turn ring's `stroke-dashoffset` draining over 30 s, a plate's
+> `box-shadow` flare when its bet or raise lands, 0.7 s, and the rim flare, a 50 px glow through
+> `box-shadow`), the gold turn ring turning `danger` in the last 5 s with a tremble and a tick,
+> the all-in screen flash, and the ladder "A escada" with confetti from rung 3, a flash and the
+> fire aura, its stagings on WAAPI like the 21's (`rewards/ladder.ts`,
 > `rewards/PokerRewardLayer.tsx`), as recorded in the git history of this section.
 
 - **Every animation answers a game event** (bet, card, result, chaos, victory) or a tap. At
@@ -355,8 +355,8 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
   impact flashes of the approved chess table (§6, "Flash and bloom differ by table"). The 21's
   tier 3 flash and the oval poker table's flash in `main` go with their redos.
 - Big glows, halos and auras around objects or words. Light comes from the lamp and from the
-  chaos object that casts it; bloom is only a short glint on an edge. (The fire aura of the 21
-  and of the oval poker table in `main` goes with their redos.)
+  chaos object that casts it; bloom is only a short glint on an edge. (The fire aura of the 21,
+  and the fire aura and rim glow of the oval poker table in `main`, go with their redos.)
 - On the WebGL tables and in the kit (§6, "Matter and light"):
   - words over chips or cards: brass words land on free felt, a bot's words on its own plate;
   - a card resting on another card (a spied card slides beside its partner, winning cards light
