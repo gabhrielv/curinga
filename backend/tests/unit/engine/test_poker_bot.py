@@ -99,8 +99,11 @@ def test_wild_and_inverted_cards_wait_until_the_bot_is_behind() -> None:
     even = table([1000, 1000, 1000], button=0, chaos=held, events_mode=EventsMode.RANDOM)
     assert decide(R.view(even, 0), "maniac", rng())["kind"] != "play_card"  # type: ignore[index]
     behind = table([300, 1000, 1000], button=0, chaos=held, events_mode=EventsMode.RANDOM)
-    # Before the flop only the inverted hand can go: the Coringa waits for a board.
-    assert decide(R.view(behind, 0), "maniac", rng()) == {"kind": "play_card", "index": 1}
+    # Before the flop the Coringa goes with no card: its card is chosen when the flop comes.
+    assert decide(R.view(behind, 0), "maniac", rng()) == {"kind": "play_card", "index": 0}
+    alone = {0: (INVERTED_HAND,)}
+    inverted = table([300, 1000, 1000], button=0, chaos=alone, events_mode=EventsMode.RANDOM)
+    assert decide(R.view(inverted, 0), "maniac", rng()) == {"kind": "play_card", "index": 0}
 
 
 def flop_with_wild_behind(hole: str = "AS AH", flop: str = "7D AC 2S") -> PokerState:
@@ -121,6 +124,25 @@ def test_a_bot_sends_the_choice_its_card_needs() -> None:
     view = R.view(flop_with_wild_behind(), 0)
     assert best_wild(["AS", "AH"], ["7D", "AC", "2S"], view["you"]["needs"][0]["card"]) == "2S"
     assert decide(view, "rock", rng()) == {"kind": "play_card", "index": 0, "card": "2S"}
+
+
+def test_a_bot_answers_its_wild_choice() -> None:
+    """A Coringa it played before the flop: when the flop comes, the bot keeps the flop card that
+    makes its best hand (spec F2 §4), whatever its personality."""
+    s = table([300, 1000, 1000], button=2, chaos={0: (WILD_CARD,)}, events_mode=EventsMode.RANDOM)
+    s = rig(s, {0: "AS AH", 1: "QC JD", 2: "5S 6S"}, board="7D AC 2S")
+    s = act(s, 2, "call")
+    assert decide(R.view(s, 0), "rock", rng()) == {"kind": "play_card", "index": 0}
+    s = act(act(play_card(s, 0), 0, "call"), 1, "check")
+    assert s.phase is Phase.CHOOSING
+    view = R.view(s, 0)
+    assert view["you"]["legal"] == ["choose_wild"]
+    assert view["you"]["wild_choices"] == ["7D", "AC", "2S"]
+    assert best_wild(["AS", "AH"], view["board"], view["you"]["wild_choices"]) == "2S"
+    for style in ROTATION:
+        assert decide(view, style, rng()) == {"kind": "choose_wild", "card": "2S"}
+    for seat in (1, 2):  # nobody else has anything to decide meanwhile
+        assert decide(R.view(s, seat), "rock", rng()) is None
 
 
 def test_the_bot_reads_its_own_wild_and_never_the_old_keys() -> None:

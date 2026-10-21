@@ -2,9 +2,10 @@
 
 Each setting gets one seeded match whose seats mix the ways a seat is played in a room: a person
 choosing any legal action (chaos cards included: in the 21 on and off turn, in poker on the turn
-with a choice for what the card needs), a person who keeps every chaos card, a bot of the room's
-rotation, the bot that takes over a disconnected person (chess: a person who leaves and loses by
-abandonment), and the turn clock running out (chess: the flag).
+with a choice for what the card needs, and a preflop Coringa's card when the flop comes), a
+person who keeps every chaos card, a bot of the room's rotation, the bot that takes over a
+disconnected person (chess: a person who leaves and loses by abandonment), and the turn clock
+running out (chess: the flag; poker: a pending Coringa's choice too).
 After every action the engine's invariants hold; at the end the match has an outcome, and its
 action log, sent through the adapter's JSON codec as the event store keeps it, replays to the
 same final state.
@@ -184,12 +185,26 @@ def _check_poker(before: Any, after: Any, seats: int) -> None:
         assert len(view["you"]["needs"]) == len(after.players[seat].chaos_hand)
         if "play_card" in view["you"]["legal"]:
             assert after.config.events_mode is not EventsMode.OFF and after.to_act == seat
+    # A preflop Coringa holds the hand at the flop: one owner at a time chooses among the flop's
+    # cards, and nobody bets meanwhile.
+    pending = POKER.rules.pending_seats(after)
+    chooser = pending[0] if after.phase is PokerPhase.CHOOSING else None
+    if chooser is not None:
+        assert len(pending) == 1 and after.to_act is None and len(after.board) == 3
+        assert after.players[chooser].wild_pending and after.players[chooser].in_hand
+    for seat in range(seats):
+        view = POKER.rules.view(after, seat)
+        assert [s["choosing"] for s in view["seats"]] == [s == chooser for s in range(seats)]
+        mine = seat == chooser
+        assert view["you"]["wild_choices"] == (list(after.board) if mine else None)
+        assert ("choose_wild" in view["you"]["legal"]) == mine
 
 
 def _person(adapter: GameAdapter, state: Any, seat: int, rng: random.Random, keeps: bool) -> Any:
     """Any legal action, as a person could send it. A chaos card goes now and then (never, for a
     keeper), so hands also reach the end of a match full and (21) a won draft forces a discard.
-    A poker card goes with a choice for what it needs: a board card or a seat to spy."""
+    A poker card goes with a choice for what it needs: a board card or a seat to spy; a Coringa
+    played before the flop gets any of the flop's cards when the flop comes."""
     rules = adapter.rules
     legal = rules.legal_actions(state, seat)
     moves = [k for k in legal if k != "play_card"]
@@ -203,6 +218,8 @@ def _person(adapter: GameAdapter, state: Any, seat: int, rng: random.Random, kee
             for name in ("card", "target"):
                 if name in needs:
                     data[name] = rng.choice(needs[name])
+    elif kind == "choose_wild":
+        data["card"] = rng.choice(rules.view(state, seat)["you"]["wild_choices"])
     elif kind == "discard_card":
         data["index"] = rng.randrange(3)  # one of the three old cards
     elif kind == "raise":
@@ -249,18 +266,25 @@ def _next(
             return _chess_person(state, seat, rng, keeps, leaves)
     elif rng.random() < 0.03:  # the turn clock runs out, whoever holds the seat
         return adapter.timeout_action(seat)
-    if kinds[seat] in ("person", "keeper"):
-        return _person(adapter, state, seat, rng, keeps=kinds[seat] == "keeper")
-    style = adapter.bot_style(room, seat) if kinds[seat] == "bot" else adapter.takeover_style
+    kind = kinds[seat]
+    # Poker: the person a takeover plays for comes and goes. Back for half of the bets, they may
+    # play a Coringa before the flop; away when the flop comes, the takeover chooses its card
+    # (spec F2 §8).
+    choosing = adapter is POKER and state.phase is PokerPhase.CHOOSING
+    if kind == "takeover" and adapter is POKER and not choosing and rng.random() < 0.5:
+        kind = "person"
+    if kind in ("person", "keeper"):
+        return _person(adapter, state, seat, rng, keeps=kind == "keeper")
+    style = adapter.bot_style(room, seat) if kind == "bot" else adapter.takeover_style
     bot_rng = Rng.from_seed(seed, f"bots:{step}:{seat}")
     view = rules.view(state, seat)
-    if kinds[seat] == "takeover" and adapter.takeover_view is not None:
+    if kind == "takeover" and adapter.takeover_view is not None:
         view = adapter.takeover_view(view)  # poker: the takeover never plays the person's cards
     payload = adapter.bot_decide(view, style, bot_rng)
     if payload is None:
         # A pending poker bot always answers (a silent one would freeze the room until its clock);
         # a 21 bot with nothing to say waits for its clock.
-        assert adapter is not POKER, f"a pending poker {kinds[seat]} gave no answer"
+        assert adapter is not POKER, f"a pending poker {kind} gave no answer"
         return adapter.timeout_action(seat)
     action = rules.parse_action(seat, payload)
     return adapter.stamp(action, rng.uniform(0, 2)) if adapter.stamp else action

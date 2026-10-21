@@ -4,7 +4,8 @@ A bot decides from its seat's ``view`` only (what a human there would see) plus 
 stream. Before the flop it reads a starting-hand table adjusted by position; after the flop it
 simulates the hand against the ranges the opponents' public actions suggest, then weighs the
 equity against the pot odds. Short stacks play push-or-fold. Every personality reads the public
-table stats and the chaos cards played this hand (its own wild included).
+table stats and the chaos cards played this hand (its own wild included). A Coringa it played
+before the flop gets the flop card that makes its best hand, as the takeover's and the timeout's.
 """
 
 from __future__ import annotations
@@ -77,6 +78,11 @@ def decide(view: dict[str, Any], style_name: str | None, rng: Rng) -> Payload | 
         return None
     style = STYLES.get(style_name or "rock", ROCK)
     legal: list[str] = me["legal"]
+    if "choose_wild" in legal:  # my preflop Coringa: the flop card that makes my best hand
+        return {
+            "kind": "choose_wild",
+            "card": best_wild(me["hole"], view["board"], me["wild_choices"]),
+        }
     if "play_card" in legal:
         card = _card_to_play(view, me)
         if card is not None:

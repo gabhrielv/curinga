@@ -47,6 +47,9 @@ def blinds_at(level: int) -> tuple[int, int]:
 
 class Phase(StrEnum):
     BETTING = "betting"
+    # The flop is out and a Coringa played before it waits for its card: one owner at a time,
+    # from the button's left, chooses among the flop's three; nobody bets meanwhile.
+    CHOOSING = "choosing"
     HAND_END = "hand_end"  # transient inside apply(); never visible outside
     OVER = "over"
 
@@ -108,6 +111,7 @@ class Player:
     stats: Stats = field(default_factory=Stats)
     chaos_hand: tuple[str, ...] = ()  # secret: only the seat itself sees which cards
     wild: str | None = None  # this hand: the board card that is this seat's own wild (public)
+    wild_pending: bool = False  # this hand: a Coringa played before the flop, its card not chosen
 
     @property
     def in_hand(self) -> bool:
@@ -209,7 +213,9 @@ class PokerState:
     recent_hands: tuple[HandResult, ...] = ()  # the last RECENT_HANDS results, oldest first
 
 
-ActionKind = Literal["fold", "check", "call", "raise", "all_in", "play_card", "timeout"]
+ActionKind = Literal[
+    "fold", "check", "call", "raise", "all_in", "play_card", "choose_wild", "timeout"
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,6 +224,6 @@ class Action:
     seat: SeatId
     amount: int = 0  # raise: the seat's total bet for the street
     index: int = 0  # play_card: which card of the seat's chaos hand
-    card: str = ""  # play_card: the board card a Coringa makes wild
+    card: str = ""  # play_card: the board card a Coringa makes wild; choose_wild: a flop card
     target: int = -1  # play_card: the seat an Espiã looks at
     timed_out: bool = False  # set by the server's timeout only; parse_action never reads it
