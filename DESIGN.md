@@ -273,10 +273,10 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
 - **Gold leaf instead of confetti.** Thin metal flakes (linear F0: poker (1.0, 0.74, 0.30); chess
   draws each flake from (1.0, 0.78, 0.34), (0.95, 0.70, 0.26), (1.0, 0.86, 0.52) and
   (0.90, 0.64, 0.22)) that turn over as they fall and flash when a face meets the lamp. Poker
-  throws them low and wide out of the pot and lets more fall from just above the felt; chess throws them from the
-  two near corners and rains them from above. A flake fades as it leaves the felt on screen or
-  passes in front of a plate, and never rests on a card. The amount scales with the moment (poker:
-  with the pot in big blinds).
+  throws them low and wide out of the pot and lets more fall from just above the felt; chess
+  throws them from the two near corners and rains them from above. A flake fades as it leaves
+  the felt on screen or passes in front of a plate, and never rests on a card. The amount scales
+  with the moment (poker: with the pot in big blinds).
 - **Cast brass letters.** Words are signed distance fields of Limelight (150 px field, 18 px
   spread) drawn with a round stroke of 5.5% of the size (5% in chess) so the hairlines (the
   bowls of D, P, 0) survive at stamp size. The shader cuts a bevel from the field's slope, lights
