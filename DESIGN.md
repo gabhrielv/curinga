@@ -213,8 +213,9 @@ The grain sits under every plate and is too faint to move these ratios.
 > tab's session where the browser cannot hold 25 fps), GSAP in `frontend/src/table/`, two
 > animation exceptions on one element each (the turn ring's `stroke-dashoffset` draining over
 > 30 s, a plate's `box-shadow` flare when its bet or raise lands, 0.7 s), the gold turn ring
-> turning `danger` in the last 5 s with a tremble and a tick, and the ladder "A escada" with
-> confetti from rung 3, a flash and the fire aura (`rewards/ladder.ts`,
+> turning `danger` in the last 5 s with a tremble and a tick, the rim flare (a 50 px glow through
+> `box-shadow`), the all-in screen flash, and the ladder "A escada" with confetti from rung 3, a
+> flash and the fire aura, its stagings on WAAPI like the 21's (`rewards/ladder.ts`,
 > `rewards/PokerRewardLayer.tsx`), as recorded in the git history of this section.
 
 - **Every animation answers a game event** (bet, card, result, chaos, victory) or a tap. At
@@ -286,10 +287,10 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
   (`power3.in`), slams (a knock scaled by its size, a shake of 0.32 × size, a puff of felt dust),
   squashes back elastically, catches one light run across the bevel (0.7 s), holds, then lifts
   0.5 and fades in 0.35 s. Alloys: brass (0.92, 0.66, 0.28) in poker, (0.92, 0.68, 0.30) in
-  chess; ceremony brass (1.0, 0.80, 0.30)
-  for the top rungs and "Vitória"; chess keeps a dark copper (0.86, 0.34, 0.28) for the loser's
-  words and a bright gold (1.0, 0.76, 0.16) for "Xeque-mate"; poker's time out tints to
-  (0.9, 0.2, 0.15). Words land on free felt (§10, "Fitting") and shrink before they move.
+  chess; ceremony brass (1.0, 0.80, 0.30) for the top rungs and "Vitória"; chess keeps a dark
+  copper (0.86, 0.34, 0.28) for the loser's words and a bright gold (1.0, 0.76, 0.16) for
+  "Xeque-mate"; poker's time out tints to (0.9, 0.2, 0.15). Words land on free felt (§10,
+  "Fitting") and shrink before they move.
 - **The ceremony spotlight.** For the top rungs and victory the room dims (0.42 to 0.5) and a
   spotlight holds the cards or the seat that won; gold leaf, brass letters and the winning cards
   are exempt from the dim. Chess adds rays of light in the smoke on my win.
@@ -310,7 +311,7 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
   21 follows poker when its table is redone. Chess keeps what the owner approved in
   `xadrez-motor`: a short tinted flash with the hit stop when I break a minor piece or a rook,
   when I take the queen, on the mating blow and on the king's burst (`scene.js`, `flash()`), and
-  bloom from 1.2 (0.8 without float targets) at strength 0.9 (`engine.js`).
+  bloom from 1.2 (0.8 without float targets, `engine.js`) at strength 0.9 (`scene.js`).
 
 ## 7. Sound
 
@@ -356,10 +357,16 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
 - Big glows, halos and auras around objects or words. Light comes from the lamp and from the
   chaos object that casts it; bloom is only a short glint on an edge. (The fire aura of the 21
   and of the oval poker table in `main` goes with their redos.)
-- Words over chips or cards: brass words land on free felt, a bot's words on its own plate.
-- A card resting on another card (a spied card slides beside its partner, winning cards light
-  where they are, gold leaf never rests on a card); rings drawn around a card to mark it (it
-  catches the light instead, and the card's own edge may light: a gilded card, a chooser option).
+- On the WebGL tables and in the kit (§6, "Matter and light"):
+  - words over chips or cards: brass words land on free felt, a bot's words on its own plate;
+  - a card resting on another card (a spied card slides beside its partner, winning cards light
+    where they are, gold leaf never rests on a card);
+  - rings drawn around a card to mark it (it catches the light instead, and the card's own edge
+    may light: a gilded card, a chooser option).
+
+  The 21 keeps its cursed-card ring (§2, §4) and its overlapping hand, and `main`'s oval poker
+  table keeps its rings on the wild and the spied card and its "All-in" stamp over the board,
+  until their redos (§6 status).
 - Hover-only affordances (phones have no hover); targets under 44 px.
 - `h-screen`, horizontal scroll at 360 px, z-index values outside the scale.
 - Game rules in components: the view from the server decides what is legal and what to show.
@@ -440,9 +447,9 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
   desktop, 92 px on the phone. The acting seat's plate lights up; a folded seat dims (55%), an
   eliminated one goes dark. **A bot's plate is where it speaks:** its action is engraved for a
   moment with a knock of brass ("Aposta 120", "Aumenta 180", "Paga 40", "Passa", "Desiste",
-  "Tempo esgotado" in the time-out red, "All-in"), its
-  showdown hand name stays engraved until the next hand, its Coringa shows as "Curinga 7♦", and
-  its chaos cards show as up to two small engraved card backs at the plate's right end.
+  "Tempo esgotado" in the time-out red, "All-in"), its showdown hand name stays engraved until the
+  next hand, its Coringa shows as "Curinga 7♦", and its chaos cards show as up to two small
+  engraved card backs at the plate's right end.
 - **Dealer kit and props.**
   - card box: black lacquer walls with brass caps, corner posts, band and foot, the deck's backs
     inside, standing on the felt (desktop: near the far rail; phone: left of the middle);
@@ -454,8 +461,8 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
     it travels to the next player turning over in 0.42 s; under 5 s it trembles each second with a
     warning tick. Playing a chaos card turns it over to a full 30 s where it stands (the server
     restarts the turn, spec F2 §3.5; the mockup only pauses it while the card plays). Desktop: on
-    the leather beside the acting plate (mine: right of my cards).
-    Phone: only on my turn; a bot's turn shows by its lit plate and the lamp;
+    the leather beside the acting plate (mine: right of my cards). Phone: only on my turn; a bot's
+    turn shows by its lit plate and the lamp;
   - a brass loupe (Carta espiã);
   - **desktop only**, at the edge of the light in the bottom corners: two rosewood side tables,
     an onyx ashtray with a cigarette in a long ebony and brass deco holder whose smoke rises in
