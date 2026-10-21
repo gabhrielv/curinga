@@ -158,6 +158,8 @@ class GameRules(Protocol[S, A]):
 ## 5. Sistema de eventos (o núcleo)
 
 ### 5.1 Carta de caos = metadados + modificador
+> *Revisado em 20/10 (F2):* as cartas do poker usam o gatilho `never`: no poker não há relógio de caos, nem limite de 2 ativos, nem fila (§5.3); cada carta vale na hora, só na mão em que é jogada (spec F2 §3.5).
+
 
 Metadados (registro de dados, validado no boot):
 ```yaml

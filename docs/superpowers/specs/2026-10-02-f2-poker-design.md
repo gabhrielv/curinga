@@ -235,7 +235,7 @@ A tela inteira é a mesa: feltro de ponta a ponta, o couro como moldura nas bord
 
 ### 7.11 HUD
 - **Cartela de caos:** com eventos ligados e nada ativo, "Cada jogador tem suas cartas de caos e pode jogá-las na sua vez"; com cartas ativas, os nomes e de quem são, e pulsa quando uma carta entra; com eventos desligados, "Caos desligado · Poker clássico".
-- **Saldo** (conta subindo quando ganho), **nome da minha mão só no resultado** (a mesa só mostra `you.hand_rank` depois do showdown), a pílula "N seguidas", pote e blinds; "Sua vez" com os segundos.
+- **Saldo** (conta subindo quando ganho), **nome da minha mão só no resultado** (o nome vem de `last_hand` / `recent_hands`, `shown[].rank`, porque na mesma transição a mão seguinte já começou; a mesa do motor não mostra `you.hand_rank`), a pílula "N seguidas", pote e blinds; "Sua vez" com os segundos.
 
 ### 7.12 Hub e sala
 - **Hub:** escolha de jogo (21, Poker ou Xadrez), com o formulário de sala de cada um. No poker: cadeiras, fichas, limite de mãos, velocidade das blinds e **eventos ligados ou desligados**.
@@ -252,7 +252,7 @@ A tela inteira é a mesa: feltro de ponta a ponta, o couro como moldura nas bord
 - **Adaptador do poker** no registro `GAMES`:
   - monta a config do motor e atribui as personalidades dos bots;
   - um tipo de timer (30 s) para a vez e para a escolha do Coringa pendente; timeout como ação do motor;
-  - codec de ações: `fold`, `check`, `call`, `raise {amount}` (valor = total da aposta na rodada), `all_in`, `play_card {index, card?, target?}` (`card`: o código da carta da mesa do Coringa, texto; `target`: a cadeira da Espiã, inteiro) e **`choose_wild {card}`** (o Coringa jogado antes do flop, escolhido quando o flop sai). `discard_card` sai do poker com o Draft. Uma escolha que falta ou não vale (carta fora da mesa, alvo fora da mão) é `ILLEGAL_ACTION`; uma carta que não pode ser jogada agora é `CARD_NOT_PLAYABLE`; fora da vez, `NOT_YOUR_TURN`.
+  - codec de ações: `fold`, `check`, `call`, `raise {amount}` (valor = total da aposta na rodada), `all_in`, `play_card {index, card?, target?}` (`card`: o código da carta da mesa do Coringa, texto; `target`: a cadeira da Espiã, inteiro) e **`choose_wild {card}`** (o Coringa jogado antes do flop, escolhido quando o flop sai). `discard_card` sai do poker com o Draft. Uma escolha que falta ou não vale (carta fora da mesa, alvo fora da mão) é `ILLEGAL_ACTION`; uma carta que não pode ser jogada agora (inclusive fora da vez) é `CARD_NOT_PLAYABLE`; uma aposta ou um `choose_wild` fora da vez é `NOT_YOUR_TURN`.
 - **Recuperação:** o serviço atual; depois de 90 s a cadeira passa para a decisão da Rocha, que também faz a escolha do Coringa pendente e não joga as cartas da pessoa ausente.
 - **Config gravada:** eventos ligados ficam gravados como `"random"` (o mesmo valor do xadrez). Uma sala de poker gravada com `chosen` ou `draft` abre como `"random"` e perde `chosen_events`.
 - **Mãos de caos da série:** a partida de poker começa sempre com as mãos vazias (como o xadrez); mãos de caos guardadas na série da sala são ignoradas no poker (uma delas ainda pode ter *Blinds dobram*).
@@ -282,7 +282,7 @@ A tela inteira é a mesa: feltro de ponta a ponta, o couro como moldura nas bord
 - **E2E:** uma partida de poker no desktop e no celular até o pódio, e o replay verificado.
 
 **Revisão de 20/10/2026:**
-- **Caos pessoal no motor:** a mão de caos (3ª mão e a cada 4, máximo 2, nada com eventos desligados); `play_card` só na própria vez, na mão, sem gastar a vez; a mesma carta não duas vezes; Mão invertida uma vez por mão; Coringa × Mão invertida; cada escolha (o Coringa com a carta, a Espiã com o alvo), o timeout da escolha do Coringa pendente (a melhor mão), as escolhas dos bots e da Rocha (melhor mão; quem pôs mais fichas) e o Coringa antes do flop (escolha depois do flop; perdido se o dono desistiu; antes de a mesa correr num all-in); a avaliação com o curinga **de cada um** e com a 3ª carta; tudo acaba no fim da mão.
+- **Caos pessoal no motor:** a mão de caos (3ª mão e a cada 4, máximo 2, nada com eventos desligados); `play_card` só na própria vez, na mão, sem gastar a vez; não duas do mesmo tipo; Mão invertida uma vez por mão; Coringa × Mão invertida; cada escolha (o Coringa com a carta, a Espiã com o alvo), o timeout da escolha do Coringa pendente (a melhor mão), as escolhas dos bots e da Rocha (melhor mão; quem pôs mais fichas) e o Coringa antes do flop (escolha depois do flop; perdido se o dono desistiu; antes de a mesa correr num all-in); a avaliação com o curinga **de cada um** e com a 3ª carta; tudo acaba no fim da mão.
 - **Propriedades:** determinismo por seed com cartas jogadas e escolhas no log; fichas conservadas; o baralho nunca dá a mesma carta duas vezes com Três cartas; a partida sempre termina com bots jogando cartas.
 - **Adversariais:** nenhuma visão mostra as cartas de caos de outro (só a contagem), a carta vista para quem não é o espião, ou a 3ª carta de outro; o curinga de cada cadeira é público.
 - **Salas:** `test_every_room_setting.py` ganha eventos ligados/desligados no poker, com bots que jogam cartas e escolhem.
