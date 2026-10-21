@@ -418,10 +418,18 @@ class MatchService:
             seat, payload = move
             try:
                 action = match.adapter.rules.parse_action(seat, payload)
+                if action.kind == "play_card" and self._keeps_the_cards(match, seat):
+                    raise AppError("CARD_NOT_PLAYABLE", 409)
                 await self.apply(room, action, actor="bot")
             except (AppError, EngineError) as exc:  # a buggy bot must never freeze the table
                 log.warning("bot move rejected (%s); timing the seat out", exc.code)
                 await self.apply(room, match.adapter.timeout_action(seat), actor="system")
+
+    @staticmethod
+    def _keeps_the_cards(match: LiveMatch, seat: int) -> bool:
+        """A person's seat under a takeover that never plays their chaos cards (poker, decision
+        8): the takeover's view already hides them, and the server refuses a card all the same."""
+        return match.seats[seat].kind == "user" and match.adapter.takeover_view is not None
 
     # ----------------------------------------------------- disconnections
     def on_disconnect(self, room: RoomRuntime, user_id: uuid.UUID) -> None:

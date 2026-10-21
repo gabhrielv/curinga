@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from typing import Any, Literal
+from typing import Any, Literal, cast
 
 from app.engine.blackjack.rules import BlackjackRules
 from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState, EventsMode, Phase
@@ -16,6 +16,7 @@ from app.engine.bots.poker import decide as poker_decide
 from app.engine.chess.board import BLACK, square, square_name
 from app.engine.chess.rules import ChessRules
 from app.engine.chess.state import Action as ChessAction
+from app.engine.chess.state import ActionKind as ChessActionKind
 from app.engine.chess.state import ChessConfig, ChessState, HandRule
 from app.engine.chess.state import Phase as ChessPhase
 from app.engine.core.rng import Rng
@@ -80,11 +81,37 @@ class GameAdapter:
     takeover_view: Callable[[dict[str, Any]], dict[str, Any]] | None = None
 
 
+class LogDecodeError(ValueError):
+    """A stored action the codec cannot read back as it wrote it: not an object, no kind or
+    seat, or a field of another type (a tampered row). The message names the field, never its
+    value."""
+
+
+def _stored(data: Mapping[str, Any], name: str, kind: type) -> Any:
+    """A stored field of exactly this type: the log never holds a bool for an int, a float or a
+    text for a number."""
+    value = data[name]
+    if type(value) is not kind:
+        raise LogDecodeError(f"the stored {name!r} is not {kind.__name__}")
+    return value
+
+
+def _kind_and_seat(data: Any) -> tuple[str, int]:
+    if not isinstance(data, Mapping) or "kind" not in data or "seat" not in data:
+        raise LogDecodeError("a stored action needs its kind and seat")
+    return _stored(data, "kind", str), _stored(data, "seat", int)
+
+
+# The type of every field the 21's and poker's logs hold.
+_FIELD_TYPES: dict[str, type] = {"amount": int, "index": int, "card": str, "target": int}
+
+
 def _codec(
     fields: Mapping[str, tuple[str, ...]], action_type: Callable[..., Any]
 ) -> tuple[Callable[[Any], dict[str, Any]], Callable[[Mapping[str, Any]], Any]]:
     """The log stores only the fields an action kind uses (no amount on a fold), and reads back
-    exactly those: a field the log does not hold keeps the action's default."""
+    exactly those, with the types it wrote: a field the log does not hold keeps the action's
+    default."""
 
     def to_json(action: Any) -> dict[str, Any]:
         out: dict[str, Any] = {"kind": action.kind, "seat": action.seat}
@@ -93,9 +120,13 @@ def _codec(
         return out
 
     def from_json(data: Mapping[str, Any]) -> Any:
-        kind = data["kind"]
-        stored = {name: data[name] for name in fields.get(kind, ()) if name in data}
-        return action_type(kind=kind, seat=int(data["seat"]), **stored)
+        kind, seat = _kind_and_seat(data)
+        stored = {
+            name: _stored(data, name, _FIELD_TYPES[name])
+            for name in fields.get(kind, ())
+            if name in data
+        }
+        return action_type(kind=kind, seat=seat, **stored)
 
     return to_json, from_json
 
@@ -248,15 +279,26 @@ def _chess_to_json(action: ChessAction) -> dict[str, Any]:
     return out
 
 
+def _stored_square(data: Mapping[str, Any], name: str) -> int:
+    if name not in data:
+        return -1
+    text = _stored(data, name, str)
+    try:
+        return square(text)
+    except ValueError:
+        raise LogDecodeError(f"the stored {name!r} is not a square") from None
+
+
 def _chess_from_json(data: Mapping[str, Any]) -> ChessAction:
+    kind, seat = _kind_and_seat(data)
     return ChessAction(
-        kind=data["kind"],
-        seat=int(data["seat"]),
-        frm=square(str(data["from"])) if "from" in data else -1,
-        to=square(str(data["to"])) if "to" in data else -1,
-        promotion=str(data.get("promotion", "")),
-        index=int(data.get("index", 0)),
-        elapsed_ms=int(data.get("elapsed_ms", 0)),
+        kind=cast(ChessActionKind, kind),  # an unknown kind is the engine's to refuse
+        seat=seat,
+        frm=_stored_square(data, "from"),
+        to=_stored_square(data, "to"),
+        promotion=_stored(data, "promotion", str) if "promotion" in data else "",
+        index=_stored(data, "index", int) if "index" in data else 0,
+        elapsed_ms=_stored(data, "elapsed_ms", int) if "elapsed_ms" in data else 0,
     )
 
 

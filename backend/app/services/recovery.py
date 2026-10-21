@@ -9,7 +9,9 @@ from collections.abc import Sequence
 from app.db.models import Match, MatchAction, Room
 from app.db.repositories import rooms as repo
 from app.db.repositories import users as users_repo
+from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
+from app.services.games import LogDecodeError
 from app.services.matches import MatchService
 from app.services.room_config import parse_room_config
 from app.services.rooms import RoomService
@@ -50,10 +52,22 @@ async def recover(rooms: RoomService, matches: MatchService) -> int:
             room = _rebuild_room(row, host.username if host else "?", hands)
             room.send_timeout = rooms.settings.send_timeout_seconds
             if match_row is not None:
-                room.match = _rebuild_match(match_row, actions)
-                for slot in room.match.seats:
-                    if slot.kind == "user":
-                        room.lobby[slot.lobby_index] = slot
+                try:
+                    room.match = _rebuild_match(match_row, actions)
+                except (EngineError, LogDecodeError) as exc:
+                    # A log that does not replay (a row tampered with): end this match only,
+                    # and bring the room back without it. The error names no stored value.
+                    log.warning(
+                        "aborting match %s: its log does not replay (%s)",
+                        match_row.id,
+                        type(exc).__name__,
+                    )
+                    await repo.finish_match(session, match_row.id, "aborted", None)
+                    await session.commit()
+                else:
+                    for slot in room.match.seats:
+                        if slot.kind == "user":
+                            room.lobby[slot.lobby_index] = slot
             rooms.registry.add(room)
             restored += 1
     for room in rooms.registry.all():

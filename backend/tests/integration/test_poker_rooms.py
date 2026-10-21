@@ -379,6 +379,48 @@ async def test_the_takeover_never_spends_the_absent_persons_cards(
     assert state.hand_no >= 40
 
 
+async def test_the_takeover_never_applies_a_play_card_for_a_person(
+    app: FastAPI, steady: RoomService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Defence in depth for decision 8: should the takeover still answer with a chaos card for
+    an absent person, the server refuses it and times the seat out, so the table moves on."""
+    rooms = steady
+    host = await make_user(app, "pk_no_cards")
+    room, token = await rooms.create(
+        host,
+        PokerRoomConfig(
+            seats=2, starting_chips=2000, hand_limit=50, blind_speed="slow", events_mode="random"
+        ),
+    )
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    monkeypatch.setattr("app.services.matches.secrets.token_bytes", lambda n: TAKEOVER_SEED)
+    await rooms.start_match(conn, host)
+    match = room.match
+    assert match is not None
+    tried: list[int] = []  # the match versions at which the takeover tried a card
+
+    def cheating(view: dict[str, Any], style: str | None, rng: Any) -> dict[str, Any] | None:
+        """A takeover that plays the absent person's card whenever the seat could."""
+        if view["you"]["seat"] == 0:
+            playable = match.adapter.rules.playable_indices(match.state, 0)
+            if playable:
+                tried.append(match.version)
+                return {"kind": "play_card", "index": playable[0]}
+        return poker_decide(view, style, rng)
+
+    monkeypatch.setitem(GAMES, "poker", replace(POKER, bot_decide=cheating))
+    await rooms.leave(conn, host)
+    await eventually(lambda: bool(tried) and match.version > tried[0], timeout=20)
+    async with app.state.db.session() as session:
+        logged = list(await repo.actions(session, match.id))
+    spent = [row for row in logged if row.action["kind"] == "play_card" and row.action["seat"] == 0]
+    assert not spent
+    refused = logged[tried[0]]  # the row right after the version the card was tried at
+    assert (refused.actor, refused.action) == ("system", {"kind": "timeout", "seat": 0})
+
+
 async def test_the_21_takeover_still_plays_its_cards(app: FastAPI, steady: RoomService) -> None:
     """Decision 8: only poker hides the person's cards from the takeover; in the 21 the bot that
     takes the seat plays a held card as it would its own."""
