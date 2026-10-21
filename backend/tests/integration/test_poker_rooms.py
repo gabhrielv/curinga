@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import itertools
+import json
+from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Any
 
@@ -13,15 +16,37 @@ from pydantic import ValidationError
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.db.repositories import rooms as repo
+from app.engine.blackjack.events import BUST_INSURANCE
+from app.engine.blackjack.state import Action as BlackjackAction
 from app.engine.bots.poker import decide as poker_decide
-from app.services.games import GAMES, POKER
+from app.engine.events.modes import EventsMode
+from app.engine.poker.state import HAND_CAP
+from app.engine.poker.state import Action as PokerAction
+from app.services.games import BLACKJACK, CHESS, GAMES, POKER, poker_takeover_view
 from app.services.matches import MatchService
 from app.services.recovery import recover
 from app.services.room_config import BlackjackRoomConfig, PokerRoomConfig, parse_room_config
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRegistry
-from app.services.verification import verify_match
+from app.services.verification import initial_state, verify_match
 from tests.integration.test_realtime import FakeConnection, eventually, make_user, play_out
+
+# A seed whose bots play an Espiã with a choice of seats and a Coringa on the board.
+CHAOS_SEED = bytes(range(16))
+# A seed whose absent person holds cards that A Rocha, as a bot, would play.
+TAKEOVER_SEED = bytes([6]) * 16
+
+
+@pytest.fixture
+async def steady(app: FastAPI, fast: Settings) -> AsyncIterator[RoomService]:
+    """Rooms whose turn clock never beats the reconnect grace: a person who leaves is always
+    played by the takeover, never timed out, so a pinned seed plays the same match every time."""
+    settings = fast.model_copy(update={"turn_seconds": 30})
+    matches = MatchService(app.state.db, settings, app.state.bots)
+    rooms = RoomService(app.state.db, settings, RoomRegistry(), matches)
+    yield rooms
+    for room in rooms.registry.all():
+        room.cancel_tasks()
 
 
 def test_poker_configs_validate_their_own_fields_and_cards() -> None:
@@ -41,12 +66,107 @@ def test_poker_configs_validate_their_own_fields_and_cards() -> None:
         {"game": "poker", "starting_chips": 500},
         {"game": "poker", "blind_speed": "fast"},
         {"game": "poker", "total_rounds": 10},
-        {"game": "poker", "events_mode": "chosen", "chosen_events": ["blackjack.cursed_card"]},
+        {"game": "poker", "events_mode": "random", "chosen_events": ["poker.spy_card"]},
         {"game": "blackjack", "events_mode": "chosen", "chosen_events": ["poker.spy_card"]},
         {"seats": 2},  # the game must be named
     ):
         with pytest.raises(ValidationError):
             parse_room_config(bad)
+
+
+# A poker room as rules 5 stored it: Blinds dobram chosen (decision 16 removed both).
+OLD_POKER_CONFIG = {
+    "game": "poker",
+    "seats": 3,
+    "events_mode": "chosen",
+    "chosen_events": ["poker.double_blinds"],
+    "fill_with_bots": True,
+    "starting_chips": 1000,
+    "hand_limit": 30,
+    "blind_speed": "normal",
+}
+
+
+async def test_poker_events_are_on_or_off(client: AsyncClient) -> None:
+    """Spec F2 §7.12, decision 16: a new poker room plays its chaos on or off, nothing else."""
+    await client.post("/api/auth/guest")
+    for events in (
+        {"events_mode": "chosen", "chosen_events": ["poker.spy_card"]},
+        {"events_mode": "draft"},
+    ):
+        r = await client.post("/api/rooms", json={"config": {"game": "poker", **events}})
+        assert r.status_code == 422 and "VALIDATION_ERROR" in r.json()["error"], events
+    for mode in ("off", "random"):
+        r = await client.post("/api/rooms", json={"config": {"game": "poker", "events_mode": mode}})
+        assert r.status_code == 201, r.text
+
+
+def test_an_old_poker_config_reads_as_events_on() -> None:
+    """Spec F2 §8: a poker room stored with chosen cards or the Draft opens with chaos on and
+    loses its chosen cards. Only the stored path is lenient: the API models stay strict."""
+    for old in (
+        OLD_POKER_CONFIG,
+        {**OLD_POKER_CONFIG, "events_mode": "draft", "chosen_events": []},
+    ):
+        config = parse_room_config(old)
+        assert config == PokerRoomConfig(seats=3, events_mode="random")
+        assert config.chosen_events == ()
+    for strict in (
+        {"events_mode": "chosen", "chosen_events": ("poker.spy_card",)},
+        {"events_mode": "draft"},
+    ):
+        with pytest.raises(ValidationError):
+            PokerRoomConfig(**strict)
+    # The 21 keeps its chosen cards and its Draft.
+    chosen = {"game": "blackjack", "events_mode": "chosen", "chosen_events": ["blackjack.nope"]}
+    with pytest.raises(ValidationError):
+        parse_room_config(chosen)
+    assert parse_room_config({"game": "blackjack", "events_mode": "draft"}).events_mode == "draft"
+
+
+async def test_recovery_restores_an_old_poker_room_with_chosen_double_blinds(
+    app: FastAPI, services: Any, fast: Settings
+) -> None:
+    """Review Focus 1: a room stored before rules 6, with Blinds dobram chosen and still held in
+    its series, comes back at boot, and its next match plays with chaos on and empty hands."""
+    rooms, _ = services
+    host = await make_user(app, "pk_old_room")
+    room, token = await rooms.create(host, PokerRoomConfig(seats=3))
+    async with app.state.db.session() as session:
+        await repo.update_room_config(session, room.id, OLD_POKER_CONFIG)
+        await repo.save_room_hands(
+            session,
+            room.id,
+            {
+                f"user:{host.id}": ["poker.double_blinds"],
+                "bot:1": ["poker.double_blinds", "poker.spy_card"],
+            },
+        )
+        await session.commit()
+    room.cancel_tasks()
+    matches2 = MatchService(app.state.db, fast, app.state.bots)
+    rooms2 = RoomService(app.state.db, fast, RoomRegistry(), matches2)
+    try:
+        assert await recover(rooms2, matches2) >= 1
+        again = rooms2.registry.by_id(room.id)
+        assert again is not None and again.config == PokerRoomConfig(seats=3, events_mode="random")
+        conn = FakeConnection()
+        await rooms2.join(conn, host, token)
+        await rooms2.take_seat(conn, host, 0)
+        await rooms2.start_match(conn, host)
+        match = again.match
+        assert match is not None
+        assert match.state.config.events_mode is EventsMode.RANDOM
+        assert all(not p.chaos_hand for p in match.state.players)
+        async with app.state.db.session() as session:
+            row = await repo.get_match(session, match.id)
+        assert row is not None
+        assert (row.config["events_mode"], row.config["chosen_events"]) == ("random", [])
+        _, first = initial_state(row)  # the stored match re-simulates from empty hands too
+        assert all(not p.chaos_hand for p in first.players)
+    finally:
+        for other in rooms2.registry.all():
+            other.cancel_tasks()
 
 
 async def test_a_poker_room_is_created_over_rest(client: AsyncClient) -> None:
@@ -89,7 +209,7 @@ async def test_a_poker_room_with_bots_plays_to_the_end(app: FastAPI, services: A
     rooms, _ = services
     host = await make_user(app, "pk_full")
     room, token = await rooms.create(
-        host, PokerRoomConfig(seats=3, hand_limit=30, blind_speed="turbo", events_mode="draft")
+        host, PokerRoomConfig(seats=3, hand_limit=30, blind_speed="turbo", events_mode="random")
     )
     watcher, conn = FakeConnection(), FakeConnection()
     await rooms.join(conn, host, token)
@@ -107,6 +227,62 @@ async def test_a_poker_room_with_bots_plays_to_the_end(app: FastAPI, services: A
         row = await repo.get_match(session, room.match.id)
     assert row is not None and row.game == "poker"
     assert [seat.get("bot_style") for seat in row.seats] == [None, "rock", "maniac"]
+
+
+def test_the_poker_codec_round_trips_play_card_with_a_choice() -> None:
+    """Spec F2 §8: ``play_card {index, card?, target?}``; the 21's log keeps its own fields."""
+    wild = PokerAction("play_card", 1, index=0, card="7D")
+    spy = PokerAction("play_card", 2, index=1, target=3)
+    assert POKER.action_to_json(wild) == {
+        "kind": "play_card",
+        "seat": 1,
+        "index": 0,
+        "card": "7D",
+        "target": -1,
+    }
+    for action in (wild, spy, PokerAction("raise", 0, amount=120), PokerAction("fold", 3)):
+        stored = json.loads(json.dumps(POKER.action_to_json(action)))
+        assert POKER.action_from_json(stored) == action
+    # A field the log does not hold keeps the action's default.
+    no_choice = {"kind": "play_card", "seat": 0, "index": 1}
+    assert POKER.action_from_json(no_choice) == PokerAction("play_card", 0, index=1)
+    for action, stored in (
+        (BlackjackAction("bet", 0, amount=50), {"kind": "bet", "seat": 0, "amount": 50}),
+        (BlackjackAction("play_card", 1, index=2), {"kind": "play_card", "seat": 1, "index": 2}),
+        (
+            BlackjackAction("discard_card", 1, index=0),
+            {"kind": "discard_card", "seat": 1, "index": 0},
+        ),
+        (BlackjackAction("hit", 1), {"kind": "hit", "seat": 1}),
+    ):
+        assert BLACKJACK.action_to_json(action) == stored
+        assert BLACKJACK.action_from_json(stored) == action
+
+
+async def test_a_poker_room_with_bots_plays_personal_chaos_to_the_end(
+    app: FastAPI, steady: RoomService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The bots play their cards with the choice each one needs (a seat to spy, a board card for
+    the wild); the event store keeps it, and the finished match verifies."""
+    rooms = steady
+    host = await make_user(app, "pk_chaos")
+    room, token = await rooms.create(
+        host, PokerRoomConfig(seats=6, hand_limit=50, blind_speed="slow", events_mode="random")
+    )
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    monkeypatch.setattr("app.services.matches.secrets.token_bytes", lambda n: CHAOS_SEED)
+    await rooms.start_match(conn, host)
+    await play_out(rooms, room, (conn, host))
+    match = room.match
+    assert match is not None and match.seed == CHAOS_SEED
+    async with app.state.db.session() as session:
+        logged = [row.action for row in await repo.actions(session, match.id)]
+    plays = [action for action in logged if action["kind"] == "play_card"]
+    assert any(action["target"] >= 0 for action in plays), "an Espiã chose whom to spy"
+    assert any(action["card"] for action in plays), "a Coringa chose its board card"
+    assert (await verify_match(app.state.db, match.id)).ok
 
 
 async def test_a_double_click_on_raise_is_stale(app: FastAPI, services: Any) -> None:
@@ -155,7 +331,8 @@ async def test_a_disconnected_player_is_played_by_the_rock_from_the_view_only(
 
     def spy(view: dict[str, Any], style: str | None, rng: Any) -> dict[str, Any] | None:
         seat = view["you"]["seat"]
-        assert view == match.adapter.rules.view(match.state, seat)  # exactly the seat's view
+        # exactly the seat's view, without its chaos cards
+        assert view == poker_takeover_view(match.adapter.rules.view(match.state, seat))
         calls.append((seat, style))
         return poker_decide(view, style, rng)
 
@@ -164,6 +341,95 @@ async def test_a_disconnected_player_is_played_by_the_rock_from_the_view_only(
     await eventually(lambda: match.seats[1].bot_controlled)
     await eventually(lambda: (1, "rock") in calls)
     assert all(seat == 1 and style == "rock" for seat, style in calls)
+
+
+async def test_the_takeover_never_spends_the_absent_persons_cards(
+    app: FastAPI, steady: RoomService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review Focus 5, spec F2 §4: A Rocha bets for a person who left but never plays their
+    chaos cards, and the hands keep moving."""
+    rooms = steady
+    host = await make_user(app, "pk_absent")
+    room, token = await rooms.create(
+        host,
+        PokerRoomConfig(
+            seats=2, starting_chips=2000, hand_limit=50, blind_speed="slow", events_mode="random"
+        ),
+    )
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    monkeypatch.setattr("app.services.matches.secrets.token_bytes", lambda n: TAKEOVER_SEED)
+    await rooms.start_match(conn, host)
+    await play_out(rooms, room, (conn, host))
+    match = room.match
+    assert match is not None and match.seed == TAKEOVER_SEED
+    async with app.state.db.session() as session:
+        row = await repo.get_match(session, match.id)
+        logged = [action.action for action in await repo.actions(session, match.id)]
+    assert row is not None
+    assert not [a for a in logged if a["kind"] == "play_card" and a["seat"] == 0]
+    adapter, state = initial_state(row)
+    held = [len(state.players[0].chaos_hand)]
+    for action in logged:
+        state = adapter.rules.apply(state, adapter.action_from_json(action)).state
+        held.append(len(state.players[0].chaos_hand))
+    assert all(before <= after for before, after in itertools.pairwise(held))
+    assert max(held) == HAND_CAP  # the seat had cards to spend
+    assert state.hand_no >= 40
+
+
+async def test_the_21_takeover_still_plays_its_cards(app: FastAPI, steady: RoomService) -> None:
+    """Decision 8: only poker hides the person's cards from the takeover; in the 21 the bot that
+    takes the seat plays a held card as it would its own."""
+    assert BLACKJACK.takeover_view is None and CHESS.takeover_view is None
+    assert POKER.takeover_view is poker_takeover_view
+    rooms = steady
+    host = await make_user(app, "bj_absent")
+    room, token = await rooms.create(host, BlackjackRoomConfig(seats=2, events_mode="random"))
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    room.hands[f"user:{host.id}"] = (BUST_INSURANCE,)  # carried from the room's last match
+    await rooms.start_match(conn, host)
+    await play_out(rooms, room, (conn, host))
+    assert room.match is not None
+    async with app.state.db.session() as session:
+        logged = await repo.actions(session, room.match.id)
+    played = {"kind": "play_card", "seat": 0, "index": 0}
+    assert any(row.actor == "bot" and row.action == played for row in logged)
+
+
+def test_the_poker_takeover_view_hides_only_the_persons_cards() -> None:
+    """The takeover decides on a copy of the seat's view without its chaos cards; the rest of the
+    view, and the view itself, stay as they are."""
+    view = {
+        "game": "poker",
+        "board": ["7D", "8S", "2C"],
+        "you": {
+            "seat": 1,
+            "hole": ["AS", "KD"],
+            "chaos_hand": ["poker.spy_card", "poker.wild_card"],
+            "needs": [{"target": [0, 2]}, {"card": ["7D", "8S", "2C"]}],
+            "legal": ["fold", "call", "raise", "all_in", "play_card"],
+            "playable_cards": [0, 1],
+            "to_call": 40,
+        },
+    }
+    original = json.loads(json.dumps(view))
+    hidden = poker_takeover_view(view)
+    assert view == original
+    assert hidden == {
+        **original,
+        "you": {
+            **original["you"],
+            "chaos_hand": [],
+            "needs": [],
+            "legal": ["fold", "call", "raise", "all_in"],
+            "playable_cards": [],
+        },
+    }
+    assert poker_takeover_view({"game": "poker", "you": None}) == {"game": "poker", "you": None}
 
 
 async def test_recovery_rebuilds_a_poker_match(app: FastAPI, services: Any, fast: Settings) -> None:

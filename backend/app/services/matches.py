@@ -397,6 +397,8 @@ class MatchService:
                 continue
             style = slot.bot_style if slot.kind == "bot" else match.adapter.takeover_style
             view = rules.view(match.state, seat)
+            if slot.kind == "user" and match.adapter.takeover_view is not None:
+                view = match.adapter.takeover_view(view)  # poker: never the person's cards
             stream = f"bots:{match.version}:{seat}"
             payload = await self.bots.decide(match.adapter.game_id, view, style, match.seed, stream)
             if payload is not None:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Annotated, Any, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
@@ -40,9 +41,10 @@ class BlackjackRoomConfig(_GameRoomConfig):
 
 
 class PokerRoomConfig(_GameRoomConfig):
-    """Spec F2 §3.1."""
+    """Spec F2 §3.1: the chaos is on or off (no chosen cards, no draft)."""
 
     game: Literal["poker"] = "poker"
+    events_mode: Literal["off", "random"] = "random"
     starting_chips: Literal[1000, 2000] = 1000
     hand_limit: Literal[0, 30, 50] = 30  # 0 = no limit
     blind_speed: Literal["slow", "normal", "turbo"] = "normal"
@@ -75,5 +77,14 @@ _ROOM_CONFIG: TypeAdapter[AnyRoomConfig] = TypeAdapter(RoomConfig)
 
 
 def parse_room_config(data: Any) -> AnyRoomConfig:
-    """A stored or received config, validated for its game."""
+    """A stored config, validated for its game. A poker room stored before rules 6 with chosen
+    cards or the Draft opens with its chaos on and without its chosen cards (spec F2 §8); a config
+    received from a client goes through ``RoomConfig`` instead, which stays strict."""
+    if (
+        isinstance(data, Mapping)
+        and data.get("game") == "poker"
+        and data.get("events_mode") in ("chosen", "draft")
+    ):
+        data = {key: value for key, value in data.items() if key != "chosen_events"}
+        data["events_mode"] = "random"
     return _ROOM_CONFIG.validate_python(data)

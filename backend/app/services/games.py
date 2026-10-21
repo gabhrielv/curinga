@@ -75,12 +75,16 @@ class GameAdapter:
     black_seat: Callable[[Any], int] | None = None
     # A finished match gets the end-of-match review (chess, spec F3 §6.5).
     reviewed: bool = False
+    # What the takeover decides on for an absent person, from their seat's view: None, the view
+    # as it is (the 21's takeover plays the person's chaos cards as its own bot would).
+    takeover_view: Callable[[dict[str, Any]], dict[str, Any]] | None = None
 
 
 def _codec(
     fields: Mapping[str, tuple[str, ...]], action_type: Callable[..., Any]
 ) -> tuple[Callable[[Any], dict[str, Any]], Callable[[Mapping[str, Any]], Any]]:
-    """The log stores only the fields an action kind uses (no amount on a fold)."""
+    """The log stores only the fields an action kind uses (no amount on a fold), and reads back
+    exactly those: a field the log does not hold keeps the action's default."""
 
     def to_json(action: Any) -> dict[str, Any]:
         out: dict[str, Any] = {"kind": action.kind, "seat": action.seat}
@@ -89,12 +93,9 @@ def _codec(
         return out
 
     def from_json(data: Mapping[str, Any]) -> Any:
-        return action_type(
-            kind=data["kind"],
-            seat=int(data["seat"]),
-            amount=int(data.get("amount", 0)),
-            index=int(data.get("index", 0)),
-        )
+        kind = data["kind"]
+        stored = {name: data[name] for name in fields.get(kind, ()) if name in data}
+        return action_type(kind=kind, seat=int(data["seat"]), **stored)
 
     return to_json, from_json
 
@@ -143,6 +144,8 @@ HANDS_PER_LEVEL = {"slow": 15, "normal": 10, "turbo": 5}
 
 
 def _poker_config(cfg: Any, seats: MatchSeats) -> PokerConfig:
+    """A poker match always starts with empty chaos hands: the hands kept in the room's series
+    are ignored (an old room may still hold Blinds dobram), spec F2 §8."""
     if not isinstance(cfg, PokerRoomConfig):
         raise TypeError("a poker room needs a poker config")
     return PokerConfig(
@@ -151,14 +154,30 @@ def _poker_config(cfg: Any, seats: MatchSeats) -> PokerConfig:
         hand_limit=cfg.hand_limit,
         hands_per_level=HANDS_PER_LEVEL[cfg.blind_speed],
         events_mode=EventsMode(cfg.events_mode),
-        chosen_events=tuple(cfg.chosen_events),
-        initial_hands=seats.hands,
     )
 
 
+# A card goes with the choice it needs (spec F2 §8): the Coringa's board card, the Espiã's seat.
 _pk_to_json, _pk_from_json = _codec(
-    {"raise": ("amount",), "play_card": ("index",), "discard_card": ("index",)}, PokerAction
+    {"raise": ("amount",), "play_card": ("index", "card", "target")}, PokerAction
 )
+
+
+def poker_takeover_view(view: dict[str, Any]) -> dict[str, Any]:
+    """The seat's view without its chaos cards, so A Rocha never plays the cards of a person who
+    is away (spec F2 §4). A copy: the view itself is left as it is."""
+    you = view.get("you")
+    if you is None:
+        return dict(view)
+    hidden = {
+        **you,
+        "chaos_hand": [],
+        "playable_cards": [],
+        "needs": [],
+        "legal": [kind for kind in you["legal"] if kind != "play_card"],
+    }
+    return {**view, "you": hidden}
+
 
 POKER = GameAdapter(
     game_id="poker",
@@ -171,6 +190,7 @@ POKER = GameAdapter(
     timeout_action=lambda seat: PokerAction("timeout", seat),
     action_to_json=_pk_to_json,
     action_from_json=_pk_from_json,
+    takeover_view=poker_takeover_view,
 )
 
 
