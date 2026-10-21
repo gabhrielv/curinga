@@ -8,4 +8,6 @@ trigger, a changed rule). Matches store it; recovery and the verify CLI refuse a
 # 4: short all-ins that add up to a full raise reopen the action (TDA).
 # 5: chess terrain as the mockup plays it: it falls near the fight, the Ice's slide knocks out an
 # enemy piece and the Ice holds the pieces it forms under; the Fog hides only the other half.
-RULES_VERSION = 5
+# 6: poker chaos is personal: cards dealt to each hand, played on the turn, acting at once; Três
+# cartas replaces Blinds dobram; no scheduler, Draft or carried hands in poker.
+RULES_VERSION = 6

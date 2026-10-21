@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 from typing import Any
 
-from hypothesis import given, settings
+from hypothesis import event, given, settings
 from hypothesis import strategies as st
 
 from app.engine.core.types import EngineError
+from app.engine.events.modes import EventsMode
 from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action, Phase, PokerConfig, PokerState
 
@@ -49,9 +51,21 @@ def pick(state: PokerState, rng: random.Random) -> Action:
     if kind == "raise":
         me = state.players[seat]
         return Action("raise", seat, amount=rng.randint(R.min_raise_to(state), me.bet + me.chips))
-    if kind == "discard_card":
-        return Action("discard_card", seat, index=0)
     return Action(kind, seat)  # type: ignore[arg-type]
+
+
+def pick_with_cards(state: PokerState, rng: random.Random) -> Action:
+    """Like ``pick``, but a seat holding a playable chaos card plays it half the time, with a
+    valid choice for what it needs."""
+    seat = R.pending_seats(state)[0]
+    playable = R.playable_indices(state, seat)
+    if not playable or rng.random() < 0.5:
+        return pick(state, rng)
+    index = rng.choice(playable)
+    needs = R.card_needs(state, seat, index)
+    card = rng.choice(needs["card"]) if "card" in needs else ""
+    target = rng.choice(needs["target"]) if "target" in needs else -1
+    return Action("play_card", seat, index=index, card=card, target=target)  # type: ignore[arg-type]
 
 
 def play(config: PokerConfig, seed: bytes, rng: random.Random) -> tuple[PokerState, list[Action]]:
@@ -141,3 +155,33 @@ def test_raises_outside_the_limits_are_refused(seed: bytes, choices: int) -> Non
             else:
                 raise AssertionError(f"raise to {bad} was accepted")
         state = R.apply(state, pick(state, rng)).state
+
+
+@settings(max_examples=25, deadline=None)
+@given(config=configs, seed=st.binary(min_size=16, max_size=16), choices=st.integers(0, 2**32))
+def test_chaos_cards_never_make_or_lose_chips_or_cards(
+    config: PokerConfig, seed: bytes, choices: int
+) -> None:
+    """Spec F2 §9 (20/10): with cards played and chosen, chips are conserved, no card is ever
+    dealt twice (Três cartas included), and the log replays the same match."""
+    config = replace(config, events_mode=EventsMode.RANDOM)
+    rng = random.Random(choices)
+    state = R.setup(config, seed)
+    total = chips(state)
+    log: list[Action] = []
+    played = 0
+    held = False  # some seat held a chaos card at some point
+    while state.phase is not Phase.OVER:
+        action = pick_with_cards(state, rng)
+        state = R.apply(state, action).state
+        log.append(action)
+        played += action.kind == "play_card"
+        held = held or any(p.chaos_hand for p in state.players)
+        assert chips(state) == total
+        assert all(p.chips >= 0 for p in state.players)
+        cards = [*state.board, *(card for p in state.players for card in p.hole)]
+        assert len(cards) == len(set(cards)), "a card was dealt twice"
+        assert len(log) < MAX_ACTIONS, "the match must end"
+    assert held or state.hand_no < 3, "every seat still in gets a card at hand 3"
+    assert R.apply_all(R.setup(config, seed), log) == state
+    event(f"cards played: {min(played, 10)}{'+' if played > 10 else ''}")

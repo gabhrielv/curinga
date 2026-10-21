@@ -7,6 +7,7 @@ from dataclasses import replace
 import pytest
 
 from app.engine.core.types import EngineError
+from app.engine.events.modes import EventsMode
 from app.engine.poker.state import Action, Phase, PokerConfig, Street, blinds_at
 from tests.unit.engine.poker_helpers import R, act, rig, table, total_chips
 
@@ -359,6 +360,8 @@ def test_config_rejects_bad_tables() -> None:
         {"seats": 7},
         {"seats": 2, "hand_limit": -1},
         {"seats": 2, "starting_chips": 30},
+        {"seats": 2, "events_mode": EventsMode.CHOSEN},  # poker chaos is only on or off
+        {"seats": 2, "events_mode": EventsMode.DRAFT},
     ):
         with pytest.raises(ValueError):
             PokerConfig(**bad)  # type: ignore[arg-type]

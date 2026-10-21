@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import copy
 import time
-from dataclasses import replace
 from math import comb
 from typing import Any
 
@@ -15,9 +14,11 @@ from app.engine.bots.poker_equity import Opponent, equity
 from app.engine.bots.poker_ranges import percentile, push_range
 from app.engine.core.rng import Rng
 from app.engine.events.modes import EventsMode
-from app.engine.poker.events import DOUBLE_BLINDS, INVERTED_HAND, SPY_CARD, WILD_CARD
+from app.engine.poker.choices import best_wild, spy_target
+from app.engine.poker.events import INVERTED_HAND, SPY_CARD, WILD_CARD
 from app.engine.poker.state import Phase, PokerConfig, PokerState
 from tests.unit.engine.poker_helpers import R, act, rig, table
+from tests.unit.engine.poker_helpers import play as play_card
 from tests.unit.engine.poker_sim import naive, play, styled
 
 
@@ -88,44 +89,57 @@ def test_equity_respects_the_wild_card_and_the_inverted_order() -> None:
     assert wild > plain + 0.3  # the wild deuce completes the straight
 
 
-def with_chaos(state: PokerState, seat: int, *cards: str) -> PokerState:
-    players = list(state.players)
-    players[seat] = replace(players[seat], chaos_hand=cards)
-    return replace(state, players=tuple(players))
-
-
 def test_bots_play_the_spy_card_at_once() -> None:
-    s = with_chaos(table([1000, 1000, 1000], button=0, events_mode="random"), 0, SPY_CARD)  # type: ignore[arg-type]
+    s = table([1000, 1000], button=0, chaos={0: (SPY_CARD,)}, events_mode=EventsMode.RANDOM)
     assert decide(R.view(s, 0), "rock", rng()) == {"kind": "play_card", "index": 0}
 
 
 def test_wild_and_inverted_cards_wait_until_the_bot_is_behind() -> None:
-    base = table([1000, 1000, 1000], button=0, events_mode=EventsMode.RANDOM)
-    even = with_chaos(base, 0, WILD_CARD, INVERTED_HAND)
+    held = {0: (WILD_CARD, INVERTED_HAND)}
+    even = table([1000, 1000, 1000], button=0, chaos=held, events_mode=EventsMode.RANDOM)
     assert decide(R.view(even, 0), "maniac", rng())["kind"] != "play_card"  # type: ignore[index]
-    players = list(even.players)
-    players[0] = replace(players[0], chips=300)
-    behind = replace(even, players=tuple(players))
-    assert decide(R.view(behind, 0), "maniac", rng()) == {"kind": "play_card", "index": 0}
+    behind = table([300, 1000, 1000], button=0, chaos=held, events_mode=EventsMode.RANDOM)
+    # Before the flop only the inverted hand can go: the Coringa waits for a board.
+    assert decide(R.view(behind, 0), "maniac", rng()) == {"kind": "play_card", "index": 1}
 
 
-def test_double_blinds_is_played_by_the_biggest_stack() -> None:
-    s = with_chaos(table([1000, 1000, 1000], button=0, events_mode="random"), 0, DOUBLE_BLINDS)  # type: ignore[arg-type]
-    players = list(s.players)
-    players[0] = replace(players[0], chips=1500)
-    s = replace(s, players=tuple(players))
-    assert decide(R.view(s, 0), "rock", rng()) == {"kind": "play_card", "index": 0}
+def flop_with_wild_behind(hole: str = "AS AH", flop: str = "7D AC 2S") -> PokerState:
+    """Seat 0, short (300 against 1000s), holds a Coringa and acts first on the flop."""
+    s = table([300, 1000, 1000], button=2, chaos={0: (WILD_CARD,)}, events_mode=EventsMode.RANDOM)
+    s = rig(s, {0: hole}, board=flop)
+    s = act(act(act(s, 2, "call"), 0, "call"), 1, "check")
+    assert s.street.value == "flop" and s.to_act == 0
+    return s
 
 
-@pytest.mark.parametrize(
-    ("style", "dropped"),
-    [("rock", INVERTED_HAND), ("maniac", WILD_CARD), ("fisher", DOUBLE_BLINDS)],
-)
-def test_the_discard_keeps_what_the_style_uses_best(style: str, dropped: str) -> None:
-    hand = [WILD_CARD, INVERTED_HAND, DOUBLE_BLINDS, SPY_CARD]
-    view = {"you": {"seat": 0, "legal": ["discard_card"], "chaos_hand": hand}}
-    choice = decide(view, style, rng())
-    assert choice is not None and hand[choice["index"]] == dropped
+def test_a_bot_sends_the_choice_its_card_needs() -> None:
+    # Three-handed, seat 0 opens: the small blind put in 10, the big blind 20.
+    s = table([1000, 1000, 1000], button=0, chaos={0: (SPY_CARD,)}, events_mode=EventsMode.RANDOM)
+    view = R.view(s, 0)
+    assert view["you"]["needs"] == [{"target": [1, 2]}] and spy_target(view["seats"], 0) == 2
+    assert decide(view, "rock", rng()) == {"kind": "play_card", "index": 0, "target": 2}
+    view = R.view(flop_with_wild_behind(), 0)
+    assert best_wild(["AS", "AH"], ["7D", "AC", "2S"], view["you"]["needs"][0]["card"]) == "2S"
+    assert decide(view, "rock", rng()) == {"kind": "play_card", "index": 0, "card": "2S"}
+
+
+def test_the_bot_reads_its_own_wild_and_never_the_old_keys() -> None:
+    for state in (
+        table([1000, 1000, 1000], button=0),
+        play_card(flop_with_wild_behind(), 0, card="2S"),
+    ):
+        view = R.view(state, state.to_act)  # type: ignore[arg-type]
+        del view["wild_index"], view["blinds"]["doubled"]
+        for style in ROTATION:
+            assert decide(view, style, rng()) is not None
+    # T 9 8 7 and my own wild deuce make a straight: the rock bets it. Without the wild it is a
+    # draw, and the rock checks.
+    view = R.view(play_card(flop_with_wild_behind("TS 9S", "8S 7D 2H"), 0, card="2H"), 0)
+    assert view["seats"][0]["wild"] == "2H" and view["you"]["to_call"] == 0
+    choice = decide(view, "rock", rng())
+    assert choice is not None and choice["kind"] in ("raise", "all_in")
+    view["seats"][0]["wild"] = None
+    assert decide(view, "rock", rng()) == {"kind": "check"}
 
 
 def checked_to_on_the_flop(n: int) -> dict[str, Any]:

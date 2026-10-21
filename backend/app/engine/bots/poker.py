@@ -4,7 +4,7 @@ A bot decides from its seat's ``view`` only (what a human there would see) plus 
 stream. Before the flop it reads a starting-hand table adjusted by position; after the flop it
 simulates the hand against the ranges the opponents' public actions suggest, then weighs the
 equity against the pot odds. Short stacks play push-or-fold. Every personality reads the public
-table stats and the chaos events.
+table stats and the chaos cards played this hand (its own wild included).
 """
 
 from __future__ import annotations
@@ -15,7 +15,8 @@ from typing import Any
 from app.engine.bots.poker_equity import Opponent, equity
 from app.engine.bots.poker_ranges import SHORT_STACK_BB, percentile, push_range
 from app.engine.core.rng import Rng
-from app.engine.poker.events import DOUBLE_BLINDS, INVERTED_HAND, SPY_CARD, WILD_CARD
+from app.engine.poker.choices import best_wild, spy_target
+from app.engine.poker.events import INVERTED_HAND, SPY_CARD, WILD_CARD
 from app.engine.poker.hands import Category
 
 Payload = dict[str, Any]
@@ -31,7 +32,6 @@ class Style:
     call_factor: float  # > 1 calls more than the pot odds say, < 1 less
     value_edge: float  # equity needed to bet or raise for value
     push_factor: float  # widens or narrows the push-or-fold ranges
-    keep: tuple[str, ...]  # chaos cards in the order this style uses them best
 
 
 ROCK = Style(
@@ -42,7 +42,6 @@ ROCK = Style(
     call_factor=0.85,
     value_edge=0.6,
     push_factor=0.8,
-    keep=(SPY_CARD, DOUBLE_BLINDS, WILD_CARD, INVERTED_HAND),
 )
 MANIAC = Style(
     name="maniac",
@@ -52,7 +51,6 @@ MANIAC = Style(
     call_factor=1.0,
     value_edge=0.52,
     push_factor=1.3,
-    keep=(DOUBLE_BLINDS, INVERTED_HAND, SPY_CARD, WILD_CARD),
 )
 FISHER = Style(
     name="fisher",
@@ -62,7 +60,6 @@ FISHER = Style(
     call_factor=1.35,
     value_edge=0.62,
     push_factor=1.0,
-    keep=(WILD_CARD, SPY_CARD, INVERTED_HAND, DOUBLE_BLINDS),
 )
 STYLES: dict[str, Style] = {s.name: s for s in (ROCK, MANIAC, FISHER)}
 ROTATION: tuple[str, ...] = ("rock", "maniac", "fisher")
@@ -80,14 +77,12 @@ def decide(view: dict[str, Any], style_name: str | None, rng: Rng) -> Payload | 
         return None
     style = STYLES.get(style_name or "rock", ROCK)
     legal: list[str] = me["legal"]
-    if "discard_card" in legal:
-        return {"kind": "discard_card", "index": _discard(me["chaos_hand"], style)}
     if "play_card" in legal:
-        card = _card_to_play(view, me, style)
+        card = _card_to_play(view, me)
         if card is not None:
-            return {"kind": "play_card", "index": card}
+            return card
     if "fold" not in legal:
-        return None  # not this seat's turn (a card could be played, but none is worth it)
+        return None  # not this seat's turn
     table = Table.read(view)
     if view["street"] == "preflop":
         return _preflop(table, style, rng)
@@ -230,8 +225,6 @@ def _preflop(t: Table, style: Style, rng: Rng) -> Payload:
     if t.view["inverted"]:
         strength = 1.0 - strength  # an inverted hand: the worst cards are the best
     play = _widen(style.play, t.players) + t.position_bonus()
-    if t.view["blinds"]["doubled"]:
-        play *= 0.8 if style is ROCK else 1.2 if style is MANIAC else 1.0
     if t.view["inverted"] and style is MANIAC:
         play *= 1.2
     if style is MANIAC and _tight_table(t):
@@ -313,8 +306,7 @@ def _made(t: Table, seat: dict[str, Any]) -> int:
 
 def _postflop(t: Table, style: Style, rng: Rng) -> Payload:
     board = t.view["board"]
-    wild_index = t.view["wild_index"]
-    wild = board[wild_index] if wild_index is not None else None
+    wild = t.view["seats"][t.seat]["wild"]  # my own wild; another seat's is not mine
     ranges = _ranges(t)
     eq = equity(
         t.hole,
@@ -365,25 +357,23 @@ def _continuation(t: Table, style: Style, rng: Rng) -> bool:
 
 
 # ------------------------------------------------------------------------------- chaos cards
-def _card_to_play(view: dict[str, Any], me: dict[str, Any], style: Style) -> int | None:
-    """Spy at once; wild or inverted when behind in chips; doubled blinds as the big stack."""
+def _card_to_play(view: dict[str, Any], me: dict[str, Any]) -> Payload | None:
+    """Spy at once; wild or inverted when behind in chips. The payload carries the choice the
+    card needs (spec F2 §4): the board card that makes my best hand, or the opponent who put the
+    most chips in the hand."""
     hand: list[str] = me["chaos_hand"]
     alive = [s["chips"] + s["bet"] for s in view["seats"] if not s["eliminated"]]
     mine = view["seats"][me["seat"]]["chips"] + view["seats"][me["seat"]]["bet"]
+    behind = mine < sum(alive) / len(alive)
     playable: list[int] = me["playable_cards"]
     for index in playable:
         card = hand[index]
-        if card == SPY_CARD:
-            return index
-        if card in (WILD_CARD, INVERTED_HAND) and mine < sum(alive) / len(alive):
-            return index
-        if card == DOUBLE_BLINDS and mine >= max(alive):
-            return index
+        if card == SPY_CARD or (card in (WILD_CARD, INVERTED_HAND) and behind):
+            payload: Payload = {"kind": "play_card", "index": index}
+            needs = me["needs"][index]
+            if "card" in needs:
+                payload["card"] = best_wild(me["hole"], view["board"], needs["card"])
+            if "target" in needs:
+                payload["target"] = spy_target(view["seats"], me["seat"])
+            return payload
     return None
-
-
-def _discard(hand: list[str], style: Style) -> int:
-    """Drop the old card this style uses worst (the newest card always stays)."""
-    old = hand[:-1]
-    rank = {card: i for i, card in enumerate(style.keep)}
-    return max(range(len(old)), key=lambda i: rank.get(old[i], len(rank)))

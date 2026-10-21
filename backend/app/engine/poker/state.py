@@ -8,9 +8,7 @@ from typing import Literal
 
 from app.engine.core.rng import RngState
 from app.engine.core.types import SeatId
-from app.engine.events.draft import DraftState
 from app.engine.events.modes import EventsMode
-from app.engine.events.scheduler import SchedulerState
 
 # (small, big) per level (spec F2 §3.2); past the table each level doubles the previous one.
 BLIND_LEVELS: tuple[tuple[int, int], ...] = (
@@ -30,6 +28,11 @@ BLIND_LEVELS: tuple[tuple[int, int], ...] = (
 )
 MAX_HAND_LIMIT = 500
 RECENT_HANDS = 3  # finished hands kept public, so a client stages every one of them
+# The chaos hand (spec F2 §3.5): every player still in the match gets a card at hand 3 and then
+# every 4 hands (7, 11, 15...), holding at most 2; a full hand gets nothing and spends no draw.
+CARD_FIRST_HAND = 3
+CARD_EVERY = 4
+HAND_CAP = 2
 
 
 def blinds_at(level: int) -> tuple[int, int]:
@@ -44,7 +47,6 @@ def blinds_at(level: int) -> tuple[int, int]:
 class Phase(StrEnum):
     BETTING = "betting"
     HAND_END = "hand_end"  # transient inside apply(); never visible outside
-    DISCARDING = "discarding"
     OVER = "over"
 
 
@@ -65,9 +67,7 @@ class PokerConfig:
     starting_chips: int = 1000
     hand_limit: int = 0  # 0 = no limit: play until one player has every chip
     hands_per_level: int = 10  # blind speed: slow 15, normal 10, turbo 5
-    events_mode: EventsMode = EventsMode.OFF
-    chosen_events: tuple[str, ...] = ()
-    initial_hands: tuple[tuple[str, ...], ...] = ()  # chaos cards per seat (room series)
+    events_mode: EventsMode = EventsMode.OFF  # poker chaos is on (RANDOM) or off, nothing else
 
     def __post_init__(self) -> None:
         if not 2 <= self.seats <= 6:
@@ -78,8 +78,8 @@ class PokerConfig:
             raise ValueError(f"hand_limit must be 0..{MAX_HAND_LIMIT}")
         if self.hands_per_level < 1:
             raise ValueError("hands_per_level must be positive")
-        if self.initial_hands and len(self.initial_hands) != self.seats:
-            raise ValueError("initial_hands must have one entry per seat")
+        if self.events_mode not in (EventsMode.OFF, EventsMode.RANDOM):
+            raise ValueError("poker chaos is either on (random) or off")
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,8 +105,8 @@ class Player:
     voluntary: bool = False  # counted for VPIP this hand
     raised_pre: bool = False  # counted for PFR this hand
     stats: Stats = field(default_factory=Stats)
-    chaos_hand: tuple[str, ...] = ()
-    pending_discard: bool = False
+    chaos_hand: tuple[str, ...] = ()  # secret: only the seat itself sees which cards
+    wild: str | None = None  # this hand: the board card that is this seat's own wild (public)
 
     @property
     def in_hand(self) -> bool:
@@ -131,9 +131,10 @@ class PublicAction:
 @dataclass(frozen=True, slots=True)
 class ShownHand:
     seat: SeatId
-    cards: tuple[str, ...]
+    cards: tuple[str, ...]  # 2, or 3 with Três cartas
     category: str
     best: tuple[str, ...]
+    wild: str | None = None  # the seat's own wild, which it was evaluated with
 
 
 @dataclass(frozen=True, slots=True)
@@ -150,7 +151,6 @@ class HandResult:
 
     hand_no: int
     board: tuple[str, ...]
-    wild_index: int | None  # only when the wild position was dealt
     inverted: bool
     shown: tuple[ShownHand, ...]
     pots: tuple[PotResult, ...]
@@ -160,9 +160,22 @@ class HandResult:
 
 @dataclass(frozen=True, slots=True)
 class SpyMark:
+    """One Espiã played this hand (one per seat: the same-type rule). Who spied whom is public."""
+
     spy: SeatId
     target: SeatId
-    card: int  # secret: which of the target's two cards the spy sees
+    card: int  # secret: the index of the target's hole card the spy sees
+
+
+@dataclass(frozen=True, slots=True)
+class ChaosPlay:
+    """A chaos card played this hand. ``at`` is ``len(history)`` when it was played, so a seat
+    can tell it already played one this turn."""
+
+    card_id: str
+    owner: SeatId
+    street: Street
+    at: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,29 +192,23 @@ class PokerState:
     to_act: SeatId | None
     current_bet: int
     min_raise: int  # size of the street's last full raise (at least the big blind)
-    blinds: tuple[int, int]  # this hand's (small, big), chaos events included
+    blinds: tuple[int, int]  # this hand's (small, big)
     sb_seat: SeatId | None
     bb_seat: SeatId | None
     hand_start_chips: tuple[int, ...]
     history: tuple[PublicAction, ...]
-    scheduler: SchedulerState
-    draft: DraftState
     deck_rng: RngState
-    events_rng: RngState
-    draft_rng: RngState
-    secret_rng: RngState
-    wild_index: int | None = None  # this hand's wild board position; secret until dealt
+    draft_rng: RngState  # the cards dealt to the chaos hands
+    secret_rng: RngState  # the card each Espiã sees
+    # This hand's chaos; all of it ends with the hand.
+    plays: tuple[ChaosPlay, ...] = ()
+    spies: tuple[SpyMark, ...] = ()
     inverted: bool = False  # this hand's pots go to the weakest hand
-    spy: SpyMark | None = None
-    hand_facts: tuple[str, ...] = ()  # public fact names since the last boundary
     last_hand: HandResult | None = None
     recent_hands: tuple[HandResult, ...] = ()  # the last RECENT_HANDS results, oldest first
-    draft_awards: tuple[tuple[SeatId, str], ...] = ()
 
 
-ActionKind = Literal[
-    "fold", "check", "call", "raise", "all_in", "play_card", "discard_card", "timeout"
-]
+ActionKind = Literal["fold", "check", "call", "raise", "all_in", "play_card", "timeout"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,5 +216,7 @@ class Action:
     kind: ActionKind
     seat: SeatId
     amount: int = 0  # raise: the seat's total bet for the street
-    index: int = 0  # play_card / discard_card
+    index: int = 0  # play_card: which card of the seat's chaos hand
+    card: str = ""  # play_card: the board card a Coringa makes wild
+    target: int = -1  # play_card: the seat an Espiã looks at
     timed_out: bool = False  # set by the server's timeout only; parse_action never reads it
