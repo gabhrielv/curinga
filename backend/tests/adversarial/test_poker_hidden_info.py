@@ -1,5 +1,5 @@
-"""Adversarial: no poker view leaks another seat's cards, the wild position before it is dealt,
-the spied card to anyone but the spy, or a chaos hand (spec F2 §9)."""
+"""Adversarial: no poker view leaks another seat's cards, the spied card to anyone but the spy, a third
+hole card, or a chaos hand (spec F2 §9)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from typing import Any
 
 from app.engine.core.types import Fact
 from app.engine.events.modes import EventsMode
-from app.engine.poker.events import DOUBLE_BLINDS, INVERTED_HAND, SPY_CARD, WILD_CARD
+from app.engine.poker.events import INVERTED_HAND, SPY_CARD, THREE_CARDS, WILD_CARD
 from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action, Phase, PokerConfig, PokerState
 
@@ -32,17 +32,26 @@ def _matches(seed: int) -> Iterator[tuple[PokerState, PokerState, tuple[Fact, ..
         seats=4,
         hand_limit=40,
         hands_per_level=5,
-        events_mode=EventsMode.DRAFT,
-        initial_hands=((SPY_CARD, WILD_CARD), (INVERTED_HAND,), (SPY_CARD, DOUBLE_BLINDS), ()),
+        events_mode=EventsMode.RANDOM,
     )
     state = R.setup(config, seed.to_bytes(16, "big"))
     while state.phase is not Phase.OVER:
         seat = rng.choice([s for s in range(4) if R.legal_actions(state, s)])
-        kind = rng.choice(R.legal_actions(state, seat))
+        legal = R.legal_actions(state, seat)
+        # Cards are the point of these tests: play one whenever it is allowed, most of the time.
+        kind = "play_card" if "play_card" in legal and rng.random() < 0.8 else rng.choice(legal)
         me = state.players[seat]
         amount = rng.randint(R.min_raise_to(state), me.bet + me.chips) if kind == "raise" else 0
-        index = R.playable_indices(state, seat)[0] if kind == "play_card" else 0
-        transition = R.apply(state, Action(kind, seat, amount=amount, index=index))  # type: ignore[arg-type]
+        index, card, target = 0, "", -1
+        if kind == "play_card":
+            index = rng.choice(R.playable_indices(state, seat))
+            needs = R.card_needs(state, seat, index)
+            if "card" in needs:
+                card = str(rng.choice(needs["card"]))
+            if "target" in needs:
+                target = int(rng.choice(needs["target"]))
+        action = Action(kind, seat, amount=amount, index=index, card=card, target=target)  # type: ignore[arg-type]
+        transition = R.apply(state, action)
         yield state, transition.state, transition.facts
         state = transition.state
 
@@ -54,12 +63,7 @@ def _check_view(state: PokerState, seat: int | None) -> None:
         assert word not in text
     for other in view["seats"]:
         assert "hole" not in other and other["chaos_hand"] is None
-    wild = state.wild_index
-    if wild is None or wild >= len(state.board):
-        assert view["wild_index"] is None
-    spy = state.spy
-    if view["spy"] is not None:
-        assert set(view["spy"]) == {"spy", "target"}
+    assert [set(m) for m in view["spies"]] == [{"spy", "target"}] * len(state.spies)
     # By value, not by key name: the live table shows no card but the board dealt so far...
     live = {k: v for k, v in view.items() if k not in ("you", "last_hand", "recent_hands")}
     assert _cards(live) <= set(state.board)
@@ -74,13 +78,14 @@ def _check_view(state: PokerState, seat: int | None) -> None:
         assert you is None
         return
     # ...and my own part holds my cards, plus the one card I spied if I am the spy.
-    allowed = set(state.players[seat].hole)
-    if spy is not None and spy.spy == seat:
-        allowed.add(state.players[spy.target].hole[spy.card])
+    allowed = set(state.players[seat].hole) | set(state.board)  # needs lists the board
+    mine = next((m for m in state.spies if m.spy == seat), None)
+    if mine is not None:
+        allowed.add(state.players[mine.target].hole[mine.card])
     assert _cards(you) <= allowed
     assert you["hole"] == list(state.players[seat].hole)
     assert you["chaos_hand"] == list(state.players[seat].chaos_hand)
-    if spy is None or spy.spy != seat:
+    if mine is None:
         assert you["spied"] is None
 
 
@@ -100,9 +105,70 @@ def test_views_never_leak_cards_the_wild_position_the_spied_card_or_chaos_hands(
                     assert not shown & folded  # a folded hand is never shown
 
 
+def test_no_view_shows_another_seats_chaos_cards_third_card_or_spied_card() -> None:
+    played: set[str] = set()
+    spied = three = 0
+    for seed in range(30):
+        for _, after, _ in _matches(seed):
+            played |= {p.card_id for p in after.plays}
+            views = {seat: R.view(after, seat) for seat in (0, 1, 2, 3, None)}
+            # A seat's wild is public: every view, the owner's too, reads the same one.
+            for seat in range(4):
+                assert {v["seats"][seat]["wild"] for v in views.values()} == {
+                    after.players[seat].wild
+                }
+            for viewer in range(4):
+                view = views[viewer]
+                # No chaos card id sits in the public seats: only the size, never the cards.
+                assert not [
+                    c
+                    for c in (SPY_CARD, WILD_CARD, THREE_CARDS, INVERTED_HAND)
+                    if c in json.dumps(view["seats"])
+                ]
+                assert view["you"]["chaos_hand"] == list(after.players[viewer].chaos_hand)
+                mine = next((m for m in after.spies if m.spy == viewer), None)
+                outside_you = {k: v for k, v in view.items() if k != "you"}
+                for other in after.players:
+                    if other.seat == viewer:
+                        continue
+                    seat_view = view["seats"][other.seat]
+                    assert seat_view["chaos_hand"] is None
+                    assert seat_view["chaos_hand_size"] == len(other.chaos_hand)
+                    assert seat_view["cards"] == (len(other.hole) if other.in_hand else 0)
+                    three += len(other.hole) == 3
+                    if mine is not None and mine.target == other.seat:
+                        spied += 1
+                        assert view["you"]["spied"] == {
+                            "seat": other.seat,
+                            "card": other.hole[mine.card],
+                        }
+                    else:
+                        # Unless the viewer spied it, the third card is nowhere (earlier hands
+                        # reuse card codes, so only this hand's parts are looked at).
+                        if len(other.hole) == 3:
+                            assert other.hole[2] not in _cards(
+                                {
+                                    k: v
+                                    for k, v in view.items()
+                                    if k not in ("last_hand", "recent_hands")
+                                }
+                            )
+                        # Past the board and the showdowns, another seat's hole is nowhere.
+                        live = {
+                            k: v
+                            for k, v in outside_you.items()
+                            if k not in ("last_hand", "recent_hands")
+                        }
+                        assert not set(other.hole) & _cards(live) - set(after.board)
+                        assert not set(other.hole) & _cards(view["you"])
+    # the walk really exercised the four chaos cards and the hidden parts
+    assert {SPY_CARD, WILD_CARD, THREE_CARDS, INVERTED_HAND} <= played
+    assert spied and three
+
+
 def test_the_match_result_never_lists_chaos_hands_in_public_data() -> None:
     for seed in range(3):
         *_, (_, last, _) = _matches(seed)
         outcome = R.outcome(last)
-        assert outcome is not None and set(outcome.data) == {"draft_awards", "hands"}
-        # "hands" is server-internal: MatchService strips it (tests/integration).
+        assert outcome is not None and outcome.data == {}
+        # No chaos hand is carried to the next match.
