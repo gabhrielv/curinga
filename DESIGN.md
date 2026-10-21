@@ -273,10 +273,10 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
 - **Gold leaf instead of confetti.** Thin metal flakes (linear F0: poker (1.0, 0.74, 0.30); chess
   draws each flake from (1.0, 0.78, 0.34), (0.95, 0.70, 0.26), (1.0, 0.86, 0.52) and
   (0.90, 0.64, 0.22)) that turn over as they fall and flash when a face meets the lamp. Poker
-  throws them low and wide out of the pot and lets more fall from just above the felt; chess
-  throws them from the two near corners and rains them from above. A flake fades as it leaves the felt on screen or passes in
-  front of a plate, and never rests on a card. The amount scales with the moment (poker: with
-  the pot in big blinds).
+  throws them low and wide out of the pot and lets more fall from just above the felt; chess throws them from the
+  two near corners and rains them from above. A flake fades as it leaves the felt on screen or
+  passes in front of a plate, and never rests on a card. The amount scales with the moment (poker:
+  with the pot in big blinds).
 - **Cast brass letters.** Words are signed distance fields of Limelight (150 px field, 18 px
   spread) drawn with a round stroke of 5.5% of the size (5% in chess) so the hairlines (the
   bowls of D, P, 0) survive at stamp size. The shader cuts a bevel from the field's slope, lights
@@ -390,13 +390,12 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
   outer edge meets the screen's sides.
 - **The lamp.** One warm lamp (linear (1.0, 0.86, 0.66)) at height 8.6 and 1.08 times its base
   intensity (11.5 and 1.55 times on the long phone table, about 1.44 times the desktop), a soft
-  pool (cone half-angles 0.3 to 0.9 rad on the desktop, 0.42 to 0.92 on the phone; the shader
-  takes their cosines) and a shadow map (2048, PCF over four Poisson taps). It never sways.
-  When the turn changes its pool slides 40% of the way toward the acting seat (30% on the phone)
-  in about half a second. **Light rules:** calm and sharp; no animated haze, no screen flash; bloom starts at
-  2.0, so only a short glint on an edge blooms; a filmic tone curve, a vignette (0.9) and a
-  light adaptive sharpen without halos; card and chip atlases sampled a little sharper than
-  their mips.
+  pool (cone half-angles 0.3 to 0.9 rad on the desktop, 0.42 to 0.92 on the phone; the shader takes
+  their cosines) and a shadow map (2048, PCF over four Poisson taps). It never sways. When the turn
+  changes its pool slides 40% of the way toward the acting seat (30% on the phone) in about half a
+  second. **Light rules:** calm and sharp; no animated haze, no screen flash; bloom starts at 2.0,
+  so only a short glint on an edge blooms; a filmic tone curve, a vignette (0.9) and a light
+  adaptive sharpen without halos; card and chip atlases sampled a little sharper than their mips.
 - **Materials** (linear albedos from the shaders):
   - **felt:** green wool (0.010, 0.074, 0.036) with visible fibres toward (0.022, 0.12, 0.062)
     that catch the lamp, a quarter darker toward the rail, a fine printed gold line 0.62 inside
@@ -563,10 +562,11 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
   - "Sua vez N" in a lacquer pill with a `gold-light` rule, `danger` under 5 s;
   - the action bar of brass and lacquer plates: Desistir (danger), Passar or Pagar X, ½ pote,
     Pote, All-in, the slider (150 px) and Aumentar para X (gold leaf, `#fff0b8` → `#e2c065` →
-    `#c9a23c` → `#9a7826`, border `#7a5a14`; "Apostar X" when nobody has bet). Plates are pills
-    at least 46 px tall with a 1 px `gold` border over lacquer (`#13211a` → `#070d0a`) and a hard drop (`0 3px 0` black 55%). On
-    the phone: Desistir, Pagar and Aumentar in one row (1fr 1fr 1.25fr), the sizing row above it on
-    my turn. When I am all-in the bar says "All-in" and drops the sizing and Aumentar;
+    `#c9a23c` → `#9a7826`, border `#7a5a14`; "Apostar X" when nobody has bet). Plates are pills at
+    least 46 px tall with a 1 px `gold` border over lacquer (`#13211a` → `#070d0a`) and a hard drop
+    (`0 3px 0` black 55%). On the phone: Desistir, Pagar and Aumentar in one row (1fr 1fr 1.25fr),
+    the sizing row above it on my turn. When I am all-in the bar says "All-in" and drops the sizing
+    and Aumentar;
   - table gestures on top: drag from the chips to raise (a pill follows the finger: "Aumentar para
     X"), throw my cards to the middle to fold ("Solte para desistir"), double tap the felt to check.
     My cards turn up by themselves; holding one lifts it and tilts it toward the lamp;
