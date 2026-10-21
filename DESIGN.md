@@ -172,8 +172,9 @@ The grain sits under every plate and is too faint to move these ratios.
 
 ### Chaos cartouche (built in the table task)
 - An elongated hexagon (`clip-path`, 16 px points), a double mint rule, chaos-ink fill, the
-  event name in Limelight mint and the description in Josefin `chaos-text`. The next turn's
-  event sits in a mint pill below: "Próximo turno: <nome>". **No ornaments on the points.**
+  event name in Limelight mint and the description in Josefin `chaos-text`. In the 21 and chess
+  the next turn's event sits in a mint pill below: "Próximo turno: <nome>" (poker announces
+  nothing, §10). **No ornaments on the points.**
 
 ### Forms
 - Label above the input, helper below, error below in `danger` with `role="alert"`.
@@ -193,8 +194,10 @@ The grain sits under every plate and is too faint to move these ratios.
   **action bar pinned to the bottom** in thumb reach (`pb-[env(safe-area-inset-bottom)]`).
 - **Touch targets** at least 44 x 44 px (`min-h-11 min-w-11`), at least 8 px apart.
 - **Containers:** `max-w-5xl mx-auto px-4`, kept inside the gold frame. Full-height screens
-  use `min-h-dvh`, never `h-screen`. The desktop poker table (layout A, §10) widens the column
-  to 90rem from `lg` (`.salle-column` follows `[data-layout="wide"]`).
+  use `min-h-dvh`, never `h-screen`. The poker and chess tables are full-screen canvases with
+  their HUD over them (§10, §11). Until the poker table ships (§10 status), `main`'s desktop
+  poker table (layout A) still widens the column to 90rem from `lg` (`.salle-column` follows
+  `[data-layout="wide"]`).
 - **Grid over flex math.** CSS Grid for seats and menus; no percentage `calc()` widths.
 - **Z-index scale:** room `-z-10`, content 0, sticky action bar `z-10`, reward layer `z-30`,
   chaos announcement `z-40`, victory screen and dialogs `z-50`.
@@ -202,18 +205,28 @@ The grain sits under every plate and is too faint to move these ratios.
 
 ## 6. Motion & Interaction
 
+> **Status:** the poker parts of this section and of §9 (the rest list, GSAP on the WebGL table,
+> the hourglass, the ladder, the ceremonies and the kit) are the target, like §10; the chess
+> match end in the kit ships with the chess match-end redo (§11 status). Until then `main` keeps
+> the oval poker table's rules: five loops at rest (the lamp, the dust, the twinkles, the rim
+> light and my cards tilting toward the mouse; the lamp, the rim light and the dust go out for the
+> tab's session where the browser cannot hold 25 fps), GSAP in `frontend/src/table/`, three
+> animation exceptions (the turn ring's `stroke-dashoffset` draining over 30 s, a plate's
+> `box-shadow` flare when its bet or raise lands, 0.7 s, and the rim flare, a 50 px glow through
+> `box-shadow`), the gold turn ring turning `danger` in the last 5 s with a tremble and a tick,
+> the all-in screen flash, and the ladder "A escada" with confetti from rung 3, a flash and the
+> fire aura, its stagings on WAAPI like the 21's (`rewards/ladder.ts`,
+> `rewards/PokerRewardLayer.tsx`), as recorded in the git history of this section.
+
 - **Every animation answers a game event** (bet, card, result, chaos, victory) or a tap. At
-  rest only the five loops of the live poker table move (§10, "At rest"): the lamp, the dust,
-  the twinkles, the rim light and my cards tilting toward the mouse. They stop under reduced
-  motion. Where the browser cannot hold 25 fps with them (no GPU), the lamp, the rim light and
-  the dust go out for the tab's session (§10, "At rest"). The chess table (§11) has its own
-  rest: the lamp, the dust in its light, and live terrain while it is in play (Lava, Ice mist,
-  Fog). No breathing seats, no pulsing glows elsewhere.
-- **Engine:** Motion (`motion/react`) for component springs; GSAP (`frontend/src/table/`) for
-  the poker table's motion; the reward layer's stagings keep WAAPI (`Element.animate`). Animate
-  only `transform`, `opacity` and `filter`, with two exceptions on one element each: the turn
-  ring's `stroke-dashoffset` (one SVG ring draining over 30 s) and a plate's `box-shadow` flare
-  when its bet or raise lands (0.7 s).
+  rest only the live tables move, each with its own short list, all stopped under reduced
+  motion: the poker table (§10, "At rest": the cigarette's smoke, the slow sheen across the
+  brass plates, the hourglass running for whoever acts, and the mint chooser's options breathing
+  while it is open) and the chess table (§11: the lamp, the dust in its light, and live terrain
+  while it is in play: Lava, Ice mist, Fog). No breathing seats, no pulsing glows elsewhere.
+- **Engine:** Motion (`motion/react`) for component springs; GSAP for both WebGL tables (poker
+  §10, chess §11); the 21's reward layer keeps WAAPI (`Element.animate`). In the DOM, animate
+  only `transform`, `opacity` and `filter`.
 - **Springs** (`design/motion.ts`): `snap` for cards and chips, `pop` for number bumps. CSS
   transitions use `ease-snappy` (`cubic-bezier(0.16, 1, 0.3, 1)`).
 - **Round outcome** (2 to 4.5 s): the dealer's hole card flips, the dealer draws card by
@@ -222,7 +235,7 @@ The grain sits under every plate and is too faint to move these ratios.
   Bets, dealt cards and busts answer at once. Stagings (a settled round, a chaos announcement,
   a won chaos card) play one at a time over the table, so the action bar stays usable. The
   plaque holds the old balance from the moment the result arrives until the count ends.
-- **Hand win tiers** by `delta / initial bet` of my seat: **3** if 2 or more, **2** on
+- **Hand win tiers (21)** by `delta / initial bet` of my seat: **3** if 2 or more, **2** on
   blackjack or 1.5 or more, **1** otherwise.
 
   | | Tier 1 | Tier 2 | Tier 3 |
@@ -236,35 +249,69 @@ The grain sits under every plate and is too faint to move these ratios.
   | Sound | rising ticks | ticks and a chord | ticks and a chord |
   | Gold confetti | no | small burst | large burst |
 
-- **Poker: the win ladder ("A escada", spec F2 §7.2).** The 21 keeps the tiers above; poker climbs a
-  ladder where the hand sets the rung and each rung adds a signature moment to the ones below.
-  The common rungs are already full, because they are the ones people see most:
-
-  | Rung | Hand | Signature | Chips / count |
-  |---|---|---|---|
-  | 1 | won without a showdown | the pot bursts into chips flying to the balance; the amount jumps with sparks and a gold ring | 8 / 800 ms |
-  | 2 | high card, pair | the five cards of my hand bump one by one with rising ticks, the rest dims; the name stamps down | 8 / 800 ms |
-  | 3 | two pair, trips | the matching cards jump to the middle in blows (pá, pá, PÁ), each harder, the last with a chip fountain | 12 / 950 ms |
-  | 4 | straight, flush | the five cards cascade to the middle, a giant suit lights behind (flush), the fan sweeps, the name drops letter by letter with a chord | 14 / 1,100 ms |
-  | 5 | full house, quads | the cards open in a fan, the name unrolls on a gold-leaf ribbon with a shine and a fanfare, three fireworks, a coin rain, a flash and the fire aura | 16 / 1,350 ms |
-  | 6 | straight flush, five of a kind | all of rung 5, plus the room dimming, rays turning and every letter slamming | 22 / 1,900 ms |
-
-  Doubling my stack or knocking a player out climbs one rung (up to 6) and stamps "Dobrou!" or
-  "Eliminou X" at the end. Confetti starts at rung 3. Code: `rewards/ladder.ts`, `rewards/PokerRewardLayer.tsx`.
-- **Poker staging, on the seats.** The table keeps showing the hand that ended (`useRewardStore().reveal`):
-  the board runs out, the shown cards turn on the plates with the hand's name in a pill, the winners
-  light up and the losers dim; while my win plays, its name and amount stand under the board. The
-  action bar keeps serving the next hand. A tap anywhere on the stage skips.
-- **Match victory:** black and `#ffc000` over the table, the crown drops, "Vitória" bounces
+  This is the 21 as it ships today. When its table is redone it moves to the matter and light
+  kit below: the confetti becomes gold leaf, the flash and the fire aura go.
+- **Poker** has its own ladder, "the hand gives the signature, the pot gives the volume" (§10,
+  "My win"), played on the WebGL table.
+- **Match victory (21):** black and `#ffc000` over the table, the crown drops, "Vitória" bounces
   letter by letter, confetti rain, the final total counts up with the fire aura, then the
   podium enters seat by seat. Players who did not win see the podium without crown or fire.
+  Poker and chess end in the kit's ceremonies (§10, §11).
 - **Reduced motion** (`prefers-reduced-motion` or the account setting): no shakes, no flying
-  chips, no confetti, no counting. The result text appears in place and the balance shows the
-  final value. Components read `usePrefersReducedMotion()`; the app shell sets
+  chips, no confetti or gold leaf, no counting. The result text appears in place and the
+  balance shows the final value. Components read `usePrefersReducedMotion()`; the app shell sets
   `<html data-reduced-motion>` so the global CSS collapse applies too.
 - **Timers:** the decision countdown is a pill with seconds left; under 5 s it turns
-  `danger`. On the poker table a gold ring drains around the plate whose turn it is; in the
-  last 5 s it turns `danger` and the plate trembles once a second with a short tick.
+  `danger`. On the poker table the brass hourglass runs for whoever acts (§10).
+
+### Matter and light ("matéria e luz")
+
+The effects language of the WebGL tables, shared by poker (§10) and chess (§11) and the base
+the 21 reuses when its table is redone. The weight of an effect comes from motion, sound and
+matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and `stage.js`,
+`xadrez-motor/brass.js` and `scene.js`.
+
+- **Gold leaf instead of confetti.** Thin metal flakes (linear F0: poker (1.0, 0.74, 0.30); chess
+  draws each flake from (1.0, 0.78, 0.34), (0.95, 0.70, 0.26), (1.0, 0.86, 0.52) and
+  (0.90, 0.64, 0.22)) that turn over as they fall and flash when a face meets the lamp. Poker
+  throws them low and wide out of the pot and lets more fall from just above the felt; chess
+  throws them from the two near corners and rains them from above. A flake fades as it leaves
+  the felt on screen or passes in front of a plate, and never rests on a card. The amount scales
+  with the moment (poker: with the pot in big blinds).
+- **Cast brass letters.** Words are signed distance fields of Limelight (150 px field, 18 px
+  spread) drawn with a round stroke of 5.5% of the size (5% in chess) so the hairlines (the
+  bowls of D, P, 0) survive at stamp size. The shader cuts a bevel from the field's slope, lights
+  it with a key from the upper left and the lamp, darkens the cut edge and drops a soft dark
+  shadow under the letters, so brass reads over ivory and chips alike. Brass is clamped to 1.0:
+  polished metal, never a light, it never blooms. A stamp drops 1.6 above its spot in 0.22 s
+  (`power3.in`), slams (a knock scaled by its size, a shake of 0.32 × size, a puff of felt dust),
+  squashes back elastically, catches one light run across the bevel (0.7 s), holds, then lifts
+  0.5 and fades in 0.35 s. Alloys: brass (0.92, 0.66, 0.28) in poker, (0.92, 0.68, 0.30) in
+  chess; ceremony brass (1.0, 0.80, 0.30) for the top rungs and "Vitória"; chess keeps a dark
+  copper (0.86, 0.34, 0.28) for the loser's words and a bright gold (1.0, 0.76, 0.16) for
+  "Xeque-mate"; poker's time out tints to (0.9, 0.2, 0.15). Words land on free felt (§10,
+  "Fitting") and shrink before they move.
+- **The ceremony spotlight.** For the top rungs and victory the room dims (0.42 to 0.5) and a
+  spotlight holds the cards or the seat that won; gold leaf, brass letters and the winning cards
+  are exempt from the dim. Chess adds rays of light in the smoke on my win.
+- **The lamp that cools on defeat.** No celebration: the lamp turns cold ((0.70, 0.80, 1.0)
+  poker; a (0.70, 0.84, 1.08) grade in chess), drops to about half, the colour drains (poker
+  saturation 0.55, chess 0.6) and the words land quietly.
+- **Light caught on the card (sheen).** To mark a card, its face flares (+0.9 in 0.07 s, back in
+  0.45 s) and a few glints fly off its edge; a run of light along an arc over the felt links
+  cards. Nothing is drawn around a card: a gilded card, or an option of the mint chooser, lights
+  its own edge.
+- **Impacts are matter.** A card slams with a 6% scale overshoot that settles back, dust and a
+  thud; chips land with a thud, a dent ring pressed into the nap and dust; big hits add sparks, a
+  hit stop (70 to 90 ms) or a ripple that bends the image.
+- **Banned in this language:** confetti, big glows and auras, words over chips or cards, and a
+  card resting on another card.
+- **Flash and bloom differ by table.** Poker never flashes the screen (its mockup keeps `flash()`
+  as a no-op) and blooms only past a threshold of 2.0, so bloom is a short glint on an edge; the
+  21 follows poker when its table is redone. Chess keeps what the owner approved in
+  `xadrez-motor`: a short tinted flash with the hit stop when I break a minor piece or a rook,
+  when I take the queen, on the mating blow and on the king's burst (`scene.js`, `flash()`), and
+  bloom from 1.2 (0.8 without float targets, `engine.js`) at strength 0.9 (`scene.js`).
 
 ## 7. Sound
 
@@ -288,7 +335,9 @@ The grain sits under every plate and is too faint to move these ratios.
 ## 9. Anti-Patterns (Banned)
 
 - A moving background, a CRT film, neon outer glows, anything that loops at rest (except the
-  poker table's five, §10, and the chess table's lamp, dust and live terrain, §11).
+  poker table's smoke, plate sheen, running hourglass and open mint chooser, §10, with `main`'s
+  oval table keeping its five loops until then, §6 status; and the chess table's lamp, dust and
+  live terrain, §11).
 - Mint or ultraviolet on anything that is not chaos. (Chess terrain is matter, not chaos ink:
   Lava orange, Ice blue, Fog smoke, §11.) Black + `#ffc000` on anything that is
   not victory, boss or ascension.
@@ -298,116 +347,257 @@ The grain sits under every plate and is too faint to move these ratios.
 - Inter, gradient text, Limelight for paragraphs.
 - Emoji in the interface (suits are typographic glyphs, not emoji).
 - Em dashes in interface copy; generic filler copy ("Unleash", "Seamless").
-- Confetti outside a tier 2+ win (21), a rung 3+ win (poker), my taking of the queen and my checkmate (chess), the match victory and the chaos announcement; flicker or
-  strobe effects; custom cursors.
+- Confetti: gold leaf takes its place (§6, "Matter and light"). Only the 21 (a tier 2+ win, the
+  match victory, the chaos announcement), and the oval poker table and the chess table in `main`
+  (poker from rung 3; chess on my taking of the queen and my mate), keep it until they move to the
+  kit (§6 status, §11 status); no new surface uses it. Flicker or strobe effects; custom cursors.
+- Screen flashes (a white or coloured flash over the image, a flash in post), except the short
+  impact flashes of the approved chess table (§6, "Flash and bloom differ by table"). The 21's
+  tier 3 flash and the oval poker table's flash in `main` go with their redos.
+- Big glows, halos and auras around objects or words. Light comes from the lamp and from the
+  chaos object that casts it; bloom is only a short glint on an edge. (The fire aura of the 21,
+  and the fire aura and rim glow of the oval poker table in `main`, go with their redos.)
+- On the WebGL tables and in the kit (§6, "Matter and light"):
+  - words over chips or cards: brass words land on free felt, a bot's words on its own plate;
+  - a card resting on another card (a spied card slides beside its partner, winning cards light
+    where they are, gold leaf never rests on a card);
+  - rings drawn around a card to mark it (it catches the light instead, and the card's own edge
+    may light: a gilded card, a chooser option).
+
+  The 21 keeps its cursed-card ring (§2, §4) and its overlapping hand, and `main`'s oval poker
+  table keeps its rings on the wild and the spied card and its "All-in" stamp over the board,
+  until their redos (§6 status).
 - Hover-only affordances (phones have no hover); targets under 44 px.
 - `h-screen`, horizontal scroll at 360 px, z-index values outside the scale.
 - Game rules in components: the view from the server decides what is legal and what to show.
 
 ## 10. Mesa de poker
 
-Approved on 07/10/2026 from the detailed mockup (spec F2 §7.1); the desktop layout, the motion
-and the rest on 07/10/2026 too (spec "Mesa de poker: espaço, movimento e vitórias"). Code:
-`frontend/src/games/poker/` and `frontend/src/table/`.
+> **Status:** the target table. It ships with spec F2 §10 (revision of 20/10/2026, deliveries
+> 4 to 6); until then `main` still runs the oval table and the table in motion, as recorded in
+> the git history of this section.
 
-- **Layout.** You sit at the bottom; the others follow clockwise on the rim of the oval. Phone:
-  the oval is 4:5 inside the content column, 7:5 from `sm`, your seat in the bar pinned to the
-  bottom. From `lg`, **layout A "Palco"** (`DeskTable`): the table box is 30:17, as large as the
-  screen allows under the header and over the bar, never narrower than 40rem (a 1280 × 720 or
-  1366 × 768 laptop keeps the bar on screen without scrolling); your cards (84 × 118) lie on the
-  felt at the bottom with your hand's name to their left and your chaos cards to their right;
-  every action is on one bar under the table (balance, turn, Desistir, Pagar, Aumentar para X in
-  one tap, and from `xl` the presets). Positions come from
-  `table/geometry.ts`, in pixels of a 1200 × 680 box.
-- **The rail.** A lacquered bordeaux rail (24 px on the desktop, 10 px on a phone) runs around
-  the felt with a gold rule; it is its own element under the felt.
-- **On the desktop felt** (`FeltPieces`, `table/pile.ts`): the chips always add up to the amount
-  they show, and a pyramid decides which: a few of the top chip the amount can hold (it holds a
-  chip once it is worth 1.6 of it), more of each chip below.
-  - **A bet**: towers of up to 20 in a row, loose chips at the end and its amount beside them;
-    30 chips at most, full at 1.000.
-  - **The pot**: what is already in the middle, as a pile that grows with it (a curve, 120 chips
-    full at 4.000, every chip of a table of four); past full the same chips color up. Each color
-    stands 12, 9, 6 and 3 high, the tallest at the back, and the bigger the pile, the more chips lie
-    loose along its front (one for every 16, 8 at most). The pile fits between the board and my
-    cards; "Pote X" (every chip in) stands to its right.
-  - The deck sits left of the board
-  with the burned cards by it; the dealer's ivory disc lies in front of the button's seat and
-  slides on each hand (the D badge stays on a phone, and for screen readers on the desktop).
-- **Your seat bar** ("Seu lugar"): your cards, the name of your hand ("(invertida)" in mint when
-  Mão invertida is on), your turn with the countdown, the balance plaque, the actions and your
-  chaos hand. On a phone it is pinned to the bottom, so your cards stay visible on your turn;
-  nothing about you lives under the oval. On the desktop your cards lie on the felt and the rest
-  is the bar under the table; while a finished hand is staged on the felt, your live hand waits
-  in the bar.
-- **The plate** (`SeatPlaque`), 88 px on a phone, 112 px from `sm`, 124 px on the desktop table:
-  - two face-down cards peek from behind its top edge (24 × 34 on a phone, 40 × 56 from `sm`);
-  - name, then chips or the status: Desistiu and Fora in `ivory-dim`, **All-in in Limelight
-    `gold-light`** (the most dramatic state on the table);
-  - on its turn, a `gold-light` border, the countdown and the draining ring, with a light on the
-    felt in front of it;
-  - on a phone **the bet hangs under the plate in a pill** (a chip and the amount on `felt-edge`; on the
-    desktop it lies on the felt as a stack), and **D,
-    SB or BB sits in a badge on its top-right corner** (D ivory, the blinds lacquer with a gold
-    rule). On a 304 px table no spot on the felt clears both the plates and the board, so only
-    your own bet and marker lie on the felt, in front of you;
-  - a tap opens the public stats in a popover under the plate, over the felt, so the plate never
-    moves;
-  - Carta espiã: the spy sees the spied card face up behind the plate with the chaos ring and the
-    pill "você espiou"; everyone else sees "X espiou Y" on the target.
-- **Board and pot.** Five positions, 40 × 56 on a phone and 72 × 100 on the desktop table. The wild card
-  wears the chaos ring with "curinga" in mint under it, once it is dealt. Under the board, the
-  pot plaque in Limelight with each side pot in `ivory-dim`.
-- **The action bar.** On a phone Desistir, Pagar and Aumentar share one row of `tight` buttons;
-  the amount to call sits under "Pagar" so five digits still fit a third of the row. Aumentar
-  opens the sizing (½ pote, Pote, All-in, the amount, the slider, then Voltar and "Aumentar para
-  X"), so a raise takes two taps and a stray tap never raises. From `lg` everything is visible
-  at once and a raise is one tap. Accessible names stay whole ("Pagar 80", "Aumentar para 160").
-- **Table cards** (`TableCard`) have both faces; which one shows follows the angle of the turn
-  (`tc-down`), never `backface-visibility`, so a browser that flattens 3D still shows the back.
-- **Motion** (`table/`): after every render the table is read from its data hooks
-  (`data-card-key`, `data-bet-key`, `data-reward="pile"`, the disc) and the difference is
-  played; React always draws the final state. Each action plays as its view arrives; a street
-  waits for the chips in flight, gathers, then deals; a new hand waits for the staging.
+Approved on 20/10/2026 from the mockup `poker-motor`, played by the owner in three rounds (spec
+F2 §7 and decisions 9 to 20, contract `.impeccable/surfaces/frontend-src-games-poker.md`,
+composition "O poço de luz"). It replaces the oval DOM table and the "mesa em movimento"; from
+those the poker keeps only the recorded sounds and GSAP. Code: `frontend/src/games/poker/`.
+Values below come from the mockup (`index.html` for the HUD, `render.js`, `mesh.js`, `art.js`
+and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`).
 
-  | Event | Motion |
+- **An engine, not a page.** One WebGL2 canvas holds the whole table; the HUD is DOM over it.
+  The render uses the screen's own density (phone up to 3x, desktop up to 2x); a slow device
+  drops effects, never resolution. **No flat table:** without a GPU the same WebGL runs in
+  software in the **lite mode** ("modo leve", below).
+- **Camera and composition.** Orthographic 3/4: 45° on the desktop, 62° on the phone (a stage
+  under 640 px wide is a phone). The room is near black (`#050807` around the canvas) and the
+  table lives in one pool of lamp light. Desktop: a long oval, semi-axes 5.5 × 3.1 world units,
+  framed with its far seats' medallions inside the stage minus the HUD (top 112 px, bottom 96,
+  sides 24; 88 and 70 under 800 px tall). Phone: the whole screen is the table, a superellipse
+  (exponent 5, half-width 3.0, the length fitted to the screen, at least 5.6) whose leather's
+  outer edge meets the screen's sides.
+- **The lamp.** One warm lamp (linear (1.0, 0.86, 0.66)) at height 8.6 and 1.08 times its base
+  intensity (11.5 and 1.55 times on the long phone table, about 1.44 times the desktop), a soft
+  pool (cone half-angles 0.3 to 0.9 rad on the desktop, 0.42 to 0.92 on the phone; the shader takes
+  their cosines) and a shadow map (2048, PCF over four Poisson taps). It never sways. When the turn
+  changes its pool slides 40% of the way toward the acting seat (30% on the phone) in about half a
+  second. **Light rules:** calm and sharp; no animated haze, no screen flash; bloom starts at 2.0,
+  so only a short glint on an edge blooms; a filmic tone curve, a vignette (0.9) and a light
+  adaptive sharpen without halos; card and chip atlases sampled a little sharper than their mips.
+- **Materials** (linear albedos from the shaders):
+  - **felt:** green wool (0.010, 0.074, 0.036) with visible fibres toward (0.022, 0.12, 0.062)
+    that catch the lamp, a quarter darker toward the rail, a fine printed gold line 0.62 inside
+    the edge;
+  - **bordeaux leather:** a padded cushion (0.105, 0.006, 0.014), pebbled, two stitched seams
+    with gold-brown thread (0.62, 0.48, 0.25) and a brass filet;
+  - **rosewood:** the apron, dark with a wavy figure, a reddish heart and open pores, under a
+    clear lacquer; ebony for small fittings;
+  - **black lacquer:** the card box; **bordeaux lacquer:** the blind discs;
+  - **brass:** polished and faintly brushed, F0 (0.95, 0.74, 0.40), roughness 0.22 to 0.30;
+    the name plates are brushed brass with the letters cut and filled with black enamel.
+- **Cards.** 0.62 × 0.87 world units, with thickness and the lamp's broad soft sheen, never a
+  mirror that washes the ink out. Faces: ivory stock `#fbf7ec` with a faint grain, a gold rule
+  `#c9a23c` inside the edge, the index in Josefin Sans 700, `#b3142a` red and `#15151a` ink.
+  **J, Q and K wear art deco court figures**: a gold-framed double panel mirrored about a
+  divider with a gold boss, a sunburst behind the head, skin `#f3e6cc`, gold `#e7c96a` outlined
+  `#7a5a14`, the suit's colour with a second one (ink for red suits, green `#14583c` for black).
+  The ace's pip sits in a gold sunburst ring. Back: bordeaux `#3a0b15` with a gold lattice inside
+  a double `gold-light` rule and the house "C" in Limelight on a lacquer oval. The joker is a deco
+  jester on chaos ink.
+- **Clay chips only** (no mother-of-pearl plaques): radius 0.19, 0.034 thick, six inserts on the
+  edge, the face art embossed.
+
+  | Value | Body | Inserts |
+  |---|---|---|
+  | 1 | pearl grey `#a7b0ad` | `#f3ebd9` |
+  | 5 | ivory `#efe6cf` | `#7a1424` |
+  | 25 | bordeaux `#8c1527` | `#f3ebd9` |
+  | 100 | onyx `#1b1b21` | `#f3ebd9` |
+  | 500 | **yellow** `#d4af37` | `#1b1b21` |
+
+  Amounts break into a pyramid (a few 1s, 5s and 25s, then the big chips; 500s only while 1,000
+  or more is left). Chips stand in **heaps of columns** on a hex grid (pitch 0.41: never one
+  inside another), the tallest at the back; a heap holds **at most 7 columns** (9 in the pot) and
+  past that grows upward. A bet is a short row along the rail, 4 columns a row. **My chips are
+  the HUD's balance:** no heap is drawn in front of me; a pot I win flies to my hand.
+- **Seats.** Each seat is a **brass medallion** (a monogram in Limelight over a dark disc with 24
+  gold rays and a `gold-light` ring, until the portraits arrive) above a **brass plate** (1.60 ×
+  0.40) with the name in Limelight and the stack or status under it, engraved. They stand on the
+  rail turned to the camera, leaning back like a lectern so they never mirror the lamp; on my side
+  of the table they step out onto the wood. On screen a plate is never narrower than 150 px on the
+  desktop, 92 px on the phone. The acting seat's plate lights up; a folded seat dims (55%), an
+  eliminated one goes dark. **A bot's plate is where it speaks:** its action is engraved for a
+  moment with a knock of brass ("Aposta 120", "Aumenta 180", "Paga 40", "Passa", "Desiste",
+  "Tempo esgotado" in the time-out red, "All-in"), its showdown hand name stays engraved until the
+  next hand, its Coringa shows as "Curinga 7♦", and its chaos cards show as up to two small
+  engraved card backs at the plate's right end.
+- **Dealer kit and props.**
+  - card box: black lacquer walls with brass caps, corner posts, band and foot, the deck's backs
+    inside, standing on the felt (desktop: near the far rail; phone: left of the middle);
+  - burn pile on the felt left of the board (the phone has no felt to spare: the burned card is
+    tucked back under the box);
+  - dealer disc: ivory `#f6efdc`, "D" in `#2a1a08`, rim `#b8922e`; SB and BB: bordeaux lacquer
+    `#6b1020`, letters `gold-light`, rim `gold`; on the phone they ride on top of the blind's bet;
+  - **brass hourglass** for the turn (it replaces the gold ring): its sand runs out over the 30 s;
+    it travels to the next player turning over in 0.42 s; under 5 s it trembles each second with a
+    warning tick. Playing a chaos card turns it over to a full 30 s where it stands (the server
+    restarts the turn, spec F2 §3.5; the mockup only pauses it while the card plays). Desktop: on
+    the leather beside the acting plate (mine: right of my cards). Phone: only on my turn; a bot's
+    turn shows by its lit plate and the lamp;
+  - a brass loupe (Carta espiã);
+  - **desktop only**, at the edge of the light in the bottom corners: two rosewood side tables,
+    an onyx ashtray with a cigarette in a long ebony and brass deco holder whose smoke rises in
+    the light, and a cut-glass tumbler (real facets, refracting what is behind) with whisky and
+    two ice cubes. No dust motes: on screen they read as insects.
+- **Fitting: nothing touches anything on screen.** No object touches another as it appears on
+  screen: cards, chip columns (with the height they hide behind them), the box, discs, the
+  hourglass, plates and medallions, and brass words at the height they float. Every seat's spots
+  (cards, heap, bet, hourglass, button, blind), the pot, the box, the burn pile and the active
+  chaos cards come from a footprint search over the felt, for six seats on the desktop (the right
+  side mirrors the left) and for the phone (measured at a 390 × 844 table). Brass words look for
+  free felt near their speaker and shrink before they move. A fit test runs the full table (every
+  seat with chips, bet and cards, board, pot, discs, the hourglass at each seat, open hands, the
+  full fan of active chaos cards and my chaos cards) at the reference sizes and fails on any
+  touch.
+- **Desktop layout** (reference 1440 × 900): the oval centred with up to six seats on its rim, me
+  at the bottom, my two cards lying on the near felt; board in the middle (five spots 0.68 apart),
+  the pot between the board and my cards, the active chaos cards beside the pot, my chaos cards on
+  the felt left of my hand. The chaos cartouche at the top centre (470 px); the action bar of
+  brass and lacquer plates across the bottom (HUD, below).
+- **Phone layout** (tested at 390 × 844 and 412 × 915): **felt edge to edge**, the leather as the
+  screen's frame. The cartouche on top over the felt; the others in **2 + 1 + 2** (two on each
+  long side, one at the top; fewer players keep the same slots: 2 → top, 3 → the two high sides,
+  4 → low sides and top, 5 → the four sides); board and pot in the middle with a free band for
+  brass words; my cards large at the bottom with the balance and "Sua vez" on the left, and my
+  chaos cards standing between the balance and my cards; the action bar at the foot.
+- **Chaos as objects** (personal cards, no announcement, spec F2 §3.5). A played card flies from
+  the player's hand or plate to the middle (a full turn, 0.5 s), slams with a boom, throws mint
+  light on the felt and mint sparks; several fan out beside the pot in up to 3 places, and from the
+  4th they stack on the 3rd. The cartouche lights with the names and whose they are ("Coringa
+  (você, A Rocha)"); on the phone the name also lands in brass in the middle band. With no card
+  active: "Sem caos ativo" / "Cada jogador tem suas cartas de caos e pode jogá-las na sua vez",
+  the rule in gold at 55% over lacquer; with chaos off, "Caos desligado" over "Poker clássico".
+  - **Coringa:** mine burns in mint flame (1.3 s) into the jester; another's gives its card a mint
+    flash and its plate reads "Curinga 7♦".
+  - **Mão invertida:** the board cards spin end over end, the light comes from under the felt and
+    the lamp drops to 55%; my hand's name carries "(invertida)" in mint.
+  - **Carta espiã:** the brass loupe glides to the target; the spied card slides out beside its
+    partner (never onto it) and opens only for the spy, under the glass.
+  - **Três cartas:** the third card comes off the deck while the other two make room.
+  - At the end of the hand the active cards leave like folded cards.
+  - Tapping one of my chaos cards opens a chaos-ink box with "Guardar" and "Jogar a carta" (mint
+    button). **Coringa and Espiã open the mint chooser:** a chaos-ink panel with a 1 px mint border
+    (radius 10 px) under the cartouche ("Escolha a carta que vira o seu curinga", or the opponents
+    in the hand), while the options on the table breathe in mint and take a direct tap. A Coringa
+    played before the flop opens the chooser when the flop lands, among its three cards; an Espiã
+    with a single opponent in the hand goes straight to them, with no chooser.
+- **My win: the hand gives the signature, the pot gives the volume.** The cards of the made hand
+  **light up where they are** (they rise a little and gild one by one, 70 ms apart; the rest step
+  back into the dark); no card passes over another.
+
+  | Hand | Signature |
   |---|---|
-  | New hand | the old cards back to the deck, the disc slides, the deck riffles twice |
-  | Deal | each card spins off the deck to its place, 92 ms apart from the small blind; mine turn up last, with a gold shine |
-  | Check | the plate dips twice with two ripples and two knocks |
-  | Call | 2 to 4 chips arc onto the stack, which takes each one as it lands; a light on the felt |
-  | Bet, raise | more chips, a higher arc, the amount slams (54 px) and shrinks into its pill, a gold ring, sparks, the plate flares |
-  | Pot-sized or more | all that, 76 px, plus a camera punch, a 7 px quake, a vignette and a low thump |
-  | Fold | the cards lift and are thrown spinning to the middle, kick up felt dust, skid and fade; mine turn down first |
-  | Time out | the ring goes red, the plate trembles each second; at zero the fold with "Tempo esgotado" |
-  | Street | the bets swirl into the pot, the pile grows; a burn, then the flop lands stacked, fans and turns one by one |
-  | River (live) | the camera leans in, the edges darken, two heartbeats, the card peeks and turns with a flash |
-  | Another's win | the pile breaks into chips that fly to the plate, "+X" slams over it, "Ganhou X" |
+  | no showdown | the pot bursts with sparks and flies to me |
+  | high card | the card catches the light |
+  | pair / two pair | a run of gold light arcs over the felt from one card to its twin (two arcs, the second stronger) |
+  | trips | three blows, each card catching the light, gold leaf |
+  | straight | the light runs along the five in order, a rising note on each, then a chord |
+  | flush | the five light in turn and the suit burns into the felt (only its edge glowing as embers, cooling) |
+  | full house / quads | the cards catch the light one by one, blows (quads: a ring of force over the felt and a hit stop), fanfare, gold leaf |
+  | straight flush, royal, five of a kind | the room dims, a spotlight on the hand, the light runs twice, a gong, a rain of gold leaf |
 
-  A pill over the seat says each action (plain, gold for bets and raises, dim for folds, danger
-  for a time out) and a polite live region says it once. Under reduced motion only the pills
-  and the sounds remain; on a phone the particles halve.
-- **At rest** (the live table only; nothing under reduced motion): a warm lamp drifts over the
-  felt (14 s), a light runs along the gold rim (15 s), a star twinkles every 1.1 to 2.5 s on a
-  chip, the disc or the rim, and on the desktop dust floats in the lamp's light and my cards
-  tilt toward the mouse with a gloss. The felt watches its own frames in 3 s measures: when the
-  median frame is slower than 25 fps (a browser drawing without the GPU: 12 fps on a laptop that
-  holds 60 without them), the lamp, the rim light and the dust go out until the tab closes. A
-  30 fps cap (battery savers) keeps them; a few long stalls and a hidden tab do not count.
-- **My win on the desktop:** the ladder (§6) plays above the board, 1.3 times larger: the cards
-  fly to a row 130 px over it, the name stands between that row and the board, and the amount
-  pops where the pot lies; the chips leave the pot's pile for my balance.
-- **All-in** (spec F2 §7.2; instant, never waits behind a staging, nothing under reduced motion):
-  - mine: my chips fly from the balance to the felt in front of me, "All-in" stamps over the middle
-    of the table (Limelight, 64 px, the reward-pop gold) with a shockwave, the oval's gold rim flares,
-    the stage shakes 8 px with a short flash and a low boom; my seat bar shows "All-in" instead of 0;
-  - another's: a 30 px "All-in" stamp over their plate, a ring and sparks, their bet pill bumps,
-    and if I am the one to decide, Pagar pulses twice;
-  - an all-in run-out on the stage: the hands turn up first; each missing card lands face down and
-    rocks (`reward-wobble`, 640 ms for the turn, 1,440 ms for the river) before it turns, under a
-    vignette and a double heartbeat that quickens for the river. Hand names wait for the full board.
+  Then **the pot runs first**: it bursts into a fountain of chips that rains onto my hand while the
+  **balance counts up** with coin ticks; only then does the hand's name land in brass where the pot
+  stood (larger for higher rungs; the ceremony alloy from straight flush up). "+N" lands on the open
+  felt right of the board (desktop) or beside the balance (phone). **The volume** grows with the pot
+  in big blinds (capped at 200): chips in the fountain 16 to 60, gold leaf, shake, the length of the
+  count. Layers: "Dobrou!" (gold leaf burst, fanfare), "Eliminou X" (gong) and **win streaks**: the
+  pill "N seguidas" in the HUD and, from the second, a climbing arpeggio, more gold leaf and the
+  camera leaning in a little. Another's win: its plate pops, the chips fly to its heap, "+N" lands
+  near it.
+- **Showdown suspense.** The hourglass leaves the table, the camera leans in (desktop 5%, phone
+  1.5%) under a rising sound, the hands open one at a time, card by card (0.17 s apart), each
+  slamming; if my hand is live, two heartbeats before the last; a pause; then the result. **My
+  hand's name shows only in the result**, never during the hand.
+- **Impacts.**
+  - deal and streets: the flop lands face down, fans and turns where it lies, card by card, each
+    slamming on the felt; turn and river turn with weight; a river with my hand live leans in, two
+    heartbeats, a peek, then the turn;
+  - bets land with a thud, a dent ring in the nap and dust, harder the bigger; each call stamps in
+    brass over free felt by its speaker (a bot's on its plate), sized by what it costs relative to
+    the pot; a pot-sized raise adds a camera punch and a low boom;
+  - check: two knocks, two dent rings; fold: the cards are tossed a little forward and fade;
+  - all-in: the camera leans in, a low swell, "All-in" in brass with a ripple, and a 70 ms hit
+    stop when the chips land; an all-in run-out rocks each missing card (0.64 s turn, 1.44 s river)
+    under heartbeats before it turns.
+- **Ceremonies at the end of the match.**
+  - **Victory:** the room dims, the button, the blinds and the hourglass leave the table, a
+    spotlight on my seat, the lamp leans to me, brighter and warmer; "Vitória" lands letter by
+    letter (0.16 s apart) in ceremony brass, a gong, a fanfare, a rain of gold leaf. Then the end
+    panel: black with a `ceremony` inset rule, "Vitória" in `#ffc000`.
+  - **Defeat:** the lamp cools to (0.70, 0.80, 1.0) at 55%, the colour drains to 55% in 1.6 s, a
+    cooling sound, "Fora em Nº" lands slowly and quietly in plain brass. Then the end panel in
+    bordeaux lacquer.
+- **Sound** (`audio.js`). Recorded Kenney samples (CC0) for cards and chips (shuffle, slide,
+  place, shove, fan, chip lay, chips handle and collide) and synthesized effects: knock, card slam,
+  thud, brass stamp, boom, ticks and pings, chord, arpeggio (streak), fanfare, gong, heartbeat,
+  riser, swell, whoosh, sparkle, leaf, flame, lens, sand (hourglass), warning tick, cool, coin.
+- **HUD** (DOM over the canvas, Limelight for names and amounts, Josefin Sans for what is read):
+  - the chaos cartouche (§4), 470 px on the desktop, full width with a one-line description on the
+    phone;
+  - my corner: the balance (Limelight 2.1rem, 1.5rem on the phone, `gold-light`, tabular, counts
+    up when I win), my hand's name at the result, the "N seguidas" pill, "Pote X · Blinds a/b";
+  - "Sua vez N" in a lacquer pill with a `gold-light` rule, `danger` under 5 s;
+  - the action bar of brass and lacquer plates: Desistir (danger), Passar or Pagar X, ½ pote,
+    Pote, All-in, the slider (150 px) and Aumentar para X (gold leaf, `#fff0b8` → `#e2c065` →
+    `#c9a23c` → `#9a7826`, border `#7a5a14`; "Apostar X" when nobody has bet). Plates are pills at
+    least 46 px tall with a 1 px `gold` border over lacquer (`#13211a` → `#070d0a`) and a hard drop
+    (`0 3px 0` black 55%). On the phone: Desistir, Pagar and Aumentar in one row (1fr 1fr 1.25fr),
+    the sizing row above it on my turn. When I am all-in the bar says "All-in" and drops the sizing
+    and Aumentar;
+  - table gestures on top: drag from the chips to raise (a pill follows the finger: "Aumentar para
+    X"), throw my cards to the middle to fold ("Solte para desistir"), double tap the felt to check.
+    My cards turn up by themselves; holding one lifts it and tilts it toward the lamp;
+  - panels ("Nova partida", the end): bordeaux lacquer (`#5e1526` → `#3b0b17` → `#23060d`) with an
+    inset brass rule (`#b8922e`), radius 8 px; choices as sunken lacquer plates, the chosen one in
+    gold leaf;
+  - a polite live region says each action once; the seats, the board and my hand are listed for
+    screen readers.
+- **At rest** (the live table; nothing under reduced motion or in the lite mode): the lamp holds
+  still; the cigarette's smoke rises (desktop); a slow warm sheen crosses the brass plates; the
+  hourglass runs for whoever acts; while the mint chooser is open, its options breathe.
+- **Reduced motion:** brass words appear in place, hold and fade; no shake, punch, zoom, hit stop,
+  ripple, flying chips, fountain, gold leaf or smoke; the hourglass and the counts jump to their
+  values; numbers and names still show.
+- **Lite mode** ("modo leve"): for software WebGL, or switched on when 180 frames in a row run
+  slower than 22 fps. No MSAA, bloom, haze or smoke, a 1024 shadow map, still at the screen's
+  resolution. The CI tests this mode.
 
 ## 11. Mesa de xadrez
+
+> **Status:** the ladder's queen and mate below, and "The match end", are the target: they ship
+> with the chess match-end redo. Until then `main` throws confetti on my taking of the queen,
+> turns the beaten army to sand and throws confetti on the mate (`scene/captures.ts`,
+> `scene/ceremony.ts`), as recorded in the git history of this section.
 
 Approved from the mockup `xadrez-motor`, played by the owner in six rounds (16 to 18/10/2026;
 spec F3 §8, contract `.impeccable/surfaces/frontend-src-games-chess.md`). Code:
@@ -444,9 +634,15 @@ spec F3 §8, contract `.impeccable/surfaces/frontend-src-games-chess.md`). Code:
   in the book.
 - **The ladder.** A pawn flies to the tray; a minor piece or a rook breaks as glass with a hit
   stop; check stamps over the king; my taking of the queen explodes with its crown, a gold sweep,
-  confetti and "Dama!"; checkmate is a scene (dark room, spotlight, heartbeats, the king cracks
-  and bursts in slow motion, the beaten army runs out as sand, "Xeque-mate" letter by letter).
-  My own losses break too, without celebration.
+  gold leaf and "Dama!"; checkmate is a scene (dark room, spotlight, heartbeats, the king cracks
+  and bursts in slow motion, then the beaten army shatters in a wave from the king outward, the
+  nearest piece first, each one cracking, then bursting into glass; no sand). My own losses break
+  too, without celebration.
+- **The match end** (the kit of §6, "Matter and light"). **My win:** the room goes black but for
+  rays of light in the smoke, "Xeque-mate" lands letter by letter in cast brass (bright gold
+  alloy), and gold leaf is thrown from the two near corners and rains from above, with a fanfare.
+  **My loss:** the lamp goes cold and dim, the colour drains, the letters land in dark copper,
+  nothing falls.
 - **Terrain is matter.** Lava is a crater with a charred rim, glowing seams, bubbles, heat haze
   and orange light on the pieces near it; Ice is a thick slab with cold mist, and the piece it
   holds frosts over; the Fog covers the other side's half under the pieces, and each of my
