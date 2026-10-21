@@ -28,7 +28,7 @@ async def test_events_catalog_filters_by_game(client: AsyncClient) -> None:
         "poker.wild_card",
         "poker.inverted_hand",
         "poker.spy_card",
-        "poker.double_blinds",
+        "poker.three_cards",
     }
     everything = (await client.get("/api/events")).json()
     games = [card["game"] for card in everything]

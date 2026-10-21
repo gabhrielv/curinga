@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+import uuid
 from typing import Any
 
 import pytest
@@ -8,6 +10,7 @@ from fastapi import FastAPI
 from httpx import AsyncClient
 from httpx_ws import AsyncWebSocketSession, WebSocketDisconnect, aconnect_ws
 from httpx_ws.transport import ASGIWebSocketTransport
+from sqlalchemy.exc import DBAPIError
 
 from tests.conftest import ORIGIN
 
@@ -232,3 +235,38 @@ async def test_pausing_and_resuming_over_the_socket(app: FastAPI) -> None:
                 state = await recv(ws)
         for room in app.state.rooms.registry.all():
             room.cancel_tasks()
+
+
+async def test_an_unexpected_error_in_an_intent_answers_internal_error_and_keeps_the_socket(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A failure the services do not expect (here the database refusing the insert) answers the
+    error envelope instead of dropping the socket, and the log never holds the SQL parameters
+    or the payload."""
+
+    async def failing_submit(*args: Any, **kwargs: Any) -> None:
+        raise DBAPIError(
+            "INSERT INTO match_actions (action) VALUES ($1)",
+            {"action": "SECRET-PARAMETER"},
+            Exception("SECRET-CAUSE"),
+        )
+
+    monkeypatch.setattr(app.state.rooms, "submit", failing_submit)
+    caplog.set_level(logging.DEBUG)
+    async with ws_client_for(app) as ws_client:
+        await ws_client.post("/api/auth/guest")
+        async with aconnect_ws("/ws", ws_client) as ws:
+            await ws.send_json(
+                {
+                    "type": "intent",
+                    "match_id": str(uuid.uuid4()),
+                    "expected_version": 0,
+                    "action": {"kind": "fold", "card": "SECRET-PAYLOAD"},
+                }
+            )
+            assert await _error_code(ws) == "INTERNAL_ERROR"
+            await ws.send_json({"type": "ping"})
+            assert (await recv(ws)) == {"type": "pong"}
+    logged = "\n".join(logging.Formatter().format(record) for record in caplog.records)
+    assert "DBAPIError" in logged  # the log says what failed...
+    assert "SECRET" not in logged  # ...but not with what

@@ -192,7 +192,7 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d
             </div>
           </div>
           {onAction && <ActionBar key={`${view.hand}-${view.street}-${view.current_bet}`} view={view} you={you} onAction={onAction} />}
-          {onAction && <ChaosHand view={view} onAction={onAction} />}
+          {onAction && <ChaosHand view={view} name={name} onAction={onAction} />}
         </section>
       )}
     </div>

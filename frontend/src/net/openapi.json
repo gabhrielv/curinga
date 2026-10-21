@@ -352,7 +352,7 @@
       },
       "PokerRoomConfig": {
         "additionalProperties": false,
-        "description": "Spec F2 \u00a73.1.",
+        "description": "Spec F2 \u00a73.1: the chaos is on or off (no chosen cards, no draft).",
         "properties": {
           "blind_speed": {
             "default": "normal",
@@ -377,9 +377,7 @@
             "default": "random",
             "enum": [
               "off",
-              "chosen",
-              "random",
-              "draft"
+              "random"
             ],
             "title": "Events Mode",
             "type": "string"

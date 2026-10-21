@@ -6,6 +6,7 @@ import contextlib
 import json
 import logging
 import time
+import traceback
 from typing import Any
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -125,6 +126,19 @@ async def ws_endpoint(websocket: WebSocket) -> None:
                 await _dispatch(rooms, conn, user, message)
             except AppError as exc:
                 await send_error(exc.code, exc.message)
+            except WebSocketDisconnect:
+                raise
+            except Exception as exc:
+                # A bug or a database failure: the player gets the envelope and keeps the socket.
+                # The log says what failed and where, never the error's text (a database error
+                # carries the SQL and its parameters) nor the payload.
+                log.error(
+                    "unexpected %s handling %s\n%s",
+                    type(exc).__name__,
+                    type(message).__name__,
+                    "".join(traceback.format_tb(exc.__traceback__)),
+                )
+                await send_error("INTERNAL_ERROR")
     except (WebSocketDisconnect, RuntimeError):  # the peer left, or we closed it (sign-out)
         pass
     finally:

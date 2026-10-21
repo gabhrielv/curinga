@@ -1,4 +1,4 @@
-"""Builders for poker engine tests: chosen stacks, button and cards."""
+"""Builders for poker engine tests: chosen stacks, button, hand number, chaos hands and cards."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
-from app.engine.events.scheduler import SchedulerState
 from app.engine.poker.hands import new_deck
 from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action, Phase, Player, PokerConfig, PokerState
@@ -14,20 +13,40 @@ from app.engine.poker.state import Action, Phase, Player, PokerConfig, PokerStat
 R = PokerRules()
 
 
-def table(chips: Sequence[int], button: int = 0, **config: Any) -> PokerState:
-    """Hand 1 with these stacks (0 = already eliminated) and this button, blinds posted."""
+def table(
+    chips: Sequence[int],
+    button: int = 0,
+    *,
+    hand: int = 1,
+    chaos: Mapping[int, tuple[str, ...]] | None = None,
+    **config: Any,
+) -> PokerState:
+    """Hand ``hand`` with these stacks (0 = already eliminated), this button and these chaos
+    hands held before it starts (the hand's own deal comes on top), blinds posted."""
     cfg = PokerConfig(seats=len(chips), **config)
     state = R.setup(cfg, bytes(16))
-    players = tuple(Player(seat=i, chips=c, eliminated=c == 0) for i, c in enumerate(chips))
+    held = chaos or {}
+    players = tuple(
+        Player(seat=i, chips=c, eliminated=c == 0, chaos_hand=held.get(i, ()))
+        for i, c in enumerate(chips)
+    )
     before = replace(
         state,
         phase=Phase.HAND_END,
-        hand_no=0,
+        hand_no=hand - 1,
         button=button,
         players=players,
-        scheduler=SchedulerState(pool=state.scheduler.pool),
         last_hand=None,
+        recent_hands=(),
     )
+    if hand > 1:  # the button moves on when a later hand starts: start it one live seat back
+        seats = len(chips)
+        back = next(
+            (button - step) % seats
+            for step in range(1, seats + 1)
+            if not players[(button - step) % seats].eliminated
+        )
+        before = replace(before, button=back)
     return R._run(before)[0]
 
 
@@ -43,6 +62,21 @@ def rig(state: PokerState, holes: Mapping[int, str], board: str = "") -> PokerSt
 
 def act(state: PokerState, seat: int, kind: str, amount: int = 0) -> PokerState:
     return R.apply(state, Action(kind, seat, amount=amount)).state  # type: ignore[arg-type]
+
+
+def play(
+    state: PokerState, seat: int, index: int = 0, card: str = "", target: int = -1
+) -> PokerState:
+    """``seat`` plays the chaos card at ``index`` with this choice."""
+    return R.apply(state, Action("play_card", seat, index=index, card=card, target=target)).state
+
+
+def next_hand(state: PokerState) -> PokerState:
+    """Everyone folds to the last seat, so the next hand starts."""
+    hand = state.hand_no
+    while state.hand_no == hand and state.phase is Phase.BETTING:
+        state = act(state, state.to_act, "fold")  # type: ignore[arg-type]
+    return state
 
 
 def total_chips(state: PokerState) -> int:

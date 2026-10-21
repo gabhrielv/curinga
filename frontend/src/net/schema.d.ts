@@ -339,7 +339,7 @@ export interface components {
         };
         /**
          * PokerRoomConfig
-         * @description Spec F2 §3.1.
+         * @description Spec F2 §3.1: the chaos is on or off (no chosen cards, no draft).
          */
         PokerRoomConfig: {
             /**
@@ -358,7 +358,7 @@ export interface components {
              * @default random
              * @enum {string}
              */
-            events_mode: "off" | "chosen" | "random" | "draft";
+            events_mode: "off" | "random";
             /**
              * Fill With Bots
              * @default true

@@ -79,6 +79,6 @@ export function detectPoker(prev: PokerView | null, next: PokerView, seat: numbe
   for (const e of next.events.pending) if (!known.has(`${e.id}:${e.owner}`)) out.push({ kind: 'chaos', id: e.id })
   const had = prev.you?.chaos_hand.length ?? 0
   const has = next.you?.chaos_hand ?? []
-  if (has.length > had && (next.phase === 'discarding' || next.phase === 'over')) out.push({ kind: 'card_won', id: has[has.length - 1]! })
+  if (has.length > had && next.phase === 'over') out.push({ kind: 'card_won', id: has[has.length - 1]! })
   return out
 }

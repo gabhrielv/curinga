@@ -134,8 +134,10 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, tool
                     {inverted && !staging && <span className="text-base text-chaos-mint"> ({t('poker.inverted')})</span>}
                   </p>
                 )}
-                {onAction && <ChaosHand view={view} onAction={onAction}
-                  className="pointer-events-auto absolute left-full top-1/2 ml-6 w-56 -translate-y-1/2" />}
+                {/* An open choice grows upward from the bottom of my cards, so it never slides under the bar; on a
+                    short screen its solid plate may cover the pot's words while it is open. */}
+                {onAction && <ChaosHand view={view} name={name} onAction={onAction}
+                  className="pointer-events-auto absolute left-full top-1/2 ml-6 w-56 -translate-y-1/2 data-choosing:top-auto data-choosing:bottom-0 data-choosing:w-72 data-choosing:translate-y-0" />}
               </div>
             </div>
             {/* The bar may run wider than the table (a short screen makes the table narrow), up to 78rem. */}

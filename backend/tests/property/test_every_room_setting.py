@@ -1,9 +1,10 @@
 """Every room setting the API accepts, played to the end through the room's game adapter.
 
 Each setting gets one seeded match whose seats mix the ways a seat is played in a room: a person
-choosing any legal action (chaos cards included, on and off turn), a person who keeps every chaos
-card, a bot of the room's rotation, the bot that takes over a disconnected person (chess: a
-person who leaves and loses by abandonment), and the turn clock running out (chess: the flag).
+choosing any legal action (chaos cards included: in the 21 on and off turn, in poker on the turn
+with a choice for what the card needs), a person who keeps every chaos card, a bot of the room's
+rotation, the bot that takes over a disconnected person (chess: a person who leaves and loses by
+abandonment), and the turn clock running out (chess: the flag).
 After every action the engine's invariants hold; at the end the match has an outcome, and its
 action log, sent through the adapter's JSON codec as the event store keeps it, replays to the
 same final state.
@@ -35,6 +36,7 @@ from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
 from app.engine.events.modes import EventsMode
 from app.engine.poker.events import POKER_CARDS
+from app.engine.poker.state import HAND_CAP
 from app.engine.poker.state import Phase as PokerPhase
 from app.services.games import BLACKJACK, CHESS, POKER, GameAdapter, MatchSeats
 from app.services.room_config import (
@@ -83,16 +85,12 @@ def blackjack_rooms() -> Iterator[BlackjackRoomConfig]:
 
 
 def poker_rooms() -> Iterator[PokerRoomConfig]:
-    cards = tuple(c.id for c in POKER_CARDS)
+    """Poker plays its chaos on or off (spec F2 §3.1, decision 16): no chosen cards, no draft."""
     for seats, mode, chips, limit, speed in itertools.product(
-        SEATS, MODES, (1000, 2000), (0, 30, 50), ("slow", "normal", "turbo")
+        SEATS, ("off", "random"), (1000, 2000), (0, 30, 50), ("slow", "normal", "turbo")
     ):
         yield PokerRoomConfig(
-            seats=seats,
-            starting_chips=chips,
-            hand_limit=limit,
-            blind_speed=speed,
-            **_events(mode, cards),
+            seats=seats, starting_chips=chips, hand_limit=limit, blind_speed=speed, events_mode=mode
         )
 
 
@@ -168,10 +166,6 @@ def _chips(state: Any) -> int:
     return sum(p.chips + p.invested for p in state.players)
 
 
-def _people(state: Any) -> Any:
-    return state.players if hasattr(state, "players") else state.seats
-
-
 def _check_poker(before: Any, after: Any, seats: int) -> None:
     assert _chips(after) == _chips(before), "poker chips are never made or lost"
     assert all(p.chips >= 0 for p in after.players)
@@ -182,17 +176,20 @@ def _check_poker(before: Any, after: Any, seats: int) -> None:
         json.dumps(view)
     spectator = POKER.rules.view(after, None)
     assert spectator["you"] is None and not _keys(spectator) & POKER_SECRETS
-    # Chaos cards are playable only with events on and never in a limited match's last hand.
-    cfg = after.config
+    # Chaos cards are playable only with events on, and only by the seat to act.
     for seat in range(seats):
-        if "play_card" in POKER.rules.legal_actions(after, seat):
-            assert cfg.events_mode is not EventsMode.OFF
-            assert not (cfg.hand_limit and after.hand_no >= cfg.hand_limit)
+        view = POKER.rules.view(after, seat)
+        assert all(s["chaos_hand"] is None for s in view["seats"])  # hands show only in "you"
+        assert view["you"]["chaos_hand"] == list(after.players[seat].chaos_hand)
+        assert len(view["you"]["needs"]) == len(after.players[seat].chaos_hand)
+        if "play_card" in view["you"]["legal"]:
+            assert after.config.events_mode is not EventsMode.OFF and after.to_act == seat
 
 
 def _person(adapter: GameAdapter, state: Any, seat: int, rng: random.Random, keeps: bool) -> Any:
     """Any legal action, as a person could send it. A chaos card goes now and then (never, for a
-    keeper), so hands also reach the end of a match full and a won draft forces a discard."""
+    keeper), so hands also reach the end of a match full and (21) a won draft forces a discard.
+    A poker card goes with a choice for what it needs: a board card or a seat to spy."""
     rules = adapter.rules
     legal = rules.legal_actions(state, seat)
     moves = [k for k in legal if k != "play_card"]
@@ -201,6 +198,11 @@ def _person(adapter: GameAdapter, state: Any, seat: int, rng: random.Random, kee
     data: dict[str, Any] = {"kind": kind}
     if kind == "play_card":
         data["index"] = rng.choice(rules.playable_indices(state, seat))
+        if adapter is POKER:
+            needs = rules.card_needs(state, seat, data["index"])
+            for name in ("card", "target"):
+                if name in needs:
+                    data[name] = rng.choice(needs[name])
     elif kind == "discard_card":
         data["index"] = rng.randrange(3)  # one of the three old cards
     elif kind == "raise":
@@ -222,8 +224,8 @@ def _next(
     rng: random.Random,
 ) -> Any:
     rules = adapter.rules
-    # Off turn, a person may play a chaos card now and then (poker: any time in a hand).
-    if rng.random() < 0.05:
+    # Off turn, a 21 person may play a chaos card now and then (poker cards go on the turn only).
+    if adapter is not POKER and rng.random() < 0.05:
         idle = [
             s
             for s, kind in enumerate(kinds)
@@ -251,8 +253,14 @@ def _next(
         return _person(adapter, state, seat, rng, keeps=kinds[seat] == "keeper")
     style = adapter.bot_style(room, seat) if kinds[seat] == "bot" else adapter.takeover_style
     bot_rng = Rng.from_seed(seed, f"bots:{step}:{seat}")
-    payload = adapter.bot_decide(rules.view(state, seat), style, bot_rng)
-    if payload is None:  # a bot with nothing to say waits for its clock
+    view = rules.view(state, seat)
+    if kinds[seat] == "takeover" and adapter.takeover_view is not None:
+        view = adapter.takeover_view(view)  # poker: the takeover never plays the person's cards
+    payload = adapter.bot_decide(view, style, bot_rng)
+    if payload is None:
+        # A pending poker bot always answers (a silent one would freeze the room until its clock);
+        # a 21 bot with nothing to say waits for its clock.
+        assert adapter is not POKER, f"a pending poker {kinds[seat]} gave no answer"
         return adapter.timeout_action(seat)
     action = rules.parse_action(seat, payload)
     return adapter.stamp(action, rng.uniform(0, 2)) if adapter.stamp else action
@@ -280,6 +288,8 @@ def play_room(adapter: GameAdapter, room: Any, seed: bytes, rng: random.Random) 
         white=rng.choice((None, 0, 1)) if adapter is CHESS else None,  # a rematch picks white
     )
     state = rules.setup(adapter.build_config(room, seats), seed)
+    if adapter is POKER:  # a poker match starts with empty hands: nothing carries from the room
+        assert all(not p.chaos_hand for p in state.players)
     log: list[dict[str, Any]] = []
     for step in range(MAX_ACTIONS):
         if state.phase is over:
@@ -298,13 +308,15 @@ def play_room(adapter: GameAdapter, room: Any, seed: bytes, rng: random.Random) 
         else:
             check_transition(before, transition)
             check_views(state)
-        # At most 3 chaos cards; a 4th only while its owner picks which old one to discard.
-        # Chess holds 2 at most, dealt to people only (spec F3 §4.1).
+        # 21: at most 3 chaos cards, a 4th only while its owner picks which old one to discard.
+        # Chess holds 2 at most, dealt to people only (spec F3 §4.1); poker holds HAND_CAP.
         if adapter is CHESS:
             assert all(len(state.hands[s]) <= 2 for s in (0, 1))
             assert all(not state.hands[s] for s in (0, 1) if seats.kinds[s] == "bot")
+        elif adapter is POKER:
+            assert all(len(p.chaos_hand) <= HAND_CAP for p in state.players)
         else:
-            assert all(len(p.chaos_hand) <= 3 + p.pending_discard for p in _people(state))
+            assert all(len(p.chaos_hand) <= 3 + p.pending_discard for p in state.seats)
         stored = adapter.action_to_json(action)
         assert adapter.action_from_json(json.loads(json.dumps(stored))) == action
         log.append(stored)
@@ -341,7 +353,7 @@ def test_every_21_room_plays_to_the_end(room: BlackjackRoomConfig) -> None:
     play_room(BLACKJACK, room, _seed("21", room), random.Random(repr(room)))
 
 
-@pytest.mark.rooms  # 360 settings, about 6 min on one core: `pytest -m rooms -n auto`
+@pytest.mark.rooms  # 180 settings, about 3 min on one core: `pytest -m rooms -n auto`
 @pytest.mark.parametrize("room", list(poker_rooms()), ids=_name)
 def test_every_poker_room_plays_to_the_end(room: PokerRoomConfig) -> None:
     play_room(POKER, room, _seed("poker", room), random.Random(repr(room)))

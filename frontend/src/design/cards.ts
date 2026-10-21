@@ -20,3 +20,10 @@ export function suitOf(card: string): SuitCode {
   const suit = card[1]
   return suit === 'H' || suit === 'D' || suit === 'C' ? suit : 'S'
 }
+
+type Translate = (key: string, options?: Record<string, unknown>) => string
+
+/** A card's spoken name ("7 de ouros", "rei de espadas"): what a card face and a choice of card both read. */
+export function cardName(t: Translate, card: string): string {
+  return t('cards.name', { rank: t(`cards.ranks.${card[0]}`, { defaultValue: rankLabel(card) }), suit: t(`cards.suits.${suitOf(card)}`) })
+}

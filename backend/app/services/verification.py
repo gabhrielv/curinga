@@ -15,7 +15,7 @@ from app.db.session import Database
 from app.engine.core.commit import verify_commit
 from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
-from app.services.games import GameAdapter, MatchSeats, adapter_for
+from app.services.games import GameAdapter, LogDecodeError, MatchSeats, adapter_for
 from app.services.room_config import parse_room_config
 
 
@@ -57,7 +57,7 @@ async def verify_match(db: Database, match_id: uuid.UUID) -> Verification:
     for row in rows:
         try:
             state = adapter.rules.apply(state, adapter.action_from_json(row.action)).state
-        except EngineError:
+        except (EngineError, LogDecodeError):  # refused by the rules, or a row tampered with
             return Verification(False, f"a ação {row.seq} não é válida")
     outcome = adapter.rules.outcome(state)
     stored = match.result or {}
