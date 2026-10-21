@@ -9,10 +9,10 @@
 
 ## 1. Visão
 
-Um web app com **21 (blackjack), Poker (Texas Hold'em) e Xadrez**, cada um com uma camada de **"cartas de caos"**: eventos com gatilho, raridade e duração que alteram as regras no meio da partida, **anunciados com 1 turno de antecedência** para que o caos seja estratégia e não só sorte.
+Um web app com **21 (blackjack), Poker (Texas Hold'em) e Xadrez**, cada um com uma camada de **"cartas de caos"**: eventos com gatilho, raridade e duração que alteram as regras no meio da partida, **anunciados com 1 turno de antecedência** para que o caos seja estratégia e não só sorte. *Revisado em 20/10 (F2):* no poker não há anúncio: cada jogador tem as suas cartas e elas valem na hora, só para quem jogou (menos a Mão invertida); ver a spec F2 §3.5 e §4.
 
 Dois modos:
-- **Multiplayer:** salas privadas por link entre amigos; eventos opcionais (desligados, escolhidos a dedo, aleatórios ou draft).
+- **Multiplayer:** salas privadas por link entre amigos; eventos opcionais (desligados, escolhidos a dedo, aleatórios ou draft). *Revisado em 20/10 (F2):* no poker e no xadrez, os eventos só ficam ligados ou desligados.
 - **Single player:** uma **run estilo Slay the Spire**, com mapa ramificado, lutas normais (jogos clássicos), elites, eventos, loja, descanso, um boss com evento de caos no fim de cada ato e **níveis de Ascensão** infinitos.
 
 ### 1.1 Objetivo e público
@@ -149,7 +149,7 @@ class GameRules(Protocol[S, A]):
 
 ### 4.4 Bots
 - Os bots recebem **somente `view(state, seat)`**, exatamente o que um humano veria naquela cadeira. Bot não trapaceia, e há teste provando isso.
-- **Os bots avaliam jogadas pelo mesmo `RuleContext`**, incluindo eventos ativos **e anunciados**. Com *Mão invertida* anunciada, a força de mão calculada já sai invertida; com *Lava*, a avaliação do minimax pune casas de lava. Por cima disso, cada personalidade tem táticas específicas por evento.
+- **Os bots avaliam jogadas pelo mesmo `RuleContext`**, incluindo eventos ativos **e anunciados** (*Revisado em 20/10 (F2):* no poker não há anunciados: a Mão invertida conta quando está ativa). Com *Mão invertida* anunciada, a força de mão calculada já sai invertida; com *Lava*, a avaliação do minimax pune casas de lava. Por cima disso, cada personalidade tem táticas específicas por evento.
 - A decisão do bot usa o fluxo `bots` do RNG e é gravada no log como `bot_action`.
 - **Poker (F2):** a visão traz estatísticas públicas por jogador (% de mãos jogadas, % de aumentos antes do flop, % de showdowns), contadas só a partir de ações públicas. Todos as veem e os bots se adaptam a elas (spec F2 §6.1).
 
@@ -158,6 +158,8 @@ class GameRules(Protocol[S, A]):
 ## 5. Sistema de eventos (o núcleo)
 
 ### 5.1 Carta de caos = metadados + modificador
+> *Revisado em 20/10 (F2):* as cartas do poker usam o gatilho `never`: no poker não há relógio de caos, nem limite de 2 ativos, nem fila (§5.3); cada carta vale na hora, só na mão em que é jogada (spec F2 §3.5).
+
 
 Metadados (registro de dados, validado no boot):
 ```yaml
@@ -199,7 +201,11 @@ Assim, todo evento é conhecido **um turno inteiro antes** de valer.
 
 Todo o catálogo está sempre disponível para todos (não há desbloqueio de eventos).
 
+*Revisado em 20/10 (F2):* o poker usa só **desligados** ou **ligados** (sem escolhidos a dedo e sem Draft), como o xadrez (spec F2 §3.1).
+
 ### 5.5 Draft e mão de cartas (regra definida pelo Gabhriel)
+> *Revisado em 20/10 (F2):* **o poker sai desta seção.** Lá, cada jogador recebe cartas durante a partida (na 3ª mão e a cada 4, no máximo 2, sem descarte), as mãos não passam de uma partida para a outra, e a carta é jogada na própria vez e vale na hora, só para quem jogou (menos a Mão invertida). Também pode ser jogada na última mão. Ver a spec F2 §3.5 e §4. O xadrez tem a sua própria mão (spec F3 §4.1).
+
 - **Meta-evento Draft:** em um turno aleatório do **terço do meio** da partida (sorteado no `setup` pelo fluxo `draft`), **uma carta aleatória** do catálogo do jogo é colocada **em jogo**. Todos veem qual é. Para jogos sem duração fixa (poker sem limite de mãos, xadrez), a janela de turnos do Draft é definida na spec da fase do jogo.
 - **Só o vencedor da partida** recebe a carta (em caso de empate, cada vencedor empatado recebe uma cópia). Na run, se o bot vencer, a carta some.
 - **Decisões do Gabhriel (30/09):** (1) não se pode jogar carta na **última rodada/turno** da partida, porque ela nunca chegaria a valer; (2) com eventos **desligados**, as cartas continuam na mão, mas **não podem ser jogadas**; (3) as mãos de cartas de caos dos outros jogadores **nunca** são reveladas: nem no fim da partida, nem no resultado salvo. Só a quantidade de cartas e as cartas jogadas são públicas.
@@ -226,7 +232,7 @@ Todo o catálogo está sempre disponível para todos (não há desbloqueio de ev
   - parâmetros do jogo: 21 → rodadas 10/15/20; poker → fichas, velocidade das blinds, limite de mãos; xadrez → relógio 5+3 / 10+5 / 15+10 / sem relógio;
   - completar cadeiras vazias com bots.
 - **Cadeiras:** 2–6 no 21 e no poker; 2 no xadrez. Quem chega com a partida em andamento ou com a mesa cheia **espera no lobby** ("partida em andamento: você entra na próxima") e senta na próxima partida da série. *Revisado em 08/10 (F3):* não há espectador.
-- **Série:** ao fim de uma partida, o dono clica em "Revanche", que cria uma nova partida com a mesma config e uma nova seed. As mãos de draft continuam.
+- **Série:** ao fim de uma partida, o dono clica em "Revanche", que cria uma nova partida com a mesma config e uma nova seed. As mãos de draft continuam. *Revisado em 20/10 (F2):* no poker (e no xadrez, desde a F3), nenhuma carta passa para a revanche; cada partida começa com as mãos vazias.
 - **Fechamento:** a sala fecha quando o dono a encerra ou quando fica 10 min sem nenhum humano conectado.
 - **Desconexão:** a cadeira fica reservada por **90 s** e a reconexão é automática ao reabrir o link.
   - Enquanto isso o jogo segue: no poker, passa ou desiste; no 21, para; no xadrez, o relógio corre.
@@ -292,7 +298,7 @@ Os números finos (blinds, limites de mãos, eventos, bots e interface) estão e
 - **Texas Hold'em No-Limit**, 2–6 jogadores. **1000 fichas**, blinds **10/20** subindo a cada 10 mãos (velocidades lenta/normal/turbo).
 - A partida acaba quando alguém fica com todas as fichas ou no limite de mãos do dono (vence quem tem mais fichas). **30 s** por decisão (timeout: passa ou desiste).
 - Side pots, fichas ímpares e a regra de blinds no heads-up seguem o padrão de torneio.
-- Eventos:
+- Eventos (*Revisado em 20/10 (F2):* esta lista ficou para a história: no poker as quatro cartas são **Coringa** escolhido por quem joga, só para ele; **Mão invertida** para a mesa; **Carta espiã** com o alvo escolhido; e **Três cartas** no lugar de *Blinds dobram*; todas valem só na mão em que são jogadas, sem sorteio nem anúncio; ver a spec F2 §4):
   - **Coringa temporário:** uma carta comunitária, sorteada ao ser revelada, vira curinga na mão. Existe **quina** (5 iguais), acima do straight flush.
   - **Mão invertida:** avaliação normal (melhor combinação de 5); no showdown **vence a mais fraca**. Se todos desistem, quem sobrou ganha normalmente. **Incompatível com Coringa.**
   - **Carta espiã:** no início da mão, um jogador sorteado vê 1 carta fechada de um adversário sorteado. **Todos sabem quem espiou quem**, só o espião vê a carta. Jogada da mão: você é o espião.
