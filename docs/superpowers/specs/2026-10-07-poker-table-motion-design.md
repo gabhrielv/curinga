@@ -2,6 +2,7 @@
 
 - **Data:** 07/10/2026
 - **Status:** aprovada (08/10/2026)
+- **Substituída em 20/10/2026** pela mesa do motor (spec F2 §7, revisão de 20/10): quando ela entrar, esta mesa sai; do que está aqui o poker guarda os sons gravados e o GSAP.
 - **Base:** spec da F2 (`docs/superpowers/specs/2026-10-02-f2-poker-design.md`, §7) e `DESIGN.md` (§5, §6, §7, §9, §10)
 - **Mockups aprovados em 07/10/2026** (locais, fora do git): `.superpowers/brainstorm/875615-1791411375/content/` com `mesa-movimento.html` (layout), `efeitos-mesa.html` (efeitos da mesa) e `vitorias-mesa.html` (a escada na mesa nova)
 
