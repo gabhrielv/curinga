@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
 import { useTranslation } from 'react-i18next'
-import { SUITS, rankLabel, suitOf } from './cards'
+import { SUITS, cardName, rankLabel, suitOf } from './cards'
 import { cx } from './cx'
 import { springs, usePrefersReducedMotion } from './motion'
 
@@ -57,7 +57,7 @@ export function PlayingCard({ card, size = 'md', entrance = true, cursed = false
   const suit = suitOf(card)
   const { glyph, red } = SUITS[suit]
   const rank = rankLabel(card)
-  const name = t('cards.name', { rank: t(`cards.ranks.${card[0]}`, { defaultValue: rank }), suit: t(`cards.suits.${suit}`) })
+  const name = cardName(t, card)
   const index = (
     <>
       <span>{rank}</span>

@@ -74,17 +74,42 @@ describe('PokerTable', () => {
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'fold' })
   })
 
-  it('checks when nothing is owed and plays a chaos card even off turn', async () => {
+  it('checks when nothing is owed and plays a chaos card on my turn, never off it', async () => {
     const onAction = vi.fn()
-    const you = { ...pokerView().you!, legal: ['play_card' as const], to_call: 0, chaos_hand: ['poker.spy_card'], playable_cards: [0] }
-    const { rerender } = render(<PokerTable view={pokerView({ to_act: 1, you })} names={NAMES} onAction={onAction} />)
-    expect(screen.queryByRole('button', { name: 'Desistir' })).toBeNull()
+    const you = {
+      ...pokerView().you!, legal: ['fold' as const, 'check' as const, 'play_card' as const], to_call: 0,
+      chaos_hand: ['poker.three_cards'], needs: [{}], playable_cards: [0],
+    }
+    const { rerender } = render(<PokerTable view={pokerView({ current_bet: 0, you })} names={NAMES} onAction={onAction} />)
     await userEvent.click(screen.getByRole('button', { name: 'Jogar' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0 })
-    rerender(<PokerTable view={pokerView({ current_bet: 0, you: { ...you, legal: ['fold', 'check', 'raise', 'all_in'], to_call: 0 } })}
-      names={NAMES} onAction={onAction} />)
     await userEvent.click(screen.getByRole('button', { name: 'Passar' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'check' })
+    rerender(<PokerTable view={pokerView({ to_act: 1, you: { ...you, legal: [], playable_cards: [] } })} names={NAMES} onAction={onAction} />)
+    expect(screen.queryByRole('button', { name: 'Desistir' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Jogar' })).toBeNull()
+  })
+
+  it('asks whom to spy on in my seat bar and names the opponents as the table does', async () => {
+    const onAction = vi.fn()
+    const seats = [pokerSeat(0, { chips: 1020 }), pokerSeat(1, { bet: 80 }), pokerSeat(2, { bet: 80 })]
+    const you = {
+      ...pokerView().you!, legal: ['fold' as const, 'call' as const, 'play_card' as const],
+      chaos_hand: ['poker.spy_card'], needs: [{ target: [1, 2] }], playable_cards: [0],
+    }
+    render(<PokerTable view={pokerView({ seats, you })} names={NAMES} onAction={onAction} />)
+    const mine = within(screen.getByRole('region', { name: 'Seu lugar' }))
+    await userEvent.click(mine.getByRole('button', { name: 'Jogar' }))
+    await userEvent.click(mine.getByRole('button', { name: 'Espiar bia' }))
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, target: 2 })
+  })
+
+  it('shows a card played this hand in the cartouche with whose it is', () => {
+    const active = [{ id: 'poker.three_cards', params: {}, owner: 1, remaining: 1, street: 'flop' as const, at: 2 }]
+    render(<PokerTable view={pokerView({ events: { active, pending: [] } })} names={NAMES} />)
+    const cartouche = screen.getByRole('region', { name: 'Eventos de caos' })
+    expect(cartouche).toHaveTextContent('Três cartas')
+    expect(cartouche).toHaveTextContent('jogada por A Rocha')
   })
 
   it('computes the presets from the pot after my call', () => {

@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LastHand } from '../../net/protocol'
 import { DESKTOP } from '../../design/useMedia'
@@ -43,6 +44,19 @@ describe('PokerTable on the desktop (layout A)', () => {
     expect(mine.getByRole('button', { name: 'Aumentar para 160' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Aumentar' })).toBeNull() // no two-tap sizing on the desktop
     expect(screen.queryByRole('region', { name: 'ana' })).toBeNull() // no plate of my own
+  })
+
+  it('asks which board card is my wild beside my cards on the felt', async () => {
+    const onAction = vi.fn()
+    const you = {
+      ...pokerView().you!, legal: ['fold' as const, 'call' as const, 'play_card' as const],
+      chaos_hand: ['poker.wild_card'], needs: [{ card: ['KS', '7D', 'QH'] }], playable_cards: [0],
+    }
+    render(<PokerTable view={pokerView({ you })} names={NAMES} onAction={onAction} />)
+    const mine = within(screen.getByRole('region', { name: 'Seu lugar' }))
+    await userEvent.click(mine.getByRole('button', { name: 'Jogar' }))
+    await userEvent.click(mine.getByRole('button', { name: '7 de ouros vira o seu curinga' }))
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, card: '7D' })
   })
 
   it('names every card spot for the motion layer, with the hand in the key', () => {

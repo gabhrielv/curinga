@@ -144,12 +144,30 @@ export interface PokerSeatView {
   folded: boolean
   all_in: boolean
   bet: number
-  /** How many face-down cards the seat holds; the cards themselves only reach their owner. */
+  /** What the seat has put in this hand, public. */
+  invested: number
+  /** The board card this seat played its Coringa on, public; it counts as any card for this seat only. */
+  wild: string | null
+  /** How many face-down cards the seat holds (3 with Três cartas); the cards themselves only reach their owner. */
   cards: number
   stats: PokerStats
+  /** How many chaos cards the seat holds; which ones only reach their owner. */
   chaos_hand_size: number
   chaos_hand: null
   pending_discard: boolean
+}
+
+/** A chaos card played this hand: on which street, and `at` = how long the hand's history was then. */
+export interface PokerChaosPlay extends ChaosEventView {
+  street: Street
+  at: number
+}
+
+/** What playing a chaos card asks for: a Coringa, which board card (`card`); an Espiã facing two or
+ * more opponents, whom to spy (`target`); anything else, nothing (`{}`). */
+export interface PokerCardNeeds {
+  card?: string[]
+  target?: number[]
 }
 
 export interface ShownHand { seat: number; cards: string[]; rank: HandRank; best: string[] }
@@ -168,12 +186,12 @@ export interface LastHand {
   eliminated: number[]
 }
 
-export type PokerActionKind = 'fold' | 'check' | 'call' | 'raise' | 'all_in' | 'play_card' | 'discard_card'
+export type PokerActionKind = 'fold' | 'check' | 'call' | 'raise' | 'all_in' | 'play_card'
 export type Street = 'preflop' | 'flop' | 'turn' | 'river'
 
 export interface PokerView {
   game: 'poker'
-  phase: 'betting' | 'discarding' | 'over'
+  phase: 'betting' | 'over'
   hand: number
   hand_limit: number
   blinds: { small: number; big: number; level: number; doubled: boolean; next_level_in: number }
@@ -192,8 +210,11 @@ export interface PokerView {
   seats: PokerSeatView[]
   /** This hand's public actions; `timed_out` marks the ones the server played when a clock ran out. */
   history: { seat: number; kind: string; amount: number; street: Street; timed_out: boolean }[]
-  events: { active: ChaosEventView[]; pending: ChaosEventView[] }
+  /** The chaos cards played this hand; poker announces nothing, so `pending` is always empty. */
+  events: { active: PokerChaosPlay[]; pending: ChaosEventView[] }
   draft: { enabled: boolean; stake: string | null }
+  /** Who spied whom this hand (one Espiã per seat); the spied card only reaches the spy, in `you.spied`. */
+  spies: { spy: number; target: number }[]
   spy: { spy: number; target: number; card?: number } | null
   last_hand: LastHand | null
   /** The last finished hands, oldest first (last_hand is the newest): a client stages each one. */
@@ -203,6 +224,8 @@ export interface PokerView {
     hole: string[]
     hand_rank: HandRank | null
     chaos_hand: string[]
+    /** Aligned with `chaos_hand`: what each card asks for when played now. */
+    needs: PokerCardNeeds[]
     legal: PokerActionKind[]
     playable_cards: number[]
     to_call: number
@@ -339,6 +362,10 @@ export type ActionPayload = {
   kind: BlackjackActionKind | PokerActionKind | ChessActionKind
   amount?: number
   index?: number
+  /** A poker Coringa's board card. */
+  card?: string
+  /** A poker Espiã's seat. */
+  target?: number
   from?: Square
   to?: Square
   promotion?: string
