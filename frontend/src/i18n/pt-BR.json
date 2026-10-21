@@ -177,8 +177,8 @@
     "title": "Eventos de caos",
     "poker": {
       "wild_card": {
-        "name": "Coringa temporário",
-        "desc": "Uma carta da mesa, ainda secreta, vale qualquer carta nesta mão."
+        "name": "Coringa",
+        "desc": "Quem jogou escolhe uma carta da mesa que vale qualquer carta, só para si, nesta mão."
       },
       "inverted_hand": {
         "name": "Mão invertida",
@@ -186,11 +186,11 @@
       },
       "spy_card": {
         "name": "Carta espiã",
-        "desc": "Um jogador vê uma das cartas de outro nesta mão."
+        "desc": "Quem jogou vê uma das cartas de um adversário nesta mão."
       },
       "three_cards": {
         "name": "Três cartas",
-        "desc": "Você recebe uma terceira carta nesta mão."
+        "desc": "Quem jogou recebe uma terceira carta nesta mão."
       }
     },
     "chess": {

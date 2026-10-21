@@ -112,6 +112,18 @@ describe('PokerTable', () => {
     expect(cartouche).toHaveTextContent('jogada por A Rocha')
   })
 
+  it('describes every played card from the table’s side, whoever played it', () => {
+    const ids = ['poker.wild_card', 'poker.spy_card', 'poker.three_cards', 'poker.inverted_hand']
+    const active = ids.map((id, at) => ({ id, params: {}, owner: 1, remaining: 1, street: 'flop' as const, at }))
+    render(<PokerTable view={pokerView({ events: { active, pending: [] } })} names={NAMES} />)
+    const cartouche = screen.getByRole('region', { name: 'Eventos de caos' })
+    expect(within(cartouche).getByText('Coringa')).toBeInTheDocument()
+    expect(cartouche).toHaveTextContent('Quem jogou escolhe uma carta da mesa que vale qualquer carta, só para si, nesta mão.')
+    expect(cartouche).toHaveTextContent('Quem jogou vê uma das cartas de um adversário nesta mão.')
+    expect(cartouche).toHaveTextContent('Quem jogou recebe uma terceira carta nesta mão.')
+    expect(cartouche.textContent).not.toMatch(/você|secreta/i)
+  })
+
   it('computes the presets from the pot after my call', () => {
     const view = pokerView()
     expect(presets(view, view.you!)).toEqual({ half: 240, pot: 400, max: 1020 })

@@ -120,7 +120,7 @@ describe('ChaosHand (poker)', () => {
 
   it('a card the server does not allow now shows no Jogar', () => {
     renderHand(holding(['poker.wild_card'], [{}], { playable_cards: [] }))
-    expect(screen.getByText('Coringa temporário')).toBeInTheDocument()
+    expect(screen.getByText('Coringa')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Jogar' })).toBeNull()
   })
 

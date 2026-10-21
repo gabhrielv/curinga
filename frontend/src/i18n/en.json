@@ -177,8 +177,8 @@
     "title": "Chaos events",
     "poker": {
       "wild_card": {
-        "name": "Temporary wild card",
-        "desc": "One board card, still secret, counts as any card this hand."
+        "name": "Wild card",
+        "desc": "Whoever played it picks a board card that counts as any card, for them alone, this hand."
       },
       "inverted_hand": {
         "name": "Inverted hand",
@@ -186,11 +186,11 @@
       },
       "spy_card": {
         "name": "Spy card",
-        "desc": "One player sees one of another player's cards this hand."
+        "desc": "Whoever played it sees one of an opponent's cards this hand."
       },
       "three_cards": {
         "name": "Three cards",
-        "desc": "You get a third card this hand."
+        "desc": "Whoever played it gets a third card this hand."
       }
     },
     "chess": {
