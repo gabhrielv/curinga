@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import time
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Any
@@ -45,26 +46,13 @@ PREFLOP_WILD_SEED = bytes([63]) * 16
 WILD_SEED = bytes([11]) * 16
 
 
-def _rooms(app: FastAPI, settings: Settings) -> RoomService:
-    matches = MatchService(app.state.db, settings, app.state.bots)
-    return RoomService(app.state.db, settings, RoomRegistry(), matches)
-
-
 @pytest.fixture
 async def steady(app: FastAPI, fast: Settings) -> AsyncIterator[RoomService]:
     """Rooms whose turn clock never beats the reconnect grace: a person who leaves is always
     played by the takeover, never timed out, so a pinned seed plays the same match every time."""
-    rooms = _rooms(app, fast.model_copy(update={"turn_seconds": 30}))
-    yield rooms
-    for room in rooms.registry.all():
-        room.cancel_tasks()
-
-
-@pytest.fixture
-async def ticking(app: FastAPI, fast: Settings) -> AsyncIterator[RoomService]:
-    """Rooms whose turn clock runs out in a second: time for the test to answer every bet at
-    once, and a decision it leaves alone times out soon."""
-    rooms = _rooms(app, fast.model_copy(update={"turn_seconds": 1.0}))
+    settings = fast.model_copy(update={"turn_seconds": 30})
+    matches = MatchService(app.state.db, settings, app.state.bots)
+    rooms = RoomService(app.state.db, settings, RoomRegistry(), matches)
     yield rooms
     for room in rooms.registry.all():
         room.cancel_tasks()
@@ -81,7 +69,9 @@ async def _wild_due(
     rooms: RoomService, room: RoomRuntime, conn: FakeConnection, user: User
 ) -> LiveMatch:
     """The person on seat 0 checks or calls, and plays a Coringa before the flop as soon as it
-    can; returns when the flop has come and that Coringa's card is the seat's to choose."""
+    can; returns when the flop has come and that Coringa's card is the seat's to choose. Run it on
+    the ``steady`` rooms: no clock answers a bet before the test does, so the pinned seed's path
+    holds."""
     match = room.match
     assert match is not None
     rules = match.adapter.rules
@@ -98,10 +88,7 @@ async def _wild_due(
             payload: dict[str, Any] = {"kind": "play_card", "index": wilds[0]}
         else:
             payload = {"kind": "check" if "check" in you["legal"] else "call"}
-        try:
-            await rooms.submit(conn, user, match.id, match.version, payload)
-        except AppError as exc:  # the clock answered this decision first: read the table again
-            assert exc.code in {"STALE_ACTION", "NOT_YOUR_TURN"}, exc.code
+        await rooms.submit(conn, user, match.id, match.version, payload)
     return match
 
 
@@ -390,17 +377,23 @@ async def test_a_room_of_bots_and_an_absent_person_with_preflop_wilds_plays_to_t
             assert pending.pop(seat) == state.hand_no and action["card"] in state.board
             chosen.append((seat, action["card"]))
         state = adapter.rules.apply(state, adapter.action_from_json(action)).state
-    assert {seat for seat, _ in chosen} == {1, 3}, "two bots played a Coringa before the flop"
+    assert {seat for seat, _ in chosen} == {1, 3}, (
+        f"bots on seats {sorted({seat for seat, _ in chosen})} chose a preflop Coringa's card, "
+        "not on seats 1 and 3: the bots' play changed, so re-pick PREFLOP_WILD_SEED by "
+        "simulating seeds"
+    )
     assert (await verify_match(app.state.db, match.id)).ok
 
 
 async def test_a_persons_pending_wild_times_out_to_the_best_card(
-    app: FastAPI, ticking: RoomService, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI, steady: RoomService, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The turn timer runs on the seat choosing its Coringa's card, alone (nobody bets while it
-    chooses); when it runs out the seat keeps the flop card of its best hand, and the stored
-    timeout replays to that same card."""
-    rooms = ticking
+    chooses), with a fresh clock of its own; when it runs out the seat keeps the flop card of its
+    best hand, and the stored timeout replays to that same card. The table reaches the choice on
+    30 s clocks, so no clock races the test's bets; then only the chooser's deadline is moved to
+    now, and the service's own timer plays the timeout."""
+    rooms = steady
     host = await make_user(app, "pk_wild_clock")
     room, token = await rooms.create(
         host,
@@ -416,6 +409,12 @@ async def test_a_persons_pending_wild_times_out_to_the_best_card(
     match = await _wild_due(rooms, room, conn, host)
     assert match.state.to_act is None and set(room.deadlines) == {0}
     version, hole, flop = match.version, match.state.players[0].hole, match.state.board
+    async with room.lock:  # the chooser's clock, and nothing else, runs out now
+        key, deadline = room.deadlines[0]
+        assert key == match.keys[0], "the chooser's clock is for its choice"
+        assert deadline - time.monotonic() > 25, "the chooser got a fresh 30 s to choose"
+        room.deadlines[0] = (key, time.monotonic())
+        await rooms.matches.after_change(room)  # the service reschedules its own timer
     await eventually(lambda: match.version > version)  # nobody else has a decision to make
     async with app.state.db.session() as session:
         row = await repo.get_match(session, match.id)
