@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import time
+from itertools import combinations
 from math import comb
 from typing import Any
 
@@ -15,7 +16,8 @@ from app.engine.bots.poker_ranges import percentile, push_range
 from app.engine.core.rng import Rng
 from app.engine.events.modes import EventsMode
 from app.engine.poker.choices import best_wild, spy_target
-from app.engine.poker.events import INVERTED_HAND, SPY_CARD, WILD_CARD
+from app.engine.poker.events import INVERTED_HAND, SPY_CARD, THREE_CARDS, WILD_CARD
+from app.engine.poker.hands import Category
 from app.engine.poker.state import Phase, PokerConfig, PokerState
 from tests.unit.engine.poker_helpers import R, act, rig, table
 from tests.unit.engine.poker_helpers import play as play_card
@@ -32,10 +34,71 @@ def view_for(state: PokerState, seat: int, **you: Any) -> dict[str, Any]:
     return view
 
 
+# A card that may go goes 4 times in 10 (spec F2 §6.3): over 40 streams all of them miss with a
+# chance of 0.6 ** 40, about 1e-9.
+STREAMS = 40
+
+
+def card_plays(
+    view: dict[str, Any], style: str = "rock", streams: int = STREAMS
+) -> list[dict[str, Any]]:
+    """The ``play_card`` decisions of this bot on this view, over many of its random streams."""
+    out = []
+    for n in range(streams):
+        choice = decide(view, style, rng(n))
+        if choice is not None and choice["kind"] == "play_card":
+            out.append(choice)
+    return out
+
+
+def plays_only(view: dict[str, Any], payload: dict[str, Any]) -> bool:
+    """Some stream plays a card and every one that does sends ``payload``."""
+    plays = card_plays(view)
+    return bool(plays) and all(p == payload for p in plays)
+
+
+def to_seat_0_on(state: PokerState, street: str) -> PokerState:
+    """Everyone checks or calls until seat 0 acts on ``street``."""
+    while not (state.street.value == street and state.to_act == 0):
+        seat = state.to_act
+        assert seat is not None
+        state = act(state, seat, "check" if "check" in R.legal_actions(state, seat) else "call")
+    return state
+
+
+def seat_0_to_act_on(
+    street: str, chips: tuple[int, ...] = (1000, 1000, 1000), held: tuple[str, ...] = ()
+) -> PokerState:
+    """Three-handed, seat 0 on the button holds these chaos cards and acts on ``street``."""
+    s = table(list(chips), button=0, chaos={0: held}, events_mode=EventsMode.RANDOM)
+    return to_seat_0_on(s, street)
+
+
 def test_starting_hands_rank_from_aces_to_seven_deuce() -> None:
     assert percentile(["AS", "AH"]) < percentile(["KS", "KH"]) < percentile(["7C", "2D"]) == 1.0
     assert percentile(["AS", "KS"]) < percentile(["AS", "KD"])  # suited is better
     assert push_range(3, 1) > push_range(11, 1) > push_range(11, 3)
+
+
+def test_preflop_strength_reads_the_best_two_of_three() -> None:
+    """Três cartas: three hole cards are as strong as their best two (spec F2 §6.3)."""
+    deal = Rng.from_seed(bytes(16), "triples")
+    deck = [r + s for s in "SHDC" for r in "23456789TJQKA"]
+    triples = [["7C", "2D", "7S"], ["2D", "AS", "KS"], ["9H", "4C", "9D"]]
+    for _ in range(200):
+        a, b, c = (deck.pop(deal.randbelow(len(deck))) for _ in range(3))
+        deck += [a, b, c]
+        triples.append([a, b, c])
+    for hand in triples:
+        assert percentile(hand) == min(percentile(two) for two in combinations(hand, 2))
+    assert percentile(["7C", "2D", "7S"]) == percentile(["7C", "7S"]) < 0.2
+
+
+def test_a_bot_reads_its_own_third_card_before_the_flop() -> None:
+    s = table([1000, 1000, 1000], button=0)
+    assert decide(R.view(rig(s, {0: "7C 2D"}), 0), "rock", rng()) == {"kind": "fold"}
+    sevens = decide(R.view(rig(s, {0: "7C 2D 7S"}), 0), "rock", rng())
+    assert sevens is not None and sevens["kind"] in ("raise", "call", "all_in")
 
 
 def test_rotation_names_the_three_personalities() -> None:
@@ -78,6 +141,59 @@ def test_a_spied_card_counts_as_known_in_the_simulation() -> None:
     assert seen < 0.05 < blind
 
 
+RIVER = ["2C", "7D", "9H", "JS", "QD"]
+KINGS = ("KS", "KH")
+
+
+def test_my_wild_never_reaches_an_opponent() -> None:
+    """My wild deuce makes my pair of aces; given to the kings as well it would make them three
+    kings. Each player plays only with its own wild (spec F2 §4)."""
+    kings = [Opponent(1.0, KINGS)]
+    assert equity(["AH", "3S"], RIVER, kings, rng(), samples=50, wild="2C") == 1.0
+
+
+def test_equity_deals_three_cards_to_an_opponent_with_three_cards() -> None:
+    """An opponent that played Três cartas gets a third card, and it plays with its own wild."""
+    aces = ["AH", "AC"]
+    assert equity(aces, RIVER, [Opponent(1.0, KINGS)], rng(), samples=300) == 1.0
+    # A third card beats the aces 21 times in 43: a king, a card pairing the board or a ten.
+    three = equity(aces, RIVER, [Opponent(1.0, KINGS, cards=3)], rng(), samples=300)
+    assert 0.35 < three < 0.67
+    # Its own wild queen turns the kings into three kings.
+    assert equity(aces, RIVER, [Opponent(1.0, KINGS, wild="QD")], rng(), samples=50) == 0.0
+    # The hands it bet with are read with its own wild too: three of a kind is easy with it.
+    trips = Opponent(1.0, made=Category.THREE_OF_A_KIND, wild="QD")
+    assert equity(aces, RIVER, [trips], rng(), samples=300) < 0.1
+
+
+def checked_to_on_the_river(n: int) -> dict[str, Any]:
+    """Heads-up: everyone checked down to the river; the big blind acts first on it."""
+    state = R.setup(PokerConfig(seats=2), n.to_bytes(16, "big"))
+    button = state.button
+    state = act(act(state, button, "call"), 1 - button, "check")
+    for _ in range(2):
+        state = act(act(state, 1 - button, "check"), button, "check")
+    assert state.street.value == "river" and state.to_act == 1 - button
+    return R.view(state, 1 - button)
+
+
+def test_a_bot_reads_each_opponents_third_card_and_wild_from_the_view() -> None:
+    """Spec F2 §6.3: another player's Três cartas and Coringa enter the bot's simulation, so it
+    bets less for value into them (same deals, same streams)."""
+    bets = {"plain": 0, "three cards": 0, "wild": 0}
+    for n in range(60):
+        view = checked_to_on_the_river(n)
+        opponent = view["seats"][1 - view["you"]["seat"]]
+        cases = {"plain": {}, "three cards": {"cards": 3}, "wild": {"wild": view["board"][0]}}
+        for name, seen in cases.items():
+            case = copy.deepcopy(view)
+            case["seats"][opponent["seat"]].update(seen)
+            choice = decide(case, "rock", rng(n))
+            bets[name] += choice is not None and choice["kind"] in ("raise", "all_in")
+    assert bets["three cards"] < bets["plain"] - 4
+    assert bets["wild"] < bets["plain"] - 10
+
+
 def test_equity_respects_the_wild_card_and_the_inverted_order() -> None:
     board = ["AS", "AH", "AC", "KD", "2S"]
     assert equity(["AD", "3C"], board, [Opponent(1.0)], rng(), samples=200) == 1.0  # four aces
@@ -89,21 +205,89 @@ def test_equity_respects_the_wild_card_and_the_inverted_order() -> None:
     assert wild > plain + 0.3  # the wild deuce completes the straight
 
 
-def test_bots_play_the_spy_card_at_once() -> None:
-    s = table([1000, 1000], button=0, chaos={0: (SPY_CARD,)}, events_mode=EventsMode.RANDOM)
-    assert decide(R.view(s, 0), "rock", rng()) == {"kind": "play_card", "index": 0}
+@pytest.mark.parametrize(
+    ("street", "may"), [("preflop", True), ("flop", True), ("turn", False), ("river", False)]
+)
+def test_a_bot_plays_spy_or_three_cards_preflop_or_on_the_flop_only(street: str, may: bool) -> None:
+    """Spec F2 §6.3: the Espiã and Três cartas go before the turn card, behind in chips or not."""
+    for chips in ((1000, 1000, 1000), (300, 1000, 1000)):
+        for card in (SPY_CARD, THREE_CARDS):
+            view = R.view(seat_0_to_act_on(street, chips, (card,)), 0)
+            assert view["you"]["playable_cards"] == [0]
+            if not may:
+                assert card_plays(view) == []
+                continue
+            payload: dict[str, Any] = {"kind": "play_card", "index": 0}
+            if card == SPY_CARD:  # both opponents are in the hand: the one with the most chips in
+                payload["target"] = spy_target(view["seats"], 0)
+            assert plays_only(view, payload)
 
 
-def test_wild_and_inverted_cards_wait_until_the_bot_is_behind() -> None:
-    held = {0: (WILD_CARD, INVERTED_HAND)}
-    even = table([1000, 1000, 1000], button=0, chaos=held, events_mode=EventsMode.RANDOM)
-    assert decide(R.view(even, 0), "maniac", rng())["kind"] != "play_card"  # type: ignore[index]
-    behind = table([300, 1000, 1000], button=0, chaos=held, events_mode=EventsMode.RANDOM)
-    # Before the flop the Coringa goes with no card: its card is chosen when the flop comes.
-    assert decide(R.view(behind, 0), "maniac", rng()) == {"kind": "play_card", "index": 0}
-    alone = {0: (INVERTED_HAND,)}
-    inverted = table([300, 1000, 1000], button=0, chaos=alone, events_mode=EventsMode.RANDOM)
-    assert decide(R.view(inverted, 0), "maniac", rng()) == {"kind": "play_card", "index": 0}
+@pytest.mark.parametrize("card", [WILD_CARD, INVERTED_HAND])
+def test_a_bot_plays_wild_or_inverted_only_below_60_percent_of_the_biggest_stack(
+    card: str,
+) -> None:
+    """A stack is the chips behind plus those put in this hand. The small blind of (599, 1000,
+    1000) has 990 behind: the stack, not the chips behind, is what counts."""
+
+    def plays(chips: tuple[int, ...]) -> bool:
+        view = R.view(seat_0_to_act_on("preflop", chips, (card,)), 0)
+        assert view["you"]["playable_cards"] == [0]
+        return plays_only(view, {"kind": "play_card", "index": 0})
+
+    assert plays((599, 1000, 1000))
+    assert not plays((600, 1000, 1000))  # exactly 60% is not below
+    assert not plays((500, 830, 700))  # below the average, not below 60% of 830 (498)
+    assert plays((497, 830, 700))
+    assert not plays((1000, 400, 400))  # the biggest stack is never behind
+
+
+@pytest.mark.parametrize("street", ["preflop", "flop", "turn", "river"])
+def test_a_bot_behind_plays_its_coringa_and_the_inverted_hand_on_any_street(street: str) -> None:
+    for card in (WILD_CARD, INVERTED_HAND):
+        view = R.view(seat_0_to_act_on(street, (300, 1000, 1000), (card,)), 0)
+        payload: dict[str, Any] = {"kind": "play_card", "index": 0}
+        if card == WILD_CARD and street != "preflop":
+            payload["card"] = best_wild(view["you"]["hole"], view["board"], view["board"])
+        assert plays_only(view, payload)
+
+
+@pytest.mark.parametrize(
+    ("chips", "held"),
+    [
+        ((1000, 1000, 1000), (SPY_CARD,)),
+        ((1000, 1000, 1000), (THREE_CARDS,)),
+        ((300, 1000, 1000), (WILD_CARD,)),
+        ((300, 1000, 1000), (INVERTED_HAND,)),
+        ((1000, 1000, 1000), (SPY_CARD, THREE_CARDS)),  # one roll per turn, not one per card
+    ],
+)
+def test_a_bot_plays_about_four_times_in_ten_when_it_may(
+    chips: tuple[int, ...], held: tuple[str, ...]
+) -> None:
+    view = R.view(seat_0_to_act_on("preflop", chips, held), 0)
+    rate = len(card_plays(view, streams=2000)) / 2000
+    assert 0.37 <= rate <= 0.43
+
+
+def test_a_bot_plays_at_most_one_card_per_turn() -> None:
+    """Behind, with an Espiã and a Coringa: once the Espiã is played the turn is still the bot's,
+    and the Coringa waits for its next turn (spec F2 §6.3)."""
+    s = seat_0_to_act_on("preflop", (300, 1000, 1000), (SPY_CARD, WILD_CARD))
+    s = play_card(s, 0, index=0, target=spy_target(R.view(s, 0)["seats"], 0))
+    view = R.view(s, 0)
+    assert s.to_act == 0 and view["you"]["playable_cards"] == [0]  # the Coringa could go
+    [spy] = view["events"]["active"]
+    assert (spy["owner"], spy["at"]) == (0, len(view["history"]))
+    assert card_plays(view) == []
+    # Only my own card counts (a view as if another seat's card were played at this point).
+    theirs = copy.deepcopy(view)
+    theirs["events"]["active"][0]["owner"] = 1
+    assert plays_only(theirs, {"kind": "play_card", "index": 0})
+    # On its next turn, the flop, the Coringa may go.
+    later = R.view(to_seat_0_on(act(s, 0, "call"), "flop"), 0)
+    card = best_wild(later["you"]["hole"], later["board"], later["board"])
+    assert plays_only(later, {"kind": "play_card", "index": 0, "card": card})
 
 
 def flop_with_wild_behind(hole: str = "AS AH", flop: str = "7D AC 2S") -> PokerState:
@@ -120,10 +304,10 @@ def test_a_bot_sends_the_choice_its_card_needs() -> None:
     s = table([1000, 1000, 1000], button=0, chaos={0: (SPY_CARD,)}, events_mode=EventsMode.RANDOM)
     view = R.view(s, 0)
     assert view["you"]["needs"] == [{"target": [1, 2]}] and spy_target(view["seats"], 0) == 2
-    assert decide(view, "rock", rng()) == {"kind": "play_card", "index": 0, "target": 2}
+    assert plays_only(view, {"kind": "play_card", "index": 0, "target": 2})
     view = R.view(flop_with_wild_behind(), 0)
     assert best_wild(["AS", "AH"], ["7D", "AC", "2S"], view["you"]["needs"][0]["card"]) == "2S"
-    assert decide(view, "rock", rng()) == {"kind": "play_card", "index": 0, "card": "2S"}
+    assert plays_only(view, {"kind": "play_card", "index": 0, "card": "2S"})
 
 
 def test_a_bot_answers_its_wild_choice() -> None:
@@ -132,7 +316,7 @@ def test_a_bot_answers_its_wild_choice() -> None:
     s = table([300, 1000, 1000], button=2, chaos={0: (WILD_CARD,)}, events_mode=EventsMode.RANDOM)
     s = rig(s, {0: "AS AH", 1: "QC JD", 2: "5S 6S"}, board="7D AC 2S")
     s = act(s, 2, "call")
-    assert decide(R.view(s, 0), "rock", rng()) == {"kind": "play_card", "index": 0}
+    assert plays_only(R.view(s, 0), {"kind": "play_card", "index": 0})
     s = act(act(play_card(s, 0), 0, "call"), 1, "check")
     assert s.phase is Phase.CHOOSING
     view = R.view(s, 0)

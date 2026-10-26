@@ -4,8 +4,10 @@ A bot decides from its seat's ``view`` only (what a human there would see) plus 
 stream. Before the flop it reads a starting-hand table adjusted by position; after the flop it
 simulates the hand against the ranges the opponents' public actions suggest, then weighs the
 equity against the pot odds. Short stacks play push-or-fold. Every personality reads the public
-table stats and the chaos cards played this hand (its own wild included). A Coringa it played
-before the flop gets the flop card that makes its best hand, as the takeover's and the timeout's.
+table stats and the chaos cards played this hand: its own wild and third card, and each
+opponent's. It plays its own chaos cards as spec F2 §6.3 says (``_card_to_play``). A Coringa it
+played before the flop gets the flop card that makes its best hand, as the takeover's and the
+timeout's.
 """
 
 from __future__ import annotations
@@ -17,11 +19,16 @@ from app.engine.bots.poker_equity import Opponent, equity
 from app.engine.bots.poker_ranges import SHORT_STACK_BB, percentile, push_range
 from app.engine.core.rng import Rng
 from app.engine.poker.choices import best_wild, spy_target
-from app.engine.poker.events import INVERTED_HAND, SPY_CARD, WILD_CARD
+from app.engine.poker.events import INVERTED_HAND, SPY_CARD, THREE_CARDS, WILD_CARD
 from app.engine.poker.hands import Category
 
 Payload = dict[str, Any]
 MIN_HANDS_FOR_STATS = 8  # trust a player's stats only after this many hands
+# Spec F2 §6.3: the chaos cards a bot plays, and when.
+EARLY_CARDS = (SPY_CARD, THREE_CARDS)  # pre-flop or on the flop
+EARLY_STREETS = ("preflop", "flop")
+BEHIND_CARDS = (WILD_CARD, INVERTED_HAND)  # when my stack is below 60% of the biggest
+PLAY_CHANCE = 40  # percent, once per turn, when a card may go
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,7 +91,7 @@ def decide(view: dict[str, Any], style_name: str | None, rng: Rng) -> Payload | 
             "card": best_wild(me["hole"], view["board"], me["wild_choices"]),
         }
     if "play_card" in legal:
-        card = _card_to_play(view, me)
+        card = _card_to_play(view, me, rng)
         if card is not None:
             return card
     if "fold" not in legal:
@@ -278,7 +285,8 @@ def _push_or_fold(t: Table, style: Style, strength: float) -> Payload:
 
 # --------------------------------------------------------------------------------- post-flop
 def _ranges(t: Table) -> list[Opponent]:
-    """Each opponent's likely starting hands, from what they did before the flop."""
+    """Each opponent's likely starting hands, from what they did before the flop, with its own
+    third card and its own wild when it played them (spec F2 §6.3)."""
     pre = [a for a in t.view["history"] if a["street"] == "preflop"]
     spied = t.view["you"]["spied"]
     out = []
@@ -291,7 +299,7 @@ def _ranges(t: Table) -> list[Opponent]:
         else:
             width = 1.0
         known = (spied["card"],) if spied and spied["seat"] == s["seat"] else ()
-        out.append(Opponent(width, known, _made(t, s)))
+        out.append(Opponent(width, known, _made(t, s), cards=s["cards"], wild=s["wild"]))
     return out
 
 
@@ -363,23 +371,40 @@ def _continuation(t: Table, style: Style, rng: Rng) -> bool:
 
 
 # ------------------------------------------------------------------------------- chaos cards
-def _card_to_play(view: dict[str, Any], me: dict[str, Any]) -> Payload | None:
-    """Spy at once; wild or inverted when behind in chips. The payload carries the choice the
-    card needs (spec F2 §4): the board card that makes my best hand, or the opponent who put the
-    most chips in the hand."""
+def _card_to_play(view: dict[str, Any], me: dict[str, Any], rng: Rng) -> Payload | None:
+    """Spec F2 §6.3: on my own turn, before acting, at most one card per turn. The Espiã and Três
+    cartas may go pre-flop or on the flop; the Coringa and the inverted hand when I am behind in
+    chips. When one may go, I play with a 40% chance per turn, the first such card of my hand.
+    The payload carries the choice the card needs (spec F2 §4): the board card that makes my best
+    hand, or the opponent who put the most chips in the hand."""
+    seat: int = me["seat"]
+    now = len(view["history"])
+    if any(p["owner"] == seat and p["at"] == now for p in view["events"]["active"]):
+        return None  # I already played one this turn
     hand: list[str] = me["chaos_hand"]
-    alive = [s["chips"] + s["bet"] for s in view["seats"] if not s["eliminated"]]
-    mine = view["seats"][me["seat"]]["chips"] + view["seats"][me["seat"]]["bet"]
-    behind = mine < sum(alive) / len(alive)
-    playable: list[int] = me["playable_cards"]
-    for index in playable:
-        card = hand[index]
-        if card == SPY_CARD or (card in (WILD_CARD, INVERTED_HAND) and behind):
-            payload: Payload = {"kind": "play_card", "index": index}
-            needs = me["needs"][index]
-            if "card" in needs:
-                payload["card"] = best_wild(me["hole"], view["board"], needs["card"])
-            if "target" in needs:
-                payload["target"] = spy_target(view["seats"], me["seat"])
-            return payload
-    return None
+    early = view["street"] in EARLY_STREETS
+    behind = _behind(view, seat)
+    may = [
+        index
+        for index in me["playable_cards"]
+        if (hand[index] in EARLY_CARDS and early) or (hand[index] in BEHIND_CARDS and behind)
+    ]
+    if not may or rng.randbelow(100) >= PLAY_CHANCE:
+        return None
+    index = may[0]
+    payload: Payload = {"kind": "play_card", "index": index}
+    needs = me["needs"][index]
+    if "card" in needs:
+        payload["card"] = best_wild(me["hole"], view["board"], needs["card"])
+    if "target" in needs:
+        payload["target"] = spy_target(view["seats"], seat)
+    return payload
+
+
+def _behind(view: dict[str, Any], seat: int) -> bool:
+    """My stack is below 60% of the biggest one still in the match. A stack is the chips behind
+    plus those put in this hand, so it does not shrink as I bet."""
+    stacks: dict[int, int] = {
+        s["seat"]: s["chips"] + s["invested"] for s in view["seats"] if not s["eliminated"]
+    }
+    return 5 * stacks[seat] < 3 * max(stacks.values())

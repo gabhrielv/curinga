@@ -9,10 +9,13 @@ from typing import Any
 from hypothesis import event, given, settings
 from hypothesis import strategies as st
 
+from app.engine.bots.poker import ROTATION, decide
+from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
 from app.engine.events.modes import EventsMode
+from app.engine.poker.events import SPY_CARD, THREE_CARDS
 from app.engine.poker.rules import PokerRules
-from app.engine.poker.state import Action, Phase, PokerConfig, PokerState
+from app.engine.poker.state import Action, Phase, Player, PokerConfig, PokerState, Street
 
 R = PokerRules()
 MAX_ACTIONS = 30_000
@@ -192,3 +195,45 @@ def test_chaos_cards_never_make_or_lose_chips_or_cards(
     assert R.apply_all(R.setup(config, seed), log) == state
     event(f"cards played: {min(played, 10)}{'+' if played > 10 else ''}")
     event(f"preflop wilds chosen: {min(chosen, 3)}{'+' if chosen > 3 else ''}")
+
+
+def stack(p: Player) -> int:
+    return p.chips + p.invested
+
+
+@settings(max_examples=15, deadline=None)
+@given(seats=st.integers(2, 6), seed=st.binary(min_size=16, max_size=16))
+def test_bots_play_their_chaos_cards_only_as_the_spec_says(seats: int, seed: bytes) -> None:
+    """Spec F2 §6.3, over whole bot matches with chaos on: a bot plays at most one card per turn,
+    the Espiã and Três cartas only before the turn card, the Coringa and the inverted hand only
+    with a stack below 60% of the biggest; chips and cards stay whole (three hole cards too)."""
+    config = PokerConfig(
+        seats=seats, hand_limit=30, hands_per_level=5, events_mode=EventsMode.RANDOM
+    )
+    state = R.setup(config, seed)
+    total = chips(state)
+    step = 0
+    while state.phase is not Phase.OVER:
+        seat = R.pending_seats(state)[0]
+        rng = Rng.from_seed(seed, f"bots:{step}:{seat}")
+        payload = decide(R.view(state, seat), ROTATION[seat % len(ROTATION)], rng)
+        assert payload is not None, "a pending bot always answers"
+        action = R.parse_action(seat, payload)
+        if action.kind == "play_card":
+            me = state.players[seat]
+            card = me.chaos_hand[action.index]
+            now = len(state.history)
+            assert not any(p.owner == seat and p.at == now for p in state.plays), "two in a turn"
+            if card in (SPY_CARD, THREE_CARDS):
+                assert state.street in (Street.PREFLOP, Street.FLOP), (
+                    f"{card} on the {state.street}"
+                )
+            else:
+                biggest = max(stack(p) for p in state.players if not p.eliminated)
+                assert 5 * stack(me) < 3 * biggest, f"{card} played while not behind"
+            event(f"bots played {card}")
+        state = R.apply(state, action).state
+        step += 1
+        assert chips(state) == total
+        cards = [*state.board, *(card for p in state.players for card in p.hole)]
+        assert len(cards) == len(set(cards)), "a card was dealt twice"

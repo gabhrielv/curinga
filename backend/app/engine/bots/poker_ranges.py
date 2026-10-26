@@ -2,12 +2,15 @@
 
 ``percentile(cards)`` is 0.0 for the best hands (aces) and 1.0 for the worst (7-2 offsuit): the
 share of the 1326 possible hands that are at least as good. A personality "plays 18% of hands"
-by playing those with a percentile up to 0.18.
+by playing those with a percentile up to 0.18. Three hole cards (Três cartas) are as strong as
+their best two.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from functools import cache
+from itertools import combinations
 
 from app.engine.poker.hands import RANKS, VALUE
 
@@ -55,7 +58,9 @@ def _table() -> dict[tuple[int, int, bool], float]:
     return table
 
 
-def percentile(cards: tuple[str, str] | list[str]) -> float:
+def percentile(cards: Sequence[str]) -> float:
+    if len(cards) > 2:
+        return min(percentile(two) for two in combinations(cards, 2))
     a, b = VALUE[cards[0][0]], VALUE[cards[1][0]]
     high, low = max(a, b), min(a, b)
     return _table()[(high, low, high != low and cards[0][1] == cards[1][1])]
