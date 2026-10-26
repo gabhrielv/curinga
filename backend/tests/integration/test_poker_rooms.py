@@ -15,38 +15,94 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.core.errors import AppError
+from app.db.models import User
 from app.db.repositories import rooms as repo
 from app.engine.blackjack.events import BUST_INSURANCE
 from app.engine.blackjack.state import Action as BlackjackAction
 from app.engine.bots.poker import decide as poker_decide
 from app.engine.events.modes import EventsMode
-from app.engine.poker.state import HAND_CAP
+from app.engine.poker.choices import best_wild
+from app.engine.poker.events import WILD_CARD
+from app.engine.poker.state import HAND_CAP, Phase
 from app.engine.poker.state import Action as PokerAction
-from app.services.games import BLACKJACK, CHESS, GAMES, POKER, poker_takeover_view
+from app.services.games import BLACKJACK, CHESS, GAMES, POKER, LogDecodeError, poker_takeover_view
 from app.services.matches import MatchService
 from app.services.recovery import recover
 from app.services.room_config import BlackjackRoomConfig, PokerRoomConfig, parse_room_config
 from app.services.rooms import RoomService
-from app.services.runtime import RoomRegistry
+from app.services.runtime import LiveMatch, RoomRegistry, RoomRuntime
 from app.services.verification import initial_state, verify_match
 from tests.integration.test_realtime import FakeConnection, eventually, make_user, play_out
 
 # A seed whose bots play an Espiã with a choice of seats and a Coringa on the board.
 CHAOS_SEED = bytes(range(16))
-# A seed whose absent person holds cards that A Rocha, as a bot, would play.
-TAKEOVER_SEED = bytes([6]) * 16
+# A seed whose absent person holds cards that A Rocha, as a bot, would play, for all 50 hands
+# (its bot also plays a Coringa before the flop and chooses the card when the flop comes).
+TAKEOVER_SEED = bytes([77]) * 16
+# A seed whose bots (two of them, on seats 1 and 3) play a Coringa before the flop.
+PREFLOP_WILD_SEED = bytes([63]) * 16
+# A seed that deals seat 0 a Coringa at hand 3, against one bot, in time to play it preflop.
+WILD_SEED = bytes([11]) * 16
+
+
+def _rooms(app: FastAPI, settings: Settings) -> RoomService:
+    matches = MatchService(app.state.db, settings, app.state.bots)
+    return RoomService(app.state.db, settings, RoomRegistry(), matches)
 
 
 @pytest.fixture
 async def steady(app: FastAPI, fast: Settings) -> AsyncIterator[RoomService]:
     """Rooms whose turn clock never beats the reconnect grace: a person who leaves is always
     played by the takeover, never timed out, so a pinned seed plays the same match every time."""
-    settings = fast.model_copy(update={"turn_seconds": 30})
-    matches = MatchService(app.state.db, settings, app.state.bots)
-    rooms = RoomService(app.state.db, settings, RoomRegistry(), matches)
+    rooms = _rooms(app, fast.model_copy(update={"turn_seconds": 30}))
     yield rooms
     for room in rooms.registry.all():
         room.cancel_tasks()
+
+
+@pytest.fixture
+async def ticking(app: FastAPI, fast: Settings) -> AsyncIterator[RoomService]:
+    """Rooms whose turn clock runs out in a second: time for the test to answer every bet at
+    once, and a decision it leaves alone times out soon."""
+    rooms = _rooms(app, fast.model_copy(update={"turn_seconds": 1.0}))
+    yield rooms
+    for room in rooms.registry.all():
+        room.cancel_tasks()
+
+
+def _choosing(match: LiveMatch, seat: int) -> bool:
+    """The flop has come and the seat's Coringa is the one waiting for its card."""
+    return match.state.phase is Phase.CHOOSING and match.adapter.rules.pending_seats(
+        match.state
+    ) == (seat,)
+
+
+async def _wild_due(
+    rooms: RoomService, room: RoomRuntime, conn: FakeConnection, user: User
+) -> LiveMatch:
+    """The person on seat 0 checks or calls, and plays a Coringa before the flop as soon as it
+    can; returns when the flop has come and that Coringa's card is the seat's to choose."""
+    match = room.match
+    assert match is not None
+    rules = match.adapter.rules
+    while not _choosing(match, 0):
+        await eventually(
+            lambda: match.finished or rules.pending_seats(match.state) == (0,), timeout=20
+        )
+        assert not match.finished, "the match ended before seat 0 chose a Coringa's card"
+        if _choosing(match, 0):
+            break
+        you = rules.view(match.state, 0)["you"]
+        wilds = [i for i in you["playable_cards"] if you["chaos_hand"][i] == WILD_CARD]
+        if wilds and not match.state.board:
+            payload: dict[str, Any] = {"kind": "play_card", "index": wilds[0]}
+        else:
+            payload = {"kind": "check" if "check" in you["legal"] else "call"}
+        try:
+            await rooms.submit(conn, user, match.id, match.version, payload)
+        except AppError as exc:  # the clock answered this decision first: read the table again
+            assert exc.code in {"STALE_ACTION", "NOT_YOUR_TURN"}, exc.code
+    return match
 
 
 def test_poker_configs_validate_their_own_fields_and_cards() -> None:
@@ -285,6 +341,127 @@ async def test_a_poker_room_with_bots_plays_personal_chaos_to_the_end(
     assert (await verify_match(app.state.db, match.id)).ok
 
 
+def test_the_codec_round_trips_choose_wild() -> None:
+    """Task 2: the flop card a pending Coringa becomes is stored with its choice, and read back
+    strictly, as a play_card's card is."""
+    choice = PokerAction("choose_wild", 2, card="5D")
+    assert POKER.action_to_json(choice) == {"kind": "choose_wild", "seat": 2, "card": "5D"}
+    assert POKER.action_from_json(json.loads(json.dumps(POKER.action_to_json(choice)))) == choice
+    for tampered in (
+        {"kind": "choose_wild", "seat": 2, "card": 5},
+        {"kind": "choose_wild", "seat": 2, "card": None},
+        {"kind": "choose_wild", "seat": 2, "card": ["5D"]},
+    ):
+        with pytest.raises(LogDecodeError):
+            POKER.action_from_json(tampered)
+
+
+async def test_a_room_of_bots_and_an_absent_person_with_preflop_wilds_plays_to_the_end(
+    app: FastAPI, steady: RoomService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Review Focus 2: bots play a Coringa before the flop and choose its card when the flop
+    comes, the person who left is played by the takeover, and the stored match verifies."""
+    rooms = steady
+    host = await make_user(app, "pk_preflop_wild")
+    room, token = await rooms.create(
+        host, PokerRoomConfig(seats=4, hand_limit=30, blind_speed="turbo", events_mode="random")
+    )
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    monkeypatch.setattr("app.services.matches.secrets.token_bytes", lambda n: PREFLOP_WILD_SEED)
+    await rooms.start_match(conn, host)
+    await play_out(rooms, room, (conn, host))
+    match = room.match
+    assert match is not None and match.seed == PREFLOP_WILD_SEED
+    async with app.state.db.session() as session:
+        row = await repo.get_match(session, match.id)
+        logged = [(action.actor, action.action) for action in await repo.actions(session, match.id)]
+    assert row is not None
+    adapter, state = initial_state(row)
+    pending: dict[int, int] = {}  # seat -> the hand its Coringa was played in before the flop
+    chosen: list[tuple[int, str]] = []
+    for actor, action in logged:
+        seat, kind = action["seat"], action["kind"]
+        played = state.players[seat].chaos_hand[action["index"]] if kind == "play_card" else None
+        if actor == "bot" and played == WILD_CARD and not state.board:
+            pending[seat] = state.hand_no
+        if actor == "bot" and kind == "choose_wild":
+            assert pending.pop(seat) == state.hand_no and action["card"] in state.board
+            chosen.append((seat, action["card"]))
+        state = adapter.rules.apply(state, adapter.action_from_json(action)).state
+    assert {seat for seat, _ in chosen} == {1, 3}, "two bots played a Coringa before the flop"
+    assert (await verify_match(app.state.db, match.id)).ok
+
+
+async def test_a_persons_pending_wild_times_out_to_the_best_card(
+    app: FastAPI, ticking: RoomService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The turn timer runs on the seat choosing its Coringa's card, alone (nobody bets while it
+    chooses); when it runs out the seat keeps the flop card of its best hand, and the stored
+    timeout replays to that same card."""
+    rooms = ticking
+    host = await make_user(app, "pk_wild_clock")
+    room, token = await rooms.create(
+        host,
+        PokerRoomConfig(
+            seats=2, starting_chips=2000, hand_limit=50, blind_speed="slow", events_mode="random"
+        ),
+    )
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    monkeypatch.setattr("app.services.matches.secrets.token_bytes", lambda n: WILD_SEED)
+    await rooms.start_match(conn, host)
+    match = await _wild_due(rooms, room, conn, host)
+    assert match.state.to_act is None and set(room.deadlines) == {0}
+    version, hole, flop = match.version, match.state.players[0].hole, match.state.board
+    await eventually(lambda: match.version > version)  # nobody else has a decision to make
+    async with app.state.db.session() as session:
+        row = await repo.get_match(session, match.id)
+        logged = list(await repo.actions(session, match.id))
+    assert row is not None
+    timeout = logged[version]
+    assert (timeout.actor, timeout.action) == ("system", {"kind": "timeout", "seat": 0})
+    adapter, state = initial_state(row)
+    for action in logged[:version]:
+        state = adapter.rules.apply(state, adapter.action_from_json(action.action)).state
+    # The facts, not the state: a choice that runs an all-in board out also starts the next hand.
+    facts = adapter.rules.apply(state, adapter.action_from_json(timeout.action)).facts
+    chosen = [dict(fact.data) for fact in facts if fact.name == "wild_chosen"]
+    assert chosen == [{"seat": 0, "card": best_wild(hole, flop, flop)}]
+
+
+async def test_the_takeover_chooses_a_pending_wild(
+    app: FastAPI, steady: RoomService, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A person who played a Coringa before the flop and left gets its card chosen by the
+    takeover when the flop comes: the choice is not a chaos card it would spend, so the server
+    lets it through, and the hand goes on."""
+    rooms = steady
+    host = await make_user(app, "pk_wild_away")
+    room, token = await rooms.create(
+        host,
+        PokerRoomConfig(
+            seats=2, starting_chips=2000, hand_limit=50, blind_speed="slow", events_mode="random"
+        ),
+    )
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    monkeypatch.setattr("app.services.matches.secrets.token_bytes", lambda n: WILD_SEED)
+    await rooms.start_match(conn, host)
+    match = await _wild_due(rooms, room, conn, host)
+    version, hole, flop = match.version, match.state.players[0].hole, match.state.board
+    await rooms.leave(conn, host)
+    await eventually(lambda: match.version > version + 1 or match.finished)  # the hand goes on
+    assert match.seats[0].bot_controlled
+    async with app.state.db.session() as session:
+        logged = list(await repo.actions(session, match.id))
+    choice = {"kind": "choose_wild", "seat": 0, "card": best_wild(hole, flop, flop)}
+    assert (logged[version].actor, logged[version].action) == ("bot", choice)
+
+
 async def test_a_double_click_on_raise_is_stale(app: FastAPI, services: Any) -> None:
     rooms, _ = services
     host, friend = await make_user(app, "pk_dbl_a"), await make_user(app, "pk_dbl_b")
@@ -375,8 +552,11 @@ async def test_the_takeover_never_spends_the_absent_persons_cards(
         state = adapter.rules.apply(state, adapter.action_from_json(action)).state
         held.append(len(state.players[0].chaos_hand))
     assert all(before <= after for before, after in itertools.pairwise(held))
-    assert max(held) == HAND_CAP  # the seat had cards to spend
-    assert state.hand_no >= 40
+    assert max(held) == HAND_CAP, "the seat had no cards to spend: re-pick TAKEOVER_SEED"
+    assert state.hand_no >= 40, (
+        f"the pinned match ended at hand {state.hand_no}, not after 40 hands: the bots' play "
+        "changed, so re-pick TAKEOVER_SEED by simulating seeds"
+    )
 
 
 async def test_the_takeover_never_applies_a_play_card_for_a_person(

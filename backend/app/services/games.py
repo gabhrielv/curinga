@@ -188,9 +188,15 @@ def _poker_config(cfg: Any, seats: MatchSeats) -> PokerConfig:
     )
 
 
-# A card goes with the choice it needs (spec F2 §8): the Coringa's board card, the Espiã's seat.
+# A card goes with the choice it needs (spec F2 §8): the Coringa's board card, the Espiã's seat;
+# a Coringa played before the flop gets its flop card later, with choose_wild.
 _pk_to_json, _pk_from_json = _codec(
-    {"raise": ("amount",), "play_card": ("index", "card", "target")}, PokerAction
+    {
+        "raise": ("amount",),
+        "play_card": ("index", "card", "target"),
+        "choose_wild": ("card",),
+    },
+    PokerAction,
 )
 
 
