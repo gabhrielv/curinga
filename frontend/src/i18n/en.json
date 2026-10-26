@@ -304,6 +304,10 @@
       "wildWhich": "Which board card becomes your wild?",
       "wildOn": "{{card}} becomes your wild"
     },
+    "choice": {
+      "title": "Choose the card that becomes your wild",
+      "choosing": "{{name}} is choosing the wild"
+    },
     "markers": {
       "D": "Dealer button",
       "SB": "Small blind",

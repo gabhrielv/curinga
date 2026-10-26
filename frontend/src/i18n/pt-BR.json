@@ -304,6 +304,10 @@
       "wildWhich": "Qual carta da mesa vira o seu curinga?",
       "wildOn": "{{card}} vira o seu curinga"
     },
+    "choice": {
+      "title": "Escolha a carta que vira o seu curinga",
+      "choosing": "{{name}} escolhe o curinga"
+    },
     "markers": {
       "D": "Botão",
       "SB": "Small blind",

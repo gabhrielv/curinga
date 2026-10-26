@@ -13,6 +13,7 @@ import { ChaosHand } from './ChaosHand'
 import type { LayoutProps } from './PokerTable'
 import { SeatPlaque } from './SeatPlaque'
 import { TableCard } from './TableCard'
+import { WildChoice } from './WildChoice'
 
 const at = (p: Pt) => {
   const { left, top } = pct(p)
@@ -26,7 +27,7 @@ const at = (p: Pt) => {
  * every action is on one bar under the table.
  */
 export function DeskTable({ view, names, onAction, deadlines = {}, rewards, toolbar, d, rootRef }: LayoutProps) {
-  const { t, format, you, me, held, reveal, staging, order, name, spyNote, spiedIndex, faceUp, marker, myTurn, board, wild, complete, live, hole, handRank, inverted, hand, myStaged } = d
+  const { t, format, you, me, held, reveal, staging, order, name, spyNote, spiedIndex, faceUp, marker, deciding, status, board, wild, complete, live, hole, handRank, inverted, hand, myStaged } = d
   const n = order.length
   const k = (seat: number) => order.indexOf(seat)
   // The disc stays where the staged hand had it until the table returns to the live hand.
@@ -41,7 +42,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, tool
   const feltRank = staging
     ? (myStaged && reveal!.flipped && complete ? t(`poker.hands.${myStaged.rank}`) : null)
     : (handRank && me && !me.folded ? t(`poker.hands.${handRank}`) : null)
-  const status = myTurn ? t('blackjack.yourTurn') : view.to_act !== null ? t('blackjack.waitingFor', { name: name(view.to_act) }) : null
+  const clock = deciding !== null ? deadlines[String(deciding)] : undefined
 
   return (
     <div ref={rootRef} data-reward="table" data-hand={hand} data-layout="wide" className="flex flex-col gap-3 overflow-x-clip">
@@ -71,7 +72,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, tool
           <div aria-hidden data-reward="oval" className="desk-felt absolute inset-x-[4.1667%] bottom-[7.3529%] top-[10.2941%]" />
           {rewards && <FeltAmbient desk className="inset-x-[4.1667%] bottom-[7.3529%] top-[10.2941%]" />}
           {order.map((seat, i) => (
-            <span key={seat} aria-hidden className={cx('turn-spot h-[190px] w-[380px]', !staging && view.to_act === seat && 'on')} style={at(spotlightPoint(i, n))} />
+            <span key={seat} aria-hidden className={cx('turn-spot h-[190px] w-[380px]', !staging && deciding === seat && 'on')} style={at(spotlightPoint(i, n))} />
           ))}
           <div className="absolute z-[5] -translate-x-1/2 -translate-y-1/2 pt-3" style={at(DESK.board)}>
             {/* The deck rides with the board, 66 px left of its first card, whatever the table's size. */}
@@ -102,7 +103,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, tool
             const data = view.seats[seat]!
             return (
               <div key={seat} className="absolute z-20 -translate-x-1/2 -translate-y-1/2" style={spot}>
-                <SeatPlaque desk seat={data} name={name(seat)} isTurn={view.to_act === seat} deadline={deadlines[String(seat)]} hand={hand}
+                <SeatPlaque desk seat={data} name={name(seat)} isTurn={deciding === seat} deadline={deadlines[String(seat)]} hand={hand}
                   faceUp={faceUp(seat)} spiedIndex={spiedIndex(seat)} spyNote={spyNote(seat)} marker={marker(seat)} />
               </div>
             )
@@ -135,9 +136,12 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, tool
                   </p>
                 )}
                 {/* An open choice grows upward from the bottom of my cards, so it never slides under the bar; on a
-                    short screen its solid plate may cover the pot's words while it is open. */}
-                {onAction && <ChaosHand view={view} name={name} onAction={onAction}
-                  className="pointer-events-auto absolute left-full top-1/2 ml-6 w-56 -translate-y-1/2 data-choosing:top-auto data-choosing:bottom-0 data-choosing:w-72 data-choosing:translate-y-0" />}
+                    short screen its solid plate may cover the pot's words while it is open. While I choose my
+                    preflop Coringa's card, that choice takes my chaos hand's place, grown the same way. */}
+                {onAction && (you.wild_choices
+                  ? <WildChoice view={view} onAction={onAction} className="pointer-events-auto absolute bottom-0 left-full ml-6 w-72" />
+                  : <ChaosHand view={view} name={name} onAction={onAction}
+                    className="pointer-events-auto absolute left-full top-1/2 ml-6 w-56 -translate-y-1/2 data-choosing:top-auto data-choosing:bottom-0 data-choosing:w-72 data-choosing:translate-y-0" />)}
               </div>
             </div>
             {/* The bar may run wider than the table (a short screen makes the table narrow), up to 78rem. */}
@@ -167,7 +171,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, tool
                 </div>
                 <p aria-live="polite" className="flex min-h-6 items-center gap-1.5 font-display text-sm whitespace-nowrap text-gold-light">
                   {status}
-                  {view.to_act !== null && <Countdown className="text-xs" deadline={deadlines[String(view.to_act)]} />}
+                  <Countdown className="text-xs" deadline={clock} />
                 </p>
               </div>
               {onAction && <ActionBar key={`${view.hand}-${view.street}-${view.current_bet}`} row view={view} you={you} onAction={onAction} />}
@@ -177,8 +181,8 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, tool
         {you && me && <div aria-hidden className="h-[78px]" />}
         {!you && (
           <p aria-live="polite" className="min-h-6 text-center font-display text-gold-light">
-            {view.to_act !== null && t('blackjack.waitingFor', { name: name(view.to_act) })}
-            {view.to_act !== null && <Countdown className="ml-2" deadline={deadlines[String(view.to_act)]} />}
+            {status}
+            <Countdown className="ml-2" deadline={clock} />
           </p>
         )}
       </div>

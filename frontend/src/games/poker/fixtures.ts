@@ -2,7 +2,7 @@ import type { PokerSeatView, PokerView } from '../../net/protocol'
 
 /** Test fixtures: a poker view and its seats. */
 export const pokerSeat = (seat: number, over: Partial<PokerSeatView> = {}): PokerSeatView => ({
-  seat, chips: 980, eliminated: false, in_hand: true, folded: false, all_in: false, bet: 0, invested: over.bet ?? 0, wild: null,
+  seat, chips: 980, eliminated: false, in_hand: true, folded: false, all_in: false, bet: 0, invested: over.bet ?? 0, wild: null, choosing: false,
   cards: 2, stats: { hands: 10, vpip: 3, pfr: 2, showdowns: 1 }, chaos_hand_size: 0, chaos_hand: null, pending_discard: false,
   ...over,
 })
@@ -21,7 +21,7 @@ export function pokerView(over: Partial<PokerView> = {}): PokerView {
     last_hand: null, recent_hands: [],
     you: {
       seat: 0, hole: ['AS', 'KH'], hand_rank: 'pair', chaos_hand: [], needs: [], legal: ['fold', 'call', 'raise', 'all_in'],
-      playable_cards: [], to_call: 80, raise: { min: 160, max: 1020 }, spied: null,
+      playable_cards: [], to_call: 80, raise: { min: 160, max: 1020 }, spied: null, wild_choices: null,
     },
     ...over,
   }
