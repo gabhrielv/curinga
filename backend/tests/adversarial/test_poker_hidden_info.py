@@ -50,6 +50,9 @@ def _matches(seed: int) -> Iterator[tuple[PokerState, PokerState, tuple[Fact, ..
                 card = str(rng.choice(needs["card"]))
             if "target" in needs:
                 target = int(rng.choice(needs["target"]))
+        if kind == "choose_wild":
+            # The chooser alone sees the flop cards to pick from; the test picks one at random.
+            card = str(rng.choice(R.view(state, seat)["you"]["wild_choices"]))
         action = Action(kind, seat, amount=amount, index=index, card=card, target=target)  # type: ignore[arg-type]
         transition = R.apply(state, action)
         yield state, transition.state, transition.facts
@@ -77,6 +80,11 @@ def _check_view(state: PokerState, seat: int | None) -> None:
     if seat is None:
         assert you is None
         return
+    # The flop cards to choose from go to the chooser alone; who chooses is public.
+    chooser = [s["seat"] for s in view["seats"] if s["choosing"]]
+    assert len(chooser) <= 1
+    assert (you["wild_choices"] is not None) == (chooser == [seat])
+    assert (state.phase is Phase.CHOOSING) == bool(chooser)
     # ...and my own part holds my cards, plus the one card I spied if I am the spy.
     allowed = set(state.players[seat].hole) | set(state.board)  # needs lists the board
     mine = next((m for m in state.spies if m.spy == seat), None)
@@ -117,6 +125,9 @@ def test_no_view_shows_another_seats_chaos_cards_third_card_or_spied_card() -> N
                 assert {v["seats"][seat]["wild"] for v in views.values()} == {
                     after.players[seat].wild
                 }
+            # Who is choosing is public: every view, the spectator's too, reads the same.
+            for seat in range(4):
+                assert len({v["seats"][seat]["choosing"] for v in views.values()}) == 1
             for viewer in range(4):
                 view = views[viewer]
                 # No chaos card id sits in the public seats: only the size, never the cards.
