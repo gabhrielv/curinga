@@ -59,6 +59,15 @@ describe('ChaosHand (poker)', () => {
     expect(screen.queryByRole('group')).toBeNull()
   })
 
+  it('a Coringa played before the flop plays at once, with no card: its card is chosen when the flop comes', async () => {
+    // Before the flop the server asks for nothing (`needs` is {}); the choice comes later, as `choose_wild`.
+    const view = holding(['poker.wild_card'], [{}])
+    const { onAction } = renderHand({ ...view, street: 'preflop', board: [] })
+    await userEvent.click(screen.getByRole('button', { name: 'Jogar' }))
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: 'play_card', index: 0 })
+    expect(screen.queryByRole('group')).toBeNull()
+  })
+
   it('there is no discard in poker', () => {
     // Even a view that still named the old Draft action: poker has no discard any more.
     const legal = ['fold', 'call', 'play_card', 'discard_card'] as unknown as PokerActionKind[]

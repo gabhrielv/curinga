@@ -18,6 +18,7 @@ import { SeatPlaque } from './SeatPlaque'
 import { feltSpot, rimSpot, type Spot } from './seating'
 import { type TableData, useTableData } from './tableData'
 import { TableCard } from './TableCard'
+import { WildChoice } from './WildChoice'
 
 export interface PokerTableProps {
   view: PokerView
@@ -62,7 +63,8 @@ const plateAt = (spot: Spot) => ({
 })
 
 function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d, rootRef }: LayoutProps) {
-  const { t, format, you, me, held, reveal, order, name, spyNote, spiedIndex, faceUp, marker, myTurn, board, wild, live, hole, handRank, inverted, hand } = d
+  const { t, format, you, me, held, reveal, order, name, spyNote, spiedIndex, faceUp, marker, deciding, status, board, wild, live, hole, handRank, inverted, hand } = d
+  const clock = deciding !== null ? deadlines[String(deciding)] : undefined
 
   return (
     // minmax(0, 1fr): the column never grows past the page to fit a long name (no side scroll at 360 px).
@@ -90,7 +92,7 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d
           {rewards && <FeltAmbient desk={false} className="inset-x-[6%] inset-y-[9%] rounded-[50%/46%]" />}
           <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
             {order.map((seat, k) => (
-              <span key={`spot-${seat}`} className={cx('turn-spot h-[100px] w-[200px]', !d.staging && view.to_act === seat && 'on')}
+              <span key={`spot-${seat}`} className={cx('turn-spot h-[100px] w-[200px]', !d.staging && deciding === seat && 'on')}
                 style={at(feltSpot(rimSpot(k, order.length), 0.3))} />
             ))}
           </div>
@@ -109,7 +111,7 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d
             if (k > 0 || !you) {
               return (
                 <div key={seat} className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={plateAt(spot)}>
-                  <SeatPlaque seat={data} name={name(seat)} isTurn={view.to_act === seat} deadline={deadlines[String(seat)]} hand={hand}
+                  <SeatPlaque seat={data} name={name(seat)} isTurn={deciding === seat} deadline={deadlines[String(seat)]} hand={hand}
                     faceUp={faceUp(seat)} spiedIndex={spiedIndex(seat)} spyNote={spyNote(seat)} marker={marker(seat)} />
                 </div>
               )
@@ -146,8 +148,8 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d
 
         {!you && (
           <p aria-live="polite" className="min-h-6 text-center font-display text-gold-light">
-            {view.to_act !== null && t('blackjack.waitingFor', { name: name(view.to_act) })}
-            {view.to_act !== null && <Countdown className="ml-2" deadline={deadlines[String(view.to_act)]} />}
+            {status}
+            <Countdown className="ml-2" deadline={clock} />
           </p>
         )}
         {rewards}
@@ -175,10 +177,8 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d
                 )}
                 {/* A long player name truncates; the countdown never does (no side scroll at 360 px). */}
                 <p aria-live="polite" className="flex min-w-0 items-center gap-1.5 font-display text-sm text-gold-light">
-                  <span className="truncate">
-                    {myTurn ? t('blackjack.yourTurn') : view.to_act !== null ? t('blackjack.waitingFor', { name: name(view.to_act) }) : null}
-                  </span>
-                  {view.to_act !== null && <Countdown className="shrink-0 text-xs" deadline={deadlines[String(view.to_act)]} />}
+                  <span className="truncate">{status}</span>
+                  <Countdown className="shrink-0 text-xs" deadline={clock} />
                 </p>
               </div>
             </div>
@@ -192,7 +192,10 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d
             </div>
           </div>
           {onAction && <ActionBar key={`${view.hand}-${view.street}-${view.current_bet}`} view={view} you={you} onAction={onAction} />}
-          {onAction && <ChaosHand view={view} name={name} onAction={onAction} />}
+          {/* While I choose my preflop Coringa's card, the choice takes my chaos hand's place. */}
+          {onAction && (you.wild_choices
+            ? <WildChoice view={view} onAction={onAction} />
+            : <ChaosHand view={view} name={name} onAction={onAction} />)}
         </section>
       )}
     </div>

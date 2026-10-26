@@ -15,7 +15,7 @@ export interface StagedSeat {
 /**
  * What both poker tables draw (the phone's and the desktop's), worked out once: who sits where,
  * what each seat shows (the live hand, or the finished hand the reward layer is staging), my
- * cards, my hand and my turn.
+ * cards, my hand, and whose decision the table waits on.
  */
 export function useTableData(view: PokerView, names: string[]) {
   const { t, i18n } = useTranslation()
@@ -41,7 +41,15 @@ export function useTableData(view: PokerView, names: string[]) {
   }
   const marker = (seat: number): Marker | null =>
     seat === view.button ? 'D' : seat === view.small_blind ? 'SB' : seat === view.big_blind ? 'BB' : null
-  const myTurn = you !== null && view.to_act === you.seat
+  // Whose decision the table waits on: the seat to act, or, while nobody bets (`to_act` is null), the
+  // seat choosing its preflop Coringa's card. Its clock is the one the table shows.
+  const chooser = view.seats.find((s) => s.choosing)?.seat ?? null
+  const deciding = view.to_act ?? chooser
+  const myTurn = you !== null && deciding === you.seat
+  const status = myTurn ? t('blackjack.yourTurn')
+    : view.to_act !== null ? t('blackjack.waitingFor', { name: name(view.to_act) })
+    : chooser !== null ? t('poker.choice.choosing', { name: name(chooser) })
+    : null
 
   // A finished hand staged by the reward layer: the table draws that hand on the seats, not the live one.
   const shownBy = new Map((reveal?.last.shown ?? []).map((s) => [s.seat, s]))
@@ -73,7 +81,7 @@ export function useTableData(view: PokerView, names: string[]) {
   const hand = reveal ? reveal.last.hand : view.hand
   const myStaged = reveal && you ? shownBy.get(you.seat) : undefined
   return {
-    t, format, you, me, held, reveal, staging, order, name, spyNote, spiedIndex, faceUp, marker, myTurn,
+    t, format, you, me, held, reveal, staging, order, name, spyNote, spiedIndex, faceUp, marker, deciding, status,
     board, wild, complete, staged, live, hole, handRank, inverted: view.inverted, hand, myStaged,
   }
 }

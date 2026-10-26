@@ -534,6 +534,32 @@
 :root[data-reduced-motion] .turn-ring rect, :root[data-reduced-motion] .seat-late {
   animation: none !important;
 }
+/* The flop cards a Coringa played before the flop may become (WildChoice): a mint rule that
+   breathes, one card after the other, until one is tapped (DESIGN.md: the options breathe in mint). */
+.wild-option {
+  position: relative;
+}
+.wild-option::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 1px var(--color-chaos-mint), 0 0 18px rgb(60 255 208 / 0.45);
+  opacity: 0.3;
+  animation: wild-breathe 1.8s ease-in-out calc(var(--i, 0) * 0.22s) infinite;
+}
+@keyframes wild-breathe {
+  50% { opacity: 1; }
+}
+/* Reduced motion: the rule stays lit and still. */
+@media (prefers-reduced-motion: reduce) {
+  .wild-option::after { animation: none !important; opacity: 0.75; }
+}
+:root[data-reduced-motion] .wild-option::after {
+  animation: none !important;
+  opacity: 0.75;
+}
 /* A gold light across a card's face as it turns up (table/runner.ts). */
 .tc-shine {
   position: absolute;
