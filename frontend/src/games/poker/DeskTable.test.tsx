@@ -67,7 +67,7 @@ describe('PokerTable on the desktop (layout A)', () => {
   it('stages a finished hand on the felt and keeps the live hand in the bar', () => {
     const last: LastHand = {
       hand: 11, board: ['KS', '7D', 'QH', '2C', '9S'], inverted: false,
-      shown: [{ seat: 0, cards: ['QC', 'QD'], rank: 'three_of_a_kind', best: ['QC', 'QD', 'QH', 'KS', '9S'], wild: null }],
+      shown: [{ seat: 0, cards: ['QC', 'QD'], rank: 'three_of_a_kind', best: ['QC', 'QD', 'QH', 'KS', '9S'], wild: null, wild_as: null }],
       pots: [{ amount: 600, winners: [0], eligible: [0, 1], shares: [600] }], deltas: [300, -300, 0], eliminated: [],
     }
     useRewardStore.getState().setReveal({ last, board: 5, flipped: true, results: false })
