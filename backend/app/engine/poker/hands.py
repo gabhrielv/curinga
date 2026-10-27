@@ -1,4 +1,4 @@
-"""Poker hand evaluation: the best five of up to seven cards, with an optional wild card.
+"""Poker hand evaluation: the best five of up to eight cards, with an optional wild card.
 
 Cards are 2-char strings, rank in ``23456789TJQKA`` and suit in ``SHDC`` (as in the 21). A hand's
 strength is a ``key``: ``(category, *tiebreak values)``, and Python's tuple order is the poker
@@ -60,7 +60,7 @@ def _straight_high(values: set[int] | dict[int, int]) -> int:
 
 
 def _key(cards: Sequence[str]) -> Key:
-    """Key of the best five among ``cards`` (1 to 7 cards, duplicates allowed, no wild)."""
+    """Key of the best five among ``cards`` (1 to 8 cards, duplicates allowed, no wild)."""
     counts: dict[int, int] = {}
     suits: dict[str, set[int]] = {}
     for card in cards:

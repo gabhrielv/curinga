@@ -36,12 +36,12 @@ from app.services.verification import initial_state, verify_match
 from tests.integration.test_realtime import FakeConnection, eventually, make_user, play_out
 
 # A seed whose bots play an Espiã with a choice of seats and a Coringa on the board.
-CHAOS_SEED = bytes(range(16))
+CHAOS_SEED = bytes([2]) * 16
 # A seed whose absent person holds cards that A Rocha, as a bot, would play, for all 50 hands
 # (its bot also plays a Coringa before the flop and chooses the card when the flop comes).
 TAKEOVER_SEED = bytes([77]) * 16
 # A seed whose bots (two of them, on seats 1 and 3) play a Coringa before the flop.
-PREFLOP_WILD_SEED = bytes([63]) * 16
+PREFLOP_WILD_SEED = bytes([26]) * 16
 # A seed that deals seat 0 a Coringa at hand 3, against one bot, in time to play it preflop.
 WILD_SEED = bytes([11]) * 16
 
@@ -323,8 +323,9 @@ async def test_a_poker_room_with_bots_plays_personal_chaos_to_the_end(
     async with app.state.db.session() as session:
         logged = [row.action for row in await repo.actions(session, match.id)]
     plays = [action for action in logged if action["kind"] == "play_card"]
-    assert any(action["target"] >= 0 for action in plays), "an Espiã chose whom to spy"
-    assert any(action["card"] for action in plays), "a Coringa chose its board card"
+    repick = "the bots' play changed, so re-pick CHAOS_SEED by simulating seeds"
+    assert any(action["target"] >= 0 for action in plays), f"no Espiã chose whom to spy: {repick}"
+    assert any(action["card"] for action in plays), f"no Coringa chose its board card: {repick}"
     assert (await verify_match(app.state.db, match.id)).ok
 
 
