@@ -1,0 +1,119 @@
+/** Test harness for the poker table without WebGL: a scene over a stand-in renderer that has only
+ * the camera's math, the server's own views (fixtures/views.json, written by
+ * backend/scripts/poker_view_fixtures.py), and the table read back as plain data. */
+
+import type { PokerView } from '../../../net/protocol'
+import fixtures from '../fixtures/views.json'
+import type { Frame, Stamp } from '../render/frame'
+import { Q, type Vec2, type Vec3 } from '../render/math'
+import type { Camera } from '../render/Renderer'
+import { PokerScene, type RendererLike } from './PokerScene'
+import { placeOfSeat } from './world'
+
+export interface Scenario { about: string; seat: number | null; steps: string[]; views: PokerView[] }
+export type ScenarioName = keyof typeof fixtures
+export const SCENARIOS = fixtures as unknown as Record<ScenarioName, Scenario>
+
+/** A renderer that draws nothing: the camera math, the plates as text, the frames counted. */
+export class StubRenderer implements RendererLike {
+  camera: Camera = { cx: 0, cy: 0, scale: 100, roll: 0, shakeX: 0, shakeY: 0, elev: 45 }
+  light = false
+  size = { w: 1, h: 1, dpr: 1 }
+  onRestored: (() => void) | null = null
+  frames: Frame[] = []
+  plates = new Map<number, { name: string; sub: string; chaos: number }>()
+  keepFrames = false
+  resize(w: number, h: number, dpr: number): void { this.size = { w, h, dpr } }
+  setTable(): void {}
+  frame(f: Frame): void { if (this.keepFrames) this.frames.push(f) }
+  toScreen(x: number, y: number, z: number): Vec2 {
+    const c = this.camera, S = Math.sin((c.elev * Math.PI) / 180), C = Math.cos((c.elev * Math.PI) / 180)
+    return [this.size.w / 2 + (x - c.cx) * c.scale, this.size.h / 2 - (z * S + y * C - c.cy) * c.scale]
+  }
+  toWorld(px: number, py: number, h = 0): Vec3 {
+    const c = this.camera, S = Math.sin((c.elev * Math.PI) / 180), C = Math.cos((c.elev * Math.PI) / 180)
+    const sx = (px - this.size.w / 2) / c.scale + c.cx, sy = -(py - this.size.h / 2) / c.scale + c.cy
+    return [sx, h, (sy - h * C) / S]
+  }
+  stampTexture(text: string): Stamp { return { aspect: Math.max(1, text.length * 0.6), dispose: () => undefined } }
+  drawPlate(i: number, name: string, sub: string, nChaos = 0): void { this.plates.set(i, { name, sub, chaos: nChaos }) }
+  drawMedal(): void {}
+  dispose(): void {}
+}
+
+export interface Table {
+  scene: PokerScene
+  renderer: StubRenderer
+}
+
+/** A scene on the stand-in renderer, laid out for a stage of this size (desktop 1440 x 900, phone 390 x 844 by default). */
+export function makeScene(o: { phone?: boolean; size?: [number, number]; reduced?: boolean } = {}): PokerScene & { renderer: StubRenderer } {
+  const renderer = new StubRenderer()
+  const phone = o.phone ?? false
+  const [w, h] = o.size ?? (phone ? [390, 844] : [1440, 900])
+  const scene = new PokerScene({ renderer, phone, reduced: o.reduced ?? false, format: (n) => new Intl.NumberFormat('pt-BR').format(n) })
+  scene.resize(w, h, 1, { top: 0, right: 0, bottom: 0, left: 0 })
+  return scene as PokerScene & { renderer: StubRenderer }
+}
+
+/** What a seat shows on the table. */
+export interface SeatSnapshot { seat: number; cards: (string | null)[]; bet: number; discs: ('D' | 'SB' | 'BB')[]; wild: string | null; chaosBacks: number }
+export interface TableSnapshot { seats: SeatSnapshot[]; board: string[]; inverted: boolean; pot: number; fan: number }
+
+const turned = (q: [number, number, number, number]) => Q.rot(q, [1, 0, 0])[0] < 0
+
+/** The table as the scene draws it now, read back as data. */
+export function tableOf(scene: PokerScene): TableSnapshot {
+  const w = scene.world
+  const visible = (prefix: string) => [...w.cards.values()].filter((c) => c.vis && c.key.startsWith(prefix)).sort((a, b) => a.key.localeCompare(b.key, 'en', { numeric: true }))
+  const seats = Array.from({ length: w.N }, (_, seat): SeatSnapshot => {
+    const place = placeOfSeat(w, seat)
+    const discs: ('D' | 'SB' | 'BB')[] = []
+    if (w.discs.dealer.vis && w.discs.dealer.seat === seat) discs.push('D')
+    if (w.discs.sb.vis && w.discs.sb.seat === seat) discs.push('SB')
+    if (w.discs.bb.vis && w.discs.bb.seat === seat) discs.push('BB')
+    const mine = w.me !== null && seat === w.me
+    return {
+      seat,
+      cards: visible(`s${seat}:`).map((c) => c.code),
+      bet: w.piles.bet[place]?.shown ?? 0,
+      discs,
+      wild: w.wildOf[seat] ?? null,
+      chaosBacks: mine ? visible('h').length : (w.signs[place]?.chaos ?? 0),
+    }
+  })
+  const board = visible('b')
+  return {
+    seats,
+    board: board.map((c) => c.code ?? '?'),
+    inverted: board.length ? turned(board[0]!.q) : w.fx.up > 0,
+    pot: w.piles.pot.shown,
+    fan: visible('x').length,
+  }
+}
+
+/** The table a view asks for, read straight from the view. */
+export function expected(view: PokerView): TableSnapshot {
+  const me = view.you?.seat ?? null
+  const over = view.phase === 'over'
+  const spied = view.you?.spied ?? null
+  return {
+    seats: view.seats.map((s): SeatSnapshot => {
+      const mine = me !== null && s.seat === me
+      let cards: (string | null)[] = []
+      if (s.in_hand) {
+        cards = mine ? [...view.you!.hole] : Array.from({ length: s.cards }, () => null)
+        if (!mine && spied?.seat === s.seat) cards[spied.index] = spied.card
+      }
+      const discs: ('D' | 'SB' | 'BB')[] = []
+      if (!over && view.button === s.seat) discs.push('D')
+      if (!over && view.small_blind === s.seat) discs.push('SB')
+      if (!over && view.big_blind === s.seat) discs.push('BB')
+      return { seat: s.seat, cards, bet: s.bet, discs, wild: s.wild, chaosBacks: s.eliminated ? 0 : mine ? view.you!.chaos_hand.length : s.chaos_hand_size }
+    }),
+    board: [...view.board],
+    inverted: view.inverted,
+    pot: view.pot - view.seats.reduce((t, s) => t + s.bet, 0),
+    fan: view.events.active.length,
+  }
+}
