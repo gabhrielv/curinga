@@ -18,6 +18,10 @@ export const routes: RouteObject[] = [
       { path: '*', element: <NotFoundPage /> },
     ],
   },
+  // A development page for the poker table's engine (dev builds only: the import is dropped from production).
+  ...(import.meta.env.DEV
+    ? [{ path: '/dev/poker', lazy: async () => ({ Component: (await import('../games/poker/dev/DevPoker')).DevPoker }) }]
+    : []),
 ]
 
 export const router = createBrowserRouter(routes)
