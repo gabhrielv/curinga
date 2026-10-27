@@ -12,6 +12,7 @@ from typing import Any
 from app.engine.core.types import Fact
 from app.engine.events.modes import EventsMode
 from app.engine.poker.events import INVERTED_HAND, SPY_CARD, THREE_CARDS, WILD_CARD
+from app.engine.poker.hands import best_five
 from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action, Phase, PokerConfig, PokerState
 
@@ -73,8 +74,13 @@ def _check_view(state: PokerState, seat: int | None) -> None:
     # ...each finished hand shows only its board and the hands that reached the showdown...
     finished = [view["last_hand"], *view["recent_hands"]]
     for last in (h for h in finished if h is not None):
+        # A wild's value (``wild_as``) is a card code too, but it comes from the shown cards and
+        # the board alone: recomputed from them, it may stand where no real card is.
+        for shown in last["shown"]:
+            public = best_five([*shown["cards"], *last["board"]], shown["wild"])
+            assert shown["wild_as"] == public.wild_as
         assert _cards(last) <= set(last["board"]) | {
-            c for shown in last["shown"] for c in shown["cards"]
+            c for shown in last["shown"] for c in (*shown["cards"], shown["wild_as"]) if c
         }
     you = view["you"]
     if seat is None:
@@ -152,6 +158,7 @@ def test_no_view_shows_another_seats_chaos_cards_third_card_or_spied_card() -> N
                         assert view["you"]["spied"] == {
                             "seat": other.seat,
                             "card": other.hole[mine.card],
+                            "index": mine.card,
                         }
                     else:
                         # Unless the viewer spied it, the third card is nowhere (earlier hands
@@ -175,6 +182,22 @@ def test_no_view_shows_another_seats_chaos_cards_third_card_or_spied_card() -> N
     # the walk really exercised the four chaos cards and the hidden parts
     assert {SPY_CARD, WILD_CARD, THREE_CARDS, INVERTED_HAND} <= played
     assert spied and three
+
+
+def test_only_the_spy_receives_the_spied_index() -> None:
+    # Which of the target's cards was seen is the spy's alone: no other view names an index.
+    seen = 0
+    for seed in range(30):
+        for _, after, _ in _matches(seed):
+            spies = {m.spy for m in after.spies}
+            for viewer in (0, 1, 2, 3, None):
+                view = R.view(after, viewer)
+                if viewer in spies:
+                    seen += 1
+                    assert view["you"]["spied"]["index"] in range(3)
+                    view = {k: v for k, v in view.items() if k != "you"}
+                assert '"index"' not in json.dumps(view)
+    assert seen
 
 
 def test_the_match_result_never_lists_chaos_hands_in_public_data() -> None:
