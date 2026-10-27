@@ -123,6 +123,9 @@ def hand_key(cards: Sequence[str], wild: str | None = None) -> Key:
 class HandValue:
     key: Key
     best: tuple[str, ...]  # the five table cards that make the hand (the wild card as itself)
+    # The card the wild stands for in ``best`` (None without a wild in it). Its rank always counts;
+    # its suit only when the hand needs one (a flush), else it is the suit the evaluator tried.
+    wild_as: str | None = None
 
     @property
     def category(self) -> Category:
@@ -134,8 +137,17 @@ def best_five(cards: Sequence[str], wild: str | None = None) -> HandValue:
     key = hand_key(cards, wild)
     for combo in combinations(cards, min(5, len(cards))):
         if hand_key(combo, wild) == key:
-            return HandValue(key, tuple(combo))
+            return HandValue(key, tuple(combo), _wild_value(combo, wild, key))
     raise AssertionError("unreachable: some five cards make the best hand")
+
+
+def _wild_value(combo: Sequence[str], wild: str | None, key: Key) -> str | None:
+    """The first card the wild may stand for in ``combo`` that gives the hand its ``key``."""
+    if wild is None or wild not in combo:
+        return None
+    others = list(combo)
+    others.remove(wild)
+    return next(sub for sub in _substitutes(others) if _key([*others, sub]) == key)
 
 
 def compare(a: Key, b: Key) -> int:

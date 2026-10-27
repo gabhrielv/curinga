@@ -95,3 +95,20 @@ def test_category_labels_are_the_view_names() -> None:
 
 def test_new_deck_has_52_distinct_cards() -> None:
     assert len(set(new_deck())) == 52
+
+
+def test_best_five_says_what_the_wild_stands_for() -> None:
+    # Three aces and the wild: the wild is the fourth ace (its suit is only the evaluator's try).
+    quads = best_five(hand("AS AH AD KC 2S 9H 7C"), wild="2S")
+    assert quads.category is Category.FOUR_OF_A_KIND
+    assert quads.wild_as is not None and quads.wild_as[0] == "A"
+    # Four hearts and the wild: the flush needs the suit, so the wild is the ace of hearts.
+    flush = best_five(hand("2H 7H 9H JH 3S KD 4C"), wild="3S")
+    assert flush.category is Category.FLUSH
+    assert flush.wild_as == "AH"
+
+
+def test_best_five_has_no_wild_value_without_a_wild() -> None:
+    assert best_five(hand("AS AH AD KC 2S 9H 7C")).wild_as is None
+    # A wild that is not among the cards stands for nothing.
+    assert best_five(hand("AS AH AD KC 2S 9H 7C"), wild="5D").wild_as is None
