@@ -32,8 +32,7 @@
       "D": "ouros",
       "C": "paus"
     },
-    "wild": "{{name}}, curinga",
-    "wildTag": "curinga"
+    "wild": "{{name}}, curinga"
   },
   "auth": {
     "title": "Entrar na mesa",
@@ -297,6 +296,10 @@
     "amount": "Valor do aumento",
     "spied": "você espiou",
     "spiedBy": "{{spy}} espiou {{target}}",
+    "spiedYou": "{{spy}} espiou você",
+    "you": "você",
+    "wildMine": "seu curinga",
+    "choosing": "escolhendo",
     "inverted": "invertida",
     "chaos": {
       "spyWhom": "Quem você quer espiar?",

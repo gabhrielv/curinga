@@ -33,3 +33,12 @@ export function feltSpot(spot: Spot, pull = 0.42): Spot {
 export function rate(count: number, hands: number): number | null {
   return hands > 0 ? Math.round((100 * count) / hands) : null
 }
+
+/**
+ * Where the i-th of n hole cards leans in a fanned hand: -1 to the left, 1 to the right, 0 straight
+ * (the middle one of three, with Três cartas).
+ */
+export function fanSide(i: number, n: number): -1 | 0 | 1 {
+  const middle = (n - 1) / 2
+  return i < middle ? -1 : i > middle ? 1 : 0
+}

@@ -172,7 +172,7 @@ describe('the table’s motion layer', () => {
 
   it('leaves the view that ends a hand to the reward layer’s staging', () => {
     const { rerender } = render(<Live view={pokerView({ hand: 12 })} />)
-    rerender(<Live view={pokerView({ hand: 13, board: [], last_hand: { hand: 12, board: ['KS', '7D', 'QH'], wild_index: null, inverted: false, shown: [], pots: [], deltas: [0, 0, 0], eliminated: [] } })} />)
+    rerender(<Live view={pokerView({ hand: 13, board: [], last_hand: { hand: 12, board: ['KS', '7D', 'QH'], inverted: false, shown: [], pots: [], deltas: [0, 0, 0], eliminated: [] } })} />)
     act(() => vi.advanceTimersByTime(10))
     expect(document.querySelectorAll('.reward-fx-layer .tm-ghost')).toHaveLength(0)
     expect(document.querySelector<HTMLElement>('[data-card-key="13:me-0"]')!.style.opacity).toBe('')

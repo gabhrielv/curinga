@@ -350,13 +350,12 @@ def test_a_bot_answers_its_wild_choice() -> None:
         assert decide(R.view(s, seat), "rock", rng()) is None
 
 
-def test_the_bot_reads_its_own_wild_and_never_the_old_keys() -> None:
+def test_the_bot_reads_its_own_wild() -> None:
     for state in (
         table([1000, 1000, 1000], button=0),
         play_card(flop_with_wild_behind(), 0, card="2S"),
     ):
         view = R.view(state, state.to_act)  # type: ignore[arg-type]
-        del view["wild_index"], view["blinds"]["doubled"]
         for style in ROTATION:
             assert decide(view, style, rng()) is not None
     # T 9 8 7 and my own wild deuce make a straight: the rock bets it. Without the wild it is a

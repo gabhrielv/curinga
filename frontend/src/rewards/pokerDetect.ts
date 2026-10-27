@@ -1,4 +1,4 @@
-import type { HandRank, LastHand, PokerView } from '../net/protocol'
+import type { HandRank, LastHand, PokerChaosPlay, PokerView, ShownHand } from '../net/protocol'
 
 /** A win's place on the ladder (DESIGN.md §6, "A escada"): 0 is no win, 6 the rarest hands. */
 export type Rung = 0 | 1 | 2 | 3 | 4 | 5 | 6
@@ -11,7 +11,6 @@ export type PokerRewardEvent =
   | { kind: 'fold' }
   | { kind: 'all_in'; seat: number }
   | { kind: 'chaos'; id: string }
-  | { kind: 'card_won'; id: string }
   | {
       kind: 'hand'
       last: LastHand
@@ -45,6 +44,28 @@ export function rungForHand(last: LastHand, seat: number | null, before: number)
   return { rung: Math.min(6, base + (banner ? 1 : 0)) as Rung, delta, rank, banner }
 }
 
+const RANK_ORDER = '23456789TJQKA'
+
+/**
+ * The cards of a shown hand that pair up (a trips, two pairs), for the win's animation. The seat's
+ * own wild, when its five use it, joins the cards it stands for: the biggest group of the others,
+ * the higher rank on a tie (a wild beside an ace and singletons makes the pair of aces). Display
+ * only: the server already ranked the hand.
+ */
+export function matchingCards({ best, wild }: ShownHand): string[] {
+  const used = wild !== null && best.includes(wild) ? wild : null
+  const count = new Map<string, number>()
+  for (const code of best) if (code !== used) count.set(code[0]!, (count.get(code[0]!) ?? 0) + 1)
+  const joins = used === null ? null
+    : [...count].sort(([a, n], [b, m]) => m - n || RANK_ORDER.indexOf(b) - RANK_ORDER.indexOf(a))[0]?.[0] ?? null
+  if (joins !== null) count.set(joins, count.get(joins)! + 1)
+  const hits = best.filter((code) => (count.get(code === used ? joins! : code[0]!) ?? 0) >= 2)
+  return hits.length >= 2 ? hits : best.slice(0, 3)
+}
+
+// A chaos card played this hand: one of each card per seat, so its card and owner name it.
+const played = (e: PokerChaosPlay) => `${e.id}:${e.owner}`
+
 /** What changed between two views of the same poker match, as reward events. Pure. */
 export function detectPoker(prev: PokerView | null, next: PokerView, seat: number | null): PokerRewardEvent[] {
   if (!prev) return []
@@ -75,10 +96,8 @@ export function detectPoker(prev: PokerView | null, next: PokerView, seat: numbe
     else if (changed.some(([before, now]) => now.bet > before!.bet)) out.push({ kind: 'chips' })
     if (changed.some(([before, now]) => now.folded && !before!.folded)) out.push({ kind: 'fold' })
   }
-  const known = new Set(prev.events.pending.map((e) => `${e.id}:${e.owner}`))
-  for (const e of next.events.pending) if (!known.has(`${e.id}:${e.owner}`)) out.push({ kind: 'chaos', id: e.id })
-  const had = prev.you?.chaos_hand.length ?? 0
-  const has = next.you?.chaos_hand ?? []
-  if (has.length > had && next.phase === 'over') out.push({ kind: 'card_won', id: has[has.length - 1]! })
+  // A card played since the last view sounds once; a new hand starts with none played.
+  const known = new Set(next.hand === prev.hand ? prev.events.active.map(played) : [])
+  for (const e of next.events.active) if (!known.has(played(e))) out.push({ kind: 'chaos', id: e.id })
   return out
 }

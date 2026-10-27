@@ -5,13 +5,13 @@ import { SUITS, suitOf } from '../design/cards'
 import { burstChaos } from '../design/effects'
 import { prefersReducedMotion } from '../design/motion'
 import type { LastHand, PokerView } from '../net/protocol'
-import { countUp, flashClass, flyChips, pop, Timeline } from './effects'
+import { countUp, flashClass, flyChips, Timeline } from './effects'
 import { potLines } from './handLines'
 import {
   bannerPop, cardFan, cascade, celebrate, centerOf, CHIPS, confetti, COUNT_MS, fanSweep, flashScreen, heartbeat, heroFor, INTENSITY,
   ladderSpots, letterName, NAME_SIZE, ribbonName, rimFlare, ring, scoreFive, shakeEl, slams, sparks, stampName, stampOn, stampOver, valuePop, vignette,
 } from './ladder'
-import { detectPoker, type Banner, type PokerRewardEvent } from './pokerDetect'
+import { detectPoker, matchingCards, type Banner, type PokerRewardEvent } from './pokerDetect'
 import { signed } from './reveal'
 import { useRewardStore } from './store'
 import { callout, coins, feltFlash, type Point, quake, ripple, slam, sparks as goldSparks } from '../table/fx'
@@ -21,15 +21,6 @@ type HandEvent = Extract<PokerRewardEvent, { kind: 'hand' }>
 const CARD_MS = 350
 // Effects stay until the staging ends; finishing it (or "Pular") removes them.
 const UNTIL_END = 60_000
-
-/** The cards of my hand that pair up (a trips, two pairs), the wild card counting as one of them. */
-function matching(last: LastHand, best: string[]): string[] {
-  const wild = last.wild_index === null ? null : last.board[last.wild_index]
-  const count = new Map<string, number>()
-  for (const code of best) count.set(code[0]!, (count.get(code[0]!) ?? 0) + 1)
-  const hits = best.filter((code) => (count.get(code[0]!) ?? 0) >= 2 || code === wild)
-  return hits.length >= 2 ? hits : best.slice(0, 3)
-}
 
 /**
  * Crossing the desktop breakpoint draws another table, so the layer inside its stage unmounts and a
@@ -138,7 +129,8 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
       const shown = () => [...(table()?.querySelectorAll('[data-card]') ?? [])].filter((el) => !el.closest('[data-place="bar"]'))
       const cards = (codes: string[]) => codes.map((code) => shown().find((el) => el.getAttribute('data-card') === code) ?? null).filter((el): el is Element => el !== null)
       const others = (codes: string[]) => shown().filter((el) => !codes.includes(el.getAttribute('data-card')!))
-      const best = last.shown.find((s) => s.seat === seat)?.best ?? []
+      const mine = last.shown.find((s) => s.seat === seat)
+      const best = mine?.best ?? []
       const name = rank ? t(`poker.hands.${rank}`) : ''
       const hosts = () => ({ name: nameHost.current!, value: valueHost.current! })
       const place = () => {
@@ -158,7 +150,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
         })
         t0 += 250 + 5 * 150 + 80 + 420
       } else if (hero === 'slams') {
-        const heroes = matching(last, best)
+        const heroes = mine ? matchingCards(mine) : []
         const blows = 250 + (heroes.length - 1) * 400 + 420
         tl.at(t0, () => {
           slams(tl, cards(heroes), others(heroes), center(), stage(), 0, UNTIL_END, spots().scale, spots().spacing)
@@ -179,7 +171,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
         const spread = 250 + 4 * 90 + 420 + 220
         const nameDone = spread + (top ? 380 + name.length * 140 + 300 : 700)
         tl.at(t0, () => {
-          cardFan(tl, cards(best), others(best), center(), stage(), top, 0, UNTIL_END, spots().scale, spots().spacing)
+          cardFan(tl, cards(best), others(best), center(), stage(), top, 0, UNTIL_END, spots().scale, spots().spacing, mine?.wild ?? null)
           tl.at(spread, () => ribbonName(tl, hosts().name, name, top, stage(), UNTIL_END))
           tl.at(nameDone - 200, () => { shakeEl(stage(), top ? 10 : 8, 560); flashScreen(tl, top ? 0.75 : 0.6) })
         })
@@ -315,10 +307,6 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
         burstChaos()
         flashClass(tl, stage?.querySelector('[data-reward="chaos"]') ?? null, 'reward-gleam', 700)
         return tl.at(700, finish)
-      case 'card_won':
-        play('win')
-        if (root.current) pop(tl, root.current, t(`events.${event.id}.name`), { top: 120, size: 32 })
-        return tl.at(1600, finish)
     }
   }
 

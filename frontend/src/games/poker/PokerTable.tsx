@@ -14,8 +14,8 @@ import { ActionBar } from './ActionBar'
 import { ChaosHand } from './ChaosHand'
 import { Board, PotPlaque } from './Board'
 import { DeskTable } from './DeskTable'
-import { SeatPlaque } from './SeatPlaque'
-import { feltSpot, rimSpot, type Spot } from './seating'
+import { SeatPlaque, SpyNote } from './SeatPlaque'
+import { fanSide, feltSpot, rimSpot, type Spot } from './seating'
 import { type TableData, useTableData } from './tableData'
 import { TableCard } from './TableCard'
 import { WildChoice } from './WildChoice'
@@ -56,6 +56,8 @@ export function PokerTable(props: PokerTableProps) {
 export type LayoutProps = PokerTableProps & { d: TableData; rootRef: RefObject<HTMLDivElement | null> }
 
 const at = (spot: Spot) => ({ left: `${spot.left}%`, top: `${spot.top}%` })
+/** How each of my hole cards leans in the fan (seating.fanSide); the middle one of three stands straight. */
+const MY_TILT = { [-1]: '-rotate-6 translate-x-1', 0: '', 1: 'rotate-[5deg] -translate-x-1' } as const
 // A plate is centered on its spot but kept whole inside the table box (no side scroll at 360 px).
 const plateAt = (spot: Spot) => ({
   left: `clamp(3.5rem, ${spot.left}%, calc(100% - 3.5rem))`,
@@ -63,7 +65,7 @@ const plateAt = (spot: Spot) => ({
 })
 
 function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d, rootRef }: LayoutProps) {
-  const { t, format, you, me, held, reveal, order, name, spyNote, spiedIndex, faceUp, marker, deciding, status, board, wild, live, hole, handRank, inverted, hand } = d
+  const { t, format, you, me, held, reveal, order, name, playedBy, spyNotes, spiedMe, spiedIndex, faceUp, marker, deciding, status, board, wilds, live, hole, handRank, inverted, hand } = d
   const clock = deciding !== null ? deadlines[String(deciding)] : undefined
 
   return (
@@ -73,17 +75,11 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d
       <div data-reward="stage" className="relative flex flex-col gap-2">
         <div className="flex justify-between px-1 text-xs font-semibold sm:text-sm">
           <span>{view.hand_limit ? t('poker.handOf', { hand: view.hand, total: view.hand_limit }) : t('poker.hand', { hand: view.hand })}</span>
-          <span className={cx(view.blinds.doubled && 'text-chaos-mint')}>
-            {t('poker.blinds', { small: format(view.blinds.small), big: format(view.blinds.big) })}
-          </span>
+          <span>{t('poker.blinds', { small: format(view.blinds.small), big: format(view.blinds.big) })}</span>
           {toolbar}
         </div>
-        <ChaosCartouche active={view.events.active} pending={view.events.pending} names={names} />
-        {view.draft.stake && (
-          <p className="self-center rounded-full border border-chaos-mint bg-chaos-ink px-4 py-1 text-center text-xs font-semibold text-chaos-text">
-            {t('blackjack.draftStake')}: <b className="text-chaos-mint">{t(`events.${view.draft.stake}.name`)}</b>
-          </p>
-        )}
+        {/* The cards played this hand, each with whose it is; poker announces nothing ahead. */}
+        <ChaosCartouche active={view.events.active} pending={[]} names={playedBy} />
 
         {/* The oval: plates on the rim, my bet on the felt, the board and the pot in the middle. */}
         <div className="relative isolate mx-auto aspect-[4/5] w-full max-w-[34rem] sm:aspect-[7/5]">
@@ -112,7 +108,7 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d
               return (
                 <div key={seat} className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={plateAt(spot)}>
                   <SeatPlaque seat={data} name={name(seat)} isTurn={deciding === seat} deadline={deadlines[String(seat)]} hand={hand}
-                    faceUp={faceUp(seat)} spiedIndex={spiedIndex(seat)} spyNote={spyNote(seat)} marker={marker(seat)} />
+                    faceUp={faceUp(seat)} spiedIndex={spiedIndex(seat)} spyNotes={spyNotes(seat)} marker={marker(seat)} />
                 </div>
               )
             }
@@ -133,7 +129,7 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d
             ) : null
           })}
           <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2">
-            <Board cards={board} wildIndex={wild} pending={reveal?.pending ?? null} hand={hand} />
+            <Board cards={board} wilds={wilds} name={name} me={you?.seat ?? null} pending={reveal?.pending ?? null} hand={hand} />
             {reveal?.results && !(you && (reveal.last.deltas[you.seat] ?? 0) > 0) ? (
               <ul aria-hidden className="rounded-xl border border-gold/45 bg-room/85 px-3 py-1 text-center text-xs font-bold leading-snug sm:text-sm">
                 {potLines(t, reveal.last, names, format).map((line, i) => <li key={i}>{line}</li>)}
@@ -163,7 +159,8 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d
             <div className="flex min-w-0 items-center gap-2.5">
               <div data-reward="my-seat" data-place="bar" className="flex shrink-0">
                 {hole.map((card, i) => (
-                  <div key={`${view.hand}-${i}`} className={i === 0 ? '-rotate-6 translate-x-1' : 'rotate-[5deg] -translate-x-1'}>
+                  // Three cards (Três cartas) close up into the room of two, each corner index still showing.
+                  <div key={`${view.hand}-${i}`} className={cx(MY_TILT[fanSide(i, hole.length)], hole.length > 2 && i > 0 && '-ml-5')}>
                     <TableCard motionKey={`${view.hand}:me-${i}`} card={card} size="hand" />
                   </div>
                 ))}
@@ -191,6 +188,8 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d
               )}
             </div>
           </div>
+          {/* Who spied on me this hand: a row of its own, so the name never cuts off "você". */}
+          {spiedMe.map((note) => <SpyNote key={note.spy} className="self-start max-w-full truncate">{note.text}</SpyNote>)}
           {onAction && <ActionBar key={`${view.hand}-${view.street}-${view.current_bet}`} view={view} you={you} onAction={onAction} />}
           {/* While I choose my preflop Coringa's card, the choice takes my chaos hand's place. */}
           {onAction && (you.wild_choices

@@ -755,7 +755,6 @@ class PokerRules:
                 "small": state.blinds[0],
                 "big": state.blinds[1],
                 "level": level + 1,
-                "doubled": False,  # decision 6: neutral until the table stops reading it
                 "next_level_in": cfg.hands_per_level
                 - (max(state.hand_no, 1) - 1) % cfg.hands_per_level,
             },
@@ -764,7 +763,6 @@ class PokerRules:
             "big_blind": state.bb_seat,
             "street": state.street.value,
             "board": list(state.board),
-            "wild_index": None,  # decision 6: each seat's own wild is in seats[].wild
             "inverted": state.inverted,
             "pot": sum(p.invested for p in state.players),
             "pots": [
@@ -785,15 +783,8 @@ class PokerRules:
                 }
                 for a in state.history
             ],
-            "events": {
-                "active": [self._render_play(play) for play in state.plays],
-                "pending": [],  # decision 6: nothing is announced in poker
-            },
-            "draft": {"enabled": False, "stake": None},  # decision 6: no Draft in poker
+            "events": {"active": [self._render_play(play) for play in state.plays]},
             "spies": [{"spy": mark.spy, "target": mark.target} for mark in state.spies],
-            "spy": None  # decision 6: the first Espiã, until the table reads ``spies``
-            if not state.spies
-            else {"spy": state.spies[0].spy, "target": state.spies[0].target},
             "last_hand": self._render_last_hand(state.last_hand),
             "recent_hands": [self._render_hand(h) for h in state.recent_hands],
             "you": None,
@@ -849,7 +840,6 @@ class PokerRules:
             },
             "chaos_hand_size": len(p.chaos_hand),
             "chaos_hand": None,
-            "pending_discard": False,  # decision 6: no discard in poker
         }
 
     def _render_last_hand(self, last: HandResult | None) -> dict[str, Any] | None:
@@ -859,7 +849,6 @@ class PokerRules:
         return {
             "hand": last.hand_no,
             "board": list(last.board),
-            "wild_index": None,  # decision 6: each shown hand names its own wild
             "inverted": last.inverted,
             "shown": [
                 {

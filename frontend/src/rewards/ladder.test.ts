@@ -80,6 +80,37 @@ describe('the ladder\'s impacts', () => {
   })
 })
 
+describe('the fan of a rare win', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    document.body.replaceChildren()
+  })
+
+  // Five table cards; the first is a board card marked as somebody's wild.
+  const table = () => ['7H', 'QH', 'QC', '7C', '2S'].map((code, i) => {
+    const card = document.body.appendChild(document.createElement('span'))
+    card.setAttribute('data-card', code)
+    const face = card.appendChild(document.createElement('span'))
+    face.setAttribute('aria-label', i === 0 ? '7 de copas, curinga' : code)
+    return card
+  })
+  // The first card lands 670 ms in (250 + 420), the second only at 760.
+  const sparksAtFirstLanding = (wild: string | null) => {
+    vi.useFakeTimers()
+    cardFan(new Timeline(), table(), [], { x: 600, y: 200 }, null, false, 0, 5000, 1, undefined, wild)
+    vi.advanceTimersByTime(700)
+    return document.querySelectorAll('.reward-spark').length
+  }
+
+  it('sparks in mint on my own wild only, never on another seat’s', () => {
+    expect(sparksAtFirstLanding('7H')).toBe(18)
+    document.body.replaceChildren()
+    expect(sparksAtFirstLanding('2S')).toBe(0) // 7H is somebody's wild, not mine
+    document.body.replaceChildren()
+    expect(sparksAtFirstLanding(null)).toBe(0)
+  })
+})
+
 describe('reward effects', () => {
   afterEach(() => document.body.replaceChildren())
 

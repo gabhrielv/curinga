@@ -19,11 +19,18 @@ export async function signInAsGuest(page: Page): Promise<string> {
 }
 
 export async function createRoom(
-  page: Page, opts: { seats: number; mode: 'Desligadas' | 'Aleatórias' | 'Draft'; game?: '21' | 'Poker' },
+  page: Page,
+  opts: {
+    seats: number; mode: 'Desligadas' | 'Aleatórias' | 'Draft'; game?: '21' | 'Poker'
+    /** Poker only: the starting chips and the hand limit (0 = none); left out, the form's defaults. */
+    chips?: 1000 | 2000; hands?: 0 | 30 | 50
+  },
 ): Promise<string> {
   await page.getByRole('button', { name: 'Criar sala' }).click()
   if (opts.game) await page.getByRole('button', { name: opts.game, exact: true }).click()
   await page.getByRole('combobox', { name: 'Cadeiras' }).selectOption(String(opts.seats))
+  if (opts.chips) await page.getByRole('combobox', { name: 'Fichas iniciais' }).selectOption(String(opts.chips))
+  if (opts.hands !== undefined) await page.getByRole('combobox', { name: 'Limite de mãos' }).selectOption(String(opts.hands))
   await page.getByRole('button', { name: opts.mode, exact: true }).click()
   await page.getByRole('button', { name: 'Criar sala' }).last().click()
   await expect(page).toHaveURL(/\/r\/[A-Za-z0-9_-]{43}$/)
@@ -94,15 +101,14 @@ export async function winners(page: Page): Promise<string[]> {
 }
 
 /**
- * Plays a poker seat until the podium: discards when a draft card asks for it, otherwise shoves
- * (or calls a shove, or checks) so the match ends within a few hands.
+ * Plays a poker seat until the podium: shoves (or calls a shove, or checks) so the match ends within
+ * a few hands. It never plays a chaos card.
  */
 export async function playPokerUntilPodium(page: Page): Promise<{ actions: number; sideScrollChecks: number }> {
   const podium = page.getByRole('heading', { name: 'Pódio' })
   const phone = page.viewportSize()!.width <= 400
   const log = { actions: 0, sideScrollChecks: 0 }
   while (!(await podium.isVisible().catch(() => false))) {
-    const discard = await clickable(page, 'Descartar')
     const shove = await clickable(page, /^All-in [\d.]+$/)
     const preset = await clickable(page, 'All-in')
     // On a phone the sizing opens with a tap on Aumentar (DESIGN.md "Mesa de poker").
@@ -113,7 +119,7 @@ export async function playPokerUntilPodium(page: Page): Promise<{ actions: numbe
       await expectNoSideScroll(page)
       log.sideScrollChecks++
     }
-    const next = discard ?? shove ?? preset ?? open ?? call ?? check
+    const next = shove ?? preset ?? open ?? call ?? check
     if (next) {
       await next.click().catch(() => {})
       log.actions++

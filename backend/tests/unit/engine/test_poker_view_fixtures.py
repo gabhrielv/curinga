@@ -1,0 +1,272 @@
+"""The poker table's tests run on real server views (frontend/src/games/poker/fixtures/views.json).
+When the engine changes what a view says, the fixtures must be written again, or the table would be
+tested against views the server no longer sends. Each scenario must also still show the path it is
+named after: a rule change that, say, stops a Coringa from reaching the showdown fails here, not in
+a frontend test that quietly reads a view without it."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+import scripts.poker_view_fixtures as fixtures
+from app.engine.poker.events import INVERTED_HAND, SPY_CARD, THREE_CARDS, WILD_CARD
+
+Scenario = dict[str, Any]
+View = dict[str, Any]
+
+
+@pytest.fixture(scope="module")
+def text() -> str:
+    return fixtures.build()
+
+
+@pytest.fixture(scope="module")
+def scenarios(text: str) -> dict[str, Scenario]:
+    data: dict[str, Scenario] = json.loads(text)
+    return data
+
+
+def test_the_table_fixtures_match_what_the_engine_sends_now(text: str) -> None:
+    out = fixtures.OUT
+    assert out.exists(), "run `uv run python -m scripts.poker_view_fixtures`"
+    assert out.read_text() == text, "run `uv run python -m scripts.poker_view_fixtures`"
+
+
+def test_every_card_path_the_table_tells_has_a_scenario(scenarios: dict[str, Scenario]) -> None:
+    assert set(scenarios) == set(fixtures.SCENARIOS)
+    for wanted in (
+        "spy_multiway",
+        "spy_multiway_target",
+        "spy_multiway_bystander",
+        "spy_heads_up",
+        "spy_on_three_cards",
+        "wild_on_the_flop",
+        "wild_preflop_mine",
+        "wild_preflop_bot",
+        "three_cards",
+        "three_cards_mine",
+        "inverted_hand",
+        "showdown_two_wilds",
+        "chaos_hands",
+    ):
+        assert wanted in scenarios
+
+
+def test_each_view_is_what_the_scenario_seat_receives(scenarios: dict[str, Scenario]) -> None:
+    """``steps[i]`` names the action that led to ``views[i]`` (the first is the start), so a
+    frontend test can pick a view by name."""
+    for name, scenario in scenarios.items():
+        assert scenario["about"], name
+        assert scenario["steps"][0] == "start", name
+        assert len(scenario["steps"]) == len(scenario["views"]) >= 2, name
+        for view in scenario["views"]:
+            assert view["game"] == "poker", name
+            assert view["you"]["seat"] == scenario["seat"], name
+
+
+def _played(view: View, card_id: str) -> list[int]:
+    return [card["owner"] for card in view["events"]["active"] if card["id"] == card_id]
+
+
+def _last_with(views: list[View], test: Any) -> View:
+    found = [view for view in views if test(view)]
+    assert found, "no view shows it"
+    return found[-1]
+
+
+def test_a_multiway_espia_asks_whom_to_spy_and_shows_the_spy_one_card(
+    scenarios: dict[str, Scenario],
+) -> None:
+    scenario = scenarios["spy_multiway"]
+    me, views = scenario["seat"], scenario["views"]
+    asked = _last_with(views, lambda v: any("target" in need for need in v["you"]["needs"]))
+    targets = next(need["target"] for need in asked["you"]["needs"] if "target" in need)
+    assert len(targets) >= 2 and me not in targets
+    spied = _last_with(views, lambda v: v["you"]["spied"] is not None)
+    target = spied["you"]["spied"]["seat"]
+    assert target in targets
+    assert spied["spies"] == [{"spy": me, "target": target}]
+    assert _played(spied, SPY_CARD) == [me]
+    assert sum(seat["in_hand"] for seat in spied["seats"]) >= 3
+    # The card the spy sees is one of the target's own, as the target's view of the same play says.
+    target_views = scenarios["spy_multiway_target"]["views"]
+    assert scenarios["spy_multiway_target"]["seat"] == target
+    assert spied["you"]["spied"]["card"] in target_views[-1]["you"]["hole"]
+
+
+def test_the_target_and_a_bystander_of_a_multiway_espia_see_who_spied_whom_and_no_card(
+    scenarios: dict[str, Scenario],
+) -> None:
+    spy = scenarios["spy_multiway"]["seat"]
+    for name, mine in (("spy_multiway_target", True), ("spy_multiway_bystander", False)):
+        scenario = scenarios[name]
+        me = scenario["seat"]
+        last = scenario["views"][-1]
+        assert me != spy
+        assert len(last["spies"]) == 1 and last["spies"][0]["spy"] == spy
+        assert (last["spies"][0]["target"] == me) is mine
+        assert all(view["you"]["spied"] is None for view in scenario["views"])
+
+
+def test_a_heads_up_espia_goes_straight_to_the_only_opponent(
+    scenarios: dict[str, Scenario],
+) -> None:
+    scenario = scenarios["spy_heads_up"]
+    me, views = scenario["seat"], scenario["views"]
+    assert len(views[0]["seats"]) == 2
+    assert views[0]["you"]["chaos_hand"] == [SPY_CARD]
+    assert views[0]["you"]["needs"] == [{}]  # nobody to choose: no target asked
+    spied = _last_with(views, lambda v: v["you"]["spied"] is not None)
+    assert spied["you"]["spied"]["seat"] == 1 - me
+    assert spied["spies"] == [{"spy": me, "target": 1 - me}]
+
+
+def test_an_espia_on_a_seat_with_three_cards(scenarios: dict[str, Scenario]) -> None:
+    scenario = scenarios["spy_on_three_cards"]
+    me, views = scenario["seat"], scenario["views"]
+    spied = _last_with(views, lambda v: v["you"]["spied"] is not None)
+    target = spied["you"]["spied"]["seat"]
+    assert spied["seats"][target]["cards"] == 3
+    assert _played(spied, THREE_CARDS) == [target]
+    assert spied["spies"] == [{"spy": me, "target": target}]
+
+
+def test_a_coringa_on_the_flop_asks_for_a_board_card_and_two_owners_mark_theirs(
+    scenarios: dict[str, Scenario],
+) -> None:
+    scenario = scenarios["wild_on_the_flop"]
+    me, views = scenario["seat"], scenario["views"]
+    asked = _last_with(views, lambda v: any("card" in need for need in v["you"]["needs"]))
+    assert len(asked["board"]) == 3
+    assert {"card": asked["board"]} in asked["you"]["needs"]
+    both = _last_with(views, lambda v: sum(s["wild"] is not None for s in v["seats"]) == 2)
+    wilds = {s["seat"]: s["wild"] for s in both["seats"] if s["wild"] is not None}
+    assert me in wilds and len(set(wilds.values())) == 2
+    assert set(wilds.values()) <= set(both["board"])
+    assert sorted(_played(both, WILD_CARD)) == sorted(wilds)
+
+
+def test_a_preflop_coringa_waits_for_the_flop_and_i_choose_my_card(
+    scenarios: dict[str, Scenario],
+) -> None:
+    scenario = scenarios["wild_preflop_mine"]
+    me, views = scenario["seat"], scenario["views"]
+    assert views[0]["board"] == []
+    mine = _last_with(views, lambda v: v["you"]["wild_choices"] is not None)
+    assert mine["phase"] == "choosing"
+    assert mine["you"]["wild_choices"] == mine["board"] and len(mine["board"]) == 3
+    assert mine["you"]["legal"] == ["choose_wild"]
+    assert [s["seat"] for s in mine["seats"] if s["choosing"]] == [me]
+    # Another owner chooses first, while mine waits.
+    waiting = _last_with(
+        views, lambda v: v["phase"] == "choosing" and v["you"]["wild_choices"] is None
+    )
+    assert any(s["choosing"] and s["seat"] != me for s in waiting["seats"])
+    last = views[-1]
+    assert last["phase"] == "betting" and last["seats"][me]["wild"] in last["board"]
+
+
+def test_a_preflop_coringa_of_another_seat_shows_it_choosing(
+    scenarios: dict[str, Scenario],
+) -> None:
+    scenario = scenarios["wild_preflop_bot"]
+    me, views = scenario["seat"], scenario["views"]
+    choosing = [v for v in views if v["phase"] == "choosing"]
+    assert choosing
+    for view in choosing:
+        assert view["you"]["wild_choices"] is None and view["you"]["legal"] == []
+        assert [s["seat"] for s in view["seats"] if s["choosing"]] not in ([], [me])
+    last = views[-1]
+    assert last["phase"] == "betting"
+    assert sum(s["wild"] is not None for s in last["seats"]) == 2
+
+
+def test_tres_cartas_gives_another_seat_three_cards(scenarios: dict[str, Scenario]) -> None:
+    scenario = scenarios["three_cards"]
+    me, views = scenario["seat"], scenario["views"]
+    view = _last_with(views, lambda v: any(s["cards"] == 3 for s in v["seats"]))
+    owner = next(s["seat"] for s in view["seats"] if s["cards"] == 3)
+    assert owner != me and len(view["you"]["hole"]) == 2
+    assert _played(view, THREE_CARDS) == [owner]
+
+
+def test_tres_cartas_gives_me_three_cards(scenarios: dict[str, Scenario]) -> None:
+    scenario = scenarios["three_cards_mine"]
+    me, views = scenario["seat"], scenario["views"]
+    view = _last_with(views, lambda v: len(v["you"]["hole"]) == 3)
+    assert view["seats"][me]["cards"] == 3
+    assert _played(view, THREE_CARDS) == [me]
+
+
+def test_the_inverted_hand_turns_the_table_to_the_showdown(
+    scenarios: dict[str, Scenario],
+) -> None:
+    views = scenarios["inverted_hand"]["views"]
+    during = _last_with(views, lambda v: v["inverted"])
+    assert _played(during, INVERTED_HAND)
+    last = views[-1]
+    assert not last["inverted"]  # the next hand plays the normal way
+    assert last["last_hand"]["inverted"] and len(last["last_hand"]["shown"]) >= 2
+
+
+def test_a_showdown_shows_two_seats_with_their_own_wild(scenarios: dict[str, Scenario]) -> None:
+    views = scenarios["showdown_two_wilds"]["views"]
+    last = views[-1]["last_hand"]
+    wild = [shown for shown in last["shown"] if shown["wild"] is not None]
+    assert len(wild) == 2 and wild[0]["wild"] != wild[1]["wild"]
+    assert {shown["wild"] for shown in wild} <= set(last["board"])
+
+
+def test_the_chaos_hands_deal_one_card_at_hand_3_and_another_at_hand_7(
+    scenarios: dict[str, Scenario],
+) -> None:
+    views = scenarios["chaos_hands"]["views"]
+    sizes: dict[int, set[int]] = {}
+    for view in views:
+        assert (
+            len(view["you"]["chaos_hand"]) == view["seats"][view["you"]["seat"]]["chaos_hand_size"]
+        )
+        sizes.setdefault(view["hand"], set()).update(s["chaos_hand_size"] for s in view["seats"])
+    assert sizes[1] == sizes[2] == {0}
+    assert sizes[3] == sizes[6] == {1}
+    assert sizes[7] == {2}
+
+
+# ------------------------------------------------------------------ the script's modes
+def _run(monkeypatch: pytest.MonkeyPatch, out: Path, *args: str) -> None:
+    monkeypatch.setattr(fixtures, "OUT", out)
+    monkeypatch.setattr(sys, "argv", ["poker_view_fixtures", *args])
+    fixtures.main()
+
+
+def test_the_script_writes_the_views(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str
+) -> None:
+    out = tmp_path / "fixtures" / "views.json"
+    _run(monkeypatch, out)
+    assert out.read_text() == text
+
+
+def test_check_passes_on_current_views(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str
+) -> None:
+    out = tmp_path / "views.json"
+    out.write_text(text)
+    _run(monkeypatch, out, "--check")
+
+
+@pytest.mark.parametrize("stale", [None, "{}\n"])
+def test_check_fails_on_stale_or_missing_views_and_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stale: str | None
+) -> None:
+    out = tmp_path / "views.json"
+    if stale is not None:
+        out.write_text(stale)
+    with pytest.raises(SystemExit, match="out of date"):
+        _run(monkeypatch, out, "--check")
+    assert (out.read_text() if out.exists() else None) == stale
