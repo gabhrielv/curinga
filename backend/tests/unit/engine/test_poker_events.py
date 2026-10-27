@@ -446,16 +446,24 @@ def test_the_view_hides_other_seats_cards_and_shows_counts() -> None:
     assert view["you"]["needs"] == [{"target": [1, 2]}]
     mine = R.view(s, 1)["you"]
     assert mine["chaos_hand"] == [INVERTED_HAND, WILD_CARD] and mine["needs"] == [{}, {}]
-    # Decision 6: the old keys stay, neutral, until the table reads the new ones.
-    assert view["events"]["pending"] == []
-    assert view["draft"] == {"enabled": False, "stake": None}
-    assert view["blinds"]["doubled"] is False
-    assert view["wild_index"] is None
-    assert all(x["pending_discard"] is False for x in view["seats"])
-    assert view["spy"] == {"spy": 1, "target": 2}
-    after = R.view(next_hand(s), 0)
-    assert after["spy"] is None and after["last_hand"]["wild_index"] is None
-    assert [h["wild_index"] for h in after["recent_hands"]] == [None]
+
+
+def test_the_view_has_no_legacy_keys() -> None:
+    """Decision 6 is done: the table reads ``seats[].wild``, ``spies`` and ``events.active``, so
+    nothing of the scheduler (``events.pending``), the Draft, the doubled blinds, the discard, the
+    single Espiã or the table-wide wild is left anywhere in the view, a finished hand's included."""
+    s = table([1000, 1000, 1000], button=0, chaos={1: (SPY_CARD,)}, events_mode=ON)
+    s = play(act(s, 0, "call"), 1, target=2)  # SB 1 spies seat 2
+    after = next_hand(s)
+    views = [R.view(s, seat) for seat in (0, 1, None)] + [R.view(after, 0)]
+    assert views[-1]["last_hand"] is not None and views[-1]["recent_hands"]
+    for view in views:
+        assert not {"spy", "draft", "wild_index"} & set(view)
+        assert set(view["events"]) == {"active"}
+        assert "doubled" not in view["blinds"]
+        assert all("pending_discard" not in seat for seat in view["seats"])
+        hands = [view["last_hand"], *view["recent_hands"]] if view["last_hand"] else []
+        assert all("wild_index" not in hand for hand in hands)
 
 
 def test_no_draft_and_no_carried_hands() -> None:
