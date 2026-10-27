@@ -159,23 +159,11 @@ describe('PokerTable', () => {
     expect(cartouche).toHaveTextContent('jogada por ana')
   })
 
-  it('shows no draft stake, no doubled blinds and no pending pill, whatever the old keys say', () => {
-    const old = pokerView({
-      draft: { enabled: true, stake: 'poker.spy_card' },
-      blinds: { ...pokerView().blinds, doubled: true },
-      events: { active: [], pending: [{ id: 'poker.three_cards', params: {}, owner: 1, remaining: 1 }] },
-    })
-    render(<PokerTable view={old} names={NAMES} />)
-    expect(screen.queryByText(/Em jogo no draft/)).toBeNull()
-    expect(screen.queryByText(/Próximo turno/)).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Eventos de caos' })).toBeNull()
-    expect(screen.getByText('Blinds 20/40')).not.toHaveClass('text-chaos-mint')
-  })
 
   it('describes every played card from the table’s side, whoever played it', () => {
     const ids = ['poker.wild_card', 'poker.spy_card', 'poker.three_cards', 'poker.inverted_hand']
     const active = ids.map((id, at) => ({ id, params: {}, owner: 1, remaining: 1, street: 'flop' as const, at }))
-    render(<PokerTable view={pokerView({ events: { active, pending: [] } })} names={NAMES} />)
+    render(<PokerTable view={pokerView({ events: { active } })} names={NAMES} />)
     const cartouche = screen.getByRole('region', { name: 'Eventos de caos' })
     expect(within(cartouche).getByText('Coringa')).toBeInTheDocument()
     expect(cartouche).toHaveTextContent('Quem jogou escolhe uma carta da mesa que vale qualquer carta, só para si, nesta mão.')

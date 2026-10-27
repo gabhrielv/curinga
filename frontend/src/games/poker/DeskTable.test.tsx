@@ -66,7 +66,7 @@ describe('PokerTable on the desktop (layout A)', () => {
 
   it('stages a finished hand on the felt and keeps the live hand in the bar', () => {
     const last: LastHand = {
-      hand: 11, board: ['KS', '7D', 'QH', '2C', '9S'], wild_index: null, inverted: false,
+      hand: 11, board: ['KS', '7D', 'QH', '2C', '9S'], inverted: false,
       shown: [{ seat: 0, cards: ['QC', 'QD'], rank: 'three_of_a_kind', best: ['QC', 'QD', 'QH', 'KS', '9S'], wild: null }],
       pots: [{ amount: 600, winners: [0], eligible: [0, 1], shares: [600] }], deltas: [300, -300, 0], eliminated: [],
     }
@@ -102,19 +102,6 @@ describe('PokerTable on the desktop (layout A)', () => {
     const board = within(screen.getByRole('group', { name: 'Mesa' }))
     expect(board.getByRole('img', { name: 'dama de paus, curinga' }).closest('[data-board-card]')).toHaveTextContent('seu curinga')
     expect(board.getByRole('img', { name: '5 de copas, curinga' }).closest('[data-board-card]')).toHaveTextContent('bia')
-  })
-
-  it('shows no draft stake, no doubled blinds and no pending pill, whatever the old keys say', () => {
-    const old = pokerView({
-      draft: { enabled: true, stake: 'poker.spy_card' },
-      blinds: { ...pokerView().blinds, doubled: true },
-      events: { active: [], pending: [{ id: 'poker.three_cards', params: {}, owner: 1, remaining: 1 }] },
-    })
-    render(<PokerTable view={old} names={NAMES} onAction={() => {}} />)
-    expect(screen.queryByText(/Em jogo no draft/)).toBeNull()
-    expect(screen.queryByText(/Próximo turno/)).toBeNull()
-    expect(screen.queryByRole('region', { name: 'Eventos de caos' })).toBeNull()
-    expect(screen.getByText('Blinds 20/40')).not.toHaveClass('text-chaos-mint')
   })
 
   it('gives a spectator a plate for every seat, the bottom one included', () => {

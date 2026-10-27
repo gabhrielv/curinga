@@ -24,7 +24,7 @@ function choosing(chooser: number, you: Partial<NonNullable<PokerView['you']>> =
   return pokerView({
     phase: 'choosing', street: 'flop', board: FLOP, to_act: null, current_bet: 0,
     seats: [0, 1, 2].map((seat) => pokerSeat(seat, { choosing: seat === chooser })),
-    events: { active: [{ id: 'poker.wild_card', params: {}, owner: chooser, remaining: 1, street: 'preflop', at: 3 }], pending: [] },
+    events: { active: [{ id: 'poker.wild_card', params: {}, owner: chooser, remaining: 1, street: 'preflop', at: 3 }] },
     you: {
       ...base.you!, to_call: 0, raise: { min: 40, max: 980 },
       legal: chooser === 0 ? ['choose_wild'] : [], wild_choices: chooser === 0 ? FLOP : null, ...you,

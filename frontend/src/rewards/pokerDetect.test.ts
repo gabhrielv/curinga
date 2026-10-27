@@ -4,7 +4,7 @@ import type { LastHand } from '../net/protocol'
 import { detectPoker, matchingCards, rungForHand } from './pokerDetect'
 
 const hand = (over: Partial<LastHand> = {}): LastHand => ({
-  hand: 12, board: ['KS', '7D', 'QH', '2C', '9S'], wild_index: null, inverted: false,
+  hand: 12, board: ['KS', '7D', 'QH', '2C', '9S'], inverted: false,
   shown: [{ seat: 0, cards: ['AS', 'KH'], rank: 'pair', best: ['KS', 'KH', 'AS', 'QH', '9S'], wild: null }],
   pots: [{ amount: 400, winners: [0], eligible: [0, 1], shares: [400] }], deltas: [200, -200, 0], eliminated: [],
   ...over,
@@ -92,9 +92,6 @@ describe('detectPoker', () => {
     expect(detectPoker(served('wild_on_the_flop', '2:check'), theirs, 2)).toEqual([{ kind: 'chaos', id: 'poker.wild_card' }])
     // The same card from the same seat in the next hand is played again.
     expect(detectPoker(played, { ...played, hand: played.hand + 1 }, 1)).toEqual([{ kind: 'chaos', id: 'poker.spy_card' }])
-    // The old pending list never sounds.
-    const pending = [{ id: 'poker.spy_card', params: {}, owner: 2, remaining: 1 }]
-    expect(detectPoker(pokerView(), pokerView({ events: { active: [], pending } }), 0)).toEqual([])
   })
 })
 

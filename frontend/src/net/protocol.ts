@@ -156,8 +156,6 @@ export interface PokerSeatView {
   /** How many chaos cards the seat holds; which ones only reach their owner. */
   chaos_hand_size: number
   chaos_hand: null
-  /** @deprecated Leaving the poker view (personal chaos, decision 6); the table never reads it. */
-  pending_discard: boolean
 }
 
 /** A chaos card played this hand: on which street, and `at` = how long the hand's history was then. */
@@ -182,8 +180,6 @@ export interface PotResultView { amount: number; winners: number[]; eligible: nu
 export interface LastHand {
   hand: number
   board: string[]
-  /** @deprecated Leaving the poker view (personal chaos, decision 6); the table never reads it. */
-  wild_index: number | null
   inverted: boolean
   shown: ShownHand[]
   pots: PotResultView[]
@@ -201,15 +197,12 @@ export interface PokerView {
   phase: 'betting' | 'choosing' | 'over'
   hand: number
   hand_limit: number
-  /** `doubled` is leaving the view (personal chaos, decision 6); the table never reads it. */
-  blinds: { small: number; big: number; level: number; doubled: boolean; next_level_in: number }
+  blinds: { small: number; big: number; level: number; next_level_in: number }
   button: number
   small_blind: number | null
   big_blind: number | null
   street: Street
   board: string[]
-  /** @deprecated Leaving the poker view (personal chaos, decision 6); the table never reads it. */
-  wild_index: number | null
   inverted: boolean
   pot: number
   pots: { amount: number; eligible: number[] }[]
@@ -219,14 +212,10 @@ export interface PokerView {
   seats: PokerSeatView[]
   /** This hand's public actions; `timed_out` marks the ones the server played when a clock ran out. */
   history: { seat: number; kind: string; amount: number; street: Street; timed_out: boolean }[]
-  /** The chaos cards played this hand. `pending` is leaving the view: poker announces nothing, and the table never reads it. */
-  events: { active: PokerChaosPlay[]; pending: ChaosEventView[] }
-  /** @deprecated Leaving the poker view (personal chaos, decision 6); the table never reads it. */
-  draft: { enabled: boolean; stake: string | null }
+  /** The chaos cards played this hand, each with its owner; poker announces nothing ahead. */
+  events: { active: PokerChaosPlay[] }
   /** Who spied whom this hand (one Espiã per seat); the spied card only reaches the spy, in `you.spied`. */
   spies: { spy: number; target: number }[]
-  /** @deprecated Leaving the poker view (personal chaos, decision 6); the table never reads it. */
-  spy: { spy: number; target: number; card?: number } | null
   last_hand: LastHand | null
   /** The last finished hands, oldest first (last_hand is the newest): a client stages each one. */
   recent_hands: LastHand[]
