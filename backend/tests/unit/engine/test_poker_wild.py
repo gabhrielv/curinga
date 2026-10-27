@@ -215,6 +215,21 @@ def test_two_seats_may_choose_the_same_board_card() -> None:
     assert shown == {0: ("four_of_a_kind", "7D"), 1: ("pair", None), 2: ("flush", "7D")}
 
 
+def test_the_shown_hand_carries_its_wilds_value() -> None:
+    # The same hand: seat 0's wild is a fourth ace, seat 2's the king of clubs of its flush.
+    held = {0: (WILD_CARD,), 2: (WILD_CARD,)}
+    s = table([1000, 1000, 1000], button=2, chaos=held, events_mode=ON)
+    s = rig(s, {0: "AS AH", 1: "KS KH", 2: "QC JC"}, board="AC 7D 2S 9H 4C")
+    s = act(play(s, 2), 2, "call")
+    s = act(play(s, 0), 0, "call")
+    s = choose(choose(act(s, 1, "check"), 0, "7D"), 2, "7D")
+    s = check_down(s)
+    shown = {h["seat"]: h for h in R.view(s, None)["last_hand"]["shown"]}
+    assert shown[0]["wild"] == "7D" and shown[0]["wild_as"][0] == "A"
+    assert shown[2]["wild"] == "7D" and shown[2]["wild_as"] == "KC"
+    assert shown[1]["wild"] is None and shown[1]["wild_as"] is None
+
+
 def test_the_pending_wild_ends_with_the_hand() -> None:
     held = {2: (WILD_CARD,)}
     s = table([1000, 1000, 1000], button=2, chaos=held, events_mode=ON)

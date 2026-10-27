@@ -494,7 +494,14 @@ class PokerRules:
             ),
         )
         shown = tuple(
-            ShownHand(p.seat, p.hole, values[p.seat].category.label, values[p.seat].best, p.wild)
+            ShownHand(
+                p.seat,
+                p.hole,
+                values[p.seat].category.label,
+                values[p.seat].best,
+                p.wild,
+                values[p.seat].wild_as,
+            )
             for p in live
         )
         state, more = self._end_hand(state, tuple(results), shown)
@@ -797,7 +804,9 @@ class PokerRules:
         spied = None
         mark = next((m for m in state.spies if m.spy == me.seat), None)
         if mark is not None and state.players[mark.target].hole:
-            spied = {"seat": mark.target, "card": state.players[mark.target].hole[mark.card]}
+            hole = state.players[mark.target].hole
+            # ``index``: which of the target's face-down cards it was (the table slides that one).
+            spied = {"seat": mark.target, "card": hole[mark.card], "index": mark.card}
         rank = hand_key((*me.hole, *state.board), me.wild)[0] if me.hole else None
         return {
             "seat": me.seat,
@@ -857,6 +866,7 @@ class PokerRules:
                     "rank": s.category,
                     "best": list(s.best),
                     "wild": s.wild,
+                    "wild_as": s.wild_as,
                 }
                 for s in last.shown
             ],

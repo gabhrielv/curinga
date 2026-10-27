@@ -171,8 +171,10 @@ export interface PokerCardNeeds {
   target?: number[]
 }
 
-/** A hand shown at the showdown: its cards (3 with Três cartas), and the board card that was this seat's wild. */
-export interface ShownHand { seat: number; cards: string[]; rank: HandRank; best: string[]; wild: string | null }
+/** A hand shown at the showdown: its cards (3 with Três cartas), and the board card that was this seat's wild.
+ * `wild_as` is the card that wild stood for in `best`: its rank always counts, its suit only in a
+ * flush or a straight flush (otherwise it is the suit the evaluator tried, so never draw it as a real card). */
+export interface ShownHand { seat: number; cards: string[]; rank: HandRank; best: string[]; wild: string | null; wild_as: string | null }
 /** A finished pot; `shares` is what each winner took, aligned with `winners` (odd chips included). */
 export interface PotResultView { amount: number; winners: number[]; eligible: number[]; shares: number[] }
 
@@ -230,7 +232,8 @@ export interface PokerView {
     playable_cards: number[]
     to_call: number
     raise: { min: number; max: number }
-    spied: { seat: number; card: string } | null
+    /** `index`: which of the target's face-down cards I saw (2, or 3 with Três cartas). */
+    spied: { seat: number; card: string; index: number } | null
     /** The flop's three cards while I choose my preflop Coringa's card; null otherwise. */
     wild_choices: string[] | null
   } | null
