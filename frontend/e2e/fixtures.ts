@@ -101,15 +101,14 @@ export async function winners(page: Page): Promise<string[]> {
 }
 
 /**
- * Plays a poker seat until the podium: discards when a draft card asks for it, otherwise shoves
- * (or calls a shove, or checks) so the match ends within a few hands.
+ * Plays a poker seat until the podium: shoves (or calls a shove, or checks) so the match ends within
+ * a few hands. It never plays a chaos card.
  */
 export async function playPokerUntilPodium(page: Page): Promise<{ actions: number; sideScrollChecks: number }> {
   const podium = page.getByRole('heading', { name: 'Pódio' })
   const phone = page.viewportSize()!.width <= 400
   const log = { actions: 0, sideScrollChecks: 0 }
   while (!(await podium.isVisible().catch(() => false))) {
-    const discard = await clickable(page, 'Descartar')
     const shove = await clickable(page, /^All-in [\d.]+$/)
     const preset = await clickable(page, 'All-in')
     // On a phone the sizing opens with a tap on Aumentar (DESIGN.md "Mesa de poker").
@@ -120,7 +119,7 @@ export async function playPokerUntilPodium(page: Page): Promise<{ actions: numbe
       await expectNoSideScroll(page)
       log.sideScrollChecks++
     }
-    const next = discard ?? shove ?? preset ?? open ?? call ?? check
+    const next = shove ?? preset ?? open ?? call ?? check
     if (next) {
       await next.click().catch(() => {})
       log.actions++
