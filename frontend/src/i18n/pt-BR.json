@@ -361,6 +361,30 @@
       "fold": "{{name}} desistiu",
       "timeout": "Tempo esgotado para {{name}}",
       "timeoutCheck": "Tempo esgotado para {{name}}, que passou"
+    },
+    "table": {
+      "face": {
+        "spy_card": {
+          "name": "Espiã",
+          "line1": "Você vê uma carta",
+          "line2": "de um rival"
+        },
+        "wild_card": {
+          "name": "Coringa",
+          "line1": "Uma carta da mesa",
+          "line2": "vale qualquer carta"
+        },
+        "inverted_hand": {
+          "name": "Invertida",
+          "line1": "O pote vai para",
+          "line2": "a mão mais fraca"
+        },
+        "three_cards": {
+          "name": "Três cartas",
+          "line1": "Uma carta a mais",
+          "line2": "até o fim da mão"
+        }
+      }
     }
   },
   "chess": {
