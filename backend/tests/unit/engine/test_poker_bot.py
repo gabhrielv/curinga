@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from app.engine.bots.poker import ROTATION, decide
+from app.engine.bots.poker import ROTATION, decide, samples_for
 from app.engine.bots.poker_equity import Opponent, equity
 from app.engine.bots.poker_ranges import percentile, push_range
 from app.engine.core.rng import Rng
@@ -92,6 +92,13 @@ def test_preflop_strength_reads_the_best_two_of_three() -> None:
     for hand in triples:
         assert percentile(hand) == min(percentile(two) for two in combinations(hand, 2))
     assert percentile(["7C", "2D", "7S"]) == percentile(["7C", "7S"]) < 0.2
+
+
+def test_an_opponent_that_the_deck_cannot_supply_raises() -> None:
+    """45 cards are unseen: an opponent asked to hold 60 must fail loudly, not loop forever."""
+    deck = [r + s for s in "SHDC" for r in "23456789TJQKA"]
+    with pytest.raises(ValueError, match="deck"):
+        equity(deck[5:7], deck[:5], [Opponent(1.0, cards=60)], rng(), samples=1)
 
 
 def test_a_bot_reads_its_own_third_card_before_the_flop() -> None:
@@ -230,16 +237,22 @@ def test_a_bot_plays_wild_or_inverted_only_below_60_percent_of_the_biggest_stack
     """A stack is the chips behind plus those put in this hand. The small blind of (599, 1000,
     1000) has 990 behind: the stack, not the chips behind, is what counts."""
 
-    def plays(chips: tuple[int, ...]) -> bool:
+    def view_with(chips: tuple[int, ...]) -> dict[str, Any]:
         view = R.view(seat_0_to_act_on("preflop", chips, (card,)), 0)
         assert view["you"]["playable_cards"] == [0]
-        return plays_only(view, {"kind": "play_card", "index": 0})
+        return view
+
+    def plays(chips: tuple[int, ...]) -> bool:
+        return plays_only(view_with(chips), {"kind": "play_card", "index": 0})
 
     assert plays((599, 1000, 1000))
-    assert not plays((600, 1000, 1000))  # exactly 60% is not below
-    assert not plays((500, 830, 700))  # below the average, not below 60% of 830 (498)
+    for not_behind in (
+        (600, 1000, 1000),  # exactly 60% is not below
+        (500, 830, 700),  # below the average, not below 60% of 830 (498)
+        (1000, 400, 400),  # the biggest stack is never behind
+    ):
+        assert card_plays(view_with(not_behind)) == []
     assert plays((497, 830, 700))
-    assert not plays((1000, 400, 400))  # the biggest stack is never behind
 
 
 @pytest.mark.parametrize("street", ["preflop", "flop", "turn", "river"])
@@ -308,6 +321,14 @@ def test_a_bot_sends_the_choice_its_card_needs() -> None:
     view = R.view(flop_with_wild_behind(), 0)
     assert best_wild(["AS", "AH"], ["7D", "AC", "2S"], view["you"]["needs"][0]["card"]) == "2S"
     assert plays_only(view, {"kind": "play_card", "index": 0, "card": "2S"})
+
+
+def test_a_bot_plays_the_spy_card_heads_up_without_a_target() -> None:
+    """With one opponent there is nothing to choose: the card goes with no ``target``."""
+    s = table([1000, 1000], button=0, chaos={0: (SPY_CARD,)}, events_mode=EventsMode.RANDOM)
+    view = R.view(s, 0)
+    assert view["you"]["playable_cards"] == [0]
+    assert plays_only(view, {"kind": "play_card", "index": 0})
 
 
 def test_a_bot_answers_its_wild_choice() -> None:
@@ -416,6 +437,30 @@ def test_a_decision_takes_less_than_100_ms_at_a_full_table() -> None:
             start = time.perf_counter()
             decide(view, style, rng(n))
             slowest = max(slowest, time.perf_counter() - start)
+    assert slowest < 0.1
+
+
+def test_a_decision_takes_less_than_100_ms_against_three_cards_and_wilds() -> None:
+    """Five opponents, some with a Três cartas hand and a Coringa of their own: the slowest case."""
+    opponents = [
+        Opponent(1.0, cards=3, wild="2S"),
+        Opponent(1.0, cards=3),
+        Opponent(1.0, wild="7D"),
+        Opponent(0.5, cards=3, wild="AC", made=2),
+        Opponent(1.0),
+    ]
+    slowest = 0.0
+    for n in range(12):
+        start = time.perf_counter()
+        equity(
+            ["AS", "KD"],
+            ["7D", "AC", "2S"],
+            opponents,
+            rng(n),
+            samples=samples_for(opponents),
+            wild="7D",
+        )
+        slowest = max(slowest, time.perf_counter() - start)
     assert slowest < 0.1
 
 

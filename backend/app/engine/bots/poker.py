@@ -12,6 +12,7 @@ timeout's.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -73,9 +74,11 @@ STYLES: dict[str, Style] = {s.name: s for s in (ROCK, MANIAC, FISHER)}
 ROTATION: tuple[str, ...] = ("rock", "maniac", "fisher")
 
 
-def samples_for(opponents: int) -> int:
-    """~300 simulated deals, fewer with many opponents so a decision stays under 100 ms."""
-    return 300 if opponents <= 2 else 200
+def samples_for(opponents: Sequence[Opponent]) -> int:
+    """~300 simulated deals, fewer with many opponents so a decision stays under 100 ms. An
+    opponent with a third hole card or a wild of its own costs another one to evaluate."""
+    load = sum(1 + (o.cards > 2) + (o.wild is not None) for o in opponents)
+    return 300 if load <= 2 else 200 if load <= 5 else 120
 
 
 def decide(view: dict[str, Any], style_name: str | None, rng: Rng) -> Payload | None:
@@ -327,7 +330,7 @@ def _postflop(t: Table, style: Style, rng: Rng) -> Payload:
         board,
         ranges,
         rng,
-        samples=samples_for(len(ranges)),
+        samples=samples_for(ranges),
         wild=wild,
         inverted=t.view["inverted"],
     )

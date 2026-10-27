@@ -234,6 +234,7 @@ def test_bots_play_their_chaos_cards_only_as_the_spec_says(seats: int, seed: byt
             event(f"bots played {card}")
         state = R.apply(state, action).state
         step += 1
+        assert step < MAX_ACTIONS
         assert chips(state) == total
         cards = [*state.board, *(card for p in state.players for card in p.hole)]
         assert len(cards) == len(set(cards)), "a card was dealt twice"

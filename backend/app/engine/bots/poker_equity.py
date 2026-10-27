@@ -29,6 +29,8 @@ class Opponent:
 
 
 def _draw(rng: Rng, deck: list[str], taken: set[str]) -> str:
+    if len(taken) >= len(DECK):
+        raise ValueError("the deck has no card left to deal")
     while True:
         card = deck[rng.randbelow(len(deck))]
         if card not in taken:
