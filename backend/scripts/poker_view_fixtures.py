@@ -183,9 +183,7 @@ def _showdown_lost() -> Game:
 
 def _fold_to_me() -> Game:
     """Three seats: I (seat 2, the button) raise first in; both blinds fold."""
-    return deal(3, 2, ("4C 2D", "7S 3H", "AS KS"), "9C 9D 5H 6S JC").bet(
-        "2:raise:60 0:fold 1:fold"
-    )
+    return deal(3, 2, ("4C 2D", "7S 3H", "AS KS"), "9C 9D 5H 6S JC").bet("2:raise:60 0:fold 1:fold")
 
 
 def _split_pot() -> Game:
