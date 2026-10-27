@@ -361,6 +361,30 @@
       "fold": "{{name}} folded",
       "timeout": "Time's up for {{name}}",
       "timeoutCheck": "Time's up for {{name}}, who checked"
+    },
+    "table": {
+      "face": {
+        "spy_card": {
+          "name": "Spy",
+          "line1": "You see a card",
+          "line2": "of a rival"
+        },
+        "wild_card": {
+          "name": "Wild card",
+          "line1": "A board card",
+          "line2": "counts as any card"
+        },
+        "inverted_hand": {
+          "name": "Inverted",
+          "line1": "The pot goes to",
+          "line2": "the weakest hand"
+        },
+        "three_cards": {
+          "name": "Three cards",
+          "line1": "One more card",
+          "line2": "to the end of the hand"
+        }
+      }
     }
   },
   "chess": {
