@@ -19,11 +19,18 @@ export async function signInAsGuest(page: Page): Promise<string> {
 }
 
 export async function createRoom(
-  page: Page, opts: { seats: number; mode: 'Desligadas' | 'Aleatórias' | 'Draft'; game?: '21' | 'Poker' },
+  page: Page,
+  opts: {
+    seats: number; mode: 'Desligadas' | 'Aleatórias' | 'Draft'; game?: '21' | 'Poker'
+    /** Poker only: the starting chips and the hand limit (0 = none); left out, the form's defaults. */
+    chips?: 1000 | 2000; hands?: 0 | 30 | 50
+  },
 ): Promise<string> {
   await page.getByRole('button', { name: 'Criar sala' }).click()
   if (opts.game) await page.getByRole('button', { name: opts.game, exact: true }).click()
   await page.getByRole('combobox', { name: 'Cadeiras' }).selectOption(String(opts.seats))
+  if (opts.chips) await page.getByRole('combobox', { name: 'Fichas iniciais' }).selectOption(String(opts.chips))
+  if (opts.hands !== undefined) await page.getByRole('combobox', { name: 'Limite de mãos' }).selectOption(String(opts.hands))
   await page.getByRole('button', { name: opts.mode, exact: true }).click()
   await page.getByRole('button', { name: 'Criar sala' }).last().click()
   await expect(page).toHaveURL(/\/r\/[A-Za-z0-9_-]{43}$/)
