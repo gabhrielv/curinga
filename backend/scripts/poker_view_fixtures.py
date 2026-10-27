@@ -41,29 +41,34 @@ SEED = bytes(16)
 class Game:
     """One scenario: a state, the seat whose views are recorded, and the views so far."""
 
-    def __init__(self, state: PokerState, seat: int) -> None:
+    def __init__(self, state: PokerState, seat: int | None) -> None:
         self.state = state
         self.seat = seat
         self.steps: list[str] = ["start"]
         self.views: list[dict[str, Any]] = [R.view(state, seat)]
 
-    def act(self, seat: int, kind: ActionKind, *, card: str = "", target: int = -1) -> Game:
+    def act(
+        self, seat: int, kind: ActionKind, *, card: str = "", target: int = -1, amount: int = 0
+    ) -> Game:
         step = f"{seat}:{kind}"
         if kind == "play_card":  # always the first card of the seat's chaos hand
             step += f":{self.state.players[seat].chaos_hand[0]}"
         elif kind == "choose_wild":
             step += f":{card}"
-        action = Action(kind, seat, card=card, target=target)
+        elif kind == "raise":
+            step += f":{amount}"
+        action = Action(kind, seat, card=card, target=target, amount=amount)
         self.state = R.apply(self.state, action).state
         self.steps.append(step)
         self.views.append(R.view(self.state, self.seat))
         return self
 
     def bet(self, moves: str) -> Game:
-        """Betting actions as ``seat:kind`` words, e.g. ``"1:call 2:call 0:check"``."""
+        """Betting actions as ``seat:kind`` words, e.g. ``"1:call 2:call 0:check"``; a raise names
+        the seat's total bet for the street, e.g. ``"2:raise:60"``."""
         for word in moves.split():
-            seat, kind = word.split(":")
-            self.act(int(seat), cast(ActionKind, kind))
+            seat, kind, *amount = word.split(":")
+            self.act(int(seat), cast(ActionKind, kind), amount=int(amount[0]) if amount else 0)
         return self
 
     def play(self, seat: int, *, card: str = "", target: int = -1) -> Game:
@@ -112,6 +117,154 @@ def hand_three(seat: int, holes: Sequence[str], deck: str, chaos: Mapping[int, s
     )
     rest = tuple(card for card in new_deck() if card not in used)
     return Game(replace(state, players=players, deck=top + rest, deck_pos=0), seat)
+
+
+def deal(
+    seats: int,
+    me: int | None,
+    holes: Sequence[str],
+    deck: str,
+    stacks: Sequence[int] | None = None,
+) -> Game:
+    """Hand 1 of a match of ``seats`` with chaos off, seen by ``me`` (None: a spectator). Pinned:
+    each seat's hole cards, the next cards of the deck (the board, in order) and, when given, each
+    seat's stack before its blind (keep them adding up to 1000 a seat).
+
+    At hand 1 the button is seat 0 heads-up (it posts the small blind and acts first before the
+    flop) and seat 2 from three seats on (it acts first with three seats; with four, seat 1 does;
+    with six, seat 5)."""
+    state = R.setup(PokerConfig(seats=seats, hand_limit=30, events_mode=EventsMode.OFF), SEED)
+    pinned = [tuple(cards.split()) for cards in holes]
+    top = tuple(deck.split())
+    used = {*top, *(card for cards in pinned for card in cards)}
+    players = tuple(
+        replace(
+            p,
+            hole=pinned[p.seat],
+            chips=p.chips if stacks is None else stacks[p.seat] - p.bet,
+        )
+        for p in state.players
+    )
+    rest = tuple(card for card in new_deck() if card not in used)
+    return Game(replace(state, players=players, deck=top + rest, deck_pos=0), me)
+
+
+# Heads-up at hand 1: I (seat 0) have the button, post the small blind and call; seat 1 checks;
+# then the hand is checked down to the showdown. Each board leaves my hand on top with that rank.
+RANK_HANDS: dict[str, tuple[str, str, str]] = {
+    "high_card": ("AS 9D", "KC 8H", "2C 5D 7H JS 3C"),
+    "pair": ("AS AD", "KC QH", "2C 5D 7H JS 3C"),
+    "two_pair": ("AS JD", "KC QH", "AC JS 5D 7H 2C"),
+    "three_of_a_kind": ("7S 7D", "KC QH", "7H 2C 9D JS 4C"),
+    "straight": ("8S 9D", "KC KH", "5C 6D 7H JS 2C"),
+    "flush": ("AH 4H", "KC KS", "2H 9H JH 5C 7D"),
+    "full_house": ("9S 9D", "AC KH", "9H 5C 5D JS 2C"),
+    "four_of_a_kind": ("QS QD", "AC KH", "QH QC 5D JS 2C"),
+    "straight_flush": ("8H 9H", "AC AS", "5H 6H 7H KD 2C"),
+}
+
+
+def _showdown(rank: str) -> Game:
+    mine, theirs, board = RANK_HANDS[rank]
+    return deal(2, 0, (mine, theirs), board).bet("0:call 1:check").check_down()
+
+
+def _five_of_a_kind() -> Game:
+    """Heads-up at hand 3 (seat 0, me, on the button): my Coringa on the flop's 5D makes my four
+    kings five; checked down."""
+    game = hand_three(0, ("KS KD", "AC QH"), "KH KC 5D JS 2C", {0: WILD_CARD})
+    game.bet("0:call 1:check 1:check").play(0, card="5D")
+    return game.check_down()
+
+
+def _showdown_lost() -> Game:
+    return deal(2, 0, ("KC QH", "AS AD"), "2C 5D 7H JS 3C").bet("0:call 1:check").check_down()
+
+
+def _fold_to_me() -> Game:
+    """Three seats: I (seat 2, the button) raise first in; both blinds fold."""
+    return deal(3, 2, ("4C 2D", "7S 3H", "AS KS"), "9C 9D 5H 6S JC").bet(
+        "2:raise:60 0:fold 1:fold"
+    )
+
+
+def _split_pot() -> Game:
+    """Four seats: seat 1 (me) raises to 45, the button (2) calls, the small blind (3) folds and
+    the big blind (0) calls: 145 chips. The board's A K Q J and a ten each make two straights."""
+    game = deal(4, 1, ("8S 6D", "TS 3D", "TH 4C", "2H 2D"), "AS KD QC JH 9S")
+    return game.bet("1:raise:45 2:call 3:fold 0:call").check_down()
+
+
+def _all_in_runout() -> Game:
+    """Three seats: I (seat 2, the button, 500 chips) go all in, the small blind folds, the big
+    blind calls; the board runs out and my aces hold."""
+    game = deal(3, 2, ("4C 2D", "KC KH", "AS AD"), "2C 7D 9H JS 3C", (1250, 1250, 500))
+    return game.bet("2:all_in 0:fold 1:call")
+
+
+def _side_pots() -> Game:
+    """Three seats all in, with 300, 600 and 2100: the 300 (seat 0) wins the main pot, I (seat 1,
+    600) win the side pot, the big stack gets the rest back."""
+    game = deal(3, 1, ("AS AD", "KS KD", "QS QD"), "2C 7H 9D JC 3H", (300, 600, 2100))
+    return game.bet("2:all_in 0:call 1:call")
+
+
+def _knockout_doubled() -> Game:
+    """Three seats: the button (2) goes all in, I (seat 0, the small blind) call with everything,
+    the big blind folds; my aces double me and knock the button out."""
+    game = deal(3, 0, ("AS AD", "7S 2H", "KS KD"), "2C 7H 9D JC 3H")
+    return game.bet("2:all_in 0:call 1:fold")
+
+
+def _three_cards_showdown() -> Game:
+    """I (seat 1) play Três cartas and check down to the showdown, where my three cards show."""
+    return _three_cards(1).check_down()
+
+
+def _blinds_up() -> Game:
+    """Folded from hand 1 until two hands before the blinds rise, then through the rise."""
+    state = R.setup(PokerConfig(seats=3, hand_limit=30, events_mode=EventsMode.OFF), SEED)
+    while R.view(state, 0)["blinds"]["next_level_in"] > 2:
+        state = fold(state)
+    game = Game(state, 0)
+    level = R.view(state, 0)["blinds"]["level"]
+    while R.view(game.state, 0)["blinds"]["level"] == level:
+        seat = game.state.to_act
+        assert seat is not None
+        game.act(seat, "fold")
+    return game
+
+
+SIX_HOLES = ("AS KD", "QS QH", "9C 8C", "JD TD", "7H 7S", "AH 5H")
+SIX_BOARD = "QD 9H 4C 2S KH"
+
+
+def _six_seats(me: int | None) -> Game:
+    """Six seats at hand 1 (button 2, blinds 3 and 4): everyone in, a raise before the flop, a bet
+    and calls on the flop, then checked down to a showdown of six hands."""
+    game = deal(6, me, SIX_HOLES, SIX_BOARD)
+    game.bet("5:call 0:call 1:raise:60 2:call 3:call 4:call 5:call 0:call")
+    game.bet("3:check 4:raise:40 5:call 0:call 1:call 2:call 3:call")
+    return game.check_down()
+
+
+def _two_seats() -> Game:
+    """Heads-up: I (seat 0) raise, seat 1 calls; a bet and a call on the flop; then checked."""
+    game = deal(2, 0, ("KS QS", "JC JD"), "KD 8C 3H 9S 2D")
+    return game.bet("0:raise:60 1:call 1:check 0:raise:40 1:call").check_down()
+
+
+def _match_won() -> Game:
+    """Heads-up, 1900 against 100: I (seat 0) go all in, seat 1 calls with its last chips."""
+    game = deal(2, 0, ("AS AD", "KC KH"), "2C 7D 9H JS 3C", (1900, 100))
+    return game.bet("0:all_in 1:call")
+
+
+def _match_lost() -> Game:
+    """Three seats: I (seat 2, 200 chips) go all in, the small blind folds, the big blind calls and
+    wins; the match goes on without me."""
+    game = deal(3, 2, ("4C 2D", "AS AD", "KC KH"), "2C 7D 9H JS 3C", (1400, 1400, 200))
+    return game.bet("2:all_in 0:fold 1:call")
 
 
 # Three seats at hand 3: seat 1 has the button and acts first before the flop, seat 2 posts the
@@ -241,6 +394,34 @@ SCENARIOS: dict[str, tuple[str, Callable[[], Game]]] = {
         "Folded from hand 1 to hand 7: one chaos card each at hand 3, a second at hand 7",
         _chaos_hands,
     ),
+    # the engine table's paths (the hand, the ladder, the ends)
+    **{
+        f"showdown_{rank}": (
+            f"Heads-up, checked down: I (seat 0) win the showdown with {rank.replace('_', ' ')}",
+            lambda rank=rank: _showdown(rank),
+        )
+        for rank in RANK_HANDS
+    },
+    "showdown_five_of_a_kind": (
+        "Heads-up at hand 3: my Coringa makes my four kings five of a kind at the showdown",
+        _five_of_a_kind,
+    ),
+    "showdown_lost": ("Heads-up, checked down: I (seat 0) lose the showdown", _showdown_lost),
+    "fold_to_me": ("I (seat 2) raise before the flop and both blinds fold", _fold_to_me),
+    "split_pot": ("Two straights split a 145-chip pot, the odd chip included", _split_pot),
+    "all_in_runout": ("I go all in, get called, and the board runs out", _all_in_runout),
+    "side_pots": ("Three all in with different stacks: two pots, two winners", _side_pots),
+    "knockout_doubled": ("I call an all in, double my stack and knock it out", _knockout_doubled),
+    "three_cards_showdown": (
+        "I (seat 1) play Três cartas and show my three cards at the showdown",
+        _three_cards_showdown,
+    ),
+    "blinds_up": ("Hands folded through the rise of the blinds", _blinds_up),
+    "six_seats": ("Six seats, everyone betting, to a showdown of six hands", lambda: _six_seats(0)),
+    "two_seats": ("Heads-up with a raise, a bet and calls", _two_seats),
+    "match_won": ("The hand that ends the match with my win", _match_won),
+    "match_lost": ("The hand that knocks me out; the match goes on", _match_lost),
+    "spectator": ("The six-seat hand seen with no seat", lambda: _six_seats(None)),
 }
 
 

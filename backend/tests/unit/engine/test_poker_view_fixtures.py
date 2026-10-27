@@ -38,7 +38,8 @@ def test_the_table_fixtures_match_what_the_engine_sends_now(text: str) -> None:
 
 
 def test_every_card_path_the_table_tells_has_a_scenario(scenarios: dict[str, Scenario]) -> None:
-    assert set(scenarios) == set(fixtures.SCENARIOS)
+    # The names on disk, not the ones just built (those always equal SCENARIOS).
+    assert set(json.loads(fixtures.OUT.read_text())) == set(fixtures.SCENARIOS)
     for wanted in (
         "spy_multiway",
         "spy_multiway_target",
@@ -66,7 +67,10 @@ def test_each_view_is_what_the_scenario_seat_receives(scenarios: dict[str, Scena
         assert len(scenario["steps"]) == len(scenario["views"]) >= 2, name
         for view in scenario["views"]:
             assert view["game"] == "poker", name
-            assert view["you"]["seat"] == scenario["seat"], name
+            if scenario["seat"] is None:  # a spectator
+                assert view["you"] is None, name
+            else:
+                assert view["you"]["seat"] == scenario["seat"], name
 
 
 def _played(view: View, card_id: str) -> list[int]:
@@ -235,6 +239,94 @@ def test_the_chaos_hands_deal_one_card_at_hand_3_and_another_at_hand_7(
     assert sizes[1] == sizes[2] == {0}
     assert sizes[3] == sizes[6] == {1}
     assert sizes[7] == {2}
+
+
+# ------------------------------------------------------------- every path the engine table stages
+RANKS = (
+    "high_card",
+    "pair",
+    "two_pair",
+    "three_of_a_kind",
+    "straight",
+    "flush",
+    "full_house",
+    "four_of_a_kind",
+    "straight_flush",
+    "five_of_a_kind",
+)
+
+
+def _finished(views: list[View]) -> View:
+    """The last hand that ended in the scenario, as the last view tells it."""
+    last: View | None = views[-1]["last_hand"]
+    assert last is not None, "no hand ended"
+    return last
+
+
+def _winners(last: View) -> set[int]:
+    return {seat for pot in last["pots"] for seat in pot["winners"]}
+
+
+def test_every_path_the_engine_table_stages_has_a_scenario(
+    scenarios: dict[str, Scenario],
+) -> None:
+    for rank in RANKS:
+        scenario = scenarios[f"showdown_{rank}"]
+        me, last = scenario["seat"], _finished(scenario["views"])
+        mine = next(shown for shown in last["shown"] if shown["seat"] == me)
+        assert mine["rank"] == rank and me in _winners(last), rank
+        if rank == "five_of_a_kind":
+            assert mine["wild"] is not None and mine["wild_as"] is not None
+
+    lost = scenarios["showdown_lost"]
+    last = _finished(lost["views"])
+    assert lost["seat"] in {s["seat"] for s in last["shown"]} and lost["seat"] not in _winners(last)
+
+    folded = scenarios["fold_to_me"]
+    last = _finished(folded["views"])
+    assert last["shown"] == [] and _winners(last) == {folded["seat"]}
+
+    split = _finished(scenarios["split_pot"]["views"])
+    assert len(split["pots"][0]["winners"]) == 2 and split["pots"][0]["amount"] % 2 == 1
+    assert scenarios["split_pot"]["seat"] in split["pots"][0]["winners"]
+
+    runout = scenarios["all_in_runout"]["views"]
+    before_end = [v for v in runout if v["hand"] == runout[0]["hand"]][-1]
+    assert len(before_end["board"]) < 5 and len(_finished(runout)["board"]) == 5
+
+    side = _finished(scenarios["side_pots"]["views"])
+    contested = [pot for pot in side["pots"] if len(pot["eligible"]) > 1]
+    assert len(contested) == 2 and contested[0]["winners"] != contested[1]["winners"]
+
+    knockout = scenarios["knockout_doubled"]
+    me, views = knockout["seat"], knockout["views"]
+    last = _finished(views)
+    assert last["eliminated"] and last["deltas"][me] >= views[0]["seats"][me]["chips"]
+
+    three = _finished(scenarios["three_cards_showdown"]["views"])
+    assert any(len(shown["cards"]) == 3 for shown in three["shown"])
+
+    levels = {v["blinds"]["level"] for v in scenarios["blinds_up"]["views"]}
+    assert len(levels) == 2
+
+    six = scenarios["six_seats"]["views"]
+    assert len(six[0]["seats"]) == 6
+    assert any(all(s["invested"] > 0 for s in v["seats"]) for v in six)  # every seat bets
+    assert len(_finished(six)["shown"]) >= 3
+    assert len(scenarios["two_seats"]["views"][0]["seats"]) == 2
+
+    won = scenarios["match_won"]
+    assert won["views"][-1]["phase"] == "over"
+    assert won["views"][-1]["seats"][won["seat"]]["chips"] == sum(
+        s["chips"] + s["bet"] for s in won["views"][0]["seats"]
+    )
+
+    out = scenarios["match_lost"]
+    assert out["views"][-1]["seats"][out["seat"]]["eliminated"]
+    assert out["views"][-1]["phase"] == "betting"  # the match goes on without me
+
+    watcher = scenarios["spectator"]
+    assert watcher["seat"] is None and watcher["views"][-1]["last_hand"]["shown"]
 
 
 # ------------------------------------------------------------------ the script's modes
