@@ -1,0 +1,227 @@
+/** Every object's pose at rest, and the whole table placed at once from a model (a new match, a
+ * snap after a backlog, reduced motion). From the mockup's `seatCardPose`, `boardPose`, `sync`,
+ * `turn` and `leanLamp`. */
+
+import { cardCell } from '../render/art'
+import { Q, type Quat, type Vec2, type Vec3 } from '../render/math'
+import type { SeatModel, TableModel } from './model'
+import { type CardObj, faceQ, type World } from './world'
+
+export interface Pose { p: Vec3; q: Quat; s: number; light?: number }
+
+const PI = Math.PI
+export const yawQ = (y: number): Quat => Q.axis(0, 1, 0, y)
+/** Face down, turned by a yaw. */
+export const downQ = (y: number): Quat => Q.mul(Q.axis(0, 1, 0, y), Q.axis(0, 0, 1, PI))
+
+/** A card object by key (`s<seat>:<k>` a hole card, `b<k>` a board card, `x<k>` an active chaos
+ * card, `h<j>` one of my chaos cards), made the first time. */
+export function cardObj(w: World, key: string): CardObj {
+  let c = w.cards.get(key)
+  if (!c) {
+    c = { key, code: null, cell: 52, back: 52, p: [w.fixed.box[0], 0.22, w.fixed.box[1]], q: downQ(0), s: 1, vis: false, alpha: 1, gold: 0, mint: 0, burn: 0, bend: 0, light: 0, moves: [] }
+    w.cards.set(key, c)
+  }
+  return c
+}
+
+/** Puts a card back into play: whatever its last life left running (a toss, a fade, a slide) stops,
+ * so it cannot hide or move the card now. */
+export function claim(c: CardObj): CardObj {
+  for (const m of c.moves) m.kill()
+  c.moves = []
+  c.alpha = 1
+  return c
+}
+
+/** Gives a card its face (a card code, a chaos card id) or its back (null). */
+export function setFace(c: CardObj, code: string | null, chaos = false): void {
+  c.code = code
+  c.cell = code ? cardCell(code) : 52
+  c.back = chaos ? cardCell('chaosBack') : 52
+}
+
+/** The k-th of a seat's n hole cards: mine large and face up; another seat's face down, side by
+ * side; a shown hand turned up toward me. */
+export function seatCardPose(w: World, place: number, k: number, n: number, faceUp: boolean, mine: boolean): Pose {
+  const g = w.geo[place]!
+  const m = Math.max(2, n)
+  const u = m === 2 ? (k ? 0.5 : -0.5) : k - 1 // -1, 0, 1 for three
+  if (place === 0 && mine) {
+    if (w.phone) {
+      const sp = m === 2 ? 1.1 : 0.95, sc = m === 2 ? 1.55 : 1.32, cx = g.cards[0] + (m === 2 ? 0 : 0.1)
+      return { p: [cx + u * sp, 0.55 + k * 0.01, g.cards[1]], q: Q.mul(yawQ(-u * 0.12), faceQ(w, 0.82)), s: sc, light: 1.15 }
+    }
+    const sp = m === 2 ? 0.9 : 0.82
+    return { p: [g.cards[0] + u * sp, 0.012 + k * 0.004, g.cards[1]], q: yawQ(-u * 0.12), s: m === 2 ? 1.15 : 1.05, light: 0.15 }
+  }
+  // on the phone every seat's cards lie side by side across the screen, upright to me
+  const flat = w.phone || g.flatCards || place === 0
+  const [cx, cz] = flat ? [1, 0] : [g.tx, g.tz]
+  const yaw = flat ? 0 : g.yaw
+  // shown cards turn upright to me and lie side by side with a gap, on every layout
+  if (faceUp) {
+    // three shown cards (Três cartas) lie a little smaller and closer, still apart, so the hand keeps its seat's felt
+    if (m === 2) return { p: [g.cards[0] + (k ? 0.36 : -0.36), 0.01 + k * 0.004, g.cards[1]], q: yawQ(0), s: 1 }
+    return { p: [g.cards[0] + u * 0.56, 0.01 + k * 0.004, g.cards[1]], q: yawQ(0), s: 0.8 }
+  }
+  const off = m === 2 ? (k ? 0.17 : -0.13) : u * 0.2
+  return { p: [g.cards[0] + cx * off, 0.006 + k * 0.004, g.cards[1] + cz * off], q: downQ(yaw + (m === 2 ? (k ? 0.12 : -0.08) : u * 0.14)), s: 0.92 }
+}
+
+export function boardPose(w: World, k: number, inverted: boolean): Pose {
+  const [x, z] = w.fixed.board(k)
+  return { p: [x, 0.004, z], q: yawQ(inverted ? PI : 0), s: 1 }
+}
+
+/** An active chaos card in the fan beside the pot: three places, more stack on the third. */
+export function activePose(w: World, k: number): Pose {
+  const [x, z] = w.fixed.active(Math.min(k, 2))
+  return { p: [x, 0.012 + k * 0.004, z], q: yawQ(0.15 - Math.min(k, 2) * 0.12), s: 0.85 }
+}
+
+/** One of my chaos cards: on the felt beside my hand (desktop), standing between my balance and my cards (phone). */
+export function chaosHandPose(w: World, j: number): Pose {
+  const [x, z] = w.fixed.chaosHand(j)
+  return w.phone
+    ? { p: [x, 0.45, z], q: Q.mul(Q.axis(0, 1, 0, -0.08 * j), faceQ(w, 0.82)), s: 0.78 }
+    : { p: [x, 0.008, z], q: Q.axis(0, 1, 0, -0.12 - j * 0.06), s: 0.82 }
+}
+
+export function discPose(w: World, which: 'dealer' | 'sb' | 'bb', place: number): Vec3 {
+  const g = w.geo[place]!
+  return which === 'dealer' ? [g.disc[0], 0, g.disc[1]] : [g.blind[0], 0, g.blind[1]]
+}
+
+/** Where the hourglass stands for a place, or null where it does not show (the phone shows it only on my turn). */
+export function hourglassSpot(w: World, place: number): Vec3 | null {
+  const g = w.geo[place]!
+  if (w.phone) return place === 0 ? [g.hg[0], 0.31, g.hg[1]] : null
+  // desktop: on the leather rail beside the player's plate, so it never hides anything on the felt
+  const t = g.t ?? -PI / 2
+  const near = place !== 0 && g.nz < -0.3
+  const arc = Math.hypot(w.A * Math.sin(t), w.B * Math.cos(t))
+  const dt = (place === 0 ? 2.0 : near ? 1.75 : 1.3) / arc
+  const o = near ? 0.55 : 0.39
+  const rail = (a: number) => {
+    const c = Math.cos(a), s = Math.sin(a)
+    let nx = c / w.A, nz = s / w.B
+    const l = Math.hypot(nx, nz)
+    nx /= l; nz /= l
+    return { x: w.A * c + nx * o, z: w.B * s + nz * o }
+  }
+  const a1 = rail(t + dt), a2 = rail(t - dt)
+  // me: to the right of my cards; every other seat: toward the middle of the table, clear of its plate
+  const pick = Math.abs(Math.abs(a1.x) - Math.abs(a2.x)) < 0.05 ? (a1.x > a2.x ? a1 : a2) : Math.abs(a1.x) < Math.abs(a2.x) ? a1 : a2
+  return [pick.x, 0.55, pick.z]
+}
+
+/** The lamp leans a third of the way toward whoever must act. */
+export function leanTo(w: World, place: number | null): Vec2 {
+  const g = place === null ? undefined : w.geo[place]
+  if (!g) return [0, 0.3]
+  const k = w.phone ? 0.3 : 0.4
+  return [g.sign[0] * k, g.sign[1] * k + (w.phone ? 0 : 0.1)]
+}
+
+function placeSeatCards(w: World, s: SeatModel, mine: boolean, spiedIndex: number | null): void {
+  s.cards.forEach((code, k) => {
+    const c = claim(cardObj(w, `s${s.seat}:${k}`))
+    const faceUp = s.shown || spiedIndex === k
+    const pose = seatCardPose(w, s.place, k, s.cards.length, faceUp, mine)
+    setFace(c, code)
+    Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, light: pose.light ?? 0, vis: true, gold: 0, burn: 0, bend: 0, mint: spiedIndex === k ? 0.5 : 0 })
+    // a spied card lies turned up, clear of its partner; without its face (another's spy) it stays down
+    if (spiedIndex === k && code) c.p = [pose.p[0], 0.012, pose.p[2]]
+    if (!code) c.q = seatCardPose(w, s.place, k, s.cards.length, false, false).q
+  })
+}
+
+/** The whole table at rest, exactly as the model says. */
+export function placeModel(w: World, m: TableModel): void {
+  w.me = m.me
+  for (const c of w.cards.values()) { claim(c); c.vis = false; c.gold = 0; c.mint = 0; c.burn = 0; c.bend = 0; c.light = 0 }
+  for (const s of m.seats) {
+    const mine = m.me !== null && s.seat === m.me
+    const spiedIndex = m.spied && m.spied.seat === s.seat ? m.spied.index : null
+    if (spiedIndex !== null && !mine && s.cards.length > 1) {
+      // the spied card and its partner both lie turned toward me, apart (only the spied one shows its face)
+      placeSeatCards(w, { ...s, shown: false }, false, spiedIndex)
+      s.cards.forEach((_, k) => {
+        const c = cardObj(w, `s${s.seat}:${k}`)
+        const up = seatCardPose(w, s.place, k, s.cards.length, true, false)
+        c.p = [up.p[0], k === spiedIndex ? 0.012 : 0.006, up.p[2]]
+      })
+    } else placeSeatCards(w, s, mine, null)
+  }
+  m.board.forEach((code, k) => {
+    const c = claim(cardObj(w, `b${k}`))
+    const pose = boardPose(w, k, m.inverted)
+    setFace(c, code)
+    Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, vis: true })
+  })
+  // my wild burns into the joker; another seat's wild is named on its plate
+  w.wildOf = []
+  for (const s of m.seats) w.wildOf[s.seat] = s.wild
+  const mine = m.me === null ? null : m.seats.find((s) => s.seat === m.me)?.wild ?? null
+  if (mine) {
+    const k = m.board.indexOf(mine)
+    const c = k >= 0 ? w.cards.get(`b${k}`) : undefined
+    if (c) { c.burn = 1; c.mint = 0.65 }
+  }
+  // the chaos cards played this hand, fanned beside the pot (an active Coringa shows the joker)
+  m.active.forEach((id, k) => {
+    const c = claim(cardObj(w, `x${k}`))
+    setFace(c, id === 'poker.wild_card' ? 'joker' : id, true)
+    const pose = activePose(w, k)
+    Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, vis: true, mint: 0.9, light: 0.3 })
+  })
+  m.myChaos.forEach((id, j) => {
+    const c = claim(cardObj(w, `h${j}`))
+    setFace(c, id, true)
+    const pose = chaosHandPose(w, j)
+    Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, vis: true, mint: 0.25, light: 0.4 })
+  })
+  // chips: my stack is the balance (no pile); the pot holds what this street's bets have not
+  m.seats.forEach((s) => {
+    w.piles.stack[s.place]!.shown = s.eliminated ? 0 : s.chips
+    w.piles.bet[s.place]!.shown = s.bet
+  })
+  w.piles.pot.shown = m.pot
+  // the discs
+  const place = (seat: number | null) => (seat === null ? null : m.seats.find((s) => s.seat === seat)?.place ?? null)
+  const disc = (which: 'dealer' | 'sb' | 'bb', seat: number | null) => {
+    const d = w.discs[which]
+    const at = place(seat)
+    d.seat = seat
+    d.vis = at === null ? 0 : 1
+    if (at !== null) d.p = discPose(w, which, at)
+    d.onBet = w.phone && which !== 'dealer'
+  }
+  disc('dealer', m.button); disc('sb', m.sb); disc('bb', m.bb)
+  // the plates
+  w.signs = w.geo.map((_, p) => {
+    const s = m.seats[p]
+    // my own place has no plate (my chips are the balance); a spectator sees seat 0's plate there
+    if (!s || (p === 0 && m.me !== null)) return null
+    return { name: s.name, sub: '', on: m.deciding === p ? 1 : 0, dim: s.eliminated ? 1 : s.folded ? 0.5 : 0, pop: 0, chaos: s.eliminated ? 0 : s.chaos, say: null }
+  })
+  // the hourglass at the deciding seat; the lamp leans to it
+  const hg = m.deciding === null ? null : hourglassSpot(w, m.deciding)
+  w.hg.c = hg
+  w.hg.vis = hg ? 1 : 0
+  w.hg.place = hg ? m.deciding : null
+  w.hg.q = Q.id()
+  w.hg.level = 1
+  const [lx, lz] = leanTo(w, m.deciding)
+  Object.assign(w.lamp, { x: lx, z: lz, tx: lx, tz: lz })
+  // the inverted hand: the light comes from below
+  w.fx.up = m.inverted ? 0.55 : 0
+  w.lamp.ti = m.inverted ? 0.55 : 1
+  w.lamp.i = w.lamp.ti
+  // the loupe rests over the spied seat's cards (any spy's)
+  w.loupe.vis = 0
+  w.loupe.lens = 1
+  w.mint.k = m.active.length ? 0.55 : 0
+  w.mint.p = [0, 1.3, w.B + 0.9]
+}
