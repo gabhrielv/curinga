@@ -291,13 +291,24 @@ def test_a_choice_the_card_does_not_take_is_illegal() -> None:
 
 
 # ------------------------------------------------------------------------------------ the effects
+def test_the_spy_sees_which_hole_card_it_saw() -> None:
+    # Seat 3 holds three cards (Três cartas): the view says which of them the spy saw.
+    s = table([1000] * 4, button=0, chaos={1: (SPY_CARD,), 3: (THREE_CARDS,)}, events_mode=ON)
+    s = act(play(s, 3), 3, "call")
+    s = act(s, 0, "fold")
+    s = play(s, 1, target=3)
+    spied = R.view(s, 1)["you"]["spied"]
+    assert len(s.players[3].hole) == 3
+    assert spied["seat"] == 3 and s.players[3].hole[spied["index"]] == spied["card"]
+
+
 def test_the_spy_sees_one_card_of_the_chosen_target() -> None:
     s = table([1000] * 4, button=0, chaos={1: (SPY_CARD,)}, events_mode=ON)  # SB 1, BB 2, 3 opens
     s = act(act(s, 3, "call"), 0, "fold")
     assert s.to_act == 1 and R.card_needs(s, 1, 0) == {"target": [2, 3]}
     k = Rng.from_state(s.secret_rng).randbelow(2)  # the secret stream picks the card
     s = play(s, 1, target=3)
-    assert R.view(s, 1)["you"]["spied"] == {"seat": 3, "card": s.players[3].hole[k]}
+    assert R.view(s, 1)["you"]["spied"] == {"seat": 3, "card": s.players[3].hole[k], "index": k}
     for seat in (0, 1, 2, 3, None):
         view = R.view(s, seat)
         assert view["spies"] == [{"spy": 1, "target": 3}]

@@ -28,7 +28,6 @@ SECRET_KEYS = frozenset(
         "seed",
         "key",
         "deck_rng",
-        "events_rng",
         "draft_rng",
         "secret_rng",
     }

@@ -140,6 +140,7 @@ class ShownHand:
     category: str
     best: tuple[str, ...]
     wild: str | None = None  # the seat's own wild, which it was evaluated with
+    wild_as: str | None = None  # what that wild stood for in ``best`` (see HandValue.wild_as)
 
 
 @dataclass(frozen=True, slots=True)
