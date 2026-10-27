@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { PokerSeatView, PokerView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
+import type { WildOwner } from './Board'
 import { type Marker } from './SeatPlaque'
 import { clockwise } from './seating'
 
@@ -15,7 +16,8 @@ export interface StagedSeat {
 /**
  * What both poker tables draw (the phone's and the desktop's), worked out once: who sits where,
  * what each seat shows (the live hand, or the finished hand the reward layer is staging), my
- * cards, my hand, and whose decision the table waits on.
+ * cards, my hand, who spied whom, whose wild each board card is, and whose decision the table
+ * waits on.
  */
 export function useTableData(view: PokerView, names: string[]) {
   const { t, i18n } = useTranslation()
@@ -26,19 +28,18 @@ export function useTableData(view: PokerView, names: string[]) {
   const reveal = useRewardStore((s) => s.reveal)
   const order = clockwise(view.seats.length, you?.seat ?? null)
   const name = (seat: number) => names[seat] ?? `#${seat + 1}`
-  const spy = view.spy
+  // Whose each played card is, as the chaos cartouche says it ("jogada por …"); mine is "você".
+  const playedBy = view.seats.map((s) => (you && s.seat === you.seat ? t('poker.you') : name(s.seat)))
 
-  const spyNote = (seat: number): string | undefined => {
-    if (!spy || spy.target !== seat) return undefined
-    return you && spy.spy === you.seat ? t('poker.spied') : t('poker.spiedBy', { spy: name(spy.spy), target: name(seat) })
-  }
-  const spiedIndex = (seat: number): number | null =>
-    you?.spied && you.spied.seat === seat && view.seats[seat]!.cards === 2 ? (spy?.card ?? 0) : null
-  const faceUp = (seat: number): (string | null)[] | undefined => {
-    const index = spiedIndex(seat)
-    if (index !== null) return [index === 0 ? you!.spied!.card : null, index === 1 ? you!.spied!.card : null]
-    return undefined
-  }
+  // Everyone sees who spied whom (`spies`); only the spy sees the card (`you.spied`).
+  const spyNotes = (seat: number): string[] => view.spies.filter((s) => s.target === seat).map((s) =>
+    you && s.spy === you.seat ? t('poker.spied') : t('poker.spiedBy', { spy: name(s.spy), target: name(seat) }))
+  const spiedMe = you ? view.spies.filter((s) => s.target === you.seat).map((s) => t('poker.spiedYou', { spy: name(s.spy) })) : []
+  // The card I spied lies face up first among the target's cards (2, or 3 with Três cartas); which of
+  // them it was is not in the view.
+  const spiedIndex = (seat: number): number | null => (you?.spied?.seat === seat && view.seats[seat]!.cards > 0 ? 0 : null)
+  const faceUp = (seat: number): (string | null)[] | undefined => spiedIndex(seat) === null ? undefined
+    : Array.from({ length: view.seats[seat]!.cards }, (_, i) => (i === 0 ? you!.spied!.card : null))
   const marker = (seat: number): Marker | null =>
     seat === view.button ? 'D' : seat === view.small_blind ? 'SB' : seat === view.big_blind ? 'BB' : null
   // Whose decision the table waits on: the seat to act, or, while nobody bets (`to_act` is null), the
@@ -55,9 +56,8 @@ export function useTableData(view: PokerView, names: string[]) {
   const shownBy = new Map((reveal?.last.shown ?? []).map((s) => [s.seat, s]))
   const winners = new Set((reveal?.last.pots ?? []).flatMap((p) => p.winners))
   const board = reveal ? reveal.last.board.slice(0, reveal.board) : view.board
-  const wild = reveal
-    ? (reveal.last.wild_index !== null && reveal.last.wild_index < reveal.board ? reveal.last.wild_index : null)
-    : view.wild_index
+  // Whose wild each board card is: the live seats', or the staged showdown's (a card marks once it is dealt).
+  const wilds: WildOwner[] = reveal ? reveal.last.shown : view.seats
   // Hand names wait for the whole board: during an all-in run-out they would give the result away.
   const complete = !reveal || reveal.board >= reveal.last.board.length
   const staged = (seat: number): StagedSeat | null => {
@@ -81,8 +81,8 @@ export function useTableData(view: PokerView, names: string[]) {
   const hand = reveal ? reveal.last.hand : view.hand
   const myStaged = reveal && you ? shownBy.get(you.seat) : undefined
   return {
-    t, format, you, me, held, reveal, staging, order, name, spyNote, spiedIndex, faceUp, marker, deciding, status,
-    board, wild, complete, staged, live, hole, handRank, inverted: view.inverted, hand, myStaged,
+    t, format, you, me, held, reveal, staging, order, name, playedBy, spyNotes, spiedMe, spiedIndex, faceUp, marker, deciding, status,
+    board, wilds, complete, staged, live, hole, handRank, inverted: view.inverted, hand, myStaged,
   }
 }
 

@@ -1,4 +1,5 @@
 import type { PokerSeatView, PokerView } from '../../net/protocol'
+import recorded from './fixtures/views.json'
 
 /** Test fixtures: a poker view and its seats. */
 export const pokerSeat = (seat: number, over: Partial<PokerSeatView> = {}): PokerSeatView => ({
@@ -25,4 +26,22 @@ export function pokerView(over: Partial<PokerView> = {}): PokerView {
     },
     ...over,
   }
+}
+
+/** The server's own views, played on the engine by backend/scripts/poker_view_fixtures.py (never edited by hand). */
+export type Scenario = keyof typeof recorded
+const SCENARIOS = recorded as unknown as Record<Scenario, { about: string; seat: number; steps: string[]; views: PokerView[] }>
+
+/**
+ * What the scenario's seat received after `step`: its name ("start", "1:call",
+ * "2:play_card:poker.spy_card"; the first one, when a name repeats) or its index (negative counts from
+ * the end; the last view by default). The view's old `spy` key comes back empty, as the server will
+ * send the view once that key leaves: the table never reads it.
+ */
+export function served(name: Scenario, step: string | number = -1): PokerView {
+  const scenario = SCENARIOS[name]
+  const index = typeof step === 'number' ? (step < 0 ? scenario.views.length + step : step) : scenario.steps.indexOf(step)
+  const view = scenario.views[index]
+  if (!view) throw new Error(`${name} has no step ${step}`)
+  return { ...view, spy: null }
 }

@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { pokerSeat, pokerView } from '../games/poker/fixtures'
+import { pokerSeat, pokerView, served } from '../games/poker/fixtures'
 import type { LastHand } from '../net/protocol'
-import { detectPoker, rungForHand } from './pokerDetect'
+import { detectPoker, matchingCards, rungForHand } from './pokerDetect'
 
 const hand = (over: Partial<LastHand> = {}): LastHand => ({
   hand: 12, board: ['KS', '7D', 'QH', '2C', '9S'], wild_index: null, inverted: false,
-  shown: [{ seat: 0, cards: ['AS', 'KH'], rank: 'pair', best: ['KS', 'KH', 'AS', 'QH', '9S'] }],
+  shown: [{ seat: 0, cards: ['AS', 'KH'], rank: 'pair', best: ['KS', 'KH', 'AS', 'QH', '9S'], wild: null }],
   pots: [{ amount: 400, winners: [0], eligible: [0, 1], shares: [400] }], deltas: [200, -200, 0], eliminated: [],
   ...over,
 })
 
 describe('rungForHand', () => {
-  const shown = (rank: LastHand['shown'][number]['rank']) => hand({ shown: [{ seat: 0, cards: ['AS', 'KH'], rank, best: [] }] })
+  const shown = (rank: LastHand['shown'][number]['rank']) => hand({ shown: [{ seat: 0, cards: ['AS', 'KH'], rank, best: [], wild: null }] })
   it.each([
     [hand({ shown: [] }), 1000, 1, null], // everyone folded: the most common win
     [shown('high_card'), 1000, 2, null],
@@ -79,8 +79,30 @@ describe('detectPoker', () => {
     expect(detectPoker(prev, shoved, 0)).toEqual([{ kind: 'all_in', seat: 1 }])
   })
 
-  it('announces new chaos events', () => {
-    const next = pokerView({ events: { active: [], pending: [{ id: 'poker.spy_card', params: {}, owner: 2, remaining: 1 }] } })
-    expect(detectPoker(pokerView(), next, 0)).toEqual([{ kind: 'chaos', id: 'poker.spy_card' }])
+  it('a new active card plays the chaos sound once (server views)', () => {
+    const start = served('spy_multiway', 'start')
+    const played = served('spy_multiway', '1:play_card:poker.spy_card')
+    const called = served('spy_multiway', '1:call')
+    expect(detectPoker(start, played, 1)).toEqual([{ kind: 'chaos', id: 'poker.spy_card' }])
+    expect(detectPoker(played, called, 1).filter((e) => e.kind === 'chaos')).toEqual([])
+    // A second Coringa, from another seat, is a new card too.
+    const mine = served('wild_on_the_flop', '2:play_card:poker.wild_card')
+    const theirs = served('wild_on_the_flop', '0:play_card:poker.wild_card')
+    expect(detectPoker(served('wild_on_the_flop', '0:check'), mine, 2)).toEqual([{ kind: 'chaos', id: 'poker.wild_card' }])
+    expect(detectPoker(served('wild_on_the_flop', '2:check'), theirs, 2)).toEqual([{ kind: 'chaos', id: 'poker.wild_card' }])
+    // The same card from the same seat in the next hand is played again.
+    expect(detectPoker(played, { ...played, hand: played.hand + 1 }, 1)).toEqual([{ kind: 'chaos', id: 'poker.spy_card' }])
+    // The old pending list never sounds.
+    const pending = [{ id: 'poker.spy_card', params: {}, owner: 2, remaining: 1 }]
+    expect(detectPoker(pokerView(), pokerView({ events: { active: [], pending } }), 0)).toEqual([])
+  })
+})
+
+describe('matchingCards', () => {
+  it('counts the shown seat’s own wild among the cards that pair up (server views)', () => {
+    const [mine, theirs] = served('showdown_two_wilds').last_hand!.shown // seat 0 on 7H (a pair), seat 1 on 2S (a full house)
+    expect(matchingCards(mine!)).toEqual(['7H', '7C'])
+    expect(matchingCards(theirs!)).toEqual(['QH', 'QC', '7H', '7C', '2S'])
+    expect(matchingCards({ ...theirs!, wild: null })).toEqual(['QH', 'QC', '7H', '7C'])
   })
 })

@@ -32,8 +32,7 @@
       "D": "diamonds",
       "C": "clubs"
     },
-    "wild": "{{name}}, wild",
-    "wildTag": "wild"
+    "wild": "{{name}}, wild"
   },
   "auth": {
     "title": "Take a seat",
@@ -297,6 +296,10 @@
     "amount": "Raise amount",
     "spied": "you spied",
     "spiedBy": "{{spy}} spied on {{target}}",
+    "spiedYou": "{{spy}} spied on you",
+    "you": "you",
+    "wildMine": "your wild",
+    "choosing": "choosing",
     "inverted": "inverted",
     "chaos": {
       "spyWhom": "Who do you want to spy on?",

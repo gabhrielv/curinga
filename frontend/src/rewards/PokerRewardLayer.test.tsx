@@ -12,8 +12,8 @@ const NAMES = ['Ana', 'A Rocha', 'Bia']
 const won = (over: Partial<LastHand> = {}): LastHand => ({
   hand: 12, board: ['KS', '7D', 'QH', '2C', '9S'], wild_index: null, inverted: false,
   shown: [
-    { seat: 0, cards: ['KH', 'KD'], rank: 'three_of_a_kind', best: ['KS', 'KH', 'KD', 'QH', '9S'] },
-    { seat: 1, cards: ['AS', 'JD'], rank: 'high_card', best: ['AS', 'KS', 'QH', 'JD', '9S'] },
+    { seat: 0, cards: ['KH', 'KD'], rank: 'three_of_a_kind', best: ['KS', 'KH', 'KD', 'QH', '9S'], wild: null },
+    { seat: 1, cards: ['AS', 'JD'], rank: 'high_card', best: ['AS', 'KS', 'QH', 'JD', '9S'], wild: null },
   ],
   pots: [{ amount: 1200, winners: [0], eligible: [0, 1], shares: [1200] }], deltas: [600, -600, 0], eliminated: [],
   ...over,

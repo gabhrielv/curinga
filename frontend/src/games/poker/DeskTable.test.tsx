@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { LastHand } from '../../net/protocol'
 import { DESKTOP } from '../../design/useMedia'
 import { useRewardStore } from '../../rewards/store'
-import { pokerSeat, pokerView } from './fixtures'
+import { pokerSeat, pokerView, served } from './fixtures'
 import { PokerTable } from './PokerTable'
 
 const NAMES = ['ana', 'A Rocha', 'bia']
@@ -67,7 +67,7 @@ describe('PokerTable on the desktop (layout A)', () => {
   it('stages a finished hand on the felt and keeps the live hand in the bar', () => {
     const last: LastHand = {
       hand: 11, board: ['KS', '7D', 'QH', '2C', '9S'], wild_index: null, inverted: false,
-      shown: [{ seat: 0, cards: ['QC', 'QD'], rank: 'three_of_a_kind', best: ['QC', 'QD', 'QH', 'KS', '9S'] }],
+      shown: [{ seat: 0, cards: ['QC', 'QD'], rank: 'three_of_a_kind', best: ['QC', 'QD', 'QH', 'KS', '9S'], wild: null }],
       pots: [{ amount: 600, winners: [0], eligible: [0, 1], shares: [600] }], deltas: [300, -300, 0], eliminated: [],
     }
     useRewardStore.getState().setReveal({ last, board: 5, flipped: true, results: false })
@@ -79,6 +79,42 @@ describe('PokerTable on the desktop (layout A)', () => {
     expect(mine.getByTestId('hand-name')).toHaveTextContent('Par')
     expect(document.querySelector('[data-bet-key]')).toBeNull() // no bets of the next hand during the staging
     expect(screen.getByText('Pote 600')).toBeInTheDocument()
+  })
+
+  it('fans my three hole cards on the felt around the middle one', () => {
+    render(<PokerTable view={served('three_cards_mine', '1:play_card:poker.three_cards')} names={NAMES} onAction={() => {}} />) // me: seat 1
+    const felt = document.querySelector('[data-reward="my-seat"][data-place="felt"]')!
+    const tilts = [...felt.querySelectorAll('[data-card-key]')].map((card) => card.parentElement!.className)
+    expect(tilts).toHaveLength(3)
+    expect(tilts[0]).toMatch(/-rotate-6/)
+    expect(tilts[1]).not.toMatch(/rotate/)
+    expect(tilts[2]).toMatch(/(^|\s)rotate-6/)
+  })
+
+  it('tells me beside my cards who spied on me', () => {
+    render(<PokerTable view={served('spy_multiway_target', '1:play_card:poker.spy_card')} names={NAMES} onAction={() => {}} />) // me: seat 2
+    expect(screen.getByRole('region', { name: 'Seu lugar' })).toHaveTextContent('A Rocha espiou você')
+    expect(screen.getByRole('region', { name: 'A Rocha' })).not.toHaveTextContent('espiou')
+  })
+
+  it('marks each seat’s wild on the felt board with its owner, mine as "seu curinga"', () => {
+    render(<PokerTable view={served('wild_preflop_mine')} names={NAMES} onAction={() => {}} />) // me: seat 1 on QC; seat 2 on 5H
+    const board = within(screen.getByRole('group', { name: 'Mesa' }))
+    expect(board.getByRole('img', { name: 'dama de paus, curinga' }).closest('[data-board-card]')).toHaveTextContent('seu curinga')
+    expect(board.getByRole('img', { name: '5 de copas, curinga' }).closest('[data-board-card]')).toHaveTextContent('bia')
+  })
+
+  it('shows no draft stake, no doubled blinds and no pending pill, whatever the old keys say', () => {
+    const old = pokerView({
+      draft: { enabled: true, stake: 'poker.spy_card' },
+      blinds: { ...pokerView().blinds, doubled: true },
+      events: { active: [], pending: [{ id: 'poker.three_cards', params: {}, owner: 1, remaining: 1 }] },
+    })
+    render(<PokerTable view={old} names={NAMES} onAction={() => {}} />)
+    expect(screen.queryByText(/Em jogo no draft/)).toBeNull()
+    expect(screen.queryByText(/Próximo turno/)).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Eventos de caos' })).toBeNull()
+    expect(screen.getByText('Blinds 20/40')).not.toHaveClass('text-chaos-mint')
   })
 
   it('gives a spectator a plate for every seat, the bottom one included', () => {

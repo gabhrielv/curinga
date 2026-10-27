@@ -11,7 +11,8 @@ import { Board } from './Board'
 import { BetStack, DealerDisc, Deck, PotPile } from './FeltPieces'
 import { ChaosHand } from './ChaosHand'
 import type { LayoutProps } from './PokerTable'
-import { SeatPlaque } from './SeatPlaque'
+import { SeatPlaque, SpyNote } from './SeatPlaque'
+import { fanSide } from './seating'
 import { TableCard } from './TableCard'
 import { WildChoice } from './WildChoice'
 
@@ -19,6 +20,9 @@ const at = (p: Pt) => {
   const { left, top } = pct(p)
   return { left: `${left}%`, top: `${top}%` }
 }
+/** How each of my hole cards leans in the fan (seating.fanSide): on the felt, and in the bar while a hand is staged. */
+const FELT_TILT = { [-1]: '-rotate-6 translate-x-1.5', 0: '', 1: 'rotate-6 -translate-x-1.5' } as const
+const BAR_TILT = { [-1]: '-rotate-6 translate-x-1', 0: '', 1: 'rotate-[5deg] -translate-x-1' } as const
 
 /**
  * The desktop poker table, layout A "Palco" (spec "Mesa de poker: espaço, movimento e vitórias",
@@ -27,7 +31,7 @@ const at = (p: Pt) => {
  * every action is on one bar under the table.
  */
 export function DeskTable({ view, names, onAction, deadlines = {}, rewards, toolbar, d, rootRef }: LayoutProps) {
-  const { t, format, you, me, held, reveal, staging, order, name, spyNote, spiedIndex, faceUp, marker, deciding, status, board, wild, complete, live, hole, handRank, inverted, hand, myStaged } = d
+  const { t, format, you, me, held, reveal, staging, order, name, playedBy, spyNotes, spiedMe, spiedIndex, faceUp, marker, deciding, status, board, wilds, complete, live, hole, handRank, inverted, hand, myStaged } = d
   const n = order.length
   const k = (seat: number) => order.indexOf(seat)
   // The disc stays where the staged hand had it until the table returns to the live hand.
@@ -50,17 +54,11 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, tool
         <p className="flex items-center gap-3 text-sm font-semibold">
           <span>{view.hand_limit ? t('poker.handOf', { hand: view.hand, total: view.hand_limit }) : t('poker.hand', { hand: view.hand })}</span>
           <i aria-hidden className="h-3.5 w-px bg-gold/50" />
-          <span className={cx(view.blinds.doubled && 'text-chaos-mint')}>
-            {t('poker.blinds', { small: format(view.blinds.small), big: format(view.blinds.big) })}
-          </span>
+          <span>{t('poker.blinds', { small: format(view.blinds.small), big: format(view.blinds.big) })}</span>
         </p>
         <div className="flex items-center gap-3">
-          {view.draft.stake && (
-            <p className="rounded-full border border-chaos-mint bg-chaos-ink px-4 py-1 text-xs font-semibold text-chaos-text">
-              {t('blackjack.draftStake')}: <b className="text-chaos-mint">{t(`events.${view.draft.stake}.name`)}</b>
-            </p>
-          )}
-          <ChaosCartouche active={view.events.active} pending={view.events.pending} names={names} />
+          {/* The cards played this hand, each with whose it is; poker announces nothing ahead. */}
+          <ChaosCartouche active={view.events.active} pending={[]} names={playedBy} />
           {toolbar}
         </div>
       </div>
@@ -77,7 +75,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, tool
           <div className="absolute z-[5] -translate-x-1/2 -translate-y-1/2 pt-3" style={at(DESK.board)}>
             {/* The deck rides with the board, 66 px left of its first card, whatever the table's size. */}
             <Deck style={{ left: -66, top: 'calc(50% + 6px)' }} />
-            <Board cards={board} wildIndex={wild} pending={reveal?.pending ?? null} hand={hand} felt />
+            <Board cards={board} wilds={wilds} name={name} me={you?.seat ?? null} pending={reveal?.pending ?? null} hand={hand} felt />
           </div>
           {/* The pile stays through the results: its chips fly to the winners from it (PokerRewardLayer). */}
           <PotPile total={pot} middle={middle} pots={pots} style={at(DESK.pot)} />
@@ -104,7 +102,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, tool
             return (
               <div key={seat} className="absolute z-20 -translate-x-1/2 -translate-y-1/2" style={spot}>
                 <SeatPlaque desk seat={data} name={name(seat)} isTurn={deciding === seat} deadline={deadlines[String(seat)]} hand={hand}
-                  faceUp={faceUp(seat)} spiedIndex={spiedIndex(seat)} spyNote={spyNote(seat)} marker={marker(seat)} />
+                  faceUp={faceUp(seat)} spiedIndex={spiedIndex(seat)} spyNotes={spyNotes(seat)} marker={marker(seat)} />
               </div>
             )
           })}
@@ -123,11 +121,17 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, tool
               <div className="absolute -translate-x-1/2 -translate-y-1/2" style={at(DESK.myCards)}>
                 <div data-reward="my-seat" data-place="felt" className="flex min-h-[118px] min-w-[150px] justify-center">
                   {felt.map((card, i) => (
-                    <span key={`${hand}-${i}`} className={i === 0 ? '-rotate-6 translate-x-1.5' : 'rotate-6 -translate-x-1.5'}>
+                    <span key={`${hand}-${i}`} className={FELT_TILT[fanSide(i, felt.length)]}>
                       <TableCard motionKey={`${hand}:me-${i}`} card={card} size="mine" />
                     </span>
                   ))}
                 </div>
+                {/* Who spied on me this hand, under my live cards (a staged hand is another hand). */}
+                {!staging && spiedMe.length > 0 && (
+                  <div className="absolute left-1/2 top-full mt-2 flex -translate-x-1/2 flex-col items-center gap-1">
+                    {spiedMe.map((note) => <SpyNote key={note} className="whitespace-nowrap">{note}</SpyNote>)}
+                  </div>
+                )}
                 {feltRank && (
                   <p data-testid={staging ? undefined : 'hand-name'} data-reward="my-rank"
                     className="absolute right-full top-1/2 mr-4 -translate-y-1/2 font-display text-[26px] leading-tight whitespace-nowrap text-gold-light [text-shadow:0_2px_0_rgb(0_0_0/0.5)]">
@@ -151,7 +155,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, tool
                 <div data-reward="my-seat" data-place="bar" className="flex shrink-0 items-center gap-2">
                   <div className="flex">
                     {hole.map((card, i) => (
-                      <span key={`${view.hand}-${i}`} className={i === 0 ? '-rotate-6 translate-x-1' : 'rotate-[5deg] -translate-x-1'}>
+                      <span key={`${view.hand}-${i}`} className={BAR_TILT[fanSide(i, hole.length)]}>
                         <TableCard motionKey={`${view.hand}:me-${i}`} card={card} size="sm" />
                       </span>
                     ))}
