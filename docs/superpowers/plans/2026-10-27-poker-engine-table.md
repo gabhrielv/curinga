@@ -1,6 +1,6 @@
 # Poker, Part 2: The Engine Table (Tasks 1–8)
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Use the skills that make sense for your role (your `.claude/agents/<role>.md` lists them): TDD, verification before completion, systematic debugging; for motion, `game-feel` and the `gsap-*` skills; for the finish review, `impeccable`.
+> **For agentic workers:** REQUIRED SUB-SKILL: the owner chose inline execution (superpowers:executing-plans, 27/10/2026): one session implements every task, one fresh review of the whole range at the end. Steps use checkbox (`- [ ]`) syntax for tracking. Use the skills that make sense for your role (your `.claude/agents/<role>.md` lists them): TDD, verification before completion, systematic debugging; for motion, `game-feel` and the `gsap-*` skills; for the finish review, `impeccable`.
 
 **Goal:** The poker room plays on the approved engine table, "O poço de luz", taken from the `poker-motor` mockup:
 - one WebGL canvas, with a lamp over real felt, cards and clay chips;
@@ -55,7 +55,8 @@ Task 1 is the engine preparation that Part 1's final review asked for.
 - **The gate of every task is CI's**, run before every push.
   - Backend, from `backend/`: `uv run pytest -q`, `uv run pytest -m "rooms or slow" -n auto`, `uv run mypy --strict app`, `uv run ruff check`, `uv run ruff format --check`, `uv run lint-imports`, `uv run alembic check`, `uv run pip-audit --strict`.
   - Frontend, from `frontend/`: `npm run lint && npm run typecheck && npm test && npm run build && npm audit --audit-level=high`.
-  - E2E, from Task 6 on: `npx playwright test` against the dev servers, once in software and once with `PW_GPU=1` (this machine's GPU).
+  - E2E, from Task 6 on: `PW_GPU=1 npx playwright test` against the dev servers, on this machine's GPU.
+- **No tests in the no-GPU mode** (owner, 27/10/2026). The light mode is ported from the mockup but not tested, and no run happens in software WebGL. CI keeps `--disable-3d-apis`, so the poker table specs skip without `PW_GPU` (`test.skip(!process.env.PW_GPU, …)`) and run only locally on the GPU.
   - Read the full diff as a reviewer before pushing.
 - **Screenshots for every UI task (2 to 7).**
   - Take the dev fixture player (decision 9) at 1440 × 900, 1280 × 720 and 390 × 844 (`isMobile`).
@@ -123,9 +124,8 @@ Task 1 is the engine preparation that Part 1's final review asked for.
    - `fx { trauma, punch, zoom, dim, spot, sat, expo, bloom }`.
 
    The renderer knows no game and the scene has no GL. Tests drive the scene through `scene/harness.ts`, a stand-in renderer that has only the camera math.
-3. **GPU and light mode.** `frontend/src/games/gpu.ts` is shared with chess:
-   - `openWebGl2(canvas, attrs)` first asks with `failIfMajorPerformanceCaveat: true`, then without.
-   - `software` is true on that fallback, or when `WEBGL_debug_renderer_info` names SwiftShader, llvmpipe, softpipe, Software or Basic Render. Headless Chromium's SwiftShader passes the caveat check.
+3. **GPU and light mode**, as the mockup does it (no tests, per the owner):
+   - The renderer first asks for WebGL 2 with `failIfMajorPerformanceCaveat: true`, then without. The fallback is `software`.
    - Poker in software runs in **light mode**:
      - no MSAA, bloom, haze, smoke or dust;
      - particles capped at a quarter;
@@ -133,7 +133,6 @@ Task 1 is the engine preparation that Part 1's final review asked for.
      - frames drawn only while something moves, at most 30 per second;
      - always at the screen's own density.
    - The poker table also goes light for the rest of the match after 180 frames in a row slower than 1/22 s (the mockup's rule).
-   - Chess in software takes its flat board, as it already meant to.
 4. **Losing the WebGL context** (Review Focus 1).
    - On `webglcontextlost` the renderer calls `preventDefault` and stops drawing.
    - On `webglcontextrestored` it rebuilds programs, meshes, textures (from the art canvases it keeps) and framebuffers at the current size, then draws the world as it stands. A loss never touches the world.
@@ -162,7 +161,7 @@ Task 1 is the engine preparation that Part 1's final review asked for.
    - It is used for the screenshots, the frame-time script and the finish review.
 10. **Sound.** `games/poker/audio.ts` ports `audio.js` on top of `audio/sfx.ts` (`audioContext`, `currentVolume`, `sample`), so the settings volume and the unlock on first gesture apply. The recorded samples are already in `frontend/public/sfx/`.
 11. **Words.** Every word the scene draws or says comes from i18n keys under `poker.table.*` (pt-BR and en), passed in as a `Words` object like chess's. The scene code has no Portuguese literals.
-12. **E2E choices without a seed hook** (Part 1 carry-over c). A test-only seed would weaken commit-reveal, so there is none. Task 8 covers the spec's E2E line with two tests, each on desktop and phone, in software and on the GPU:
+12. **E2E choices without a seed hook** (Part 1 carry-over c). A test-only seed would weaken commit-reveal, so there is none. Task 8 covers the spec's E2E line with two tests, each on desktop and phone, on the GPU:
     - **(a)** The real stack plays a match with chaos on to the podium, playing every card it is dealt (as today).
     - **(b)** The Coringa and Espiã choices run in the real browser against a routed WebSocket (`page.routeWebSocket`). It sends the engine's own fixture views and checks the intent the table sends.
 
@@ -255,20 +254,16 @@ What a person gets: nothing in the room yet. `/dev/poker` (dev builds) draws the
 
 **Files:**
 - Create in `frontend/src/games/poker/render/`: `math.ts`, `gl.ts`, `mesh.ts`, `art.ts`, `shaders.ts`, `frame.ts`, `Renderer.ts`, each with its `*.test.ts` where noted below.
-- Create `frontend/src/games/gpu.ts` and `gpu.test.ts`.
-- Modify `frontend/src/games/chess/render/Renderer.ts` and its test: open the context with `openWebGl2`, and throw `'software'` when it is software, so `ChessTable` takes the flat board.
 - Create `frontend/src/games/poker/dev/DevPoker.tsx`, registered in `frontend/src/app/router.tsx` only under `import.meta.env.DEV`.
 - Create `frontend/scripts/poker-frame-time.mjs`.
 
 **Interfaces:**
 - Produces:
-  - `openWebGl2(canvas: HTMLCanvasElement, attrs?: WebGLContextAttributes): { gl: WebGL2RenderingContext; software: boolean } | null`;
-  - `isSoftwareRenderer(name: string): boolean`.
   - `type Vec2 = [number, number]; type Vec3 = [number, number, number]; type Quat = [number, number, number, number]; interface Pose { p: Vec3; q: Quat; s: number }`.
   - `interface TableShape { a: number; b: number; exp: number }`.
   - `Frame` and its parts, as in decision 2.
   - `class PokerRenderer`:
-    - `constructor(canvas: HTMLCanvasElement)`, throwing `'webgl2'` when `openWebGl2` returns null;
+    - `constructor(canvas: HTMLCanvasElement)`, throwing `'webgl2'` when no WebGL 2 context can be had;
     - `readonly software: boolean`, `light: boolean`;
     - `init(onProgress?: (p: number) => void): Promise<void>`;
     - `resize(w: number, h: number, dpr: number): void`;
@@ -284,22 +279,17 @@ What a person gets: nothing in the room yet. `/dev/poker` (dev builds) draws the
   - The mesh builders, each returning `MeshData { pos: Float32Array; nrm: Float32Array; uv: Float32Array; mat: Float32Array; idx: Uint32Array }`.
 
 - [ ] **Step 1: Write the failing tests**
-  - `gpu.test.ts`:
-    - `falls back to a software context and says so`;
-    - `names SwiftShader, llvmpipe, softpipe and Basic Render as software`;
-    - `returns null without WebGL 2`.
   - `Renderer.test.ts`, with a fake GL that counts live objects by kind (as `chess/render/Renderer.test.ts` does):
     - `frees every GPU object it made on dispose`: all counts are 0;
-    - `light mode draws no bloom, haze or MSAA and uses a 1024 shadow map`;
+    - `says so when the browser has no WebGL 2`: the constructor throws `'webgl2'`;
     - `rebuilds every GPU object after the context comes back`: after `webglcontextlost` and `webglcontextrestored` on the canvas, the live counts equal those after `init()`, and a `frame()` during the loss draws nothing and does not throw;
     - `maps a world point to the screen and back`: `toWorld(toScreen([x, 0, z]))` is within 1e-6 of `[x, z]` at 45° and at 62°.
   - `mesh.test.ts`:
     - `builds the table with unit normals and indices in range`: for `tableMesh({ a: 5.5, b: 3.1, exp: 2 })` and `tableMesh({ a: 3.0, b: 7.58, exp: 5 })`, every normal has length 1 ± 1e-3 and every index is below the vertex count;
     - `a card has thickness and a chip has its radius`.
   - `art.test.ts`: `every card, the joker, the back and the four chaos cards have their own cell in the atlas`.
-  - `chess/render/Renderer.test.ts`: `takes the flat board on a software renderer`.
 - [ ] **Step 2: Run them and see them fail**
-  Run: `npx vitest run src/games/gpu.test.ts src/games/poker/render src/games/chess/render/Renderer.test.ts`.
+  Run: `npx vitest run src/games/poker/render`.
   Expected: FAIL (the modules do not exist).
 - [ ] **Step 3: Port** `gl.js`, `mesh.js`, `art.js` and `render.js` per decisions 1 to 4.
   - The mockup's lens, cigar, plaque and nacre meshes are dropped.
@@ -310,9 +300,8 @@ What a person gets: nothing in the room yet. `/dev/poker` (dev builds) draws the
   - `DevPoker` draws a hand-built `Frame` holding every object: six seats with cards, chips of every value, the board, the pot, the box, the burn pile, the discs, the hourglass, the glass, the ashtray, three active chaos cards, a stamp and gold leaf.
   - It renders at the reference sizes, in full and light mode.
   - `node scripts/poker-frame-time.mjs --gpu --size 1440x900` opens it in headless Chrome with `PW_GPU`'s flags and prints the median and 95th-percentile frame times over 600 frames. Expected on this machine: median ≤ 16.7 ms.
-  - Without `--gpu` it runs in software light mode. Record its numbers in the PR.
 - [ ] **Step 6: Gate, screenshots, push, PR**
-  Title: `feat(poker): the WebGL engine of the poker table, with a light mode for software and context loss`.
+  Title: `feat(poker): the WebGL engine of the poker table, its materials and the context loss`.
 
 ### Task 3: The world: layout, chip piles, the fit, and a table that matches a view
 
@@ -533,7 +522,6 @@ What a person gets: poker rooms play on the engine table on the desktop and the 
     - the poker table loads lazily behind `ChunkBoundary`, with a loading veil (the bake progress);
     - `PokerRewardLayer` leaves;
     - it passes `pausedAt`, `refused` and `reconnecting`, as for chess;
-  - modify `frontend/playwright.config.ts`: without `PW_GPU`, `--use-angle=swiftshader --enable-unsafe-swiftshader` instead of `--disable-3d-apis`. First confirm that the CI browser gets a WebGL 2 context with those flags; chess goes flat through Task 2's detection;
   - move `Denomination` and `DENOMINATIONS` to `design/chipArt.ts`;
   - `rewards/store.ts` drops `reveal`, `stepReveal` and `PokerReveal`;
   - delete what only the oval table used, with their tests. Delete each one only if nothing else imports it after the rewrite:
@@ -546,7 +534,7 @@ What a person gets: poker rooms play on the engine table on the desktop and the 
 - `qa-tester`: rewrite `frontend/e2e/poker-table.spec.ts`; update `poker.spec.ts` and every other spec that reads the oval's DOM.
 
 **Interfaces:**
-- Consumes `PokerScene`, `TableController` (Tasks 3 to 5) and `openWebGl2` (Task 2).
+- Consumes `PokerScene`, `TableController` (Tasks 3 to 5) and `PokerRenderer` (Task 2).
 - Produces `PokerTableProps`:
   - `view: PokerView`, `names: string[]`;
   - `deadlines?: Record<string, number>`;
@@ -591,7 +579,7 @@ What a person gets: poker rooms play on the engine table on the desktop and the 
   - `the table draws again after the browser drops its WebGL context`: `WEBGL_lose_context.loseContext()` and then `restoreContext()`; a screenshot pixel at the felt's centre is felt green again;
   - `after a reconnection mid-hand the table shows the current hand and my bar works`.
 
-  Then update `poker.spec.ts` to choose through `ChoicePanel` and `KeyTargets`. Run the whole suite in software and with `PW_GPU=1`.
+  Then update `poker.spec.ts` to choose through `ChoicePanel` and `KeyTargets`. Every poker spec skips without `PW_GPU`. Run the whole suite with `PW_GPU=1`, and once without it to see the rest of the suite still green and the poker specs skipped.
 - [ ] **Step 6: Gate, screenshots, push, PR**
   Title: `feat(poker): poker plays on the engine table; the oval table leaves`.
 
@@ -634,7 +622,7 @@ What a person gets (spec §7.4):
   Expected: FAIL (`attachGestures` does not exist).
 - [ ] **Step 3: Port** `onDown`, `onMove` and `onUp` per the rules above.
 - [ ] **Step 4: Run them and see them pass.**
-- [ ] **Step 5: The E2E (`qa-tester`):** `I raise by dragging my chips and fold by throwing my cards`, on the desktop (mouse) and the phone (touch), in software and with `PW_GPU=1`.
+- [ ] **Step 5: The E2E (`qa-tester`):** `I raise by dragging my chips and fold by throwing my cards`, on the desktop (mouse) and the phone (touch), with `PW_GPU=1`.
 - [ ] **Step 6: Gate, push, PR**
   Title: `feat(poker): table gestures to raise, fold, check and lift my cards`.
 
@@ -657,15 +645,15 @@ What a person gets: the spec's E2E line and criterion 8 are proved, the owner ha
   - `I choose my Coringa's card on the table`: `wild_on_the_flop`, a tap on the board card's key target, and the table sends `play_card` with that `card`;
   - `I choose my preflop Coringa's card when the flop comes`: `wild_preflop_mine`, and the table sends `choose_wild`;
   - `I choose whom to spy`: `spy_multiway`, and the table sends `play_card` with `target`, then shows the spied card at `you.spied.index`.
-- [ ] **Step 2: Run them** on desktop and phone, `npx playwright test` and `PW_GPU=1 npx playwright test`. Expected: all green in both.
-- [ ] **Step 3: Criterion 8.** Run `node scripts/poker-frame-time.mjs --gpu --size 1440x900` on the `six_seats` showdown in the dev player. Expected on this machine's Ice Lake iGPU: median frame ≤ 16.7 ms. Record the software numbers next to it.
+- [ ] **Step 2: Run them** on desktop and phone with `PW_GPU=1 npx playwright test`. Expected: all green.
+- [ ] **Step 3: Criterion 8.** Run `node scripts/poker-frame-time.mjs --gpu --size 1440x900` on the `six_seats` showdown in the dev player. Expected on this machine's Ice Lake iGPU: median frame ≤ 16.7 ms.
 - [ ] **Step 4: The finish review.**
   - Screenshots from the dev player of every scene the mockup's scene bar has, at the three sizes, next to the mockup's.
   - A fresh `impeccable-finish-reviewer` gets them with spec §7, `DESIGN.md` §10 and the direction contract.
   - Apply its material fixes, each bug with its test, and send the recapture back for a verdict.
 - [ ] **Step 5: The owner's rounds.** The owner plays on the desktop and on their phone. Every bug they find gets a regression test that fails first, checked with the fix removed, then the fix.
 - [ ] **Step 6: The docs** (the lead), then gate, push, PR
-  Title: `test(poker): the engine table end to end with chaos, on desktop and phone, GPU and software`.
+  Title: `test(poker): the engine table end to end with chaos, on desktop and phone`.
 
 ## Not in this plan
 
