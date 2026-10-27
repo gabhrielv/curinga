@@ -171,7 +171,7 @@ export function PokerRewardLayer({ view, seat, names }: { view: PokerView; seat:
         const spread = 250 + 4 * 90 + 420 + 220
         const nameDone = spread + (top ? 380 + name.length * 140 + 300 : 700)
         tl.at(t0, () => {
-          cardFan(tl, cards(best), others(best), center(), stage(), top, 0, UNTIL_END, spots().scale, spots().spacing)
+          cardFan(tl, cards(best), others(best), center(), stage(), top, 0, UNTIL_END, spots().scale, spots().spacing, mine?.wild ?? null)
           tl.at(spread, () => ribbonName(tl, hosts().name, name, top, stage(), UNTIL_END))
           tl.at(nameDone - 200, () => { shakeEl(stage(), top ? 10 : 8, 560); flashScreen(tl, top ? 0.75 : 0.6) })
         })

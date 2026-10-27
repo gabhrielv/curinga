@@ -189,7 +189,7 @@ function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d
             </div>
           </div>
           {/* Who spied on me this hand: a row of its own, so the name never cuts off "você". */}
-          {spiedMe.map((note) => <SpyNote key={note} className="self-start max-w-full truncate">{note}</SpyNote>)}
+          {spiedMe.map((note) => <SpyNote key={note.spy} className="self-start max-w-full truncate">{note.text}</SpyNote>)}
           {onAction && <ActionBar key={`${view.hand}-${view.street}-${view.current_bet}`} view={view} you={you} onAction={onAction} />}
           {/* While I choose my preflop Coringa's card, the choice takes my chaos hand's place. */}
           {onAction && (you.wild_choices

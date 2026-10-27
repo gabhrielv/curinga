@@ -129,7 +129,7 @@ export function DeskTable({ view, names, onAction, deadlines = {}, rewards, tool
                 {/* Who spied on me this hand, under my live cards (a staged hand is another hand). */}
                 {!staging && spiedMe.length > 0 && (
                   <div className="absolute left-1/2 top-full mt-2 flex -translate-x-1/2 flex-col items-center gap-1">
-                    {spiedMe.map((note) => <SpyNote key={note} className="whitespace-nowrap">{note}</SpyNote>)}
+                    {spiedMe.map((note) => <SpyNote key={note.spy} className="whitespace-nowrap">{note.text}</SpyNote>)}
                   </div>
                 )}
                 {feltRank && (

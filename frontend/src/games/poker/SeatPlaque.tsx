@@ -34,6 +34,9 @@ function TurnRing({ deadline, late }: { deadline: number; late: boolean }) {
   )
 }
 
+/** A spy note's words and whose Espiã it was (one per spy, so the spy's seat keys it). */
+export interface SpyNoteText { spy: number; text: string }
+
 /** Who spied whom, in a chaos pill: on the target's plate, or beside my own cards ("X espiou você"). */
 export function SpyNote({ children, className }: { children: ReactNode; className?: string }) {
   return (
@@ -53,7 +56,7 @@ export interface SeatPlaqueProps {
   /** Which of faceUp the viewer spied: that card gets the chaos ring. */
   spiedIndex?: number | null
   /** On the target, one per Espiã played on it: "você espiou" (the viewer is the spy) or "X espiou Y". */
-  spyNotes?: string[]
+  spyNotes?: SpyNoteText[]
   /** The button or blind this seat holds in the hand. */
   marker?: Marker | null
   /** A staged showdown: the name of the hand this seat showed, and whether it won. */
@@ -131,7 +134,7 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
           <span role="img" aria-label={t('blackjack.chaosCards', { count: seat.chaos_hand_size })}
             className="absolute -bottom-1.5 -left-2 flex">
             {Array.from({ length: seat.chaos_hand_size }, (_, i) => (
-              <i key={i} className={cx('block rounded-[3px] border border-chaos-mint bg-[linear-gradient(160deg,#2b1572,var(--color-chaos-ink)_62%)] shadow-[0_2px_4px_rgb(0_0_0/0.6)]',
+              <i key={i} className={cx('chaos-back block rounded-[3px] border border-chaos-mint shadow-[0_2px_4px_rgb(0_0_0/0.6)]',
                 desk ? 'h-[19px] w-[13px]' : 'h-4 w-[11px]', i === 0 ? '-rotate-[7deg]' : '-ml-[5px] rotate-[8deg]')} />
             ))}
           </span>
@@ -150,7 +153,7 @@ export function SeatPlaque({ seat, name, isTurn, deadline, faceUp, spiedIndex = 
         </span>
       )}
       {spyNotes.map((note, i) => (
-        <SpyNote key={note} className={cx('whitespace-nowrap', i > 0 ? 'mt-1' : pill ? 'mt-3.5' : 'mt-1.5')}>{note}</SpyNote>
+        <SpyNote key={note.spy} className={cx('whitespace-nowrap', i > 0 ? 'mt-1' : pill ? 'mt-3.5' : 'mt-1.5')}>{note.text}</SpyNote>
       ))}
       <dl id={statsId} hidden={!open}
         className="absolute left-1/2 top-full z-20 mt-1.5 w-max -translate-x-1/2 rounded-lg border border-gold/60 bg-room px-2 py-1 text-left text-xs shadow-[0_3px_0_rgb(0_0_0/0.45)]">

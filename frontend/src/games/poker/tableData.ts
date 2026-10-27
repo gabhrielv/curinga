@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { PokerSeatView, PokerView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
 import type { WildOwner } from './Board'
-import { type Marker } from './SeatPlaque'
+import { type Marker, type SpyNoteText } from './SeatPlaque'
 import { clockwise } from './seating'
 
 /** A seat as the staging draws it: stacks as they stood in the finished hand, the shown cards turning, the winners lit. */
@@ -31,10 +31,13 @@ export function useTableData(view: PokerView, names: string[]) {
   // Whose each played card is, as the chaos cartouche says it ("jogada por …"); mine is "você".
   const playedBy = view.seats.map((s) => (you && s.seat === you.seat ? t('poker.you') : name(s.seat)))
 
-  // Everyone sees who spied whom (`spies`); only the spy sees the card (`you.spied`).
-  const spyNotes = (seat: number): string[] => view.spies.filter((s) => s.target === seat).map((s) =>
-    you && s.spy === you.seat ? t('poker.spied') : t('poker.spiedBy', { spy: name(s.spy), target: name(seat) }))
-  const spiedMe = you ? view.spies.filter((s) => s.target === you.seat).map((s) => t('poker.spiedYou', { spy: name(s.spy) })) : []
+  // Everyone sees who spied whom (`spies`); only the spy sees the card (`you.spied`). One Espiã per spy.
+  const spyNotes = (seat: number): SpyNoteText[] => view.spies.filter((s) => s.target === seat).map((s) => ({
+    spy: s.spy, text: you && s.spy === you.seat ? t('poker.spied') : t('poker.spiedBy', { spy: name(s.spy), target: name(seat) }),
+  }))
+  const spiedMe: SpyNoteText[] = you
+    ? view.spies.filter((s) => s.target === you.seat).map((s) => ({ spy: s.spy, text: t('poker.spiedYou', { spy: name(s.spy) }) }))
+    : []
   // The card I spied lies face up first among the target's cards (2, or 3 with Três cartas); which of
   // them it was is not in the view.
   const spiedIndex = (seat: number): number | null => (you?.spied?.seat === seat && view.seats[seat]!.cards > 0 ? 0 : null)
@@ -56,8 +59,9 @@ export function useTableData(view: PokerView, names: string[]) {
   const shownBy = new Map((reveal?.last.shown ?? []).map((s) => [s.seat, s]))
   const winners = new Set((reveal?.last.pots ?? []).flatMap((p) => p.winners))
   const board = reveal ? reveal.last.board.slice(0, reveal.board) : view.board
-  // Whose wild each board card is: the live seats', or the staged showdown's (a card marks once it is dealt).
-  const wilds: WildOwner[] = reveal ? reveal.last.shown : view.seats
+  // Whose wild each board card is: the staged showdown's, or the live seats' still in the hand (a folded
+  // seat keeps its wild in the view, as a public record, but the table no longer marks it).
+  const wilds: WildOwner[] = reveal ? reveal.last.shown : view.seats.filter((s) => !s.folded)
   // Hand names wait for the whole board: during an all-in run-out they would give the result away.
   const complete = !reveal || reveal.board >= reveal.last.board.length
   const staged = (seat: number): StagedSeat | null => {

@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest'
+import type { LastHand, PokerChaosPlay, ShownHand } from '../../net/protocol'
+import { everyServedView, pokerView } from './fixtures'
+
+/** Every key path in a value ("seats[].wild", "you.spied.card"); arrays by their items. */
+function paths(value: unknown, at = '', out = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) for (const item of value) paths(item, `${at}[]`, out)
+  else if (value !== null && typeof value === 'object') {
+    for (const [key, item] of Object.entries(value)) {
+      out.add(`${at}.${key}`)
+      paths(item, `${at}.${key}`, out)
+    }
+  }
+  return out
+}
+
+// A PokerView with every optional and nullable part filled in, checked by the type checker.
+const play: PokerChaosPlay = { id: 'poker.spy_card', params: {}, owner: 1, remaining: 1, street: 'preflop', at: 2 }
+const shown: ShownHand = { seat: 0, cards: ['AS', 'KD'], rank: 'pair', best: ['AS', 'KD', '7H', '7C', '9D'], wild: '7H' }
+const last: LastHand = {
+  hand: 3, board: ['7H', '7C', '2S', '9D', '4C'], inverted: false, shown: [shown],
+  pots: [{ amount: 40, winners: [1], eligible: [0, 1], shares: [40] }], deltas: [-20, 20], eliminated: [],
+}
+const typed = pokerView({
+  history: [{ seat: 1, kind: 'call', amount: 20, street: 'preflop', timed_out: false }],
+  events: { active: [play] }, spies: [{ spy: 1, target: 2 }], last_hand: last, recent_hands: [last],
+  you: {
+    ...pokerView().you!, chaos_hand: ['poker.spy_card'], needs: [{ card: ['AC'], target: [0] }],
+    spied: { seat: 2, card: '9D' }, wild_choices: ['QC'],
+  },
+})
+
+describe('the recorded server views', () => {
+  it('have exactly the keys of the PokerView type, no more and no fewer', () => {
+    const served = new Set<string>()
+    for (const view of everyServedView()) paths(view, '', served)
+    expect([...served].sort()).toEqual([...paths(typed)].sort())
+  })
+})

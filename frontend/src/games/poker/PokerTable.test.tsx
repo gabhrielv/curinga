@@ -42,6 +42,33 @@ describe('PokerTable', () => {
     expect(stats.getByText('Mãos jogadas').nextSibling).toHaveTextContent('30%')
   })
 
+  it('stops marking a seat’s wild once that seat folds', () => {
+    const view = served('wild_on_the_flop', '0:play_card:poker.wild_card') // me: seat 2 on 2D; seat 0 on 7S
+    const folded = { ...view, seats: view.seats.map((s) => (s.seat === 0 ? { ...s, folded: true, in_hand: false, cards: 0 } : s)) }
+    render(<PokerTable view={folded} names={NAMES} />)
+    const board = within(screen.getByRole('group', { name: 'Mesa' }))
+    expect(board.queryByRole('img', { name: '7 de espadas, curinga' })).toBeNull()
+    expect(board.getByRole('img', { name: '7 de espadas' })).toBeInTheDocument()
+    expect(board.getByRole('img', { name: '2 de ouros, curinga' })).toBeInTheDocument()
+  })
+
+  it('keeps every spy note when two spies share a name', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const view = { ...served('spy_multiway_bystander', '1:play_card:poker.spy_card'), you: null, spies: [{ spy: 0, target: 2 }, { spy: 1, target: 2 }] }
+    render(<PokerTable view={view} names={['bia', 'bia', 'ana']} />)
+    expect(within(screen.getByRole('region', { name: 'ana' })).getAllByText('bia espiou ana')).toHaveLength(2)
+    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/)
+    errors.mockRestore()
+  })
+
+  it('shows the cards played with no announcement and no draft, as the server sends them', () => {
+    render(<PokerTable view={served('spy_multiway', '1:play_card:poker.spy_card')} names={NAMES} />)
+    const cartouche = screen.getByRole('region', { name: 'Eventos de caos' })
+    expect(cartouche).toHaveTextContent('Carta espiã')
+    expect(cartouche).not.toHaveTextContent('Próximo turno')
+    expect(screen.queryByText(/Em jogo no draft/)).toBeNull()
+  })
+
   it('a multiway spy note names the spy and the target; my spied card shows face up', () => {
     const { rerender } = render(<PokerTable view={served('spy_multiway', '1:play_card:poker.spy_card')} names={NAMES} />) // me: seat 1
     let bia = within(screen.getByRole('region', { name: 'bia' }))

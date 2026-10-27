@@ -96,10 +96,17 @@ describe('detectPoker', () => {
 })
 
 describe('matchingCards', () => {
-  it('counts the shown seat’s own wild among the cards that pair up (server views)', () => {
-    const [mine, theirs] = served('showdown_two_wilds').last_hand!.shown // seat 0 on 7H (a pair), seat 1 on 2S (a full house)
-    expect(matchingCards(mine!)).toEqual(['7H', '7C'])
+  it('counts the shown seat’s own wild with the cards it pairs up with (server views)', () => {
+    // Seat 0: AS KD with 7H as its wild, so a pair of aces (7H stands for an ace; the board's 7C is a kicker).
+    // Seat 1: QH QC with 2S as its wild, over the board's 7H 7C: a full house, every card in it.
+    const [mine, theirs] = served('showdown_two_wilds').last_hand!.shown
+    expect(matchingCards(mine!)).toEqual(['AS', '7H'])
     expect(matchingCards(theirs!)).toEqual(['QH', 'QC', '7H', '7C', '2S'])
     expect(matchingCards({ ...theirs!, wild: null })).toEqual(['QH', 'QC', '7H', '7C'])
+  })
+
+  it('joins my wild to the biggest group, making trips of a pair', () => {
+    const trips = { seat: 0, cards: ['KH', '4D'], rank: 'three_of_a_kind' as const, best: ['KH', 'KS', '9C', 'QD', '4D'], wild: '9C' }
+    expect(matchingCards(trips)).toEqual(['KH', 'KS', '9C'])
   })
 })

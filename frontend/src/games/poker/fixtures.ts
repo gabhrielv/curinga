@@ -44,3 +44,6 @@ export function served(name: Scenario, step: string | number = -1): PokerView {
   if (!view) throw new Error(`${name} has no step ${step}`)
   return view
 }
+
+/** Every recorded view, of every scenario. */
+export const everyServedView = (): PokerView[] => Object.values(SCENARIOS).flatMap((scenario) => scenario.views)

@@ -87,7 +87,7 @@ export function fanSweep(tl: Timeline, at: Point): void {
 }
 
 /** A copy of a table card that can fly over the page; the original fades meanwhile. */
-function lift(tl: Timeline, card: Element, ms: number): { el: HTMLElement; from: Point & { w: number; h: number }; wild: boolean } {
+function lift(tl: Timeline, card: Element, ms: number): { el: HTMLElement; from: Point & { w: number; h: number } } {
   const from = centerOf(card)
   // The whole card (a TableCard keeps its faces' rule on its own element), drawn at its place. A copy
   // of the node, never parsed markup: CSP style-src 'self' would drop the inline styles of parsed HTML.
@@ -100,7 +100,7 @@ function lift(tl: Timeline, card: Element, ms: number): { el: HTMLElement; from:
   card.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' })
   tl.onCancel(() => card.getAnimations?.().forEach((a) => a.cancel()))
   tl.at(ms, () => card.getAnimations?.().forEach((a) => a.cancel()))
-  return { el, from, wild: card.querySelector('[aria-label*="curinga"], [aria-label*="wild"]') !== null }
+  return { el, from }
 }
 
 function fly(clone: ReturnType<typeof lift>, to: Point, scale: number, rotate: number, ms: number, arc = 60): void {
@@ -190,8 +190,11 @@ export function cascade(tl: Timeline, cards: Element[], others: Element[], cente
   return done + 150
 }
 
-/** Rungs 5 and 6: the five cards fly into a fan over the board, glowing. */
-export function cardFan(tl: Timeline, cards: Element[], others: Element[], center: Point, stage: Element | null, top: boolean, start: number, ms: number, scale = 1, spacing = PHONE_SPACING): number {
+/**
+ * Rungs 5 and 6: the five cards fly into a fan over the board, glowing; my own wild (`wild`, the
+ * board card's code) sparks in mint as it lands. Another seat's wild is just a card of my hand here.
+ */
+export function cardFan(tl: Timeline, cards: Element[], others: Element[], center: Point, stage: Element | null, top: boolean, start: number, ms: number, scale = 1, spacing = PHONE_SPACING, wild: string | null = null): number {
   tl.at(start, () => others.forEach((el) => el.animate?.([{ opacity: 1 }, { opacity: 0.3 }], { duration: 300, fill: 'forwards' })))
   tl.onCancel(() => others.forEach((el) => el.getAnimations?.().forEach((a) => a.cancel())))
   const angles = [-30, -15, 0, 15, 30], radius = spacing.fanRadius, pivot = { x: center.x, y: center.y + spacing.fanDrop }
@@ -202,7 +205,7 @@ export function cardFan(tl: Timeline, cards: Element[], others: Element[], cente
     fly(clone, to, (62 * scale) / clone.from.w, angles[i] ?? 0, 420, 70)
     tl.at(420, () => {
       tick(i * 2, 9)
-      if (clone.wild) sparks(tl, to, 18, 80, MINT)
+      if (wild !== null && card.getAttribute('data-card') === wild) sparks(tl, to, 18, 80, MINT)
       clone.el.animate?.([{ filter: 'brightness(1.6) drop-shadow(0 0 10px rgba(255,200,80,.9))' }, { filter: 'brightness(1) drop-shadow(0 0 6px rgba(255,200,80,.6))' }],
         { duration: 700, fill: 'forwards' })
     })

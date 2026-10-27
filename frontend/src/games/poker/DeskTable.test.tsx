@@ -91,6 +91,17 @@ describe('PokerTable on the desktop (layout A)', () => {
     expect(tilts[2]).toMatch(/(^|\s)rotate-6/)
   })
 
+  it('fans my three live cards in the bar while a finished hand is staged on the felt', () => {
+    useRewardStore.getState().setReveal({ last: served('showdown_two_wilds').last_hand!, board: 5, flipped: true, results: false })
+    render(<PokerTable view={served('three_cards_mine', '1:play_card:poker.three_cards')} names={NAMES} onAction={() => {}} />) // me: seat 1
+    const bar = document.querySelector('[data-reward="my-seat"][data-place="bar"]')!
+    const tilts = [...bar.querySelectorAll('[data-card-key]')].map((card) => card.parentElement!.className)
+    expect(tilts).toHaveLength(3)
+    expect(tilts[0]).toMatch(/-rotate-6/)
+    expect(tilts[1]).not.toMatch(/rotate/)
+    expect(tilts[2]).toMatch(/(^|\s)rotate-/)
+  })
+
   it('tells me beside my cards who spied on me', () => {
     render(<PokerTable view={served('spy_multiway_target', '1:play_card:poker.spy_card')} names={NAMES} onAction={() => {}} />) // me: seat 2
     expect(screen.getByRole('region', { name: 'Seu lugar' })).toHaveTextContent('A Rocha espiou você')

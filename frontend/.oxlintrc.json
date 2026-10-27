@@ -14,5 +14,40 @@
       }
     ],
     "react/no-danger": "error"
-  }
+  },
+  "overrides": [
+    {
+      "files": [
+        "src/**/*.ts",
+        "src/**/*.tsx"
+      ],
+      "excludeFiles": [
+        "src/**/*.test.ts",
+        "src/**/*.test.tsx",
+        "src/**/fixtures.ts",
+        "src/games/chess/scene/harness.ts",
+        "src/test/**"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/fixtures",
+                  "**/fixtures/**",
+                  "./fixtures",
+                  "./fixtures/**",
+                  "../fixtures",
+                  "../fixtures/**"
+                ],
+                "message": "Test fixtures (and their recorded views) stay out of the app bundle: import them from tests only."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

@@ -44,11 +44,22 @@ export function rungForHand(last: LastHand, seat: number | null, before: number)
   return { rung: Math.min(6, base + (banner ? 1 : 0)) as Rung, delta, rank, banner }
 }
 
-/** The cards of a shown hand that pair up (a trips, two pairs), its own wild counting as one of them. */
+const RANK_ORDER = '23456789TJQKA'
+
+/**
+ * The cards of a shown hand that pair up (a trips, two pairs), for the win's animation. The seat's
+ * own wild, when its five use it, joins the cards it stands for: the biggest group of the others,
+ * the higher rank on a tie (a wild beside an ace and singletons makes the pair of aces). Display
+ * only: the server already ranked the hand.
+ */
 export function matchingCards({ best, wild }: ShownHand): string[] {
+  const used = wild !== null && best.includes(wild) ? wild : null
   const count = new Map<string, number>()
-  for (const code of best) count.set(code[0]!, (count.get(code[0]!) ?? 0) + 1)
-  const hits = best.filter((code) => (count.get(code[0]!) ?? 0) >= 2 || code === wild)
+  for (const code of best) if (code !== used) count.set(code[0]!, (count.get(code[0]!) ?? 0) + 1)
+  const joins = used === null ? null
+    : [...count].sort(([a, n], [b, m]) => m - n || RANK_ORDER.indexOf(b) - RANK_ORDER.indexOf(a))[0]?.[0] ?? null
+  if (joins !== null) count.set(joins, count.get(joins)! + 1)
+  const hits = best.filter((code) => (count.get(code === used ? joins! : code[0]!) ?? 0) >= 2)
   return hits.length >= 2 ? hits : best.slice(0, 3)
 }
 
