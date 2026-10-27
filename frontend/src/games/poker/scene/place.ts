@@ -19,7 +19,7 @@ export const downQ = (y: number): Quat => Q.mul(Q.axis(0, 1, 0, y), Q.axis(0, 0,
 export function cardObj(w: World, key: string): CardObj {
   let c = w.cards.get(key)
   if (!c) {
-    c = { key, code: null, cell: 52, back: 52, p: [w.fixed.box[0], 0.22, w.fixed.box[1]], q: downQ(0), s: 1, vis: false, alpha: 1, gold: 0, mint: 0, burn: 0, bend: 0, light: 0, moves: [] }
+    c = { key, code: null, cell: 52, back: 52, p: [w.fixed.box[0], 0.22, w.fixed.box[1]], q: downQ(0), s: 1, vis: false, alpha: 1, gold: 0, mint: 0, burn: 0, bend: 0, light: 0, moves: [], gen: 0 }
     w.cards.set(key, c)
   }
   return c
@@ -30,6 +30,7 @@ export function cardObj(w: World, key: string): CardObj {
 export function claim(c: CardObj): CardObj {
   for (const m of c.moves) m.kill()
   c.moves = []
+  c.gen++
   c.alpha = 1
   return c
 }
@@ -52,8 +53,9 @@ export function seatCardPose(w: World, place: number, k: number, n: number, face
       const sp = m === 2 ? 1.1 : 0.95, sc = m === 2 ? 1.55 : 1.32, cx = g.cards[0] + (m === 2 ? 0 : 0.1)
       return { p: [cx + u * sp, 0.55 + k * 0.01, g.cards[1]], q: Q.mul(yawQ(-u * 0.12), faceQ(w, 0.82)), s: sc, light: 1.15 }
     }
-    const sp = m === 2 ? 0.9 : 0.82
-    return { p: [g.cards[0] + u * sp, 0.012 + k * 0.004, g.cards[1]], q: yawQ(-u * 0.12), s: m === 2 ? 1.15 : 1.05, light: 0.15 }
+    // three (Três cartas) sit a little right, clear of my chaos cards on the left
+    const sp = m === 2 ? 0.9 : 0.76, cx = g.cards[0] + (m === 2 ? 0 : 0.2)
+    return { p: [cx + u * sp, 0.012 + k * 0.004, g.cards[1]], q: yawQ(-u * 0.12), s: m === 2 ? 1.15 : 1.05, light: 0.15 }
   }
   // on the phone every seat's cards lie side by side across the screen, upright to me
   const flat = w.phone || g.flatCards || place === 0
@@ -140,13 +142,17 @@ function placeSeatCards(w: World, s: SeatModel, mine: boolean, spiedIndex: numbe
 /** The whole table at rest, exactly as the model says. */
 export function placeModel(w: World, m: TableModel): void {
   w.me = m.me
-  for (const c of w.cards.values()) { claim(c); c.vis = false; c.gold = 0; c.mint = 0; c.burn = 0; c.bend = 0; c.light = 0 }
+  // every card at rest leaves the table; one still leaving (a fold's toss) finishes on its own
+  for (const c of w.cards.values()) {
+    if (c.moves.some((m) => m.isActive())) continue
+    claim(c); c.vis = false; c.gold = 0; c.mint = 0; c.burn = 0; c.bend = 0; c.light = 0
+  }
   for (const s of m.seats) {
     const mine = m.me !== null && s.seat === m.me
     const spiedIndex = m.spied && m.spied.seat === s.seat ? m.spied.index : null
-    if (spiedIndex !== null && !mine && s.cards.length > 1) {
-      // the spied card and its partner both lie turned toward me, apart (only the spied one shows its face)
-      placeSeatCards(w, { ...s, shown: false }, false, spiedIndex)
+    if (!mine && !s.shown && s.cards.length > 1 && (spiedIndex !== null || m.spiedSeats.includes(s.seat))) {
+      // a spied seat's cards lie apart, never one on the other; only the spy sees the spied one's face
+      placeSeatCards(w, s, false, spiedIndex)
       s.cards.forEach((_, k) => {
         const c = cardObj(w, `s${s.seat}:${k}`)
         const up = seatCardPose(w, s.place, k, s.cards.length, true, false)
@@ -219,9 +225,16 @@ export function placeModel(w: World, m: TableModel): void {
   w.fx.up = m.inverted ? 0.55 : 0
   w.lamp.ti = m.inverted ? 0.55 : 1
   w.lamp.i = w.lamp.ti
-  // the loupe rests over the spied seat's cards (any spy's)
-  w.loupe.vis = 0
-  w.loupe.lens = 1
+  // the loupe rests over the spied seat's cards (any spy's; over the card itself for the spy)
+  const target = m.spied?.seat ?? m.spiedSeats.at(-1) ?? null
+  const tp = target === null ? undefined : m.seats.find((s) => s.seat === target)
+  if (tp && tp.cards.length) {
+    const up = seatCardPose(w, tp.place, m.spied?.index ?? 0, tp.cards.length, true, false)
+    w.loupe.vis = 1
+    w.loupe.lens = 1.6
+    w.loupe.p = [up.p[0], 0.32, up.p[2]]
+    w.loupe.q = Q.axis(0, 1, 0, 0.4)
+  } else { w.loupe.vis = 0; w.loupe.lens = 1 }
   w.mint.k = m.active.length ? 0.55 : 0
   w.mint.p = [0, 1.3, w.B + 0.9]
 }

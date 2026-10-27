@@ -2,12 +2,16 @@
  * the camera's math, the server's own views (fixtures/views.json, written by
  * backend/scripts/poker_view_fixtures.py), and the table read back as plain data. */
 
-import type { PokerView } from '../../../net/protocol'
+import gsap from 'gsap'
+import { vi } from 'vitest'
+import type { HandRank, PokerView } from '../../../net/protocol'
 import fixtures from '../fixtures/views.json'
 import type { Frame, Stamp } from '../render/frame'
 import { Q, type Vec2, type Vec3 } from '../render/math'
 import type { Camera } from '../render/Renderer'
 import { PokerScene, type RendererLike } from './PokerScene'
+import { type LiveEvent, Stage, type Words } from './stage'
+import { TableController } from './sync'
 import { placeOfSeat } from './world'
 
 export interface Scenario { about: string; seat: number | null; steps: string[]; views: PokerView[] }
@@ -39,11 +43,6 @@ export class StubRenderer implements RendererLike {
   drawPlate(i: number, name: string, sub: string, nChaos = 0): void { this.plates.set(i, { name, sub, chaos: nChaos }) }
   drawMedal(): void {}
   dispose(): void {}
-}
-
-export interface Table {
-  scene: PokerScene
-  renderer: StubRenderer
 }
 
 /** A scene on the stand-in renderer, laid out for a stage of this size (desktop 1440 x 900, phone 390 x 844 by default). */
@@ -107,13 +106,70 @@ export function expected(view: PokerView): TableSnapshot {
       }
       const discs: ('D' | 'SB' | 'BB')[] = []
       if (!over && view.button === s.seat) discs.push('D')
-      if (!over && view.small_blind === s.seat) discs.push('SB')
-      if (!over && view.big_blind === s.seat) discs.push('BB')
+      const preflop = !over && view.street === 'preflop'
+      if (preflop && view.small_blind === s.seat) discs.push('SB')
+      if (preflop && view.big_blind === s.seat) discs.push('BB')
       return { seat: s.seat, cards, bet: s.bet, discs, wild: s.wild, chaosBacks: s.eliminated ? 0 : mine ? view.you!.chaos_hand.length : s.chaos_hand_size }
     }),
     board: [...view.board],
     inverted: view.inverted,
     pot: view.pot - view.seats.reduce((t, s) => t + s.bet, 0),
     fan: view.events.active.length,
+  }
+}
+
+/** Plain words for the tests: what each says is checkable. */
+export const WORDS: Words = {
+  act: (kind, amount) => `${kind} ${amount}`,
+  fold: 'fold', timeOut: 'time out', check: 'check', allIn: 'All-in',
+  wildOn: (card) => `wild ${card}`,
+  hand: (rank: HandRank) => rank,
+  card: (id) => id,
+  plus: (amount) => `+${amount}`,
+  live: (e: LiveEvent) => JSON.stringify(e),
+}
+
+export interface Table {
+  scene: PokerScene & { renderer: StubRenderer }
+  stage: Stage
+  ctl: TableController
+  staging: boolean[]
+  live: string[]
+  balances: [number, number][]
+  /** Plays everything staged to its end (timelines, flights, leaves) until the table is idle. */
+  settle(): Promise<void>
+  /** Each view applied and settled in turn (`each` after each one). */
+  feed(views: PokerView[], each?: (i: number) => void): Promise<void>
+}
+
+const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve() }
+
+/** A whole table on the stand-in renderer: scene, stage and controller, with a fixed clock. */
+export function makeTable(o: { phone?: boolean; reduced?: boolean; names?: string[] } = {}): Table {
+  const scene = makeScene({ phone: o.phone ?? false, reduced: o.reduced ?? false })
+  const format = (n: number) => new Intl.NumberFormat('pt-BR').format(n)
+  const stage = new Stage(scene, WORDS, format)
+  const staging: boolean[] = [], live: string[] = [], balances: [number, number][] = []
+  const names = o.names ?? ['Ana', 'A Rocha', 'O Maníaco', 'O Pescador', 'Bia', 'Caio']
+  const ctl = new TableController({
+    scene, stage, names: () => names,
+    staging: (b) => staging.push(b), onLive: (t) => live.push(t), onBalance: (a, b) => balances.push([a, b]), now: () => 0,
+  })
+  const settle = async () => {
+    for (let i = 0; i < 300; i++) {
+      await flush()
+      const kids = gsap.globalTimeline.getChildren(false, true, true)
+      for (const k of kids) k.progress(1)
+      scene.step(10)
+      vi.runOnlyPendingTimers()
+      await flush()
+      if (!ctl.busy && !kids.length && !scene.world.flyers.length) break
+    }
+  }
+  return {
+    scene, stage, ctl, staging, live, balances, settle,
+    async feed(views, each) {
+      for (const [i, v] of views.entries()) { ctl.apply(v, {}); await settle(); each?.(i) }
+    },
   }
 }

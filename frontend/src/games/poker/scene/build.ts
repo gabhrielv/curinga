@@ -47,7 +47,8 @@ export function buildDraws(w: World, cam: CameraLike, size: ViewSize, lampPos: V
     const pc: Vec3 = [base[0] + up[0] * 0.23 * k, base[1] + up[1] * 0.23 * k, base[2] + up[2] * 0.23 * k]
     plates.push({ p: pc, s: k, q: fq, a: [i, 0, 0, 0], b: [1, sg.on, sg.dim, 0] })
     const mc: Vec3 = [pc[0] + up[0] * 0.68 * k, pc[1] + up[1] * 0.68 * k, pc[2] + up[2] * 0.68 * k]
-    medals.push({ p: mc, s: k * (1 + sg.pop), q: fq, a: [i, 0, 0, 0], b: [1, sg.on, sg.dim, 0] })
+    // the bottom seat's plate (a spectator's view) has no medallion: it would stand over that seat's cards
+    if (i !== 0) medals.push({ p: mc, s: k * (1 + sg.pop), q: fq, a: [i, 0, 0, 0], b: [1, sg.on, sg.dim, 0] })
   })
   D('plate', plates, { noShadow: true })
   D('medal', medals, { noShadow: true })
@@ -205,7 +206,7 @@ export function frameOf(w: World, cam: CameraLike, size: ViewSize): Frame {
   const draws = buildDraws(w, cam, size, [lamp.x, lamp.y, lamp.z], blobs)
   return {
     time: t, lamp, draws, particles: particleList(w),
-    post: { bloom: fx.bloom, threshold: 2.0, cutZ: w.phone ? -(w.B + 1.0) : -99, vig: 0.9, sat: fx.sat, expo: fx.expo, bars: fx.bars, ...(spotPx ? { spotPx } : {}) },
+    post: { bloom: fx.bloom, threshold: 2.0, cutZ: w.phone ? -(w.B + 1.0) : -99, vig: 0.9, sat: fx.sat, expo: fx.expo, bars: fx.bars, waves: w.waves.map((v) => [v.x, v.y, v.r, v.a]), ...(spotPx ? { spotPx } : {}) },
     marks: [...w.marks, ...blobs.slice(0, 7)].map((m) => [m.x, m.z, m.r, m.kind + clamp(m.k, 0, 0.79)]),
     up: fx.up, dim: fx.dim,
     ...(fx.spot ? { spotW: [fx.spot[0], fx.spot[1], fx.spot[2], fx.spotK] as [number, number, number, number] } : {}),

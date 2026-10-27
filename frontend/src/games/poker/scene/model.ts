@@ -44,6 +44,8 @@ export interface TableModel {
   deciding: number | null
   /** The card I spied: whose, which of its cards, and its face. */
   spied: { seat: number; index: number; card: string } | null
+  /** The seats someone spied this hand (their cards lie apart, under the loupe). */
+  spiedSeats: number[]
   hand: number
 }
 
@@ -71,12 +73,13 @@ export function modelOf(view: PokerView, names: string[]): TableModel {
   const bets = view.seats.reduce((t, s) => t + s.bet, 0)
   return {
     n, me, seats, board: [...view.board], inverted: view.inverted, pot: Math.max(0, view.pot - bets),
-    // once the match is over the button and the blinds leave the table (spec §7.8)
+    // the blinds' discs leave with the first street's bets; once the match is over the button goes too (spec §7.8)
     button: view.phase === 'over' ? null : view.button,
-    sb: view.phase === 'over' ? null : view.small_blind,
-    bb: view.phase === 'over' ? null : view.big_blind,
+    sb: view.phase === 'over' || view.street !== 'preflop' ? null : view.small_blind,
+    bb: view.phase === 'over' || view.street !== 'preflop' ? null : view.big_blind,
     active: view.events.active.map((e) => e.id), myChaos: [...(view.you?.chaos_hand ?? [])],
     deciding: deciding === null || view.phase === 'over' ? null : placeOf(n, me, deciding),
-    spied: spied ? { seat: spied.seat, index: spied.index, card: spied.card } : null, hand: view.hand,
+    spied: spied ? { seat: spied.seat, index: spied.index, card: spied.card } : null,
+    spiedSeats: [...new Set(view.spies.map((x) => x.target))], hand: view.hand,
   }
 }

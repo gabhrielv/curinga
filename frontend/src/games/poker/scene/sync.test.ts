@@ -1,0 +1,228 @@
+import gsap from 'gsap'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Q } from '../render/math'
+import { footprints, touching } from './fit'
+import { expected, makeTable, SCENARIOS, type ScenarioName, tableOf } from './harness'
+import { activePose, seatCardPose } from './place'
+import { placeOfSeat } from './world'
+
+beforeEach(() => { vi.useFakeTimers() })
+afterEach(() => {
+  gsap.globalTimeline.clear()
+  gsap.globalTimeline.timeScale(1)
+  vi.useRealTimers()
+})
+
+const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve() }
+/** Microtasks until the controller is idle (reduced motion stages without any time passing). */
+const idle = async (t: { ctl: { busy: boolean } }) => { for (let i = 0; i < 500 && t.ctl.busy; i++) await Promise.resolve() }
+const faceUp = (q: [number, number, number, number]) => Q.rot(q, [0, 1, 0])[1] > 0
+
+describe('the controller tells each view on the table', () => {
+  it('ends every scenario with the table equal to its last view', async () => {
+    for (const [name, scenario] of Object.entries(SCENARIOS)) {
+      const t = makeTable()
+      await t.feed(scenario.views, (i) => {
+        expect(tableOf(t.scene), `${name} view ${i} (${scenario.steps[i]})`).toEqual(expected(scenario.views[i]!))
+      })
+      t.ctl.dispose()
+    }
+  })
+
+  it('a card folded in one hand and dealt again in the next is drawn at its new seat, whole', async () => {
+    // spec F2 §9: a card object is reused by its key hand after hand; a toss left running from the
+    // fold must neither hide it nor move it once the new hand has dealt it
+    const t = makeTable()
+    await t.feed([SCENARIOS.fold_to_me.views[0]!])
+    const cards = [t.stage.card('s1:0'), t.stage.card('s1:1')]
+    t.stage.tossAway(cards) // seat 1 folds; its toss is still running...
+    const dealt = t.stage.deal([{ place: placeOfSeat(t.scene.world, 1), seat: 1, cards: [null, null], mine: false }]) // ...when the next hand deals it
+    // the deal lands first, then what is left of the toss ends
+    for (const k of [...gsap.globalTimeline.getChildren(false, true, true)].reverse()) k.progress(1)
+    await dealt
+    cards.forEach((c, k) => {
+      const pose = seatCardPose(t.scene.world, placeOfSeat(t.scene.world, 1), k, 2, false, false)
+      expect(c.vis).toBe(true)
+      expect(c.alpha).toBe(1)
+      expect(c.p[0]).toBeCloseTo(pose.p[0], 6)
+      expect(c.p[2]).toBeCloseTo(pose.p[2], 6)
+    })
+  })
+
+  it('snaps a backlog to the newest view', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.six_seats.views
+    await t.feed([views[0]!])
+    const act = vi.spyOn(t.stage, 'act')
+    for (const v of views.slice(1)) t.ctl.apply(v, {})
+    await t.settle()
+    // one view was being told when the rest arrived; the rest were snapped at once
+    expect(act.mock.calls.length).toBeLessThanOrEqual(1)
+    expect(tableOf(t.scene)).toEqual(expected(views.at(-1)!))
+    expect(t.live.some((l) => l.includes('"kind":"won"'))).toBe(true)
+  })
+
+  it('gives me the decision within 1.5 s of the view that asks me', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.six_seats.views
+    await t.feed([views[0]!])
+    t.ctl.apply(views[1]!, {}) // seat 5 calls; then it is my turn
+    await flush()
+    vi.advanceTimersByTime(1499)
+    await flush()
+    const early = t.ctl.myDecision
+    vi.advanceTimersByTime(1)
+    await flush()
+    expect(early || t.ctl.myDecision).toBe(true)
+    expect(t.ctl.myDecision).toBe(true)
+  })
+
+  it('a tap while the decision is not mine finishes the staging at once', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.six_seats.views
+    await t.feed(views.slice(0, 2))
+    t.ctl.apply(views[2]!, {}) // I call; seat 1 is to act
+    await flush()
+    expect(t.ctl.busy).toBe(true)
+    t.ctl.skip()
+    await flush()
+    expect(t.ctl.busy).toBe(false)
+    expect(tableOf(t.scene)).toEqual(expected(views[2]!))
+  })
+
+  it('a hand that ended with a fold tosses away the cards of the seat that was to act', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.fold_to_me.views
+    await t.feed(views.slice(0, 3))
+    const toss = vi.spyOn(t.stage, 'tossAway')
+    await t.feed([views[3]!]) // seat 1 folds: the hand ends, the next one is dealt
+    expect(toss.mock.calls.some(([cs]) => cs.map((c) => c.key).sort().join() === 's1:0,s1:1')).toBe(true)
+  })
+
+  it('the board runs out card by card after an all-in', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.all_in_runout.views
+    await t.feed(views.slice(0, 3))
+    const runout = vi.spyOn(t.stage, 'runout')
+    await t.feed([views[3]!])
+    const last = views[3]!.last_hand!
+    expect(runout).toHaveBeenCalledWith([
+      { codes: last.board.slice(0, 3), start: 0 }, { codes: last.board.slice(3, 4), start: 3 }, { codes: last.board.slice(4, 5), start: 4 },
+    ], false)
+  })
+
+  it('played chaos cards land in the fan beside the pot, the fourth on the third', async () => {
+    const t = makeTable()
+    await t.feed(SCENARIOS.wild_on_the_flop.views)
+    const w = t.scene.world
+    ;[0, 1].forEach((k) => {
+      const c = t.stage.card(`x${k}`)
+      expect(c.vis).toBe(true)
+      expect(c.p[0]).toBeCloseTo(activePose(w, k).p[0], 6)
+      expect(c.p[2]).toBeCloseTo(activePose(w, k).p[2], 6)
+    })
+    const third = activePose(w, 2), fourth = activePose(w, 3)
+    expect([fourth.p[0], fourth.p[2]]).toEqual([third.p[0], third.p[2]])
+    expect(fourth.p[1]).toBeGreaterThan(third.p[1])
+  })
+
+  it('my Coringa burns in mint; another\'s flashes and its plate names the card', async () => {
+    const t = makeTable()
+    const scenario = SCENARIOS.wild_on_the_flop
+    const reveal = vi.spyOn(t.stage, 'plateSay')
+    await t.feed(scenario.views)
+    const last = scenario.views.at(-1)!
+    const mine = last.seats[scenario.seat!]!.wild!
+    expect(t.stage.card(`b${last.board.indexOf(mine)}`).burn).toBe(1)
+    const theirs = last.seats[0]!.wild!
+    expect(reveal).toHaveBeenCalledWith(placeOfSeat(t.scene.world, 0), `wild ${theirs}`, true, 0.4)
+    expect(t.stage.card(`b${last.board.indexOf(theirs)}`).burn).toBe(0)
+  })
+
+  it('the spied card slides beside its partner and opens only for the spy', async () => {
+    for (const [name, spy] of [['spy_multiway', true], ['spy_multiway_bystander', false]] as [ScenarioName, boolean][]) {
+      const t = makeTable()
+      const views = SCENARIOS[name].views
+      await t.feed(views.slice(0, 2)) // the Espiã is played
+      const target = views[1]!.spies[0]!.target
+      const cards = [0, 1].map((k) => t.stage.card(`s${target}:${k}`))
+      if (spy) {
+        const spied = views[1]!.you!.spied!
+        expect(cards[spied.index]!.code).toBe(spied.card)
+        expect(faceUp(cards[spied.index]!.q)).toBe(true)
+        expect(faceUp(cards[1 - spied.index]!.q)).toBe(false)
+      } else expect(cards.every((c) => c.code === null && !faceUp(c.q))).toBe(true)
+      // the two lie apart, never one on the other
+      expect(Math.abs(cards[0]!.p[0] - cards[1]!.p[0])).toBeGreaterThan(0.62)
+    }
+  })
+
+  it('Três cartas deals the third card while the two make room', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.three_cards_mine.views
+    const extra = vi.spyOn(t.stage, 'moveCard')
+    await t.feed(views.slice(0, 2))
+    const me = views[1]!.you!
+    const cards = [0, 1, 2].map((k) => t.stage.card(`s${me.seat}:${k}`))
+    expect(cards.map((c) => c.code)).toEqual(me.hole)
+    expect(new Set(cards.map((c) => c.p[0].toFixed(3))).size).toBe(3)
+    expect(extra.mock.calls.filter(([c]) => c.key.startsWith(`s${me.seat}:`)).length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('Mão invertida turns the board over and the lamp lights from below', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.inverted_hand.views
+    const moves = vi.spyOn(t.stage, 'moveCard')
+    await t.feed(views.slice(0, 5)) // played, then the flop
+    const w = t.scene.world
+    expect(w.fx.up).toBeGreaterThan(0.5)
+    for (let k = 0; k < 3; k++) expect(Q.rot(t.stage.card(`b${k}`).q, [1, 0, 0])[0]).toBeLessThan(0)
+    // the flop's cards turned end over end as they opened
+    for (let k = 0; k < 3; k++) expect(moves.mock.calls.some(([c, , o]) => c.key === `b${k}` && o?.spin === Math.PI * 2)).toBe(true)
+  })
+
+  it('nothing touches anything at the end of each step of every scenario', async () => {
+    for (const [name, scenario] of Object.entries(SCENARIOS)) {
+      for (const phone of [false, true]) {
+        const t = makeTable({ phone })
+        await t.feed(scenario.views, (i) => {
+          expect(touching(footprints(t.scene.world, t.scene.renderer.camera.scale)), `${name} ${phone ? 'phone' : 'desktop'} view ${i}`).toEqual([])
+        })
+        t.ctl.dispose()
+      }
+    }
+  })
+
+  it('reduced motion: no shake, zoom or flying chips, and the table still ends equal to the view', async () => {
+    const t = makeTable({ reduced: true })
+    const views = SCENARIOS.six_seats.views
+    for (const v of views) {
+      t.ctl.apply(v, {})
+      await idle(t)
+      const w = t.scene.world
+      expect(w.fx.trauma).toBe(0)
+      expect(w.fx.zoom).toBe(0)
+      expect(w.flyers).toEqual([])
+      expect(tableOf(t.scene)).toEqual(expected(v))
+    }
+  })
+
+  it('while paused the hourglass and every timeline stand still', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.six_seats.views
+    t.ctl.apply(views[0]!, {}) // placed at once: the hourglass runs at seat 5
+    await flush()
+    t.ctl.setPaused(1)
+    const act = vi.spyOn(t.stage, 'act')
+    t.ctl.apply(views[1]!, {})
+    await flush()
+    expect(t.ctl.view).toBe(views[0]) // nothing told while paused
+    expect(act).not.toHaveBeenCalled()
+    const sand = gsap.getTweensOf(t.scene.world.hg)
+    expect(sand.length).toBeGreaterThan(0)
+    expect(sand.every((tw) => tw.paused() || tw.parent?.paused())).toBe(true)
+    t.ctl.setPaused(null)
+    await t.settle()
+    expect(t.ctl.view).toBe(views[1])
+  })
+})

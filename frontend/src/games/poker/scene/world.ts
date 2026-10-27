@@ -4,7 +4,7 @@
 
 import type { Stamp } from '../render/frame'
 import type { Quat, Vec2, Vec3 } from '../render/math'
-import { Q } from '../render/math'
+import { mulberry32, Q } from '../render/math'
 import type { PileItems } from './piles'
 
 export interface SeatGeo {
@@ -67,7 +67,9 @@ export interface CardObj {
   bend: number
   light: number
   /** A move in progress on this card (killed when the card is claimed again). */
-  moves: { kill(): void }[]
+  moves: { kill(): void; isActive(): boolean }[]
+  /** Its life count: a toss that ends after the card was put back into play leaves it alone. */
+  gen: number
 }
 
 export interface Pile {
@@ -117,7 +119,24 @@ export interface Flyer {
   onLand(): void
 }
 
-export interface Leaf { p: Vec3; v: Vec3; q: Quat; w: Vec3; s: number; age: number; life: number; seed: number; fadeAt: number | null; rest: boolean }
+export interface Leaf {
+  p: Vec3
+  v: Vec3
+  q: Quat
+  /** Its tumble: an axis and a speed. */
+  w: Vec3
+  ws: number
+  s: number
+  age: number
+  life: number
+  seed: number
+  flutter: number
+  landed: boolean
+  fadeAt: number | null
+  offT: number | null
+  /** A rain from high above (it may cross the plates on its way down). */
+  high: boolean
+}
 
 export interface Part {
   x: number; y: number; z: number
@@ -154,7 +173,18 @@ export interface StampObj {
   y0: number
 }
 
-export interface Mark { x: number; z: number; r: number; kind: number; k: number }
+export interface Mark {
+  x: number
+  z: number
+  r: number
+  /** 1 warm light, 2 mint, 3 a dent ring, 4 a lifted card's shadow. */
+  kind: number
+  k: number
+  /** Kept when a new hand clears the felt. */
+  keep?: boolean
+  /** A chaos card's mint glow (it leaves when the card does). */
+  chaos?: boolean
+}
 
 export interface Fx {
   trauma: number
@@ -178,6 +208,8 @@ export interface Lamp { x: number; z: number; tx: number; tz: number; i: number;
 export interface World {
   phone: boolean
   reduced: boolean
+  /** Skipping: everything staged lands at once (a tap, or my turn behind a long staging). */
+  instant: boolean
   /** The felt's semi-axes and the outline's exponent (2 an oval, 5 the phone's rounded rectangle). */
   A: number
   B: number
@@ -202,6 +234,10 @@ export interface World {
   parts: Part[]
   stamps: StampObj[]
   marks: Mark[]
+  /** Ripples of the image: x, y (CSS px), radius, strength. */
+  waves: { x: number; y: number; r: number; a: number }[]
+  /** The effects' own random stream (seeded: tests see the same table every run). */
+  rng: () => number
   lamp: Lamp
   fx: Fx
   mint: { p: Vec3; k: number }
@@ -219,6 +255,7 @@ export function createWorld(o: { phone: boolean; reduced: boolean }): World {
   return {
     phone: o.phone,
     reduced: o.reduced,
+    instant: false,
     A: 5.5, B: 3.1, exp: 2, elev: 45, N: 0, me: null,
     geo: [],
     fixed: {
@@ -236,7 +273,7 @@ export function createWorld(o: { phone: boolean; reduced: boolean }): World {
     hg: { p: [0, 0, 0], c: null, q: Q.id(), level: 1, vis: 0, place: null, warn: 0 },
     loupe: { p: [0, 0, 0], q: Q.id(), vis: 0, lens: 1 },
     signs: [],
-    flyers: [], leaves: [], parts: [], stamps: [], marks: [],
+    flyers: [], leaves: [], parts: [], stamps: [], marks: [], waves: [], rng: mulberry32(1),
     lamp: { x: 0, z: 0.3, tx: 0, tz: 0.3, i: 1, ti: 1, col: [1.0, 0.86, 0.66], tcol: [1.0, 0.86, 0.66] },
     fx: { trauma: 0, punch: 0, zoom: 0, roll: 0, dim: 0, up: 0, sat: 1, expo: 1, bloom: 0.14, bars: 0, spot: null, spotK: 0, focus: null, focusK: 0 },
     mint: { p: [0, 1.4, 0], k: 0 },
