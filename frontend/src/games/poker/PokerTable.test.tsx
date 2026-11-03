@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PokerView } from '../../net/protocol'
@@ -206,6 +206,15 @@ describe('PokerTable', () => {
     expect(onRematch).toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: 'Voltar à sala' }))
     expect(onLobby).toHaveBeenCalled()
+  })
+
+  it('a tap on the felt while the decision is not mine finishes the staging; a tap on the HUD does not', async () => {
+    await table(at('six_seats', 2)) // I called: seat 1 decides
+    const skip = (h.ctl as unknown as { skip: ReturnType<typeof vi.fn> }).skip
+    fireEvent.pointerDown(screen.getByRole('status', { name: 'Caos' }))
+    expect(skip).not.toHaveBeenCalled()
+    fireEvent.pointerDown(document.querySelector('.poker-table canvas')!)
+    expect(skip).toHaveBeenCalledTimes(1)
   })
 
   it('pausing stops the hourglass', async () => {

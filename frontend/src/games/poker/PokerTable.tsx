@@ -298,7 +298,8 @@ export function PokerTable(props: PokerTableProps) {
 
   return (
     <div ref={root} className="poker-table" data-phone={phone ? '' : undefined} role="region" aria-label={t('poker.table.hud.region')}>
-      <div ref={stage} className="pk-stage" onPointerDown={() => { if (!decision) ctlRef.current?.skip() }}>
+      {/* a tap on the felt while the decision is not mine finishes the staging at once (not a tap on the HUD) */}
+      <div ref={stage} className="pk-stage" onPointerDown={(e) => { if (!decision && e.target === canvas.current) ctlRef.current?.skip() }}>
         <canvas ref={canvas} aria-hidden />
         <div inert={paused || openSheet !== null}>
           <KeyTargets targets={targets} onTap={(k) => (k.does.kind === 'send' ? send(k.does.action) : setSheet({ index: k.does.index, moment }))} />
