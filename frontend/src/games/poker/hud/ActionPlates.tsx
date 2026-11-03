@@ -45,10 +45,16 @@ export const ActionPlates = forwardRef<HTMLDivElement, {
     : view.current_bet === 0 ? t('poker.table.hud.bet', { amount: format(target) }) : t('poker.raise', { amount: format(target) })
   const call = you.legal.includes('check') || you.to_call === 0
     ? <button type="button" className="pk-btn" disabled={!on('check')} onClick={() => send({ kind: 'check' })}>{t('poker.check')}</button>
-    : (
+    : you.to_call >= me.chips ? (
+      // paying takes everything I have: the plate says so (the server's call puts my chips in)
+      <button type="button" className="pk-btn" disabled={!on('call')} aria-label={t('poker.allInAction', { amount: format(me.chips) })}
+        onClick={() => { play('chips'); send({ kind: 'call' }) }}>
+        {t('poker.allIn')} <b>{format(me.chips)}</b>
+      </button>
+    ) : (
       <button type="button" className="pk-btn" disabled={!on('call')} aria-label={t('poker.call', { amount: format(you.to_call) })}
         onClick={() => { play('chips'); send({ kind: 'call' }) }}>
-        <span className="long">{t('poker.callShort')} </span><span className="short">{t('poker.callShort')} </span><b>{format(you.to_call)}</b>
+        {t('poker.callShort')} <b>{format(you.to_call)}</b>
       </button>
     )
   return (

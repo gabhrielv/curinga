@@ -129,6 +129,10 @@ describe('PokerTable', () => {
     rerender(<PokerTable view={at('inverted_hand', 6)} names={NAMES} onAction={onAction} />)
     await userEvent.click(await plates.findByRole('button', { name: 'Passar' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'check' })
+    // paying takes all my chips: the plate says All-in with what I have, and still calls
+    rerender(<PokerTable view={at('knockout_doubled', 1)} names={NAMES} onAction={onAction} />)
+    await userEvent.click(await plates.findByRole('button', { name: 'All-in 990' }))
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'call' })
     // all in: the bar says so, with no size and no raise
     rerender(<PokerTable view={at('all_in_runout', 1)} names={NAMES} onAction={onAction} />)
     await vi.waitFor(() => expect(screen.getByRole('group', { name: 'Suas ações' })).toHaveTextContent('All-in'))
