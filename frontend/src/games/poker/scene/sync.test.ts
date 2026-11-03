@@ -110,6 +110,29 @@ describe('the controller tells each view on the table', () => {
     expect(toss.mock.calls.some(([cs]) => cs.map((c) => c.key).sort().join() === 's1:0,s1:1')).toBe(true)
   })
 
+  it('an uncalled bet goes back to its owner before the pots are paid', async () => {
+    // match_won: my all-in of 1900 is called for 80 more (100 in all); the pot is 200 and my other 1800 come back
+    const t = makeTable()
+    const views = SCENARIOS.match_won.views
+    await t.feed(views.slice(0, -1))
+    const back = vi.spyOn(t.stage, 'giveBack')
+    await t.feed([views.at(-1)!])
+    expect(back).toHaveBeenCalledWith(placeOfSeat(t.scene.world, 0), 1800)
+    expect(t.balances).toEqual([[0, 1800], [1800, 2000]])
+  })
+
+  it('a fold that leaves two all-in hands to a showdown is a fold, with no chips put in', async () => {
+    // knockout_doubled: seat 2 is all-in, I call, seat 1 folds; the two all-in hands are shown
+    const t = makeTable()
+    const views = SCENARIOS.knockout_doubled.views
+    await t.feed(views.slice(0, -1))
+    const act = vi.spyOn(t.stage, 'act')
+    await t.feed([views.at(-1)!])
+    const last = act.mock.calls.at(0)!
+    expect(last[0]).toBe(placeOfSeat(t.scene.world, 1))
+    expect(last[1]).toMatchObject({ kind: 'fold', put: 0 })
+  })
+
   it('the board runs out card by card after an all-in', async () => {
     const t = makeTable()
     const views = SCENARIOS.all_in_runout.views

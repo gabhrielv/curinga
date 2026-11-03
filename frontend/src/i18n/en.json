@@ -396,6 +396,19 @@
         "wildOn": "Wild {{card}}",
         "plus": "+{{amount}}"
       },
+      "ladder": {
+        "doubled": "Doubled!",
+        "knocked": "Knocked out {{names}}",
+        "victory": "Victory",
+        "out_ordinal_one": "Out in {{count}}st",
+        "out_ordinal_two": "Out in {{count}}nd",
+        "out_ordinal_few": "Out in {{count}}rd",
+        "out_ordinal_other": "Out in {{count}}th",
+        "finished_ordinal_one": "Finished {{count}}st",
+        "finished_ordinal_two": "Finished {{count}}nd",
+        "finished_ordinal_few": "Finished {{count}}rd",
+        "finished_ordinal_other": "Finished {{count}}th"
+      },
       "live": {
         "act": "{{name}}: {{said}}",
         "flop": "Flop: {{cards}}",

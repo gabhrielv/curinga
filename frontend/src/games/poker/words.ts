@@ -44,6 +44,11 @@ export function makeWords(t: TFunction, names: string[], me: number | null, form
     hand: (rank) => t(`poker.hands.${rank}`),
     card: (id) => t(`events.poker.${id.replace('poker.', '')}.name`),
     plus: (amount) => t('poker.table.plate.plus', { amount }),
+    doubled: t('poker.table.ladder.doubled'),
+    knocked: (seats) => t('poker.table.ladder.knocked', { names: seats.map(name).join(t('poker.table.live.and')) }),
+    victory: t('poker.table.ladder.victory'),
+    out: (place) => t('poker.table.ladder.out', { count: place, ordinal: true }),
+    finished: (place) => t('poker.table.ladder.finished', { count: place, ordinal: true }),
     live,
   }
 }

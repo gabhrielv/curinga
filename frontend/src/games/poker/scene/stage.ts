@@ -38,6 +38,13 @@ export interface Words {
   card(id: string): string
   /** A win's sum ("+1.200"). */
   plus(amount: string): string
+  /** The layers of my win: my stack doubled, seats I knocked out ("Eliminou A Rocha"). */
+  doubled: string
+  knocked(seats: number[]): string
+  /** The ends of the match: the victory, knocked out in a place, or a place when the hands ran out. */
+  victory: string
+  out(place: number): string
+  finished(place: number): string
   live(e: LiveEvent): string
 }
 
@@ -170,8 +177,9 @@ export class Stage {
   }
 
   /** How wide a word lands on the felt (half), and how tall. */
-  private wordHalf(text: string, size: number): { hw: number; hh: number } {
-    return { hw: size * Math.max(1, text.length * 0.6) * 0.42, hh: size * 0.3 }
+  wordHalf(text: string, size: number): { hw: number; hh: number } {
+    // as wide and as tall as the fit test measures a word (fit.ts `footprints`)
+    return { hw: size * Math.max(1, text.length * 0.6) * 0.46, hh: size * 0.36 }
   }
 
   /* ---------- the plates ---------- */
@@ -577,10 +585,16 @@ export class Stage {
     await this.sleep(0.4)
   }
 
-  /** The pot runs to me (my chips are the balance: they land there and the balance counts up). */
-  async potToMe(amount: number): Promise<void> {
-    await flyChips(this.w, { kind: 'pot', place: 0 }, { kind: 'stack', place: 0 }, amount, { max: 12, arc: 0.7, stagger: 0.03, spread: 1.2 })
-    await this.sleep(0.3)
+  /** An uncalled bet goes back to its owner's stack (no word: it was never won). */
+  async giveBack(place: number, amount: number): Promise<void> {
+    sample('chips-handle', 0.45)
+    await flyChips(this.w, { kind: 'pot', place: 0 }, { kind: 'stack', place }, amount, { max: 10, arc: 0.5, stagger: 0.03, spread: 1.2 })
+    await this.sleep(0.15)
+  }
+
+  /** Resolves when no chip is left in the air (a fountain may still be landing when its timeline ends). */
+  async flown(): Promise<void> {
+    for (let i = 0; i < 100 && this.w.flyers.length && !this.fast; i++) await this.sleep(0.1)
   }
 
   /** Paused: every staging timeline and the hourglass stand still. */

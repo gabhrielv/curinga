@@ -181,6 +181,13 @@ export function leafRain(w: World, n: number, dur = 3, high = false): void {
   }
 }
 
+/** Gold leaf over the whole table: a low, wide throw out of the pot that stays over the felt, and a fall from just above it. */
+export function leafShower(w: World, n: number): void {
+  const c: Vec3 = [w.fixed.pot[0], 0.45, w.fixed.pot[1]]
+  leafBurst(w, c, Math.round(n * 0.6), { up0: 1.6, up1: 3.4, sp0: 2.0, sp1: w.phone ? 3.6 : 5.6, flat: 1.0, zk: w.phone ? 1.9 : 0.62 })
+  leafRain(w, Math.round(n * 0.5), 1.4)
+}
+
 /** The felt that belongs to something: cards, the card box, the felt a seat's plate stands over on screen. */
 export function leafBlocked(w: World, x: number, z: number, signsOnly = false): boolean {
   if (!signsOnly) {

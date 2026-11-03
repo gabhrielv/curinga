@@ -6,9 +6,11 @@
  * turn; a backlog is snapped; my turn never waits more than 1.5 s behind a staging. The table never
  * decides a rule: every result comes from the server. */
 
-import type { PokerView } from '../../../net/protocol'
-import { detectPoker } from '../../../rewards/pokerDetect'
+import type { LastHand, PokerView } from '../../../net/protocol'
+import { detectPoker, type PokerRewardEvent } from '../../../rewards/pokerDetect'
+import { defeat, victory } from './ceremony'
 import { chaosEnd, dealExtra, invertBoard, reveal, spyOn, wildReveal } from './chaos'
+import { ladder } from './ladder'
 import { modelOf } from './model'
 import type { PokerScene } from './PokerScene'
 import type { Stage } from './stage'
@@ -51,6 +53,10 @@ export class TableController {
   private hurryTimer: ReturnType<typeof setTimeout> | null = null
   private turnKey = ''
   private disposed = false
+  private wonInARow = 0
+  /** The end of a hand I played to the end is playing: the cap on my turn waits for it. */
+  private holding = false
+  private hurryLater = false
 
   constructor(o: ControllerOpts) {
     this.o = o
@@ -72,6 +78,9 @@ export class TableController {
 
   /** A staging plays, or views wait their turn. */
   get busy(): boolean { return this.running || this.queue.length > 0 }
+
+  /** Hands I won in a row (a hand I put nothing into leaves it as it is). */
+  get streak(): number { return this.wonInARow }
 
   /** The table waits on my decision now (nothing left to tell before it). */
   get myDecision(): boolean { return !this.busy && this.prev !== null && this.asksMe(this.prev) }
@@ -108,7 +117,10 @@ export class TableController {
     if (this.hurryTimer) return
     this.hurryTimer = setTimeout(() => {
       this.hurryTimer = null
-      if (this.busy) this.st.skip()
+      if (!this.busy) return
+      // the end of a hand I played to the end (my showdown, my win) plays in full; what comes after lands at once
+      if (this.holding) this.hurryLater = true
+      else this.st.skip()
     }, MY_TURN_WAIT_MS)
   }
 
@@ -149,6 +161,12 @@ export class TableController {
     const v = step.view
     const last = v.last_hand
     if (this.prev && last && last.hand !== this.prev.last_hand?.hand) this.sayWon(last)
+    // my streak counts every hand it skips; a first view counts the hands it carries, so a reload keeps it
+    const me = v.you?.seat ?? null
+    if (me !== null) {
+      const told = this.prev ? detectPoker(this.prev, v, me).flatMap((e) => (e.kind === 'hand' ? [e.last] : [])) : v.recent_hands.length ? v.recent_hands : v.last_hand ? [v.last_hand] : []
+      for (const h of told) this.count(takeOf(h, me), h.deltas[me] ?? 0)
+    }
     this.s.snap(v, this.o.names())
     this.prev = v
     this.deadlines = step.deadlines
@@ -162,10 +180,10 @@ export class TableController {
     const prev = this.prev
     const sameHand = prev?.hand === step.view.hand
     const says = w.signs.map((sg) => sg?.say ?? null)
-    const lamp = { x: w.lamp.x, z: w.lamp.z, i: w.lamp.i }
+    // the lamp keeps easing to its target (once the match is over, the ceremony's light stays); the hourglass keeps its sand
+    const lamp = { x: w.lamp.x, z: w.lamp.z, i: w.lamp.i, ...(step.view.phase === 'over' ? { ti: w.lamp.ti } : {}) }
     const hg = { ...w.hg }
     this.s.placeModel(modelOf(step.view, this.o.names()))
-    // the lamp keeps easing to its target; the hourglass keeps its sand
     Object.assign(w.lamp, lamp)
     Object.assign(w.hg, { level: hg.level, q: hg.q, warn: hg.warn, ...(hg.c && w.hg.c ? { c: hg.c } : {}) })
     if (sameHand) w.signs.forEach((sg, p) => { if (sg && says[p]) sg.say = says[p]! })
@@ -212,7 +230,7 @@ export class TableController {
     }
     const ended = hands[0]
     if (ended && ended.kind === 'hand') {
-      await this.tellEnd(prev, next, ended.last, ended.dealt)
+      await this.tellEnd(prev, next, ended)
       if (next.phase !== 'over') await this.tellNewHand(next)
       return
     }
@@ -300,20 +318,35 @@ export class TableController {
     }
   }
 
-  /** A hand that ended: its last action, the run-out, the showdown, the pots, the eliminations. */
-  private async tellEnd(prev: PokerView, next: PokerView, last: NonNullable<PokerView['last_hand']>, dealt: number): Promise<void> {
-    const w = this.s.world
+  /** A hand that ended: its last action, the run-out, the showdown, the pots (the others' first, my
+   * take last, on my ladder), the eliminations, and the end of the match if it came. */
+  private async tellEnd(prev: PokerView, next: PokerView, ended: Extract<PokerRewardEvent, { kind: 'hand' }>): Promise<void> {
     const me = next.you?.seat ?? prev.you?.seat ?? null
+    this.holding = me !== null && (ended.last.shown.some((h) => h.seat === me) || takeOf(ended.last, me) > 0)
+    try {
+      await this.tellEndOf(prev, next, ended, me)
+    } finally {
+      this.holding = false
+      if (this.hurryLater) { this.hurryLater = false; this.st.skip() }
+    }
+  }
+
+  private async tellEndOf(prev: PokerView, next: PokerView, ended: Extract<PokerRewardEvent, { kind: 'hand' }>, me: number | null): Promise<void> {
+    const { last, dealt } = ended
+    const w = this.s.world
     const sameHand = prev.hand === last.hand
-    // the hand's last action is in no history: the seat that was to act made it
+    // the hand's last action is in no history: the seat that was to act made it, a fold when its hand
+    // is not shown (even with two all-in hands left to a showdown), otherwise a call or a check
     const actor = sameHand ? prev.to_act : null
+    let actorPut = 0
     if (actor !== null) {
       const s = prev.seats[actor]!
       const place = this.place(actor)
       const cards = [...w.cards.values()].filter((c) => c.vis && c.key.startsWith(`s${actor}:`))
-      if (last.shown.length === 0) await this.st.act(place, { kind: 'fold', put: 0, to: 0, allIn: false, timedOut: false, potNow: prev.pot, bb: prev.blinds.big, cards, opening: false })
+      if (!last.shown.some((h) => h.seat === actor)) await this.st.act(place, { kind: 'fold', put: 0, to: 0, allIn: false, timedOut: false, potNow: prev.pot, bb: prev.blinds.big, cards, opening: false })
       else {
         const owe = Math.max(0, Math.min(prev.current_bet - s.bet, s.chips))
+        actorPut = owe
         const allIn = owe > 0 && owe >= s.chips
         await this.st.act(place, { kind: owe > 0 ? (allIn ? 'all_in' : 'call') : 'check', put: owe, to: s.bet + owe, allIn, timedOut: false, potNow: prev.pot, bb: prev.blinds.big, cards, opening: false })
       }
@@ -325,31 +358,69 @@ export class TableController {
       for (const n of [3, 4, 5]) { if (n > k && n <= last.board.length) { groups.push({ codes: last.board.slice(k, n), start: k }); k = n } }
       await this.st.runout(groups, last.inverted)
     } else await this.st.gather()
+    const take = me === null ? 0 : takeOf(last, me)
+    const mineNow = me === null ? null : next.seats[me]!
+    // my stack once the hand is over (the next hand's blind sits in `bet`)
+    const after = mineNow ? mineNow.chips + (next.hand === last.hand ? 0 : mineNow.bet) : 0
+    // an uncalled bet goes back to its owner: what the pot held beyond the pots it pays
+    if (sameHand) {
+      const back = prev.pot + actorPut - last.pots.reduce((t, p) => t + p.amount, 0)
+      if (back > 0) {
+        const bets = prev.seats.map((s) => s.bet + (s.seat === actor ? actorPut : 0))
+        const owner = bets.indexOf(Math.max(...bets))
+        if (owner === me) this.o.onBalance(after - take - back, after - take, 600)
+        await this.st.giveBack(this.place(owner), back)
+      }
+    }
     // the showdown: the hands open one by one
     if (last.shown.length) {
       const hands = last.shown.map((h) => ({ place: this.place(h.seat), seat: h.seat, cards: h.cards }))
       await this.st.showdown(hands, me !== null && last.shown.some((h) => h.seat === me))
       for (const h of last.shown) if (h.seat !== me) this.st.handLabel(this.place(h.seat), this.st.words.hand(h.rank))
+      // the result is read; then the camera eases back
+      await this.st.sleep(0.9)
+      this.st.zoomTo(0, 0.8)
     }
-    // the pots, each to its winners; my balance rolls once, with the first pot that comes to me
-    let rolled = false
+    // the others' pots first, each to its winners
     for (const pot of last.pots) {
-      for (const [i, seat] of pot.winners.entries()) {
-        const share = pot.shares[i] ?? 0
-        if (seat === me) {
-          if (!rolled) {
-            rolled = true
-            const now = next.seats[me]!
-            const after = now.chips + (next.hand === last.hand ? 0 : now.bet)
-            this.o.onBalance(after - (last.deltas[me] ?? 0), after, 900)
-          }
-          await this.st.potToMe(share)
-        } else await this.st.otherWins(this.place(seat), share)
-      }
+      for (const [i, seat] of pot.winners.entries()) if (seat !== me) await this.st.otherWins(this.place(seat), pot.shares[i] ?? 0)
     }
+    if (me !== null) this.count(take, ended.delta)
     this.sayWon(last)
+    // my take last, on my ladder: my balance counts up once, from what I had before it to what I have now
+    if (me !== null && take > 0) {
+      const knocked = last.eliminated.filter((out) => last.pots.some((p) => p.winners.includes(me) && p.eligible.includes(out)))
+      await this.st.done(ladder(this.st, {
+        last, seat: me, rank: ended.rank, amount: take, potBB: take / prev.blinds.big,
+        doubled: ended.before > 0 && ended.delta >= ended.before, knocked, streak: this.wonInARow, before: ended.before, delta: ended.delta,
+        onRun: (sec) => this.o.onBalance(after - take, after, sec * 1000),
+      }))
+      await this.st.flown()
+    }
     for (const seat of last.eliminated) await this.st.eliminate(this.place(seat))
     chaosEnd(this.st)
+    if (me !== null) await this.tellMatchEnd(next, last, me)
+  }
+
+  /** Knocked out ("Fora em Nº"), or the match over: the victory, or my place when the hands ran out. */
+  private async tellMatchEnd(next: PokerView, last: LastHand, me: number): Promise<void> {
+    const others = next.seats.filter((s) => s.seat !== me)
+    const over = next.phase === 'over'
+    if (last.eliminated.includes(me)) {
+      // seats knocked out in the same hand share the place
+      const place = 1 + others.filter((s) => !s.eliminated).length
+      await this.st.done(defeat(this.st, this.st.words.out(place), over))
+    } else if (over && !next.seats[me]!.eliminated) {
+      const mine = next.seats[me]!.chips
+      const place = 1 + others.filter((s) => !s.eliminated && s.chips > mine).length
+      await this.st.done(place === 1 ? victory(this.st) : defeat(this.st, this.st.words.finished(place), true))
+    }
+  }
+
+  /** My streak: a take adds one, a hand that cost me chips ends it, a hand I put nothing into leaves it. */
+  private count(take: number, delta: number): void {
+    if (take > 0) this.wonInARow++
+    else if (delta < 0) this.wonInARow = 0
   }
 
   /** The new hand: the cards back to the box, the button, the blinds, the deal, any actions already taken. */
@@ -372,4 +443,9 @@ export class TableController {
       await this.tellHand(base, next)
     }
   }
+}
+
+/** My take of a finished hand: my shares of every pot. */
+function takeOf(last: LastHand, me: number): number {
+  return last.pots.reduce((t, p) => t + p.winners.reduce((u, x, i) => u + (x === me ? p.shares[i] ?? 0 : 0), 0), 0)
 }

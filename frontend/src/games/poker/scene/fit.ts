@@ -133,7 +133,7 @@ export function touching(items: Footprint[]): string[] {
 type Ob = [number, number, number]
 
 /** Everything a word must keep off, as circles on the felt (x, z, radius), as the mockup counts them. */
-export function obstacles(w: World, camScale: number): Ob[] {
+export function obstacles(w: World, camScale: number, potGone = false): Ob[] {
   const ob: Ob[] = []
   const add = (x: number, z: number, r: number) => ob.push([x, z, r])
   add(w.fixed.box[0], w.fixed.box[1], 0.62)
@@ -142,7 +142,7 @@ export function obstacles(w: World, camScale: number): Ob[] {
   const pileObs = (it: ReturnType<typeof pileAt>) => {
     for (const { x, z, y } of pileColumns(it)) { add(x, z, 0.2); const lz = liftZ(w, y + 0.034); if (lz > 0.15) add(x, z + lz, 0.2) }
   }
-  if (w.piles.pot.shown > 0) pileObs(pileAt(w, 'pot', 0))
+  if (w.piles.pot.shown > 0 && !potGone) pileObs(pileAt(w, 'pot', 0))
   // cards, the lifted ones where they show on screen (a seat's cards lie turned: a wider circle)
   for (const c of w.cards.values()) if (c.vis && c.alpha > 0.4) add(c.p[0], c.p[2] + liftZ(w, Math.max(0, c.p[1])), (c.s > 1.2 ? 0.37 : 0.42) * c.s)
   w.geo.forEach((g, i) => {
@@ -176,9 +176,10 @@ export function obstacles(w: World, camScale: number): Ob[] {
 }
 
 /** The free spot nearest the first candidates for a word `halfW` wide floating at height y; with
- * no clean spot it looks further, then shrinks the word (`scale`), never landing on things. */
-export function freeSpot(w: World, camScale: number, cands: Vec2[], halfW: number, halfH: number, y = 0.3, more: Vec2[] | null = null, shrinkFirst = false): { at: Vec2; scale: number } {
-  const ob = obstacles(w, camScale), dz = liftZ(w, y), S = Math.sin((w.elev * Math.PI) / 180)
+ * no clean spot it looks further, then shrinks the word (`scale`), never landing on things.
+ * `potGone`: the pot is on its way to its winner, so its felt counts as free. */
+export function freeSpot(w: World, camScale: number, cands: Vec2[], halfW: number, halfH: number, y = 0.3, more: Vec2[] | null = null, shrinkFirst = false, potGone = false): { at: Vec2; scale: number } {
+  const ob = obstacles(w, camScale, potGone), dz = liftZ(w, y), S = Math.sin((w.elev * Math.PI) / 180)
   // overlap measured on screen: a step back on the felt is sin(elev) of a step up the screen
   const score = (c: Vec2, hw: number, k: number) => {
     let pen = k * 0.05
