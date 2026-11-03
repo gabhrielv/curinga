@@ -12,10 +12,8 @@ export function makeWords(t: TFunction, names: string[], me: number | null, form
   const name = (seat: number) => names[seat] ?? `#${seat + 1}`
   const live = (e: LiveEvent): string => {
     switch (e.kind) {
-      case 'act': {
-        const key = e.kind === 'act' && e.action === 'all_in' ? 'all_in' : e.action
-        return t('poker.table.live.act', { name: name(e.seat), said: t(`poker.said.${key}`, { amount: format(e.amount) }) })
-      }
+      case 'act':
+        return t('poker.table.live.act', { name: name(e.seat), said: t(`poker.said.${e.action}`, { amount: format(e.amount) }) })
       case 'street':
         return t(`poker.table.live.${e.street}`, { cards: e.cards.map((c) => cardText(t, c)).join(' ') })
       case 'won': {
