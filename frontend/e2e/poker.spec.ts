@@ -7,6 +7,9 @@ const amount = (text: string) => Number(text.replace(/\D/g, ''))
 const ready = async (locator: Locator) =>
   (await locator.isVisible().catch(() => false)) && (await locator.isEnabled().catch(() => false))
 
+// The poker table is one WebGL canvas: these matches run on this machine's GPU (PW_GPU=1).
+test.skip(!process.env.PW_GPU, 'the poker table draws on the GPU: PW_GPU=1')
+
 /**
  * Plays my poker seat to the podium. On my turn I first play every chaos card I may play, at its first
  * chance, taking the first choice offered (an Espiã's first opponent; a Coringa's first board card,
@@ -18,15 +21,19 @@ const ready = async (locator: Locator) =>
  */
 async function playChaosUntilPodium(page: Page): Promise<ChaosPlay[]> {
   const podium = page.getByRole('heading', { name: 'Pódio' })
-  const seat = page.getByRole('region', { name: 'Seu lugar' })
-  const cartouche = page.getByRole('region', { name: 'Eventos de caos' })
-  const mine = (card: string) => cartouche.getByText(card, { exact: true }).locator('..').filter({ hasText: 'jogada por você' })
-  const chooser = seat.getByRole('group', { name: 'Escolha a carta que vira o seu curinga' })
-  const choice = seat.getByRole('group', { name: /^(Quem você quer espiar\?|Qual carta da mesa vira o seu curinga\?)$/ })
-  const playable = seat.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Jogar', exact: true }) }).first()
-  const fold = seat.getByRole('button', { name: 'Desistir', exact: true })
-  const check = seat.getByRole('button', { name: 'Passar', exact: true })
-  const call = seat.getByRole('button', { name: /^Pagar [\d.]+$/ })
+  const plates = page.getByRole('group', { name: 'Suas ações' })
+  const cartouche = page.getByRole('status', { name: 'Caos' })
+  const mine = (card: string) => expect(cartouche).toHaveText(new RegExp(`${card} \\([^)]*você`))
+  const chooser = page.getByRole('dialog', { name: 'Escolha a carta que vira o seu curinga' })
+  const choice = page.getByRole('dialog', { name: /^(Quem você quer espiar\?|Qual carta da mesa vira o seu curinga\?)$/ })
+  // my chaos cards: the plates' buttons on the desktop; on the phone they stand on the felt, and a tap there opens them
+  const phone = page.viewportSize()!.width <= 500
+  const playable = phone
+    ? page.locator('[data-testid^="key-target-chaos-"]').first()
+    : page.getByRole('group', { name: 'Suas cartas de caos' }).locator('button:not([disabled])').first()
+  const fold = plates.getByRole('button', { name: 'Desistir', exact: true })
+  const check = plates.getByRole('button', { name: 'Passar', exact: true })
+  const call = plates.getByRole('button', { name: /^Pagar [\d.]+$/ })
   const hand = async () => (await page.getByText(/^Mão \d+ de 30$/).textContent())!
   // RF-5: an open choice must fit a 360 px phone too.
   const noSideScroll = async () => { if (page.viewportSize()!.width <= 400) await expectNoSideScroll(page) }
@@ -38,7 +45,7 @@ async function playChaosUntilPodium(page: Page): Promise<ChaosPlay[]> {
     if (await chooser.isVisible().catch(() => false)) {
       // My preflop Coringa: the flop is out and the hand waits for me to pick my wild among its cards.
       const now = await hand()
-      await expect(mine('Coringa')).toBeVisible()
+      await mine('Coringa')
       await noSideScroll()
       const first = chooser.getByRole('button').first()
       const picked = await first.getAttribute('aria-label')
@@ -53,25 +60,23 @@ async function playChaosUntilPodium(page: Page): Promise<ChaosPlay[]> {
       continue
     }
     const now = await hand()
-    if (await playable.isVisible().catch(() => false)) {
-      const card = (await playable.locator('span').first().textContent())!.trim()
-      const button = playable.getByRole('button', { name: 'Jogar', exact: true })
-      const asks = (await button.getAttribute('aria-expanded')) !== null
-      await button.click()
+    if (await ready(playable)) {
+      const card = phone ? (await playable.getAttribute('title'))! : (await playable.textContent())!.trim()
+      await playable.click()
+      await page.getByRole('dialog', { name: card }).getByRole('button', { name: 'Jogar a carta' }).click()
       let picked: string | null = null
-      if (asks) {
-        await expect(choice).toBeVisible()
+      if (await choice.isVisible({ timeout: 1_000 }).catch(() => false)) {
         await noSideScroll()
         const first = choice.getByRole('button', { name: /^Espiar |vira o seu curinga$/ }).first()
         picked = await first.getAttribute('aria-label')
         await first.click()
       }
-      await expect(mine(card)).toBeVisible()
+      await mine(card)
       if (card === 'Coringa' && !picked) wildWaits = now
       plays.push({ hand: now, card, choice: picked })
       continue
     }
-    const big = amount((await page.getByText(/^Blinds [\d.]+\/[\d.]+$/).textContent())!.split('/')[1]!)
+    const big = amount((await page.getByText(/· Blinds [\d.]+\/[\d.]+$/).textContent())!.split('/')[1]!)
     const limit = wildWaits === now ? 10 * big : big
     if (await ready(check)) await check.click().catch(() => {})
     else if ((await ready(call)) && amount((await call.getAttribute('aria-label')) ?? (await call.textContent())!) <= limit) {
@@ -85,7 +90,8 @@ async function playChaosUntilPodium(page: Page): Promise<ChaosPlay[]> {
   return plays
 }
 
-test('two friends and four bots play poker at the oval table to the podium, and the seed verifies', async ({ page, browser }, testInfo) => {
+test('two friends and four bots play poker on the engine table to the podium, and the seed verifies', async ({ page, browser }, testInfo) => {
+  test.setTimeout(900_000) // the table stages every hand in real time
   await signInAsGuest(page)
   // Six seats: the fullest table must fit a 360 px phone without side scroll.
   const roomPath = await createRoom(page, { game: 'Poker', seats: 6, mode: 'Aleatórias' })
@@ -102,8 +108,8 @@ test('two friends and four bots play poker at the oval table to the podium, and 
   await expect(page.getByText('Mão 1 de 30')).toBeVisible()
   await expect(friend.getByText('Mão 1 de 30')).toBeVisible()
   // The bot seat carries its personality's name, and each player sees their own two cards.
-  await expect(page.getByRole('region', { name: 'A Rocha', exact: true })).toBeVisible()
-  await expect(page.getByTestId('hand-name')).toBeVisible()
+  await expect(page.getByText(/^A Rocha: /)).toHaveCount(1)
+  await expect(page.getByText(/^Suas cartas: .+, .+$/)).toHaveCount(1)
   await expectNoSideScroll(page)
 
   const [host, guest] = await Promise.all([playPokerUntilPodium(page), playPokerUntilPodium(friend)])
@@ -118,6 +124,7 @@ test('two friends and four bots play poker at the oval table to the podium, and 
 })
 
 test('a poker match with chaos on deals cards and plays them', async ({ page }, testInfo) => {
+  test.setTimeout(900_000) // the table stages every hand in real time
   // Every error envelope the server sends this browser, whether or not a toast shows it.
   const errors: string[] = []
   page.on('websocket', (socket) => socket.on('framereceived', ({ payload }) => {

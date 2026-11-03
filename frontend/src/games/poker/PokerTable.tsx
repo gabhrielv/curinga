@@ -1,202 +1,350 @@
-import { type ReactNode, type RefObject, useRef } from 'react'
-import { BalancePlaque } from '../../design/BalancePlaque'
-import { Chip } from '../../design/Chip'
-import { Countdown } from '../../design/Countdown'
-import { cx } from '../../design/cx'
-import { DESKTOP, useMedia } from '../../design/useMedia'
-import type { ActionPayload, PokerView } from '../../net/protocol'
-import { potLines } from '../../rewards/handLines'
-import { useTableAmbient } from '../../table/ambient'
-import { FeltAmbient } from '../../table/FeltAmbient'
-import { useTableMotion } from '../../table/useTableMotion'
-import { ChaosCartouche } from '../blackjack/ChaosCartouche'
-import { ActionBar } from './ActionBar'
-import { ChaosHand } from './ChaosHand'
-import { Board, PotPlaque } from './Board'
-import { DeskTable } from './DeskTable'
-import { SeatPlaque, SpyNote } from './SeatPlaque'
-import { fanSide, feltSpot, rimSpot, type Spot } from './seating'
-import { type TableData, useTableData } from './tableData'
-import { TableCard } from './TableCard'
-import { WildChoice } from './WildChoice'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { usePrefersReducedMotion } from '../../design/motion'
+import { useMedia } from '../../design/useMedia'
+import type { ErrorInfo } from '../../net/errors'
+import type { ActionPayload, HandRank, PokerView } from '../../net/protocol'
+import { useRewardStore } from '../../rewards/store'
+import { sound } from './audio'
+import { cardFaces } from './faces'
+import { ActionPlates } from './hud/ActionPlates'
+import { ChaosCardSheet } from './hud/ChaosCardSheet'
+import { type Choice, forcedChoice, optionsOf } from './hud/choice'
+import { ChoicePanel } from './hud/ChoicePanel'
+import { Cartouche, MeLine, TurnPill } from './hud/Hud'
+import { type KeyTarget, KeyTargets } from './hud/KeyTargets'
+import './hud/poker.css'
+import { SrTable } from './hud/SrTable'
+import { paintArt } from './render/art'
+import { PokerRenderer } from './render/Renderer'
+import { type Insets, PokerScene } from './scene/PokerScene'
+import { Stage, type Words } from './scene/stage'
+import { TableController } from './scene/sync'
+import { makeWords } from './words'
 
 export interface PokerTableProps {
   view: PokerView
   names: string[]
-  onAction?: (action: ActionPayload) => void // omitted = read-only (the match is over)
-  deadlines?: Record<string, number> // seat -> epoch ms
-  /** The reward layer for this table (PokerRewardLayer); omitted, the table is bare and still. */
-  rewards?: ReactNode
-  /** Controls for the table's header (the pause), right of the hand and blinds. */
+  /** seat -> epoch ms when that seat's decision times out (the server decides). */
+  deadlines?: Record<string, number>
+  /** Omitted: the table only watches (the match is over, or I am not seated). */
+  onAction?: (action: ActionPayload) => void
+  /** The pause button, set in the table's corner. */
   toolbar?: ReactNode
+  /** A veil over the table (the pause). */
+  veil?: ReactNode
+  /** When the match was paused (epoch ms), or null: the table and its hourglass stand still. */
+  pausedAt?: number | null
+  /** The server's last refusal, said on the table. */
+  refused?: ErrorInfo | null
+  /** The connection dropped and is coming back. */
+  reconnecting?: boolean
+  /** Whether this match deals chaos cards (the room's setting: the view does not say). */
+  chaos?: boolean
+  /** After the end: a rematch (for the host) and back to the room. */
+  onRematch?: () => void
+  onLobby?: () => void
 }
+
+const PHONE = '(max-width: 699px), (max-aspect-ratio: 3/4)'
 
 /**
- * The oval table of the Salle Privée (spec F2 §7.1, DESIGN.md "Mesa de poker"). From `lg` it is
- * the desktop's layout A (DeskTable): the table fills the screen, my cards lie on the felt and the
- * actions are one bar under it. Below `lg` it is the phone's table: the others on the rim with
- * their bets on their plates, and my cards, hand and turn in my seat bar, pinned to the bottom.
+ * The poker table (spec F2 §7): one WebGL canvas with a lamp over real felt, cards and clay chips,
+ * from the approved mockup "poker-motor" ("O poço de luz"), with brass and lacquer plates over it.
+ * The scene stages each server view; the HUD follows the view the scene shows, not the newest one,
+ * so the balance, the pot and my hand's name never run ahead of the table. Without WebGL 2 a veil
+ * says so: there is no flat table (spec §12).
  */
 export function PokerTable(props: PokerTableProps) {
-  const desktop = useMedia(DESKTOP)
-  const d = useTableData(props.view, props.names)
+  const { view, names, deadlines = {}, onAction, toolbar, veil, pausedAt = null, refused = null, reconnecting = false, chaos = true, onRematch, onLobby } = props
+  const { t, i18n } = useTranslation()
+  const phone = useMedia(PHONE)
+  const reduced = usePrefersReducedMotion()
   const root = useRef<HTMLDivElement>(null)
+  const stage = useRef<HTMLDivElement>(null)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const cartouche = useRef<HTMLDivElement>(null)
+  const bar = useRef<HTMLDivElement>(null)
+  const corner = useRef<HTMLDivElement>(null)
   const live = useRef<HTMLParagraphElement>(null)
-  // The motion layer comes with the reward layer; a bare table stays still.
-  useTableMotion(root, live, props.view, { enabled: props.rewards !== undefined, staging: d.staging, names: props.names })
-  useTableAmbient(root, { desk: desktop, enabled: props.rewards !== undefined })
+  const ctlRef = useRef<TableController | null>(null)
+  /** The engine: starting (its art bakes), ready with its scene, or no WebGL 2 at all. */
+  const [engine, setEngine] = useState<{ state: 'loading' } | { state: 'ready'; scene: PokerScene } | { state: 'failed' }>({ state: 'loading' })
+  const ready = engine.state === 'ready'
+  const noGL = engine.state === 'failed'
+  const sceneRef = useRef<PokerScene | null>(null)
+  const [told, setTold] = useState<PokerView | null>(null)
+  const [decision, setDecision] = useState(false)
+  const [streak, setStreak] = useState(0)
+  const [result, setResult] = useState<HandRank | null>(null)
+  const [roll, setRoll] = useState<number | null>(null)
+  const [gain, setGain] = useState<{ text: string; key: number } | null>(null)
+  const [sheet, setSheet] = useState<{ index: number; moment: string } | null>(null)
+  const [picking, setPicking] = useState<(Choice & { moment: string }) | null>(null)
+  const [fire, setFire] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [, setLayout] = useState(0)
+
+  const me = view.you?.seat ?? null
+  const display = names.map((n, seat) => (seat === me ? t('poker.table.hud.you') : n))
+  const name = (seat: number) => display[seat] ?? `#${seat + 1}`
+  const format = useCallback((n: number) => new Intl.NumberFormat(i18n.language).format(n), [i18n.language])
+  // what the engine reads lives in refs: it is made once and reads the latest words, names and locale
+  const formatRef = useRef(format)
+  const namesRef = useRef(display)
+  const wordsRef = useRef<Words>(makeWords(t, display, me, format))
+  const tRef = useRef(t)
+  const sendRef = useRef(onAction)
+  useLayoutEffect(() => {
+    formatRef.current = format
+    namesRef.current = display
+    wordsRef.current = makeWords(t, display, me, format)
+    tRef.current = t
+    sendRef.current = onAction
+  })
+
+  // my balance counts up when a pot comes to me, with the coins' ticks
+  const rollRef = useRef(0)
+  const rollBalance = useCallback((from: number, to: number, ms: number) => {
+    cancelAnimationFrame(rollRef.current)
+    if (reduced || ms <= 0 || typeof requestAnimationFrame !== 'function') { setRoll(null); return }
+    const t0 = performance.now()
+    let lastTick = 0, n = 0
+    const step = (now: number) => {
+      const u = Math.min(1, (now - t0) / ms), e = 1 - (1 - u) * (1 - u)
+      setRoll(Math.round(from + (to - from) * e))
+      if (now - lastTick > 60) { lastTick = now; sound('coin', n++) }
+      if (u < 1) rollRef.current = requestAnimationFrame(step)
+      else setRoll(null)
+    }
+    rollRef.current = requestAnimationFrame(step)
+  }, [reduced])
+  useEffect(() => () => cancelAnimationFrame(rollRef.current), [])
+
+  /** The HUD's insets for the camera's fit, measured from the HUD itself. */
+  const fit = useCallback(() => {
+    const scene = sceneRef.current, st = stage.current
+    if (!scene || !st) return
+    const r = st.getBoundingClientRect()
+    const w = r.width || window.innerWidth, h = r.height || window.innerHeight
+    const top = cartouche.current ? Math.max(0, cartouche.current.getBoundingClientRect().bottom - r.top + 8) : 0
+    const plates = bar.current?.getBoundingClientRect()
+    const bottom = plates && plates.height ? Math.max(0, r.bottom - plates.top + 8) : 0
+    const hud: Insets = phone ? { top, right: 2, bottom, left: 2 } : { top, right: 24, bottom, left: 24 }
+    scene.resize(w, h, Math.min(phone ? 3 : 2, window.devicePixelRatio || 1), hud)
+    setLayout((k) => k + 1)
+  }, [phone])
+
+  // the engine lives as long as the table (made again for the phone's table or a change of motion)
+  useEffect(() => {
+    const cv = canvas.current
+    if (!cv) return
+    let alive = true
+    let raf = 0
+    const fail = () => {
+      if (!alive) return
+      useRewardStore.getState().setBusy(false) // no scene of the end to wait for
+      setEngine({ state: 'failed' })
+    }
+    let renderer: PokerRenderer
+    try {
+      renderer = new PokerRenderer(cv, { art: () => paintArt(cardFaces(tRef.current)) })
+    } catch {
+      // no WebGL 2 at all: said once the effect has run, as a failed start
+      void Promise.resolve().then(fail)
+      return () => { alive = false }
+    }
+    const scene = new PokerScene({ renderer, phone, reduced, format: (n) => formatRef.current(n) })
+    const words = new Proxy({} as Words, { get: (_, key) => (wordsRef.current as unknown as Record<string | symbol, unknown>)[key] })
+    const st = new Stage(scene, words, (n) => formatRef.current(n))
+    const refresh = () => { const c = ctlRef.current; if (c) { setDecision(c.myDecision); setStreak(c.streak) } }
+    const ctl = new TableController({
+      scene, stage: st, names: () => namesRef.current,
+      staging: (busy) => { useRewardStore.getState().setBusy(busy); refresh() },
+      onBalance: (from, to, ms, kind) => {
+        rollBalance(from, to, ms)
+        if (kind === 'win' && phone && to > from) setGain({ text: `+${formatRef.current(to - from)}`, key: Date.now() })
+      },
+      onLive: (text) => { if (live.current) live.current.textContent = text },
+      told: (v) => { setTold(v); refresh() },
+      onResult: setResult,
+    })
+    sceneRef.current = scene
+    ctlRef.current = ctl
+    const onResize = () => fit()
+    void renderer.init().then(() => {
+      if (!alive) return
+      fit()
+      setEngine({ state: 'ready', scene })
+      let last = performance.now(), slow = 0, avg = 1 / 60, frame = 0
+      const loop = (now: number) => {
+        if (!alive) return
+        const dt = Math.min(0.05, (now - last) / 1000)
+        last = now
+        // a slow device keeps its resolution and drops effects for the rest of the match
+        avg = avg * 0.95 + dt * 0.05
+        if (!renderer.light && avg > 1 / 22) { if (++slow > 180) renderer.setLight(true) } else slow = 0
+        scene.step(dt)
+        // the light mode draws at most 30 frames a second
+        if (!renderer.light || frame++ % 2 === 0) scene.render()
+        raf = requestAnimationFrame(loop)
+      }
+      if (typeof requestAnimationFrame === 'function') raf = requestAnimationFrame(loop)
+    }).catch(fail)
+    window.addEventListener('resize', onResize)
+    return () => {
+      alive = false
+      if (raf) cancelAnimationFrame(raf)
+      window.removeEventListener('resize', onResize)
+      ctl.dispose()
+      scene.dispose()
+      renderer.dispose()
+      sceneRef.current = null
+      ctlRef.current = null
+      setEngine({ state: 'loading' })
+    }
+    // made once per phone/motion setting; the views reach it through the effects below
+  }, [phone, reduced]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { if (ready) ctlRef.current?.apply(view, deadlines) }, [view, deadlines, ready])
+  useEffect(() => { if (ready) ctlRef.current?.setPaused(pausedAt) }, [pausedAt, ready])
+  // the match ends while this table watches: the victory screen waits for the ceremony on the table
+  // (before the browser paints, so it never flashes over the table)
+  const phaseSeen = useRef(view.phase)
+  useLayoutEffect(() => {
+    if (view.phase === 'over' && phaseSeen.current !== 'over' && ready && !noGL) useRewardStore.getState().setBusy(true)
+    phaseSeen.current = view.phase
+  }, [view.phase, ready, noGL])
+  useEffect(() => () => useRewardStore.getState().setBusy(false), [])
+  // the corner's width leaves room on the phone's cartouche
+  useEffect(() => {
+    const c = corner.current
+    if (!c || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => root.current?.style.setProperty('--corner-w', `${c.offsetWidth}px`))
+    ro.observe(c)
+    return () => ro.disconnect()
+  }, [])
+
+  useEffect(() => { if (!gain) return; const id = window.setTimeout(() => setGain(null), 2100); return () => window.clearTimeout(id) }, [gain])
+
+  // a card played lights the cartouche up
+  const activeCount = told?.events.active.length ?? 0
+  const seenActive = useRef(activeCount)
+  useEffect(() => {
+    if (activeCount > seenActive.current && !reduced) { setFire(true); const id = window.setTimeout(() => setFire(false), 1100); seenActive.current = activeCount; return () => window.clearTimeout(id) }
+    seenActive.current = activeCount
+  }, [activeCount, reduced])
+  // the server's refusals and a dropped connection, said under the cartouche
+  const firstRefusal = useRef(refused)
+  useEffect(() => {
+    if (!refused || refused === firstRefusal.current) return
+    setNote(t(`errors.${refused.code}`, { defaultValue: refused.message }))
+    const id = window.setTimeout(() => setNote(null), 3200)
+    return () => window.clearTimeout(id)
+  }, [refused]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a choice or a card sheet belongs to the moment it opened in: a new action anywhere closes it
+  const moment = `${view.hand}:${view.history.length}:${view.phase}`
+  const you = view.you
+  const mySeat = me === null ? undefined : view.seats[me]
+  const myDeadline = me === null ? undefined : deadlines[String(me)]
+  const paused = pausedAt !== null
+  const forced = decision && !paused ? forcedChoice(view) : null
+  const choice: Choice | null = forced ?? (picking && picking.moment === moment && decision ? picking : null)
+  const openSheet = sheet && sheet.moment === moment && decision ? sheet.index : null
+  const enabled = decision && !paused && openSheet === null && choice === null && onAction !== undefined
+  const send = (action: ActionPayload) => { setPicking(null); setSheet(null); sendRef.current?.(action) }
+  const playable = (index: number) => decision && !paused && onAction !== undefined && you !== null && you.legal.includes('play_card') && you.playable_cards.includes(index)
+  const playCard = (index: number) => {
+    setSheet(null)
+    const needs = you?.needs[index] ?? {}
+    if (needs.card?.length) setPicking({ kind: 'wild', index, cards: needs.card, moment })
+    else if (needs.target?.length) setPicking({ kind: 'spy', index, seats: needs.target, moment })
+    else send({ kind: 'play_card', index })
+  }
+
+  // what can be tapped on the canvas now, where the scene drew it
+  const targets: KeyTarget[] = []
+  const scene = engine.state === 'ready' ? engine.scene : null
+  if (scene) {
+    if (choice) {
+      const { options } = optionsOf(t, choice, name)
+      for (const [i, o] of options.entries()) {
+        const target = choice.kind === 'spy' ? { kind: 'seat' as const, seat: choice.seats[i]! } : { kind: 'board' as const, k: view.board.indexOf(o.key) }
+        if (target.kind === 'board' && target.k < 0) continue
+        const rect = scene.screenRect(target)
+        if (rect) targets.push({ id: target.kind === 'board' ? `board-${target.k}` : `seat-${target.seat}`, rect, label: o.label, does: { kind: 'send', action: o.action } })
+      }
+    } else if (decision && you) {
+      for (let j = 0; j < you.chaos_hand.length; j++) {
+        const rect = scene.screenRect({ kind: 'chaos', j })
+        if (rect && playable(j)) targets.push({ id: `chaos-${j}`, rect, label: t(`events.${you.chaos_hand[j]}.name`), does: { kind: 'card', index: j } })
+      }
+    }
+  }
+
+  const hud = told ?? view
+  const hudMe = me === null ? undefined : hud.seats[me]
+  const myChaos = you && you.chaos_hand.length > 0 && !mySeat?.eliminated ? (
+    <div className="pk-my-chaos" role="group" aria-label={t('poker.table.hud.myChaos')}>
+      {you.chaos_hand.map((card, i) => (
+        <button key={`${card}-${i}`} type="button" className="pk-btn chaos" disabled={!playable(i) || openSheet !== null || choice !== null}
+          onClick={() => setSheet({ index: i, moment })}>
+          {t(`events.${card}.name`)}
+        </button>
+      ))}
+    </div>
+  ) : null
+
   return (
-    <>
-      {desktop ? <DeskTable {...props} d={d} rootRef={root} /> : <PhoneTable {...props} d={d} rootRef={root} />}
-      <p ref={live} className="sr-only" aria-live="polite" />
-    </>
-  )
-}
-
-export type LayoutProps = PokerTableProps & { d: TableData; rootRef: RefObject<HTMLDivElement | null> }
-
-const at = (spot: Spot) => ({ left: `${spot.left}%`, top: `${spot.top}%` })
-/** How each of my hole cards leans in the fan (seating.fanSide); the middle one of three stands straight. */
-const MY_TILT = { [-1]: '-rotate-6 translate-x-1', 0: '', 1: 'rotate-[5deg] -translate-x-1' } as const
-// A plate is centered on its spot but kept whole inside the table box (no side scroll at 360 px).
-const plateAt = (spot: Spot) => ({
-  left: `clamp(3.5rem, ${spot.left}%, calc(100% - 3.5rem))`,
-  top: `clamp(3.5rem, ${spot.top}%, calc(100% - 3.5rem))`,
-})
-
-function PhoneTable({ view, onAction, deadlines = {}, rewards, toolbar, names, d, rootRef }: LayoutProps) {
-  const { t, format, you, me, held, reveal, order, name, playedBy, spyNotes, spiedMe, spiedIndex, faceUp, marker, deciding, status, board, wilds, live, hole, handRank, inverted, hand } = d
-  const clock = deciding !== null ? deadlines[String(deciding)] : undefined
-
-  return (
-    // minmax(0, 1fr): the column never grows past the page to fit a long name (no side scroll at 360 px).
-    // overflow-x: clip: nothing the table moves or scales (a camera push, a light) ever widens the page (no side scroll at 360 px).
-    <div ref={rootRef} data-reward="table" data-hand={hand} className="grid grid-cols-[minmax(0,1fr)] gap-3 overflow-x-clip">
-      <div data-reward="stage" className="relative flex flex-col gap-2">
-        <div className="flex justify-between px-1 text-xs font-semibold sm:text-sm">
-          <span>{view.hand_limit ? t('poker.handOf', { hand: view.hand, total: view.hand_limit }) : t('poker.hand', { hand: view.hand })}</span>
-          <span>{t('poker.blinds', { small: format(view.blinds.small), big: format(view.blinds.big) })}</span>
-          {toolbar}
-        </div>
-        {/* The cards played this hand, each with whose it is; poker announces nothing ahead. */}
-        <ChaosCartouche active={view.events.active} pending={[]} names={playedBy} />
-
-        {/* The oval: plates on the rim, my bet on the felt, the board and the pot in the middle. */}
-        <div className="relative isolate mx-auto aspect-[4/5] w-full max-w-[34rem] sm:aspect-[7/5]">
-          <div aria-hidden className="felt-rail inset-x-[6%] inset-y-[9%] rounded-[50%/46%]" />
-          <div aria-hidden data-reward="oval" className="absolute inset-x-[6%] inset-y-[9%] rounded-[50%/46%] border-2 border-gold bg-[radial-gradient(80%_70%_at_50%_30%,var(--color-felt),var(--color-felt-edge)_80%)] shadow-[inset_0_0_0_5px_var(--color-felt-edge),inset_0_0_0_6px_rgb(212_175_55/0.35),0_18px_30px_-18px_#000]" />
-          {rewards && <FeltAmbient desk={false} className="inset-x-[6%] inset-y-[9%] rounded-[50%/46%]" />}
-          <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-            {order.map((seat, k) => (
-              <span key={`spot-${seat}`} className={cx('turn-spot h-[100px] w-[200px]', !d.staging && deciding === seat && 'on')}
-                style={at(feltSpot(rimSpot(k, order.length), 0.3))} />
-            ))}
+    <div ref={root} className="poker-table" data-phone={phone ? '' : undefined} role="region" aria-label={t('poker.table.hud.region')}>
+      {/* a tap on the felt while the decision is not mine finishes the staging at once (not a tap on the HUD) */}
+      <div ref={stage} className="pk-stage" onPointerDown={(e) => { if (!decision && e.target === canvas.current) ctlRef.current?.skip() }}>
+        <canvas ref={canvas} aria-hidden />
+        <div inert={paused || openSheet !== null}>
+          <KeyTargets targets={targets} onTap={(k) => (k.does.kind === 'send' ? send(k.does.action) : setSheet({ index: k.does.index, moment }))} />
+          <Cartouche ref={cartouche} view={told} names={display} chaos={chaos} fire={fire} note={reconnecting ? t('room.reconnecting') : note} />
+          <div ref={corner} className="pk-corner">
+            <span className="pk-hand-of">{hud.hand_limit ? t('poker.handOf', { hand: hud.hand, total: hud.hand_limit }) : t('poker.hand', { hand: hud.hand })}</span>
+            {toolbar}
           </div>
-          {order.map((seat, k) => {
-            const spot = rimSpot(k, order.length)
-            const data = view.seats[seat]!
-            const staged = d.staged(seat)
-            if (staged) {
-              return (
-                <div key={seat} className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={plateAt(spot)}>
-                  <SeatPlaque seat={staged.seat} name={name(seat)} isTurn={false} hand={hand}
-                    faceUp={staged.faceUp} rank={staged.rank} outcome={staged.outcome} />
-                </div>
-              )
-            }
-            if (k > 0 || !you) {
-              return (
-                <div key={seat} className="absolute z-10 -translate-x-1/2 -translate-y-1/2" style={plateAt(spot)}>
-                  <SeatPlaque seat={data} name={name(seat)} isTurn={deciding === seat} deadline={deadlines[String(seat)]} hand={hand}
-                    faceUp={faceUp(seat)} spiedIndex={spiedIndex(seat)} spyNotes={spyNotes(seat)} marker={marker(seat)} />
-                </div>
-              )
-            }
-            // My own bet and marker lie on the felt in front of me.
-            const tag = marker(seat)
-            return (data.bet > 0 || tag) ? (
-              <div key={seat} data-reward="my-bet" data-bet-key={data.bet > 0 ? seat : undefined} data-amount={data.bet}
-                className="absolute z-0 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 text-xs font-bold text-gold-light tabular-nums" style={at(feltSpot(spot))}>
-                {data.bet > 0 && <><Chip size={16} />{format(data.bet)}</>}
-                {tag && (
-                  <span aria-label={t(`poker.markers.${tag}`)}
-                    className={cx('grid size-5 place-items-center rounded-full text-[0.6rem] font-bold shadow-[0_2px_0_rgb(0_0_0/0.4)]',
-                      tag === 'D' ? 'bg-ivory text-room' : 'border border-gold bg-room text-gold-light')}>
-                    {tag}
-                  </span>
-                )}
-              </div>
-            ) : null
-          })}
-          <div className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 flex-col items-center gap-2">
-            <Board cards={board} wilds={wilds} name={name} me={you?.seat ?? null} pending={reveal?.pending ?? null} hand={hand} />
-            {reveal?.results && !(you && (reveal.last.deltas[you.seat] ?? 0) > 0) ? (
-              <ul aria-hidden className="rounded-xl border border-gold/45 bg-room/85 px-3 py-1 text-center text-xs font-bold leading-snug sm:text-sm">
-                {potLines(t, reveal.last, names, format).map((line, i) => <li key={i}>{line}</li>)}
-              </ul>
-            ) : reveal?.results ? null : reveal ? (
-              <PotPlaque total={reveal.last.pots.reduce((sum, p) => sum + p.amount, 0)} pots={reveal.last.pots} />
-            ) : (
-              <PotPlaque total={view.pot} pots={view.pots} />
+          <ActionPlates ref={bar} view={view} enabled={enabled} onAction={send} chaos={myChaos}
+            ended={view.phase === 'over' && (onRematch || onLobby) ? (
+              <>
+                {onRematch && <button type="button" className="pk-btn primary" onClick={onRematch}>{t('poker.table.hud.rematch')}</button>}
+                {onLobby && <button type="button" className="pk-btn" onClick={onLobby}>{t('poker.table.hud.lobby')}</button>}
+              </>
+            ) : undefined}>
+            {hudMe && (
+              <MeLine view={hud} balance={roll ?? hudMe.chips} result={result} streak={streak} gain={gain} format={format} />
             )}
-          </div>
+            {decision && !mySeat?.all_in && <TurnPill deadline={myDeadline} />}
+          </ActionPlates>
+          {choice && (
+            <ChoicePanel choice={choice} name={name} deadline={myDeadline} onPick={send}
+              {...(choice.kind === 'preflop' ? {} : { onBack: () => setPicking(null) })} />
+          )}
         </div>
-
-        {!you && (
-          <p aria-live="polite" className="min-h-6 text-center font-display text-gold-light">
-            {status}
-            <Countdown className="ml-2" deadline={clock} />
-          </p>
+        {openSheet !== null && you && (
+          <ChaosCardSheet card={you.chaos_hand[openSheet]!} onPlay={() => playCard(openSheet)} onKeep={() => setSheet(null)} />
         )}
-        {rewards}
-      </div>
-
-      {you && me && (
-        // My seat: pinned above the room's gold frame on a phone (DESIGN.md §5).
-        <section aria-label={t('poker.yourSeat')}
-          className="sticky bottom-5 z-10 flex flex-col gap-2 rounded-2xl border border-gold/45 bg-room p-3 sm:bottom-7">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div data-reward="my-seat" data-place="bar" className="flex shrink-0">
-                {hole.map((card, i) => (
-                  // Three cards (Três cartas) close up into the room of two, each corner index still showing.
-                  <div key={`${view.hand}-${i}`} className={cx(MY_TILT[fanSide(i, hole.length)], hole.length > 2 && i > 0 && '-ml-5')}>
-                    <TableCard motionKey={`${view.hand}:me-${i}`} card={card} size="hand" />
-                  </div>
-                ))}
-              </div>
-              <div className="min-w-0">
-                {handRank && !me.folded && (
-                  <p data-testid="hand-name" className="truncate font-display text-lg leading-tight text-gold-light">
-                    {t(`poker.hands.${handRank}`)}
-                    {inverted && <span className="text-sm text-chaos-mint"> ({t('poker.inverted')})</span>}
-                  </p>
-                )}
-                {/* A long player name truncates; the countdown never does (no side scroll at 360 px). */}
-                <p aria-live="polite" className="flex min-w-0 items-center gap-1.5 font-display text-sm text-gold-light">
-                  <span className="truncate">{status}</span>
-                  <Countdown className="shrink-0 text-xs" deadline={clock} />
-                </p>
-              </div>
-            </div>
-            <div className="poker-balance shrink-0">
-              {me.all_in && live && !reveal ? (
-                // My whole stack is on the felt: the plaque says so instead of showing 0.
-                <p className="font-display text-xl text-gold-light">{t('poker.allIn')}</p>
-              ) : (
-                <BalancePlaque value={me.chips} held={held} />
-              )}
-            </div>
+        {!ready && !noGL && (
+          <div className="pk-veil" role="status">
+            <h2>{t('app.name')}</h2>
+            <p>{t('poker.table.hud.loading')}</p>
           </div>
-          {/* Who spied on me this hand: a row of its own, so the name never cuts off "você". */}
-          {spiedMe.map((note) => <SpyNote key={note.spy} className="self-start max-w-full truncate">{note.text}</SpyNote>)}
-          {onAction && <ActionBar key={`${view.hand}-${view.street}-${view.current_bet}`} view={view} you={you} onAction={onAction} />}
-          {/* While I choose my preflop Coringa's card, the choice takes my chaos hand's place. */}
-          {onAction && (you.wild_choices
-            ? <WildChoice view={view} onAction={onAction} />
-            : <ChaosHand view={view} name={name} onAction={onAction} />)}
-        </section>
-      )}
+        )}
+        {noGL && (
+          <div className="pk-veil" role="alert">
+            <h2>{t('app.name')}</h2>
+            <p>{t('poker.table.hud.noGL')}</p>
+            <button type="button" className="pk-btn primary" onClick={() => window.location.reload()}>{t('poker.table.hud.reload')}</button>
+          </div>
+        )}
+        {veil}
+      </div>
+      <SrTable view={hud} names={display} format={format} />
+      <p ref={live} className="sr-only" aria-live="polite" />
     </div>
   )
 }
