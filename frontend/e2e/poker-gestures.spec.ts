@@ -6,23 +6,23 @@ test.skip(!process.env.PW_GPU, 'the poker table draws on the GPU: PW_GPU=1')
 
 type Point = { x: number; y: number }
 
-/** A drag on the page: the mouse on the desktop, a finger (touch events) on the phone. */
-async function drag(page: Page, phone: boolean, from: Point, to: Point): Promise<void> {
-  const steps = 12
-  if (!phone) {
-    await page.mouse.move(from.x, from.y)
-    await page.mouse.down()
-    await page.mouse.move(to.x, to.y, { steps })
-    await page.mouse.up()
-    return
-  }
-  const cdp = await page.context().newCDPSession(page)
+/** A drag on the page, the mouse on the desktop and a finger (touch events) on the phone, toward `to`
+ * in small steps; `until` stops it early, once it holds (the size under my finger, say). */
+async function drag(page: Page, phone: boolean, from: Point, to: Point, until?: () => Promise<boolean>): Promise<void> {
+  const steps = 24
+  const at = (i: number): Point => ({ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps })
+  const cdp = phone ? await page.context().newCDPSession(page) : null
   const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: Point) =>
-    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y, id: 1 }] : [] })
-  await touch('touchStart', from)
-  for (let i = 1; i <= steps; i++) await touch('touchMove', { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps })
-  await touch('touchEnd')
-  await cdp.detach()
+    cdp!.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y, id: 1 }] : [] })
+  if (cdp) await touch('touchStart', from)
+  else { await page.mouse.move(from.x, from.y); await page.mouse.down() }
+  for (let i = 1; i <= steps; i++) {
+    if (cdp) await touch('touchMove', at(i))
+    else await page.mouse.move(at(i).x, at(i).y)
+    if (until && await until()) break
+  }
+  if (cdp) { await touch('touchEnd'); await cdp.detach() }
+  else await page.mouse.up()
 }
 
 /** Two quick taps (a click each on the desktop, two touches on the phone). */
@@ -67,10 +67,12 @@ test('I raise by dragging my chips and fold by throwing my cards', async ({ page
     await expect(fold).toBeEnabled({ timeout: 90_000 })
     const sentBefore = intents.length
     if (!raised && await raise.isVisible()) {
-      // my chips are my balance: dragged up onto the felt, the size shows under my finger
+      // my chips are my balance: dragged up onto the felt, the size shows under my finger; let go as soon
+      // as it does, near the smallest raise (all the way up is all in, and losing it would end my match)
       const from = centre((await page.locator('.pk-bal').boundingBox())!)
       const to = { x: from.x, y: from.y - viewport.height * 0.3 }
-      await drag(page, phone, from, to)
+      const sized = page.getByTestId('drag-label').filter({ hasText: /^(Aumentar para|Apostar) / })
+      await drag(page, phone, from, to, () => sized.isVisible())
       await expect.poll(() => intents.slice(sentBefore)).toEqual(expect.arrayContaining([expect.stringMatching(/^(raise|all_in)$/)]))
       raised = true
     } else if (raised && !folded && await pay.isVisible()) {
