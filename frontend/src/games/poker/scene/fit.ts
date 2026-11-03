@@ -81,7 +81,8 @@ export function footprints(w: World, camScale: number): Footprint[] {
   const k = plateScale(w, camScale)
   w.geo.forEach((g, i) => {
     if (!w.signs[i]) return
-    items.push(rect(`sign${i}`, 'plate', g.sign[0], g.sign[1] + (0.23 * k) / S, 0.78 * k, (0.22 * k) / S), circ(`sign${i}`, 'medal', g.sign[0], g.sign[1] + (0.91 * k) / S, 0.42 * k))
+    items.push(rect(`sign${i}`, 'plate', g.sign[0], g.sign[1] + (0.23 * k) / S, 0.78 * k, (0.22 * k) / S))
+    if (i !== 0) items.push(circ(`sign${i}`, 'medal', g.sign[0], g.sign[1] + (0.91 * k) / S, 0.42 * k))
   })
   for (const st of w.stamps) {
     if (st.flat || st.alpha < 0.3 || st.k <= 0) continue
@@ -161,7 +162,7 @@ export function obstacles(w: World, camScale: number): Ob[] {
   w.geo.forEach((g, i) => {
     if (!w.signs[i]) return
     for (const dx of [-0.62, -0.2, 0.2, 0.62]) add(g.sign[0] + dx * k, g.sign[1] + (0.23 * k) / S, 0.32 * k)
-    add(g.sign[0], g.sign[1] + (0.91 * k) / S, 0.5 * k)
+    if (i !== 0) add(g.sign[0], g.sign[1] + (0.91 * k) / S, 0.5 * k)
   })
   // words already on the table keep their place
   for (const st of w.stamps) {

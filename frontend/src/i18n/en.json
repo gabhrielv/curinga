@@ -384,6 +384,41 @@
           "line1": "One more card",
           "line2": "to the end of the hand"
         }
+      },
+      "plate": {
+        "call": "Calls {{amount}}",
+        "bet": "Bets {{amount}}",
+        "raise": "Raises to {{amount}}",
+        "fold": "Folds",
+        "timeOut": "Time out",
+        "check": "Checks",
+        "allIn": "All-in",
+        "wildOn": "Wild {{card}}",
+        "plus": "+{{amount}}"
+      },
+      "live": {
+        "act": "{{name}}: {{said}}",
+        "flop": "Flop: {{cards}}",
+        "turn": "Turn: {{cards}}",
+        "river": "River: {{cards}}",
+        "won": "{{names}} won {{amount}}",
+        "wonHand": "{{names}} won {{amount}} with {{hand}}",
+        "youWon": "You won {{amount}}",
+        "youWonHand": "You won {{amount}} with {{hand}}",
+        "chaos": "{{name}} played {{card}}",
+        "chaosYou": "You played {{card}}",
+        "spy": "{{spy}} spied on {{target}}",
+        "spyYou": "You spied on {{target}}",
+        "spiedYou": "{{spy}} spied on you",
+        "wonMany": "{{names}} won {{amount}}",
+        "wonManyHand": "{{names}} won {{amount}} with {{hand}}",
+        "and": " and "
+      },
+      "suits": {
+        "S": "♠",
+        "H": "♥",
+        "D": "♦",
+        "C": "♣"
       }
     }
   },

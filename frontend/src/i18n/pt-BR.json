@@ -384,6 +384,41 @@
           "line1": "Uma carta a mais",
           "line2": "até o fim da mão"
         }
+      },
+      "plate": {
+        "call": "Paga {{amount}}",
+        "bet": "Aposta {{amount}}",
+        "raise": "Aumenta {{amount}}",
+        "fold": "Desiste",
+        "timeOut": "Tempo esgotado",
+        "check": "Passa",
+        "allIn": "All-in",
+        "wildOn": "Curinga {{card}}",
+        "plus": "+{{amount}}"
+      },
+      "live": {
+        "act": "{{name}}: {{said}}",
+        "flop": "Flop: {{cards}}",
+        "turn": "Turn: {{cards}}",
+        "river": "River: {{cards}}",
+        "won": "{{names}} ganhou {{amount}}",
+        "wonHand": "{{names}} ganhou {{amount}} com {{hand}}",
+        "youWon": "Você ganhou {{amount}}",
+        "youWonHand": "Você ganhou {{amount}} com {{hand}}",
+        "chaos": "{{name}} jogou {{card}}",
+        "chaosYou": "Você jogou {{card}}",
+        "spy": "{{spy}} espiou {{target}}",
+        "spyYou": "Você espiou {{target}}",
+        "spiedYou": "{{spy}} espiou você",
+        "wonMany": "{{names}} ganharam {{amount}}",
+        "wonManyHand": "{{names}} ganharam {{amount}} com {{hand}}",
+        "and": " e "
+      },
+      "suits": {
+        "S": "♠",
+        "H": "♥",
+        "D": "♦",
+        "C": "♣"
       }
     }
   },

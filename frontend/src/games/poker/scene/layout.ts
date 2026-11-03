@@ -136,7 +136,8 @@ function deskSeats(w: World, n: number): void {
   // every footprint placed by the mockup's search so that none touches another; the right side mirrors the left
   {
     const T: Record<number, Partial<SeatGeo>> = {
-      0: { cards: [-0.35, -2.35], stack: [1.49, -2.09], hidePile: true, bet: [1.02, -1.43], betAlong: [1, 0], hg: [-1.3, -1.45], disc: [0.76, -1.97], blind: [1.21, -1.92] },
+      // my button sits right of my cards, clear of a third card (Três cartas)
+      0: { cards: [-0.35, -2.35], stack: [1.49, -2.09], hidePile: true, bet: [1.02, -1.43], betAlong: [1, 0], hg: [-1.3, -1.45], disc: [1.4, -2.45], blind: [1.21, -1.92] },
       1: { cards: [-3.89, -0.9], stack: [-2.6, -1.93], bet: [-2.39, -0.79], betAlong: [1, 0], hg: [-4.0, -1.8], disc: [-3.46, -1.79], blind: [-1.5, -1.15] },
       2: { cards: [-3.28, 1.58], stack: [-4.2, 0.16], bet: [-2.27, 0.43], betAlong: [0, 1], hg: [-2.5, 1.7], disc: [-4.52, 1.31], blind: [-2.71, -0.18] },
       3: { cards: [0.7, 2.17], stack: [-1.3, 2.04], bet: [-0.04, 1.29], betAlong: [1, 0], hg: [1.8, 2.0], disc: [-2.29, 2.1], blind: [1.01, 1.45] },

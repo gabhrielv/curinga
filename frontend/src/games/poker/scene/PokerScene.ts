@@ -10,6 +10,7 @@ import { frameOf } from './build'
 import { fitCamera, layoutWorld } from './layout'
 import { modelOf, type TableModel } from './model'
 import { placeModel } from './place'
+import { ambient, updateFlyers, updateLeaves, updateParts } from './effects'
 import { createWorld, placeOfSeat, type World } from './world'
 
 /** What the scene needs of a renderer (the WebGL one, or the tests' stand-in). */
@@ -141,6 +142,16 @@ export class PokerScene {
     L.i += (L.ti - L.i) * (1 - Math.exp(-d * 3))
     for (let c = 0; c < 3; c++) L.col[c] = L.col[c]! + (L.tcol[c]! - L.col[c]!) * (1 - Math.exp(-d * 2))
     w.fx.trauma = Math.max(0, w.fx.trauma - d * 1.6)
+    updateFlyers(w, d)
+    updateLeaves(w, d)
+    updateParts(w, d)
+    ambient(w, d, this.renderer.light)
+  }
+
+  /** Something still moves (a chip in the air, a leaf, a particle, a word, the shake): the loop keeps drawing. */
+  get moving(): boolean {
+    const w = this.world
+    return w.flyers.length > 0 || w.leaves.length > 0 || w.parts.length > 0 || w.stamps.length > 0 || w.fx.trauma > 0 || w.waves.length > 0
   }
 
   render(): void {
