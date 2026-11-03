@@ -44,6 +44,8 @@ vi.mock('./scene/stage', () => ({ Stage: class {} }))
 vi.mock('./scene/PokerScene', () => ({
   PokerScene: class {
     moving = false
+    world = { cards: new Map(), dragChips: null }
+    renderer = { camera: { scale: 100 }, toScreen: () => [0, 0], toWorld: () => [0, 0, 0] }
     resize() {}
     step() {}
     render() {}
@@ -219,6 +221,30 @@ describe('PokerTable', () => {
     expect(skip).not.toHaveBeenCalled()
     fireEvent.pointerDown(document.querySelector('.poker-table canvas')!)
     expect(skip).toHaveBeenCalledTimes(1)
+  })
+
+  it('the gestures are on the table: my balance dragged up raises, with its word under my finger', async () => {
+    const { onAction } = await table(at('fold_to_me', 0)) // my turn, raising legal
+    const balance = screen.getByLabelText('Seu saldo')
+    const move = (type: string, y: number, el: Element | Window = window) => {
+      const e = new MouseEvent(type, { clientX: 300, clientY: y, bubbles: true })
+      Object.defineProperty(e, 'pointerId', { value: 1 })
+      act(() => { el.dispatchEvent(e) })
+    }
+    move('pointerdown', 600, balance)
+    move('pointermove', 400) // two world units up the table
+    expect(screen.getByTestId('drag-label')).toHaveTextContent(/^Aumentar para [\d.]+$/)
+    move('pointerup', 400)
+    expect(screen.queryByTestId('drag-label')).toBeNull()
+    expect(onAction.mock.calls.at(-1)![0]).toMatchObject({ kind: 'raise' })
+  })
+
+  it('marks where my hand lies on the canvas, letting the touch through to it', async () => {
+    h.rects.set(JSON.stringify({ kind: 'seat', seat: 2 }), new DOMRect(500, 600, 120, 90))
+    await table(at('fold_to_me', 0)) // I sit at seat 2
+    const hand = screen.getByTestId('key-target-hand')
+    expect(hand).toHaveStyle({ left: '500px', top: '600px', width: '120px', height: '90px' })
+    expect(hand).toHaveAttribute('data-passive')
   })
 
   it('pausing stops the hourglass', async () => {
