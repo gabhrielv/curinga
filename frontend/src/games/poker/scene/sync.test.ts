@@ -62,6 +62,17 @@ describe('the controller tells each view on the table', () => {
     expect(t.live.some((l) => l.includes('"kind":"won"'))).toBe(true)
   })
 
+  it('rolls my balance once when I win more than one pot', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.side_pots.views
+    const last = structuredClone(views.at(-1)!)
+    const me = last.you!.seat
+    // I take the main pot as well as the side pot (the hand is told from recent_hands)
+    for (const hand of [last.last_hand!, ...last.recent_hands]) hand.pots[0]!.winners = [me]
+    await t.feed([...views.slice(0, -1), last])
+    expect(t.balances).toHaveLength(1)
+  })
+
   it('gives me the decision within 1.5 s of the view that asks me', async () => {
     const t = makeTable()
     const views = SCENARIOS.six_seats.views

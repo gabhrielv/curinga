@@ -331,14 +331,18 @@ export class TableController {
       await this.st.showdown(hands, me !== null && last.shown.some((h) => h.seat === me))
       for (const h of last.shown) if (h.seat !== me) this.st.handLabel(this.place(h.seat), this.st.words.hand(h.rank))
     }
-    // the pots, each to its winners
+    // the pots, each to its winners; my balance rolls once, with the first pot that comes to me
+    let rolled = false
     for (const pot of last.pots) {
       for (const [i, seat] of pot.winners.entries()) {
         const share = pot.shares[i] ?? 0
         if (seat === me) {
-          const now = next.seats[me]!
-          const after = now.chips + (next.hand === last.hand ? 0 : now.bet)
-          this.o.onBalance(after - (last.deltas[me] ?? 0), after, 900)
+          if (!rolled) {
+            rolled = true
+            const now = next.seats[me]!
+            const after = now.chips + (next.hand === last.hand ? 0 : now.bet)
+            this.o.onBalance(after - (last.deltas[me] ?? 0), after, 900)
+          }
           await this.st.potToMe(share)
         } else await this.st.otherWins(this.place(seat), share)
       }
