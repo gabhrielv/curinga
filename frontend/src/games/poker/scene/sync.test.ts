@@ -259,4 +259,24 @@ describe('the controller tells each view on the table', () => {
     await t.settle()
     expect(t.ctl.view).toBe(views[1])
   })
+
+  it('tells the HUD each view it has put on the table, and my result only once the hand is shown', async () => {
+    const told: number[] = [], results: (string | null)[] = []
+    const t = makeTable({ told: (v) => told.push(v.history.length), onResult: (r) => results.push(r) })
+    const views = SCENARIOS.showdown_pair.views
+    await t.feed(views.slice(0, -1))
+    expect(told).toEqual(views.slice(0, -1).map((v) => v.history.length))
+    expect(results).toEqual([]) // never my hand before the showdown
+    await t.feed([views.at(-1)!])
+    expect(results).toEqual(['pair', null]) // the result, then the next hand's deal clears it
+    expect(told.at(-1)).toBe(views.at(-1)!.history.length)
+  })
+
+  it('a win and chips coming back are told apart on my balance', async () => {
+    const kinds: string[] = []
+    const t = makeTable({ onBalance: (_a, _b, _ms, kind) => kinds.push(kind) })
+    const views = SCENARIOS.match_won.views // my uncalled 1800 come back, then I win the pot of 200
+    await t.feed(views)
+    expect(kinds).toEqual(['back', 'win'])
+  })
 })

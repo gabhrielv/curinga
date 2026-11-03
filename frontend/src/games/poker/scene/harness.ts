@@ -11,7 +11,7 @@ import { Q, type Vec2, type Vec3 } from '../render/math'
 import type { Camera } from '../render/Renderer'
 import { PokerScene, type RendererLike } from './PokerScene'
 import { type LiveEvent, Stage, type Words } from './stage'
-import { TableController } from './sync'
+import { type ControllerOpts, TableController } from './sync'
 import { type Beat, placeOfSeat } from './world'
 
 export interface Scenario { about: string; seat: number | null; steps: string[]; views: PokerView[] }
@@ -152,7 +152,7 @@ export interface Table {
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve() }
 
 /** A whole table on the stand-in renderer: scene, stage and controller, with a fixed clock. */
-export function makeTable(o: { phone?: boolean; reduced?: boolean; names?: string[] } = {}): Table {
+export function makeTable(o: { phone?: boolean; reduced?: boolean; names?: string[] } & Partial<Pick<ControllerOpts, 'told' | 'onResult' | 'onBalance'>> = {}): Table {
   const scene = makeScene({ phone: o.phone ?? false, reduced: o.reduced ?? false })
   const format = (n: number) => new Intl.NumberFormat('pt-BR').format(n)
   const stage = new Stage(scene, WORDS, format)
@@ -163,8 +163,10 @@ export function makeTable(o: { phone?: boolean; reduced?: boolean; names?: strin
     scene, stage, names: () => names,
     staging: (b) => { staging.push(b); ladderLog.push({ step: `staging ${b}` }) },
     onLive: (t) => live.push(t),
-    onBalance: (a, b) => { balances.push([a, b]); ladderLog.push({ step: 'balance' }) },
+    onBalance: (a, b, ms, kind) => { balances.push([a, b]); ladderLog.push({ step: 'balance' }); o.onBalance?.(a, b, ms, kind) },
     now: () => 0,
+    ...(o.told ? { told: o.told } : {}),
+    ...(o.onResult ? { onResult: o.onResult } : {}),
   })
   const settle = async () => {
     for (let i = 0; i < 300; i++) {

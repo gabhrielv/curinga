@@ -6,7 +6,7 @@
  * turn; a backlog is snapped; my turn never waits more than 1.5 s behind a staging. The table never
  * decides a rule: every result comes from the server. */
 
-import type { LastHand, PokerView } from '../../../net/protocol'
+import type { HandRank, LastHand, PokerView } from '../../../net/protocol'
 import { detectPoker, type PokerRewardEvent } from '../../../rewards/pokerDetect'
 import { defeat, victory } from './ceremony'
 import { chaosEnd, dealExtra, invertBoard, reveal, spyOn, wildReveal } from './chaos'
@@ -28,8 +28,12 @@ export interface ControllerOpts {
   names(): string[]
   /** True while a staging plays (the room's victory screen waits for it). */
   staging(busy: boolean): void
-  /** My balance runs from one sum to another over ms (a pot coming to me). */
-  onBalance(from: number, to: number, ms: number): void
+  /** My balance runs from one sum to another over ms: a pot I won, or an uncalled bet coming back. */
+  onBalance(from: number, to: number, ms: number, kind: 'win' | 'back'): void
+  /** The view the table now shows (the HUD follows it, not the newest view, which may be hands ahead). */
+  told?(view: PokerView): void
+  /** My hand's name at the result (spec §7.11: only then), and null when the next hand is dealt. */
+  onResult?(rank: HandRank | null): void
   /** Says a moment once for screen readers. */
   onLive(text: string): void
   /** Epoch ms now (the deadlines are epoch ms). */
@@ -57,6 +61,7 @@ export class TableController {
   /** The end of a hand I played to the end is playing: the cap on my turn waits for it. */
   private holding = false
   private hurryLater = false
+  private resultShown = false
 
   constructor(o: ControllerOpts) {
     this.o = o
@@ -172,6 +177,8 @@ export class TableController {
     this.deadlines = step.deadlines
     this.turnKey = ''
     this.turn()
+    if (this.resultShown) { this.resultShown = false; this.o.onResult?.(null) }
+    this.o.told?.(v)
   }
 
   /** The table made to match the view exactly, keeping what the staging left on the plates this hand. */
@@ -191,6 +198,7 @@ export class TableController {
     this.prev = step.view
     this.deadlines = step.deadlines
     this.turn()
+    this.o.told?.(step.view)
   }
 
   /** The lamp, the plate and the hourglass for whoever decides now, with the server's time left. */
@@ -368,7 +376,7 @@ export class TableController {
       if (back > 0) {
         const bets = prev.seats.map((s) => s.bet + (s.seat === actor ? actorPut : 0))
         const owner = bets.indexOf(Math.max(...bets))
-        if (owner === me) this.o.onBalance(after - take - back, after - take, 600)
+        if (owner === me) this.o.onBalance(after - take - back, after - take, 600, 'back')
         await this.st.giveBack(this.place(owner), back)
       }
     }
@@ -377,6 +385,8 @@ export class TableController {
       const hands = last.shown.map((h) => ({ place: this.place(h.seat), seat: h.seat, cards: h.cards }))
       await this.st.showdown(hands, me !== null && last.shown.some((h) => h.seat === me))
       for (const h of last.shown) if (h.seat !== me) this.st.handLabel(this.place(h.seat), this.st.words.hand(h.rank))
+      const mine = last.shown.find((h) => h.seat === me)
+      if (mine) { this.resultShown = true; this.o.onResult?.(mine.rank) }
       // the result is read; then the camera eases back
       await this.st.sleep(0.9)
       this.st.zoomTo(0, 0.8)
@@ -393,7 +403,7 @@ export class TableController {
       await this.st.done(ladder(this.st, {
         last, seat: me, rank: ended.rank, amount: take, potBB: take / prev.blinds.big,
         doubled: ended.before > 0 && ended.delta >= ended.before, knocked, streak: this.wonInARow, before: ended.before, delta: ended.delta,
-        onRun: (sec) => this.o.onBalance(after - take, after, sec * 1000),
+        onRun: (sec) => this.o.onBalance(after - take, after, sec * 1000, 'win'),
       }))
       await this.st.flown()
     }
@@ -433,6 +443,8 @@ export class TableController {
     for (const h of blinds) await this.st.postBlind(this.place(h.seat), h.amount, h.kind === 'small_blind' ? 'sb' : 'bb')
     // the deal: from the small blind round the table
     const first = next.small_blind ?? next.button ?? 0
+    // my last hand's name leaves the HUD as the new hand is dealt
+    if (this.resultShown) { this.resultShown = false; this.o.onResult?.(null) }
     const order = model.seats.filter((s) => s.cards.length).sort((a, b) => ((a.seat - first + model.n) % model.n) - ((b.seat - first + model.n) % model.n))
     await this.st.deal(order.map((s) => ({ place: s.place, seat: s.seat, cards: s.cards, mine: s.seat === me })))
     w.wildOf = model.seats.map(() => null)
