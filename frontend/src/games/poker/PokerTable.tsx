@@ -41,6 +41,9 @@ export interface PokerTableProps {
   reconnecting?: boolean
   /** Whether this match deals chaos cards (the room's setting: the view does not say). */
   chaos?: boolean
+  /** After the end: a rematch (for the host) and back to the room. */
+  onRematch?: () => void
+  onLobby?: () => void
 }
 
 const PHONE = '(max-width: 699px), (max-aspect-ratio: 3/4)'
@@ -53,7 +56,7 @@ const PHONE = '(max-width: 699px), (max-aspect-ratio: 3/4)'
  * says so: there is no flat table (spec §12).
  */
 export function PokerTable(props: PokerTableProps) {
-  const { view, names, deadlines = {}, onAction, toolbar, veil, pausedAt = null, refused = null, reconnecting = false, chaos = true } = props
+  const { view, names, deadlines = {}, onAction, toolbar, veil, pausedAt = null, refused = null, reconnecting = false, chaos = true, onRematch, onLobby } = props
   const { t, i18n } = useTranslation()
   const phone = useMedia(PHONE)
   const reduced = usePrefersReducedMotion()
@@ -304,7 +307,13 @@ export function PokerTable(props: PokerTableProps) {
             <span className="pk-hand-of">{hud.hand_limit ? t('poker.handOf', { hand: hud.hand, total: hud.hand_limit }) : t('poker.hand', { hand: hud.hand })}</span>
             {toolbar}
           </div>
-          <ActionPlates ref={bar} view={view} enabled={enabled} onAction={send} chaos={myChaos}>
+          <ActionPlates ref={bar} view={view} enabled={enabled} onAction={send} chaos={myChaos}
+            ended={view.phase === 'over' && (onRematch || onLobby) ? (
+              <>
+                {onRematch && <button type="button" className="pk-btn primary" onClick={onRematch}>{t('poker.table.hud.rematch')}</button>}
+                {onLobby && <button type="button" className="pk-btn" onClick={onLobby}>{t('poker.table.hud.lobby')}</button>}
+              </>
+            ) : undefined}>
             {hudMe && (
               <MeLine view={hud} balance={roll ?? hudMe.chips} result={result} streak={streak} gain={gain} format={format} />
             )}

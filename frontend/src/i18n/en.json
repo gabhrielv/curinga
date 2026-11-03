@@ -414,6 +414,8 @@
         "out": "Out of the match",
         "actions": "Your actions",
         "bet": "Bet {{amount}}",
+        "rematch": "Rematch",
+        "lobby": "Back to the room",
         "raiseTo": "Raise to",
         "raiseShort": "Raise",
         "myChaos": "Your chaos cards",

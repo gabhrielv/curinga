@@ -414,6 +414,8 @@
         "out": "Fora da partida",
         "actions": "Suas ações",
         "bet": "Apostar {{amount}}",
+        "rematch": "Revanche",
+        "lobby": "Voltar à sala",
         "raiseTo": "Aumentar para",
         "raiseShort": "Aumentar",
         "myChaos": "Suas cartas de caos",

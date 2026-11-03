@@ -18,7 +18,9 @@ export const ActionPlates = forwardRef<HTMLDivElement, {
   chaos?: ReactNode
   /** The balance and "Sua vez", left of the plates. */
   children?: ReactNode
-}>(function ActionPlates({ view, enabled, onAction, chaos, children }, ref) {
+  /** Once the match is over, what takes the plates' place (the rematch, the way back to the room). */
+  ended?: ReactNode
+}>(function ActionPlates({ view, enabled, onAction, chaos, children, ended }, ref) {
   const { t, i18n } = useTranslation()
   const format = (n: number) => new Intl.NumberFormat(i18n.language).format(n)
   const you = view.you
@@ -26,6 +28,7 @@ export const ActionPlates = forwardRef<HTMLDivElement, {
   // the size the raise plate offers, kept inside the server's range; a new decision starts at its minimum
   const moment = `${view.hand}:${view.history.length}`
   const [chosen, setChosen] = useState<{ moment: string; amount: number } | null>(null)
+  if (ended) return <div ref={ref} className="pk-bar">{children}<div className="pk-acts">{ended}</div></div>
   if (!you || !me) return <div ref={ref} className="pk-bar">{children}</div>
   const legal = new Set(you.legal)
   // the plates stay on the table between my turns, dimmed; they act only while the decision is mine

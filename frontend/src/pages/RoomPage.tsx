@@ -51,8 +51,9 @@ function Room({ token }: { token: string }) {
   const [confirmClose, setConfirmClose] = useState(false)
   const [dismissed, setDismissed] = useState<string | null>(null)
   const [verified, setVerified] = useState<{ matchId: string; ok: boolean } | null>(null)
-  // A finished chess table stays on screen until its player goes back to the room.
-  const [chessClosed, setChessClosed] = useState<string | null>(null)
+  // A finished engine table (chess, poker) stays on screen until its player goes back to the room.
+  /** The match whose finished table was closed. */
+  const [tableClosed, setTableClosed] = useState<string | null>(null)
   const staging = useRewardStore((s) => s.busy)
 
   useEffect(() => {
@@ -243,11 +244,13 @@ function Room({ token }: { token: string }) {
               <BlackjackTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines} rewards
                 onAction={act} toolbar={pauseButton} />
             )}
-            {store.match.view.game === 'poker' && (
+            {store.match.view.game === 'poker' && tableClosed !== store.match.id && (
               <ChunkBoundary fallback={<TableLoading failed />}>
               <Suspense fallback={<TableLoading />}>
                 <PokerTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines}
                   onAction={act} toolbar={pauseButton} chaos={room.config.events_mode !== 'off'}
+                  onRematch={match?.finished && isHost ? store.start : undefined}
+                  onLobby={match?.finished ? () => setTableClosed(store.match?.id ?? null) : undefined}
                   pausedAt={paused ? store.pausedAt : null} refused={store.lastError} reconnecting={store.status === 'reconnecting'}
                   veil={paused && (
                     <PauseVeil key={`${paused.by}-${store.pausedAt}`} name={paused.name} mine={paused.by === me?.id}
@@ -256,7 +259,7 @@ function Room({ token }: { token: string }) {
               </Suspense>
               </ChunkBoundary>
             )}
-            {store.match.view.game === 'chess' && chessClosed !== store.match.id && (
+            {store.match.view.game === 'chess' && tableClosed !== store.match.id && (
               <ChunkBoundary fallback={<TableLoading failed />}>
               <Suspense fallback={<TableLoading />}>
                 <ChessTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines}
@@ -267,7 +270,7 @@ function Room({ token }: { token: string }) {
                       resumeIn={paused.resume_in} onResume={seated ? store.resume : undefined} />
                   )}
                   onRematch={match?.finished && isHost ? store.start : undefined}
-                  onLobby={match?.finished ? () => setChessClosed(store.match?.id ?? null) : undefined}
+                  onLobby={match?.finished ? () => setTableClosed(store.match?.id ?? null) : undefined}
                   analysis={store.extras?.matchId === store.match.id ? store.extras.analysis : null}
                   verified={over?.matchId === store.match.id ? check : null} />
               </Suspense>

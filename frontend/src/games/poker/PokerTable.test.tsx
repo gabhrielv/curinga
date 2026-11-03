@@ -197,6 +197,17 @@ describe('PokerTable', () => {
     expect(useRewardStore.getState().busy).toBe(false)
   })
 
+  it('after the match the table offers the rematch to the host and the way back to the room', async () => {
+    const onRematch = vi.fn(), onLobby = vi.fn()
+    const { rerender } = await table(at('match_won', 1))
+    expect(screen.queryByRole('button', { name: 'Voltar à sala' })).toBeNull()
+    rerender(<PokerTable view={at('match_won', 2)} names={NAMES} onRematch={onRematch} onLobby={onLobby} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Revanche' }))
+    expect(onRematch).toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar à sala' }))
+    expect(onLobby).toHaveBeenCalled()
+  })
+
   it('pausing stops the hourglass', async () => {
     const view = at('six_seats', 0)
     const { rerender } = await table(view, { pausedAt: 123 })
