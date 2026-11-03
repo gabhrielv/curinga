@@ -9,12 +9,10 @@ import { FrozenClock } from '../design/useSecondsLeft'
 import { Panel } from '../design/Panel'
 import { BlackjackTable } from '../games/blackjack/BlackjackTable'
 import { PauseVeil } from '../games/PauseVeil'
-import { PokerTable } from '../games/poker/PokerTable'
 import { isRoomToken } from '../games/blackjack/links'
 import { seatNames } from '../games/names'
 import { verifyCommit } from '../net/verify'
 import { RoomConfigForm } from '../games/RoomConfigForm'
-import { PokerRewardLayer } from '../rewards/PokerRewardLayer'
 import { useRewardStore } from '../rewards/store'
 import { VictoryScreen } from '../rewards/VictoryScreen'
 import { useRoomStore } from '../stores/room'
@@ -23,6 +21,7 @@ import type { RoomState } from '../net/protocol'
 
 // the chess table (WebGL scene, shaders, the openings) loads only when a chess match is on
 const ChessTable = lazy(() => import('../games/chess/ChessTable').then((m) => ({ default: m.ChessTable })))
+const PokerTable = lazy(() => import('../games/poker/PokerTable').then((m) => ({ default: m.PokerTable })))
 
 export function RoomPage() {
   const { token = '' } = useParams()
@@ -245,13 +244,21 @@ function Room({ token }: { token: string }) {
                 onAction={act} toolbar={pauseButton} />
             )}
             {store.match.view.game === 'poker' && (
-              <PokerTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines}
-                rewards={<PokerRewardLayer view={store.match.view} seat={store.match.seat} names={names} />}
-                onAction={act} toolbar={pauseButton} />
+              <ChunkBoundary fallback={<TableLoading failed />}>
+              <Suspense fallback={<TableLoading />}>
+                <PokerTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines}
+                  onAction={act} toolbar={pauseButton} chaos={room.config.events_mode !== 'off'}
+                  pausedAt={paused ? store.pausedAt : null} refused={store.lastError} reconnecting={store.status === 'reconnecting'}
+                  veil={paused && (
+                    <PauseVeil key={`${paused.by}-${store.pausedAt}`} name={paused.name} mine={paused.by === me?.id}
+                      resumeIn={paused.resume_in} onResume={seated ? store.resume : undefined} />
+                  )} />
+              </Suspense>
+              </ChunkBoundary>
             )}
             {store.match.view.game === 'chess' && chessClosed !== store.match.id && (
-              <ChunkBoundary fallback={<ChessLoading failed />}>
-              <Suspense fallback={<ChessLoading />}>
+              <ChunkBoundary fallback={<TableLoading failed />}>
+              <Suspense fallback={<TableLoading />}>
                 <ChessTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines}
                   botLevel={chessBot(match?.seats, store.match.seat, room.config)} onAction={act} toolbar={pauseButton}
                   pausedAt={paused ? store.pausedAt : null} refused={store.lastError} reconnecting={store.status === 'reconnecting'}
@@ -267,7 +274,7 @@ function Room({ token }: { token: string }) {
               </ChunkBoundary>
             )}
           </FrozenClock.Provider>
-          {paused && store.match.view.game !== 'chess' && (
+          {paused && store.match.view.game === 'blackjack' && (
             <PauseVeil key={`${paused.by}-${store.pausedAt}`} name={paused.name} mine={paused.by === me?.id}
               resumeIn={paused.resume_in} onResume={seated ? store.resume : undefined} />
           )}
@@ -283,9 +290,9 @@ function chessBot(seats: { kind: 'user' | 'bot' }[] | undefined, mine: number | 
   return seats[1 - mine]?.kind === 'bot' ? config.ai_level : null
 }
 
-/** While the chess table's code arrives: the same veil the table shows while it bakes its pieces.
- * If it never arrives (a deploy, a bad network), a reload brings it. */
-function ChessLoading({ failed = false }: { failed?: boolean }) {
+/** While an engine table's code arrives (chess, poker): the same veil the table shows while it
+ * bakes its art. If it never arrives (a deploy, a bad network), a reload brings it. */
+function TableLoading({ failed = false }: { failed?: boolean }) {
   const { t } = useTranslation()
   return (
     <div className="fixed inset-0 z-40 grid place-content-center justify-items-center gap-3.5 bg-room px-4 text-center" role={failed ? 'alert' : 'status'}>

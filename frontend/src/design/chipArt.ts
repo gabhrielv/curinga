@@ -1,4 +1,6 @@
-import type { Denomination } from '../table/pile'
+/** The chips' values, biggest first (DESIGN.md "Chips"). */
+export const DENOMINATIONS = [500, 100, 25, 5, 1] as const
+export type Denomination = (typeof DENOMINATIONS)[number]
 
 /*
  * The "Valor" chip (DESIGN.md "Chips"): flat, seen from above, six inserts on the edge and the value

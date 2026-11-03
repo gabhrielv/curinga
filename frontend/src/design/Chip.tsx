@@ -1,6 +1,5 @@
 import type { CSSProperties } from 'react'
-import { DENOMINATIONS, type Denomination } from '../table/pile'
-import { CHIP_ART, chipSymbol, inserts, LITE_BELOW } from './chipArt'
+import { CHIP_ART, chipSymbol, DENOMINATIONS, type Denomination, inserts, LITE_BELOW } from './chipArt'
 
 function Face({ value, lite }: { value: Denomination; lite: boolean }) {
   const art = CHIP_ART[value]
