@@ -2,7 +2,7 @@
 
 - **Data:** 2026-10-01
 - **Status:** aguardando revisão do Gabhriel
-- **Relação com a spec principal** (`2026-09-29-curinga-design.md`): substitui a direção visual da §12 e acrescenta a camada de recompensa. O resto da spec continua valendo. A F6 (polimento geral) continua existindo; esta entrega antecipa só a direção de arte e os momentos de recompensa, antes da F2.
+- **Relação com a spec principal** (`2026-09-29-curinga-design.md`): substitui a direção visual da §12 e acrescenta a camada de recompensa. O resto da spec continua valendo. A F7 (polimento geral; era a F6 até 03/11, quando a otimização ganhou a sua própria fase) continua existindo; esta entrega antecipa só a direção de arte e os momentos de recompensa, antes da F2.
 - **Mockups aprovados:** `docs/superpowers/mockups/2026-10-01-salle-privee-vitoria.html` (abrir no navegador; usa fontes e confete de CDN, só para referência).
 
 ---

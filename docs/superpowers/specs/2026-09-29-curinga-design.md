@@ -2,7 +2,7 @@
 
 - **Data:** 2026-09-29
 - **Status:** aguardando revisão do Gabhriel
-- **Escopo deste documento:** todas as decisões de produto e arquitetura do projeto inteiro (fases F0–F6) e o detalhamento completo das fases **F0 (fundação)** e **F1 (núcleo de eventos + 21 multiplayer + replay)**, que formam o primeiro plano de implementação. As fases F2–F6 recebem, cada uma, uma spec curta de detalhes (números, listas de conteúdo) antes do respectivo plano.
+- **Escopo deste documento:** todas as decisões de produto e arquitetura do projeto inteiro (fases F0–F7) e o detalhamento completo das fases **F0 (fundação)** e **F1 (núcleo de eventos + 21 multiplayer + replay)**, que formam o primeiro plano de implementação. As fases F2–F7 recebem, cada uma, uma spec curta de detalhes (números, listas de conteúdo) antes do respectivo plano.
 - **Idioma:** esta spec está em PT-BR para revisão. Código, identificadores, README e mensagens de commit ficam em inglês.
 
 ---
@@ -514,7 +514,10 @@ Ativação: `"env": {"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"}` em `.claude/s
 | F3 | Xadrez: motor, IA, eventos (terreno, troca, névoa, mutação, metamorfose) | spec curta F3 |
 | F4 | Run single: mapa, nós, lutas, bosses, relíquias, Ascensão | spec curta F4 |
 | F5 | Missões, conquistas, cosméticos, perfil | spec curta F5 |
-| F6 | Polimento visual e sonoro, performance, deploy final | spec curta F6 |
+| F6 | **Otimização**, uma etapa só disso, com o projeto já estruturado: o desempenho das mesas do motor (fps nos iGPUs e celulares de referência), o tamanho dos pacotes e o carregamento, a latência e as consultas do backend, a CPU dos bots, a memória | spec curta F6 |
+| F7 | Polimento visual e sonoro, deploy final | spec curta F7 |
+
+*Revisado em 03/11 (Gabhriel):* a otimização é uma etapa própria (F6), depois que o projeto estiver estruturado. Até lá, as fases entregam o que funciona e o que a spec pede, sem trabalho de desempenho; o que for de desempenho fica anotado para a F6. O polimento e o deploy final passam a ser a F7.
 
 **Conteúdo adiado de propósito para as specs das fases** (não é pendência desta spec): números de balanceamento (dano da run, preços, gatilhos finais), lista de relíquias, bosses, eventos narrativos, cenários de xadrez, modelos de missão, lista de conquistas, lista de cosméticos, lista de sons.
 
