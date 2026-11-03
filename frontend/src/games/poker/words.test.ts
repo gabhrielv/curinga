@@ -19,6 +19,19 @@ describe('the table\'s words', () => {
     expect(words.card('poker.spy_card')).toBe('Carta espiã')
   })
 
+  it('names the layers of my win and the ends of the match, with ordinals in each language', () => {
+    expect(words.doubled).toBe('Dobrou!')
+    expect(words.knocked([0])).toBe('Eliminou Ana')
+    expect(words.knocked([0, 2])).toBe('Eliminou Ana e O Maníaco')
+    expect(words.victory).toBe('Vitória')
+    expect(words.out(3)).toBe('Fora em 3º')
+    expect(words.finished(2)).toBe('Terminou em 2º')
+    const en = makeWords(i18n.getFixedT('en'), names, 1, String)
+    expect([en.doubled, en.knocked([2]), en.victory]).toEqual(['Doubled!', 'Knocked out O Maníaco', 'Victory'])
+    expect([1, 2, 3, 4, 11].map((n) => en.out(n))).toEqual(['Out in 1st', 'Out in 2nd', 'Out in 3rd', 'Out in 4th', 'Out in 11th'])
+    expect(en.finished(2)).toBe('Finished 2nd')
+  })
+
   it('tells screen readers what happened, naming me as you', () => {
     expect(words.live({ kind: 'act', seat: 2, action: 'raise', amount: 180 })).toBe('O Maníaco: Aumentou para 180')
     expect(words.live({ kind: 'act', seat: 1, action: 'fold', amount: 0 })).toBe('A Rocha: Desistiu')

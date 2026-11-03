@@ -12,7 +12,7 @@ import type { Camera } from '../render/Renderer'
 import { PokerScene, type RendererLike } from './PokerScene'
 import { type LiveEvent, Stage, type Words } from './stage'
 import { TableController } from './sync'
-import { placeOfSeat } from './world'
+import { type Beat, placeOfSeat } from './world'
 
 export interface Scenario { about: string; seat: number | null; steps: string[]; views: PokerView[] }
 export type ScenarioName = keyof typeof fixtures
@@ -126,6 +126,11 @@ export const WORDS: Words = {
   hand: (rank: HandRank) => rank,
   card: (id) => id,
   plus: (amount) => `+${amount}`,
+  doubled: 'Doubled!',
+  knocked: (seats) => `knocked ${seats.join(',')}`,
+  victory: 'Victory',
+  out: (place) => `out ${place}`,
+  finished: (place) => `finished ${place}`,
   live: (e: LiveEvent) => JSON.stringify(e),
 }
 
@@ -136,6 +141,8 @@ export interface Table {
   staging: boolean[]
   live: string[]
   balances: [number, number][]
+  /** Every beat of the wins and ceremonies, in order, with the balance and the staging's end among them. */
+  ladderLog: Beat[]
   /** Plays everything staged to its end (timelines, flights, leaves) until the table is idle. */
   settle(): Promise<void>
   /** Each view applied and settled in turn (`each` after each one). */
@@ -149,11 +156,15 @@ export function makeTable(o: { phone?: boolean; reduced?: boolean; names?: strin
   const scene = makeScene({ phone: o.phone ?? false, reduced: o.reduced ?? false })
   const format = (n: number) => new Intl.NumberFormat('pt-BR').format(n)
   const stage = new Stage(scene, WORDS, format)
-  const staging: boolean[] = [], live: string[] = [], balances: [number, number][] = []
+  const staging: boolean[] = [], live: string[] = [], balances: [number, number][] = [], ladderLog: Beat[] = []
+  scene.world.trace = ladderLog
   const names = o.names ?? ['Ana', 'A Rocha', 'O Maníaco', 'O Pescador', 'Bia', 'Caio']
   const ctl = new TableController({
     scene, stage, names: () => names,
-    staging: (b) => staging.push(b), onLive: (t) => live.push(t), onBalance: (a, b) => balances.push([a, b]), now: () => 0,
+    staging: (b) => { staging.push(b); ladderLog.push({ step: `staging ${b}` }) },
+    onLive: (t) => live.push(t),
+    onBalance: (a, b) => { balances.push([a, b]); ladderLog.push({ step: 'balance' }) },
+    now: () => 0,
   })
   const settle = async () => {
     for (let i = 0; i < 300; i++) {
@@ -167,7 +178,7 @@ export function makeTable(o: { phone?: boolean; reduced?: boolean; names?: strin
     }
   }
   return {
-    scene, stage, ctl, staging, live, balances, settle,
+    scene, stage, ctl, staging, live, balances, ladderLog, settle,
     async feed(views, each) {
       for (const [i, v] of views.entries()) { ctl.apply(v, {}); await settle(); each?.(i) }
     },

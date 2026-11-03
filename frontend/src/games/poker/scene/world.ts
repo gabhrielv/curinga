@@ -205,6 +205,9 @@ export interface Fx {
 
 export interface Lamp { x: number; z: number; tx: number; tz: number; i: number; ti: number; col: Vec3; tcol: Vec3 }
 
+/** One beat of a win or a ceremony ("arc", "fountain", "name"...); `sig` marks the hand's signature. */
+export interface Beat { step: string; sig?: boolean; cards?: string[]; text?: string; at?: Vec3 }
+
 export interface World {
   phone: boolean
   reduced: boolean
@@ -249,6 +252,8 @@ export interface World {
   timeScale: number
   cigarTip: Vec3 | null
   smokeT: number
+  /** The beats of each win and ceremony, recorded when set (the tests read it). */
+  trace: Beat[] | null
 }
 
 export function createWorld(o: { phone: boolean; reduced: boolean }): World {
@@ -283,6 +288,7 @@ export function createWorld(o: { phone: boolean; reduced: boolean }): World {
     timeScale: 1,
     cigarTip: null,
     smokeT: 0,
+    trace: null,
   }
 }
 

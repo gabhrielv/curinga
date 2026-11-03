@@ -396,6 +396,19 @@
         "wildOn": "Curinga {{card}}",
         "plus": "+{{amount}}"
       },
+      "ladder": {
+        "doubled": "Dobrou!",
+        "knocked": "Eliminou {{names}}",
+        "victory": "Vitória",
+        "out_ordinal_one": "Fora em {{count}}º",
+        "out_ordinal_two": "Fora em {{count}}º",
+        "out_ordinal_few": "Fora em {{count}}º",
+        "out_ordinal_other": "Fora em {{count}}º",
+        "finished_ordinal_one": "Terminou em {{count}}º",
+        "finished_ordinal_two": "Terminou em {{count}}º",
+        "finished_ordinal_few": "Terminou em {{count}}º",
+        "finished_ordinal_other": "Terminou em {{count}}º"
+      },
       "live": {
         "act": "{{name}}: {{said}}",
         "flop": "Flop: {{cards}}",
