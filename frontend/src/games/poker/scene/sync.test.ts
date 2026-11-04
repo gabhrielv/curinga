@@ -189,6 +189,27 @@ describe('the controller tells each view on the table', () => {
     expect(t.scene.renderer.plates.get(placeOfSeat(t.scene.world, 0))!.sub).toBe('wild 7S')
   })
 
+  it('the options of my choice breathe in mint on the table until it closes', async () => {
+    const t = makeTable()
+    await t.feed([SCENARIOS.spy_multiway.views[0]!]) // I (seat 1) choose whom to spy: seats 0 and 2
+    const options = ['s0:0', 's0:1', 's2:0', 's2:1']
+    t.ctl.glow(options)
+    gsap.updateRoot(gsap.globalTimeline.time() + 0.3)
+    for (const k of options) expect(t.stage.card(k).mint, k).toBeGreaterThan(0.2)
+    expect(t.stage.card('s1:0').mint).toBe(0)
+    t.ctl.glow([])
+    gsap.updateRoot(gsap.globalTimeline.time() + 0.3)
+    for (const k of options) expect(t.stage.card(k).mint, k).toBe(0)
+  })
+
+  it('under reduced motion the options of my choice hold a steady mint', async () => {
+    const t = makeTable({ reduced: true })
+    await t.feed([SCENARIOS.wild_on_the_flop.views[3]!])
+    t.ctl.glow(['b0'])
+    expect(t.stage.card('b0').mint).toBeGreaterThan(0.2)
+    expect(gsap.isTweening(t.stage.card('b0'))).toBe(false)
+  })
+
   it('the spied card slides beside its partner and opens only for the spy', async () => {
     for (const [name, spy] of [['spy_multiway', true], ['spy_multiway_bystander', false]] as [ScenarioName, boolean][]) {
       const t = makeTable()

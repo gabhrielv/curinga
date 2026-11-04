@@ -9,7 +9,7 @@
 import type { HandRank, LastHand, PokerView } from '../../../net/protocol'
 import { detectPoker, type PokerRewardEvent } from '../../../rewards/pokerDetect'
 import { defeat, victory } from './ceremony'
-import { chaosEnd, dealExtra, invertBoard, reveal, spyOn, wildReveal } from './chaos'
+import { chaosEnd, dealExtra, invertBoard, pickGlow, reveal, spyOn, wildReveal } from './chaos'
 import { ladder } from './ladder'
 import { modelOf } from './model'
 import type { PokerScene } from './PokerScene'
@@ -62,6 +62,7 @@ export class TableController {
   private holding = false
   private hurryLater = false
   private resultShown = false
+  private glowing: string[] = []
 
   constructor(o: ControllerOpts) {
     this.o = o
@@ -212,6 +213,13 @@ export class TableController {
       const sg = w.signs[placeOfSeat(w, s.seat)]
       if (sg) sg.rest = this.st.words.wildOn(s.wild)
     }
+  }
+
+  /** The options of the choice I am making light in mint on the table (none: the choice closed). */
+  glow(keys: string[]): void {
+    pickGlow(this.st, this.glowing.filter((k) => !keys.includes(k)), false)
+    pickGlow(this.st, keys.filter((k) => !this.glowing.includes(k)), true)
+    this.glowing = keys
   }
 
   /** The lamp, the plate and the hourglass for whoever decides now, with the server's time left. */

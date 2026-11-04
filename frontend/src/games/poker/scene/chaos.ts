@@ -136,12 +136,13 @@ export async function wildReveal(st: Stage, boardIndex: number, mine: boolean, p
   await st.done(tl)
 }
 
-/** The cards I may pick (a Coringa's board cards) breathe in mint until I choose. */
+/** The cards I may pick (a Coringa's board cards, the cards of the seats an Espiã may target) breathe in mint until I choose; under reduced motion they hold it. */
 export function pickGlow(st: Stage, keys: string[], on: boolean): void {
   for (const key of keys) {
     const c = st.card(key)
     gsap.killTweensOf(c, 'mint,light')
-    if (on) { c.mint = 0.2; gsap.to(c, { mint: 0.75, light: c.light + 0.2, duration: 0.55, yoyo: true, repeat: -1, ease: 'sine.inOut' }) }
+    if (on && st.w.reduced) c.mint = 0.6
+    else if (on) { c.mint = 0.2; gsap.to(c, { mint: 0.75, light: c.light + 0.2, duration: 0.55, yoyo: true, repeat: -1, ease: 'sine.inOut' }) }
     else { c.mint = 0; c.light = 0 }
   }
 }
