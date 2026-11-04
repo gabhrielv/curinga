@@ -25,6 +25,12 @@ describe('VictoryScreen', () => {
     expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['1. ana_1 2.340', '2. bia_2 1.610', '3. Bot 3 870'])
   })
 
+  it('draws its crown, not a font glyph', () => {
+    render(<VictoryScreen result={result} me={0} names={result.seats} isHost onRematch={vi.fn()} onClose={vi.fn()} />)
+    expect(screen.getByTestId('victory-crown').tagName.toLowerCase()).toBe('svg')
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/♛/)
+  })
+
   it('puts focus on its first button and lets the host rematch', async () => {
     const onRematch = vi.fn()
     render(<VictoryScreen result={result} me={0} names={result.seats} isHost onRematch={onRematch} onClose={vi.fn()} />)

@@ -10,6 +10,18 @@ import { countUp, shake, Timeline } from './effects'
 
 const index = (i: number) => ({ '--i': i }) as CSSProperties
 
+/** The ceremony's crown, drawn: five stepped points with their jewels over a banded rim. */
+function Crown() {
+  return (
+    <svg data-testid="victory-crown" aria-hidden viewBox="0 0 64 50" className="victory-crown h-14 w-auto text-ceremony" fill="currentColor">
+      <path d="M8 36V18l6 10 6-14 6 14 6-18 6 18 6-14 6 14 6-10v18Z" />
+      <circle cx="8" cy="15" r="2.6" /><circle cx="20" cy="11" r="2.6" /><circle cx="32" cy="6.5" r="3.2" /><circle cx="44" cy="11" r="2.6" /><circle cx="56" cy="15" r="2.6" />
+      <rect x="6" y="38" width="52" height="8" rx="1.5" />
+      <rect x="10" y="41" width="44" height="2" fill="#000" opacity="0.35" />
+    </svg>
+  )
+}
+
 /**
  * The match victory (spec §5.4): black and ceremony gold over the room. The crown drops, "Vitória"
  * bounces in letter by letter under a confetti rain, the final total counts up with the fire aura,
@@ -82,7 +94,7 @@ export function VictoryScreen({ result, me, names, isHost, kit = false, onRematc
     <div ref={dialog} role="dialog" aria-modal="true" aria-label={title} onKeyDown={trap}
       className="victory-in fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-[radial-gradient(70%_50%_at_50%_40%,rgb(32_22_0/0.98),rgb(0_0_0/0.99))] p-6">
       <div ref={panel} className="flex w-full max-w-sm flex-col items-center gap-4 text-center">
-        <span aria-hidden className="victory-crown font-display text-6xl leading-none text-ceremony">♛︎</span>
+        <Crown />
         <h2 aria-hidden className="font-display text-5xl leading-tight text-ceremony sm:text-6xl">
           {[...title].map((letter, i) => <span key={i} className="victory-letter" style={index(i)}>{letter}</span>)}
         </h2>
