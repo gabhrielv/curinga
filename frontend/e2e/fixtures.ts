@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { expect, type Browser, type BrowserContext, type Page, type TestInfo } from '@playwright/test'
 
 /** Another browser for the same project (desktop or phone), with its own cookies. */
@@ -131,4 +133,62 @@ export async function playPokerUntilPodium(page: Page): Promise<{ actions: numbe
   await page.getByRole('dialog', { name: 'Vitória' }).getByRole('button', { name: 'Continuar' })
     .click({ timeout: 8_000 }).catch(() => {})
   return log
+}
+
+/** A poker match the browser plays against the engine's own recorded views (fixtures/views.json, written by
+ * backend/scripts/poker_view_fixtures.py), not against the server: the room's WebSocket is routed. The page
+ * gets the room and the scenario's view `from`; each intent it sends is recorded, and the views that follow
+ * are sent up to the next one that asks me (the bots' actions come with them). Signed in first (the room
+ * page asks the real API who I am). Returns the intents sent and the scenario. */
+export interface RoutedMatch {
+  /** The room's link to open. */
+  path: string
+  sent: { kind: string; index?: number; card?: string; target?: number }[]
+  scenario: { seat: number; steps: string[]; views: PokerFixtureView[] }
+  /** The index of the last view sent. */
+  at: () => number
+}
+export interface PokerFixtureView {
+  to_act: number | null
+  board: string[]
+  seats: { seat: number; wild: string | null; choosing?: boolean }[]
+  you: { seat: number; spied: { seat: number; card: string; index: number } | null; needs: { card?: string[]; target?: number[] }[] } | null
+}
+
+export async function routeMatch(page: Page, name: string, opts: { from?: number } = {}): Promise<RoutedMatch> {
+  const all = JSON.parse(readFileSync(fileURLToPath(new URL('../src/games/poker/fixtures/views.json', import.meta.url)), 'utf8')) as Record<string, RoutedMatch['scenario']>
+  const scenario = all[name]!
+  const me = await page.evaluate(async () => (await (await fetch('/api/me')).json()) as { id: string; username: string })
+  const n = (scenario.views[0] as unknown as { seats: unknown[] }).seats.length
+  const styles = ['rock', 'maniac', 'fisher']
+  const seats = Array.from({ length: n }, (_, seat) => seat === scenario.seat
+    ? { kind: 'user', name: me.username, user_id: me.id, connected: true, bot_controlled: false, bot_style: null }
+    : { kind: 'bot', name: 'Bot', user_id: null, connected: true, bot_controlled: false, bot_style: styles[seat % 3] })
+  const config = { game: 'poker', seats: n, events_mode: 'random', chosen_events: [], fill_with_bots: true, blind_speed: 'normal', hand_limit: 30, starting_chips: 1000 }
+  const room = {
+    id: 'room-routed', game: 'poker', config, host_id: me.id, closed: false,
+    lobby: Array.from({ length: n }, (_, seat) => (seat === scenario.seat ? { user_id: me.id, name: me.username, connected: true } : null)),
+    members: [{ user_id: me.id, name: me.username }],
+    match: { id: 'match-routed', commit: 'ab', version: 1, finished: false, seats },
+  }
+  const sent: RoutedMatch['sent'] = []
+  let i = opts.from ?? 0
+  const asksMe = (v: PokerFixtureView) => v.to_act === scenario.seat || v.seats[scenario.seat]?.choosing === true
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    const view = () => ws.send(JSON.stringify({
+      type: 'match_view', match_id: 'match-routed', version: i + 1, seat: scenario.seat, view: scenario.views[i],
+      deadlines: { [scenario.seat]: Date.now() + 30_000 }, clock_started_at: null,
+    }))
+    ws.onMessage((raw) => {
+      const msg = JSON.parse(String(raw)) as { type: string; action?: RoutedMatch['sent'][number] }
+      if (msg.type === 'join_room') { ws.send(JSON.stringify({ type: 'room_state', room })); view() }
+      else if (msg.type === 'ping') ws.send(JSON.stringify({ type: 'pong' }))
+      else if (msg.type === 'intent' && msg.action) {
+        sent.push(msg.action)
+        // my action, then the bots' up to my next decision
+        while (i < scenario.views.length - 1) { i++; view(); if (asksMe(scenario.views[i]!)) break }
+      }
+    })
+  })
+  return { path: `/r/${'a'.repeat(43)}`, sent, scenario, at: () => i }
 }
