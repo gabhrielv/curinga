@@ -325,7 +325,7 @@ A tela inteira é a mesa: feltro de ponta a ponta, o couro como moldura nas bord
 5. Os bots vencem o bot ingênuo com significância estatística e decidem em menos de 100 ms.
 6. O 21 continua funcionando, agora com eventos aleatórios; partidas antigas recusam o replay com a mensagem clara.
 7. **(20/10)** Com eventos ligados, cada jogador recebe e joga as suas cartas; elas valem na hora, só para quem jogou (menos a Mão invertida), com as escolhas do Coringa e da Espiã; nada é anunciado antes.
-8. **(20/10)** A mesa do motor joga a partida inteira no desktop e no celular, a 60 fps no iGPU de referência, e o teste de encaixe passa nos tamanhos de referência.
+8. **(20/10)** A mesa do motor joga a partida inteira no desktop e no celular, a 60 fps no iGPU de referência, e o teste de encaixe passa nos tamanhos de referência. *Revisado em 03/11:* os 60 fps são medidos e buscados na etapa de otimização (F6 da spec principal, §16); a F2 entrega a mesa jogando a partida inteira e o teste de encaixe. **Cumprido em 04/11** (a parte da F2): os E2E jogam a partida inteira na mesa do motor no desktop e no celular, com o caos e as escolhas do Coringa e da Espiã (`poker.spec.ts`, `poker-choices.spec.ts`, `PW_GPU=1`), e o teste de encaixe passa nos tamanhos de referência (`scene/fit.test.ts`).
 
 ## 12. Fora de escopo
 

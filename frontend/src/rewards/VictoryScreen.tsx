@@ -10,17 +10,32 @@ import { countUp, shake, Timeline } from './effects'
 
 const index = (i: number) => ({ '--i': i }) as CSSProperties
 
+/** The ceremony's crown, drawn: five stepped points with their jewels over a banded rim. */
+function Crown() {
+  return (
+    <svg data-testid="victory-crown" aria-hidden viewBox="0 0 64 50" className="victory-crown h-14 w-auto text-ceremony" fill="currentColor">
+      <path d="M8 36V18l6 10 6-14 6 14 6-18 6 18 6-14 6 14 6-10v18Z" />
+      <circle cx="8" cy="15" r="2.6" /><circle cx="20" cy="11" r="2.6" /><circle cx="32" cy="6.5" r="3.2" /><circle cx="44" cy="11" r="2.6" /><circle cx="56" cy="15" r="2.6" />
+      <rect x="6" y="38" width="52" height="8" rx="1.5" />
+      <rect x="10" y="41" width="44" height="2" fill="#000" opacity="0.35" />
+    </svg>
+  )
+}
+
 /**
  * The match victory (spec §5.4): black and ceremony gold over the room. The crown drops, "Vitória"
  * bounces in letter by letter under a confetti rain, the final total counts up with the fire aura,
- * then the podium slides in. A modal dialog: focus starts on its first button and stays inside,
- * Escape closes it.
+ * then the podium slides in. After a table in the matter and light kit (poker, DESIGN.md §6) the
+ * table has already rained its gold leaf: no confetti and no fire aura. A modal dialog: focus starts
+ * on its first button and stays inside, Escape closes it.
  */
-export function VictoryScreen({ result, me, names, isHost, onRematch, onClose }: {
+export function VictoryScreen({ result, me, names, isHost, kit = false, onRematch, onClose }: {
   result: MatchResult
   me: number
   names: string[]
   isHost: boolean
+  /** The match ended on a table in the kit, whose ceremony already played. */
+  kit?: boolean
   onRematch: () => void
   onClose: () => void
 }) {
@@ -41,11 +56,11 @@ export function VictoryScreen({ result, me, names, isHost, onRematch, onClose }:
     dialog.current?.querySelector('button')?.focus()
     const tl = new Timeline()
     tl.at(0, chord)
-    for (let at = 0; at < 2600; at += 50) tl.at(at, rainDrop)
+    if (!kit) for (let at = 0; at < 2600; at += 50) tl.at(at, rainDrop)
     countUp(tl, total.current, {
       from: 0, to: mine, ms: 2200, intensity: 4, delay: 1000, format: (n) => format.format(n), aura: aura.current,
       done: () => {
-        burstVictory()
+        if (!kit) burstVictory()
         shake(tl, panel.current, 6, 420)
       },
     })
@@ -79,15 +94,15 @@ export function VictoryScreen({ result, me, names, isHost, onRematch, onClose }:
     <div ref={dialog} role="dialog" aria-modal="true" aria-label={title} onKeyDown={trap}
       className="victory-in fixed inset-0 z-50 flex items-center justify-center overflow-y-auto overscroll-contain bg-[radial-gradient(70%_50%_at_50%_40%,rgb(32_22_0/0.98),rgb(0_0_0/0.99))] p-6">
       <div ref={panel} className="flex w-full max-w-sm flex-col items-center gap-4 text-center">
-        <span aria-hidden className="victory-crown font-display text-6xl leading-none text-ceremony">♛︎</span>
+        <Crown />
         <h2 aria-hidden className="font-display text-5xl leading-tight text-ceremony sm:text-6xl">
           {[...title].map((letter, i) => <span key={i} className="victory-letter" style={index(i)}>{letter}</span>)}
         </h2>
         <div className="flex flex-col items-center gap-1">
           <span className="text-sm font-semibold text-ivory-dim">{t('victory.total')}</span>
           <span className="relative font-display text-5xl text-gold-light tabular-nums">
-            <span ref={aura} aria-hidden
-              className="pointer-events-none absolute -inset-x-8 -inset-y-6 rounded-full bg-[radial-gradient(closest-side,rgb(255_170_40/0.85),rgb(255_90_10/0.4)_55%,transparent)] opacity-0 blur-[6px]" />
+            {!kit && <span ref={aura} aria-hidden data-testid="victory-aura"
+              className="pointer-events-none absolute -inset-x-8 -inset-y-6 rounded-full bg-[radial-gradient(closest-side,rgb(255_170_40/0.85),rgb(255_90_10/0.4)_55%,transparent)] opacity-0 blur-[6px]" />}
             <span className="sr-only">{format.format(mine)}</span>
             <span ref={total} data-testid="victory-total" aria-hidden className="relative">{format.format(reduced ? mine : 0)}</span>
           </span>

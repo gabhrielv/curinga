@@ -177,19 +177,23 @@
     "poker": {
       "wild_card": {
         "name": "Coringa",
-        "desc": "Quem jogou escolhe uma carta da mesa que vale qualquer carta, só para si, nesta mão."
+        "desc": "Quem jogou escolhe uma carta da mesa que vale qualquer carta, só para si, nesta mão.",
+        "rule": "Uma carta da mesa vira curinga só para quem jogou"
       },
       "inverted_hand": {
         "name": "Mão invertida",
-        "desc": "No showdown, a mão mais fraca leva cada pote."
+        "desc": "No showdown, a mão mais fraca leva cada pote.",
+        "rule": "Nesta mão, cada pote vai para a mão mais fraca"
       },
       "spy_card": {
         "name": "Carta espiã",
-        "desc": "Quem jogou vê uma das cartas de um adversário nesta mão."
+        "desc": "Quem jogou vê uma das cartas de um adversário nesta mão.",
+        "rule": "Quem jogou vê uma carta de outro jogador"
       },
       "three_cards": {
         "name": "Três cartas",
-        "desc": "Quem jogou recebe uma terceira carta nesta mão."
+        "desc": "Quem jogou recebe uma terceira carta nesta mão.",
+        "rule": "Quem jogou recebe uma 3ª carta"
       }
     },
     "chess": {
@@ -384,6 +388,103 @@
           "line1": "Uma carta a mais",
           "line2": "até o fim da mão"
         }
+      },
+      "plate": {
+        "call": "Paga {{amount}}",
+        "bet": "Aposta {{amount}}",
+        "raise": "Aumenta {{amount}}",
+        "fold": "Desiste",
+        "timeOut": "Tempo esgotado",
+        "check": "Passa",
+        "allIn": "All-in",
+        "wildOn": "Curinga {{card}}",
+        "plus": "+{{amount}}"
+      },
+      "hud": {
+        "region": "Mesa de poker",
+        "chaos": "Caos",
+        "chaosNone": "Sem caos ativo",
+        "chaosNoneDesc": "Cada jogador tem suas cartas de caos e pode jogá-las na sua vez",
+        "chaosOff": "Caos desligado",
+        "chaosOffDesc": "Poker clássico",
+        "whose": "{{card}} ({{owners}})",
+        "you": "Você",
+        "youShort": "você",
+        "balance": "Seu saldo",
+        "streak_one": "<b>{{count}}</b> seguida",
+        "streak_other": "<b>{{count}}</b> seguidas",
+        "potLine": "Pote {{pot}} · Blinds {{small}}/{{big}}",
+        "yourTurn": "Sua vez",
+        "out": "Fora da partida",
+        "actions": "Suas ações",
+        "bet": "Apostar {{amount}}",
+        "rematch": "Revanche",
+        "lobby": "Voltar à sala",
+        "raiseTo": "Aumentar para",
+        "raiseShort": "Aumentar",
+        "myHand": "Suas cartas",
+        "myChaos": "Suas cartas de caos",
+        "play": "Jogar a carta",
+        "keep": "Guardar",
+        "now": "Vale na hora, nesta mão.",
+        "back": "Voltar",
+        "noGL": "Este navegador não consegue desenhar a mesa (WebGL 2 desligado)",
+        "reload": "Recarregar",
+        "loading": "Preparando a mesa…",
+        "seats": "Lugares",
+        "srSeat": "{{name}}: {{chips}} fichas",
+        "srBet": "aposta {{amount}}",
+        "srTurn": "na vez",
+        "srBoard": "Mesa: {{cards}}",
+        "srBoardEmpty": "Mesa vazia",
+        "srSpied_ordinal_one": "A {{count}}ª carta de {{name}} é {{card}}",
+        "srSpied_ordinal_two": "A {{count}}ª carta de {{name}} é {{card}}",
+        "srSpied_ordinal_few": "A {{count}}ª carta de {{name}} é {{card}}",
+        "srSpied_ordinal_other": "A {{count}}ª carta de {{name}} é {{card}}",
+        "srMine": "Suas cartas: {{cards}}"
+      },
+      "gestures": {
+        "drag": "Arraste para a mesa",
+        "dropToFold": "Solte para desistir",
+        "checkIsFree": "Passar é grátis: toque duas vezes na mesa",
+        "payFirst": "Para continuar, pague {{amount}}"
+      },
+      "ladder": {
+        "doubled": "Dobrou!",
+        "knocked": "Eliminou {{names}}",
+        "victory": "Vitória",
+        "out_ordinal_one": "Fora em {{count}}º",
+        "out_ordinal_two": "Fora em {{count}}º",
+        "out_ordinal_few": "Fora em {{count}}º",
+        "out_ordinal_other": "Fora em {{count}}º",
+        "finished_ordinal_one": "Terminou em {{count}}º",
+        "finished_ordinal_two": "Terminou em {{count}}º",
+        "finished_ordinal_few": "Terminou em {{count}}º",
+        "finished_ordinal_other": "Terminou em {{count}}º"
+      },
+      "live": {
+        "act": "{{name}}: {{said}}",
+        "flop": "Flop: {{cards}}",
+        "turn": "Turn: {{cards}}",
+        "river": "River: {{cards}}",
+        "won": "{{names}} ganhou {{amount}}",
+        "wonHand": "{{names}} ganhou {{amount}} com {{hand}}",
+        "youWon": "Você ganhou {{amount}}",
+        "youWonHand": "Você ganhou {{amount}} com {{hand}}",
+        "chaos": "{{name}} jogou {{card}}",
+        "chaosYou": "Você jogou {{card}}",
+        "spy": "{{spy}} espiou {{target}}",
+        "spyYou": "Você espiou {{target}}",
+        "spiedYou": "{{spy}} espiou você",
+        "wonMany": "{{names}} ganharam {{amount}}",
+        "wonManyHand": "{{names}} ganharam {{amount}} com {{hand}}",
+        "and": " e "
+      },
+      "suits": {
+        "S": "♠",
+        "H": "♥",
+        "D": "♦",
+        "C": "♣"
       }
     }
   },

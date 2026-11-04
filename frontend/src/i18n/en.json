@@ -177,19 +177,23 @@
     "poker": {
       "wild_card": {
         "name": "Wild card",
-        "desc": "Whoever played it picks a board card that counts as any card, for them alone, this hand."
+        "desc": "Whoever played it picks a board card that counts as any card, for them alone, this hand.",
+        "rule": "A board card turns wild for whoever played it"
       },
       "inverted_hand": {
         "name": "Inverted hand",
-        "desc": "At the showdown the weakest hand takes each pot."
+        "desc": "At the showdown the weakest hand takes each pot.",
+        "rule": "This hand, each pot goes to the weaker hand"
       },
       "spy_card": {
         "name": "Spy card",
-        "desc": "Whoever played it sees one of an opponent's cards this hand."
+        "desc": "Whoever played it sees one of an opponent's cards this hand.",
+        "rule": "Whoever played it sees another player's card"
       },
       "three_cards": {
         "name": "Three cards",
-        "desc": "Whoever played it gets a third card this hand."
+        "desc": "Whoever played it gets a third card this hand.",
+        "rule": "Whoever played it gets a 3rd card"
       }
     },
     "chess": {
@@ -384,6 +388,103 @@
           "line1": "One more card",
           "line2": "to the end of the hand"
         }
+      },
+      "plate": {
+        "call": "Calls {{amount}}",
+        "bet": "Bets {{amount}}",
+        "raise": "Raises to {{amount}}",
+        "fold": "Folds",
+        "timeOut": "Time out",
+        "check": "Checks",
+        "allIn": "All-in",
+        "wildOn": "Wild {{card}}",
+        "plus": "+{{amount}}"
+      },
+      "hud": {
+        "region": "Poker table",
+        "chaos": "Chaos",
+        "chaosNone": "No chaos active",
+        "chaosNoneDesc": "Each player holds chaos cards and may play them on their turn",
+        "chaosOff": "Chaos off",
+        "chaosOffDesc": "Classic poker",
+        "whose": "{{card}} ({{owners}})",
+        "you": "You",
+        "youShort": "you",
+        "balance": "Your balance",
+        "streak_one": "<b>{{count}}</b> in a row",
+        "streak_other": "<b>{{count}}</b> in a row",
+        "potLine": "Pot {{pot}} · Blinds {{small}}/{{big}}",
+        "yourTurn": "Your turn",
+        "out": "Out of the match",
+        "actions": "Your actions",
+        "bet": "Bet {{amount}}",
+        "rematch": "Rematch",
+        "lobby": "Back to the room",
+        "raiseTo": "Raise to",
+        "raiseShort": "Raise",
+        "myHand": "Your cards",
+        "myChaos": "Your chaos cards",
+        "play": "Play the card",
+        "keep": "Keep",
+        "now": "It acts at once, in this hand.",
+        "back": "Back",
+        "noGL": "This browser cannot draw the table (WebGL 2 is off)",
+        "reload": "Reload",
+        "loading": "Setting the table…",
+        "seats": "Seats",
+        "srSeat": "{{name}}: {{chips}} chips",
+        "srBet": "bet {{amount}}",
+        "srTurn": "to act",
+        "srBoard": "Board: {{cards}}",
+        "srBoardEmpty": "Empty board",
+        "srSpied_ordinal_one": "{{name}}'s {{count}}st card is {{card}}",
+        "srSpied_ordinal_two": "{{name}}'s {{count}}nd card is {{card}}",
+        "srSpied_ordinal_few": "{{name}}'s {{count}}rd card is {{card}}",
+        "srSpied_ordinal_other": "{{name}}'s {{count}}th card is {{card}}",
+        "srMine": "Your cards: {{cards}}"
+      },
+      "gestures": {
+        "drag": "Drag onto the felt",
+        "dropToFold": "Let go to fold",
+        "checkIsFree": "Checking is free: tap the table twice",
+        "payFirst": "To go on, pay {{amount}}"
+      },
+      "ladder": {
+        "doubled": "Doubled!",
+        "knocked": "Knocked out {{names}}",
+        "victory": "Victory",
+        "out_ordinal_one": "Out in {{count}}st",
+        "out_ordinal_two": "Out in {{count}}nd",
+        "out_ordinal_few": "Out in {{count}}rd",
+        "out_ordinal_other": "Out in {{count}}th",
+        "finished_ordinal_one": "Finished {{count}}st",
+        "finished_ordinal_two": "Finished {{count}}nd",
+        "finished_ordinal_few": "Finished {{count}}rd",
+        "finished_ordinal_other": "Finished {{count}}th"
+      },
+      "live": {
+        "act": "{{name}}: {{said}}",
+        "flop": "Flop: {{cards}}",
+        "turn": "Turn: {{cards}}",
+        "river": "River: {{cards}}",
+        "won": "{{names}} won {{amount}}",
+        "wonHand": "{{names}} won {{amount}} with {{hand}}",
+        "youWon": "You won {{amount}}",
+        "youWonHand": "You won {{amount}} with {{hand}}",
+        "chaos": "{{name}} played {{card}}",
+        "chaosYou": "You played {{card}}",
+        "spy": "{{spy}} spied on {{target}}",
+        "spyYou": "You spied on {{target}}",
+        "spiedYou": "{{spy}} spied on you",
+        "wonMany": "{{names}} won {{amount}}",
+        "wonManyHand": "{{names}} won {{amount}} with {{hand}}",
+        "and": " and "
+      },
+      "suits": {
+        "S": "♠",
+        "H": "♥",
+        "D": "♦",
+        "C": "♣"
       }
     }
   },

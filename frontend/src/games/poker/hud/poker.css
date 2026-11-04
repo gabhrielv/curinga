@@ -1,0 +1,137 @@
+/* The poker table's HUD over the engine canvas, ported from the approved mockup "poker-motor"
+   (DESIGN.md §10): a mint cartouche for the chaos, brass and lacquer plates for the actions. */
+.poker-table {
+  position: fixed; inset: 0; z-index: 40;
+  background: #050807; color: var(--color-ivory);
+  font-family: var(--font-body); font-weight: 600; font-synthesis: none;
+  overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+}
+.poker-table button { font: inherit; color: inherit; }
+.poker-table :focus-visible { outline: 3px solid var(--color-gold-light); outline-offset: 2px; }
+.pk-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+.pk-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.pk-hud { position: absolute; z-index: 2; }
+
+/* ---------- the chaos cartouche ---------- */
+.pk-chaos-wrap { left: 50%; top: 16px; transform: translateX(-50%); display: grid; justify-items: center; pointer-events: none; }
+.pk-chaos { width: 470px; max-width: calc(100vw - 32px); background: var(--color-chaos-ink); padding: 10px 40px 12px; text-align: center; box-sizing: border-box; position: relative;
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%); }
+.pk-chaos::before { content: ""; position: absolute; inset: 0; background: var(--color-chaos-mint);
+  clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%,
+    2px 50%, 17px calc(100% - 2px), calc(100% - 17px) calc(100% - 2px), calc(100% - 2px) 50%, calc(100% - 17px) 2px, 17px 2px, 2px 50%); }
+.pk-chaos::after { content: ""; position: absolute; inset: 5px 8px; border-top: 1px solid rgb(60 255 208 / .35); border-bottom: 1px solid rgb(60 255 208 / .35); }
+.pk-chaos-name { font-family: var(--font-display); font-weight: 400; font-size: 1.45rem; color: var(--color-chaos-mint); line-height: 1.15; }
+.pk-chaos-desc { font-size: .9rem; color: var(--color-chaos-text); margin-top: 2px; }
+.pk-chaos[data-state="off"] { background: rgb(10 16 13 / .86); }
+.pk-chaos[data-state="off"]::before { background: rgb(212 175 55 / .55); }
+.pk-chaos[data-state="off"]::after { border-color: rgb(212 175 55 / .2); }
+.pk-chaos[data-state="off"] .pk-chaos-name { color: var(--color-ivory-dim); font-size: 1.12rem; }
+.pk-chaos[data-state="off"] .pk-chaos-desc { color: var(--color-ivory-dim); }
+.pk-chaos.fire { animation: pk-chaos-fire 1.1s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes pk-chaos-fire { 0% { transform: scale(.9); filter: brightness(1.8); } 25% { transform: scale(1.08); filter: brightness(1.5); } 100% { transform: scale(1); filter: none; } }
+.pk-toast { margin-top: 8px; max-width: min(480px, calc(100vw - 32px)); box-sizing: border-box; padding: 6px 18px 5px; border-radius: 999px; text-align: center;
+  font-size: .9rem; color: var(--color-gold-light); background: linear-gradient(180deg, #1f180a, #090703); border: 1px solid rgb(243 221 146 / .7); box-shadow: 0 8px 22px rgb(0 0 0 / .55); }
+
+/* ---------- the corner: the hand of the match and the pause ---------- */
+.pk-corner { position: absolute; z-index: 3; top: 14px; right: 14px; display: flex; align-items: center; gap: 10px; }
+.pk-hand-of { font-size: .85rem; color: var(--color-ivory-dim); white-space: nowrap; }
+
+/* ---------- the bar: brass and lacquer plates ---------- */
+.pk-bar { position: absolute; z-index: 3; left: 50%; bottom: 18px; transform: translateX(-50%); width: min(1160px, calc(100% - 48px));
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 18px; }
+.pk-me { display: grid; gap: 2px; min-width: 170px; }
+.pk-me-row { display: flex; align-items: baseline; gap: 10px; }
+.pk-bal { display: inline-block; transform-origin: left 70%; cursor: grab; touch-action: none; font-family: var(--font-display); font-weight: 400; font-size: 2.1rem; line-height: 1; color: var(--color-gold-light);
+  font-variant-numeric: tabular-nums; text-shadow: 0 2px 10px rgb(0 0 0 / .7); }
+.pk-hand-name { font-size: .95rem; color: var(--color-ivory); }
+.pk-hand-name.inv { color: var(--color-chaos-mint); }
+.pk-streak { font-size: .8rem; letter-spacing: .04em; color: var(--color-gold-light); border: 1px solid rgb(212 175 55 / .55); border-radius: 999px; padding: .12rem .55rem; background: rgb(20 14 6 / .55); }
+.pk-streak b { font-family: var(--font-display); font-weight: 400; font-size: 1rem; margin-right: .2rem; }
+.pk-gain { font-family: var(--font-display); font-size: 1.15rem; color: var(--color-gold-light); text-shadow: 0 2px 8px rgb(0 0 0 / .7); display: inline-block; animation: pk-gain 2.1s ease-out forwards; }
+@keyframes pk-gain { 0% { opacity: 0; transform: translateY(8px) scale(.8); } 16% { opacity: 1; transform: none; } 76% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
+.pk-pot-line { font-size: .85rem; color: var(--color-ivory-dim); }
+.pk-pot-line b { font-family: var(--font-display); font-weight: 400; color: var(--color-gold-light); font-size: 1rem; font-variant-numeric: tabular-nums; }
+.pk-turn { justify-self: center; display: inline-flex; white-space: nowrap; flex-shrink: 0; align-items: baseline; gap: 8px; font-size: .9rem; color: var(--color-gold-light); border: 1px solid rgb(243 221 146 / .7); border-radius: 999px;
+  padding: 5px 14px 4px; background: linear-gradient(180deg, #1f180a, #090703); }
+.pk-turn b { font-family: var(--font-display); font-weight: 400; font-size: 1.1rem; font-variant-numeric: tabular-nums; min-width: 2ch; text-align: right; }
+.pk-turn[data-late] { color: var(--color-danger); border-color: var(--color-danger); }
+.pk-acts { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+.pk-btn { min-height: 46px; min-width: 46px; padding: 0 20px; border-radius: 999px; border: 1px solid var(--color-gold); color: var(--color-gold-light); cursor: pointer; white-space: nowrap;
+  font-weight: 700; font-size: .98rem; background: linear-gradient(180deg, #13211a, #070d0a); box-shadow: inset 0 1px 0 rgb(255 240 200 / .10), 0 3px 0 rgb(0 0 0 / .55);
+  transition: transform .12s cubic-bezier(.16, 1, .3, 1), box-shadow .12s, opacity .2s; }
+.pk-btn b { font-family: var(--font-display); font-weight: 400; font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.pk-btn:hover:not(:disabled) { transform: translateY(-1px); }
+.pk-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: inset 0 1px 0 rgb(255 240 200 / .10), 0 1px 0 rgb(0 0 0 / .55); }
+.pk-btn:disabled { opacity: .42; cursor: default; }
+.pk-btn.primary { color: var(--color-room); border-color: #7a5a14; background: linear-gradient(180deg, #fff0b8 0%, #e2c065 26%, #c9a23c 62%, #9a7826 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .55), inset 0 -2px 0 rgb(90 64 16 / .55), 0 3px 0 rgb(0 0 0 / .55); text-shadow: 0 1px 0 rgb(255 244 210 / .5); }
+.pk-btn.danger { border-color: var(--color-bordeaux-light); color: var(--color-bordeaux-light); background: linear-gradient(180deg, #2a0811, #12040a); }
+.pk-btn.small { min-height: 40px; padding: 0 14px; font-size: .88rem; }
+.pk-btn.chaos { border-color: var(--color-chaos-mint); color: var(--color-chaos-mint); background: var(--color-chaos-ink); }
+.pk-btn.mint { background: var(--color-chaos-mint); color: var(--color-chaos-ink); border-color: var(--color-chaos-mint); box-shadow: 0 3px 0 rgb(0 0 0 / .5); }
+.pk-btn .short { display: none; }
+.pk-sizing { display: flex; align-items: center; gap: 8px; }
+.pk-range { width: 150px; accent-color: var(--color-gold); }
+.pk-my-chaos { display: flex; gap: 6px; }
+.pk-spent { font-family: var(--font-display); font-weight: 400; font-size: 1.3rem; color: var(--color-gold-light); padding: 0 8px; }
+
+/* the word under my finger while I drag my chips or my cards (the gestures) */
+.pk-drag-label { position: absolute; z-index: 5; pointer-events: none; font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; color: var(--color-gold-light);
+  background: rgb(8 6 3 / .85); border: 1px solid rgb(243 221 146 / .6); border-radius: 999px; padding: 4px 14px 2px; white-space: nowrap; translate: -50% -100%; }
+
+/* ---------- the choice panel (a Coringa, the Espiã) ---------- */
+.pk-choice { left: 50%; top: 104px; transform: translateX(-50%); z-index: 7; display: grid; justify-items: center; gap: 8px; padding: 12px 16px; border-radius: 10px;
+  background: var(--color-chaos-ink); border: 1px solid var(--color-chaos-mint); box-shadow: 0 16px 40px rgb(0 0 0 / .6); max-width: calc(100vw - 24px); box-sizing: border-box; }
+.pk-choice-title { font-family: var(--font-display); font-weight: 400; color: var(--color-chaos-mint); font-size: 1.05rem; text-align: center; }
+.pk-choice-opts { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.pk-choice-opts .pk-btn { min-width: 56px; font-size: 1.1rem; }
+.pk-choice-opts .pk-btn.red { color: #8c1527; }
+
+/* ---------- a chaos card: play it or keep it ---------- */
+.pk-modal { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; padding: 16px; background: rgb(3 6 5 / .6); }
+.pk-modal-box { width: min(380px, 100%); box-sizing: border-box; border-radius: 10px; padding: 22px 24px 18px; background: var(--color-chaos-ink); border: 1px solid var(--color-chaos-mint);
+  box-shadow: inset 0 0 0 4px var(--color-chaos-ink), inset 0 0 0 5px rgb(60 255 208 / .35), 0 24px 60px rgb(0 0 0 / .7); }
+.pk-modal-box h3 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: 1.6rem; color: var(--color-chaos-mint); }
+.pk-modal-box p { margin: 6px 0 16px; color: var(--color-chaos-text); }
+.pk-modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+
+/* ---------- what can be tapped on the canvas ---------- */
+.pk-key { position: absolute; z-index: 4; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 6px; }
+.pk-key[data-passive] { pointer-events: none; }
+
+/* ---------- veils: loading, no WebGL ---------- */
+.pk-veil { position: absolute; inset: 0; z-index: 20; background: var(--color-room); display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 16px; }
+.pk-veil h2 { font-family: var(--font-display); font-weight: 400; color: var(--color-gold-light); font-size: 2.75rem; margin: 0; }
+.pk-veil p { margin: 0; color: var(--color-ivory-dim); max-width: 34ch; }
+
+/* ---------- phone: the whole screen is the table ---------- */
+.poker-table[data-phone] .pk-chaos-wrap { top: 8px; left: 10px; right: calc(var(--corner-w, 70px) + 16px); transform: none; }
+.poker-table[data-phone] .pk-chaos { width: 100%; padding: 4px 22px 6px; }
+.poker-table[data-phone] .pk-chaos-name { font-size: 1rem; }
+.poker-table[data-phone] .pk-chaos[data-state="off"] .pk-chaos-name { font-size: .95rem; }
+.poker-table[data-phone] .pk-chaos-desc { font-size: .72rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.poker-table[data-phone] .pk-toast { font-size: .78rem; padding: 4px 12px 3px; border-radius: 12px; }
+.poker-table[data-phone] .pk-corner { top: 8px; right: 8px; flex-direction: column; align-items: flex-end; gap: 4px; }
+.poker-table[data-phone] .pk-hand-of { font-size: .72rem; }
+.poker-table[data-phone] .pk-bar { left: 8px; right: 8px; bottom: 8px; width: auto; transform: none; grid-template-columns: 1fr; gap: 6px; }
+.poker-table[data-phone] .pk-me { position: absolute; left: 6px; bottom: calc(100% + 26px); min-width: 0; max-width: 46%; }
+.poker-table[data-phone] .pk-me-row { flex-direction: column; align-items: flex-start; gap: 2px; }
+.poker-table[data-phone] .pk-bal { font-size: 1.5rem; }
+.poker-table[data-phone] .pk-hand-name { font-size: .8rem; }
+.poker-table[data-phone] .pk-pot-line { font-size: .75rem; }
+.poker-table[data-phone] .pk-turn { position: absolute; left: 6px; bottom: calc(100% + 92px); font-size: .8rem; }
+.poker-table[data-phone] .pk-acts { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 6px; }
+.poker-table[data-phone] .pk-acts .pk-btn { padding: 0 8px; font-size: .82rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.poker-table[data-phone] .pk-btn .short { display: inline; }
+.poker-table[data-phone] .pk-btn .long { display: none; }
+.poker-table[data-phone] .pk-sizing { grid-column: 1 / -1; order: -1; }
+.poker-table[data-phone] .pk-range { flex: 1; width: auto; }
+.poker-table[data-phone] .pk-spent { grid-column: 1 / -1; text-align: center; }
+/* my chaos cards stand on the felt: the buttons stay for the keyboard and the screen readers */
+.poker-table[data-phone] .pk-my-chaos { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.poker-table[data-phone] .pk-choice { top: 74px; width: calc(100% - 24px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pk-btn { transition: none; }
+  .pk-chaos.fire, .pk-gain { animation: none; }
+}

@@ -26,6 +26,7 @@
         "src/**/*.test.tsx",
         "src/**/fixtures.ts",
         "src/games/chess/scene/harness.ts",
+        "src/games/poker/scene/harness.ts",
         "src/test/**"
       ],
       "rules": {

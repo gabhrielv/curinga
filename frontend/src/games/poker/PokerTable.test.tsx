@@ -1,279 +1,288 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PokerView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
-import { presets } from './raise'
-import { pokerSeat, pokerView, served } from './fixtures'
+import fixtures from './fixtures/views.json'
 import { PokerTable } from './PokerTable'
 
-const NAMES = ['ana', 'A Rocha', 'bia']
+// The table's engine is mocked: these tests are about the HUD over it, the intents it sends and
+// what it hands the controller. The scene's own behaviour has its tests in scene/.
+interface Ctl {
+  o: Record<string, (...a: never[]) => void>
+  view: PokerView | null
+  busy: boolean
+  apply: ReturnType<typeof vi.fn>
+  setPaused: ReturnType<typeof vi.fn>
+  glow: ReturnType<typeof vi.fn>
+}
+const h = vi.hoisted(() => ({ ctl: null as Ctl | null, noGL: false, rects: new Map<string, DOMRect>() }))
+
+vi.mock('./render/Renderer', () => ({
+  PokerRenderer: class {
+    camera = { cx: 0, cy: 0, scale: 100, roll: 0, shakeX: 0, shakeY: 0, elev: 45 }
+    light = false
+    software = false
+    size = { w: 1, h: 1, dpr: 1 }
+    onRestored = null
+    constructor() { if (h.noGL) throw new Error('no WebGL 2') }
+    init() { return Promise.resolve() }
+    resize() {}
+    setTable() {}
+    setLight() {}
+    frame() {}
+    dispose() {}
+    toScreen() { return [0, 0] }
+    toWorld() { return [0, 0, 0] }
+    stampTexture() { return { aspect: 1, dispose() {} } }
+    drawPlate() {}
+    drawMedal() {}
+  },
+}))
+vi.mock('./render/art', () => ({ paintArt: () => Promise.resolve({}) }))
+vi.mock('./faces', () => ({ cardFaces: () => ({}) }))
+vi.mock('./scene/stage', () => ({ Stage: class {} }))
+vi.mock('./scene/PokerScene', () => ({
+  PokerScene: class {
+    moving = false
+    world = { cards: new Map(), dragChips: null }
+    renderer = { camera: { scale: 100 }, toScreen: () => [0, 0], toWorld: () => [0, 0, 0] }
+    resize() {}
+    step() {}
+    render() {}
+    dispose() {}
+    screenRect(t: unknown) { return h.rects.get(JSON.stringify(t)) ?? null }
+  },
+}))
+vi.mock('./scene/sync', () => ({
+  TableController: class {
+    o: Record<string, (...a: never[]) => void>
+    view: PokerView | null = null
+    busy = false
+    streak = 0
+    apply = vi.fn((v: PokerView) => { this.view = v; this.o.told?.(v as never) })
+    setPaused = vi.fn()
+    glow = vi.fn()
+    skip = vi.fn()
+    dispose = vi.fn()
+    constructor(o: Record<string, (...a: never[]) => void>) { this.o = o; h.ctl = this as unknown as Ctl }
+    get myDecision() {
+      const v = this.view
+      const me = v?.you?.seat
+      return !this.busy && v !== null && me !== undefined && v.phase !== 'over' && (v.to_act === me || v.seats[me]?.choosing === true)
+    }
+  },
+}))
+
+const SCENARIOS = fixtures as unknown as Record<string, { seat: number | null; steps: string[]; views: PokerView[] }>
+const at = (name: string, i: number) => SCENARIOS[name]!.views[i]!
+const NAMES = ['ana', 'A Rocha', 'bia', 'O Pescador', 'Bia', 'Caio']
+
+beforeEach(() => { h.ctl = null; h.noGL = false; h.rects.clear() })
+afterEach(() => { useRewardStore.getState().setBusy(false) })
+
+/** The table with its engine ready and the view on it. */
+async function table(view: PokerView, props: Partial<Parameters<typeof PokerTable>[0]> = {}) {
+  const onAction = vi.fn()
+  const r = render(<PokerTable view={view} names={NAMES} onAction={onAction} {...props} />)
+  await screen.findByRole('region', { name: 'Mesa de poker' })
+  await vi.waitFor(() => expect(h.ctl?.apply).toHaveBeenCalled())
+  return { ...r, onAction }
+}
 
 describe('PokerTable', () => {
-  it('shows my cards with the name of my hand and the others on the rim', () => {
-    render(<PokerTable view={pokerView()} names={NAMES} onAction={() => {}} />)
-    expect(screen.getByRole('img', { name: 'ás de espadas' })).toBeInTheDocument()
-    expect(screen.getByTestId('hand-name')).toHaveTextContent('Par')
-    const rock = screen.getByRole('region', { name: 'A Rocha' })
-    expect(rock).toHaveTextContent('980')
-    expect(within(rock).getAllByRole('img', { name: 'carta virada para baixo' })).toHaveLength(2)
-    expect(screen.getByRole('region', { name: 'bia' })).toHaveTextContent('Desistiu')
-    expect(screen.getByLabelText('Botão')).toHaveTextContent('D')
-    expect(screen.getByText('Pote 240')).toBeInTheDocument()
+  it('the cartouche says each state in the spec\'s words', async () => {
+    const { rerender } = await table(at('six_seats', 0))
+    const cartouche = screen.getByRole('status', { name: 'Caos' })
+    expect(cartouche).toHaveTextContent('Sem caos ativo')
+    expect(cartouche).toHaveTextContent('Cada jogador tem suas cartas de caos e pode jogá-las na sua vez')
+    // wild_on_the_flop: I (seat 2) play a Coringa, then ana (seat 0) plays hers
+    const both = at('wild_on_the_flop', 6)
+    rerender(<PokerTable view={both} names={NAMES} onAction={() => {}} />)
+    await vi.waitFor(() => expect(cartouche).toHaveTextContent('Coringa (você, ana)'))
+    // the card's rule in the mockup's short line, whole on the phone too
+    expect(cartouche).toHaveTextContent(/^Coringa \(você, ana\)Uma carta da mesa vira curinga só para quem jogou$/)
+    rerender(<PokerTable view={at('six_seats', 0)} names={NAMES} onAction={() => {}} chaos={false} />)
+    await vi.waitFor(() => expect(cartouche).toHaveTextContent('Caos desligado'))
+    expect(cartouche).toHaveTextContent('Poker clássico')
   })
 
-  it('marks each seat’s wild on the board with its owner, mine as "seu curinga", and names an inverted hand', () => {
-    const { rerender } = render(<PokerTable view={served('wild_on_the_flop', '0:check')} names={NAMES} />)
-    expect(screen.queryByRole('img', { name: /curinga/ })).toBeNull()
-    rerender(<PokerTable view={served('wild_on_the_flop', '0:play_card:poker.wild_card')} names={NAMES} />) // me: seat 2
-    const board = within(screen.getByRole('group', { name: 'Mesa' }))
-    expect(board.getByRole('img', { name: '2 de ouros, curinga' }).closest('[data-board-card]')).toHaveTextContent('seu curinga')
-    expect(board.getByRole('img', { name: '7 de espadas, curinga' }).closest('[data-board-card]')).toHaveTextContent('ana')
-    rerender(<PokerTable view={served('inverted_hand', '1:call')} names={NAMES} />)
-    expect(screen.getByTestId('hand-name')).toHaveTextContent('(invertida)')
+  it('never names my hand before the result', async () => {
+    const view = at('showdown_pair', 7) // the river: the server knows my pair (you.hand_rank)
+    expect(view.you!.hand_rank).toBe('pair')
+    await table(view)
+    expect(screen.queryByText('Par')).toBeNull()
+    act(() => h.ctl!.o.onResult!('pair' as never))
+    expect(screen.getByText('Par')).toBeInTheDocument()
+    act(() => h.ctl!.o.onResult!(null as never))
+    expect(screen.queryByText('Par')).toBeNull()
   })
 
-  it('opens a player’s public stats on tap', async () => {
-    render(<PokerTable view={pokerView()} names={NAMES} />)
-    const plate = within(screen.getByRole('region', { name: 'A Rocha' })).getByRole('button')
-    expect(plate).toHaveAttribute('aria-expanded', 'false')
-    await userEvent.click(plate)
-    expect(plate).toHaveAttribute('aria-expanded', 'true')
-    const stats = within(screen.getByRole('region', { name: 'A Rocha' }))
-    expect(stats.getByText('Mãos jogadas').nextSibling).toHaveTextContent('30%')
-  })
-
-  it('stops marking a seat’s wild once that seat folds', () => {
-    const view = served('wild_on_the_flop', '0:play_card:poker.wild_card') // me: seat 2 on 2D; seat 0 on 7S
-    const folded = { ...view, seats: view.seats.map((s) => (s.seat === 0 ? { ...s, folded: true, in_hand: false, cards: 0 } : s)) }
-    render(<PokerTable view={folded} names={NAMES} />)
-    const board = within(screen.getByRole('group', { name: 'Mesa' }))
-    expect(board.queryByRole('img', { name: '7 de espadas, curinga' })).toBeNull()
-    expect(board.getByRole('img', { name: '7 de espadas' })).toBeInTheDocument()
-    expect(board.getByRole('img', { name: '2 de ouros, curinga' })).toBeInTheDocument()
-  })
-
-  it('keeps every spy note when two spies share a name', () => {
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const view = { ...served('spy_multiway_bystander', '1:play_card:poker.spy_card'), you: null, spies: [{ spy: 0, target: 2 }, { spy: 1, target: 2 }] }
-    render(<PokerTable view={view} names={['bia', 'bia', 'ana']} />)
-    expect(within(screen.getByRole('region', { name: 'ana' })).getAllByText('bia espiou ana')).toHaveLength(2)
-    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/)
-    errors.mockRestore()
-  })
-
-  it('shows the cards played with no announcement and no draft, as the server sends them', () => {
-    render(<PokerTable view={served('spy_multiway', '1:play_card:poker.spy_card')} names={NAMES} />)
-    const cartouche = screen.getByRole('region', { name: 'Eventos de caos' })
-    expect(cartouche).toHaveTextContent('Carta espiã')
-    expect(cartouche).not.toHaveTextContent('Próximo turno')
-    expect(screen.queryByText(/Em jogo no draft/)).toBeNull()
-  })
-
-  it('a multiway spy note names the spy and the target; my spied card shows face up', () => {
-    const { rerender } = render(<PokerTable view={served('spy_multiway', '1:play_card:poker.spy_card')} names={NAMES} />) // me: seat 1
-    let bia = within(screen.getByRole('region', { name: 'bia' }))
-    expect(bia.getByRole('img', { name: '9 de ouros' })).toBeInTheDocument()
-    expect(bia.getAllByRole('img', { name: 'carta virada para baixo' })).toHaveLength(1)
-    expect(screen.getByRole('region', { name: 'bia' })).toHaveTextContent('você espiou')
-    // The third seat sees who spied whom, and no card.
-    rerender(<PokerTable view={served('spy_multiway_bystander', '1:play_card:poker.spy_card')} names={NAMES} />)
-    bia = within(screen.getByRole('region', { name: 'bia' }))
-    expect(screen.getByRole('region', { name: 'bia' })).toHaveTextContent('A Rocha espiou bia')
-    expect(bia.getAllByRole('img', { name: 'carta virada para baixo' })).toHaveLength(2)
-    expect(screen.getByRole('region', { name: 'A Rocha' })).not.toHaveTextContent('espiou')
-    // Heads-up, the Espiã goes straight to the one opponent.
-    rerender(<PokerTable view={served('spy_heads_up', '0:play_card:poker.spy_card')} names={NAMES} />) // me: seat 0
-    const rock = screen.getByRole('region', { name: 'A Rocha' })
-    expect(within(rock).getByRole('img', { name: '8 de paus' })).toBeInTheDocument()
-    expect(rock).toHaveTextContent('você espiou')
-  })
-
-  it('shows the card I spied on a seat holding three, with its other two face down', () => {
-    render(<PokerTable view={served('spy_on_three_cards', '2:play_card:poker.spy_card')} names={NAMES} />) // me: seat 2
-    const rock = within(screen.getByRole('region', { name: 'A Rocha' }))
-    expect(rock.getByRole('img', { name: '6 de espadas' })).toBeInTheDocument()
-    expect(rock.getAllByRole('img', { name: 'carta virada para baixo' })).toHaveLength(2)
-    expect(screen.getByRole('region', { name: 'A Rocha' })).toHaveTextContent('você espiou')
-  })
-
-  it('tells me in my seat bar who spied on me', () => {
-    render(<PokerTable view={served('spy_multiway_target', '1:play_card:poker.spy_card')} names={NAMES} onAction={() => {}} />) // me: seat 2
-    expect(screen.getByRole('region', { name: 'Seu lugar' })).toHaveTextContent('A Rocha espiou você')
-    expect(screen.getByRole('region', { name: 'A Rocha' })).not.toHaveTextContent('espiou')
-  })
-
-  it('tells a spectator who spied whom without any card', () => {
-    render(<PokerTable view={{ ...served('spy_multiway_bystander', '1:play_card:poker.spy_card'), you: null }} names={NAMES} />)
-    const bia = screen.getByRole('region', { name: 'bia' })
-    expect(bia).toHaveTextContent('A Rocha espiou bia')
-    expect(within(bia).queryByRole('img', { name: '9 de ouros' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Desistir' })).toBeNull()
-  })
-
-  it('fans my three hole cards in my seat bar around the middle one', () => {
-    render(<PokerTable view={served('three_cards_mine', '1:play_card:poker.three_cards')} names={NAMES} onAction={() => {}} />) // me: seat 1
-    const mine = screen.getByRole('region', { name: 'Seu lugar' })
-    const tilts = [...mine.querySelectorAll('[data-card-key*=":me-"]')].map((card) => card.parentElement!.className)
-    expect(tilts).toHaveLength(3)
-    expect(tilts[0]).toMatch(/-rotate-6/)
-    expect(tilts[1]).not.toMatch(/rotate/)
-    expect(tilts[2]).toMatch(/(^|\s)rotate-/)
-  })
-
-  it('calls, folds and raises from the bar, never below the minimum raise', async () => {
-    const onAction = vi.fn()
-    render(<PokerTable view={pokerView()} names={NAMES} onAction={onAction} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Pagar 80' }))
+  it('the plates offer Desistir, Passar or Pagar X, ½ pote, Pote, All-in, the slider and Aumentar; all in, the bar says All-in without a size or Aumentar', async () => {
+    const { onAction, rerender } = await table(at('fold_to_me', 0)) // my turn, 20 to call
+    const plates = within(screen.getByRole('group', { name: 'Suas ações' }))
+    for (const name of ['Desistir', 'Pagar 20', '½ pote', 'Pote', 'All-in']) expect(plates.getByRole('button', { name })).toBeEnabled()
+    expect(plates.getByRole('slider', { name: 'Valor do aumento' })).toBeInTheDocument()
+    const raise = plates.getByRole('button', { name: /^Aumentar para [\d.]+$/ })
+    await userEvent.click(plates.getByRole('button', { name: 'Pagar 20' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'call' })
-    const slider = screen.getByRole('slider', { name: 'Valor do aumento' })
-    expect(slider).toHaveAttribute('min', '160')
-    await userEvent.click(screen.getByRole('button', { name: 'Aumentar para 160' }))
-    expect(onAction).toHaveBeenLastCalledWith({ kind: 'raise', amount: 160 })
-    await userEvent.click(screen.getByRole('button', { name: 'Pote' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Aumentar para 400' }))
-    expect(onAction).toHaveBeenLastCalledWith({ kind: 'raise', amount: 400 })
-    await userEvent.click(screen.getByRole('button', { name: 'All-in' }))
-    await userEvent.click(screen.getByRole('button', { name: /^All-in 1\.020$/ }))
-    expect(onAction).toHaveBeenLastCalledWith({ kind: 'all_in' })
-    await userEvent.click(screen.getByRole('button', { name: 'Desistir' }))
+    await userEvent.click(plates.getByRole('button', { name: 'Pote' }))
+    await userEvent.click(raise)
+    expect(onAction.mock.calls.at(-1)![0]).toMatchObject({ kind: 'raise' })
+    await userEvent.click(plates.getByRole('button', { name: 'Desistir' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'fold' })
-  })
-
-  it('checks when nothing is owed and plays a chaos card on my turn, never off it', async () => {
-    const onAction = vi.fn()
-    const you = {
-      ...pokerView().you!, legal: ['fold' as const, 'check' as const, 'play_card' as const], to_call: 0,
-      chaos_hand: ['poker.three_cards'], needs: [{}], playable_cards: [0],
-    }
-    const { rerender } = render(<PokerTable view={pokerView({ current_bet: 0, you })} names={NAMES} onAction={onAction} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Jogar' }))
-    expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0 })
-    await userEvent.click(screen.getByRole('button', { name: 'Passar' }))
+    // nothing to pay: Passar
+    rerender(<PokerTable view={at('inverted_hand', 6)} names={NAMES} onAction={onAction} />)
+    await userEvent.click(await plates.findByRole('button', { name: 'Passar' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'check' })
-    rerender(<PokerTable view={pokerView({ to_act: 1, you: { ...you, legal: [], playable_cards: [] } })} names={NAMES} onAction={onAction} />)
-    expect(screen.queryByRole('button', { name: 'Desistir' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Jogar' })).toBeNull()
+    // paying takes all my chips: the plate says All-in with what I have, and still calls
+    rerender(<PokerTable view={at('knockout_doubled', 1)} names={NAMES} onAction={onAction} />)
+    await userEvent.click(await plates.findByRole('button', { name: 'All-in 990' }))
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'call' })
+    // all in: the bar says so, with no size and no raise
+    rerender(<PokerTable view={at('all_in_runout', 1)} names={NAMES} onAction={onAction} />)
+    await vi.waitFor(() => expect(screen.getByRole('group', { name: 'Suas ações' })).toHaveTextContent('All-in'))
+    expect(screen.queryByRole('button', { name: /^Aumentar/ })).toBeNull()
+    expect(screen.queryByRole('slider')).toBeNull()
   })
 
-  it('asks whom to spy on in my seat bar and names the opponents as the table does', async () => {
-    const onAction = vi.fn()
-    const seats = [pokerSeat(0, { chips: 1020 }), pokerSeat(1, { bet: 80 }), pokerSeat(2, { bet: 80 })]
-    const you = {
-      ...pokerView().you!, legal: ['fold' as const, 'call' as const, 'play_card' as const],
-      chaos_hand: ['poker.spy_card'], needs: [{ target: [1, 2] }], playable_cards: [0],
-    }
-    render(<PokerTable view={pokerView({ seats, you })} names={NAMES} onAction={onAction} />)
-    const mine = within(screen.getByRole('region', { name: 'Seu lugar' }))
-    await userEvent.click(mine.getByRole('button', { name: 'Jogar' }))
-    await userEvent.click(mine.getByRole('button', { name: 'Espiar bia' }))
+  it('a chaos card asks Jogar a carta or Guardar', async () => {
+    const { onAction } = await table(at('three_cards_mine', 0))
+    await userEvent.click(within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Três cartas' }))
+    const sheet = screen.getByRole('dialog', { name: 'Três cartas' })
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Guardar' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(onAction).not.toHaveBeenCalled()
+    await userEvent.click(within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Três cartas' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Três cartas' })).getByRole('button', { name: 'Jogar a carta' }))
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0 })
+  })
+
+  it('one choice panel serves the Coringa, the preflop Coringa and the Espiã, counting down the server\'s deadline', async () => {
+    const now = Date.now()
+    // the Coringa on my turn (seat 2): which board card
+    const wild = at('wild_on_the_flop', 3)
+    const { onAction, rerender } = await table(wild, { deadlines: { 2: now + 20_000 } })
+    await userEvent.click(within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Coringa' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Coringa' })).getByRole('button', { name: 'Jogar a carta' }))
+    const panel = screen.getByRole('dialog', { name: 'Qual carta da mesa vira o seu curinga?' })
+    // the time left is the bar's "Sua vez", not a second count in the panel
+    expect(within(panel).queryByRole('timer')).toBeNull()
+    expect(screen.getByRole('timer')).toHaveTextContent(/^Sua vez (19|20)$/)
+    await userEvent.click(within(panel).getByRole('button', { name: '7 de espadas vira o seu curinga' }))
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, card: '7S' })
+    // the table takes a tap on the board card itself, through a key target over it
+    h.rects.set(JSON.stringify({ kind: 'board', k: 0 }), new DOMRect(100, 100, 40, 60))
+    await userEvent.click(within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Coringa' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Coringa' })).getByRole('button', { name: 'Jogar a carta' }))
+    const target = await screen.findByTestId('key-target-board-0')
+    await userEvent.click(target)
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, card: wild.board[0] })
+
+    // the preflop Coringa (seat 1 chooses among the flop's cards): the panel opens by itself
+    rerender(<PokerTable view={at('wild_preflop_mine', 6)} names={NAMES} onAction={onAction} deadlines={{ 1: now + 15_000 }} />)
+    const flop = await screen.findByRole('dialog', { name: 'Escolha a carta que vira o seu curinga' })
+    await userEvent.click(within(flop).getByRole('button', { name: 'dama de paus vira o seu curinga' }))
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'choose_wild', card: 'QC' })
+
+    // the Espiã facing two opponents (seat 1): whom to spy
+    rerender(<PokerTable view={at('spy_multiway', 0)} names={NAMES} onAction={onAction} deadlines={{ 1: now + 25_000 }} />)
+    await userEvent.click(within(await screen.findByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Carta espiã' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Carta espiã' })).getByRole('button', { name: 'Jogar a carta' }))
+    const spy = screen.getByRole('dialog', { name: 'Quem você quer espiar?' })
+    await userEvent.click(within(spy).getByRole('button', { name: 'Espiar bia' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, target: 2 })
   })
 
-  it('shows a card played this hand in the cartouche with whose it is, mine as "você"', () => {
-    const { rerender } = render(<PokerTable view={served('three_cards', '1:play_card:poker.three_cards')} names={NAMES} />) // me: seat 0
-    let cartouche = screen.getByRole('region', { name: 'Eventos de caos' })
-    expect(cartouche).toHaveTextContent('Três cartas')
-    expect(cartouche).toHaveTextContent('jogada por A Rocha')
-    rerender(<PokerTable view={served('three_cards_mine', '1:play_card:poker.three_cards')} names={NAMES} />) // me: seat 1
-    cartouche = screen.getByRole('region', { name: 'Eventos de caos' })
-    expect(cartouche).toHaveTextContent('jogada por você')
-    expect(cartouche).not.toHaveTextContent('A Rocha')
-    // Two Coringas, each with its owner.
-    rerender(<PokerTable view={served('wild_on_the_flop', '0:play_card:poker.wild_card')} names={NAMES} />) // me: seat 2
-    cartouche = screen.getByRole('region', { name: 'Eventos de caos' })
-    expect(within(cartouche).getAllByText('Coringa')).toHaveLength(2)
-    expect(cartouche).toHaveTextContent('jogada por você')
-    expect(cartouche).toHaveTextContent('jogada por ana')
+  it('while I choose, the options light in mint on the table and their touch targets draw nothing', async () => {
+    h.rects.set(JSON.stringify({ kind: 'seat', seat: 0 }), new DOMRect(100, 100, 80, 60))
+    await table(at('spy_multiway', 0)) // I (seat 1) may spy on seats 0 and 2
+    await userEvent.click(within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Carta espiã' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Carta espiã' })).getByRole('button', { name: 'Jogar a carta' }))
+    expect(h.ctl!.glow).toHaveBeenLastCalledWith(['s0:0', 's0:1', 's2:0', 's2:1'])
+    const target = screen.getByTestId('key-target-seat-0')
+    expect(target).not.toHaveAttribute('data-choice')
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Quem você quer espiar?' })).getByRole('button', { name: 'Voltar' }))
+    expect(h.ctl!.glow).toHaveBeenLastCalledWith([])
   })
 
-
-  it('describes every played card from the table’s side, whoever played it', () => {
-    const ids = ['poker.wild_card', 'poker.spy_card', 'poker.three_cards', 'poker.inverted_hand']
-    const active = ids.map((id, at) => ({ id, params: {}, owner: 1, remaining: 1, street: 'flop' as const, at }))
-    render(<PokerTable view={pokerView({ events: { active } })} names={NAMES} />)
-    const cartouche = screen.getByRole('region', { name: 'Eventos de caos' })
-    expect(within(cartouche).getByText('Coringa')).toBeInTheDocument()
-    expect(cartouche).toHaveTextContent('Quem jogou escolhe uma carta da mesa que vale qualquer carta, só para si, nesta mão.')
-    expect(cartouche).toHaveTextContent('Quem jogou vê uma das cartas de um adversário nesta mão.')
-    expect(cartouche).toHaveTextContent('Quem jogou recebe uma terceira carta nesta mão.')
-    expect(cartouche.textContent).not.toMatch(/você|secreta/i)
+  it('an all-in player choosing a preflop Coringa\'s card still sees the time left', async () => {
+    const view = at('wild_preflop_mine', 6) // seat 1 chooses among the flop's cards
+    const allIn = { ...view, seats: view.seats.map((s) => (s.seat === 1 ? { ...s, all_in: true, chips: 0 } : s)) }
+    await table(allIn, { deadlines: { 1: Date.now() + 15_000 } })
+    expect(await screen.findByRole('dialog', { name: 'Escolha a carta que vira o seu curinga' })).toBeInTheDocument()
+    expect(screen.getByRole('timer')).toHaveTextContent(/^Sua vez (14|15)$/)
   })
 
-  it('computes the presets from the pot after my call', () => {
-    const view = pokerView()
-    expect(presets(view, view.you!)).toEqual({ half: 240, pot: 400, max: 1020 })
-    const short = pokerView({ seats: [pokerSeat(0, { chips: 100 })] })
-    expect(presets(short, { ...short.you!, raise: { min: 100, max: 100 } })).toEqual({ half: 100, pot: 100, max: 100 })
+  it('says the table cannot be drawn without WebGL 2, with a reload button', async () => {
+    h.noGL = true
+    render(<PokerTable view={at('six_seats', 0)} names={NAMES} onAction={() => {}} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Este navegador não consegue desenhar a mesa (WebGL 2 desligado)')
+    expect(screen.getByRole('button', { name: 'Recarregar' })).toBeInTheDocument()
   })
 
-})
-
-describe('PokerTable, a staged showdown (server views)', () => {
-  afterEach(() => useRewardStore.getState().reset())
-
-  it('marks each shown seat’s wild on the staged board, from the showdown', () => {
-    const view = served('showdown_two_wilds') // me: seat 0 on 7H; seat 1 on 2S; the next hand is dealt
-    useRewardStore.getState().setReveal({ last: view.last_hand!, board: 5, flipped: true, results: false })
-    render(<PokerTable view={view} names={NAMES} onAction={() => {}} />)
-    const board = within(screen.getByRole('group', { name: 'Mesa' }))
-    expect(board.getByRole('img', { name: '7 de copas, curinga' }).closest('[data-board-card]')).toHaveTextContent('seu curinga')
-    expect(board.getByRole('img', { name: '2 de espadas, curinga' }).closest('[data-board-card]')).toHaveTextContent('A Rocha')
+  it('the victory screen waits for the ceremony on the table', async () => {
+    await table(at('match_won', 2))
+    act(() => h.ctl!.o.staging!(true as never))
+    expect(useRewardStore.getState().busy).toBe(true)
+    act(() => h.ctl!.o.staging!(false as never))
+    expect(useRewardStore.getState().busy).toBe(false)
   })
 
-  it('keeps a wild off the staged board until its card is dealt', () => {
-    const view = served('showdown_two_wilds')
-    useRewardStore.getState().setReveal({ last: { ...view.last_hand!, board: ['9D', '4C', '7C', '7H', '2S'] }, board: 3, flipped: true, results: false })
-    render(<PokerTable view={view} names={NAMES} onAction={() => {}} />)
-    expect(screen.queryByRole('img', { name: /curinga/ })).toBeNull()
-  })
-})
-
-describe('PokerTable, the approved layout (DESIGN.md "Mesa de poker")', () => {
-  it('puts each opponent’s bet and blind marker on their plate', () => {
-    render(<PokerTable view={pokerView()} names={NAMES} onAction={() => {}} />)
-    const rock = screen.getByRole('region', { name: 'A Rocha' })
-    expect(within(rock).getByLabelText('Botão')).toHaveTextContent('D')
-    expect(within(rock).getByText('80')).toBeInTheDocument()
-    expect(within(screen.getByRole('region', { name: 'bia' })).getByLabelText('Small blind')).toHaveTextContent('SB')
+  it('after the match the table offers the rematch to the host and the way back to the room', async () => {
+    const onRematch = vi.fn(), onLobby = vi.fn()
+    const { rerender } = await table(at('match_won', 1))
+    expect(screen.queryByRole('button', { name: 'Voltar à sala' })).toBeNull()
+    rerender(<PokerTable view={at('match_won', 2)} names={NAMES} onRematch={onRematch} onLobby={onLobby} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Revanche' }))
+    expect(onRematch).toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar à sala' }))
+    expect(onLobby).toHaveBeenCalled()
   })
 
-  it('keeps my cards, my hand and my turn in my seat bar, next to the actions', () => {
-    render(<PokerTable view={pokerView()} names={NAMES} onAction={() => {}} deadlines={{ '0': Date.now() + 20_000 }} />)
-    const mine = screen.getByRole('region', { name: 'Seu lugar' })
-    expect(within(mine).getByRole('img', { name: 'ás de espadas' })).toBeInTheDocument()
-    expect(within(mine).getByTestId('hand-name')).toHaveTextContent('Par')
-    expect(within(mine).getByText('Sua vez')).toBeInTheDocument()
-    expect(within(mine).getByRole('button', { name: 'Pagar 80' })).toBeInTheDocument()
+  it('a tap on the felt while the decision is not mine finishes the staging; a tap on the HUD does not', async () => {
+    await table(at('six_seats', 2)) // I called: seat 1 decides
+    const skip = (h.ctl as unknown as { skip: ReturnType<typeof vi.fn> }).skip
+    fireEvent.pointerDown(screen.getByRole('status', { name: 'Caos' }))
+    expect(skip).not.toHaveBeenCalled()
+    fireEvent.pointerDown(document.querySelector('.poker-table canvas')!)
+    expect(skip).toHaveBeenCalledTimes(1)
   })
 
-  it('gives a spectator a plate for every seat, the bottom one included', () => {
-    render(<PokerTable view={pokerView({ you: null })} names={NAMES} />)
-    expect(screen.getByRole('region', { name: 'ana' })).toHaveTextContent('1.020')
-    expect(screen.queryByRole('region', { name: 'Seu lugar' })).toBeNull()
+  it('the gestures are on the table: my balance dragged up raises, with its word under my finger', async () => {
+    const { onAction } = await table(at('fold_to_me', 0)) // my turn, raising legal
+    const balance = screen.getByLabelText('Seu saldo')
+    const move = (type: string, y: number, el: Element | Window = window) => {
+      const e = new MouseEvent(type, { clientX: 300, clientY: y, bubbles: true })
+      Object.defineProperty(e, 'pointerId', { value: 1 })
+      act(() => { el.dispatchEvent(e) })
+    }
+    move('pointerdown', 600, balance)
+    move('pointermove', 400) // two world units up the table
+    expect(screen.getByTestId('drag-label')).toHaveTextContent(/^Aumentar para [\d.]+$/)
+    move('pointerup', 400)
+    expect(screen.queryByTestId('drag-label')).toBeNull()
+    expect(onAction.mock.calls.at(-1)![0]).toMatchObject({ kind: 'raise' })
   })
 
-  it('shows All-in in my seat bar while I am all in', () => {
-    const me = pokerSeat(0, { chips: 0, bet: 1020, all_in: true })
-    const you = { ...pokerView().you!, legal: [] }
-    render(<PokerTable view={pokerView({ seats: [me, pokerView().seats[1]!, pokerView().seats[2]!], you })} names={NAMES} onAction={() => {}} />)
-    expect(within(screen.getByRole('region', { name: 'Seu lugar' })).getByText('All-in')).toBeInTheDocument()
+  it('marks where my hand lies on the canvas, letting the touch through to it', async () => {
+    h.rects.set(JSON.stringify({ kind: 'seat', seat: 2 }), new DOMRect(500, 600, 120, 90))
+    await table(at('fold_to_me', 0)) // I sit at seat 2
+    const hand = screen.getByTestId('key-target-hand')
+    expect(hand).toHaveStyle({ left: '500px', top: '600px', width: '120px', height: '90px' })
+    expect(hand).toHaveAttribute('data-passive')
   })
 
-  it('shows neither All-in nor the last hand in my seat bar once the match is over', () => {
-    const me = pokerSeat(0, { chips: 0, bet: 0, all_in: true, eliminated: true })
-    render(<PokerTable view={pokerView({ phase: 'over', to_act: null, seats: [me, pokerView().seats[1]!, pokerView().seats[2]!], you: { ...pokerView().you!, legal: [] } })} names={NAMES} onAction={() => {}} />)
-    const bar = within(screen.getByRole('region', { name: 'Seu lugar' }))
-    expect(bar.queryByText('All-in')).toBeNull()
-    expect(bar.queryByTestId('hand-name')).toBeNull()
+  it('tells the screen readers the card I spied and which of the target\'s cards it is', async () => {
+    await table(at('spy_multiway', 1)) // I (seat 1) spied bia's second card: the 9 of diamonds
+    expect(screen.getByText('A 2ª carta de bia é 9 de ouros')).toBeInTheDocument()
   })
 
-  it('opens the raise sizing with a tap on Aumentar and closes it with Voltar', async () => {
-    render(<PokerTable view={pokerView()} names={NAMES} onAction={() => {}} />)
-    const open = screen.getByRole('button', { name: 'Aumentar' })
-    expect(open).toHaveAttribute('aria-expanded', 'false')
-    await userEvent.click(open)
-    expect(open).toHaveAttribute('aria-expanded', 'true')
-    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
-    expect(open).toHaveAttribute('aria-expanded', 'false')
+  it('pausing stops the hourglass', async () => {
+    const view = at('six_seats', 0)
+    const { rerender } = await table(view, { pausedAt: 123 })
+    expect(h.ctl!.setPaused).toHaveBeenLastCalledWith(123)
+    rerender(<PokerTable view={view} names={NAMES} onAction={() => {}} pausedAt={null} />)
+    expect(h.ctl!.setPaused).toHaveBeenLastCalledWith(null)
   })
 })
