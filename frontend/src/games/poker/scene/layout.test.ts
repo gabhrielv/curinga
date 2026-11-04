@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { SCENARIOS } from './harness'
+import { CARD_W } from '../render/mesh'
 import { DESK, fitCamera, layoutWorld, PHONE, PHONE_SLOTS, seatOrder } from './layout'
+import { boardPose, seatCardPose } from './place'
 import { createWorld } from './world'
 
 describe('layout', () => {
@@ -44,4 +46,32 @@ describe('layout', () => {
     expect([w.A, w.B, w.exp, w.elev]).toEqual([DESK.a, DESK.b, DESK.exp, DESK.elev])
     expect(w.geo).toHaveLength(4)
   })
+
+  it('on a phone shorter than the layout was made for, the camera looks from lower so the whole layout still fits', () => {
+    const at = (width: number, height: number) => { const w = createWorld({ phone: true, reduced: false }); layoutWorld(w, 6, { w: width, h: height }); return w }
+    // tall enough: the camera stays at 62° and the felt grows with the screen
+    expect(at(390, 844).elev).toBe(PHONE.elev)
+    expect(at(412, 915).elev).toBe(PHONE.elev)
+    // the browser's bars take some height: the camera lowers until the felt is as deep as the layout's reference, never under 45°
+    for (const [width, height] of [[390, 750], [412, 780], [390, 664], [360, 700]] as const) {
+      const w = at(width, height)
+      expect(w.elev, `${width}x${height}`).toBeLessThan(PHONE.elev)
+      expect(w.elev, `${width}x${height}`).toBeGreaterThanOrEqual(45)
+      expect(w.B, `${width}x${height}`).toBeCloseTo(PHONE.refB, 6)
+    }
+  })
+
+  it('on the phone the board\'s cards and the cards a seat shows draw large enough to read', () => {
+    for (const [width, height] of [[360, 740], [390, 844], [412, 780]] as const) {
+      const w = createWorld({ phone: true, reduced: false })
+      layoutWorld(w, 6, { w: width, h: height })
+      const cam = { cx: 0, cy: 0, scale: 1, roll: 0, shakeX: 0, shakeY: 0, elev: 0 }
+      fitCamera(w, cam, { w: width, h: height }, { top: 0, right: 0, bottom: 0, left: 0 })
+      const px = (s: number) => CARD_W * s * cam.scale
+      // each board card over a ninth of the screen's width (34 px on a 390 phone before), each shown card over a tenth
+      for (let k = 0; k < 5; k++) expect(px(boardPose(w, k, false).s), `${width} board`).toBeGreaterThanOrEqual(width * 0.115)
+      expect(px(seatCardPose(w, 2, 0, 2, true, false).s), `${width} shown`).toBeGreaterThanOrEqual(width * 0.1)
+    }
+  })
 })
+

@@ -285,6 +285,11 @@ export function PokerTable(props: PokerTableProps) {
   const forced = decision && !paused ? forcedChoice(view) : null
   const choice: Choice | null = forced ?? (picking && picking.moment === moment && decision ? picking : null)
   const openSheet = sheet && sheet.moment === moment && decision ? sheet.index : null
+  // the choice's options light in mint on the table itself (the Coringa's board cards, the cards of the seats an Espiã may target)
+  const glowKeys = !choice ? '' : (choice.kind === 'spy'
+    ? choice.seats.flatMap((seat) => Array.from({ length: view.seats[seat]?.cards ?? 0 }, (_, i) => `s${seat}:${i}`))
+    : optionsOf(t, choice, name).options.map((o) => view.board.indexOf(o.key)).filter((k) => k >= 0).map((k) => `b${k}`)).join(' ')
+  useEffect(() => { if (ready) ctlRef.current?.glow(glowKeys ? glowKeys.split(' ') : []) }, [glowKeys, ready])
   const enabled = decision && !paused && openSheet === null && choice === null && onAction !== undefined
   useLayoutEffect(() => { enabledRef.current = enabled })
   const send = (action: ActionPayload) => { setPicking(null); setSheet(null); sendRef.current?.(action) }
@@ -357,10 +362,10 @@ export function PokerTable(props: PokerTableProps) {
             {hudMe && (
               <MeLine view={hud} balance={roll ?? hudMe.chips} result={result} streak={streak} gain={gain} format={format} />
             )}
-            {decision && !mySeat?.all_in && <TurnPill deadline={myDeadline} />}
+            {decision && <TurnPill deadline={myDeadline} />}
           </ActionPlates>
           {choice && (
-            <ChoicePanel choice={choice} name={name} deadline={myDeadline} onPick={send}
+            <ChoicePanel choice={choice} name={name} onPick={send}
               {...(choice.kind === 'preflop' ? {} : { onBack: () => setPicking(null) })} />
           )}
         </div>

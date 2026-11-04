@@ -21,6 +21,9 @@ export function SrTable({ view, names, format }: { view: PokerView; names: strin
       <ul>{view.seats.map((s) => <li key={s.seat}>{seatLine(s)}</li>)}</ul>
       <p>{view.board.length ? t('poker.table.hud.srBoard', { cards: view.board.map((c) => cardName(t, c)).join(', ') }) : t('poker.table.hud.srBoardEmpty')}</p>
       {hole.length > 0 && <p>{t('poker.table.hud.srMine', { cards: hole.map((c) => cardName(t, c)).join(', ') })}</p>}
+      {view.you?.spied && (
+        <p>{t('poker.table.hud.srSpied', { count: view.you.spied.index + 1, ordinal: true, name: names[view.you.spied.seat] ?? `#${view.you.spied.seat + 1}`, card: cardName(t, view.you.spied.card) })}</p>
+      )}
     </div>
   )
 }

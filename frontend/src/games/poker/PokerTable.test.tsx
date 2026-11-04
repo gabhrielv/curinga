@@ -14,6 +14,7 @@ interface Ctl {
   busy: boolean
   apply: ReturnType<typeof vi.fn>
   setPaused: ReturnType<typeof vi.fn>
+  glow: ReturnType<typeof vi.fn>
 }
 const h = vi.hoisted(() => ({ ctl: null as Ctl | null, noGL: false, rects: new Map<string, DOMRect>() }))
 
@@ -61,6 +62,7 @@ vi.mock('./scene/sync', () => ({
     streak = 0
     apply = vi.fn((v: PokerView) => { this.view = v; this.o.told?.(v as never) })
     setPaused = vi.fn()
+    glow = vi.fn()
     skip = vi.fn()
     dispose = vi.fn()
     constructor(o: Record<string, (...a: never[]) => void>) { this.o = o; h.ctl = this as unknown as Ctl }
@@ -98,6 +100,8 @@ describe('PokerTable', () => {
     const both = at('wild_on_the_flop', 6)
     rerender(<PokerTable view={both} names={NAMES} onAction={() => {}} />)
     await vi.waitFor(() => expect(cartouche).toHaveTextContent('Coringa (você, ana)'))
+    // the card's rule in the mockup's short line, whole on the phone too
+    expect(cartouche).toHaveTextContent(/^Coringa \(você, ana\)Uma carta da mesa vira curinga só para quem jogou$/)
     rerender(<PokerTable view={at('six_seats', 0)} names={NAMES} onAction={() => {}} chaos={false} />)
     await vi.waitFor(() => expect(cartouche).toHaveTextContent('Caos desligado'))
     expect(cartouche).toHaveTextContent('Poker clássico')
@@ -162,7 +166,9 @@ describe('PokerTable', () => {
     await userEvent.click(within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Coringa' }))
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Coringa' })).getByRole('button', { name: 'Jogar a carta' }))
     const panel = screen.getByRole('dialog', { name: 'Qual carta da mesa vira o seu curinga?' })
-    expect(within(panel).getByRole('timer').textContent).toMatch(/^(19|20)$/)
+    // the time left is the bar's "Sua vez", not a second count in the panel
+    expect(within(panel).queryByRole('timer')).toBeNull()
+    expect(screen.getByRole('timer')).toHaveTextContent(/^Sua vez (19|20)$/)
     await userEvent.click(within(panel).getByRole('button', { name: '7 de espadas vira o seu curinga' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, card: '7S' })
     // the table takes a tap on the board card itself, through a key target over it
@@ -186,6 +192,26 @@ describe('PokerTable', () => {
     const spy = screen.getByRole('dialog', { name: 'Quem você quer espiar?' })
     await userEvent.click(within(spy).getByRole('button', { name: 'Espiar bia' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, target: 2 })
+  })
+
+  it('while I choose, the options light in mint on the table and their touch targets draw nothing', async () => {
+    h.rects.set(JSON.stringify({ kind: 'seat', seat: 0 }), new DOMRect(100, 100, 80, 60))
+    await table(at('spy_multiway', 0)) // I (seat 1) may spy on seats 0 and 2
+    await userEvent.click(within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Carta espiã' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Carta espiã' })).getByRole('button', { name: 'Jogar a carta' }))
+    expect(h.ctl!.glow).toHaveBeenLastCalledWith(['s0:0', 's0:1', 's2:0', 's2:1'])
+    const target = screen.getByTestId('key-target-seat-0')
+    expect(target).not.toHaveAttribute('data-choice')
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Quem você quer espiar?' })).getByRole('button', { name: 'Voltar' }))
+    expect(h.ctl!.glow).toHaveBeenLastCalledWith([])
+  })
+
+  it('an all-in player choosing a preflop Coringa\'s card still sees the time left', async () => {
+    const view = at('wild_preflop_mine', 6) // seat 1 chooses among the flop's cards
+    const allIn = { ...view, seats: view.seats.map((s) => (s.seat === 1 ? { ...s, all_in: true, chips: 0 } : s)) }
+    await table(allIn, { deadlines: { 1: Date.now() + 15_000 } })
+    expect(await screen.findByRole('dialog', { name: 'Escolha a carta que vira o seu curinga' })).toBeInTheDocument()
+    expect(screen.getByRole('timer')).toHaveTextContent(/^Sua vez (14|15)$/)
   })
 
   it('says the table cannot be drawn without WebGL 2, with a reload button', async () => {
@@ -245,6 +271,11 @@ describe('PokerTable', () => {
     const hand = screen.getByTestId('key-target-hand')
     expect(hand).toHaveStyle({ left: '500px', top: '600px', width: '120px', height: '90px' })
     expect(hand).toHaveAttribute('data-passive')
+  })
+
+  it('tells the screen readers the card I spied and which of the target\'s cards it is', async () => {
+    await table(at('spy_multiway', 1)) // I (seat 1) spied bia's second card: the 9 of diamonds
+    expect(screen.getByText('A 2ª carta de bia é 9 de ouros')).toBeInTheDocument()
   })
 
   it('pausing stops the hourglass', async () => {

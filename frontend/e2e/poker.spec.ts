@@ -123,7 +123,7 @@ test('two friends and four bots play poker on the engine table to the podium, an
   await friendContext.close()
 })
 
-test('a poker match with chaos on deals cards and plays them', async ({ page }, testInfo) => {
+test('a match with chaos on plays every card it is dealt to the podium', async ({ page }, testInfo) => {
   test.setTimeout(900_000) // the table stages every hand in real time
   // Every error envelope the server sends this browser, whether or not a toast shows it.
   const errors: string[] = []

@@ -233,7 +233,7 @@ function Room({ token }: { token: string }) {
       )}
       {showVictory && over && (
         <VictoryScreen result={over.result} me={mySeat} names={names.length === over.result.seats.length ? names : over.result.seats}
-          isHost={isHost} onRematch={store.start} onClose={() => setDismissed(over.matchId)} />
+          isHost={isHost} kit={room.game === 'poker'} onRematch={store.start} onClose={() => setDismissed(over.matchId)} />
       )}
       {/* One table instance per match, live or finished, so the last round's staging is not cut off. */}
       {store.match && (running || match?.finished) && (

@@ -3,7 +3,8 @@
  * table, its staging and its frames.
  *   ?s=<scenario>&v=<view index>   start at that view (default six_seats, its last view)
  *   ?play=1   tell the following views one by one (→ tells the next one)
- *   ?phone=1   the phone's table    ?light=1   the light mode    ?bench=1   frame times in window.__pokerFrames */
+ *   ?phone=1   the phone's table    ?light=1   the light mode    ?bench=1   frame times in window.__pokerFrames
+ *   the beats of each win and ceremony in window.__pokerTrace (the review's captures wait on them) */
 
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -12,12 +13,13 @@ import { paintArt } from '../render/art'
 import { PokerRenderer } from '../render/Renderer'
 import { SCENARIOS, type ScenarioName } from '../scene/harness'
 import { PokerScene } from '../scene/PokerScene'
+import type { Beat } from '../scene/world'
 import { Stage } from '../scene/stage'
 import { TableController } from '../scene/sync'
 import { makeWords } from '../words'
 
 declare global {
-  interface Window { __pokerFrames?: number[] }
+  interface Window { __pokerFrames?: number[]; __pokerTrace?: Beat[] }
 }
 
 const BOTS = ['A Rocha', 'O Maníaco', 'Maria Eduarda Albuquerque', 'O Pescador', 'O Maníaco 2', 'O Pescador 2']
@@ -40,6 +42,7 @@ export function DevPoker() {
     try { renderer = new PokerRenderer(cv, { art: () => paintArt(cardFaces(t)) }) } catch { return }
     const format = (n: number) => new Intl.NumberFormat(i18n.language).format(n)
     const scene = new PokerScene({ renderer, phone, reduced: false, format })
+    scene.world.trace = window.__pokerTrace = []
     const me = scenario.seat
     const NAMES = Array.from({ length: 6 }, (_, seat) => (seat === me ? 'Você' : BOTS[seat]!))
     const stage = new Stage(scene, makeWords(t, NAMES, me, format), format)

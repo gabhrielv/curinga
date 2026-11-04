@@ -152,10 +152,10 @@ export interface Table {
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve() }
 
 /** A whole table on the stand-in renderer: scene, stage and controller, with a fixed clock. */
-export function makeTable(o: { phone?: boolean; reduced?: boolean; names?: string[] } & Partial<Pick<ControllerOpts, 'told' | 'onResult' | 'onBalance'>> = {}): Table {
+export function makeTable(o: { phone?: boolean; reduced?: boolean; names?: string[]; words?: Partial<Words> } & Partial<Pick<ControllerOpts, 'told' | 'onResult' | 'onBalance'>> = {}): Table {
   const scene = makeScene({ phone: o.phone ?? false, reduced: o.reduced ?? false })
   const format = (n: number) => new Intl.NumberFormat('pt-BR').format(n)
-  const stage = new Stage(scene, WORDS, format)
+  const stage = new Stage(scene, { ...WORDS, ...o.words }, format)
   const staging: boolean[] = [], live: string[] = [], balances: [number, number][] = [], ladderLog: Beat[] = []
   scene.world.trace = ladderLog
   const names = o.names ?? ['Ana', 'A Rocha', 'O Maníaco', 'O Pescador', 'Bia', 'Caio']

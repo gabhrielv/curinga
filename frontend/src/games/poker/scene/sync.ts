@@ -9,7 +9,7 @@
 import type { HandRank, LastHand, PokerView } from '../../../net/protocol'
 import { detectPoker, type PokerRewardEvent } from '../../../rewards/pokerDetect'
 import { defeat, victory } from './ceremony'
-import { chaosEnd, dealExtra, invertBoard, reveal, spyOn, wildReveal } from './chaos'
+import { chaosEnd, dealExtra, invertBoard, pickGlow, reveal, spyOn, wildReveal } from './chaos'
 import { ladder } from './ladder'
 import { modelOf } from './model'
 import type { PokerScene } from './PokerScene'
@@ -62,6 +62,7 @@ export class TableController {
   private holding = false
   private hurryLater = false
   private resultShown = false
+  private glowing: string[] = []
 
   constructor(o: ControllerOpts) {
     this.o = o
@@ -173,6 +174,8 @@ export class TableController {
       for (const h of told) this.count(takeOf(h, me), h.deltas[me] ?? 0)
     }
     this.s.snap(v, this.o.names())
+    this.wildPlates(v)
+    this.s.drawLabels()
     this.prev = v
     this.deadlines = step.deadlines
     this.turnKey = ''
@@ -194,11 +197,29 @@ export class TableController {
     Object.assign(w.lamp, lamp)
     Object.assign(w.hg, { level: hg.level, q: hg.q, warn: hg.warn, ...(hg.c && w.hg.c ? { c: hg.c } : {}) })
     if (sameHand) w.signs.forEach((sg, p) => { if (sg && says[p]) sg.say = says[p]! })
+    this.wildPlates(step.view)
     this.s.drawLabels()
     this.prev = step.view
     this.deadlines = step.deadlines
     this.turn()
     this.o.told?.(step.view)
+  }
+
+  /** Each other seat's Coringa stays on its plate for the hand ("Curinga 7♦"), under the moments' words. */
+  private wildPlates(v: PokerView): void {
+    const w = this.s.world
+    for (const s of v.seats) {
+      if (s.seat === v.you?.seat || !s.wild || s.folded || s.eliminated) continue
+      const sg = w.signs[placeOfSeat(w, s.seat)]
+      if (sg) sg.rest = this.st.words.wildOn(s.wild)
+    }
+  }
+
+  /** The options of the choice I am making light in mint on the table (none: the choice closed). */
+  glow(keys: string[]): void {
+    pickGlow(this.st, this.glowing.filter((k) => !keys.includes(k)), false)
+    pickGlow(this.st, keys.filter((k) => !this.glowing.includes(k)), true)
+    this.glowing = keys
   }
 
   /** The lamp, the plate and the hourglass for whoever decides now, with the server's time left. */

@@ -229,7 +229,7 @@ export class Stage {
     if (k) tl.call(() => sample('card-shove', 0.5), undefined, 0)
     if (button !== null) tl.add(this.slideDisc('dealer', button), 0.15)
     tl.call(() => sample('card-shuffle', 0.6), undefined, 0.4)
-    w.signs.forEach((sg, p) => { if (sg) { sg.on = 0; sg.dim = dims[p] ?? 0; sg.say = null } })
+    w.signs.forEach((sg, p) => { if (sg) { sg.on = 0; sg.dim = dims[p] ?? 0; sg.say = null; sg.rest = null } })
     this.scene.drawLabels()
     w.marks = w.marks.filter((m) => m.keep)
     w.fx.up = 0
@@ -462,9 +462,9 @@ export class Stage {
         setFace(c, code)
         c.p = this.boxTop(); c.q = downQ(0); c.vis = false
         tl.call(() => { c.vis = true }, undefined, k * 0.06)
-        tl.add(this.moveCard(c, { p: [p0.p[0], 0.006 + k * 0.004, p0.p[2]], q: down, s: 1 }, { dur: 0.3, arc: 0.3, onStart: () => sample('card-slide', 0.5) }), k * 0.06)
+        tl.add(this.moveCard(c, { p: [p0.p[0], 0.006 + k * 0.004, p0.p[2]], q: down, s: p0.s }, { dur: 0.3, arc: 0.3, onStart: () => sample('card-slide', 0.5) }), k * 0.06)
       })
-      codes.forEach((_, k) => { const c = this.card(`b${start + k}`), p = boardPose(w, start + k, inverted); tl.add(this.moveCard(c, { p: p.p, q: down, s: 1 }, { dur: 0.28, arc: 0.02, ease: 'power3.out' }), 0.5 + k * 0.03) })
+      codes.forEach((_, k) => { const c = this.card(`b${start + k}`), p = boardPose(w, start + k, inverted); tl.add(this.moveCard(c, { p: p.p, q: down, s: p.s }, { dur: 0.28, arc: 0.02, ease: 'power3.out' }), 0.5 + k * 0.03) })
       tl.call(() => sample('card-fan', 0.5), undefined, 0.5)
       codes.forEach((_, k) => {
         const c = this.card(`b${start + k}`), p = boardPose(w, start + k, inverted)
@@ -477,7 +477,7 @@ export class Stage {
         setFace(c, code)
         c.p = this.boxTop(); c.q = downQ(0); c.vis = false
         tl.call(() => { c.vis = true }, undefined, k * 0.4)
-        tl.add(this.moveCard(c, { p: p.p, q: down, s: 1 }, { dur: 0.32, arc: 0.3, onStart: () => sample('card-slide', 0.5) }), k * 0.4)
+        tl.add(this.moveCard(c, { p: p.p, q: down, s: p.s }, { dur: 0.32, arc: 0.3, onStart: () => sample('card-slide', 0.5) }), k * 0.4)
         if (drama && !w.reduced && codes.length === 1) {
           tl.to(w.fx, { zoom: 0.07, duration: 0.6, ease: 'power2.inOut' }, 0.3)
           tl.call(() => sound('heartbeat'), undefined, 0.5)
@@ -520,7 +520,7 @@ export class Stage {
         setFace(c, code)
         c.p = this.boxTop(); c.q = downQ(0); c.vis = false
         tl.call(() => { c.vis = true }, undefined, k * 0.12)
-        tl.add(this.moveCard(c, { p: p.p, q: down, s: 1 }, { dur: 0.3, arc: 0.3, onStart: () => sample('card-slide', 0.5) }), k * 0.12)
+        tl.add(this.moveCard(c, { p: p.p, q: down, s: p.s }, { dur: 0.3, arc: 0.3, onStart: () => sample('card-slide', 0.5) }), k * 0.12)
       })
       const rock = st.codes.length === 1 ? (st.start === 4 ? 1.44 : 0.64) : 0.3
       if (!w.reduced && st.codes.length === 1) {
