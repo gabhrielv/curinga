@@ -16,6 +16,7 @@ import { type KeyTarget, KeyTargets } from './hud/KeyTargets'
 import './hud/poker.css'
 import { SrTable } from './hud/SrTable'
 import { paintArt } from './render/art'
+import { attachGestures, type GestureWords } from './scene/gestures'
 import { PokerRenderer } from './render/Renderer'
 import { type Insets, PokerScene } from './scene/PokerScene'
 import { Stage, type Words } from './scene/stage'
@@ -83,6 +84,7 @@ export function PokerTable(props: PokerTableProps) {
   const [picking, setPicking] = useState<(Choice & { moment: string }) | null>(null)
   const [fire, setFire] = useState(false)
   const [note, setNote] = useState<string | null>(null)
+  const [dragLabel, setDragLabel] = useState<{ text: string; x: number; y: number } | null>(null)
   const [, setLayout] = useState(0)
 
   const me = view.you?.seat ?? null
@@ -95,13 +97,36 @@ export function PokerTable(props: PokerTableProps) {
   const wordsRef = useRef<Words>(makeWords(t, display, me, format))
   const tRef = useRef(t)
   const sendRef = useRef(onAction)
+  const viewRef = useRef(view)
+  /** Whether a gesture on the table may act now: my decision, nothing paused, no panel open. */
+  const enabledRef = useRef(false)
+  const gestureWords = (): GestureWords => ({
+    drag: t('poker.table.gestures.drag'),
+    raiseTo: (amount) => t('poker.raise', { amount }),
+    bet: (amount) => t('poker.table.hud.bet', { amount }),
+    dropToFold: t('poker.table.gestures.dropToFold'),
+    checkIsFree: t('poker.table.gestures.checkIsFree'),
+    payFirst: (amount) => t('poker.table.gestures.payFirst', { amount }),
+  })
+  const gestureWordsRef = useRef<GestureWords>(gestureWords())
   useLayoutEffect(() => {
     formatRef.current = format
     namesRef.current = display
     wordsRef.current = makeWords(t, display, me, format)
     tRef.current = t
     sendRef.current = onAction
+    viewRef.current = view
+    gestureWordsRef.current = gestureWords()
   })
+  // a word for a moment under the cartouche, and for the screen readers
+  const noteTimer = useRef(0)
+  const say = useCallback((text: string) => {
+    setNote(text)
+    if (live.current) live.current.textContent = text
+    window.clearTimeout(noteTimer.current)
+    noteTimer.current = window.setTimeout(() => setNote(null), 2600)
+  }, [])
+  useEffect(() => () => window.clearTimeout(noteTimer.current), [])
 
   // my balance counts up when a pot comes to me, with the coins' ticks
   const rollRef = useRef(0)
@@ -171,6 +196,13 @@ export function PokerTable(props: PokerTableProps) {
     })
     sceneRef.current = scene
     ctlRef.current = ctl
+    const detachGestures = attachGestures({
+      stage: stage.current!, canvas: cv, balance: () => root.current?.querySelector<HTMLElement>('.pk-bal') ?? null, scene,
+      view: () => viewRef.current, enabled: () => enabledRef.current, send: (a) => sendRef.current?.(a),
+      words: new Proxy({} as GestureWords, { get: (_, key) => (gestureWordsRef.current as unknown as Record<string | symbol, unknown>)[key] }),
+      label: (text, x = 0, y = 0) => setDragLabel(text === null ? null : { text, x, y }),
+      toast: say, format: (n) => formatRef.current(n),
+    })
     const onResize = () => fit()
     void renderer.init().then(() => {
       if (!alive) return
@@ -195,6 +227,7 @@ export function PokerTable(props: PokerTableProps) {
     return () => {
       alive = false
       if (raf) cancelAnimationFrame(raf)
+      detachGestures()
       window.removeEventListener('resize', onResize)
       ctl.dispose()
       scene.dispose()
@@ -253,6 +286,7 @@ export function PokerTable(props: PokerTableProps) {
   const choice: Choice | null = forced ?? (picking && picking.moment === moment && decision ? picking : null)
   const openSheet = sheet && sheet.moment === moment && decision ? sheet.index : null
   const enabled = decision && !paused && openSheet === null && choice === null && onAction !== undefined
+  useLayoutEffect(() => { enabledRef.current = enabled })
   const send = (action: ActionPayload) => { setPicking(null); setSheet(null); sendRef.current?.(action) }
   const playable = (index: number) => decision && !paused && onAction !== undefined && you !== null && you.legal.includes('play_card') && you.playable_cards.includes(index)
   const playCard = (index: number) => {
@@ -266,6 +300,11 @@ export function PokerTable(props: PokerTableProps) {
   // what can be tapped on the canvas now, where the scene drew it
   const targets: KeyTarget[] = []
   const scene = engine.state === 'ready' ? engine.scene : null
+  if (scene && me !== null) {
+    // my hand: where my cards lie (held, they lift; thrown up, a fold), the touch passing through to the canvas
+    const rect = scene.screenRect({ kind: 'seat', seat: me })
+    if (rect) targets.push({ id: 'hand', rect, label: t('poker.table.hud.myHand'), does: { kind: 'passive' } })
+  }
   if (scene) {
     if (choice) {
       const { options } = optionsOf(t, choice, name)
@@ -302,7 +341,7 @@ export function PokerTable(props: PokerTableProps) {
       <div ref={stage} className="pk-stage" onPointerDown={(e) => { if (!decision && e.target === canvas.current) ctlRef.current?.skip() }}>
         <canvas ref={canvas} aria-hidden />
         <div inert={paused || openSheet !== null}>
-          <KeyTargets targets={targets} onTap={(k) => (k.does.kind === 'send' ? send(k.does.action) : setSheet({ index: k.does.index, moment }))} />
+          <KeyTargets targets={targets} onTap={(k) => { if (k.does.kind === 'send') send(k.does.action); else if (k.does.kind === 'card') setSheet({ index: k.does.index, moment }) }} />
           <Cartouche ref={cartouche} view={told} names={display} chaos={chaos} fire={fire} note={reconnecting ? t('room.reconnecting') : note} />
           <div ref={corner} className="pk-corner">
             <span className="pk-hand-of">{hud.hand_limit ? t('poker.handOf', { hand: hud.hand, total: hud.hand_limit }) : t('poker.hand', { hand: hud.hand })}</span>
@@ -341,6 +380,7 @@ export function PokerTable(props: PokerTableProps) {
             <button type="button" className="pk-btn primary" onClick={() => window.location.reload()}>{t('poker.table.hud.reload')}</button>
           </div>
         )}
+        {dragLabel && <div className="pk-drag-label" data-testid="drag-label" aria-hidden style={{ left: dragLabel.x, top: dragLabel.y }}>{dragLabel.text}</div>}
         {veil}
       </div>
       <SrTable view={hud} names={display} format={format} />

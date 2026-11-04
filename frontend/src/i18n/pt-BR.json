@@ -418,6 +418,7 @@
         "lobby": "Voltar à sala",
         "raiseTo": "Aumentar para",
         "raiseShort": "Aumentar",
+        "myHand": "Suas cartas",
         "myChaos": "Suas cartas de caos",
         "play": "Jogar a carta",
         "keep": "Guardar",
@@ -433,6 +434,12 @@
         "srBoard": "Mesa: {{cards}}",
         "srBoardEmpty": "Mesa vazia",
         "srMine": "Suas cartas: {{cards}}"
+      },
+      "gestures": {
+        "drag": "Arraste para a mesa",
+        "dropToFold": "Solte para desistir",
+        "checkIsFree": "Passar é grátis: toque duas vezes na mesa",
+        "payFirst": "Para continuar, pague {{amount}}"
       },
       "ladder": {
         "doubled": "Dobrou!",

@@ -88,6 +88,8 @@ export function buildDraws(w: World, cam: CameraLike, size: ViewSize, lampPos: V
     }
   }
   for (const g of groups.values()) { const y = g.y / g.n; blobs.push({ x: g.x / g.n, z: g.z / g.n, r: 0.3 + y * 0.14 + Math.min(g.n, 8) * 0.03, kind: 4, k: clamp(0.45 - y * 0.2, 0.08, 0.4) }) }
+  // the chips I drag up to raise: a short stack under my finger
+  if (w.dragChips) { const [x, , z] = w.dragChips; for (let k = 0; k < 7; k++) chips.push({ p: [x + Math.sin(k * 2.1) * 0.01, 0.12 + k * 0.0345, z], q: Q.axis(0, 1, 0, k * 1.3), a: [k < 3 ? 3 : 2, 0, 0, 0] }) }
   D('chip', chips, { shadowMesh: 'chipLo' })
   D('chip', flying, { noShadow: true })
   // the discs (on the phone a blind's disc rides on top of its seat's bet)

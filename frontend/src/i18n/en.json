@@ -418,6 +418,7 @@
         "lobby": "Back to the room",
         "raiseTo": "Raise to",
         "raiseShort": "Raise",
+        "myHand": "Your cards",
         "myChaos": "Your chaos cards",
         "play": "Play the card",
         "keep": "Keep",
@@ -433,6 +434,12 @@
         "srBoard": "Board: {{cards}}",
         "srBoardEmpty": "Empty board",
         "srMine": "Your cards: {{cards}}"
+      },
+      "gestures": {
+        "drag": "Drag onto the felt",
+        "dropToFold": "Let go to fold",
+        "checkIsFree": "Checking is free: tap the table twice",
+        "payFirst": "To go on, pay {{amount}}"
       },
       "ladder": {
         "doubled": "Doubled!",

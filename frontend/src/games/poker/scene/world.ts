@@ -254,6 +254,8 @@ export interface World {
   smokeT: number
   /** The beats of each win and ceremony, recorded when set (the tests read it). */
   trace: Beat[] | null
+  /** Where the chips I drag up to raise stand (null: no drag). */
+  dragChips: Vec3 | null
 }
 
 export function createWorld(o: { phone: boolean; reduced: boolean }): World {
@@ -289,6 +291,7 @@ export function createWorld(o: { phone: boolean; reduced: boolean }): World {
     cigarTip: null,
     smokeT: 0,
     trace: null,
+    dragChips: null,
   }
 }
 

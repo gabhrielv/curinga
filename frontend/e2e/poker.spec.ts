@@ -91,7 +91,7 @@ async function playChaosUntilPodium(page: Page): Promise<ChaosPlay[]> {
 }
 
 test('two friends and four bots play poker on the engine table to the podium, and the seed verifies', async ({ page, browser }, testInfo) => {
-  test.setTimeout(900_000) // the table stages every hand in real time
+  test.setTimeout(1_800_000) // up to 30 hands at six seats, each staged in real time on two tables sharing the GPU
   await signInAsGuest(page)
   // Six seats: the fullest table must fit a 360 px phone without side scroll.
   const roomPath = await createRoom(page, { game: 'Poker', seats: 6, mode: 'Aleatórias' })
