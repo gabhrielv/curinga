@@ -507,8 +507,9 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
   - Tapping one of my chaos cards opens a chaos-ink box with "Guardar" and "Jogar a carta" (mint
     button). **Coringa and Espiã open the mint chooser:** a chaos-ink panel with a 1 px mint border
     (radius 10 px) under the cartouche ("Escolha a carta que vira o seu curinga", or the opponents
-    in the hand), while the options on the table breathe in mint and take a direct tap (the
-    Coringa's board cards, the cards of the seats the Espiã may target). The time left is the bar's
+    in the hand), while the options on the table breathe in mint, each casting a soft mint light on
+    the felt under it, and take a direct tap (the Coringa's board cards, the cards of the seats the
+    Espiã may target). The time left is the bar's
     "Sua vez"; one opened from my hand has "Voltar". A Coringa
     played before the flop opens the chooser when the flop lands, among its three cards (no way
     back: the server waits for the choice); an Espiã with a single opponent in the hand goes
