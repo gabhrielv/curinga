@@ -285,6 +285,11 @@ export function PokerTable(props: PokerTableProps) {
   const forced = decision && !paused ? forcedChoice(view) : null
   const choice: Choice | null = forced ?? (picking && picking.moment === moment && decision ? picking : null)
   const openSheet = sheet && sheet.moment === moment && decision ? sheet.index : null
+  // the choice's options light in mint on the table itself (the Coringa's board cards, the cards of the seats an Espiã may target)
+  const glowKeys = !choice ? '' : (choice.kind === 'spy'
+    ? choice.seats.flatMap((seat) => Array.from({ length: view.seats[seat]?.cards ?? 0 }, (_, i) => `s${seat}:${i}`))
+    : optionsOf(t, choice, name).options.map((o) => view.board.indexOf(o.key)).filter((k) => k >= 0).map((k) => `b${k}`)).join(' ')
+  useEffect(() => { if (ready) ctlRef.current?.glow(glowKeys ? glowKeys.split(' ') : []) }, [glowKeys, ready])
   const enabled = decision && !paused && openSheet === null && choice === null && onAction !== undefined
   useLayoutEffect(() => { enabledRef.current = enabled })
   const send = (action: ActionPayload) => { setPicking(null); setSheet(null); sendRef.current?.(action) }

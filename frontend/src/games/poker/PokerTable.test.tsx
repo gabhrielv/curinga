@@ -14,6 +14,7 @@ interface Ctl {
   busy: boolean
   apply: ReturnType<typeof vi.fn>
   setPaused: ReturnType<typeof vi.fn>
+  glow: ReturnType<typeof vi.fn>
 }
 const h = vi.hoisted(() => ({ ctl: null as Ctl | null, noGL: false, rects: new Map<string, DOMRect>() }))
 
@@ -61,6 +62,7 @@ vi.mock('./scene/sync', () => ({
     streak = 0
     apply = vi.fn((v: PokerView) => { this.view = v; this.o.told?.(v as never) })
     setPaused = vi.fn()
+    glow = vi.fn()
     skip = vi.fn()
     dispose = vi.fn()
     constructor(o: Record<string, (...a: never[]) => void>) { this.o = o; h.ctl = this as unknown as Ctl }
@@ -188,6 +190,18 @@ describe('PokerTable', () => {
     const spy = screen.getByRole('dialog', { name: 'Quem você quer espiar?' })
     await userEvent.click(within(spy).getByRole('button', { name: 'Espiar bia' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, target: 2 })
+  })
+
+  it('while I choose, the options light in mint on the table and their touch targets draw nothing', async () => {
+    h.rects.set(JSON.stringify({ kind: 'seat', seat: 0 }), new DOMRect(100, 100, 80, 60))
+    await table(at('spy_multiway', 0)) // I (seat 1) may spy on seats 0 and 2
+    await userEvent.click(within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Carta espiã' }))
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Carta espiã' })).getByRole('button', { name: 'Jogar a carta' }))
+    expect(h.ctl!.glow).toHaveBeenLastCalledWith(['s0:0', 's0:1', 's2:0', 's2:1'])
+    const target = screen.getByTestId('key-target-seat-0')
+    expect(target).not.toHaveAttribute('data-choice')
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Quem você quer espiar?' })).getByRole('button', { name: 'Voltar' }))
+    expect(h.ctl!.glow).toHaveBeenLastCalledWith([])
   })
 
   it('says the table cannot be drawn without WebGL 2, with a reload button', async () => {

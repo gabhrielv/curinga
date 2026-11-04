@@ -99,8 +99,6 @@
 /* ---------- what can be tapped on the canvas ---------- */
 .pk-key { position: absolute; z-index: 4; padding: 0; border: 0; background: transparent; cursor: pointer; border-radius: 6px; }
 .pk-key[data-passive] { pointer-events: none; }
-.pk-key[data-choice] { box-shadow: 0 0 0 2px rgb(60 255 208 / .55), 0 0 18px rgb(60 255 208 / .35); animation: pk-pulse 1.2s ease-in-out infinite; }
-@keyframes pk-pulse { 50% { box-shadow: 0 0 0 2px rgb(60 255 208 / .9), 0 0 26px rgb(60 255 208 / .55); } }
 
 /* ---------- veils: loading, no WebGL ---------- */
 .pk-veil { position: absolute; inset: 0; z-index: 20; background: var(--color-room); display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; padding: 16px; }
@@ -136,5 +134,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pk-btn { transition: none; }
-  .pk-chaos.fire, .pk-key[data-choice], .pk-gain { animation: none; }
+  .pk-chaos.fire, .pk-gain { animation: none; }
 }
