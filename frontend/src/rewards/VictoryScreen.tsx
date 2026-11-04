@@ -13,14 +13,17 @@ const index = (i: number) => ({ '--i': i }) as CSSProperties
 /**
  * The match victory (spec §5.4): black and ceremony gold over the room. The crown drops, "Vitória"
  * bounces in letter by letter under a confetti rain, the final total counts up with the fire aura,
- * then the podium slides in. A modal dialog: focus starts on its first button and stays inside,
- * Escape closes it.
+ * then the podium slides in. After a table in the matter and light kit (poker, DESIGN.md §6) the
+ * table has already rained its gold leaf: no confetti and no fire aura. A modal dialog: focus starts
+ * on its first button and stays inside, Escape closes it.
  */
-export function VictoryScreen({ result, me, names, isHost, onRematch, onClose }: {
+export function VictoryScreen({ result, me, names, isHost, kit = false, onRematch, onClose }: {
   result: MatchResult
   me: number
   names: string[]
   isHost: boolean
+  /** The match ended on a table in the kit, whose ceremony already played. */
+  kit?: boolean
   onRematch: () => void
   onClose: () => void
 }) {
@@ -41,11 +44,11 @@ export function VictoryScreen({ result, me, names, isHost, onRematch, onClose }:
     dialog.current?.querySelector('button')?.focus()
     const tl = new Timeline()
     tl.at(0, chord)
-    for (let at = 0; at < 2600; at += 50) tl.at(at, rainDrop)
+    if (!kit) for (let at = 0; at < 2600; at += 50) tl.at(at, rainDrop)
     countUp(tl, total.current, {
       from: 0, to: mine, ms: 2200, intensity: 4, delay: 1000, format: (n) => format.format(n), aura: aura.current,
       done: () => {
-        burstVictory()
+        if (!kit) burstVictory()
         shake(tl, panel.current, 6, 420)
       },
     })
@@ -86,8 +89,8 @@ export function VictoryScreen({ result, me, names, isHost, onRematch, onClose }:
         <div className="flex flex-col items-center gap-1">
           <span className="text-sm font-semibold text-ivory-dim">{t('victory.total')}</span>
           <span className="relative font-display text-5xl text-gold-light tabular-nums">
-            <span ref={aura} aria-hidden
-              className="pointer-events-none absolute -inset-x-8 -inset-y-6 rounded-full bg-[radial-gradient(closest-side,rgb(255_170_40/0.85),rgb(255_90_10/0.4)_55%,transparent)] opacity-0 blur-[6px]" />
+            {!kit && <span ref={aura} aria-hidden data-testid="victory-aura"
+              className="pointer-events-none absolute -inset-x-8 -inset-y-6 rounded-full bg-[radial-gradient(closest-side,rgb(255_170_40/0.85),rgb(255_90_10/0.4)_55%,transparent)] opacity-0 blur-[6px]" />}
             <span className="sr-only">{format.format(mine)}</span>
             <span ref={total} data-testid="victory-total" aria-hidden className="relative">{format.format(reduced ? mine : 0)}</span>
           </span>
