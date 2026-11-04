@@ -30,10 +30,12 @@ function full(n: number, large: boolean, shown: boolean, deciding: number, three
 }
 
 describe('the fit (spec F2 §7.3)', () => {
-  it('nothing touches anything on screen with the table full', () => {
-    const found: string[] = []
-    for (const [layout, sizes] of Object.entries(SIZES)) {
-      for (const [w, h] of sizes) {
+  // one case per screen size: each runs every seat count, pile size, open hand and hourglass place (a whole sweep
+  // over the ten sizes outran the test timeout on a loaded machine)
+  for (const [layout, sizes] of Object.entries(SIZES)) {
+    for (const [w, h] of sizes) {
+      it(`nothing touches anything on screen with the table full: ${layout} ${w}x${h}`, () => {
+        const found: string[] = []
         for (let n = 2; n <= 6; n++) {
           for (const large of [false, true]) {
             for (const [shown, threeMine] of [[false, false], [true, false], [false, true]] as const) {
@@ -41,16 +43,16 @@ describe('the fit (spec F2 §7.3)', () => {
                 const scene = makeScene({ phone: layout === 'phone', size: [w, h] })
                 scene.placeModel(full(n, large, shown, deciding, threeMine))
                 for (const hit of touching(footprints(scene.world, scene.renderer.camera.scale))) {
-                  found.push(`${layout} ${w}x${h} n=${n}${large ? ' large' : ''}${shown ? ' shown' : ''}${threeMine ? ' three-mine' : ''} hourglass@${deciding}: ${hit}`)
+                  found.push(`n=${n}${large ? ' large' : ''}${shown ? ' shown' : ''}${threeMine ? ' three-mine' : ''} hourglass@${deciding}: ${hit}`)
                 }
               }
             }
           }
         }
-      }
+        expect([...new Set(found)]).toEqual([])
+      })
     }
-    expect([...new Set(found)]).toEqual([])
-  })
+  }
 
   it('a medallion stands turned to the camera: its footprint covers all the felt it hides on screen', () => {
     for (const [w, h] of SIZES.phone) {
