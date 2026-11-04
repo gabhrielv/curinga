@@ -507,8 +507,9 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
   - Tapping one of my chaos cards opens a chaos-ink box with "Guardar" and "Jogar a carta" (mint
     button). **Coringa and Espiã open the mint chooser:** a chaos-ink panel with a 1 px mint border
     (radius 10 px) under the cartouche ("Escolha a carta que vira o seu curinga", or the opponents
-    in the hand), while the options on the table breathe in mint and take a direct tap. It counts
-    down the server's deadline for my decision; one opened from my hand has "Voltar". A Coringa
+    in the hand), while the options on the table breathe in mint and take a direct tap (the
+    Coringa's board cards, the cards of the seats the Espiã may target). The time left is the bar's
+    "Sua vez"; one opened from my hand has "Voltar". A Coringa
     played before the flop opens the chooser when the flop lands, among its three cards (no way
     back: the server waits for the choice); an Espiã with a single opponent in the hand goes
     straight to them, with no chooser.
@@ -559,7 +560,8 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
   - **Victory:** the room dims, the button, the blinds and the hourglass leave the table, a
     spotlight on my seat, the lamp leans to me, brighter and warmer; "Vitória" lands letter by
     letter (0.16 s apart) in ceremony brass, a gong, a fanfare, a rain of gold leaf. Then the room's
-    victory screen comes over the table (it waits for the ceremony), and the table's plates give way
+    victory screen comes over the table (it waits for the ceremony; after poker it throws no confetti
+    and lights no fire aura), and the table's plates give way
     to "Revanche" (the host) and "Voltar à sala" (the table covers the room's podium).
   - **Defeat:** the lamp cools to (0.70, 0.80, 1.0) at 55%, the colour drains to 55% in 1.6 s, a
     cooling sound, "Fora em Nº" lands slowly and quietly in plain brass on free felt (the place is
