@@ -155,9 +155,18 @@ export interface PokerFixtureView {
   you: { seat: number; spied: { seat: number; card: string; index: number } | null; needs: { card?: string[]; target?: number[] }[] } | null
 }
 
-export async function routeMatch(page: Page, name: string, opts: { from?: number } = {}): Promise<RoutedMatch> {
+export async function routeMatch(page: Page, name: string, opts: {
+  from?: number
+  /** Views that do not ask me follow on their own after this many ms (the bots play). */
+  auto?: number
+  /** Replaces the scenario's views before they are sent (a test-made ending, say). */
+  views?: (views: PokerFixtureView[]) => PokerFixtureView[]
+  /** After the last view: the match is over with this result (the room's end screens). */
+  end?: { winners: number[]; scores: Record<string, number> }
+} = {}): Promise<RoutedMatch> {
   const all = JSON.parse(readFileSync(fileURLToPath(new URL('../src/games/poker/fixtures/views.json', import.meta.url)), 'utf8')) as Record<string, RoutedMatch['scenario']>
-  const scenario = all[name]!
+  const recorded = all[name]!
+  const scenario = { ...recorded, views: opts.views ? opts.views(recorded.views) : recorded.views }
   const me = await page.evaluate(async () => (await (await fetch('/api/me')).json()) as { id: string; username: string })
   const n = (scenario.views[0] as unknown as { seats: unknown[] }).seats.length
   const styles = ['rock', 'maniac', 'fisher']
@@ -175,10 +184,23 @@ export async function routeMatch(page: Page, name: string, opts: { from?: number
   let i = opts.from ?? 0
   const asksMe = (v: PokerFixtureView) => v.to_act === scenario.seat || v.seats[scenario.seat]?.choosing === true
   await page.routeWebSocket(/\/ws$/, (ws) => {
-    const view = () => ws.send(JSON.stringify({
-      type: 'match_view', match_id: 'match-routed', version: i + 1, seat: scenario.seat, view: scenario.views[i],
-      deadlines: { [scenario.seat]: Date.now() + 30_000 }, clock_started_at: null,
-    }))
+    const last = scenario.views.length - 1
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const ended = () => {
+      if (!opts.end) return
+      const result = { ...opts.end, seats: seats.map((s) => s.name), data: {} }
+      ws.send(JSON.stringify({ type: 'match_over', match_id: 'match-routed', result, seed: '00', commit: 'ab' }))
+      ws.send(JSON.stringify({ type: 'room_state', room: { ...room, match: { ...room.match, finished: true } } }))
+    }
+    const view = () => {
+      ws.send(JSON.stringify({
+        type: 'match_view', match_id: 'match-routed', version: i + 1, seat: scenario.seat, view: scenario.views[i],
+        deadlines: { [scenario.seat]: 30 }, clock_started_at: null, // seconds left, as the server sends them
+      }))
+      if (timer) clearTimeout(timer)
+      if (i === last) ended()
+      else if (opts.auto && !asksMe(scenario.views[i]!)) timer = setTimeout(() => { i++; view() }, opts.auto)
+    }
     ws.onMessage((raw) => {
       const msg = JSON.parse(String(raw)) as { type: string; action?: RoutedMatch['sent'][number] }
       if (msg.type === 'join_room') { ws.send(JSON.stringify({ type: 'room_state', room })); view() }
