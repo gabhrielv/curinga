@@ -7,7 +7,9 @@ import type { Vec2 } from '../render/math'
 import type { SeatGeo, World } from './world'
 
 export const DESK = { a: 5.5, b: 3.1, exp: 2, elev: 45 } as const
-export const PHONE = { a: 3.0, exp: 5, elev: 62, minB: 5.6 } as const
+/** The phone: the camera at 62°; `refB` the felt's depth its layout was searched at; on a shorter screen the camera
+ * looks from lower (down to `minElev`) so the felt keeps that depth. */
+export const PHONE = { a: 3.0, exp: 5, elev: 62, minB: 5.6, refB: 7.58, minElev: 45 } as const
 
 /** Seats on the phone, clockwise from me: left low, left high, the top, right high, right low. */
 export const PHONE_SLOTS: Record<number, string[]> = { 2: ['T'], 3: ['LH', 'RH'], 4: ['LL', 'T', 'RL'], 5: ['LL', 'LH', 'RH', 'RL'], 6: ['LL', 'LH', 'T', 'RH', 'RL'] }
@@ -41,9 +43,12 @@ export function layoutWorld(w: World, seats: number, stage: { w: number; h: numb
   w.geo = []
   if (w.phone) {
     // the whole screen is the table: a rounded rectangle whose leather rail is the screen's frame
-    w.elev = PHONE.elev; w.exp = PHONE.exp; w.A = PHONE.a
-    const S = Math.sin((w.elev * Math.PI) / 180)
+    w.exp = PHONE.exp; w.A = PHONE.a
     const scale = stage.w / (2 * (w.A + 0.5))
+    // a screen shorter than the layout's (the browser's bars take some of it): the camera lowers until the felt fits
+    const rad = Math.PI / 180, fits = stage.h / scale / (2 * (PHONE.refB + 0.5))
+    const S = Math.max(Math.sin(PHONE.minElev * rad), Math.min(Math.sin(PHONE.elev * rad), fits))
+    w.elev = S >= Math.sin(PHONE.elev * rad) ? PHONE.elev : Math.asin(S) / rad
     w.B = Math.max(PHONE.minB, stage.h / scale / (2 * S) - 0.5)
     phoneSeats(w, n)
   } else {
@@ -51,13 +56,15 @@ export function layoutWorld(w: World, seats: number, stage: { w: number; h: numb
     deskSeats(w, n)
   }
   w.fixed = w.phone ? {
-    board: (k) => [-1.36 + k * 0.68, 1.45], pot: [0.0, -0.1], box: [-2.3, 0.82], boxY: 0, boxYaw: 0, burn: [-2.3, 0.82], muck: [0.0, -1.0],
+    // the board drawn large, a little right of the middle so the box stands clear of it against the left rail;
+    // the fan of active chaos cards under its right end
+    board: (k) => [0.17 + (k - 2) * 0.89, 1.3], boardS: 1.35, pot: [0.0, -0.1], box: [-2.52, 1.05], boxY: 0, boxYaw: 0, burn: [-2.52, 1.05], muck: [0.0, -1.0],
     side: [[-9, -0.3, -9], [9, -0.3, -9]],
-    active: (k) => [1.45 - k * 0.1, 0.5 - k * 0.02],
+    active: (k) => [1.45 - k * 0.1, 0.25 - k * 0.02],
     chaosHand: (j) => [-0.5 - j * 0.1, (w.phoneZ?.myZ ?? 0) + 0.3],
   } : {
     // the card box stands on the far rail; the burn pile lies on the felt beside the board
-    board: (k) => [-1.36 + k * 0.68, 0.6], pot: [-0.23, -0.8], box: [2.0, 1.6], boxY: 0, boxYaw: 0, burn: [-2.82, 0.65], muck: [-1.0, -0.25],
+    board: (k) => [-1.36 + k * 0.68, 0.6], boardS: 1, pot: [-0.23, -0.8], box: [2.0, 1.6], boxY: 0, boxYaw: 0, burn: [-2.82, 0.65], muck: [-1.0, -0.25],
     side: [[-6.1, -0.18, -3.5], [6.1, -0.18, -3.5]],
     // active chaos cards lie in the middle, beside the pot, fanned away from it when more than one is live;
     // my chaos cards lie left of my hand, the second a step lower (both placed by a footprint search over a full table)
@@ -73,16 +80,19 @@ export function layoutWorld(w: World, seats: number, stage: { w: number; h: numb
 function phoneSeats(w: World, n: number): void {
   const B = w.B
   const myZ = -B + 2.85
-  // footprints found with a search over the whole felt at B = 7.58 (a 390 x 844 phone): on a taller phone the top
-  // group moves up with the top edge and the bottom group down with my band; the middle (board, pot) stays
-  const up = (z: number) => z + (B - 7.58)
-  const dn = (z: number) => z + (myZ + 4.73)
+  // footprints found with a search over the whole felt at B = refB (a 390 x 795 stage; a shorter one lowers the camera
+  // to keep it): on a taller phone the top group moves up with the top edge and the bottom group down with my band;
+  // the middle (board, pot) stays
+  const up = (z: number) => z + (B - PHONE.refB)
+  const dn = (z: number) => z + (myZ + PHONE.refB - 2.85)
   const mid = (z: number) => z
   w.phoneZ = { top: up(5.38), myZ }
   type T = Record<'sign' | 'cards' | 'stack' | 'bet' | 'hg' | 'disc' | 'blind', Vec2> & { betAlong: Vec2 }
   const LOW: T = { sign: [-2.3, -1.38], cards: [-0.84, -2.21], stack: [-2.25, -2.36], bet: [-1.0, -1.1], betAlong: [0, 1], hg: [0, -1.5], disc: [-1.1, -0.25], blind: [-1.0, -1.1] }
   const HIGH: T = { sign: [-2.3, 3.8], cards: [-0.85, 2.4], stack: [-2.25, 2.5], bet: [-1.12, 3.11], betAlong: [1, 0], hg: [-2.0, 1.5], disc: [-0.27, 3.1], blind: [-1.12, 3.11] }
-  const TOP: T = { sign: [0, 5.38], cards: [0.55, 4.35], stack: [-0.85, 4.31], bet: [0.2, 3.55], betAlong: [1, 0], hg: [1.35, 3.6], disc: [1.55, 5.0], blind: [0.2, 3.55] }
+  // the top seat's cards a little right of its plate and its chips a step left of them, clear of each other when shown
+  // and of a narrow phone's larger plates
+  const TOP: T = { sign: [0, 5.38], cards: [0.59, 4.35], stack: [-0.82, 4.31], bet: [0.2, 3.55], betAlong: [1, 0], hg: [1.35, 3.6], disc: [1.55, 5.0], blind: [0.2, 3.55] }
   const seatOf = (t: T, side: number, f: (z: number) => number): SeatGeo => {
     const at = (v: Vec2): Vec2 => (side > 0 ? [-v[0], f(v[1])] : [v[0], f(v[1])])
     const o = { sign: at(t.sign), cards: at(t.cards), stack: at(t.stack), bet: at(t.bet), hg: at(t.hg), disc: at(t.disc), blind: at(t.blind), betAlong: t.betAlong }

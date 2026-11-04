@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { footprints, touching } from './fit'
+import { type Footprint, footprints, touching } from './fit'
 import { makeScene } from './harness'
+import { plateScale } from './layout'
 import type { SeatModel, TableModel } from './model'
 
-const SIZES = { desktop: [[1280, 720], [1440, 900], [1920, 1080]], phone: [[390, 844], [412, 915]] } as const
+// the phone at full screen and in the browser, whose bars take some of its height (Safari, Chrome on Android, a narrow 360)
+const SIZES = { desktop: [[1280, 720], [1440, 900], [1920, 1080]], phone: [[390, 844], [412, 915], [360, 740], [390, 750], [412, 780], [390, 664], [360, 700]] } as const
 const FAN = ['poker.wild_card', 'poker.spy_card', 'poker.three_cards', 'poker.inverted_hand', 'poker.wild_card']
 const BOARD = ['QD', '9H', '4C', '2S', 'KH']
 
@@ -49,4 +51,22 @@ describe('the fit (spec F2 §7.3)', () => {
     }
     expect([...new Set(found)]).toEqual([])
   })
+
+  it('a medallion stands turned to the camera: its footprint covers all the felt it hides on screen', () => {
+    for (const [w, h] of SIZES.phone) {
+      const scene = makeScene({ phone: true, size: [w, h] })
+      scene.placeModel(full(6, false, false, 0))
+      const world = scene.world, cam = scene.renderer.camera.scale
+      const S = Math.sin((world.elev * Math.PI) / 180), k = plateScale(world, cam)
+      const g = world.geo[1]!
+      // on screen the medallion is a disc 0.42k across standing 0.91k above its plate's foot: on the felt, 1/S of that deep
+      const cz = g.sign[1] + (0.91 * k) / S, rz = (0.42 * k) / S
+      const fp = footprints(world, cam)
+      for (const dz of [-0.97 * rz, 0.97 * rz]) {
+        const probe: Footprint = { id: 'probe', kind: 'probe', t: 'c', x: g.sign[0], z: cz + dz, hw: 0, hd: 0, c: 1, s: 0, r: 0.02 }
+        expect(touching([...fp, probe]).some((s) => s.includes('[probe]') && s.includes('medal [sign1]')), `${w}x${h} ${dz > 0 ? 'top' : 'bottom'}`).toBe(true)
+      }
+    }
+  })
 })
+

@@ -34,6 +34,8 @@ export interface SeatGeo {
 
 export interface Fixed {
   board(k: number): Vec2
+  /** The board's cards' size (the phone's are larger: they are what everyone reads). */
+  boardS: number
   pot: Vec2
   box: Vec2
   boxY: number
@@ -270,7 +272,7 @@ export function createWorld(o: { phone: boolean; reduced: boolean }): World {
     A: 5.5, B: 3.1, exp: 2, elev: 45, N: 0, me: null,
     geo: [],
     fixed: {
-      board: (k) => [-1.36 + k * 0.68, 0.6], pot: [0, 0], box: [0, 0], boxY: 0, boxYaw: 0, burn: [0, 0], muck: [0, 0],
+      board: (k) => [-1.36 + k * 0.68, 0.6], boardS: 1, pot: [0, 0], box: [0, 0], boxY: 0, boxYaw: 0, burn: [0, 0], muck: [0, 0],
       side: [[0, 0, 0], [0, 0, 0]], active: () => [0, 0], chaosHand: () => [0, 0],
     },
     phoneZ: null,

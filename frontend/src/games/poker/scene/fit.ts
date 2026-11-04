@@ -82,13 +82,20 @@ export function footprints(w: World, camScale: number): Footprint[] {
   w.geo.forEach((g, i) => {
     if (!w.signs[i]) return
     items.push(rect(`sign${i}`, 'plate', g.sign[0], g.sign[1] + (0.23 * k) / S, 0.78 * k, (0.22 * k) / S))
-    if (i !== 0) items.push(circ(`sign${i}`, 'medal', g.sign[0], g.sign[1] + (0.91 * k) / S, 0.42 * k))
+    if (i !== 0) for (const [x, z, r] of medal(g.sign[0], g.sign[1], k, S)) items.push(circ(`sign${i}`, 'medal', x, z, r))
   })
   for (const st of w.stamps) {
     if (st.flat || st.alpha < 0.3 || st.k <= 0) continue
     items.push(rect(`word:${st.text}`, `word ${st.text}`, st.p[0], st.p[2] + liftZ(w, st.y0), st.size * st.aspect * 0.46, (st.size * 0.36) / S))
   }
   return items
+}
+
+/** A seat's medallion, a disc 0.42k across standing 0.91k above its plate's foot, turned to the camera: on the felt it
+ * hides an oval 1/S deeper than wide, drawn as three circles along it (a little fuller than the oval at its flanks). */
+function medal(x: number, z: number, k: number, S: number, r = 0.42 * k): [number, number, number][] {
+  const cz = z + (0.91 * k) / S, d = r / S - r
+  return [[x, cz - d, r], [x, cz, r], [x, cz + d, r]]
 }
 
 const corners = (a: Footprint): Vec2[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [a.x + a.c * a.hw * u! - a.s * a.hd * v!, a.z + a.s * a.hw * u! + a.c * a.hd * v!])
@@ -137,7 +144,7 @@ export function obstacles(w: World, camScale: number, potGone = false): Ob[] {
   const ob: Ob[] = []
   const add = (x: number, z: number, r: number) => ob.push([x, z, r])
   add(w.fixed.box[0], w.fixed.box[1], 0.62)
-  for (let k = 0; k < 5; k++) { const [x, z] = w.fixed.board(k); add(x, z, 0.42) }
+  for (let k = 0; k < 5; k++) { const [x, z] = w.fixed.board(k); add(x, z, 0.42 * w.fixed.boardS) }
   // chip piles by their real columns: each column and the felt its height hides on screen
   const pileObs = (it: ReturnType<typeof pileAt>) => {
     for (const { x, z, y } of pileColumns(it)) { add(x, z, 0.2); const lz = liftZ(w, y + 0.034); if (lz > 0.15) add(x, z + lz, 0.2) }
@@ -162,7 +169,7 @@ export function obstacles(w: World, camScale: number, potGone = false): Ob[] {
   w.geo.forEach((g, i) => {
     if (!w.signs[i]) return
     for (const dx of [-0.62, -0.2, 0.2, 0.62]) add(g.sign[0] + dx * k, g.sign[1] + (0.23 * k) / S, 0.32 * k)
-    if (i !== 0) add(g.sign[0], g.sign[1] + (0.91 * k) / S, 0.5 * k)
+    if (i !== 0) for (const [x, z, r] of medal(g.sign[0], g.sign[1], k, S, 0.5 * k)) add(x, z, r)
   })
   // words already on the table keep their place
   for (const st of w.stamps) {

@@ -147,7 +147,7 @@ export function pickGlow(st: Stage, keys: string[], on: boolean): void {
     w.marks = w.marks.filter((m) => m.pick !== key)
     if (!on) { c.mint = 0; c.light = 0; continue }
     // the card lights its own edge, and casts a soft mint light on the felt under it
-    const m: Mark = { x: c.p[0], z: c.p[2], r: 0.55, kind: 2, k: 0.5, pick: key }
+    const m: Mark = { x: c.p[0], z: c.p[2], r: 0.55 * c.s, kind: 2, k: 0.5, pick: key }
     w.marks.push(m)
     if (w.reduced) { c.mint = 0.6; continue }
     c.mint = 0.2

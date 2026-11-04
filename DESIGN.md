@@ -394,7 +394,10 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
   framed with its far seats' medallions inside the stage minus the HUD (top 112 px, bottom 96,
   sides 24; 88 and 70 under 800 px tall). Phone: the whole screen is the table, a superellipse
   (exponent 5, half-width 3.0, the length fitted to the screen, at least 5.6) whose leather's
-  outer edge meets the screen's sides.
+  outer edge meets the screen's sides. A screen shorter than the layout's reference (a half-length
+  of 7.58, a 390 × 795 stage: most phones in a browser, whose bars take some height) keeps that
+  length and lowers the camera instead, down to 45° (390 × 664 looks from about 47°), so nothing
+  moves closer to anything.
 - **The lamp.** One warm lamp (linear (1.0, 0.86, 0.66)) at height 8.6 and 1.08 times its base
   intensity (11.5 and 1.55 times on the long phone table, about 1.44 times the desktop), a soft
   pool (cone half-angles 0.3 to 0.9 rad on the desktop, 0.42 to 0.92 on the phone; the shader takes
@@ -452,7 +455,8 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
   engraved card backs at the plate's right end.
 - **Dealer kit and props.**
   - card box: black lacquer walls with brass caps, corner posts, band and foot, the deck's backs
-    inside, standing on the felt (desktop: near the far rail; phone: left of the middle);
+    inside, standing on the felt (desktop: near the far rail; phone: against the left rail, beside
+    the board's first card);
   - burn pile on the felt left of the board (the phone has no felt to spare: the burned card is
     tucked back under the box);
   - dealer disc: ivory `#f6efdc`, "D" in `#2a1a08`, rim `#b8922e`; SB and BB: bordeaux lacquer
@@ -473,22 +477,30 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
   hourglass, plates and medallions, and brass words at the height they float. Every seat's spots
   (cards, heap, bet, hourglass, button, blind), the pot, the box, the burn pile and the active
   chaos cards come from a footprint search over the felt, for six seats on the desktop (the right
-  side mirrors the left) and for the phone (measured at a 390 × 844 table). Brass words look for
+  side mirrors the left) and for the phone (measured at a 390 × 795 table). Brass words look for
   free felt near their speaker and shrink before they move. A fit test runs the full table (every
   seat with chips, bet and cards, board, pot, discs, the hourglass at each seat, open hands, the
   full fan of active chaos cards and my chaos cards) at the reference sizes and fails on any
-  touch.
+  touch: the desktop at 1280 × 720, 1440 × 900 and 1920 × 1080; the phone at full screen
+  (390 × 844, 412 × 915) and in the browser (360 × 740, 390 × 750, 412 × 780, 390 × 664, 360 × 700).
+  A plate or medallion stands turned to the camera, so on the felt it hides 1/sin(elevation) more
+  depth than its width.
 - **Desktop layout** (reference 1440 × 900): the oval centred with up to six seats on its rim, me
   at the bottom, my two cards lying on the near felt; board in the middle (five spots 0.68 apart),
   the pot between the board and my cards, the active chaos cards beside the pot, my chaos cards on
   the felt left of my hand. The chaos cartouche at the top centre (470 px); the action bar of
   brass and lacquer plates across the bottom (HUD, below).
-- **Phone layout** (tested at 390 × 844 and 412 × 915): **felt edge to edge**, the leather as the
+- **Phone layout** (tested at the sizes above): **felt edge to edge**, the leather as the
   screen's frame. The cartouche on top over the felt; the others in **2 + 1 + 2** (two on each
   long side, one at the top; fewer players keep the same slots: 2 → top, 3 → the two high sides,
   4 → low sides and top, 5 → the four sides); board and pot in the middle with a free band for
-  brass words; my cards large at the bottom with the balance and "Sua vez" on the left, and my
-  chaos cards standing between the balance and my cards; the action bar at the foot.
+  brass words. **The cards everyone reads draw large:** the board at 1.35 times (about 47 px wide
+  on a 390 px phone; 0.89 apart, a little right of the middle so the box stands clear against the
+  left rail), the two cards a seat shows at 1.15 times; the active chaos cards under the board's
+  right end. My cards large at the bottom with the balance and "Sua vez" on the left, and my
+  chaos cards standing between the balance and my cards; the action bar at the foot. On a short
+  screen the top seat's medallion can sit under the cartouche; its plate (name and chips) stays
+  in view.
 - **Chaos as objects** (personal cards, no announcement, spec F2 §3.5). A played card flies from
   the player's hand or plate to the middle (a full turn, 0.5 s), slams with a boom, throws mint
   light on the felt and mint sparks; several fan out beside the pot in up to 3 places, and from the

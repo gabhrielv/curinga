@@ -63,8 +63,9 @@ export function seatCardPose(w: World, place: number, k: number, n: number, face
   const yaw = flat ? 0 : g.yaw
   // shown cards turn upright to me and lie side by side with a gap, on every layout
   if (faceUp) {
-    // three shown cards (Três cartas) lie a little smaller and closer, still apart, so the hand keeps its seat's felt
-    if (m === 2) return { p: [g.cards[0] + (k ? 0.36 : -0.36), 0.01 + k * 0.004, g.cards[1]], q: yawQ(0), s: 1 }
+    // three shown cards (Três cartas) lie a little smaller and closer, still apart, so the hand keeps its seat's felt;
+    // on the phone two shown cards draw larger, to be read
+    if (m === 2) return { p: [g.cards[0] + (k ? 1 : -1) * (w.phone ? 0.39 : 0.36), 0.01 + k * 0.004, g.cards[1]], q: yawQ(0), s: w.phone ? 1.15 : 1 }
     return { p: [g.cards[0] + u * 0.56, 0.01 + k * 0.004, g.cards[1]], q: yawQ(0), s: 0.8 }
   }
   const off = m === 2 ? (k ? 0.17 : -0.13) : u * 0.2
@@ -73,7 +74,7 @@ export function seatCardPose(w: World, place: number, k: number, n: number, face
 
 export function boardPose(w: World, k: number, inverted: boolean): Pose {
   const [x, z] = w.fixed.board(k)
-  return { p: [x, 0.004, z], q: yawQ(inverted ? PI : 0), s: 1 }
+  return { p: [x, 0.004, z], q: yawQ(inverted ? PI : 0), s: w.fixed.boardS }
 }
 
 /** An active chaos card in the fan beside the pot: three places, more stack on the third. */

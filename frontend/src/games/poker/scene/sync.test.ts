@@ -189,6 +189,31 @@ describe('the controller tells each view on the table', () => {
     expect(t.scene.renderer.plates.get(placeOfSeat(t.scene.world, 0))!.sub).toBe('wild 7S')
   })
 
+  it('on the phone the flop, the turn, the river and an all-in\'s run-out fly and land at the board\'s size', async () => {
+    const t = makeTable({ phone: true })
+    const w = t.scene.world
+    // every flight of a board card onto the felt, with the size it flies at (not only the one its turn ends at)
+    const flights: number[] = []
+    const move = t.stage.moveCard.bind(t.stage)
+    t.stage.moveCard = (c, pose, o) => {
+      const onBoard = [0, 1, 2, 3, 4].some((k) => Math.hypot(pose.p[0] - w.fixed.board(k)[0], pose.p[2] - w.fixed.board(k)[1]) < 0.3)
+      if (c.key.startsWith('b') && onBoard && pose.p[1] < 0.03) flights.push(pose.s) // on the felt (a win lifts its cards above it)
+      return move(c, pose, o)
+    }
+    const board = () => [...w.cards.values()].filter((c) => c.key.startsWith('b') && c.vis)
+    await t.feed(SCENARIOS.six_seats.views.slice(0, 22)) // to the river
+    expect(w.fixed.boardS).toBeGreaterThan(1)
+    expect(board().map((c) => c.s)).toEqual(Array(5).fill(w.fixed.boardS))
+    // the run-out ends with the hand: its cards are looked at as it finishes
+    const seen: number[][] = []
+    const runout = t.stage.runout.bind(t.stage)
+    t.stage.runout = async (...a) => { await runout(...a); seen.push(board().map((c) => c.s)) }
+    await t.feed(SCENARIOS.all_in_runout.views)
+    expect(seen).toEqual([Array(5).fill(w.fixed.boardS)])
+    expect(flights.length).toBeGreaterThan(10)
+    expect(flights.filter((s) => s !== w.fixed.boardS)).toEqual([])
+  })
+
   it('the options of my choice breathe in mint on the table until it closes', async () => {
     const t = makeTable()
     await t.feed([SCENARIOS.spy_multiway.views[0]!]) // I (seat 1) choose whom to spy: seats 0 and 2
@@ -201,6 +226,8 @@ describe('the controller tells each view on the table', () => {
     const w = t.scene.world
     const under = (k: string) => w.marks.filter((m) => m.kind === 2 && Math.hypot(m.x - t.stage.card(k).p[0], m.z - t.stage.card(k).p[2]) < 0.05)
     for (const k of options) expect(under(k), k).toHaveLength(1)
+    // the light is as wide as its card
+    for (const k of options) expect(under(k)[0]!.r, k).toBeCloseTo(0.55 * t.stage.card(k).s, 6)
     t.ctl.glow([])
     gsap.updateRoot(gsap.globalTimeline.time() + 0.3)
     for (const k of options) expect(t.stage.card(k).mint, k).toBe(0)
