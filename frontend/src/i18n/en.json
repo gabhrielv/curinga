@@ -177,19 +177,23 @@
     "poker": {
       "wild_card": {
         "name": "Wild card",
-        "desc": "Whoever played it picks a board card that counts as any card, for them alone, this hand."
+        "desc": "Whoever played it picks a board card that counts as any card, for them alone, this hand.",
+        "rule": "A board card turns wild for whoever played it"
       },
       "inverted_hand": {
         "name": "Inverted hand",
-        "desc": "At the showdown the weakest hand takes each pot."
+        "desc": "At the showdown the weakest hand takes each pot.",
+        "rule": "This hand, each pot goes to the weaker hand"
       },
       "spy_card": {
         "name": "Spy card",
-        "desc": "Whoever played it sees one of an opponent's cards this hand."
+        "desc": "Whoever played it sees one of an opponent's cards this hand.",
+        "rule": "Whoever played it sees another player's card"
       },
       "three_cards": {
         "name": "Three cards",
-        "desc": "Whoever played it gets a third card this hand."
+        "desc": "Whoever played it gets a third card this hand.",
+        "rule": "Whoever played it gets a 3rd card"
       }
     },
     "chess": {

@@ -18,7 +18,7 @@ export const Cartouche = forwardRef<HTMLDivElement, { view: PokerView | null; na
       const ids = [...new Set(active.map((a) => a.id))]
       const owners = (id: string) => active.filter((a) => a.id === id).map((a) => (a.owner === me ? t('poker.table.hud.youShort') : names[a.owner ?? -1] ?? '…')).join(', ')
       name = ids.map((id) => t('poker.table.hud.whose', { card: t(`events.${id}.name`), owners: owners(id) })).join('  ·  ')
-      desc = ids.map((id) => t(`events.${id}.desc`)).join(' ')
+      desc = ids.map((id) => t(`events.${id}.rule`)).join('. ')
     } else if (chaos) {
       name = t('poker.table.hud.chaosNone')
       desc = t('poker.table.hud.chaosNoneDesc')

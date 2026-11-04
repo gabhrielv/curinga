@@ -98,6 +98,8 @@ describe('PokerTable', () => {
     const both = at('wild_on_the_flop', 6)
     rerender(<PokerTable view={both} names={NAMES} onAction={() => {}} />)
     await vi.waitFor(() => expect(cartouche).toHaveTextContent('Coringa (você, ana)'))
+    // the card's rule in the mockup's short line, whole on the phone too
+    expect(cartouche).toHaveTextContent(/^Coringa \(você, ana\)Uma carta da mesa vira curinga só para quem jogou$/)
     rerender(<PokerTable view={at('six_seats', 0)} names={NAMES} onAction={() => {}} chaos={false} />)
     await vi.waitFor(() => expect(cartouche).toHaveTextContent('Caos desligado'))
     expect(cartouche).toHaveTextContent('Poker clássico')
