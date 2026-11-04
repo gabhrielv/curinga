@@ -6,6 +6,7 @@ import { footprints, touching } from './fit'
 import { makeTable, SCENARIOS, type ScenarioName, type Table, WORDS } from './harness'
 import { ladder, volume, type Win } from './ladder'
 import { type Beat, placeOfSeat, type World } from './world'
+import type { Words } from './stage'
 
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => {
@@ -175,12 +176,15 @@ describe('the ladder of my wins', () => {
 
   it('the words of my win and of my defeat land on free felt', async () => {
     // played in time, 50 ms a step: GSAP's clock, the world and the timers move together
-    const cases: [ScenarioName, boolean][] = [
-      ['knockout_doubled', false], ['knockout_doubled', true], ['showdown_flush', false], ['showdown_straight_flush', true],
+    // the knockout also with the longest words it says: the dev player's long name, at full length
+    const long: Partial<Words> = { knocked: () => 'Eliminou Maria Eduarda Albuquerque', doubled: 'Dobrou!' }
+    const cases: [ScenarioName, boolean, Partial<Words>?][] = [
+      ['knockout_doubled', false], ['knockout_doubled', true], ['knockout_doubled', false, long], ['knockout_doubled', true, long],
+      ['showdown_flush', false], ['showdown_straight_flush', true],
       ['match_won', false], ['match_won', true], ['match_lost', false], ['match_lost', true], ['fold_to_me', false],
     ]
-    for (const [name, phone] of cases) {
-      const t = makeTable({ phone })
+    for (const [name, phone, words] of cases) {
+      const t = makeTable({ phone, ...(words ? { words } : {}) })
       const views = SCENARIOS[name].views
       await t.feed(views.slice(0, -1))
       t.ctl.apply(views.at(-1)!, {})
@@ -191,14 +195,15 @@ describe('the ladder of my wins', () => {
         now += 0.05
         gsap.updateRoot(now)
         t.scene.step(0.05)
+        t.scene.render() // as the table's loop does: the frame moves the camera with the zoom and the punch
         vi.advanceTimersByTime(50)
         for (let k = 0; k < 10; k++) await Promise.resolve()
         const letters = new Set([...WORDS.victory])
-        for (const hit of touching(footprints(t.scene.world, t.scene.renderer.camera.scale))) if (hit.includes('word') && ![...hit.matchAll(/word:([^\]]+)\]/g)].some((m) => letters.has(m[1]!))) seen.add(hit)
+        for (const hit of touching(footprints(t.scene.world, t.scene.world.camBase.scale))) if (hit.includes('word') && ![...hit.matchAll(/word:([^\]]+)\]/g)].some((m) => letters.has(m[1]!))) seen.add(hit)
         // the hand's name drops where the pot stood only once the last chip has left it
         if (!named && t.ladderLog.some((b) => b.step === 'name')) { named = true; expect(t.scene.world.piles.pot.shown, `${name} pot under the name`).toBe(0) }
       }
-      expect([...seen], `${name}${phone ? ' (phone)' : ''}`).toEqual([])
+      expect([...seen], `${name}${phone ? ' (phone)' : ''}${words ? ' (long words)' : ''}`).toEqual([])
       t.ctl.dispose()
     }
   })
