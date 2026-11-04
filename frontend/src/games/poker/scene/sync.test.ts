@@ -197,9 +197,14 @@ describe('the controller tells each view on the table', () => {
     gsap.updateRoot(gsap.globalTimeline.time() + 0.3)
     for (const k of options) expect(t.stage.card(k).mint, k).toBeGreaterThan(0.2)
     expect(t.stage.card('s1:0').mint).toBe(0)
+    // each option also casts a mint light on the felt under it (light on matter, not a frame around it)
+    const w = t.scene.world
+    const under = (k: string) => w.marks.filter((m) => m.kind === 2 && Math.hypot(m.x - t.stage.card(k).p[0], m.z - t.stage.card(k).p[2]) < 0.05)
+    for (const k of options) expect(under(k), k).toHaveLength(1)
     t.ctl.glow([])
     gsap.updateRoot(gsap.globalTimeline.time() + 0.3)
     for (const k of options) expect(t.stage.card(k).mint, k).toBe(0)
+    for (const k of options) expect(under(k), k).toHaveLength(0)
   })
 
   it('under reduced motion the options of my choice hold a steady mint', async () => {

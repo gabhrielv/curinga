@@ -186,6 +186,8 @@ export interface Mark {
   keep?: boolean
   /** A chaos card's mint glow (it leaves when the card does). */
   chaos?: boolean
+  /** The mint light under an option of the choice I am making (it leaves when the choice closes). */
+  pick?: string
 }
 
 export interface Fx {

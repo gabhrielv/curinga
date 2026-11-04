@@ -11,6 +11,7 @@ import { burst, rnd } from './effects'
 import { freeSpot } from './fit'
 import { activePose, boardPose, claim, downQ, seatCardPose, setFace, yawQ } from './place'
 import type { Stage } from './stage'
+import type { Mark } from './world'
 
 const PI = Math.PI
 
@@ -138,12 +139,20 @@ export async function wildReveal(st: Stage, boardIndex: number, mine: boolean, p
 
 /** The cards I may pick (a Coringa's board cards, the cards of the seats an Espiã may target) breathe in mint until I choose; under reduced motion they hold it. */
 export function pickGlow(st: Stage, keys: string[], on: boolean): void {
+  const w = st.w
   for (const key of keys) {
     const c = st.card(key)
     gsap.killTweensOf(c, 'mint,light')
-    if (on && st.w.reduced) c.mint = 0.6
-    else if (on) { c.mint = 0.2; gsap.to(c, { mint: 0.75, light: c.light + 0.2, duration: 0.55, yoyo: true, repeat: -1, ease: 'sine.inOut' }) }
-    else { c.mint = 0; c.light = 0 }
+    for (const m of w.marks) if (m.pick === key) gsap.killTweensOf(m)
+    w.marks = w.marks.filter((m) => m.pick !== key)
+    if (!on) { c.mint = 0; c.light = 0; continue }
+    // the card lights its own edge, and casts a soft mint light on the felt under it
+    const m: Mark = { x: c.p[0], z: c.p[2], r: 0.55, kind: 2, k: 0.5, pick: key }
+    w.marks.push(m)
+    if (w.reduced) { c.mint = 0.6; continue }
+    c.mint = 0.2
+    gsap.to(c, { mint: 0.75, light: c.light + 0.2, duration: 0.55, yoyo: true, repeat: -1, ease: 'sine.inOut' })
+    gsap.fromTo(m, { k: 0.3 }, { k: 0.7, duration: 0.55, yoyo: true, repeat: -1, ease: 'sine.inOut' })
   }
 }
 
