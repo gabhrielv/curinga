@@ -373,9 +373,9 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
 
 ## 10. Mesa de poker
 
-> **Status:** the target table. It ships with spec F2 §10 (revision of 20/10/2026, deliveries
-> 4 to 6); until then `main` still runs the oval table and the table in motion, as recorded in
-> the git history of this section.
+> **Status:** shipped on 03/11/2026 (plan `2026-10-27-poker-engine-table`, PRs #103 to #110):
+> every poker room plays on this table, and the oval table and its motion layer are gone. Where
+> the build differs from the mockup, the text below says what shipped.
 
 Approved on 20/10/2026 from the mockup `poker-motor`, played by the owner in three rounds (spec
 F2 §7 and decisions 9 to 20, contract `.impeccable/surfaces/frontend-src-games-poker.md`,
@@ -507,12 +507,16 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
   - Tapping one of my chaos cards opens a chaos-ink box with "Guardar" and "Jogar a carta" (mint
     button). **Coringa and Espiã open the mint chooser:** a chaos-ink panel with a 1 px mint border
     (radius 10 px) under the cartouche ("Escolha a carta que vira o seu curinga", or the opponents
-    in the hand), while the options on the table breathe in mint and take a direct tap. A Coringa
-    played before the flop opens the chooser when the flop lands, among its three cards; an Espiã
-    with a single opponent in the hand goes straight to them, with no chooser.
-- **My win: the hand gives the signature, the pot gives the volume.** The cards of the made hand
-  **light up where they are** (they rise a little and gild one by one, 70 ms apart; the rest step
-  back into the dark); no card passes over another.
+    in the hand), while the options on the table breathe in mint and take a direct tap. It counts
+    down the server's deadline for my decision; one opened from my hand has "Voltar". A Coringa
+    played before the flop opens the chooser when the flop lands, among its three cards (no way
+    back: the server waits for the choice); an Espiã with a single opponent in the hand goes
+    straight to them, with no chooser.
+- **My win: the hand gives the signature, the pot gives the volume.** The five cards of the
+  winning hand (the server's `shown[].best`, a wild counting as the card it stands for) **light up
+  where they are** (they rise a little and gild one by one, 70 ms apart; the rest step back into
+  the dark); no card passes over another. The signature acts on the cards that make the rank (the
+  arc links the pair, the blows strike the three).
 
   | Hand | Signature |
   |---|---|
@@ -546,17 +550,23 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
     brass over free felt by its speaker (a bot's on its plate), sized by what it costs relative to
     the pot; a pot-sized raise adds a camera punch and a low boom;
   - check: two knocks, two dent rings; fold: the cards are tossed a little forward and fade;
+  - an uncalled bet (an all-in called for less, say) flies back to its owner before the pots are
+    paid, so the pot that runs to the winner holds only what was won;
   - all-in: the camera leans in, a low swell, "All-in" in brass with a ripple, and a 70 ms hit
     stop when the chips land; an all-in run-out rocks each missing card (0.64 s turn, 1.44 s river)
     under heartbeats before it turns.
 - **Ceremonies at the end of the match.**
   - **Victory:** the room dims, the button, the blinds and the hourglass leave the table, a
     spotlight on my seat, the lamp leans to me, brighter and warmer; "Vitória" lands letter by
-    letter (0.16 s apart) in ceremony brass, a gong, a fanfare, a rain of gold leaf. Then the end
-    panel: black with a `ceremony` inset rule, "Vitória" in `#ffc000`.
+    letter (0.16 s apart) in ceremony brass, a gong, a fanfare, a rain of gold leaf. Then the room's
+    victory screen comes over the table (it waits for the ceremony), and the table's plates give way
+    to "Revanche" (the host) and "Voltar à sala" (the table covers the room's podium).
   - **Defeat:** the lamp cools to (0.70, 0.80, 1.0) at 55%, the colour drains to 55% in 1.6 s, a
-    cooling sound, "Fora em Nº" lands slowly and quietly in plain brass. Then the end panel in
-    bordeaux lacquer.
+    cooling sound, "Fora em Nº" lands slowly and quietly in plain brass on free felt (the place is
+    1 plus the seats still in; seats knocked out together share it). When the match goes on without
+    me, the light and the colour come back once the word has left; at the match's end they stay,
+    and the plates give way to "Revanche" and "Voltar à sala". A loss when the hands run out says
+    "Terminou em Nº".
 - **Sound** (`audio.js`). Recorded Kenney samples (CC0) for cards and chips (shuffle, slide,
   place, shove, fan, chip lay, chips handle and collide) and synthesized effects: knock, card slam,
   thud, brass stamp, boom, ticks and pings, chord, arpeggio (streak), fanfare, gong, heartbeat,
@@ -566,7 +576,13 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
     phone;
   - my corner: the balance (Limelight 2.1rem, 1.5rem on the phone, `gold-light`, tabular, counts
     up when I win), my hand's name at the result, the "N seguidas" pill, "Pote X · Blinds a/b";
-  - "Sua vez N" in a lacquer pill with a `gold-light` rule, `danger` under 5 s;
+  - "Sua vez N" in a lacquer pill with a `gold-light` rule, `danger` under 5 s (the server's
+    seconds); my turn waits at most 1.5 s behind the staging, except the end of a hand I played to
+    the end (my showdown, my win), which plays in full before the next deal lands at once;
+  - the table's corner (top right): "Mão N de 30" and the pause button; on the phone they stack,
+    and the cartouche leaves them room;
+  - the HUD follows the view the table shows, never the newest one: the balance, the pot and my
+    hand's name never run ahead of the staging;
   - the action bar of brass and lacquer plates: Desistir (danger), Passar or Pagar X, ½ pote,
     Pote, All-in, the slider (150 px) and Aumentar para X (gold leaf, `#fff0b8` → `#e2c065` →
     `#c9a23c` → `#9a7826`, border `#7a5a14`; "Apostar X" when nobody has bet). Plates are pills at
@@ -574,14 +590,27 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
     (`0 3px 0` black 55%). On the phone: Desistir, Pagar and Aumentar in one row (1fr 1fr 1.25fr),
     the sizing row above it on my turn. When I am all-in the bar says "All-in" and drops the sizing
     and Aumentar;
-  - table gestures on top: drag from the chips to raise (a pill follows the finger: "Aumentar para
-    X"), throw my cards to the middle to fold ("Solte para desistir"), double tap the felt to check.
-    My cards turn up by themselves; holding one lifts it and tilts it toward the lamp;
-  - panels ("Nova partida", the end): bordeaux lacquer (`#5e1526` → `#3b0b17` → `#23060d`) with an
-    inset brass rule (`#b8922e`), radius 8 px; choices as sunken lacquer plates, the chosen one in
-    gold leaf;
-  - a polite live region says each action once; the seats, the board and my hand are listed for
-    screen readers.
+  - table gestures on top, only on my decision with nothing paused and no panel open: drag my
+    balance (my pile is the HUD's balance) up onto the felt to raise; the further up, the bigger
+    (`lerp(min, max, u²)` in small blinds, armed past 0.6 world units), a short stack of chips
+    following the finger and a pill with "Arraste para a mesa", then "Aumentar para X" or
+    "Apostar X"; throw my cards to the middle to fold ("Solte para desistir"; with nothing to pay
+    they come back and the table says "Passar é grátis: toque duas vezes na mesa"); double tap the
+    felt to check ("Para continuar, pague X" when there is something to pay). My cards turn up by
+    themselves; holding them lifts them 0.12 and tilts them toward the lamp, on any turn;
+  - a tap on the felt while the decision is not mine finishes the staging at once (a tap on the
+    HUD never does);
+  - what can be tapped on the canvas carries a transparent target over it (the board cards in a
+    Coringa choice, the seats in an Espiã choice, my chaos cards on the phone's felt) for touch,
+    out of the tab order: the keyboard and the screen readers reach the same actions through the
+    chooser and the plates (on the phone the chaos cards' buttons stay, visually hidden). My hand
+    carries a passive marker the touch passes through;
+  - veils: "Preparando a mesa…" while the art bakes; without WebGL 2, "Este navegador não consegue
+    desenhar a mesa (WebGL 2 desligado)" with "Recarregar" (no flat table);
+  - the mockup's panels ("Nova partida", the end) did not ship: a match starts from the room's form
+    and ends with the room's victory screen and podium;
+  - a polite live region says each action once; the seats, the board, my hand and the card I
+    spied ("A 2ª carta de bia é 9 de ouros") are listed for screen readers.
 - **At rest** (the live table; nothing under reduced motion or in the lite mode): the lamp holds
   still; the cigarette's smoke rises (desktop); a slow warm sheen crosses the brass plates; the
   hourglass runs for whoever acts; while the mint chooser is open, its options breathe.
@@ -590,7 +619,9 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
   values; numbers and names still show.
 - **Lite mode** ("modo leve"): for software WebGL, or switched on when 180 frames in a row run
   slower than 22 fps. No MSAA, bloom, haze or smoke, a 1024 shadow map, still at the screen's
-  resolution. The CI tests this mode.
+  resolution, at most 30 frames a second. No test runs in this mode (owner, 27/10/2026): the poker
+  table's E2E run on the GPU (`PW_GPU=1`) and skip in CI. Tuning it belongs to the optimization
+  stage (F6).
 
 ## 11. Mesa de xadrez
 
