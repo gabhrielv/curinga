@@ -247,6 +247,11 @@ describe('PokerTable', () => {
     expect(hand).toHaveAttribute('data-passive')
   })
 
+  it('tells the screen readers the card I spied and which of the target\'s cards it is', async () => {
+    await table(at('spy_multiway', 1)) // I (seat 1) spied bia's second card: the 9 of diamonds
+    expect(screen.getByText('A 2ª carta de bia é 9 de ouros')).toBeInTheDocument()
+  })
+
   it('pausing stops the hourglass', async () => {
     const view = at('six_seats', 0)
     const { rerender } = await table(view, { pausedAt: 123 })

@@ -433,6 +433,10 @@
         "srTurn": "to act",
         "srBoard": "Board: {{cards}}",
         "srBoardEmpty": "Empty board",
+        "srSpied_ordinal_one": "{{name}}'s {{count}}st card is {{card}}",
+        "srSpied_ordinal_two": "{{name}}'s {{count}}nd card is {{card}}",
+        "srSpied_ordinal_few": "{{name}}'s {{count}}rd card is {{card}}",
+        "srSpied_ordinal_other": "{{name}}'s {{count}}th card is {{card}}",
         "srMine": "Your cards: {{cards}}"
       },
       "gestures": {

@@ -433,6 +433,10 @@
         "srTurn": "na vez",
         "srBoard": "Mesa: {{cards}}",
         "srBoardEmpty": "Mesa vazia",
+        "srSpied_ordinal_one": "A {{count}}ª carta de {{name}} é {{card}}",
+        "srSpied_ordinal_two": "A {{count}}ª carta de {{name}} é {{card}}",
+        "srSpied_ordinal_few": "A {{count}}ª carta de {{name}} é {{card}}",
+        "srSpied_ordinal_other": "A {{count}}ª carta de {{name}} é {{card}}",
         "srMine": "Suas cartas: {{cards}}"
       },
       "gestures": {
