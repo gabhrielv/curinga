@@ -166,7 +166,9 @@ describe('PokerTable', () => {
     await userEvent.click(within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Coringa' }))
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Coringa' })).getByRole('button', { name: 'Jogar a carta' }))
     const panel = screen.getByRole('dialog', { name: 'Qual carta da mesa vira o seu curinga?' })
-    expect(within(panel).getByRole('timer').textContent).toMatch(/^(19|20)$/)
+    // the time left is the bar's "Sua vez", not a second count in the panel
+    expect(within(panel).queryByRole('timer')).toBeNull()
+    expect(screen.getByRole('timer')).toHaveTextContent(/^Sua vez (19|20)$/)
     await userEvent.click(within(panel).getByRole('button', { name: '7 de espadas vira o seu curinga' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, card: '7S' })
     // the table takes a tap on the board card itself, through a key target over it
@@ -202,6 +204,14 @@ describe('PokerTable', () => {
     expect(target).not.toHaveAttribute('data-choice')
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Quem você quer espiar?' })).getByRole('button', { name: 'Voltar' }))
     expect(h.ctl!.glow).toHaveBeenLastCalledWith([])
+  })
+
+  it('an all-in player choosing a preflop Coringa\'s card still sees the time left', async () => {
+    const view = at('wild_preflop_mine', 6) // seat 1 chooses among the flop's cards
+    const allIn = { ...view, seats: view.seats.map((s) => (s.seat === 1 ? { ...s, all_in: true, chips: 0 } : s)) }
+    await table(allIn, { deadlines: { 1: Date.now() + 15_000 } })
+    expect(await screen.findByRole('dialog', { name: 'Escolha a carta que vira o seu curinga' })).toBeInTheDocument()
+    expect(screen.getByRole('timer')).toHaveTextContent(/^Sua vez (14|15)$/)
   })
 
   it('says the table cannot be drawn without WebGL 2, with a reload button', async () => {

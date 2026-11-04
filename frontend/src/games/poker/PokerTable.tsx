@@ -362,10 +362,10 @@ export function PokerTable(props: PokerTableProps) {
             {hudMe && (
               <MeLine view={hud} balance={roll ?? hudMe.chips} result={result} streak={streak} gain={gain} format={format} />
             )}
-            {decision && !mySeat?.all_in && <TurnPill deadline={myDeadline} />}
+            {decision && <TurnPill deadline={myDeadline} />}
           </ActionPlates>
           {choice && (
-            <ChoicePanel choice={choice} name={name} deadline={myDeadline} onPick={send}
+            <ChoicePanel choice={choice} name={name} onPick={send}
               {...(choice.kind === 'preflop' ? {} : { onBack: () => setPicking(null) })} />
           )}
         </div>
