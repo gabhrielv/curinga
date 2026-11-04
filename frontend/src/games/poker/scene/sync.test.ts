@@ -173,6 +173,22 @@ describe('the controller tells each view on the table', () => {
     expect(t.stage.card(`b${last.board.indexOf(theirs)}`).burn).toBe(0)
   })
 
+  it('a bot\'s Coringa stays on its plate for the hand, under its next words', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.wild_on_the_flop.views // A Rocha (seat 0) makes the 7♠ its wild at view 6, then checks
+    const plate = () => t.scene.renderer.plates.get(placeOfSeat(t.scene.world, 0))!.sub
+    await t.feed(views.slice(0, 8))
+    expect(plate()).toBe('wild 7S')
+    await t.feed(views.slice(8)) // the turn comes: still this hand
+    expect(plate()).toBe('wild 7S')
+  })
+
+  it('a bot\'s Coringa is on its plate when the table opens mid-hand (a reload, a reconnection)', async () => {
+    const t = makeTable()
+    await t.feed([SCENARIOS.wild_on_the_flop.views[6]!])
+    expect(t.scene.renderer.plates.get(placeOfSeat(t.scene.world, 0))!.sub).toBe('wild 7S')
+  })
+
   it('the spied card slides beside its partner and opens only for the spy', async () => {
     for (const [name, spy] of [['spy_multiway', true], ['spy_multiway_bystander', false]] as [ScenarioName, boolean][]) {
       const t = makeTable()

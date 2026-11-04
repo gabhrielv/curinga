@@ -93,6 +93,8 @@ export interface Sign {
   chaos: number
   /** A word engraved over the chips for a while ("Aumenta 180", "Curinga 7♦", a hand's name). */
   say: string | null
+  /** A word that stays for the hand under those moments' words (a bot's Coringa: "Curinga 7♦"). */
+  rest: string | null
 }
 
 export interface Hourglass { p: Vec3; c: Vec3 | null; q: Quat; level: number; vis: number; place: number | null; warn: number }

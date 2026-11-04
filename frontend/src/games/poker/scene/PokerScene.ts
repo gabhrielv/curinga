@@ -102,7 +102,7 @@ export class PokerScene {
     this.world.signs.forEach((sg, place) => {
       const s = m.seats[place]
       if (!sg || !s) return
-      const sub = sg.say ?? (s.eliminated ? '—' : this.o.format(s.chips))
+      const sub = sg.say ?? sg.rest ?? (s.eliminated ? '—' : this.o.format(s.chips))
       const key = `${sg.name}|${sub}|${sg.chaos}`
       if (this.labels.get(place) === key) return
       this.labels.set(place, key)

@@ -229,7 +229,7 @@ export class Stage {
     if (k) tl.call(() => sample('card-shove', 0.5), undefined, 0)
     if (button !== null) tl.add(this.slideDisc('dealer', button), 0.15)
     tl.call(() => sample('card-shuffle', 0.6), undefined, 0.4)
-    w.signs.forEach((sg, p) => { if (sg) { sg.on = 0; sg.dim = dims[p] ?? 0; sg.say = null } })
+    w.signs.forEach((sg, p) => { if (sg) { sg.on = 0; sg.dim = dims[p] ?? 0; sg.say = null; sg.rest = null } })
     this.scene.drawLabels()
     w.marks = w.marks.filter((m) => m.keep)
     w.fx.up = 0

@@ -210,7 +210,7 @@ export function placeModel(w: World, m: TableModel): void {
     const s = m.seats[p]
     // my own place has no plate (my chips are the balance); a spectator sees seat 0's plate there
     if (!s || (p === 0 && m.me !== null)) return null
-    return { name: s.name, sub: '', on: m.deciding === p ? 1 : 0, dim: s.eliminated ? 1 : s.folded ? 0.5 : 0, pop: 0, chaos: s.eliminated ? 0 : s.chaos, say: null }
+    return { name: s.name, sub: '', on: m.deciding === p ? 1 : 0, dim: s.eliminated ? 1 : s.folded ? 0.5 : 0, pop: 0, chaos: s.eliminated ? 0 : s.chaos, say: null, rest: null }
   })
   // the hourglass at the deciding seat; the lamp leans to it
   const hg = m.deciding === null ? null : hourglassSpot(w, m.deciding)
