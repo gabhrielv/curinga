@@ -135,11 +135,7 @@ export async function playPokerUntilPodium(page: Page): Promise<{ actions: numbe
   return log
 }
 
-/** A poker match the browser plays against the engine's own recorded views (fixtures/views.json, written by
- * backend/scripts/poker_view_fixtures.py), not against the server: the room's WebSocket is routed. The page
- * gets the room and the scenario's view `from`; each intent it sends is recorded, and the views that follow
- * are sent up to the next one that asks me (the bots' actions come with them). Signed in first (the room
- * page asks the real API who I am). Returns the intents sent and the scenario. */
+/** A poker match routed through the page's WebSocket (see routeMatch). */
 export interface RoutedMatch {
   /** The room's link to open. */
   path: string
@@ -155,6 +151,11 @@ export interface PokerFixtureView {
   you: { seat: number; spied: { seat: number; card: string; index: number } | null; needs: { card?: string[]; target?: number[] }[] } | null
 }
 
+/** A poker match the browser plays against the engine's own recorded views (fixtures/views.json, written by
+ * backend/scripts/poker_view_fixtures.py), not against the server: the room's WebSocket is routed. The page
+ * gets the room and the scenario's view `from`; each intent it sends is recorded, and the views that follow
+ * are sent up to the next one that asks me (the bots' actions come with them). Signed in first (the room
+ * page asks the real API who I am). Returns the intents sent and the scenario. */
 export async function routeMatch(page: Page, name: string, opts: {
   from?: number
   /** Views that do not ask me follow on their own after this many ms (the bots play). */
