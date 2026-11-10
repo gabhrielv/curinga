@@ -68,11 +68,12 @@ Mapping:
   - **390 × 633 is the owner's own browser:** check it first.
 - **File ownership** (`.claude/agents/*.md`):
   - `engine-coder` writes `backend/app/engine/**`, `backend/tests/unit/engine/**`, `backend/tests/property/**` and, for this plan, `backend/scripts/**`. The generated `frontend/src/games/blackjack/fixtures/views.json` belongs with its script.
-  - `frontend` writes `frontend/**` except `frontend/e2e/**`. That includes `playwright.config.ts` and `frontend/scripts/**`.
-  - `qa-tester` writes `frontend/e2e/**` and `backend/tests/adversarial/**`.
+  - `frontend` writes `frontend/**` except `frontend/e2e/**` and `frontend/playwright.config.ts`. That includes `frontend/scripts/**`.
+  - `platform-coder` writes `backend/tests/integration/**`. Task 1 touches one line there.
+  - `qa-tester` writes `frontend/e2e/**`, `frontend/playwright.config.ts` and `backend/tests/adversarial/**`.
 - **Server-authoritative:**
   - The scene evaluates no hand and decides no rule.
-  - Totals come from `hands[].total` and `soft`. A soft hand reads "18/8", where 8 = total − 10, as the DOM table already does. Outcomes come from `last_round`, the peek from `dealer.peeked`, the cursed card from `cursed_at`, and the printed rule from `target`, `dealer_threshold` and the active events.
+  - Totals come from `hands[].total` and `soft`. A soft hand reads "18/8", where 8 = total − 10: that is the mockup's label (`bj.js` `label`), not the DOM table's `18*`, and the slash drops when the total is the target (21 reads "21", not "21/11"). Outcomes come from `last_round`, the peek from `dealer.peeked`, the cursed card from `cursed_at`, and the printed rule from `target`, `dealer_threshold` and the active events.
   - What I may do comes from `you.legal`, `you.bet_limits` and `you.playable_cards`.
   - The dealer's hole card stays face down until the view gives its face.
 - **Port, don't redesign.** Every look and timing comes from the mockup. Where the mockup and the spec disagree, the spec wins. One example: the mockup peeks only under an Ace or a ten; the table peeks when `dealer.peeked` says so.
@@ -116,13 +117,19 @@ Mapping:
    - the comp page, `stage.js` and `poker.js`, which the 21 mockup carries but does not run;
    - the mockup's rack mesh and half-moon table (`TABLE_HALF`), which are unused.
 2. **The kit is a move, then options.**
-   - Task 2 is a pure move with renames: `PokerRenderer` becomes `TableRenderer`, and `pokerSound` becomes `tableSound`, with the poker importing them. `pileAt` moves from `poker/scene/fit.ts` into `kit/scene/piles.ts`, the only thing the effects took from the poker's fit.
+   - Task 2 is a pure move with renames: `PokerRenderer` becomes `TableRenderer`, and the type `PokerSound` becomes `TableSound` (`audio.ts` keeps exporting `sound` and `sample`), with the poker importing them.
+   - What the kit needs from the poker moves with it:
+     - `pileAt`, the only thing the effects took from the poker's fit, goes from `poker/scene/fit.ts` into `kit/scene/piles.ts`;
+     - `touching` and `Footprint` go into `kit/scene/fit.ts`;
+     - `RendererLike` (`poker/scene/PokerScene.ts`) goes into `kit/scene/standin.ts`.
+   - The art's chaos faces become a per-game parameter: `paintArt` takes the game's chaos ids and texts, and the poker passes its own `CHAOS_CARDS`.
+   - An ESLint `no-restricted-imports` rule keeps `games/kit/**` from importing `games/poker/**` or `games/blackjack/**`.
    - Task 3 adds the 21's options. Each one is off by default, so the poker's frames stay the same:
      - `renderer.topDown` (the `uSpecK` cap, the brass hue clamp, the capped card and chip highlights, the lower card reflection, the squared dimming, the gold tint over 0.45);
      - `renderer.setPrint(canvas, rect, burn)` with `renderer.printMix`;
      - a negative card `burn` for the cursed scorch;
      - the art's `cardStyle: 'jumbo'`;
-     - the SEGURO token and the four `CHAOS21` faces;
+     - the SEGURO token, in a chip-atlas cell of its own (the mockup painted it over the poker's SB disc, which must not change), and the four `CHAOS21` faces;
      - the smoke's `mint` term. It already reads zero for the poker's smoke, so it needs no flag.
 3. **Camera and world.**
    - The camera is orthographic at 90°, with `specK` 0.35.
@@ -138,7 +145,8 @@ Mapping:
      - 2 others: 1 + 1;
      - 1 other: 1 left.
    - Each place keeps the full table's height, from the top of the zone.
-   - On a screen where 3 do not fit on the left, the first left seat sits beside the crupiê's box, and the box starts at x 146 px (mockup `besideBox`).
+   - On a screen where 3 do not fit on the left, the first left seat sits beside the crupiê's box, and the box starts at x 146 px (mockup `besideBox`). With 6 seats this happens at every reference size; three fit under the arcs only from about 390 × 902.
+   - The rule is only for a column of 3. Two or fewer on the left always sit under the arcs (they fit at 390 × 633), and the box keeps x 56.
 5. **Which table** (spec §5.1). `RoomPage` renders `BlackjackEngineTable` when `useMedia(PHONE)` and `hasWebGL2()`; otherwise it renders `BlackjackTable`.
    - `PHONE` is the poker's query, moved to `design/phone.ts` so both tables import it.
    - `hasWebGL2()` probes once (a throwaway canvas, then `loseContext`) and caches the answer.
@@ -149,14 +157,20 @@ Mapping:
    | From → to | Staging |
    |---|---|
    | `betting` → `playing` | the deal, card by card in play order; then the peek if `dealer.peeked` |
-   | `playing`, a seat's hand changed | that seat's action: a hit, a double (the card sideways), a split, a bust, the insurance (the last card back to the shoe), or a stand. On a bot's turn its hand goes to the middle stage. |
+   | `playing`, a seat's hand changed | that seat's action: a hit, a double (the card sideways), a split, a bust, the insurance (the last card back to the shoe), or a stand. On a bot's turn each card it takes shows large on the middle stage (0.62 s, 0.8 s on a bust) and then goes to its column; a bot that stands shows nothing there; a bot that splits plays both hands side by side on the stage, then they go back to its column. |
    | `playing` → next `betting` (a new `last_round`) | 1. the last seat's last action, from its hand in the old view against `last_round`; 2. the hole card turning; 3. the dealer's draws from `last_round.dealer.cards`; 4. the others' results on their plates; 5. my ladder; 6. the curse toll; 7. the sweep; 8. the boundary; 9. bets open |
-   | `betting` → next `betting` with `last_round.dealer.natural` | the dealer's natural: the deal from `last_round`, the peek, the hole card turning fast, the settlement and the sweep |
-   | the boundary (inside the rows above, or alone) | expired events leave and their print burns back to gold; new active events enter with their objects and the print burns to mint; `events.pending` updates the "Na próxima" pill; `insurance_uses` going up flies SEGURO tokens from the bank; a new `draft.stake` stands in the crupiê's box |
+   | `betting` → next `betting` (a new `last_round`) | the round ended at the deal. That happens on the dealer's natural, and also when every hand stands at the deal (naturals, or two tens at target 19), and the engine plays the dealer in the same action. Stage the deal from `last_round`, the peek if `peeked`, the hole card turning (fast if `natural`), the dealer's draws, the settlement and the sweep |
+   | the boundary (inside the rows above, or alone) | expired events leave and their print burns back to gold; new active events enter with their objects and the print burns to mint; `events.pending` updates the "Na próxima" pill; `insurance_uses` going up flies SEGURO tokens from the shoe; a new `draft.stake` stands in the crupiê's box |
    | `discarding` / `over` | the ceremony (Task 6), the stake flying to its winner (`draft_awards`), the discard fan (Task 7) |
 
    - **Backlog:** with more than 2 views waiting, or more than one `last_round` change in one view, it snaps to the newest view with no staging. The live region says the newest result.
-   - **My decision waits at most 1.5 s.** When a queued view gives me the decision (`turn.seat` is me, or `bet` or `discard_card` is in my `legal`), everything before it plays at 4× speed. Whatever still runs at 1.5 s finishes at once.
+   - **My turn waits at most 1.5 s.** When a queued view gives me a turn (`turn.seat` is me), everything before it plays at 4× speed. Whatever still runs at 1.5 s finishes at once.
+   - **The bet and the discard do not cut the round's end.** In the 21 the view that settles a round also opens the next bet, and `discard_card` arrives with the match's last settlement. So for `bet` and `discard_card` these play in full, the way the poker holds the end of a hand I played (`poker/scene/sync.ts`, `holding`):
+     - the dealer, the results and my rung;
+     - the toll, the sweep and the boundary;
+     - the ceremony.
+
+     They fit in the 20 s window, and decision 8 sends the circle anyway. Only a backlog snaps.
    - **A tap on the table** while staging, when the decision is not mine and no panel is open, finishes the staging at once.
    - **Busy:** `staging(busy)` goes to `useRewardStore.setBusy`, so the room's victory screen waits for the ceremony.
    - **My streak** counts rounds in a row where my `last_round` delta was positive. A push neither adds nor resets; a loss resets. The controller keeps it across views, and a snap recomputes it from `last_round` only from then on.
@@ -167,13 +181,16 @@ Mapping:
    - The chips in my circle are local until **Apostar N** sends `bet {amount}`. While they sit there, the balance shows my chips less the circle.
    - **Limpar**, or dragging the pile off the circle, returns them.
    - **Repetir** tosses chips up to `min(last_round` bet of mine, chips)` into the circle. It still waits for Apostar.
+   - Turning the phone with chips in the circle sends them back to the balance. The other table starts its bet from zero (Review Focus 4).
    - A chip that would pass my chips does not leave the tray, and the cartouche's second line says "Saldo curto para essa ficha".
    - **The bet deadline** (spec §5.5): at `deadline − 1.5 s`, if the circle holds at least `bet_limits.min`, the table sends it.
+     - The deadline is already on the phone's own clock: the server sends the seconds left, and `stores/room.ts` adds them to `Date.now()` on arrival. So no clock offset applies.
+     - While the room is paused (`pausedAt` set), nothing is sent. On resume the new deadlines count again.
 9. **The dev fixture player.** `/dev/blackjack` is a route registered only under `import.meta.env.DEV`, like `/dev/poker`.
    - It picks a fixture scenario and steps through its views on the real table. Size, reduced motion and the 390 × 633 frame are toggles.
    - It shows a hand-built frame in Task 3, a snapped view from Task 4, and the staging from Task 5.
    - It is used for the screenshots and the finish review.
-10. **Sound** is the kit's `tableSound`, plus the 21's names from the mockup's calls: dial tick, knock (double tap), whoosh (swipe), ping (rings), chord, fanfare, streak, gong, cool, thud, clack, click, coin, the stamp and the recorded card and chip samples.
+10. **Sound** is the kit's `sound` and `sample`, unchanged. The mockup's `audio.js` is the poker's, and every `SFX.*` the 21 calls already exists there: knock, whoosh, ping, chord, fanfare, streak, gong, cool, thud, clack, click, coin, stamp, bell, lens, sparkle, swell, leaf and warn, plus the recorded card and chip samples.
 11. **Words.** Every word the scene draws or says comes from i18n keys under `blackjack.table.*` (pt-BR and en), passed in as a `Words` object. The scene code has no Portuguese literals. The box and plate say "Crupiê"; rules and events say "dealer" (spec decision 3).
 12. **E2E for the chaos hand without a seed hook.** A first match never has chaos cards in hand: they come only from a Draft won earlier in the room's series. So Task 9 covers the chaos hand on a routed WebSocket (`page.routeWebSocket`), as the poker's choices test does: it sends the engine's own fixture views and checks the intents the table sends. The real-stack E2E plays a whole match in `draft` mode.
 
@@ -183,20 +200,21 @@ The spec implies these failure modes, but no main test exercises them. Each one 
 
 1. **A phone drops the WebGL context** (background tab, screen lock). The table must come back drawn, with the current round. → Task 2 keeps the poker's `rebuilds every GPU object after the context comes back`. Task 9 adds the E2E `the 21 table draws again after the browser drops its WebGL context`.
 2. **A round ends in one view.** The dealer's whole play, every settlement and the boundary arrive at once, and the staging must still end equal to the view. → Task 5: `stages the dealer and the settlement from last_round and ends equal to the next round's view`.
-3. **My decision arrives behind a long staging** (bots act every 0.1 s in CI). → Task 5: `gives me the decision within 1.5 s of the view that asks me`, for a turn and for a bet.
+3. **My turn arrives behind a long staging** (bots act every 0.1 s in CI), while the round's end must still play in full before the next bet. → Task 5: `gives me my turn within 1.5 s of the view that asks me` and `the round's end plays in full before the next bet, and a backlog still snaps`.
 4. **Turning the phone mid-round.** The other table takes over at the current view, with no double staging and no lost bet in flight. → Task 7: `swaps tables when the phone turns, and the new one shows the current round`.
 5. **A short phone with six seats, long names and a seven-digit balance.** Nothing touches and nothing scrolls sideways. → Task 4: the fit test at 390 × 633 with the full table. Task 9: E2E at 360 × 740.
-6. **Chips in the circle when the bet time runs out.** → Task 7: `sends the bet in the circle 1.5 s before the bet deadline, and nothing under the minimum`.
+6. **Chips in the circle when the bet time runs out.** → Task 7: `sends the bet in the circle 1.5 s before the bet deadline, nothing under the minimum, and nothing while paused`.
 
 ---
 
 ### Task 1: The rule changes, the view fields, and a server view for every path the table stages
 
-Branch `feat/blackjack-rules-7-and-views`. Owners, in commit order: `engine-coder`, `qa-tester`, `frontend`.
+Branch `feat/blackjack-rules-7-and-views`. Owners, in commit order: `engine-coder`, `platform-coder`, `qa-tester`, `frontend`.
 
 What a person gets:
 - a bet over 500 (only the stack limits it);
 - no Dobrar or Dividir after the Seguro;
+- a split cursed card still costs its toll;
 - today's table keeps working.
 
 The table tasks get real views for every path they stage.
@@ -207,24 +225,28 @@ The table tasks get real views for every path they stage.
   - `backend/app/engine/blackjack/rules.py`:
     - the bet limit is the stack;
     - `_hit` and `_double` set `drew`;
+    - `_split` keeps `cursed_at` on the hand that keeps the cursed card (index 0 of that hand);
     - `legal_actions` and the action checks refuse `double` and `split` once `drew`;
     - `view()` drops `max_bet`; `you.bet_limits.max` is the seat's chips;
     - hands render `cursed_at`;
-    - `last_round` hands render `doubled` and `cursed_at`;
+    - `last_round` hands render `doubled`, `cursed_at` and `toll`;
     - `dealer` and `last_round.dealer` render `peeked`;
-  - `backend/app/engine/blackjack/state.py`: `HandOutcome` gains `doubled` and `cursed_at`; `RoundResult` gains `dealer_peeked`;
+  - `backend/app/engine/blackjack/state.py`: `HandOutcome` gains `doubled`, `cursed_at` and `toll`; `RoundResult` gains `dealer_peeked`;
   - `backend/app/engine/version.py`: `RULES_VERSION = 7`, with its comment line;
   - `backend/scripts/blackjack_view_fixtures.py`, new, writing `frontend/src/games/blackjack/fixtures/views.json`;
   - tests in `backend/tests/unit/engine/test_blackjack_rules.py`, `backend/tests/unit/engine/test_blackjack_view_fixtures.py` (new), `backend/tests/property/test_blackjack_properties.py` and `backend/tests/property/test_every_room_setting.py`.
+- `platform-coder`: `backend/tests/integration/test_rules_version.py:52`, from `== 6` to `== 7`, as every past bump did.
 - `qa-tester`: `backend/tests/adversarial/test_hidden_info.py`.
 - `frontend`:
-  - `frontend/src/net/protocol.ts`: `max_bet` leaves `BlackjackView`; add `cursed_at`, `doubled`, `peeked`;
-  - `frontend/src/rewards/fixtures.ts` and `frontend/src/games/blackjack/BlackjackTable.tsx`: the cursed card burns at `cursed_at`, not at the last card.
+  - `frontend/src/net/protocol.ts`: `max_bet` leaves `BlackjackView`; add `cursed_at`, `doubled`, `toll`, `peeked`;
+  - `frontend/src/rewards/fixtures.ts` and `frontend/src/games/blackjack/BlackjackTable.tsx`: the cursed card burns at `cursed_at`, not at the last card;
+  - the typed `BlackjackView` and `HandView` literals that the new fields break: `games/blackjack/BlackjackTable.test.tsx`, `games/blackjack/BlackjackTable.sound.test.tsx`, `pages/RoomPage.test.tsx` and `rewards/detect.test.ts`.
 
 **Interfaces:**
 - Produces:
   - `seats[].hands[].cursed_at: number | null` and `last_round.seats[].hands[].cursed_at: number | null`: the index in `cards` of the cursed card, public once dealt.
   - `last_round.seats[].hands[].doubled: boolean`.
+  - `last_round.seats[].hands[].toll: number`: the extra bet the cursed card took from that hand (0, or the hand's bet), before the seat's delta is clamped to its chips.
   - `dealer.peeked: boolean` and `last_round.dealer.peeked: boolean`.
     - It is true from the deal on, when the upcard can make a natural with the round's target: an upcard worth v (an Ace is 11) with 2 ≤ target − v ≤ 11. With target 25 it is never true, because there is no natural.
     - It says nothing about whether the hole card makes the natural.
@@ -244,16 +266,21 @@ The table tasks get real views for every path they stage.
     - target 21: A and every ten peek; 2–9 do not;
     - target 19: 8, 9, ten and A peek; 2–7 do not;
     - target 25: nothing peeks.
-  - `test_rules_version_is_7`: `RULES_VERSION == 7`. The existing recovery and `verify` tests already refuse any other version.
+  - `test_a_split_cursed_card_keeps_its_toll`:
+    - a cursed 8 at index 0 of an 8-8, then a split, leaves `cursed_at == 0` on the hand that kept it, and `None` on the other;
+    - at settlement that hand's `toll` equals its bet.
+  - `test_last_round_says_the_curse_toll`.
 - [ ] **Step 2: Run them and see them fail**
-  Run: `uv run pytest tests/unit/engine/test_blackjack_rules.py -q -k "pass_500 or give_back or cursed_card_is or which_hands_doubled or peeks_only or rules_version"`.
+  Run: `uv run pytest tests/unit/engine/test_blackjack_rules.py -q -k "pass_500 or give_back or cursed_card_is or which_hands_doubled or peeks_only or split_cursed or curse_toll"`.
   Expected: FAIL.
 - [ ] **Step 3: Implement.**
   - `drew` is set by every card a hand draws after the deal, including a double's card. The insurance's removal keeps it.
   - Split hands start with `drew = False`. They still never split again, because of the one-split rule.
 - [ ] **Step 4: The adversarial tests (`qa-tester`)**
   - `test_cursed_at_appears_only_once_the_card_is_dealt`: before the cursed card leaves the shoe, no view has a non-null `cursed_at`, and nothing in any view says where it sits in the shoe.
-  - `test_peeked_does_not_tell_the_natural`: two deals with the same upcard, one with a natural and one without, give the same `dealer` in the view until settlement.
+  - `test_peeked_depends_only_on_the_upcard_and_the_target`. A natural settles inside the last bettor's action, so no view shows a natural deal before settlement. The test does two things:
+    - two playing-phase deals with the same upcard and different hole cards (neither a natural) give the same `dealer` in every seat's view;
+    - over random seeds and targets, `peeked` equals a function of `(dealer.cards[0], target)` alone.
 - [ ] **Step 5: The fixture scenarios.** `blackjack_view_fixtures.py` needs pinned states.
   - Add a helper `deal(seats: int, me: int, shoe: str, bets: Sequence[int], chips: Sequence[int] | None = None, events: Sequence[ActiveEvent] = (), pending: Sequence[ActiveEvent] = (), hands: Sequence[Sequence[str]] = ()) -> Game`:
     - it pins the shoe order, the stacks and my chaos hand;
@@ -261,11 +288,11 @@ The table tasks get real views for every path they stage.
     - the bots play their `decide()`, and every view of my seat is recorded.
   - The scenarios (I am seat 2 of 6 unless noted):
     - **my actions:** `hit_stand_win`, `double_win`, `split_both_win`, `split_one_each`, `bust`, `push`, `lose`, `blackjack`, `twenty_one_in_three`;
-    - **the dealer:** `dealer_bust`, `peek_no_natural` (upcard A), `dealer_natural`;
+    - **the dealer:** `dealer_bust`, `peek_no_natural` (upcard A), `dealer_natural`, `all_resolved_at_deal` (every hand stands at the deal with no dealer natural, so the round ends inside the last bet);
     - **streaks:** `streak_3` and `streak_5`, my 3rd and 5th wins in a row;
     - **the others:** `others_hit_double_bust_split` (in one round);
     - **insurance:** `insurance_on_bust` (`bust_pending`, then use), `insurance_voluntary`;
-    - **events:** `moving_19`, `moving_25`, `drunk_18`, `drunk_15` (each with its activation boundary and its expiry), `cursed_to_me` (the toll at settlement), `cursed_to_dealer`, `insurance_granted`;
+    - **events:** `moving_19`, `moving_25`, `drunk_18`, `drunk_15` (each with its activation boundary and its expiry), `cursed_to_me` (the toll at settlement), `cursed_to_dealer` (nothing public changes), `cursed_split`, `insurance_granted`;
     - **two at once:** `two_active_one_queued`;
     - **played cards:** `play_card_me` (from my chaos hand while betting), `play_card_bot`;
     - **the Draft:** `draft_revealed`, `draft_won_fourth_card` (`discarding`, then my discard);
@@ -279,11 +306,13 @@ The table tasks get real views for every path they stage.
   - `cursed_to_me`: my hand's `cursed_at` is not null and my delta includes the toll;
   - `two_active_one_queued`: 2 in `events.active` and 1 in `pending`;
   - `draft_won_fourth_card`: `phase == "discarding"` and my `pending_discard`;
-  - `bet_over_500`: my bet is above 500.
+  - `bet_over_500`: my bet is above 500;
+  - `cursed_split`: after the split, the hand that kept the cursed card has `cursed_at == 0` and, in `last_round`, a `toll` equal to its bet;
+  - `all_resolved_at_deal`: two betting views in a row, the second with a new `last_round` whose `dealer.natural` is false.
 
   Also compare the scenario names on disk with the script's `SCENARIOS`.
 - [ ] **Step 7: Regenerate and check.** Run `uv run python -m scripts.blackjack_view_fixtures`, then `uv run python -m scripts.blackjack_view_fixtures --check`. Expected: no difference.
-- [ ] **Step 8: `test_every_room_setting.py`** plays the 21 in the four event modes with one bot betting 600 once it has the chips.
+- [ ] **Step 8: `test_every_room_setting.py`** keeps playing the 21 in the four event modes. Its bots bet 5% through `bot_decide`, but its person seat's random bet becomes `randint(min_bet, chips)`, which bets over 500 with no further change. Check it does, and the settings still play to the end.
 - [ ] **Step 9: `frontend`** updates `protocol.ts`, the reward fixtures and `BlackjackTable.tsx`, and adds a test that the cursed card burns at `cursed_at`. Run `npm run typecheck && npm test`. Expected: green, today's table unchanged otherwise. Its bet presets now reach the whole stack.
 - [ ] **Step 10: Gate, push, PR**
   Title: `feat(blackjack): bets up to the stack, no double or split after the bust insurance, and the views the engine table stages (rules_version 7)`.
@@ -299,19 +328,22 @@ What a person gets: nothing changes; the poker plays and looks the same.
   - `poker/render/{math,gl,mesh,art,shaders,frame,Renderer}.ts` and their tests → `kit/render/`;
   - `poker/scene/{world,piles,effects}.ts` and `piles.test.ts` → `kit/scene/`;
   - `poker/audio.ts` → `kit/audio.ts`.
-- Rename `PokerRenderer` → `TableRenderer` and `pokerSound`/`PokerSound` → `tableSound`/`TableSound`.
-- Move `pileAt` from `poker/scene/fit.ts` to `kit/scene/piles.ts`.
-- Move the camera-math stand-in renderer out of `poker/scene/harness.ts` into `kit/scene/standin.ts`.
+- Rename `PokerRenderer` → `TableRenderer` and the type `PokerSound` → `TableSound`.
+- Move `pileAt` from `poker/scene/fit.ts` to `kit/scene/piles.ts`, and `touching` and `Footprint` to `kit/scene/fit.ts`.
+- Move `RendererLike` (`poker/scene/PokerScene.ts`) and the camera-math stand-in renderer out of `poker/scene/harness.ts` into `kit/scene/standin.ts`.
+- Make the art's chaos faces a parameter: `paintArt` takes the game's chaos ids and texts, and the poker passes its `CHAOS_CARDS`.
+- Add an ESLint `no-restricted-imports` rule: nothing in `games/kit/**` imports `games/poker/**` or `games/blackjack/**`.
+- Give `DevPoker` a frozen clock for the capture: `?t=<seconds>` sets `w.time`, stops the loop after one frame and forces light mode off.
 - Modify every poker import and `frontend/src/app/router.tsx`'s dev route if needed.
 - Move `PHONE` to `frontend/src/design/phone.ts`.
-- Create `frontend/scripts/kit-pixel-diff.mjs`, which captures `/dev/poker` frames and compares them with a saved baseline.
+- Create `frontend/scripts/kit-pixel-diff.mjs`. It captures `/dev/poker?t=2` frames after `document.fonts.ready` and compares them with a saved baseline.
 
 **Interfaces:**
 - Produces `games/kit/*`: the same exports as before, under the new names.
 - Consumes: none.
 
-- [ ] **Step 1: Baseline.** Before any change, run `node scripts/kit-pixel-diff.mjs --save` on `main`. It saves `/dev/poker` frames of three scenarios (`six_seats`, `showdown_flush`, `match_won`) at 1440 × 900 and 390 × 844, all in the scratchpad, not the repo.
-- [ ] **Step 2: Move, rename and update the imports.** No other change.
+- [ ] **Step 1: Baseline.** First add only the frozen clock to `DevPoker`, then run `node scripts/kit-pixel-diff.mjs --save` twice on that code and check that the two captures are identical. A capture that moves on its own is not a gate. It saves `/dev/poker` frames of three scenarios (`six_seats`, `showdown_flush`, `match_won`) at 1440 × 900 and 390 × 844, all in the scratchpad, not the repo.
+- [ ] **Step 2: Move, rename and update the imports.** Make no other change besides the chaos-faces parameter and the lint rule.
 - [ ] **Step 3: Check.**
   - `npm run lint && npm run typecheck && npm test`: every poker test passes untouched, except for import paths.
   - `node scripts/kit-pixel-diff.mjs --check` is within the Global Constraints' tolerance.
@@ -335,9 +367,9 @@ What a person gets: nothing in the room yet. `/dev/blackjack` (dev builds) draws
     - `topDown: boolean` (default false);
     - `setPrint(canvas: HTMLCanvasElement, rect: [x: number, z: number, w: number, h: number], burn: boolean): void`;
     - `printMix: number`;
-  - `createArt({ cardStyle: 'classic' | 'jumbo' })`;
+  - `paintArt(texts, { cardStyle: 'classic' | 'jumbo'; chaos: ChaosFaces })`, the Task 2 `paintArt` with the card style as a new option (classic by default);
   - `cardCell` for the jumbo faces and the four 21 chaos ids (`blackjack.moving_target`, `blackjack.cursed_card`, `blackjack.drunk_dealer`, `blackjack.bust_insurance`);
-  - a `token` object kind (`'seguro'`);
+  - a `token` object kind (`'seguro'`), drawn from a chip-atlas cell of its own;
   - `CardDraw.burn < 0`, the scorch, whose depth is −burn.
 - Consumes the kit (Task 2).
 
@@ -348,7 +380,8 @@ What a person gets: nothing in the room yet. `/dev/blackjack` (dev builds) draws
     - `the top-down switch only changes uniforms` (the program count is the same with it on and off).
   - `art.test.ts`:
     - `the jumbo deck has its own cell for each card, the four 21 chaos cards and the SEGURO token`;
-    - `the classic deck is unchanged` (cells and a checksum of the poker's atlas canvas against a fixture).
+    - `the classic deck is unchanged`. Vitest runs on jsdom, which has no 2D canvas, so the test records the drawing calls on a fake 2D context and compares the classic deck's calls with a fixture. The GPU pixel diff covers the pixels.
+    - `the SEGURO token leaves the SB disc's cell as it was`.
 - [ ] **Step 2: Run them and see them fail.**
   Run: `npx vitest run src/games/kit`.
 - [ ] **Step 3: Port the 21's diff** (decision 2), every change behind `topDown`, `setPrint` or a negative `burn`. Start from `diff ../poker-motor/render.js render.js` in the mockup folder.
@@ -395,6 +428,7 @@ What a person gets: `/dev/blackjack` draws any fixture view exactly, at rest, at
   - `layout.test.ts`:
     - `places the others round the U after me` for each seat count from 2 to 6 and each of my seats;
     - `the first left seat sits beside the box when three do not fit`: with 6 seats it does at all three reference sizes, and three fit under the arcs only from about 390 × 902 (check `not at 390 × 960`);
+    - `two or fewer on the left sit under the arcs at 390 × 633, and the box keeps x 56`;
     - `the lerp between 633 and 844 is monotone` (every y grows or stays).
   - `print.test.ts`:
     - target 21 / 17 is gold "BLACKJACK PAGA 3 PARA 2" and "O DEALER PARA EM 17";
@@ -464,19 +498,22 @@ What a person gets: `/dev/blackjack` plays any scenario as the room will, with s
   - `ends every scenario with the table equal to its last view`;
   - `stages the dealer and the settlement from last_round and ends equal to the next round's view` (Review Focus 2);
   - `snaps a backlog to the newest view`;
-  - `gives me the decision within 1.5 s of the view that asks me`, for my turn and for the bet (Review Focus 3);
+  - `gives me my turn within 1.5 s of the view that asks me` (Review Focus 3);
+  - `the round's end plays in full before the next bet, and a backlog still snaps`: the dealer, the results, my rung, the toll, the sweep and the boundary all play at full speed in the view that opens the bet;
+  - `stages a round that ended at the deal`, on `dealer_natural` and on `all_resolved_at_deal`;
   - `a tap while the decision is not mine finishes the staging at once`;
   - `peeks only when the view says so, and turns the hole card fast on the dealer's natural`;
-  - `a bot's turn plays on the middle stage and goes back to its column`, and `a bot that splits plays both hands side by side`;
+  - `each card a bot takes shows on the middle stage, then goes to its column`, `a bot that stands shows nothing on the stage`, and `a bot that splits plays both hands side by side on the stage`;
   - `the double's card lies sideways`;
-  - `the insurance sends the last card back to the shoe and the token goes`;
-  - `the cursed card scorches when dealt, and the shoe smokes while the event lasts`;
+  - `the insurance sends the last card back to the shoe and the token goes`, and `the SEGURO tokens fly from the shoe to every seat that gained a use`;
+  - `the cursed card scorches when dealt to a seat, the shoe smokes while the event lasts, and a cursed card dealt to the crupiê shows nothing`;
+  - `a split keeps the scorch on the hand that kept the cursed card`;
   - `the moving target turns the dial a number at a time and reprints both lines`;
   - `the drunk dealer's cards land askew and the glass stands by the shoe`;
   - `two active events read as one cartouche, and the pill names who played and how many wait`;
   - `a card played by a bot shows on the stage with its plate, then flies to the cartouche`;
   - `the Draft's card stands in the crupiê's box`;
-  - `no light on the felt marks whose turn it is` (decision 13): the frame has no turn pool;
+  - `no light on the felt marks whose turn it is` (spec decision 13): the frame has no turn pool;
   - `nothing touches anything at the end of each step of every scenario`;
   - `reduced motion: no shake, zoom or flying chips, the print swaps, and the table still ends equal to the view`;
   - `while paused every timeline stands still`.
@@ -505,8 +542,9 @@ What a person gets: in `/dev/blackjack`, every result plays its rung (spec §5.8
 
 - [ ] **Step 1: Write the failing tests** (`ladder.test.ts`, on the fixtures):
   - one per rung: `lose`, `push`, `hit_stand_win` (common), `dealer_bust`, `double_win`, `twenty_one_in_three`, `blackjack`, `split_both_win` ("As duas!"), `streak_3`, `streak_5`. Each checks its `ladderLog` steps in order, as the spec's table lists them;
+  - `the first rung that fits wins`, in the mockup's order (`play21.js` `myWin`): blackjack, then double, then 21 in three or more, then the common win (with or without the crupiê's bust). A doubled 21 in three cards plays the double rung;
   - `the chips pay into my circle, then run to the balance, and onBalance counts up to the view's chips`;
-  - `the curse toll floats one chip to the bank and the cartouche says it`;
+  - `the curse toll floats one chip to the bank and the cartouche says it`, with N from `last_round` `toll`;
   - `a push neither adds to the streak nor resets it`;
   - `match_won rains gold leaf and the stake flies to me`; `match_lost cools the lamp`;
   - `reduced motion: no leaf, rain or zoom, and the balance lands at once`.
@@ -518,7 +556,7 @@ What a person gets: in `/dev/blackjack`, every result plays its rung (spec §5.8
 
 ### Task 7: The engine table in the room, on the phone
 
-Branch `feat/blackjack-engine-table`. Owner: `frontend`.
+Branch `feat/blackjack-engine-table`. Owners, in commit order: `frontend`, `qa-tester`.
 
 What a person gets: on the phone, the 21 room plays on the engine table. That covers the chip tray, Repetir, Limpar, Apostar N, the bar, the Seguro, my chaos cards in a fan, the Draft and the 4th-card discard. The desktop and a phone without WebGL 2 keep today's table.
 
@@ -532,32 +570,37 @@ What a person gets: on the phone, the 21 room plays on the engine table. That co
   - `KeyTargets.tsx`;
   - `bj.css`.
 - Create `frontend/src/design/webgl.ts` (`hasWebGL2`).
-- Modify `frontend/src/pages/RoomPage.tsx` to choose the table, and its test.
+- Modify `frontend/src/pages/RoomPage.tsx` to choose the table, load the engine table with `lazy` (like `PokerTable` and `ChessTable`, so the kit and GSAP stay out of the room's main chunk), and pass `kit` to `VictoryScreen` when the engine table played. Update its test.
+- `qa-tester`: `room-match.spec.ts`, `late-arrival.spec.ts`, `pause.spec.ts`, `reconnect.spec.ts` and `playUntilPodium` (`fixtures.ts`) drive the DOM 21 on both projects. With a GPU the phone now gets the engine table, so under `PW_GPU` they skip on `phone`, with a comment that CI still runs them there on today's table. Task 9 plays the engine table end to end on the phone.
 
 **Interfaces:**
 - Consumes the controller (Tasks 5 and 6) and `PHONE` (Task 2).
 - Produces:
-  - `BlackjackEngineTable` with the same props as `BlackjackTable`.
+  - `BlackjackEngineTable` with the poker table's room props: `view`, `names`, `deadlines`, `onAction`, `chaos` (the room's events mode, for "Caos desligado"), `pausedAt`, `veil`, `refused` and `reconnecting`.
   - `hasWebGL2(): boolean`.
 
 - [ ] **Step 1: Write the failing tests** (`BlackjackEngineTable.test.tsx` with the stand-in renderer; `RoomPage.test.tsx`):
   - **Choosing the table:**
     - `RoomPage plays the 21 on the engine table on a phone with WebGL 2, and on today's table on the desktop or without WebGL 2`;
-    - `swaps tables when the phone turns, and the new one shows the current round` (Review Focus 4).
+    - `swaps tables when the phone turns, and the new one shows the current round; chips in the circle go back to the balance` (Review Focus 4);
+    - `the engine table loads lazily, and the podium runs in kit mode after it`;
+    - `with events off the cartouche says Caos desligado · 21 clássico`;
+    - `while paused the table stands still under the veil`.
   - **Betting:**
     - `a tap on a tray chip adds it to the circle and takes it off the shown balance`;
     - `a chip over my chips stays and the cartouche says so`;
     - `Apostar is lit only from the minimum and sends bet with the circle's amount, 600 included`;
     - `Limpar shows while the circle has chips and empties it; Repetir shows while it is empty and refills last round's bet`;
     - `dragging the pile off the circle takes the bet back`;
-    - `sends the bet in the circle 1.5 s before the bet deadline, and nothing under the minimum` (Review Focus 6).
+    - `sends the bet in the circle 1.5 s before the bet deadline, nothing under the minimum, and nothing while paused` (Review Focus 6).
   - **Playing:**
-    - `the bar shows only what you.legal allows`: Dividir and Seguro hide, Dobrar dims, and `bust_pending` shows Usar seguro and Deixar;
+    - `the bar shows only what you.legal allows`: Dividir and Seguro show only when legal; Dobrar shows only on two cards and dims when not legal; `bust_pending` shows Usar seguro and Deixar;
+    - `a soft hand reads 18/8, and a soft total equal to the target reads 21`;
     - `the turn pill counts my seconds and sits over my cards`;
     - `the round corner says Rodada N de M and holds the room's pause`.
   - **My chaos cards:**
     - `my chaos cards fan out while bets are open; a tap lifts one to the stage with Guardar and Jogar; Jogar sends play_card`;
-    - `a card outside playable_cards opens without Jogar and says why`;
+    - `a card outside playable_cards opens without Jogar and says why`: the last round, events off, or not now;
     - `in discarding the fan turns face up, the new card cannot be picked, and Descartar sends discard_card`.
   - **Keys and staging:**
     - `key targets sit over the tray, the circle, my cards and my chaos cards, and a key press acts like a tap`;
@@ -567,7 +610,9 @@ What a person gets: on the phone, the 21 room plays on the engine table. That co
   - The cartouche shows two active events joined ("Bêbado 18 + Alvo 19") (spec decision 15).
   - The cartouche says "Caos desligado · 21 clássico" with events off.
 - [ ] **Step 4: Run them and see them pass.**
-- [ ] **Step 5: E2E on today's table.** `npx playwright test` without `PW_GPU`: the 21 specs pass on both projects, still on today's table.
+- [ ] **Step 5: E2E.**
+  - `npx playwright test` without `PW_GPU`: the 21 specs pass on both projects, still on today's table.
+  - `PW_GPU=1 npx playwright test`: the DOM 21 specs skip on `phone` (the `qa-tester` change), and everything else passes.
 - [ ] **Step 6: Gate, screenshots** (each bar mode, the fan, the pick panel, the discard, at the three sizes), **push, PR**
   Title: `feat(blackjack): the 21 plays on the engine table on the phone; the desktop keeps its table`.
 
@@ -617,7 +662,7 @@ What a person gets: the 21 on the phone, checked end to end on this machine's GP
 
 - [ ] **Step 1: The E2E** (`phone` project, `PW_GPU=1`):
   - **A whole match:**
-    - a 21 room with 2 bots in `draft` mode plays to the podium on the engine table;
+    - a 21 room with 2 bots in `draft` mode plays to the podium on the engine table, through a new helper `playUntilPodiumOnTheEngineTable`. It uses the bar's buttons and the key targets, since the canvas has no DOM to click;
     - it bets 600 once, using Limpar before;
     - it hits with the double tap at least once and stands with the swipe at least once;
     - it uses the Seguro when the view offers it.
