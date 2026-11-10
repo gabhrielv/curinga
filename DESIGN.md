@@ -806,8 +806,10 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     card leaves from it face down at 0.85;
   - the **whisky glass** at (315, box bottom + 15) while the dealer is drunk;
   - the **bank** spot at the box's top centre, where lost chips fly and pay comes from.
-- **The others' seats.** Five bots: three down the left, two down the right, each turned 90°
-  toward the middle.
+- **The others' seats.** Up to five others (bots or friends): three down the left, two down the
+  right, each turned 90° toward the middle. With fewer seats (spec §5.3), 4 others sit 2 + 2, 3
+  sit 2 + 1, 2 sit 1 + 1 and 1 sits on the left, each place at the full table's height from the
+  top of the zone.
   - **The name row:** a straight, horizontal row over its cards: the medallion at the screen's
     side (0.56 of a medallion, each player's tone), then the name tag (a brass plate, 0.8 to 0.9
     of a plate, about 74 to 83 px) with the name over the status. The tag's right end engraves its
@@ -822,15 +824,16 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     rest down to my cards; the right two end 44 px above my cards, leaving room for the pill.
   - **Play order** round the U: first base on the crupiê's left (the screen's right: O Maníaco,
     then O Pescador), me, then Bia, A Rocha, Davi.
-  - **State:** the acting seat's tag (0.9) and medallion (0.75) light up; that is the only mark of
+  - **State:** the acting seat's medallion (0.75) and tag (0.9 × 0.75 = 0.675) light up; that is the only mark of
     the turn besides the pill. **No light on the felt marks a turn** (owner, 09/11/2026). A seat out
     of chips dims to 60% and reads "Fora"; a seat that lost dims 25% at settlement; busted cards
     step back into the dark (light −0.4).
-- **My place.** My cards whole and face up at the foot, starting at x 225 px, a card's width plus
-  0.12 apart (closing up to end by x 298), my circle right of them (x 326), my "Seguro" token left
+- **My place.** My cards whole and face up at the foot, centred at x 225 px (a two-card hand's
+  first card at about x 197), a card's width plus 0.12 apart (closing up to end by x 298), my circle right of them (x 326), my "Seguro" token left
   of them (x 158). A split shows two hands at 0.8 of my scale, centred at x 186 and 262, each under
   a small plate "Mão 1" / "Mão 2" with its total; the hand in play rises 0.06 and lights (0.32), the
-  other steps back (−0.05). The double's chips stand as a second stack 0.21 right of the bet.
+  other steps back (−0.05). With a double, the bet moves 0.2 left of the circle's centre and the
+  second stack stands 0.21 right of it, 0.41 apart.
 - **The chip tray** (bets open only): on my rail at the bar's left, four piles of five clay chips
   (§10's colours) at 1.8 times, 5, 25, 100 and 500 at x 27, 70, 113 and 156 px, 31 px above the
   stage's foot. A pile shows only while my balance covers it; a tap (25 px radius) pops it 12% and
@@ -848,7 +851,7 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     the seats ("Carta marcada para Bia", "Seguro: a carta voltou ao sapato", "Draft: quem vencer
     leva Seguro", "Saldo curto para essa ficha");
   - **the corner** top right: "Rodada N de M" (Josefin 700, 0.82rem, `ivory-dim`) over "Pausar"
-    (a plate, 40 px tall);
+    (a plate, 44 px tall: the mockup's 40 px rises to the 44 px floor of §5 and §9);
   - **my balance** in Limelight 1.5rem `gold-light`, tabular, at the bar's left 26 px over it, with
     "Aposta 100 · mín. 10" under it in betting, then "Aposta 100" / "Você tem 18/8", or "Mão 1 18" /
     "Mão 2 X" when split (0.75rem). A gain flashes beside it ("+150", "−100" in `danger`, Limelight
@@ -882,7 +885,9 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
   - **bets** (20 s): the bots' bets land over the first seconds, each tag saying "Aposta 25". A
     tossed chip flies an arc (0.4 s, 0.85 high, spinning), clacks, hops once, hops smaller and
     settles on the stack. **No 500 ceiling**: chips add up to my balance (owner, 09/11/2026). Limpar
-    sends every chip back to the balance. Time out bets the minimum (10);
+    sends every chip back to the balance. At deadline − 1.5 s the chips in the circle go as the
+    bet once they reach the minimum; an empty circle lets the server's time-out bet the minimum
+    (10). Nothing is sent while the room is paused;
   - **deal:** two passes round the U, then the crupiê, 0.1 s apart, each card skidding from the
     shoe in 0.3 s (an arc 0.35 high) with a slide and a place; my two cards catch the light and
     gild for a moment; naturals sign at once (a bot's tag says "Blackjack");
@@ -895,7 +900,8 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     stack lands, each hand takes its card; split aces take one card each;
   - **bust:** my cards shudder sideways, a thud, a shake (0.2), "Estourou" lands in brass with the
     danger tint just above my hand (0.72, hold 0.9 s) and my chips fly to the bank at once;
-  - **the peek:** under an ace or a ten (when blackjack is on), the pill says "Crupiê espia", the
+  - **the peek:** when the view says the crupiê peeks (`dealer.peeked`): under an ace or a ten at
+    21; an 8, a 9, a ten or an ace at 19; never at 25. The pill says "Crupiê espia", the
     hole card bends and its corner lifts (0.34 s), holds 0.6 s and lies back. **No heartbeat.** If
     it is a natural, the hole card turns at once (0.5 s), the medallion pops and the round settles;
   - **the hole card** turns slowly on the crupiê's turn (1.05 s, bending as it goes);
@@ -912,7 +918,8 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
   - **settlement:** the others first, 0.14 s apart: the tag says "+50 · 1.070", "Blackjack +37",
     "−25 · 915" or "Empate · 1.000", winnings fly from the bank to its medallion; then my hands play their
     rung;
-  - **the sweep:** every card slides toward the crupiê's left (0.34 s, 0.02 s apart) and fades, with
+  - **the sweep:** every card slides toward the screen's left, the crupiê's right (0.34 s, 0.02 s
+    apart), and fades, with
     a shove.
 - **My win ladder** (every winning rung pays the same way: the bank's chips rain into my circle,
   then my circle runs into my balance while it counts up, about 1.25 s later; the lamp rises to
@@ -949,7 +956,9 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
   - **Carta amaldiçoada** (three rounds): embers and mint burst from the shoe with a flame; while
     it lasts **the shoe smokes**: wisps with their mint term rise from its mouth every 0.08 s, a mint
     spark every 0.35 to 0.8 s, mint light under it. The marked card's face **scorches** as it lands
-    (0.9 s, embers, a flame) and the message names its holder. At settlement one chip floats from
+    (0.9 s, embers, a flame) and the message names its holder. Only a seat's card scorches: a
+    cursed card dealt to the crupiê shows nothing, as the engine keeps it private (it may be the
+    hole card; main spec §7.1.3). At settlement one chip floats from
     the holder to the bank (1.1 to 1.2 s): "Carta marcada: −100 para a casa";
   - **Seguro de estouro:** a brass "SEGURO" token flies from the shoe to every seat in play order
     (0.6 s each, spinning) and lands with a mint burst and a clack: mine beside my cards at 1.5
@@ -967,14 +976,18 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
   - a tap lifts one to the middle stage, **face up and large** (2.1 times), with the **pick panel**
     under it: chaos ink, 1 px mint border, radius 10, at most 236 px wide; the name in Limelight
     mint 1.1rem, what it does in Josefin 0.8rem ("… Vale a partir da próxima rodada."), Guardar /
-    Jogar (mint). A tap elsewhere puts it back;
+    Jogar (mint), 44 px tall (the mockup's 40 px rises to the floor). A tap elsewhere puts it
+    back;
   - **a played card flies to the cartouche** (0.6 s, an arc 0.8 high, turning mint and fading), a
-    mint burst and a ping; the cartouche fires and the pill reads "Na próxima: X · sua". On the last
-    round it does not play: "Na última rodada uma carta não chega a valer";
+    mint burst and a ping; the cartouche fires and the pill reads "Na próxima: X · sua". A card
+    outside `you.playable_cards` opens the panel without Jogar and says why: "Na última rodada uma
+    carta não chega a valer", "Caos desligado: as cartas ficam na mão", or "Não pode ser jogada
+    agora" (spec §5.10);
   - **a bot plays one** in the betting: its tag says "Joga Dealer bêbado", the card rises to the
     stage (0.5 s) with a mint burst, holds 0.9 s, then flies to the cartouche. The others' card
     counts are the small backs on their tags;
-  - **the Draft's stake** (once, between rounds 6 and 10): a card leaves the shoe spinning (0.7 s)
+  - **the Draft's stake** (once, in the middle third: rounds 4 to 6 of 10, 6 to 10 of 15, 7 to
+    13 of 20): a card leaves the shoe spinning (0.7 s)
     and stands face up in the CRUPIÊ box's left corner with mint light; the crupiê's cards make room;
     the message says "Draft: quem vencer leva Seguro". At the match end it flies to the winner;
   - **a 4th card:** the fan turns face up with the new one lit, the pill says "Mão cheia: descarte
@@ -1008,7 +1021,15 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
   poker) and the transparent key targets over the tray, my circle, my cards and my chaos cards
   (§10's). **No WebGL 2 veil:** a phone without WebGL 2 plays the 21 on the DOM table instead
   (spec §5.1). The mockup has a polite live region for events and messages, the canvas hidden
-  from screen readers and `role="status"` on the cartouche.
+  from screen readers and `role="status"` on the cartouche. The spec also adds these, so the
+  finish review should not count them as drift from the mockup:
+  - "Caos desligado · 21 clássico" with events off;
+  - the reasons a chaos card cannot be played (above);
+  - fewer than six seats (2 + 2, 2 + 1, 1 + 1, 1 on the left);
+  - the peek under an 8 or a 9 at target 19, from `dealer.peeked`;
+  - the bet sent 1.5 s before the deadline;
+  - nothing shown for a cursed card dealt to the crupiê;
+  - 44 px for Pausar and the pick panel's buttons.
 - **Exceptions the owner approved** (they ship as the mockup has them, on this table only):
   - the bar's plates add a soft shadow under their hard lip (`0 2px 0` black 40% plus `0 4px 10px`
     black 45%), where §9 bans soft blurred shadows on plates and the poker ships the hard lip
