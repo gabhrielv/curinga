@@ -254,7 +254,7 @@ Todo o catálogo está sempre disponível para todos (não há desbloqueio de ev
 - Blackjack natural paga **3:2**.
 - **Dealer para em 17**, inclusive soft 17.
 - **Dobrar** nas 2 primeiras cartas, antes de pedir. *Revisado em 09/11:* o Seguro de estouro, que tira a última carta, não devolve o dobrar nem o dividir (spec `2026-11-09-blackjack-engine-table-design.md` §3.2).
-- **Dividir 1 vez** (sem re-split), com as 2 primeiras cartas do mesmo valor de face; Ás dividido recebe só 1 carta.
+- **Dividir 1 vez** (sem re-split), com as 2 primeiras cartas da mesma figura (K-K sim, K-Q não); Ás dividido recebe só 1 carta.
 - **Sem surrender e sem seguro de cassino.**
 
 #### 7.1.2 Formato multiplayer
