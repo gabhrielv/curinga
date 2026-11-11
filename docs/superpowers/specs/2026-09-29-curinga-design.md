@@ -253,13 +253,13 @@ Todo o catálogo está sempre disponível para todos (não há desbloqueio de ev
 - Sapato de **6 baralhos**, reembaralhado quando **75%** das cartas já saíram.
 - Blackjack natural paga **3:2**.
 - **Dealer para em 17**, inclusive soft 17.
-- **Dobrar** em quaisquer 2 cartas.
-- **Dividir 1 vez** (sem re-split); Ás dividido recebe só 1 carta.
+- **Dobrar** nas 2 primeiras cartas, antes de pedir. *Revisado em 09/11:* o Seguro de estouro, que tira a última carta, não devolve o dobrar nem o dividir (spec `2026-11-09-blackjack-engine-table-design.md` §3.2).
+- **Dividir 1 vez** (sem re-split), com as 2 primeiras cartas iguais (8-8 e K-K sim, K-Q não); Ás dividido recebe só 1 carta.
 - **Sem surrender e sem seguro de cassino.**
 
 #### 7.1.2 Formato multiplayer
 - 2–6 jogadores (humanos + bots) contra o dealer do servidor. Todos começam com **1000 fichas**.
-- **Aposta mínima 10, máxima 500** (limitada pelo stack).
+- **Aposta mínima 10, sem máximo** (limitada pelo stack). *Revisado em 09/11:* o máximo de 500 saiu, e os bots continuam apostando 5% do stack (spec `2026-11-09-blackjack-engine-table-design.md` §3.1).
 - A partida dura **N rodadas** (10/15/20). **Vence quem tiver mais fichas** e empate divide a vitória. Quem fica com menos que a aposta mínima está **eliminado**.
 - Fluxo da rodada:
   1. fronteira de evento;
@@ -443,6 +443,7 @@ Tabelas de fases futuras: `runs`, `run_actions` (F4); `cosmetics_owned`, `daily_
 - **i18n:** PT-BR e EN desde o dia 1, com os códigos de erro traduzidos.
 - **Mobile-first:** mesa e tabuleiro têm layout próprio para tela em pé; alvos de toque ≥ 44 px.
 - **Cosméticos:** são por jogador (cada um vê a própria skin). Os temas trocam CSS vars e assets de verso, face e feltro.
+- *Revisado em 09/11:* no celular, o 21 joga na mesa do motor do kit do poker (spec `2026-11-09-blackjack-engine-table-design.md`); sem WebGL 2, cai na mesa de hoje. No desktop, a mesa de hoje fica até depois da F7.
 
 ---
 
