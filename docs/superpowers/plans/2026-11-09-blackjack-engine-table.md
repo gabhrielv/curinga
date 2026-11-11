@@ -24,7 +24,7 @@ The desktop keeps today's `BlackjackTable.tsx` until after F7, and so does a pho
   - a `BlackjackScene` owns the world, its timelines and its sound;
   - a `TableController` turns each server view into staging.
 - The scene never decides a rule. React draws only the DOM layer over the canvas: the cartouche, the corner, the bar, the pick panel, the key targets and the live region.
-- One engine task comes first. It covers the spec's two rule changes, the three view fields the staging needs, and a real server view for every path the table stages. Every scene test runs on those views.
+- One engine task comes first. It covers the spec's two rule changes and the split curse fix, the four view fields the staging needs, and a real server view for every path the table stages. Every scene test runs on those views.
 
 **Tech Stack:** WebGL 2 (our own engine, no 3D library), GSAP 3, React 19, TypeScript, Vitest, Playwright 1.63 · Python 3.12, pytest, mypy strict for Task 1.
 
@@ -164,7 +164,9 @@ Mapping:
    | `discarding` / `over` | the ceremony (Task 6), the stake flying to its winner (`draft_awards`), the discard fan (Task 7) |
 
    - **Backlog:** with more than 2 views waiting, or more than one `last_round` change in one view, it snaps to the newest view with no staging. The live region says the newest result.
+   - **The bots' pace.** The server sends a bot view about every 0.7 s, but a bot's card holds about 1.3 s on the stage. So while a view waits, the stage hold shortens: the card flies straight to the column, and the stage stays only for the newest card. A row of bot actions then never builds a backlog that snaps.
    - **My turn waits at most 1.5 s.** When a queued view gives me a turn (`turn.seat` is me), everything before it plays at 4× speed. Whatever still runs at 1.5 s finishes at once.
+     - The deal and the peek are the exception. They always play in full, at 4× at most, because in a 2-seat room I act first every round, and the cap would otherwise cut the peek.
    - **The bet and the discard do not cut the round's end.** In the 21 the view that settles a round also opens the next bet, and `discard_card` arrives with the match's last settlement. So for `bet` and `discard_card` these play in full, the way the poker holds the end of a hand I played (`poker/scene/sync.ts`, `holding`):
      - the dealer, the results and my rung;
      - the toll, the sweep and the boundary;
@@ -190,7 +192,7 @@ Mapping:
    - It picks a fixture scenario and steps through its views on the real table. Size, reduced motion and the 390 × 633 frame are toggles.
    - It shows a hand-built frame in Task 3, a snapped view from Task 4, and the staging from Task 5.
    - It is used for the screenshots and the finish review.
-10. **Sound** is the kit's `sound` and `sample`, unchanged. The mockup's `audio.js` is the poker's, and every `SFX.*` the 21 calls already exists there: knock, whoosh, ping, chord, fanfare, streak, gong, cool, thud, clack, click, coin, stamp, bell, lens, sparkle, swell, leaf and warn, plus the recorded card and chip samples.
+10. **Sound** is the kit's `sound` and `sample`, unchanged. The mockup's `audio.js` is the poker's, and every `SFX.*` the 21 calls already exists there: knock, whoosh, ping, tick, chord, fanfare, streak, gong, cool, thud, clack, click, coin, stamp, bell, lens, sparkle, swell, leaf, flame and warn, plus the recorded card and chip samples.
 11. **Words.** Every word the scene draws or says comes from i18n keys under `blackjack.table.*` (pt-BR and en), passed in as a `Words` object. The scene code has no Portuguese literals. The box and plate say "Crupiê"; rules and events say "dealer" (spec decision 3).
 12. **E2E for the chaos hand without a seed hook.** A first match never has chaos cards in hand: they come only from a Draft won earlier in the room's series. So Task 9 covers the chaos hand on a routed WebSocket (`page.routeWebSocket`), as the poker's choices test does: it sends the engine's own fixture views and checks the intents the table sends. The real-stack E2E plays a whole match in `draft` mode.
 
@@ -270,12 +272,13 @@ The table tasks get real views for every path they stage.
     - a cursed 8 at index 0 of an 8-8, then a split, leaves `cursed_at == 0` on the hand that kept it, and `None` on the other;
     - at settlement that hand's `toll` equals its bet.
   - `test_last_round_says_the_curse_toll`.
+  - `test_a_split_hand_can_still_double`: an 8-8 splits, and each hand, given its second card, still has `double` in `legal_actions`.
 - [ ] **Step 2: Run them and see them fail**
   Run: `uv run pytest tests/unit/engine/test_blackjack_rules.py -q -k "pass_500 or give_back or cursed_card_is or which_hands_doubled or peeks_only or split_cursed or curse_toll"`.
   Expected: FAIL.
 - [ ] **Step 3: Implement.**
-  - `drew` is set by every card a hand draws after the deal, including a double's card. The insurance's removal keeps it.
-  - Split hands start with `drew = False`. They still never split again, because of the one-split rule.
+  - `drew` is set only in `_hit` and `_double`: a card I ask for. A split hand's second card is dealt, not drawn, so it does not set `drew`. The insurance's removal keeps it.
+  - Split hands start with `drew = False`. They can still double, and they still never split again, because of the one-split rule. `test_a_split_hand_can_still_double` pins this (nothing on `main` does).
 - [ ] **Step 4: The adversarial tests (`qa-tester`)**
   - `test_cursed_at_appears_only_once_the_card_is_dealt`: before the cursed card leaves the shoe, no view has a non-null `cursed_at`, and nothing in any view says where it sits in the shoe.
   - `test_peeked_depends_only_on_the_upcard_and_the_target`. A natural settles inside the last bettor's action, so no view shows a natural deal before settlement. The test does two things:
@@ -499,6 +502,8 @@ What a person gets: `/dev/blackjack` plays any scenario as the room will, with s
   - `stages the dealer and the settlement from last_round and ends equal to the next round's view` (Review Focus 2);
   - `snaps a backlog to the newest view`;
   - `gives me my turn within 1.5 s of the view that asks me` (Review Focus 3);
+  - `the deal and the peek play in full even when I act first`, in `two_seats`;
+  - `a row of bot actions shortens the stage hold and never snaps`, with bot views 0.7 s apart;
   - `the round's end plays in full before the next bet, and a backlog still snaps`: the dealer, the results, my rung, the toll, the sweep and the boundary all play at full speed in the view that opens the bet;
   - `stages a round that ended at the deal`, on `dealer_natural` and on `all_resolved_at_deal`;
   - `a tap while the decision is not mine finishes the staging at once`;
@@ -576,7 +581,7 @@ What a person gets: on the phone, the 21 room plays on the engine table. That co
 **Interfaces:**
 - Consumes the controller (Tasks 5 and 6) and `PHONE` (Task 2).
 - Produces:
-  - `BlackjackEngineTable` with the poker table's room props: `view`, `names`, `deadlines`, `onAction`, `chaos` (the room's events mode, for "Caos desligado"), `pausedAt`, `veil`, `refused` and `reconnecting`.
+  - `BlackjackEngineTable` with the poker table's room props: `view`, `names`, `deadlines`, `onAction`, `toolbar` (the room's pause button, in the corner), `chaos` (the room's events mode, for "Caos desligado"), `pausedAt`, `veil`, `refused` and `reconnecting`. RoomPage's own 21 pause veil (`RoomPage.tsx`, the `paused && game === 'blackjack'` block) stays with the DOM table only.
   - `hasWebGL2(): boolean`.
 
 - [ ] **Step 1: Write the failing tests** (`BlackjackEngineTable.test.tsx` with the stand-in renderer; `RoomPage.test.tsx`):
@@ -595,6 +600,7 @@ What a person gets: on the phone, the 21 room plays on the engine table. That co
     - `sends the bet in the circle 1.5 s before the bet deadline, nothing under the minimum, and nothing while paused` (Review Focus 6).
   - **Playing:**
     - `the bar shows only what you.legal allows`: Dividir and Seguro show only when legal; Dobrar shows only on two cards and dims when not legal; `bust_pending` shows Usar seguro and Deixar;
+    - `the insure mode counts the server's 30 s and never sends accept_bust on its own`;
     - `a soft hand reads 18/8, and a soft total equal to the target reads 21`;
     - `the turn pill counts my seconds and sits over my cards`;
     - `the round corner says Rodada N de M and holds the room's pause`.
