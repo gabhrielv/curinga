@@ -100,7 +100,7 @@ def drive(
         kinds = RULES.legal_actions(state, seat)
         kind = kinds[next(it, 0) % len(kinds)]
         if kind == "bet":
-            lim_hi = min(config.max_bet, state.seats[seat].chips)
+            lim_hi = state.seats[seat].chips  # no ceiling but the stack (rules_version 7)
             amount = config.min_bet + (next(it, 0) % (lim_hi - config.min_bet + 1))
             action = Action("bet", seat, amount=amount)
         elif kind == "play_card":

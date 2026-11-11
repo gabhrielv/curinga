@@ -56,7 +56,7 @@ async def _rejected(
 @pytest.mark.parametrize(
     ("payload", "code"),
     [
-        ({"kind": "bet", "amount": 501}, "ILLEGAL_ACTION"),  # above the table maximum
+        ({"kind": "bet", "amount": 1001}, "ILLEGAL_ACTION"),  # above the stack (1000 to start)
         ({"kind": "bet", "amount": 5}, "ILLEGAL_ACTION"),  # below the minimum
         ({"kind": "bet", "amount": -10}, "ILLEGAL_ACTION"),
         ({"kind": "bet", "amount": True}, "ILLEGAL_ACTION"),

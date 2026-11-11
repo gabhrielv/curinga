@@ -6,7 +6,7 @@ from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, ClassVar
 
-from app.engine.blackjack.cards import hand_total, new_shoe
+from app.engine.blackjack.cards import hand_total, new_shoe, points
 from app.engine.blackjack.state import (
     Action,
     BlackjackConfig,
@@ -150,7 +150,7 @@ class BlackjackRules:
                 return ("use_insurance", "accept_bust")
             kinds = ["hit", "stand"]
             free = self._free_chips(me)
-            if len(hand.cards) == 2 and free >= hand.bet:
+            if len(hand.cards) == 2 and not hand.drew and free >= hand.bet:
                 kinds.append("double")
                 if len(me.hands) == 1 and hand.cards[0][0] == hand.cards[1][0]:
                     kinds.append("split")
@@ -240,7 +240,7 @@ class BlackjackRules:
         me = state.seats[action.seat]
         if state.phase is not Phase.BETTING or me.eliminated or me.bet is not None:
             raise EngineError("NOT_YOUR_TURN", "you cannot bet now")
-        high = min(state.config.max_bet, me.chips)
+        high = me.chips
         if not state.config.min_bet <= action.amount <= high:
             raise EngineError(
                 "ILLEGAL_ACTION", f"bet must be between {state.config.min_bet} and {high}"
@@ -390,6 +390,7 @@ class BlackjackRules:
         index, hand = self._current(state, action.seat)
         if hand.bust_pending:
             raise EngineError("ILLEGAL_ACTION", "decide on the bust insurance first")
+        state = self._set_hand(state, action.seat, index, replace(hand, drew=True))
         state, facts = self._give(state, action.seat, index)
         state, more = self._after_card(state, action.seat, index)
         state, rest = self._advance(state)
@@ -407,7 +408,7 @@ class BlackjackRules:
         if "double" not in self.legal_actions(state, action.seat):
             raise EngineError("ILLEGAL_ACTION", "you cannot double now")
         state = self._set_hand(
-            state, action.seat, index, replace(hand, bet=hand.bet * 2, doubled=True)
+            state, action.seat, index, replace(hand, bet=hand.bet * 2, doubled=True, drew=True)
         )
         state, facts = self._give(state, action.seat, index)
         state, more = self._after_card(state, action.seat, index)
@@ -420,8 +421,17 @@ class BlackjackRules:
             raise EngineError("ILLEGAL_ACTION", "you cannot split now")
         aces = hand.cards[0][0] == "A"
         me = state.seats[action.seat]
-        first = PlayerHand(cards=(hand.cards[0],), bet=hand.bet, from_split=True, split_aces=aces)
-        second = PlayerHand(cards=(hand.cards[1],), bet=hand.bet, from_split=True, split_aces=aces)
+        # the cursed card stays marked in the hand it goes to, as that hand's first card
+        first, second = (
+            PlayerHand(
+                cards=(hand.cards[i],),
+                bet=hand.bet,
+                from_split=True,
+                split_aces=aces,
+                cursed_at=0 if hand.cursed_at == i else None,
+            )
+            for i in (0, 1)
+        )
         state = self._set_seat(state, replace(me, hands=(first, second)))
         facts: list[Fact] = [Fact("hand_split", {"seat": action.seat})]
         target = self.target(state)
@@ -510,7 +520,8 @@ class BlackjackRules:
             hands: list[HandOutcome] = []
             for hand in s.hands:
                 result = self._settle_hand(hand, target, dealer_total, dealer_bust, dealer_natural)
-                hand_delta = result - (hand.bet if hand.cursed else 0)
+                toll = hand.bet if hand.cursed else 0
+                hand_delta = result - toll
                 delta += hand_delta
                 hands.append(
                     HandOutcome(
@@ -520,6 +531,9 @@ class BlackjackRules:
                         outcome=self._outcome(hand, result, target),
                         cursed=hand.cursed,
                         delta=hand_delta,
+                        doubled=hand.doubled,
+                        cursed_at=hand.cursed_at,
+                        toll=toll,
                     )
                 )
                 if result > 0:
@@ -544,9 +558,18 @@ class BlackjackRules:
                 dealer_busted=dealer_bust,
                 dealer_natural=dealer_natural,
                 seats=tuple(outcomes),
+                dealer_peeked=self._peeks(state.dealer[0] if state.dealer else None, target),
             ),
         )
         return self._end_round(state, facts)
+
+    def _peeks(self, upcard: str | None, target: int) -> bool:
+        """The upcard can make a natural with some hole card. It gets the upcard alone, so it can
+        never read the hole card."""
+        if upcard is None:
+            return False
+        value = 11 if upcard[0] == "A" else points(upcard)
+        return 2 <= target - value <= 11
 
     def _is_natural(self, hand: PlayerHand, target: int) -> bool:
         return (
@@ -742,11 +765,11 @@ class BlackjackRules:
             "target": target,
             "dealer_threshold": self.dealer_threshold(state),
             "min_bet": state.config.min_bet,
-            "max_bet": state.config.max_bet,
             "dealer": {
                 "cards": dealer_cards,
                 "hidden": len(state.dealer) - len(dealer_cards),
                 "total": hand_total(dealer_cards, target)[0] if dealer_cards else None,
+                "peeked": self._peeks(state.dealer[0] if state.dealer else None, target),
             },
             "seats": [self._render_seat(s, target) for s in state.seats],
             "turn": {"seat": state.turn[0], "hand": state.turn[1]} if state.turn else None,
@@ -768,7 +791,7 @@ class BlackjackRules:
                 "playable_cards": list(self.playable_indices(state, seat)),
                 "bet_limits": {
                     "min": state.config.min_bet,
-                    "max": min(state.config.max_bet, me.chips),
+                    "max": me.chips,
                 },
             }
         return view
@@ -787,6 +810,7 @@ class BlackjackRules:
                 "total": last.dealer_total,
                 "busted": last.dealer_busted,
                 "natural": last.dealer_natural,
+                "peeked": last.dealer_peeked,
             },
             "seats": [
                 {
@@ -800,7 +824,10 @@ class BlackjackRules:
                             "total": h.total,
                             "outcome": h.outcome,
                             "cursed": h.cursed,
+                            "cursed_at": h.cursed_at,
                             "delta": h.delta,
+                            "doubled": h.doubled,
+                            "toll": h.toll,
                         }
                         for h in seat.hands
                     ],
@@ -827,6 +854,7 @@ class BlackjackRules:
                     "stood": h.stood,
                     "busted": hand_total(h.cards, target)[0] > target and not h.bust_pending,
                     "cursed": h.cursed,
+                    "cursed_at": h.cursed_at,
                     "bust_pending": h.bust_pending,
                 }
                 for h in seat.hands

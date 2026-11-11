@@ -47,7 +47,7 @@ function SeatBox({ seat, name, isTurn, isYou, target }: {
         {seat.hands.map((hand, i) => (
           <div key={i} className="flex flex-col gap-1">
             <div className="flex -space-x-6">
-              {hand.cards.map((card, j) => <PlayingCard key={`${card}-${j}`} card={card} size="sm" cursed={hand.cursed && j === hand.cards.length - 1} />)}
+              {hand.cards.map((card, j) => <PlayingCard key={`${card}-${j}`} card={card} size="sm" cursed={hand.cursed_at === j} />)}
             </div>
             <span className="text-xs">
               {hand.total}{hand.soft ? '*' : ''} · {hand.bet}

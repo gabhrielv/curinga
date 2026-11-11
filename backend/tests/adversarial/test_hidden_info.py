@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import FastAPI
 from httpx import AsyncClient
 
-from app.engine.blackjack.events import CURSED_CARD
+from app.engine.blackjack.events import CURSED_CARD, MOVING_TARGET
 from app.engine.blackjack.rules import BlackjackRules
 from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState, EventsMode, Phase
 from app.engine.events.catalog import ActiveEvent
@@ -84,6 +84,93 @@ def test_the_cursed_card_position_stays_secret_until_dealt() -> None:
         "remaining": 3,
     }
     assert "offset" not in json.dumps(view)
+
+
+def _cursed_round(seed: int) -> Iterator[BlackjackState]:
+    """One round of three seats with the cursed card armed somewhere in its next 15 cards, played
+    with random legal actions."""
+    rng = random.Random(seed)
+    state = R.setup(
+        BlackjackConfig(seats=3, events_mode=EventsMode.CHOSEN), seed.to_bytes(16, "big")
+    )
+    event = ActiveEvent(CURSED_CARD, {}, None, 3, {"offset": rng.randrange(15)})
+    state = replace(
+        state,
+        curse_index=state.shoe_pos + event.secret["offset"],
+        scheduler=replace(state.scheduler, active=(event,)),
+    )
+    while state.round_no == 1 and state.phase is not Phase.OVER:
+        yield state
+        movers = [s.seat for s in state.seats if R.legal_actions(state, s.seat)]
+        seat = rng.choice(movers)
+        kind = rng.choice([k for k in R.legal_actions(state, seat) if k != "play_card"])
+        state = R.apply(state, Action(kind, seat, amount=10)).state  # type: ignore[arg-type]
+    yield state
+
+
+def test_cursed_at_appears_only_once_the_card_is_dealt() -> None:
+    dealt = 0
+    for seed in range(40):
+        for state in _cursed_round(seed):
+            armed = state.curse_index is not None  # the cursed card is still in the shoe
+            for seat in (0, 1, 2, None):
+                view = R.view(state, seat)
+                text = json.dumps(view)
+                assert "curse_index" not in text and "offset" not in text
+                marks = [h["cursed_at"] for s in view["seats"] for h in s["hands"]]
+                if armed:
+                    assert marks == [None] * len(marks)
+                last = view["last_round"]
+                if armed and last is not None:
+                    assert all(h["cursed_at"] is None for s in last["seats"] for h in s["hands"])
+            hands = [h for s in state.seats for h in s.hands]
+            if any(h.cursed_at is not None for h in hands):
+                dealt += 1
+                for seat in (0, 1, 2, None):  # once dealt, everyone sees which card it is
+                    shown = [
+                        h["cursed_at"] for s in R.view(state, seat)["seats"] for h in s["hands"]
+                    ]
+                    assert shown == [h.cursed_at for h in hands]
+    assert dealt  # some rounds did deal it
+
+
+PEEKS = {21: "ATJQK", 19: "89TJQKA", 25: ""}
+
+
+def _dealt(upcard: str, hole: str) -> BlackjackState:
+    """Two seats on 5+6 (they never stand at the deal) and the dealer's two cards."""
+    state = R.setup(BlackjackConfig(seats=2), bytes(16))
+    state = replace(state, shoe=("5S", "5H", upcard, "6S", "6H", hole, *state.shoe), shoe_pos=0)
+    for seat in (0, 1):
+        state = R.apply(state, Action("bet", seat, amount=10)).state
+    assert state.phase is Phase.PLAYING
+    return state
+
+
+def test_peeked_depends_only_on_the_upcard_and_the_target() -> None:
+    # The same upcard over different hole cards (no natural) gives every seat the same dealer.
+    for upcard, holes in (
+        ("AD", ("7C", "5C", "2H")),
+        ("KD", ("7C", "2H", "9S")),
+        ("9D", ("TC", "2H")),
+    ):
+        for seat in (0, 1, None):
+            seen = [R.view(_dealt(upcard, hole), seat)["dealer"] for hole in holes]
+            assert all(view == seen[0] for view in seen)
+    # Over random seeds and targets, peeked follows the upcard and the target alone.
+    rng = random.Random(11)
+    for match in range(200):
+        target = rng.choice((19, 21, 25))
+        state = R.setup(BlackjackConfig(seats=2), match.to_bytes(16, "big"))
+        if target != 21:
+            event = ActiveEvent(MOVING_TARGET, {"target": target}, None, 1)
+            state = replace(state, scheduler=replace(state.scheduler, active=(event,)))
+        for seat in (0, 1):
+            state = R.apply(state, Action("bet", seat, amount=10)).state
+        view = R.view(state, 0)
+        upcard = view["last_round"]["dealer"] if state.phase is Phase.BETTING else view["dealer"]
+        peeks = upcard["cards"][0][0] in PEEKS[target]
+        assert upcard["peeked"] is peeks
 
 
 async def test_a_player_never_receives_another_player_s_chaos_hand(

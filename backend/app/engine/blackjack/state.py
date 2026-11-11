@@ -28,8 +28,7 @@ class BlackjackConfig:
     seats: int
     total_rounds: int = 10
     starting_chips: int = 1000
-    min_bet: int = 10
-    max_bet: int = 500
+    min_bet: int = 10  # a bet goes from here up to the seat's chips
     decks: int = 6
     reshuffle_at: float = 0.75
     events_mode: EventsMode = EventsMode.OFF
@@ -43,8 +42,8 @@ class BlackjackConfig:
             raise ValueError("total_rounds must be 1..50")
         if not 1 <= self.decks <= MAX_DECKS:
             raise ValueError(f"decks must be 1..{MAX_DECKS}")
-        if not 0 < self.min_bet <= self.max_bet:
-            raise ValueError("bets need 0 < min_bet <= max_bet")
+        if self.min_bet <= 0:
+            raise ValueError("min_bet must be positive")
         if self.starting_chips < self.min_bet:
             raise ValueError("starting_chips must cover the minimum bet")
         if not 0 < self.reshuffle_at <= 1:  # also rejects NaN
@@ -63,6 +62,7 @@ class PlayerHand:
     split_aces: bool = False
     cursed_at: int | None = None  # index of the cursed card inside ``cards``
     bust_pending: bool = False  # busted with insurance available: waiting for a decision
+    drew: bool = False  # took a card after the deal; the bust insurance keeps it
 
     @property
     def cursed(self) -> bool:
@@ -90,6 +90,9 @@ class HandOutcome:
     outcome: str  # blackjack | win | push | lose | bust
     cursed: bool
     delta: int
+    doubled: bool = False
+    cursed_at: int | None = None
+    toll: int = 0  # the extra bet the cursed card took, before the seat's delta is clamped
 
 
 @dataclass(frozen=True, slots=True)
@@ -111,6 +114,7 @@ class RoundResult:
     dealer_busted: bool
     dealer_natural: bool
     seats: tuple[SeatOutcome, ...]
+    dealer_peeked: bool = False  # the upcard could make a natural with the round's target
 
 
 @dataclass(frozen=True, slots=True)
