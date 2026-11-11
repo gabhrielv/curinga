@@ -257,7 +257,7 @@ def test_unknown_action_kind_is_illegal() -> None:
         {"min_bet": -10},
         {"decks": 0},
         {"decks": 9},
-        {"min_bet": 600, "max_bet": 500},
+        {"min_bet": 1001},
         {"starting_chips": 5},
         {"reshuffle_at": 0.0},
         {"reshuffle_at": 1.5},
@@ -385,6 +385,7 @@ def test_last_round_shows_the_dealer_draws_and_a_blackjack() -> None:
         "total": 26,
         "busted": True,
         "natural": False,
+        "peeked": True,
     }
     seat0, seat1 = last["seats"]
     assert seat0 == {
@@ -398,7 +399,10 @@ def test_last_round_shows_the_dealer_draws_and_a_blackjack() -> None:
                 "total": 21,
                 "outcome": "blackjack",
                 "cursed": False,
+                "cursed_at": None,
                 "delta": 15,
+                "doubled": False,
+                "toll": 0,
             }
         ],
     }
@@ -461,5 +465,149 @@ def test_the_dealer_natural_is_in_the_outcome() -> None:
     # seat0 T+9, seat1 T+8, dealer A+K: the round ends at the deal
     s = bet_all(rig(table(), "TS", "TH", "AD", "9S", "8H", "KD"))
     last = _outcome_of(s)
-    assert last["dealer"] == {"cards": ["AD", "KD"], "total": 21, "busted": False, "natural": True}
+    assert last["dealer"] == {
+        "cards": ["AD", "KD"],
+        "total": 21,
+        "busted": False,
+        "natural": True,
+        "peeked": True,
+    }
     assert [seat["hands"][0]["outcome"] for seat in last["seats"]] == ["lose", "lose"]
+
+
+# ---------------------------------------------------------------- rules_version 7
+
+
+def test_a_bet_can_pass_500_up_to_the_stack() -> None:
+    s = act(table(), "bet", 0, amount=600)
+    assert s.seats[0].bet == 600
+    view = R.view(s, 1)
+    assert "max_bet" not in view
+    assert view["you"]["bet_limits"] == {"min": 10, "max": 1000}
+    with pytest.raises(EngineError) as exc:
+        act(s, "bet", 1, amount=1001)
+    assert exc.value.code == "ILLEGAL_ACTION"
+    assert act(s, "bet", 1, amount=1000).seats[1].bet == 1000
+
+
+def _insured_eights(*hits: str) -> BlackjackState:
+    # seat0 8+8, seat1 9+9, dealer T+7, then the hits
+    s = rig(table(), "8S", "9H", "TD", "8H", "9C", "7D", *hits)
+    seats = list(s.seats)
+    seats[0] = replace(seats[0], insurance_uses=1, insurance_granted=True)
+    return bet_all(replace(s, seats=tuple(seats)))
+
+
+def _no_double_or_split(s: BlackjackState) -> None:
+    assert s.seats[0].hands[0].cards == ("8S", "8H") and s.turn == (0, 0)
+    legal = R.legal_actions(s, 0)
+    assert "double" not in legal and "split" not in legal
+    assert "double" not in R.view(s, 0)["you"]["legal"]
+    for kind in ("double", "split"):
+        with pytest.raises(EngineError) as exc:
+            act(s, kind, 0)
+        assert exc.value.code == "ILLEGAL_ACTION"
+
+
+def test_insurance_does_not_give_back_double_or_split() -> None:
+    s = _insured_eights("TC")
+    assert {"double", "split"} <= set(R.legal_actions(s, 0))
+    s = act(s, "hit", 0)
+    assert s.seats[0].hands[0].bust_pending
+    _no_double_or_split(act(s, "use_insurance", 0))
+
+
+def test_a_voluntary_insurance_use_does_not_give_back_double_or_split() -> None:
+    s = act(_insured_eights("2C"), "hit", 0)
+    assert not s.seats[0].hands[0].bust_pending and len(s.seats[0].hands[0].cards) == 3
+    _no_double_or_split(act(s, "use_insurance", 0))
+
+
+def test_the_view_says_where_the_cursed_card_is() -> None:
+    # seat0 5+6 hits the cursed 9 (shoe position 6, its 3rd card)
+    s = replace(rig(table(), "5S", "9H", "TD", "6S", "9C", "7D", "9D"), curse_index=6)
+    s = bet_all(s)
+    assert [h["cursed_at"] for h in R.view(s, 1)["seats"][0]["hands"]] == [None]
+    s = act(s, "hit", 0)
+    assert s.seats[0].hands[0].cursed_at == 2
+    for viewer in (0, 1, None):
+        assert R.view(s, viewer)["seats"][0]["hands"][0]["cursed_at"] == 2
+    assert R.view(s, 0)["seats"][1]["hands"][0]["cursed_at"] is None
+    s = act(act(s, "stand", 0), "stand", 1)
+    hands = [seat["hands"][0] for seat in _outcome_of(s)["seats"]]
+    assert [h["cursed_at"] for h in hands] == [2, None]
+
+
+def test_last_round_says_which_hands_doubled() -> None:
+    # seat0 5+6 doubles and draws T (21), seat1 stands on 9+9, dealer T+7
+    s = bet_all(rig(table(), "5S", "9H", "TD", "6S", "9C", "7D", "TC"))
+    s = act(act(s, "double", 0), "stand", 1)
+    hands = [seat["hands"][0] for seat in _outcome_of(s)["seats"]]
+    assert [h["doubled"] for h in hands] == [True, False]
+
+
+PEEKS = {21: set("ATJQK"), 19: set("89TJQKA"), 25: set()}
+
+
+@pytest.mark.parametrize("target", [21, 19, 25])
+@pytest.mark.parametrize("rank", list("A23456789TJQK"))
+def test_the_dealer_peeks_only_when_its_upcard_can_make_a_natural(target: int, rank: str) -> None:
+    # both seats 5+6 (never done at the deal), the dealer's upcard, then a 2 in the hole
+    s = rig(table(), "5S", "5H", rank + "D", "6S", "6H", "2C")
+    if target != 21:
+        s = with_event(s, MOVING_TARGET, target=target)
+    s = bet_all(s)
+    assert s.phase is Phase.PLAYING and R.target(s) == target
+    peeks = rank in PEEKS[target]
+    for viewer in (0, 1, None):
+        assert R.view(s, viewer)["dealer"]["peeked"] is peeks
+    s = act(act(s, "stand", 0), "stand", 1)
+    assert _outcome_of(s)["dealer"]["peeked"] is peeks
+    assert R.view(s, 0)["dealer"]["peeked"] is False  # the next round has no cards yet
+
+
+def test_the_dealer_natural_peeks() -> None:
+    s = bet_all(rig(table(), "TS", "TH", "AD", "9S", "8H", "KD"))
+    last = _outcome_of(s)["dealer"]
+    assert last["natural"] is True and last["peeked"] is True
+
+
+def test_a_split_cursed_card_keeps_its_toll() -> None:
+    # seat0 8+8 with the first 8 cursed, splits: 8+T = 18 and 8+9 = 17; seat1 9+9; dealer T+7
+    s = replace(rig(table(), "8S", "9H", "TD", "8H", "9C", "7D", "TC", "9S"), curse_index=0)
+    s = bet_all(s)
+    assert s.seats[0].hands[0].cursed_at == 0
+    s = act(s, "split", 0)
+    assert [h.cursed_at for h in s.seats[0].hands] == [0, None]
+    assert [h["cursed_at"] for h in R.view(s, 1)["seats"][0]["hands"]] == [0, None]
+    s = act(act(act(s, "stand", 0), "stand", 0), "stand", 1)
+    seat0 = _outcome_of(s)["seats"][0]
+    assert [h["cursed_at"] for h in seat0["hands"]] == [0, None]
+    assert [h["toll"] for h in seat0["hands"]] == [10, 0]
+    assert [h["outcome"] for h in seat0["hands"]] == ["win", "push"]
+    assert seat0["delta"] == 0  # +10 for the 18, -10 toll, 0 for the push
+
+
+def test_the_cursed_card_on_the_second_split_hand_moves_to_its_index_0() -> None:
+    s = replace(rig(table(), "8S", "9H", "TD", "8H", "9C", "7D", "TC", "9S"), curse_index=3)
+    s = act(bet_all(s), "split", 0)
+    assert [h.cursed_at for h in s.seats[0].hands] == [None, 0]
+
+
+def test_last_round_says_the_curse_toll() -> None:
+    # seat0 T+9 with the 9 cursed (shoe position 3), seat1 T+7; dealer 9+8
+    s = replace(rig(table(), "TS", "TH", "9D", "9S", "7H", "8C"), curse_index=3)
+    s = act(act(bet_all(s, 40), "stand", 0), "stand", 1)
+    seats = _outcome_of(s)["seats"]
+    assert [seat["hands"][0]["toll"] for seat in seats] == [40, 0]
+    assert seats[0]["hands"][0]["delta"] == 0
+
+
+def test_the_toll_is_reported_before_the_stack_clamps_the_delta() -> None:
+    # seat1 with 10 chips draws the cursed 6 and loses: -10 - 10, clamped to -10
+    s = replace(rig(table(), "TS", "TH", "9D", "9S", "6H", "8C"), curse_index=4)
+    seats = list(s.seats)
+    seats[1] = replace(seats[1], chips=10)
+    s = act(act(bet_all(replace(s, seats=tuple(seats))), "stand", 0), "stand", 1)
+    seat1 = _outcome_of(s)["seats"][1]
+    assert seat1["hands"][0]["toll"] == 10 and seat1["delta"] == -10

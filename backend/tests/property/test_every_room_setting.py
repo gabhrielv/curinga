@@ -227,7 +227,7 @@ def _person(adapter: GameAdapter, state: Any, seat: int, rng: random.Random, kee
         data["amount"] = rng.randint(rules.min_raise_to(state), me.bet + me.chips)
     elif kind == "bet":
         cfg = state.config
-        data["amount"] = rng.randint(cfg.min_bet, min(cfg.max_bet, state.seats[seat].chips))
+        data["amount"] = rng.randint(cfg.min_bet, state.seats[seat].chips)  # up to the stack
     return rules.parse_action(seat, data)
 
 
@@ -294,7 +294,9 @@ OVER = {"blackjack": BlackjackPhase.OVER, "poker": PokerPhase.OVER, "chess": Che
 CARDS = {"blackjack": BLACKJACK_CARDS, "poker": POKER_CARDS, "chess": CHESS_CARDS}
 
 
-def play_room(adapter: GameAdapter, room: Any, seed: bytes, rng: random.Random) -> None:
+def play_room(
+    adapter: GameAdapter, room: Any, seed: bytes, rng: random.Random
+) -> list[dict[str, Any]]:
     rules = adapter.rules
     over = OVER[adapter.game_id]
     cards = [c.id for c in CARDS[adapter.game_id]]
@@ -353,6 +355,7 @@ def play_room(adapter: GameAdapter, room: Any, seed: bytes, rng: random.Random) 
     for stored in log:
         again = rules.apply(again, adapter.action_from_json(stored)).state
     assert again == state
+    return log
 
 
 def _name(room: BlackjackRoomConfig | PokerRoomConfig | ChessRoomConfig) -> str:
@@ -375,6 +378,14 @@ def _seed(*parts: object) -> bytes:
 @pytest.mark.parametrize("room", list(blackjack_rooms()), ids=_name)
 def test_every_21_room_plays_to_the_end(room: BlackjackRoomConfig) -> None:
     play_room(BLACKJACK, room, _seed("21", room), random.Random(repr(room)))
+
+
+def test_people_in_21_rooms_bet_over_500() -> None:
+    """The bet has no ceiling but the stack (rules_version 7): the rooms above do bet over 500."""
+    rooms = list(blackjack_rooms())[:6]
+    logs = [play_room(BLACKJACK, r, _seed("21", r), random.Random(repr(r))) for r in rooms]
+    bets = [a["amount"] for log in logs for a in log if a["kind"] == "bet"]
+    assert max(bets) > 500
 
 
 @pytest.mark.rooms  # 180 settings, about 3 min on one core: `pytest -m rooms -n auto`
