@@ -56,7 +56,7 @@ A partida continua a mesma no servidor. Mudam duas regras: a aposta perde o teto
 - A marca passa a seguir a carta para a mão em que ela fica, com o teste antes da correção.
 
 ### 3.4 O que não muda
-- **Dividir** continua só com cartas da **mesma figura** (K-K sim, K-Q não), como o motor faz hoje. O mockup dividia por valor; a mesa segue `you.legal`.
+- **Dividir** continua só com **duas cartas iguais** (8-8 e K-K sim, K-Q não), como o motor faz hoje. O mockup dividia por valor; a mesa segue `you.legal`.
 - **Eventos:** os quatro eventos do 21, o relógio de caos, o limite de 2 ativos com fila, o Draft e a mão de até 3 cartas ficam como estão.
 - **Fluxo e tempos:** os tempos (20 s para apostar, 30 s por decisão), o pagamento de 3:2 e o crupiê que para no 17 também não mudam.
 - **Versão:** `RULES_VERSION` passa de 6 para 7. Partidas antigas recusam o replay e o `verify`, como em toda troca de versão.
@@ -119,7 +119,8 @@ Também vem desta etapa um **conjunto de visões reais do motor** (fixtures gera
 - **As cadeiras dos outros** ficam nas bordas, viradas para o meio (decisão 5): até 3 à esquerda e 2 à direita.
   - **Ordem:** seguem a ordem do jogo em volta do U. Depois de mim vem a coluna da esquerda, de baixo para cima; depois a da direita, de cima para baixo, até a cadeira antes de mim.
   - **Menos de 6 cadeiras:** com 4 outros, ficam 2 + 2; com 3, 2 + 1; com 2, 1 + 1; com 1, só à esquerda. A altura de cada lugar é a da mesa cheia, a partir do alto.
-  - **Tela baixa:** quando não cabem 3 à esquerda, o primeiro da esquerda senta ao lado da caixa do crupiê, e a caixa anda para a direita.
+  - **Tela baixa:** quando não cabem 3 à esquerda, o primeiro da esquerda senta ao lado da caixa do crupiê, e a caixa anda para a direita. Com 6 cadeiras isso acontece em todos os tamanhos de referência; 3 só cabem embaixo dos arcos a partir de uns 390 × 902.
+  - Com 2 ou menos à esquerda, todos sentam embaixo dos arcos (cabem em 390 × 633), e a caixa fica no lugar.
   - **A placa** grava a ação ("Pede · 21"), o resultado ("+50 · 1.050") e as cartas de caos que o jogador tem, como versos pequenos.
 - **Eu:** as minhas cartas grandes ficam embaixo, sempre inteiras; o meu círculo fica à direita delas; o saldo e a fileira de fichas ficam no trilho, à esquerda da barra.
   - Com a mão dividida, uma pilha é a segunda mão, e com o dobro, uma segunda pilha fica ao lado da aposta.
@@ -149,7 +150,7 @@ Também vem desta etapa um **conjunto de visões reais do motor** (fixtures gera
 - **Aposta confirmada:** a pilha assenta no círculo com um baque, e as cartas de caos fecham o leque.
 
 ### 5.6 Jogar
-- **A barra:** Pedir, Parar, Dobrar e Dividir. Com um uso de Seguro e uma mão de 3 cartas ou mais, aparece também **Seguro**. Com uma mão estourada à espera da decisão (`bust_pending`), a barra é **Usar seguro** e **Deixar**.
+- **A barra:** Pedir, Parar, Dobrar e Dividir. Com um uso de Seguro e uma mão de 3 cartas ou mais, aparece também **Seguro**. Com uma mão estourada à espera da decisão (`bust_pending`), a barra é **Usar seguro** e **Deixar**, com os 30 s de uma decisão do servidor. No fim do tempo, o servidor deixa o estouro valer; a mesa nunca manda `accept_bust` sozinha.
 - **O que vale vem de `you.legal`.** Dividir e Seguro só aparecem quando estão em `legal`. Dobrar só aparece com 2 cartas na mão, e apaga quando não está em `legal`.
 - **Gestos (decisão 7):**
   - dois toques rápidos no feltro = Pedir;
@@ -252,7 +253,7 @@ Com `prefers-reduced-motion` ou a opção da app:
 - toda encenação termina com a mesa igual à visão.
 
 ## 6. Plataforma
-- Nada muda no protocolo além da §3 e da §4: os tipos do OpenAPI são regenerados (`npm run gen:api`).
+- Nada muda no protocolo além da §3 e da §4. Os tipos da visão são escritos à mão em `frontend/src/net/protocol.ts` e mudam junto; `npm run gen:api` cobre só as configurações de sala.
 - A sala escolhe a mesa pela consulta de celular (§5.1). A pausa, o pódio e a reconexão ficam como estão.
 - A sala passa para a mesa o que a visão não traz, como faz com o poker: o modo de eventos (para "Caos desligado"), a pausa e o véu da pausa.
 - Quando a mesa do motor jogou a partida, o pódio da sala (`VictoryScreen`) roda no modo do kit, sem a chuva de confete e a aura, como no poker.
