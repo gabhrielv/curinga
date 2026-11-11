@@ -165,7 +165,7 @@ Mapping:
 
    - **Backlog:** with more than 2 views waiting, or more than one `last_round` change in one view, it snaps to the newest view with no staging. The live region says the newest result.
    - **The bots' pace.** The server sends a bot view about every 0.7 s, but a bot's card holds about 1.3 s on the stage. So while a view waits, the stage hold shortens: the card flies straight to the column, and the stage stays only for the newest card. A row of bot actions then never builds a backlog that snaps.
-   - **My turn waits at most 1.5 s.** When a queued view gives me a turn (`turn.seat` is me), everything before it plays at 4× speed. Whatever still runs at 1.5 s finishes at once.
+   - **My turn waits at most 1.5 s, except for the deal and the peek.** When a queued view gives me a turn (`turn.seat` is me), everything before it plays at 4× speed. Whatever still runs at 1.5 s finishes at once.
      - The deal and the peek are the exception. They always play in full, at 4× at most, because in a 2-seat room I act first every round, and the cap would otherwise cut the peek.
    - **The bet and the discard do not cut the round's end.** In the 21 the view that settles a round also opens the next bet, and `discard_card` arrives with the match's last settlement. So for `bet` and `discard_card` these play in full, the way the poker holds the end of a hand I played (`poker/scene/sync.ts`, `holding`):
      - the dealer, the results and my rung;
@@ -202,7 +202,7 @@ The spec implies these failure modes, but no main test exercises them. Each one 
 
 1. **A phone drops the WebGL context** (background tab, screen lock). The table must come back drawn, with the current round. → Task 2 keeps the poker's `rebuilds every GPU object after the context comes back`. Task 9 adds the E2E `the 21 table draws again after the browser drops its WebGL context`.
 2. **A round ends in one view.** The dealer's whole play, every settlement and the boundary arrive at once, and the staging must still end equal to the view. → Task 5: `stages the dealer and the settlement from last_round and ends equal to the next round's view`.
-3. **My turn arrives behind a long staging** (bots act every 0.1 s in CI), while the round's end must still play in full before the next bet. → Task 5: `gives me my turn within 1.5 s of the view that asks me` and `the round's end plays in full before the next bet, and a backlog still snaps`.
+3. **My turn arrives behind a long staging** (bots act every 0.1 s in CI), while the round's end must still play in full before the next bet. → Task 5: `gives me my turn within 1.5 s of the view that asks me, except for the deal and the peek` and `the round's end plays in full before the next bet, and a backlog still snaps`.
 4. **Turning the phone mid-round.** The other table takes over at the current view, with no double staging and no lost bet in flight. → Task 7: `swaps tables when the phone turns, and the new one shows the current round`.
 5. **A short phone with six seats, long names and a seven-digit balance.** Nothing touches and nothing scrolls sideways. → Task 4: the fit test at 390 × 633 with the full table. Task 9: E2E at 360 × 740.
 6. **Chips in the circle when the bet time runs out.** → Task 7: `sends the bet in the circle 1.5 s before the bet deadline, nothing under the minimum, and nothing while paused`.
@@ -272,7 +272,7 @@ The table tasks get real views for every path they stage.
     - a cursed 8 at index 0 of an 8-8, then a split, leaves `cursed_at == 0` on the hand that kept it, and `None` on the other;
     - at settlement that hand's `toll` equals its bet.
   - `test_last_round_says_the_curse_toll`.
-  - `test_a_split_hand_can_still_double`: an 8-8 splits, and each hand, given its second card, still has `double` in `legal_actions`.
+  - `test_a_split_hand_can_still_double` (a guard: it passes before the change too): an 8-8 splits, and each hand, given its second card, still has `double` in `legal_actions`.
 - [ ] **Step 2: Run them and see them fail**
   Run: `uv run pytest tests/unit/engine/test_blackjack_rules.py -q -k "pass_500 or give_back or cursed_card_is or which_hands_doubled or peeks_only or split_cursed or curse_toll"`.
   Expected: FAIL.
@@ -501,7 +501,7 @@ What a person gets: `/dev/blackjack` plays any scenario as the room will, with s
   - `ends every scenario with the table equal to its last view`;
   - `stages the dealer and the settlement from last_round and ends equal to the next round's view` (Review Focus 2);
   - `snaps a backlog to the newest view`;
-  - `gives me my turn within 1.5 s of the view that asks me` (Review Focus 3);
+  - `gives me my turn within 1.5 s of the view that asks me, except for the deal and the peek` (Review Focus 3);
   - `the deal and the peek play in full even when I act first`, in `two_seats`;
   - `a row of bot actions shortens the stage hold and never snaps`, with bot views 0.7 s apart;
   - `the round's end plays in full before the next bet, and a backlog still snaps`: the dealer, the results, my rung, the toll, the sweep and the boundary all play at full speed in the view that opens the bet;
