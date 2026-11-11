@@ -10,7 +10,7 @@ export function view(over: Partial<BlackjackView> = {}): BlackjackView {
     dealer: { cards: [], hidden: 0, total: null, peeked: false }, turn: null, events: { active: [], pending: [] }, draft: { enabled: false, stake: null },
     shoe_remaining: 300, last_round: null,
     seats: [{ seat: 0, chips: 1000, eliminated: false, bet: null, hands: [], insurance_uses: 0, chaos_hand_size: 0, chaos_hand: null, pending_discard: false }],
-    you: { seat: 0, chaos_hand: [], legal: ['bet'], playable_cards: [], bet_limits: { min: 10, max: 500 } },
+    you: { seat: 0, chaos_hand: [], legal: ['bet'], playable_cards: [], bet_limits: { min: 10, max: 1000 } },
     ...over,
   }
 }

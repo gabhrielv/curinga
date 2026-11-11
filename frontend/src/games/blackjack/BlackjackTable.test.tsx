@@ -20,7 +20,7 @@ function makeView(overrides: Partial<BlackjackView> = {}): BlackjackView {
     draft: { enabled: false, stake: null },
     shoe_remaining: 300,
     last_round: null,
-    you: { seat: 0, chaos_hand: ['blackjack.moving_target'], legal: ['hit', 'stand', 'double'], playable_cards: [], bet_limits: { min: 10, max: 500 } },
+    you: { seat: 0, chaos_hand: ['blackjack.moving_target'], legal: ['hit', 'stand', 'double'], playable_cards: [], bet_limits: { min: 10, max: 990 } },
     ...overrides,
   }
 }
@@ -103,7 +103,7 @@ describe('BlackjackTable', () => {
     const view = makeView({
       phase: 'betting', turn: null,
       you: { seat: 0, chaos_hand: ['blackjack.moving_target', 'blackjack.bust_insurance'], legal: ['bet', 'play_card'],
-        playable_cards: [1], bet_limits: { min: 10, max: 500 } },
+        playable_cards: [1], bet_limits: { min: 10, max: 990 } },
     })
     render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} onAction={vi.fn()} />)
     const buttons = screen.getAllByRole('button', { name: 'Jogar' })
@@ -121,7 +121,7 @@ describe('BlackjackTable', () => {
   it('offers discarding only the older chaos cards when the hand is full', async () => {
     const onAction = vi.fn()
     const hand = ['blackjack.moving_target', 'blackjack.cursed_card', 'blackjack.drunk_dealer', 'blackjack.bust_insurance']
-    const view = makeView({ phase: 'discarding', turn: null, you: { seat: 0, chaos_hand: hand, legal: ['discard_card'], playable_cards: [], bet_limits: { min: 10, max: 500 } } })
+    const view = makeView({ phase: 'discarding', turn: null, you: { seat: 0, chaos_hand: hand, legal: ['discard_card'], playable_cards: [], bet_limits: { min: 10, max: 990 } } })
     render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} onAction={onAction} />)
     expect(screen.getAllByRole('button', { name: 'Descartar' })).toHaveLength(3)
     await userEvent.click(screen.getAllByRole('button', { name: 'Descartar' })[1]!)
