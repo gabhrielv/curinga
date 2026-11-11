@@ -588,6 +588,17 @@ def test_a_split_cursed_card_keeps_its_toll() -> None:
     assert seat0["delta"] == 0  # +10 for the 18, -10 toll, 0 for the push
 
 
+def test_a_split_hand_can_still_double() -> None:
+    # a guard: only a card the hand asks for marks it as drawn, so each split hand, dealt its
+    # second card by the split, may still double. seat0 8+8 splits into 8+3 and 8+2.
+    s = act(bet_all(rig(table(), "8S", "9H", "TD", "8H", "9C", "7D", "3C", "2S")), "split", 0)
+    assert [len(h.cards) for h in s.seats[0].hands] == [2, 2]
+    assert "double" in R.legal_actions(s, 0)
+    s = act(s, "stand", 0)
+    assert s.turn == (0, 1)
+    assert "double" in R.legal_actions(s, 0)
+
+
 def test_the_cursed_card_on_the_second_split_hand_moves_to_its_index_0() -> None:
     s = replace(rig(table(), "8S", "9H", "TD", "8H", "9C", "7D", "TC", "9S"), curse_index=3)
     s = act(bet_all(s), "split", 0)
