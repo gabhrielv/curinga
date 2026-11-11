@@ -53,6 +53,8 @@ export interface HandView {
   stood: boolean
   busted: boolean
   cursed: boolean
+  /** Where the cursed card sits in `cards`, public once it is dealt. */
+  cursed_at: number | null
   bust_pending: boolean
 }
 
@@ -76,7 +78,11 @@ export interface HandOutcomeView {
   total: number
   outcome: Outcome
   cursed: boolean
+  cursed_at: number | null
   delta: number
+  doubled: boolean
+  /** The extra bet the cursed card took from this hand (0 or the hand's bet), before the seat's delta is clamped. */
+  toll: number
 }
 
 /** `bet` is the initial bet (before a double or a split); null for an eliminated seat. */
@@ -93,7 +99,7 @@ export interface LastRound {
   deltas: number[]
   dealer_total: number
   dealer_busted: boolean
-  dealer: { cards: string[]; total: number; busted: boolean; natural: boolean }
+  dealer: { cards: string[]; total: number; busted: boolean; natural: boolean; peeked: boolean }
   seats: SeatOutcomeView[]
 }
 
@@ -108,8 +114,8 @@ export interface BlackjackView {
   target: number
   dealer_threshold: number
   min_bet: number
-  max_bet: number
-  dealer: { cards: string[]; hidden: number; total: number | null }
+  /** `peeked`: the upcard can make a natural with the round's target, so the dealer looked. */
+  dealer: { cards: string[]; hidden: number; total: number | null; peeked: boolean }
   seats: SeatView[]
   turn: { seat: number; hand: number } | null
   events: { active: ChaosEventView[]; pending: ChaosEventView[] }
@@ -121,6 +127,7 @@ export interface BlackjackView {
     chaos_hand: string[]
     legal: BlackjackActionKind[]
     playable_cards: number[]
+    /** `max` is the seat's chips: a bet has no ceiling but the stack. */
     bet_limits: { min: number; max: number }
   } | null
 }

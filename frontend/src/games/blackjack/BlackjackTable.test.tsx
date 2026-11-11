@@ -7,13 +7,13 @@ import { BlackjackTable } from './BlackjackTable'
 function makeView(overrides: Partial<BlackjackView> = {}): BlackjackView {
   return {
     game: 'blackjack', phase: 'playing', round: 2, total_rounds: 10, target: 21, dealer_threshold: 17,
-    min_bet: 10, max_bet: 500,
-    dealer: { cards: ['9D'], hidden: 1, total: 9 },
+    min_bet: 10,
+    dealer: { cards: ['9D'], hidden: 1, total: 9, peeked: false },
     seats: [
       { seat: 0, chips: 990, eliminated: false, bet: 10, insurance_uses: 0, chaos_hand_size: 1, chaos_hand: null, pending_discard: false,
-        hands: [{ cards: ['TS', '6S'], bet: 10, total: 16, soft: false, doubled: false, stood: false, busted: false, cursed: false, bust_pending: false }] },
+        hands: [{ cards: ['TS', '6S'], bet: 10, total: 16, soft: false, doubled: false, stood: false, busted: false, cursed: false, cursed_at: null, bust_pending: false }] },
       { seat: 1, chips: 1010, eliminated: false, bet: 10, insurance_uses: 0, chaos_hand_size: 0, chaos_hand: null, pending_discard: false,
-        hands: [{ cards: ['9H', '9C'], bet: 10, total: 18, soft: false, doubled: false, stood: true, busted: false, cursed: false, bust_pending: false }] },
+        hands: [{ cards: ['9H', '9C'], bet: 10, total: 18, soft: false, doubled: false, stood: true, busted: false, cursed: false, cursed_at: null, bust_pending: false }] },
     ],
     turn: { seat: 0, hand: 0 },
     events: { active: [], pending: [] },
@@ -33,6 +33,14 @@ describe('BlackjackTable', () => {
     expect(screen.queryByRole('button', { name: 'Dividir' })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Pedir' }))
     expect(onAction).toHaveBeenCalledWith({ kind: 'hit' })
+  })
+
+  it('burns the cursed card where the view says, not the last card', () => {
+    const seats = makeView().seats
+    const hand = { ...seats[0]!.hands[0]!, cards: ['8S', '3H', '5D'], total: 16, cursed: true, cursed_at: 1 }
+    render(<BlackjackTable view={makeView({ seats: [{ ...seats[0]!, hands: [hand] }, seats[1]!] })} names={['Ana', 'Bot 2']} onAction={vi.fn()} />)
+    expect(screen.getByLabelText('3 de copas, amaldiçoada')).toBeInTheDocument()
+    expect(screen.getByLabelText('5 de ouros')).toBeInTheDocument()
   })
 
   it('shows your countdown from the server deadline', () => {

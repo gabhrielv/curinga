@@ -80,7 +80,7 @@ describe('RewardLayer', () => {
   })
 
   it('names the curse on a cursed hand and shows what it paid, even nothing', () => {
-    const cursed = { seat: 0, bet: 10, delta: 0, hands: [{ cards: ['TS', '9H'], bet: 10, total: 19, outcome: 'win' as const, cursed: true, delta: 0 }] }
+    const cursed = { seat: 0, bet: 10, delta: 0, hands: [{ cards: ['TS', '9H'], bet: 10, total: 19, outcome: 'win' as const, cursed: true, cursed_at: 1, delta: 0, doubled: false, toll: 10 }] }
     const { rerender } = render(<RewardLayer view={view({ round: 1 })} seat={0} names={['Ana']} />)
     rerender(<RewardLayer view={view({ round: 2, last_round: last(1, cursed) })} seat={0} names={['Ana']} />)
     act(() => vi.advanceTimersByTime(1500))

@@ -143,7 +143,7 @@ describe('RoomPage', () => {
     act(() => socket.receive({
       type: 'match_view', match_id: 'm1', version: 3, seat: 0, deadlines: {},
       view: {
-        game: 'blackjack', phase: 'betting', round: 2, total_rounds: 10, target: 21, dealer_threshold: 17, min_bet: 10, max_bet: 500,
+        game: 'blackjack', phase: 'betting', round: 2, total_rounds: 10, target: 21, dealer_threshold: 17, min_bet: 10,
         dealer: { cards: [], hidden: 0, total: null }, turn: null, events: { active: [], pending: [] },
         draft: { enabled: false, stake: null }, shoe_remaining: 300, last_round: null, you: null,
         seats: [0, 1].map((seat) => ({ seat, chips: 1000, eliminated: false, bet: null, hands: [], insurance_uses: 0,
@@ -162,7 +162,7 @@ describe('RoomPage', () => {
     const view = (deadlines: Record<string, number> = {}) => ({
       type: 'match_view', match_id: 'm1', version: 3, seat: 0, deadlines,
       view: {
-        game: 'blackjack', phase: 'betting', round: 2, total_rounds: 10, target: 21, dealer_threshold: 17, min_bet: 10, max_bet: 500,
+        game: 'blackjack', phase: 'betting', round: 2, total_rounds: 10, target: 21, dealer_threshold: 17, min_bet: 10,
         dealer: { cards: [], hidden: 0, total: null }, turn: null, events: { active: [], pending: [] },
         draft: { enabled: false, stake: null }, shoe_remaining: 300, last_round: null,
         you: { seat: 0, chaos_hand: [], legal: ['bet'], playable_cards: [], bet_limits: { min: 10, max: 500 } },
