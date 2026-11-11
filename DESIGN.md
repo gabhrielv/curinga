@@ -174,7 +174,8 @@ The grain sits under every plate and is too faint to move these ratios.
 - An elongated hexagon (`clip-path`, 16 px points), a double mint rule, chaos-ink fill, the
   event name in Limelight mint and the description in Josefin `chaos-text`. In the 21 and chess
   the next turn's event sits in a mint pill below: "Próximo turno: <nome>" (poker announces
-  nothing, §10). **No ornaments on the points.**
+  nothing, §10; the phone 21 of §12 puts it inside the cartouche's foot as "Na próxima: <nome>").
+  **No ornaments on the points.**
 
 ### Forms
 - Label above the input, helper below, error below in `danger` with `role="alert"`.
@@ -191,11 +192,13 @@ The grain sits under every plate and is too faint to move these ratios.
   horizontally at 360 px (asserted in E2E).
 - **The table on a phone:** the felt plate with the dealer and the fan on top, other seats as
   a compact 2-column grid, your seat large at the bottom with the balance plaque, and the
-  **action bar pinned to the bottom** in thumb reach (`pb-[env(safe-area-inset-bottom)]`).
+  **action bar pinned to the bottom** in thumb reach (`pb-[env(safe-area-inset-bottom)]`). This
+  is the DOM 21 as it ships today; when §12 ships, the phone 21 moves to the engine table and the
+  DOM table stays for the desktop (and a phone without WebGL 2), until after F7.
 - **Touch targets** at least 44 x 44 px (`min-h-11 min-w-11`), at least 8 px apart.
 - **Containers:** `max-w-5xl mx-auto px-4`, kept inside the gold frame. Full-height screens
   use `min-h-dvh`, never `h-screen`. The poker and chess tables are full-screen canvases with
-  their HUD over them (§10, §11). Until the poker table ships (§10 status), `main`'s desktop
+  their HUD over them (§10, §11), and so is the phone 21 once §12 ships. Until the poker table ships (§10 status), `main`'s desktop
   poker table (layout A) still widens the column to 90rem from `lg` (`.salle-column` follows
   `[data-layout="wide"]`).
 - **Grid over flex math.** CSS Grid for seats and menus; no percentage `calc()` widths.
@@ -217,6 +220,8 @@ The grain sits under every plate and is too faint to move these ratios.
 > the all-in screen flash, and the ladder "A escada" with confetti from rung 3, a flash and the
 > fire aura, its stagings on WAAPI like the 21's (`rewards/ladder.ts`,
 > `rewards/PokerRewardLayer.tsx`), as recorded in the git history of this section.
+> The 21 rules below (the round outcome, the tiers, the match victory, WAAPI) are the DOM 21's:
+> every 21 room until the phone table of §12 ships, then the desktop only, until after F7.
 
 - **Every animation answers a game event** (bet, card, result, chaos, victory) or a tap. At
   rest only the live tables move, each with its own short list, all stopped under reduced
@@ -225,7 +230,8 @@ The grain sits under every plate and is too faint to move these ratios.
   while it is open) and the chess table (§11: the lamp, the dust in its light, and live terrain
   while it is in play: Lava, Ice mist, Fog). No breathing seats, no pulsing glows elsewhere.
 - **Engine:** Motion (`motion/react`) for component springs; GSAP for both WebGL tables (poker
-  §10, chess §11); the 21's reward layer keeps WAAPI (`Element.animate`). In the DOM, animate
+  §10, chess §11, and the phone 21 in §12); the DOM 21's reward layer keeps WAAPI
+  (`Element.animate`). In the DOM, animate
   only `transform`, `opacity` and `filter`.
 - **Springs** (`design/motion.ts`): `snap` for cards and chips, `pop` for number bumps. CSS
   transitions use `ease-snappy` (`cubic-bezier(0.16, 1, 0.3, 1)`).
@@ -249,8 +255,9 @@ The grain sits under every plate and is too faint to move these ratios.
   | Sound | rising ticks | ticks and a chord | ticks and a chord |
   | Gold confetti | no | small burst | large burst |
 
-  This is the 21 as it ships today. When its table is redone it moves to the matter and light
-  kit below: the confetti becomes gold leaf, the flash and the fire aura go.
+  This is the 21 as it ships today, and the desktop 21 keeps it until after F7. The phone 21
+  moves to the matter and light kit below with its own ladder (§12): gold leaf instead of
+  confetti, no flash, no fire aura.
 - **Poker** has its own ladder, "the hand gives the signature, the pot gives the volume" (§10,
   "My win"), played on the WebGL table.
 - **Match victory (21):** black and `#ffc000` over the table, the crown drops, "Vitória" bounces
@@ -266,8 +273,8 @@ The grain sits under every plate and is too faint to move these ratios.
 
 ### Matter and light ("matéria e luz")
 
-The effects language of the WebGL tables, shared by poker (§10) and chess (§11) and the base
-the 21 reuses when its table is redone. The weight of an effect comes from motion, sound and
+The effects language of the WebGL tables, shared by poker (§10) and chess (§11) and reused by
+the phone 21 (§12, approved, not shipped). The weight of an effect comes from motion, sound and
 matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and `stage.js`,
 `xadrez-motor/brass.js` and `scene.js`.
 
@@ -308,7 +315,7 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
   card resting on another card.
 - **Flash and bloom differ by table.** Poker never flashes the screen (its mockup keeps `flash()`
   as a no-op) and blooms only past a threshold of 2.0, so bloom is a short glint on an edge; the
-  21 follows poker when its table is redone. Chess keeps what the owner approved in
+  phone 21 follows poker (§12). Chess keeps what the owner approved in
   `xadrez-motor`: a short tinted flash with the hit stop when I break a minor piece or a rook,
   when I take the queen, on the mating blow and on the king's burst (`scene.js`, `flash()`), and
   bloom from 1.2 (0.8 without float targets, `engine.js`) at strength 0.9 (`scene.js`).
@@ -336,8 +343,9 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
 
 - A moving background, a CRT film, neon outer glows, anything that loops at rest (except the
   poker table's smoke, plate sheen, running hourglass and open mint chooser, §10, with `main`'s
-  oval table keeping its five loops until then, §6 status; and the chess table's lamp, dust and
-  live terrain, §11).
+  oval table keeping its five loops until then, §6 status; the chess
+  table's lamp, dust and live terrain, §11; and the phone 21's plate sheen, cursed shoe's smoke
+  and the ice in the drunk dealer's glass, §12).
 - Mint or ultraviolet on anything that is not chaos. (Chess terrain is matter, not chaos ink:
   Lava orange, Ice blue, Fog smoke, §11.) Black + `#ffc000` on anything that is
   not victory, boss or ascension.
@@ -347,13 +355,15 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
 - Inter, gradient text, Limelight for paragraphs.
 - Emoji in the interface (suits are typographic glyphs, not emoji).
 - Em dashes in interface copy; generic filler copy ("Unleash", "Seamless").
-- Confetti: gold leaf takes its place (§6, "Matter and light"). Only the 21 (a tier 2+ win, the
-  match victory, the chaos announcement), and the oval poker table and the chess table in `main`
-  (poker from rung 3; chess on my taking of the queen and my mate), keep it until they move to the
-  kit (§6 status, §11 status); no new surface uses it. Flicker or strobe effects; custom cursors.
+- Confetti: gold leaf takes its place (§6, "Matter and light"). Only the DOM 21 (a tier 2+ win,
+  the match victory, the chaos announcement; the desktop until after F7, the phone until §12
+  ships), and the oval poker table and the chess table in `main` (poker from rung 3; chess on my
+  taking of the queen and my mate), keep it until they move to the kit (§6 status, §11 status);
+  no new surface uses it. Flicker or strobe effects; custom cursors.
 - Screen flashes (a white or coloured flash over the image, a flash in post), except the short
-  impact flashes of the approved chess table (§6, "Flash and bloom differ by table"). The 21's
-  tier 3 flash and the oval poker table's flash in `main` go with their redos.
+  impact flashes of the approved chess table (§6, "Flash and bloom differ by table"). The DOM
+  21's tier 3 flash and the oval poker table's flash in `main` go with their redos (the phone 21
+  of §12 has none).
 - Big glows, halos and auras around objects or words. Light comes from the lamp and from the
   chaos object that casts it; bloom is only a short glint on an edge. (The fire aura of the 21,
   and the fire aura and rim glow of the oval poker table in `main`, go with their redos.)
@@ -364,9 +374,12 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
   - rings drawn around a card to mark it (it catches the light instead, and the card's own edge
     may light: a gilded card, a chooser option).
 
-  The 21 keeps its cursed-card ring (§2, §4) and its overlapping hand, and `main`'s oval poker
-  table keeps its rings on the wild and the spied card and its "All-in" stamp over the board,
-  until their redos (§6 status).
+  The DOM 21 keeps its cursed-card ring (§2, §4) and its overlapping hand (the desktop until
+  after F7), and `main`'s oval poker table keeps its rings on the wild and the spied card and its
+  "All-in" stamp over the board, until their redos (§6 status). The phone 21 (§12) scorches the
+  cursed card instead of ringing it; its cards lie on one another only where the owner chose it:
+  the others' columns (half over the next, so each jumbo corner shows), the double's card sideways
+  across the two, and a hand that closes up to fit.
 - Hover-only affordances (phones have no hover); targets under 44 px.
 - `h-screen`, horizontal scroll at 360 px, z-index values outside the scale.
 - Game rules in components: the view from the server decides what is legal and what to show.
@@ -698,3 +711,331 @@ spec F3 §8, contract `.impeccable/surfaces/frontend-src-games-chess.md`). Code:
   written in the book.
 - **Reduced motion.** No travel, shake, hit stop, shards or particles; terrain appears in place;
   the result and the values still show.
+
+## 12. Mesa de 21 (celular)
+
+> **Status:** approved, not shipped. The owner played the phone mockup `21-motor` and approved it
+> on 09/11/2026 ("gostei", then "gostei, ta bom"). It ships with the 21 phone engine table's spec
+> and plan; until then every 21 room plays on the DOM table `BlackjackTable.tsx` (§4 to §6).
+> **Phone only:** the table is chosen by the poker's phone query,
+> `(max-width: 699px), (max-aspect-ratio: 3/4)`. The desktop keeps the DOM 21 until after F7.
+
+Approved from the mockup `.superpowers/brainstorm/21-motor/`, built over eight composition
+rounds from 04 to 09/11/2026 (contract `.impeccable/surfaces/frontend-src-games-blackjack.md`,
+composition "Os círculos impressos"). Where the rounds overrule the contract, this section
+follows the rounds. Code: `frontend/src/games/blackjack/` (engine table; the plan settles the
+files). Values below come from the mockup (`index.html` for the HUD, `table21.js` for the layout,
+print, plates and poses, `play21.js` for the staging, the ladder, chaos and input, `bj.js` for
+the rules and the words, `render.js` and `art.js` for the kit and its changes).
+
+- **The poker's kit, seen from straight above.** The same WebGL2 engine, house and materials as
+  §10 (felt, bordeaux leather, brass, the lamp at the phone's height and strength, Kenney samples,
+  GSAP). The camera looks **straight down (90°)**, not tilted, so every card reads the same and
+  the crupiê's cards read as clearly as mine. An orthographic camera cannot show height, so
+  **height reads as scale**: a card in the air grows by 32% of its lift, a chip by 25 to 30%, a
+  brass word by 45% as it drops.
+- **The kit's changes for a top-down table** (in the 21's `render.js` and `art.js`):
+  - the lamp's highlights are capped (`uSpecK` 0.35) and its mirrored spot in the room
+    reflection drops to 2%, so flat faces never mirror the lamp into the camera;
+  - cards: a soft sheen capped at 0.05, the room reflection at 0.06 (poker 0.3); a dimmed card
+    darkens by a squared factor (`max(0.06, 1 + 1.6·light)²`), since ivory runs hot from above;
+  - brass: the polished brass's lamp highlight is capped at 0.9; the cast brass letters' key
+    light, room and lamp sheen drop to 22% from above, and they are clamped by their brightest
+    channel, so they never bloom and keep their hue; the medallions' glass coat takes the lamp up
+    to 2.5 and its highlight caps at 0.06;
+  - a winning card takes a gold tint as its gold rises past 0.45 (toward (1.0, 0.8, 0.46));
+  - a negative card burn is the **cursed scorch**: a ragged dark rim eats in from the edge with
+    a mint glowing front;
+  - smoke has a mint term, so chaos smoke carries its own faint mint light;
+  - the deck is a **casino deck with a jumbo index** (`CARD_JUMBO`): the rank in Josefin Sans
+    700 at about a third of the card in the top left and (turned) bottom right corners, its suit
+    under it; the other two corners carry a large pip (the ace's ringed in gold) or half the deco
+    court in a gold frame. A small card still reads at a glance. The poker's deck is unchanged;
+  - the brass **"SEGURO" token** (bust insurance): a brass disc, a mint ring, a large "S" in
+    Limelight and "SEGURO" in Josefin Sans cut in;
+  - the 21's chaos card faces (`CHAOS21`) on the chaos back: Limite móvel (a dial with its needle
+    between 19 and 25), Amaldiçoada (a card with a flame rising from it), Dealer bêbado (a tumbler
+    with its whisky line and two cubes), Seguro (the token's ring and S).
+- **Layout.** A vertical flow made for a phone in a browser. Sizes are in px of a 390 px wide
+  stage (a wider phone scales by `width / 390`); the layout lerps between **two reference sizes,
+  390 × 633 (the owner's in-app browser) and 390 × 844**, by `t = (H − 633) / 211`, clamped.
+  Always check both.
+
+  | | 390 × 633 | 390 × 844 |
+  |---|---|---|
+  | crupiê's box, top to bottom | 70 to 156 | 92 to 236 |
+  | crupiê's plate and medallion row | 170 | 254 |
+  | gold arc (its lowest point) | 204 | 306 |
+  | second arc | 224 | 336 |
+  | the others' zone starts | 232 | 368 |
+  | middle stage's top | 246 | 382 |
+  | my cards' centre | 521 | 708 |
+  | the bar's top | 567 | 778 |
+  | card scale: crupiê / others / middle stage / mine | 1.25 / 1.3 / 1.19 / 1.45 | 1.45 / 1.5 / 1.28 / 1.6 |
+  | card width in px (the same order) | 43 / 45 / 41 / 50 | 50 / 52 / 44 / 55 |
+
+  A card at scale 1 is 0.62 × 0.87 world units, 34.5 × 48.5 px. The felt fills the screen with
+  the leather at its sides (superellipse, exponent 5, half-width 3.0; the screen spans ±3.5).
+  Nothing is drawn over the felt but the HUD: the cartouche, the corner, the pill, the balance,
+  the bar and the pick panel.
+- **The felt print is the layout.** Gold ink laid into the nap (it takes the fibres' light), drawn
+  once per rule set:
+  - the **CRUPIÊ box**: a rounded rectangle (line 0.03, radius 0.18 world units) from x 146 to 296
+    px, "CRUPIÊ" in Limelight (0.25 units, 14 px) on its top edge with the line broken behind it.
+    When three left seats fit under the arcs (from about 390 × 902), or when two or fewer sit on
+    the left, the box starts at 56 px;
+  - **two arcs** bowing toward me, letter by letter in Limelight with 16% spacing (a longer rule
+    shrinks to the house line's span): the first (radius 5.6, 12 to 15 px letters) "BLACKJACK PAGA
+    3 PARA 2", the second (radius 6.4, 10 to 12 px) "O DEALER PARA EM 17";
+  - **my circle** on the right of my cards: a ring and a fine inner ring (radius 28 to 33 px);
+  - an event that changes a rule reprints its line in **mint light** ("ALVO 25 · SEM BLACKJACK",
+    "19 EM DUAS PAGA 3 PARA 2", "O DEALER PEDE ATÉ 18", "O DEALER PARA NO 15", "O DEALER PARA EM
+    15" or "EM 21"). Mint letters shine with their own light, no halo;
+  - **the line burns into the new one**: the old print is kept (`setPrint(…, burn)`) and over 1.8 s
+    (`printMix`, `power1.inOut`) a ragged front burns the old letters away, orange embers along
+    the front, mint flaring where the new letters show; embers rise from points along the changed
+    arc and a flame sounds. The way back to the house rule burns the same way.
+- **The crupiê** (the house; no person):
+  - its cards in the box, centred, spread a card's width plus 0.08 apart, closing up to fit; the
+    hole card lies face down;
+  - its **brass plate** under the box (0.86 of a plate, about 79 px) says "Crupiê" with its total
+    under it (the up card's total, "Blackjack", "Para · 18", "Estourou · 24"); it lights while the
+    crupiê acts and dims when it busts;
+  - its **house medallion** (the "C") left of the plate (0.62 of a medallion); under Limite móvel
+    it becomes **the dial** (below);
+  - the **shoe**: black lacquer, right of the box at (330, box top + 40), turned −0.32 rad; every
+    card leaves from it face down at 0.85;
+  - the **whisky glass** at (315, box bottom + 15) while the dealer is drunk;
+  - the **bank** spot at the box's top centre, where lost chips fly and pay comes from.
+- **The others' seats.** Up to five others (bots or friends): three down the left, two down the
+  right, each turned 90° toward the middle. With fewer seats (spec §5.3), 4 others sit 2 + 2, 3
+  sit 2 + 1, 2 sit 1 + 1 and 1 sits on the left, each place at the full table's height from the
+  top of the zone.
+  - **The name row:** a straight, horizontal row over its cards: the medallion at the screen's
+    side (0.56 of a medallion, each player's tone), then the name tag (a brass plate, 0.8 to 0.9
+    of a plate, about 74 to 83 px) with the name over the status. The tag's right end engraves its
+    chaos cards as small card backs. The tag is **where a seat speaks**.
+  - **The cards** are turned 90° toward the seat, about half of each under the leather at the
+    screen's edge, each lying half over the next so every jumbo corner shows. The left side
+    reads top to bottom (newest lowest), the right bottom to top (newest just under its tag). A
+    long hand closes up. A split's second hand steps 0.24 units in from the edge, two steps apart.
+    A doubled card turns 0.5 rad off the column.
+  - **Placing them:** at both reference sizes the first left seat (Davi, third base) sits beside
+    the crupiê's box (from y 66 to 88 down to the zone's top); the other two left seats share the
+    rest down to my cards; the right two end 44 px above my cards, leaving room for the pill.
+  - **Play order** round the U: first base on the crupiê's left (the screen's right: O Maníaco,
+    then O Pescador), me, then Bia, A Rocha, Davi.
+  - **State:** the acting seat's medallion (0.75) and tag (0.9 × 0.75 = 0.675) light up; that is the only mark of
+    the turn besides the pill. **No light on the felt marks a turn** (owner, 09/11/2026). A seat out
+    of chips dims to 60% and reads "Fora"; a seat that lost dims 25% at settlement; busted cards
+    step back into the dark (light −0.4).
+- **My place.** My cards whole and face up at the foot, centred at x 225 px (a two-card hand's
+  first card at about x 197), a card's width plus 0.12 apart (closing up to end by x 298), my circle right of them (x 326), my "Seguro" token left
+  of them (x 158). A split shows two hands at 0.8 of my scale, centred at x 186 and 262, each under
+  a small plate "Mão 1" / "Mão 2" with its total; the hand in play rises 0.06 and lights (0.32), the
+  other steps back (−0.05). With a double, the bet moves 0.2 left of the circle's centre and the
+  second stack stands 0.21 right of it, 0.41 apart.
+- **The chip tray** (bets open only): on my rail at the bar's left, four piles of five clay chips
+  (§10's colours) at 1.8 times, 5, 25, 100 and 500 at x 27, 70, 113 and 156 px, 31 px above the
+  stage's foot. A pile shows only while my balance covers it; a tap (25 px radius) pops it 12% and
+  tosses one chip.
+- **HUD** (DOM over the canvas, as §10):
+  - **the cartouche** top left (8 px from the top, 10 px from the left, 112 px from the right for
+    the corner): §4's hexagon in chaos ink with its mint rule, padding 4 px 22 px 14 px, the name in
+    Limelight mint 1rem, one line of description in Josefin `chaos-text` 0.76rem. With no event it
+    is lacquer at 86% with a gold rule at 55%: "Sem evento" / "A mesa joga as regras da casa" in
+    `ivory-dim`. An event that starts makes it fire (1.1 s: scale 0.9, 1.08, then 1, brighter);
+  - **the next pill** inside the cartouche's foot (chaos ink, 1 px mint, 0.76rem), hiding the
+    description: "Na próxima: **Dealer bêbado 18** · Maníaco · +1" (who played it: "sua" or the
+    name without its article; "+N" for cards waiting in the queue);
+  - **short messages** take the cartouche's second line in `gold-light` for 2.8 s and never cover
+    the seats ("Carta marcada para Bia", "Seguro: a carta voltou ao sapato", "Draft: quem vencer
+    leva Seguro", "Saldo curto para essa ficha");
+  - **the corner** top right: "Rodada N de M" (Josefin 700, 0.82rem, `ivory-dim`) over "Pausar"
+    (a plate, 44 px tall: the mockup's 40 px rises to the 44 px floor of §5 and §9);
+  - **my balance** in Limelight 1.5rem `gold-light`, tabular, at the bar's left 26 px over it, with
+    "Aposta 100 · mín. 10" under it in betting, then "Aposta 100" / "Você tem 18/8", or "Mão 1 18" /
+    "Mão 2 X" when split (0.75rem). A gain flashes beside it ("+150", "−100" in `danger`, Limelight
+    1.15rem) and fades after 1.6 s; the count pops the number 12% and ticks coins;
+  - **the pill** (a lacquer pill with a `gold-light` rule, 0.8rem) on the right, 6 px over my cards
+    (26 px higher when split): "Apostas 20", "Sua vez 30" (`danger` with a warning tick from 5 s),
+    "Seguro? 30", "Vez de Bia", "Crupiê espia", "Vez do crupiê", "Mão cheia: descarte uma". It
+    hides while a chaos card is lifted;
+  - **the bar** at the foot (8 px from the sides and the bottom), one row of plates in equal
+    columns, 6 px apart. Plates are §10's: pills at least 46 px tall, a 1 px `gold` border over
+    lacquer (`#13211a` → `#070d0a`), Josefin 700 at 0.82rem, Limelight for amounts; Pedir and Apostar
+    in gold leaf, Limpar and Deixar in bordeaux (`danger`), Seguro in chaos ink with a mint border,
+    Usar seguro in mint. The bar's empty room is felt: taps pass through to the table. Modes:
+
+    | Mode | Plates |
+    |---|---|
+    | bet | Repetir (while the circle is empty) or Limpar (once there is a bet), Apostar N (disabled under 10); they start 178 px from the left, leaving the tray, at 1 : 1.45 |
+    | play | Dividir (only on a pair I can split), Dobrar (only on two cards), Seguro (only with my token and three or more cards), Parar, Pedir |
+    | wait | the play plates at 42%, the gold leaf desaturated |
+    | insure | Deixar, Usar seguro (the server's 30 s; its time-out lets the bust stand) |
+- **Gestures** (casino signals on top of the bar; only on my decision):
+  - **double tap the felt = Pedir** (two taps under 320 ms each, within 340 ms and 44 px), with a
+    knock;
+  - **swipe sideways over my hand = Parar** (55 px across, under 45 px up or down), with a whoosh;
+  - **drag my stack from the circle = Dobrar**, dropped onto my pair = Dividir; armed past 40 px,
+    with a label "Dobrar", "Dividir ou dobrar" or "Dividir" over the finger;
+  - betting: tap a tray pile to toss one chip; drag my stack off the circle to take the bet back
+    ("Tirar a aposta", then "Solte para tirar");
+  - keys: H or P = Pedir, S = Parar, D = Dobrar, Escape = pause.
+- **Staging** (GSAP timelines; a new scene drops the one running):
+  - **bets** (20 s): the bots' bets land over the first seconds, each tag saying "Aposta 25". A
+    tossed chip flies an arc (0.4 s, 0.85 high, spinning), clacks, hops once, hops smaller and
+    settles on the stack. **No 500 ceiling**: chips add up to my balance (owner, 09/11/2026). Limpar
+    sends every chip back to the balance. At deadline − 1.5 s the chips in the circle go as the
+    bet once they reach the minimum; an empty circle lets the server's time-out bet the minimum
+    (10). Nothing is sent while the room is paused;
+  - **deal:** two passes round the U, then the crupiê, 0.1 s apart, each card skidding from the
+    shoe in 0.3 s (an arc 0.35 high) with a slide and a place; my two cards catch the light and
+    gild for a moment; naturals sign at once (a bot's tag says "Blackjack");
+  - **hit:** the card leaves the shoe (0.34 s, arc 0.45) and the hand makes room (0.25 s); 21 makes
+    my cards catch the light, one by one, with a chord;
+  - **stand:** a knock (a bot's tag: "Parou · 18");
+  - **double:** my chips toss from the balance to a second stack, then the card lands **sideways
+    across the two**, 0.2 of my card's height lower, their corners still showing above it;
+  - **split:** a shove, the pair slides apart (0.5 s) to two hands with their plates, the second
+    stack lands, each hand takes its card; split aces take one card each;
+  - **bust:** my cards shudder sideways, a thud, a shake (0.2), "Estourou" lands in brass with the
+    danger tint just above my hand (0.72, hold 0.9 s) and my chips fly to the bank at once;
+  - **the peek:** when the view says the crupiê peeks (`dealer.peeked`): under an ace or a ten at
+    21; an 8, a 9, a ten or an ace at 19; never at 25. The pill says "Crupiê espia", the
+    hole card bends and its corner lifts (0.34 s), holds 0.6 s and lies back. **No heartbeat.** If
+    it is a natural, the hole card turns at once (0.5 s), the medallion pops and the round settles;
+  - **the hole card** turns slowly on the crupiê's turn (1.05 s, bending as it goes);
+  - **the crupiê plays:** "Vez do crupiê", a card every 0.45 s (0.6 s drunk) with its total on the
+    plate; it stands with a knock ("Para · 17"); a bust raises dust off each card, they shudder and
+    dim, a thud, a shake (0.22) and "Estourou" in danger brass;
+  - **the others' turns, on the middle stage:** whose turn it is lights its tag and medallion and the
+    pill says "Vez de Bia"; after a moment of thought (0.4 to 0.75 s in the mockup; in the room the
+    server's bot delay is the thought) each card it takes flies **large to the
+    middle stage** under the arcs (1.19 to 1.28 times) while its tag says the action ("Pede · 15",
+    "Dobra · 19" with the card sideways, "21!", "Estourou · 24" with dust, a thud and a small shake),
+    holds 0.62 s (0.8 s on a bust), then slides into its column. A split plays both hands **side
+    by side on the stage** (tag "Divide", the hand in play lit), then back to the column with
+    "Mãos 20 e 18" on the tag. My own cards never go to the stage;
+  - **settlement:** the others first, 0.14 s apart: the tag says "+50 · 1.070", "Blackjack +37",
+    "−25 · 915" or "Empate · 1.000", winnings fly from the bank to its medallion; then my hands play their
+    rung;
+  - **the sweep:** every card slides toward the screen's left, the crupiê's right (0.34 s, 0.02 s
+    apart), and fades, with
+    a shove.
+- **My win ladder** (every winning rung pays the same way: the bank's chips rain into my circle,
+  then my circle runs into my balance while it counts up, about 1.25 s later; the lamp rises to
+  1.08):
+
+  | Rung | Signature | Chips into the circle |
+  |---|---|---|
+  | lose | my cards step back into the dark (0.4 s), a soft thud, my chips fly to the bank, "−N" by the balance | |
+  | push | "Empate" lands quietly (0.5, hold 0.9 s), a click, my chips come home (count 0.6 s) | |
+  | common win | each card catches the light in turn (0.12 s apart, a rising tick), gilds and settles; "+N" in brass (0.62, hold 1.0 s) | 8 to 10 |
+  | crupiê busts | the common win, plus sparks off the crupiê's cards, a clack, the stamp with a ripple, sparks on the chips | 8 to 10 |
+  | double | the sideways card rises and gilds, three rings of light climb from it on three notes, "Dobrou!" (0.78, tilted, ripple), a shake (0.18), gold leaf (30) | 14 to 16 |
+  | 21 in three or more | rings rise from each card in turn on a climbing note (0.17 s apart), then the target ("21", or "19", "25") in brass (1.0, ripple), a chord, gold leaf (36) | 10 to 12 |
+  | **blackjack** (the biggest common layer) | the room dims (0.3), the two cards rise and gild 0.14 s apart, a run of gold light bridges them, "Blackjack" slams (0.92, hold 1.7 s, ripple) with an 80 ms hit stop, a shake (0.32), a fanfare, gold leaf (80) | 22 to 26, a high arc, sparks |
+  | both hands won | after the two rungs, "As duas!" (0.8, ripple), an arpeggio, gold leaf (40) | |
+  | 3 in a row and up | on top of the rung: a climbing arpeggio, more gold leaf (30 + 22 per win, up to six), a stronger shake, the camera leaning in (2% + 0.8% per win), "3 seguidas" (0.7) | |
+  | 5 in a row and up | as above, "5 seguidas" larger (0.86) in ceremony brass, the room dims (0.45) under a spotlight on my cards, a gong and a rain of gold leaf (120 over 2.2 s) | |
+
+  Stamps land just over my hand (26 px over my cards' top; 0.4 units higher when split). The
+  streak counts rounds won in a row; a push keeps it, a loss ends it.
+- **Chaos as objects with mint light.** The rules are the spec's; the objects only stage them. Up
+  to two effects run at once and the rest wait in the queue. An event is announced a round ahead
+  in the pill (two pings), then starts at the round's boundary (a swell, the cartouche fires). The
+  cursed shoe, the glass and the Draft's stake cast a soft mint light on the felt under them.
+  - **Limite móvel** (19 or 25): the crupiê's medallion becomes a **brass dial** 1.3 times larger
+    (a dark green face, 24 ticks with every sixth in mint, a mint ring, the number in pale mint) and
+    clicks from 21 to its target a number at a time (0.17 s each, turning with a snap, a click and a
+    tick), then a mint burst and a ping; both printed lines burn into their mint versions. At its
+    end it clicks back to 21 and the medallion returns;
+  - **Dealer bêbado** (pede até 18 or para no 15): a whisky tumbler with two ice cubes grows by the
+    shoe (0.7 s, `back.out`), a bell, a mint burst and mint light under it; the second line
+    reprints; the crupiê's cards land askew (±0.1 across, ±0.07 down, ±0.3 rad) and it draws slower
+    with a shove and a flash of light on each card;
+  - **Carta amaldiçoada** (three rounds): embers and mint burst from the shoe with a flame; while
+    it lasts **the shoe smokes**: wisps with their mint term rise from its mouth every 0.08 s, a mint
+    spark every 0.35 to 0.8 s, mint light under it. The marked card's face **scorches** as it lands
+    (0.9 s, embers, a flame) and the message names its holder. Only a seat's card scorches: a
+    cursed card dealt to the crupiê shows nothing, as the engine keeps it private (it may be the
+    hole card; main spec §7.1.3). At settlement one chip floats from
+    the holder to the bank (1.1 to 1.2 s): "Carta marcada: −100 para a casa";
+  - **Seguro de estouro:** a brass "SEGURO" token flies from the shoe to every seat in play order
+    (0.6 s each, spinning) and lands with a mint burst and a clack: mine beside my cards at 1.5
+    times, the others' beside their tags. On my bust the bar turns to Deixar / Usar seguro; using
+    it (or "Seguro" on three or more cards) sends **the last card flying back into the shoe**
+    (0.55 s, a full spin) with the token after it (0.6 s, flipping), mint bursts, a lens and a
+    sparkle. A bot uses its token on its bust and its tag says "Seguro · 15";
+  - **two effects at once:** the cartouche joins them ("Bêbado 18 + Alvo 19") over one line of what
+    changes ("O dealer pede até 18 · alvo 19"); the pill shows who played the next one and how many
+    wait.
+- **The chaos hand** (the Draft's cards, up to three, played between rounds):
+  - while bets are open my cards **fan out where my cards will fall**: chaos backs at 0.85 of my
+    card scale, 0.62 units apart, tilting and sinking toward the ends; at any other time they sit
+    as a small face-down stack beside my balance;
+  - a tap lifts one to the middle stage, **face up and large** (2.1 times), with the **pick panel**
+    under it: chaos ink, 1 px mint border, radius 10, at most 236 px wide; the name in Limelight
+    mint 1.1rem, what it does in Josefin 0.8rem ("… Vale a partir da próxima rodada."), Guardar /
+    Jogar (mint), 44 px tall (the mockup's 40 px rises to the floor). A tap elsewhere puts it
+    back;
+  - **a played card flies to the cartouche** (0.6 s, an arc 0.8 high, turning mint and fading), a
+    mint burst and a ping; the cartouche fires and the pill reads "Na próxima: X · sua". A card
+    outside `you.playable_cards` opens the panel without Jogar and says why: "Na última rodada uma
+    carta não chega a valer", "Caos desligado: as cartas ficam na mão", or "Não pode ser jogada
+    agora" (spec §5.10);
+  - **a bot plays one** in the betting: its tag says "Joga Dealer bêbado", the card rises to the
+    stage (0.5 s) with a mint burst, holds 0.9 s, then flies to the cartouche. The others' card
+    counts are the small backs on their tags;
+  - **the Draft's stake** (once, in the middle third: rounds 4 to 6 of 10, 6 to 10 of 15, 7 to
+    13 of 20): a card leaves the shoe spinning (0.7 s)
+    and stands face up in the CRUPIÊ box's left corner with mint light; the crupiê's cards make room;
+    the message says "Draft: quem vencer leva Seguro". At the match end it flies to the winner;
+  - **a 4th card:** the fan turns face up with the new one lit, the pill says "Mão cheia: descarte
+    uma", a tap on an old one opens the panel with Voltar / Descartar, and the discarded card
+    scorches, rises and fades with embers, mint and a flame ("Seguro descartada"). The new one
+    cannot be the one discarded.
+- **At rest:** the lamp holds still and the kit's slow sheen crosses the brass plates; while
+  cursed, the shoe smokes and sparks (not under reduced motion); while drunk, an ice cube turns
+  slowly in the whisky. No cigarette, no hourglass, no light marking the turn.
+- **The match end** (the mockup's): my win throws a fanfare, a rain of gold leaf (140 over 2.4 s)
+  and a burst from the middle; a loss cools the room (a cooling sound, dim 0.35 over 1.2 s). Then
+  the Draft's stake flies to the winner, and a panel lists the places: black with a ceremony rule
+  and "Você venceu" in ceremony gold for my win, bordeaux lacquer with an inset brass rule for "A
+  mesa é de outro" or "Fora da mesa", with "Nova partida". In the room that panel gives way to
+  the room's podium, as the poker's did (§10): the table holds the podium until its ceremony ends
+  (spec `2026-11-09-blackjack-engine-table-design.md` §5.11).
+- **Sound:** the kit's (§10, `audio.js`). Samples: card slide, place and shove, chips handle,
+  stack, collide and lay. Synthesized: knock, stamp, thud, clack, click, tick, ping, coin, chord,
+  fanfare, gong, streak arpeggio, swell, bell (the glass), flame (burn, scorch), lens, whoosh,
+  sparkle, leaf, the warning tick and the cooling sound.
+- **Reduced motion:** every timeline jumps to its end and every wait is zero; cards go straight to
+  their places; brass words appear in place, hold and fade; no shake, hit stop, ripple, zoom,
+  chips flying to the bank or the balance, gold leaf, smoke or cartouche fire; the counts jump. Numbers and names still show.
+- **Words.** The box and the plate say **"Crupiê"** (never "Banca"); every rule and event keeps
+  **"dealer"** ("O DEALER PARA EM 17", "Dealer bêbado", "o dealer pede até 18"). Tags speak in
+  short words with a middle dot: "Aposta 25", "Pede · 15", "Dobra · 19", "Parou · 18", "21!",
+  "Estourou · 24", "Divide", "Mãos 20 e 18", "Seguro · 15", "Joga Seguro", "Blackjack", "+50 ·
+  1.070", "Fora". Events have a short line for the cartouche (`EVENTS[].short`) and a full one for
+  the screen reader (`desc`).
+- **Not in the mockup:** the lite mode (§10's, for WebGL 2 in software, untested as in the
+  poker) and the transparent key targets over the tray, my circle, my cards and my chaos cards
+  (§10's). **No WebGL 2 veil:** a phone without WebGL 2 plays the 21 on the DOM table instead
+  (spec §5.1). The mockup has a polite live region for events and messages, the canvas hidden
+  from screen readers and `role="status"` on the cartouche. The spec also adds these, so the
+  finish review should not count them as drift from the mockup:
+  - "Caos desligado · 21 clássico" with events off;
+  - the reasons a chaos card cannot be played (above);
+  - fewer than six seats (2 + 2, 2 + 1, 1 + 1, 1 on the left);
+  - the peek under an 8 or a 9 at target 19, from `dealer.peeked`;
+  - the bet sent 1.5 s before the deadline;
+  - nothing shown for a cursed card dealt to the crupiê;
+  - 44 px for Pausar and the pick panel's buttons;
+  - the Seguro decision counts the server's 30 s (the mockup ran its own 10 s timer and sent
+    Deixar itself); the table never sends `accept_bust` on its own.
+- **Exceptions the owner approved** (they ship as the mockup has them, on this table only):
+  - the bar's plates add a soft shadow under their hard lip (`0 2px 0` black 40% plus `0 4px 10px`
+    black 45%), where §9 bans soft blurred shadows on plates and the poker ships the hard lip
+    alone (`0 3px 0` black 55%);
+  - the crupiê's "Estourou" lands over its own cards, where §9 says no words over cards.
