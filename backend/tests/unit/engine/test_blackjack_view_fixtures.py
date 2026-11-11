@@ -32,8 +32,12 @@ def scenarios(text: str) -> dict[str, Scenario]:
 
 def test_the_table_fixtures_match_what_the_engine_sends_now(text: str) -> None:
     out = fixtures.OUT
-    assert out.exists(), "run `uv run python -m scripts.blackjack_view_fixtures`"
-    assert out.read_text() == text, "run `uv run python -m scripts.blackjack_view_fixtures`"
+    hint = "run `uv run python -m scripts.blackjack_view_fixtures`"
+    assert out.exists(), hint
+    if out.read_text() != text:  # no assert: pytest's diff of a 1.6 MB line never finishes
+        disk, now = json.loads(out.read_text()), json.loads(text)
+        stale = sorted(n for n in disk.keys() | now.keys() if disk.get(n) != now.get(n))
+        pytest.fail(f"views.json is out of date in {stale}: {hint}", pytrace=False)
 
 
 # ------------------------------------------------------------------ helpers

@@ -558,17 +558,18 @@ class BlackjackRules:
                 dealer_busted=dealer_bust,
                 dealer_natural=dealer_natural,
                 seats=tuple(outcomes),
-                dealer_peeked=self._peeks(state.dealer, target),
+                dealer_peeked=self._peeks(state.dealer[0] if state.dealer else None, target),
             ),
         )
         return self._end_round(state, facts)
 
-    def _peeks(self, dealer: Sequence[str], target: int) -> bool:
-        """The upcard can make a natural with some hole card: it depends on public cards only."""
-        if not dealer:
+    def _peeks(self, upcard: str | None, target: int) -> bool:
+        """The upcard can make a natural with some hole card. It gets the upcard alone, so it can
+        never read the hole card."""
+        if upcard is None:
             return False
-        upcard = 11 if dealer[0][0] == "A" else points(dealer[0])
-        return 2 <= target - upcard <= 11
+        value = 11 if upcard[0] == "A" else points(upcard)
+        return 2 <= target - value <= 11
 
     def _is_natural(self, hand: PlayerHand, target: int) -> bool:
         return (
@@ -768,7 +769,7 @@ class BlackjackRules:
                 "cards": dealer_cards,
                 "hidden": len(state.dealer) - len(dealer_cards),
                 "total": hand_total(dealer_cards, target)[0] if dealer_cards else None,
-                "peeked": self._peeks(state.dealer, target),
+                "peeked": self._peeks(state.dealer[0] if state.dealer else None, target),
             },
             "seats": [self._render_seat(s, target) for s in state.seats],
             "turn": {"seat": state.turn[0], "hand": state.turn[1]} if state.turn else None,
