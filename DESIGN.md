@@ -782,7 +782,8 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
   once per rule set:
   - the **CRUPIÊ box**: a rounded rectangle (line 0.03, radius 0.18 world units) from x 146 to 296
     px, "CRUPIÊ" in Limelight (0.25 units, 14 px) on its top edge with the line broken behind it.
-    When three left seats fit under the arcs (from about 390 × 902) the box starts at 56 px;
+    When three left seats fit under the arcs (from about 390 × 902), or when two or fewer sit on
+    the left, the box starts at 56 px;
   - **two arcs** bowing toward me, letter by letter in Limelight with 16% spacing (a longer rule
     shrinks to the house line's span): the first (radius 5.6, 12 to 15 px letters) "BLACKJACK PAGA
     3 PARA 2", the second (radius 6.4, 10 to 12 px) "O DEALER PARA EM 17";
@@ -858,7 +859,7 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     1.15rem) and fades after 1.6 s; the count pops the number 12% and ticks coins;
   - **the pill** (a lacquer pill with a `gold-light` rule, 0.8rem) on the right, 6 px over my cards
     (26 px higher when split): "Apostas 20", "Sua vez 30" (`danger` with a warning tick from 5 s),
-    "Seguro? 10", "Vez de Bia", "Crupiê espia", "Vez do crupiê", "Mão cheia: descarte uma". It
+    "Seguro? 30", "Vez de Bia", "Crupiê espia", "Vez do crupiê", "Mão cheia: descarte uma". It
     hides while a chaos card is lifted;
   - **the bar** at the foot (8 px from the sides and the bottom), one row of plates in equal
     columns, 6 px apart. Plates are §10's: pills at least 46 px tall, a 1 px `gold` border over
@@ -871,7 +872,7 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     | bet | Repetir (while the circle is empty) or Limpar (once there is a bet), Apostar N (disabled under 10); they start 178 px from the left, leaving the tray, at 1 : 1.45 |
     | play | Dividir (only on a pair I can split), Dobrar (only on two cards), Seguro (only with my token and three or more cards), Parar, Pedir |
     | wait | the play plates at 42%, the gold leaf desaturated |
-    | insure | Deixar, Usar seguro (10 s; time out lets the bust stand) |
+    | insure | Deixar, Usar seguro (the server's 30 s; its time-out lets the bust stand) |
 - **Gestures** (casino signals on top of the bar; only on my decision):
   - **double tap the felt = Pedir** (two taps under 320 ms each, within 340 ms and 44 px), with a
     knock;
@@ -909,7 +910,8 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     plate; it stands with a knock ("Para · 17"); a bust raises dust off each card, they shudder and
     dim, a thud, a shake (0.22) and "Estourou" in danger brass;
   - **the others' turns, on the middle stage:** whose turn it is lights its tag and medallion and the
-    pill says "Vez de Bia"; after 0.4 to 0.75 s of thought each card it takes flies **large to the
+    pill says "Vez de Bia"; after a moment of thought (0.4 to 0.75 s in the mockup; in the room the
+    server's bot delay is the thought) each card it takes flies **large to the
     middle stage** under the arcs (1.19 to 1.28 times) while its tag says the action ("Pede · 15",
     "Dobra · 19" with the card sideways, "21!", "Estourou · 24" with dust, a thud and a small shake),
     holds 0.62 s (0.8 s on a bust), then slides into its column. A split plays both hands **side
@@ -1029,7 +1031,9 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
   - the peek under an 8 or a 9 at target 19, from `dealer.peeked`;
   - the bet sent 1.5 s before the deadline;
   - nothing shown for a cursed card dealt to the crupiê;
-  - 44 px for Pausar and the pick panel's buttons.
+  - 44 px for Pausar and the pick panel's buttons;
+  - the Seguro decision counts the server's 30 s (the mockup ran its own 10 s timer and sent
+    Deixar itself); the table never sends `accept_bust` on its own.
 - **Exceptions the owner approved** (they ship as the mockup has them, on this table only):
   - the bar's plates add a soft shadow under their hard lip (`0 2px 0` black 40% plus `0 4px 10px`
     black 45%), where §9 bans soft blurred shadows on plates and the poker ships the hard lip
