@@ -282,7 +282,7 @@ Com `prefers-reduced-motion` ou a opção da app:
   - o teste de encaixe (§5.4);
   - a mesa que fica igual à visão depois de cada encenação;
   - o acúmulo de visões, que pula direto para a mais nova;
-  - a minha vez, que chega em até 1,5 s mesmo atrás de uma encenação longa;
+  - a minha vez, que chega em até 1,5 s mesmo atrás de uma encenação longa (menos a distribuição e a espiada, que tocam inteiras);
   - a impressão do feltro para cada combinação de alvo e linha do crupiê.
 - **E2E**, com a GPU da máquina (`PW_GPU=1`), no celular:
   - uma partida de 21 com caos ligado (modo Draft) até o pódio, apostando acima de 500, usando Limpar e usando um gesto;
