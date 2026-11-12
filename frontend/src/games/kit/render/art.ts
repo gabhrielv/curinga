@@ -8,7 +8,8 @@ import { clamp, mulberry32, TAU } from './math'
 
 type Ctx = CanvasRenderingContext2D
 type Suit = 's' | 'h' | 'd' | 'c'
-type ChaosKey = 'spy' | 'wild' | 'inv' | 'three'
+/** The figures a chaos card's face can carry. */
+export type ChaosFigure = 'spy' | 'wild' | 'inv' | 'three'
 
 /** One card cell of the atlas, in px, and the atlas's grid. */
 export const ATLAS = { cw: 320, ch: 448, cols: 8, rows: 8 } as const
@@ -20,23 +21,23 @@ const SUITS: Suit[] = ['s', 'h', 'd', 'c']
 const DISP = "'Limelight', 'Josefin Sans', Georgia, serif", BODY = "'Josefin Sans', 'Trebuchet MS', sans-serif"
 const red = (s: Suit) => s === 'h' || s === 'd'
 
-/** The four chaos cards, by their server ids, in the atlas's order. */
-export const CHAOS_CARDS = ['poker.spy_card', 'poker.wild_card', 'poker.inverted_hand', 'poker.three_cards'] as const
-export type ChaosCard = (typeof CHAOS_CARDS)[number]
-const CHAOS_KEYS: ChaosKey[] = ['spy', 'wild', 'inv', 'three']
-/** What a chaos card's face says (from i18n): its name and two short lines. */
-export interface ChaosText { name: string; desc: [string, string] }
+/** One of a game's chaos cards: its server id, the figure on its face, and what the face says (from
+ * i18n): its name and two short lines. A game's cards take the atlas cells from CHAOS_CELL on, in
+ * the game's order. */
+export interface ChaosFace { id: string; figure: ChaosFigure; name: string; desc: [string, string] }
+const CHAOS_CELL = 55
 
 const RANK_OF: Record<string, number> = Object.fromEntries('23456789TJQKA'.split('').map((r, i) => [r, i]))
 const SUIT_OF: Record<string, number> = { S: 0, H: 1, D: 2, C: 3 }
 
-/** The atlas cell of a card code ("AS", "TH"), of "joker", "back", "chaosBack", or of a chaos card id. */
-export function cardCell(code: string): number {
+/** The atlas cell of a card code ("AS", "TH"), of "joker", "back", "chaosBack", or of one of the
+ * game's chaos card ids (`chaos`, in the order the game gave them to `paintArt`). */
+export function cardCell(code: string, chaos: readonly string[] = []): number {
   if (code === 'back') return 52
   if (code === 'joker') return 53
   if (code === 'chaosBack') return 54
-  const chaos = (CHAOS_CARDS as readonly string[]).indexOf(code)
-  if (chaos >= 0) return 55 + chaos
+  const k = chaos.indexOf(code)
+  if (k >= 0) return CHAOS_CELL + k
   const rank = RANK_OF[code[0] ?? '']
   const suit = SUIT_OF[code[1] ?? '']
   if (code.length !== 2 || rank === undefined || suit === undefined) throw new Error(`no card ${code}`)
@@ -322,7 +323,7 @@ function chaosBack(ctx: Ctx): void {
   ctx.fillStyle = MINT; ctx.font = `400 84px ${DISP}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('C', 2, 6);
   ctx.restore();
 }
-function chaosFace(ctx: Ctx, key: ChaosKey, c: ChaosText): void {
+function chaosFace(ctx: Ctx, key: ChaosFigure, c: ChaosFace): void {
   ctx.fillStyle = CHAOS; ctx.fillRect(0, 0, CW, CH);
   ctx.strokeStyle = MINT; ctx.lineWidth = 3; roundRectPath(ctx, 12, 12, CW - 24, CH - 24, 13); ctx.stroke(); ctx.lineWidth = 1; roundRectPath(ctx, 20, 20, CW - 40, CH - 40, 9); ctx.stroke();
   ctx.save(); ctx.translate(CW / 2, 170); ctx.strokeStyle = MINT; ctx.fillStyle = MINT; ctx.lineWidth = 6;
@@ -389,14 +390,15 @@ function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
   return [c, ctx]
 }
 
-function cardAtlas(texts: Record<ChaosCard, ChaosText>): HTMLCanvasElement {
+function cardAtlas(chaos: readonly ChaosFace[]): HTMLCanvasElement {
+  if (CHAOS_CELL + chaos.length > ATLAS.cols * ATLAS.rows) throw new Error('too many chaos cards for the atlas')
   const [c, ctx] = canvas(CW * ATLAS.cols, CH * ATLAS.rows)
   const at = (i: number, fn: (x: Ctx) => void) => {
     ctx.save(); ctx.translate((i % ATLAS.cols) * CW, Math.floor(i / ATLAS.cols) * CH); ctx.beginPath(); ctx.rect(0, 0, CW, CH); ctx.clip(); fn(ctx); ctx.restore()
   }
   RANKS.forEach((r, ri) => SUITS.forEach((s, si) => at(ri * 4 + si, (x) => cardFace(x, r, s))))
   at(52, cardBack); at(53, jokerFace); at(54, chaosBack)
-  CHAOS_KEYS.forEach((k, i) => at(55 + i, (x) => chaosFace(x, k, texts[CHAOS_CARDS[i]!])))
+  chaos.forEach((c, i) => at(CHAOS_CELL + i, (x) => chaosFace(x, c.figure, c)))
   return c
 }
 
@@ -575,9 +577,9 @@ export interface ArtSet {
   chipColors: [number[], number[]][]
 }
 
-/** Paints the whole set; the chaos cards' faces carry `texts` (from i18n). */
-export async function paintArt(texts: Record<ChaosCard, ChaosText>): Promise<ArtSet> {
+/** Paints the whole set, with the faces of the game's chaos cards. */
+export async function paintArt(chaos: readonly ChaosFace[]): Promise<ArtSet> {
   await loadFonts()
   const [labels] = canvas(LABELS.w, LABELS.h)
-  return { cards: cardAtlas(texts), chips: chipAtlas(), labels, ...detail(), chipColors: CHIPS.map((c) => [hex(c.body), hex(c.insert)]) }
+  return { cards: cardAtlas(chaos), chips: chipAtlas(), labels, ...detail(), chipColors: CHIPS.map((c) => [hex(c.body), hex(c.insert)]) }
 }
