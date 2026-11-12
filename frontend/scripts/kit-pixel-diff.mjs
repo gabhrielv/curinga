@@ -4,13 +4,16 @@
 //   node scripts/kit-pixel-diff.mjs --save  [dir] [base url]   writes the baseline (run it on the code before the change)
 //   node scripts/kit-pixel-diff.mjs --check [dir] [base url]   captures again and compares with the baseline
 // The check fails when more than 0.1% of a frame's pixels are off by more than 2 levels in a channel.
+// --exact (after the dir and url, or alone) fails on any pixel that differs at all: the frozen frame is the same
+// byte for byte from run to run, and a small object (a chaos card's face) is far less than 0.1% of a frame.
 // The frames stay out of the repo: the default dir is the system's temp folder; pass the scratchpad.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from '@playwright/test'
 
-const [mode, dir = join(tmpdir(), 'kit-pixel-diff'), base = 'http://localhost:5173'] = process.argv.slice(2)
+const exact = process.argv.includes('--exact')
+const [mode, dir = join(tmpdir(), 'kit-pixel-diff'), base = 'http://localhost:5173'] = process.argv.slice(2).filter((a) => a !== '--exact')
 if (mode !== '--save' && mode !== '--check') { console.error('usage: kit-pixel-diff.mjs --save|--check [dir] [base url]'); process.exit(2) }
 const SCENARIOS = ['six_seats', 'showdown_flush', 'match_won', 'chaos_hands']
 const SIZES = [{ name: 'desktop', width: 1440, height: 900, phone: false }, { name: 'phone', width: 390, height: 844, phone: true }]
@@ -56,7 +59,7 @@ for (const size of SIZES) {
       }
       return { off, total: A.data.length / 4, max }
     }, [readFileSync(file).toString('base64'), shot.toString('base64'), LEVELS])
-    const ok = r.off >= 0 && r.off <= r.total * SHARE
+    const ok = r.off >= 0 && (exact ? r.max === 0 : r.off <= r.total * SHARE)
     if (!ok) failed = true
     console.log(`${name}: ${ok ? 'ok' : 'FAIL'}  ${r.off < 0 ? 'the sizes differ' : `${r.off} of ${r.total} px off by more than ${LEVELS} (${(100 * r.off / r.total).toFixed(4)}%), the largest difference ${r.max}`}`)
   }
