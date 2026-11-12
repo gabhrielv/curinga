@@ -2,10 +2,10 @@
  * snap after a backlog, reduced motion). From the mockup's `seatCardPose`, `boardPose`, `sync`,
  * `turn` and `leanLamp`. */
 
-import { cardCell } from '../render/art'
-import { Q, type Quat, type Vec2, type Vec3 } from '../render/math'
+import { cardCell } from '../../kit/render/art'
+import { Q, type Quat, type Vec2, type Vec3 } from '../../kit/render/math'
 import type { SeatModel, TableModel } from './model'
-import { type CardObj, faceQ, type World } from './world'
+import { type CardObj, faceQ, type World } from '../../kit/scene/world'
 
 export interface Pose { p: Vec3; q: Quat; s: number; light?: number }
 

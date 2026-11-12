@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { SCENARIOS } from './harness'
-import { CARD_W } from '../render/mesh'
+import { CARD_W } from '../../kit/render/mesh'
 import { DESK, fitCamera, layoutWorld, PHONE, PHONE_SLOTS, seatOrder } from './layout'
 import { boardPose, seatCardPose } from './place'
-import { createWorld } from './world'
+import { createWorld } from '../../kit/scene/world'
 
 describe('layout', () => {
   it('places me at the bottom and the others clockwise, a spectator from seat 0', () => {

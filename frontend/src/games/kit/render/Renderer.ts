@@ -42,7 +42,7 @@ const MAX_PARTS = 4000
 const SLOW_FRAME = 1 / 22
 const SLOW_RUN = 180
 
-export class PokerRenderer {
+export class TableRenderer {
   readonly canvas: HTMLCanvasElement
   readonly gl: WebGL2RenderingContext
   /** WebGL drawn on the CPU (the browser said the GPU path is slow, or there is none). */

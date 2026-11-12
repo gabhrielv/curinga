@@ -3,32 +3,14 @@
  * between views. */
 
 import type { PokerView } from '../../../net/protocol'
-import type { Frame, Stamp, TableShape } from '../render/frame'
-import type { Vec2, Vec3 } from '../render/math'
-import type { Camera } from '../render/Renderer'
+import type { Camera } from '../../kit/render/Renderer'
 import { frameOf } from './build'
 import { fitCamera, layoutWorld } from './layout'
 import { modelOf, type TableModel } from './model'
 import { placeModel } from './place'
-import { ambient, updateFlyers, updateLeaves, updateParts } from './effects'
-import { createWorld, placeOfSeat, type World } from './world'
-
-/** What the scene needs of a renderer (the WebGL one, or the tests' stand-in). */
-export interface RendererLike {
-  camera: Camera
-  light: boolean
-  size: { w: number; h: number; dpr: number }
-  onRestored: (() => void) | null
-  resize(w: number, h: number, dpr: number): void
-  setTable(shape: TableShape): void
-  frame(f: Frame): void
-  toScreen(x: number, y: number, z: number): Vec2
-  toWorld(px: number, py: number, h?: number): Vec3
-  stampTexture(text: string, opts?: { size?: number; spread?: number }): Stamp
-  drawPlate(i: number, name: string, sub: string, nChaos?: number): void
-  drawMedal(i: number, letter: string, tone: [string, string]): void
-  dispose(): void
-}
+import { ambient, updateFlyers, updateLeaves, updateParts } from '../../kit/scene/effects'
+import type { RendererLike } from '../../kit/scene/standin'
+import { createWorld, placeOfSeat, type World } from '../../kit/scene/world'
 
 export interface Insets { top: number; right: number; bottom: number; left: number }
 

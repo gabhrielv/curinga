@@ -1,10 +1,11 @@
 import gsap from 'gsap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { Q } from '../render/math'
-import { footprints, touching } from './fit'
+import { Q } from '../../kit/render/math'
+import { touching } from '../../kit/scene/fit'
+import { footprints } from './fit'
 import { expected, makeTable, SCENARIOS, type ScenarioName, tableOf } from './harness'
 import { activePose, seatCardPose } from './place'
-import { placeOfSeat } from './world'
+import { placeOfSeat } from '../../kit/scene/world'
 
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => {

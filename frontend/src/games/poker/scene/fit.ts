@@ -3,39 +3,15 @@
  * hourglass, the plates and medallions, the brass words) as a rectangle or a circle in the felt's
  * plane, lifted by its height; and the free felt nearest a seat where a word can land. */
 
-import type { Vec2 } from '../render/math'
-import { Q } from '../render/math'
+import type { Vec2 } from '../../kit/render/math'
+import { Q } from '../../kit/render/math'
 import { plateScale } from './layout'
-import { COL_R, pileColumns, pileItems, type PileStyle } from './piles'
-import { liftZ, type World } from './world'
-
-export interface Footprint {
-  id: string
-  kind: string
-  t: 'r' | 'c'
-  x: number
-  z: number
-  /** A rectangle's half sizes and its turn (cos, sin). */
-  hw: number
-  hd: number
-  c: number
-  s: number
-  /** A circle's radius. */
-  r: number
-}
+import { type Footprint } from '../../kit/scene/fit'
+import { COL_R, pileAt, pileColumns } from '../../kit/scene/piles'
+import { liftZ, type World } from '../../kit/scene/world'
 
 const rect = (id: string, kind: string, x: number, z: number, hw: number, hd: number, yaw = 0): Footprint => ({ id, kind, t: 'r', x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), r: 0 })
 const circ = (id: string, kind: string, x: number, z: number, r: number): Footprint => ({ id, kind, t: 'c', x, z, hw: 0, hd: 0, c: 1, s: 0, r })
-
-/** The pile of a kind at a place, as drawn. */
-export function pileAt(w: World, kind: PileStyle, place: number) {
-  if (kind === 'pot') return pileItems(w.piles.pot, w.fixed.pot, 'pot', 99, [1, 0], w.phone)
-  const g = w.geo[place]!
-  const along: Vec2 = kind === 'stack' ? (g.stackAlong ?? [g.tx, g.tz]) : (g.betAlong ?? [g.tx, g.tz])
-  return kind === 'stack'
-    ? pileItems(w.piles.stack[place]!, g.stack, 'stack', place * 7, along, w.phone)
-    : pileItems(w.piles.bet[place]!, g.bet, 'bet', place * 7 + 3, along, w.phone)
-}
 
 /** Every footprint on the felt as it shows on screen now. */
 export function footprints(w: World, camScale: number): Footprint[] {
@@ -96,44 +72,6 @@ export function footprints(w: World, camScale: number): Footprint[] {
 function medal(x: number, z: number, k: number, S: number, r = 0.42 * k): [number, number, number][] {
   const cz = z + (0.91 * k) / S, d = r / S - r
   return [[x, cz - d, r], [x, cz, r], [x, cz + d, r]]
-}
-
-const corners = (a: Footprint): Vec2[] => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => [a.x + a.c * a.hw * u! - a.s * a.hd * v!, a.z + a.s * a.hw * u! + a.c * a.hd * v!])
-function proj(pts: Vec2[], ax: Vec2): Vec2 {
-  let mn = Infinity, mx = -Infinity
-  for (const p of pts) { const d = p[0] * ax[0] + p[1] * ax[1]; mn = Math.min(mn, d); mx = Math.max(mx, d) }
-  return [mn, mx]
-}
-/** Whether two footprints overlap by more than a hair (separating axes; circles as their own axes). */
-function hit(a: Footprint, b: Footprint): boolean {
-  if (a.t === 'c' && b.t === 'c') return Math.hypot(a.x - b.x, a.z - b.z) < a.r + b.r - 0.02
-  if (a.t === 'c') return hit(b, a)
-  if (b.t === 'c') {
-    const dx = b.x - a.x, dz = b.z - a.z
-    const lx = dx * a.c + dz * a.s, lz = -dx * a.s + dz * a.c
-    return Math.hypot(Math.max(Math.abs(lx) - a.hw, 0), Math.max(Math.abs(lz) - a.hd, 0)) < b.r - 0.02
-  }
-  const ca = corners(a), cb = corners(b)
-  for (const ax of [[a.c, a.s], [-a.s, a.c], [b.c, b.s], [-b.s, b.c]] as Vec2[]) {
-    const [p0, p1] = proj(ca, ax), [q0, q1] = proj(cb, ax)
-    if (p1 < q0 + 0.02 || q1 < p0 + 0.02) return false
-  }
-  return true
-}
-
-/** Every pair of footprints that touch, named. */
-export function touching(items: Footprint[]): string[] {
-  const out = new Set<string>()
-  for (let i = 0; i < items.length; i++) {
-    for (let j = i + 1; j < items.length; j++) {
-      const a = items[i]!, b = items[j]!
-      if (a.id === b.id) continue
-      if (a.id.startsWith('board:') && b.id.startsWith('board:')) continue
-      if (a.id.startsWith('sign') && b.id.startsWith('sign')) continue
-      if (hit(a, b)) out.add(`${a.kind} [${a.id}] x ${b.kind} [${b.id}]`)
-    }
-  }
-  return [...out]
 }
 
 /* ---------- where a word can land: the free felt nearest its seat ---------- */

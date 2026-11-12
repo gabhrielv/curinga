@@ -2,9 +2,9 @@
  * screen-filling table (spec F2 §7.2, §7.3, §7.10), from the approved mockup's footprint search. */
 
 import type { PokerView } from '../../../net/protocol'
-import type { Camera } from '../render/Renderer'
-import type { Vec2 } from '../render/math'
-import type { SeatGeo, World } from './world'
+import type { Camera } from '../../kit/render/Renderer'
+import type { Vec2 } from '../../kit/render/math'
+import type { SeatGeo, World } from '../../kit/scene/world'
 
 export const DESK = { a: 5.5, b: 3.1, exp: 2, elev: 45 } as const
 /** The phone: the camera at 62°; `refB` the felt's depth its layout was searched at; on a shorter screen the camera

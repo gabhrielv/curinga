@@ -6,13 +6,13 @@
 
 import gsap from 'gsap'
 import type { HandRank } from '../../../net/protocol'
-import { sample, sound } from '../audio'
-import { clamp, lerp, Q, type Vec3 } from '../render/math'
-import { burst, flyChips, hitstop, punch, rnd, shake, stamp, type StampOptions, updateFlyers } from './effects'
+import { sample, sound } from '../../kit/audio'
+import { clamp, lerp, Q, type Vec3 } from '../../kit/render/math'
+import { burst, flyChips, hitstop, punch, rnd, shake, stamp, type StampOptions, updateFlyers } from '../../kit/scene/effects'
 import { freeSpot, seatSpot } from './fit'
 import { boardPose, cardObj, claim, discPose, downQ, hourglassSpot, leanTo, type Pose, seatCardPose, setFace, yawQ } from './place'
 import type { PokerScene } from './PokerScene'
-import { type CardObj, liftZ, type World } from './world'
+import { type CardObj, liftZ, type World } from '../../kit/scene/world'
 
 const PI = Math.PI
 

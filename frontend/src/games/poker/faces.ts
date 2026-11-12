@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { CHAOS_CARDS, type ChaosCard, type ChaosText } from './render/art'
+import { CHAOS_CARDS, type ChaosCard, type ChaosText } from '../kit/render/art'
 
 /** What each chaos card's painted face says, in the player's language. */
 export function cardFaces(t: TFunction): Record<ChaosCard, ChaosText> {

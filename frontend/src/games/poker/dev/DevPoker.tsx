@@ -12,11 +12,11 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cardFaces } from '../faces'
-import { paintArt } from '../render/art'
-import { PokerRenderer } from '../render/Renderer'
+import { paintArt } from '../../kit/render/art'
+import { TableRenderer } from '../../kit/render/Renderer'
 import { SCENARIOS, type ScenarioName } from '../scene/harness'
 import { PokerScene } from '../scene/PokerScene'
-import type { Beat } from '../scene/world'
+import type { Beat } from '../../kit/scene/world'
 import { Stage } from '../scene/stage'
 import { TableController } from '../scene/sync'
 import { makeWords } from '../words'
@@ -42,8 +42,8 @@ export function DevPoker() {
     const phone = params.has('phone')
     let raf = 0
     let alive = true
-    let renderer: PokerRenderer
-    try { renderer = new PokerRenderer(cv, { art: () => paintArt(cardFaces(t)) }) } catch { return }
+    let renderer: TableRenderer
+    try { renderer = new TableRenderer(cv, { art: () => paintArt(cardFaces(t)) }) } catch { return }
     const format = (n: number) => new Intl.NumberFormat(i18n.language).format(n)
     const scene = new PokerScene({ renderer, phone, reduced: false, format })
     scene.world.trace = window.__pokerTrace = []
