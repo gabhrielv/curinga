@@ -4,6 +4,9 @@
  *   ?s=<scenario>&v=<view index>   start at that view (default six_seats, its last view)
  *   ?play=1   tell the following views one by one (→ tells the next one)
  *   ?phone=1   the phone's table    ?light=1   the light mode    ?bench=1   frame times in window.__pokerFrames
+ *   ?t=<seconds>   a frozen clock, for captures that must not move on their own: the table settles in
+ *     fixed steps, the world's time is set to t, one frame is drawn in the full mode and the loop
+ *     stops; window.__pokerFrozen says the frame is there
  *   the beats of each win and ceremony in window.__pokerTrace (the review's captures wait on them) */
 
 import { useEffect, useRef } from 'react'
@@ -19,7 +22,7 @@ import { TableController } from '../scene/sync'
 import { makeWords } from '../words'
 
 declare global {
-  interface Window { __pokerFrames?: number[]; __pokerTrace?: Beat[] }
+  interface Window { __pokerFrames?: number[]; __pokerTrace?: Beat[]; __pokerFrozen?: boolean }
 }
 
 const BOTS = ['A Rocha', 'O Maníaco', 'Maria Eduarda Albuquerque', 'O Pescador', 'O Maníaco 2', 'O Pescador 2']
@@ -32,7 +35,8 @@ export function DevPoker() {
     if (!cv) return
     const params = new URLSearchParams(window.location.search)
     const scenario = SCENARIOS[(params.get('s') ?? 'six_seats') as ScenarioName] ?? SCENARIOS.six_seats
-    const play = params.has('play')
+    const frozen = params.has('t') ? Number(params.get('t')) : null
+    const play = params.has('play') && frozen === null
     const start = Number(params.get('v') ?? (play ? 0 : -1))
     let next = (start < 0 ? scenario.views.length + start : start) + 1
     const phone = params.has('phone')
@@ -55,9 +59,17 @@ export function DevPoker() {
     const fit = () => scene.resize(window.innerWidth, window.innerHeight, Math.min(phone ? 4 : 2, window.devicePixelRatio || 1), { top: 0, right: 0, bottom: 0, left: 0 })
     void renderer.init().then(() => {
       if (!alive) return
-      if (params.has('light')) renderer.setLight(true)
+      if (frozen !== null) renderer.setLight(false)
+      else if (params.has('light')) renderer.setLight(true)
       fit()
       ctl.apply(scenario.views[next - 1]!, {})
+      if (frozen !== null) {
+        for (let i = 0; i < 240; i++) scene.step(1 / 60)
+        scene.world.time = frozen
+        scene.render()
+        window.__pokerFrozen = true
+        return
+      }
       window.addEventListener('resize', fit)
       window.addEventListener('keydown', onKey)
       if (play) timer = window.setInterval(() => { if (!ctl.busy) tellNext() }, 900)
