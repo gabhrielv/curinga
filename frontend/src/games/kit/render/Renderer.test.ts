@@ -9,6 +9,8 @@ import { TableRenderer } from './Renderer'
 function fakeGl() {
   const live = new Map<string, number>()
   let draws = 0
+  /** The last value each uniform was given, by name. */
+  const uniforms = new Map<string, unknown>()
   const gl = new Proxy({} as Record<string, unknown>, {
     get(_, key: string) {
       if (/^[A-Z]/.test(key)) return 1 // the enums (FRAMEBUFFER_COMPLETE included)
@@ -20,7 +22,8 @@ function fakeGl() {
       if (key.startsWith('draw')) return () => { draws++ }
       if (key === 'getShaderParameter' || key === 'getProgramParameter') return () => true
       if (key === 'checkFramebufferStatus') return () => 1
-      if (key === 'getUniformLocation') return () => ({})
+      if (key === 'getUniformLocation') return (_p: unknown, name: string) => ({ name })
+      if (/^uniform\d/.test(key)) return (loc: { name: string } | null, ...v: unknown[]) => { if (loc) uniforms.set(loc.name, v.length === 1 ? v[0] : v) }
       if (key === 'getExtension') return () => null
       if (key === 'getParameter') return () => 4096
       if (key === 'isContextLost') return () => false
@@ -28,7 +31,7 @@ function fakeGl() {
     },
   })
   const counts = () => Object.fromEntries([...live].filter(([, n]) => n !== 0))
-  return { gl: gl as unknown as WebGL2RenderingContext, live, counts, draws: () => draws, lose: () => live.clear() }
+  return { gl: gl as unknown as WebGL2RenderingContext, live, counts, uniforms, draws: () => draws, lose: () => live.clear() }
 }
 
 /** Painted art without a 2D canvas: blank sources of the right kinds. */
@@ -106,5 +109,101 @@ describe('TableRenderer', () => {
         expect(wz).toBeCloseTo(z, 6)
       }
     }
+  })
+
+  describe("the felt's print", () => {
+    const RECT: [number, number, number, number] = [-3.1, -5.7, 6.2, 11.4]
+    const sheet = () => document.createElement('canvas')
+
+    it('the print keeps the old texture while it burns, and frees both on dispose', async () => {
+      const { r, fake } = await ready()
+      const textures = () => fake.live.get('Texture') ?? 0
+      const none = textures()
+      r.setPrint(sheet(), RECT, false)
+      expect(textures()).toBe(none + 1)
+      r.printMix = 0.6
+      r.setPrint(sheet(), RECT, true)
+      // the old sheet stays on the GPU, and the burn starts from nothing
+      expect(textures()).toBe(none + 2)
+      expect(r.printMix).toBe(0)
+      r.frame(frame())
+      expect(textures()).toBe(none + 2)
+      expect(fake.uniforms.get('uPrintMix')).toBe(0)
+      // burned through: the old sheet goes with the first frame after it
+      r.printMix = 1
+      r.frame(frame())
+      expect(textures()).toBe(none + 1)
+      r.setPrint(sheet(), RECT, true)
+      expect(textures()).toBe(none + 2)
+      r.dispose()
+      expect(fake.counts()).toEqual({})
+    })
+
+    it('a print set without burn frees the old one at once', async () => {
+      const { r, fake } = await ready()
+      const textures = () => fake.live.get('Texture') ?? 0
+      r.setPrint(sheet(), RECT, false)
+      const one = textures()
+      r.setPrint(sheet(), RECT, false)
+      expect(textures()).toBe(one)
+      // and a burn cut short by a new sheet leaves only the new one
+      r.setPrint(sheet(), RECT, true)
+      r.setPrint(sheet(), RECT, false)
+      expect(textures()).toBe(one)
+      expect(r.printMix).toBe(1)
+    })
+
+    it('a table with no print draws none, and a printed one says where its sheet lies', async () => {
+      const { r, fake } = await ready()
+      r.frame(frame())
+      expect(fake.uniforms.get('uPrintR')).toEqual([0, 0, 0, 0])
+      r.setPrint(sheet(), RECT, false)
+      r.frame(frame())
+      expect(fake.uniforms.get('uPrintR')).toEqual(RECT)
+    })
+
+    it('the print is uploaded again after the context comes back, the burning one too', async () => {
+      const { r, canvas, fake } = await ready()
+      r.setPrint(sheet(), RECT, false)
+      r.setPrint(sheet(), RECT, true)
+      r.printMix = 0.4
+      const before = fake.counts()
+      fake.lose()
+      canvas.dispatchEvent(new Event('webglcontextlost', { cancelable: true }))
+      canvas.dispatchEvent(new Event('webglcontextrestored'))
+      expect(fake.counts()).toEqual(before)
+      expect(r.printMix).toBe(0.4)
+      r.dispose()
+      expect(fake.counts()).toEqual({})
+    })
+  })
+
+  it('tells the shader the rows of the chip atlas it was given, two when the art does not say', async () => {
+    const { r, fake } = await ready()
+    r.frame(frame())
+    expect(fake.uniforms.get('uChipGrid')).toEqual([4, 2])
+    r.dispose()
+    const tall = fakeGl()
+    const canvas = document.createElement('canvas')
+    vi.spyOn(canvas, 'getContext').mockReturnValue(tall.gl as unknown as RenderingContext)
+    const withTokens = new TableRenderer(canvas, { art: async () => ({ ...(await art()), chipRows: 4 }) })
+    await withTokens.init()
+    withTokens.resize(800, 600, 1)
+    withTokens.setTable({ a: 3, b: 5.6, exp: 5 })
+    withTokens.frame(frame())
+    expect(tall.uniforms.get('uChipGrid')).toEqual([4, 4])
+  })
+
+  it('the top-down switch only changes uniforms', async () => {
+    const { r, fake } = await ready()
+    expect(r.topDown).toBe(false)
+    r.frame(frame())
+    const before = fake.counts()
+    expect(fake.uniforms.get('uSpecK')).toBe(1)
+    r.topDown = true
+    r.frame(frame())
+    // no other program, mesh or texture: the same shaders, told the camera looks straight down
+    expect(fake.counts()).toEqual(before)
+    expect(fake.uniforms.get('uSpecK')).toBe(0.35)
   })
 })

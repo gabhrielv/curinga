@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { ATLAS, cardCell } from './art'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ATLAS, cardCell, CHIP_ATLAS, CHIP_CELL, type ChaosFace, paintArt, TOKEN_CELL } from './art'
 
 const GAME = ['game.first', 'game.second', 'game.third', 'game.fourth']
 
@@ -27,5 +27,145 @@ describe('the card atlas', () => {
 
   it('refuses a card code it does not know', () => {
     expect(() => cardCell('1X')).toThrow()
+  })
+})
+
+/* ---------- what the art paints: jsdom has no 2D canvas, so a stand-in writes down every call and every
+   property set, per canvas; the pixels are the GPU pixel diff's (scripts/kit-pixel-diff.mjs) ---------- */
+const logs = new WeakMap<HTMLCanvasElement, string[]>()
+function recorder(cv: HTMLCanvasElement): CanvasRenderingContext2D {
+  const log = logs.get(cv) ?? []
+  logs.set(cv, log)
+  const state: Record<string, unknown> = { font: '10px sans-serif' }
+  const px = () => Number(/(\d+(?:\.\d+)?)px/.exec(String(state.font))?.[1] ?? 10)
+  return new Proxy(state, {
+    set(t, key: string, value) { t[key] = value; log.push(`${key}=${String(value)}`); return true },
+    get(t, key: string) {
+      if (key in t) return t[key]
+      if (key === 'measureText') return (text: string) => ({ width: text.length * px() * 0.5 })   // a query: not a drawing
+      if (key === 'getImageData') return (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) })
+      if (key === 'createRadialGradient') {
+        return (...a: number[]) => { log.push(`createRadialGradient(${a.join(',')})`); return { addColorStop: (...s: unknown[]) => { log.push(`addColorStop(${s.join(',')})`) } } }
+      }
+      return (...a: unknown[]) => { log.push(`${key}(${a.map((v) => (typeof v === 'object' ? 'o' : String(v))).join(',')})`) }
+    },
+  }) as unknown as CanvasRenderingContext2D
+}
+/** A short digest of a list of calls (cyrb53), for the fixtures: the calls of the code before a change. */
+function digest(calls: readonly string[]): string {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57
+  for (const call of calls) {
+    for (let i = 0; i <= call.length; i++) {
+      const ch = i < call.length ? call.charCodeAt(i) : 10
+      h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677)
+    }
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  return `${calls.length}:${(h2 >>> 0).toString(16).padStart(8, '0')}${(h1 >>> 0).toString(16).padStart(8, '0')}`
+}
+/** The calls painted inside one atlas cell: from the translate to the cell (its corner, or its centre) to its restore.
+ * `clip`: the card atlas clips each cell right after moving to it (a card's own drawing also moves by a card's size). */
+function cellCalls(log: readonly string[], at: string, clip = false): string[] {
+  const from = log.findIndex((c, i) => c === `translate(${at})` && (!clip || log[i + 2] === `rect(0,0,${ATLAS.cw},${ATLAS.ch})`))
+  if (from < 0) return []
+  let depth = 1
+  for (let i = from + 1; i < log.length; i++) {
+    if (log[i] === 'save()') depth++
+    if (log[i] === 'restore()' && --depth === 0) return log.slice(from, i + 1)
+  }
+  return log.slice(from)
+}
+async function painted(chaos: readonly ChaosFace[], opts?: Parameters<typeof paintArt>[1]) {
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) { return recorder(this) } as never)
+  const art = await paintArt(chaos, opts)
+  return { cards: logs.get(art.cards as HTMLCanvasElement)!, chips: logs.get(art.chips as HTMLCanvasElement)!, chipSheet: art.chips as HTMLCanvasElement, chipRows: art.chipRows }
+}
+const corner = (cell: number) => `${(cell % ATLAS.cols) * ATLAS.cw},${Math.floor(cell / ATLAS.cols) * ATLAS.ch}`
+const chipCentre = (cell: number) => `${(cell % CHIP_ATLAS.cols) * CHIP_ATLAS.cs + CHIP_ATLAS.cs / 2},${Math.floor(cell / CHIP_ATLAS.cols) * CHIP_ATLAS.cs + CHIP_ATLAS.cs / 2}`
+
+const POKER: ChaosFace[] = [
+  { id: 'game.first', figure: 'spy', name: 'First', desc: ['one', 'two'] },
+  { id: 'game.second', figure: 'wild', name: 'Second card', desc: ['one', 'two'] },
+  { id: 'game.third', figure: 'inv', name: 'Third', desc: ['one', 'two'] },
+  { id: 'game.fourth', figure: 'three', name: 'Fourth', desc: ['one', 'two'] },
+]
+const BJ21: ChaosFace[] = [
+  { id: 'blackjack.moving_target', figure: 'moving', name: 'Limite móvel', desc: ['O alvo vira', '19 ou 25'] },
+  { id: 'blackjack.cursed_card', figure: 'cursed', name: 'Amaldiçoada', desc: ['A carta marcada', 'custa uma aposta'] },
+  { id: 'blackjack.drunk_dealer', figure: 'drunk', name: 'Dealer bêbado', desc: ['Pede até 18', 'ou para no 15'] },
+  { id: 'blackjack.bust_insurance', figure: 'insure', name: 'Seguro', desc: ['Devolve a última', 'carta, uma vez'] },
+]
+// the calls of the art as it was before the 21's look came in (PR #117), taken with this recorder
+const CLASSIC_CARDS = '17318:beaf370fa88969a7'
+const POKER_CHIPS = '363:129e7cb6af6fa9b9'
+const SB_DISC = '20:b487ab7ab7d38493'
+
+describe('what the art paints', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('the classic deck is unchanged', async () => {
+    const { cards } = await painted(POKER)
+    expect(digest(cards)).toBe(CLASSIC_CARDS)
+    // and classic is what a game gets when it does not ask
+    vi.restoreAllMocks()
+    expect(digest((await painted(POKER, { cardStyle: 'classic' })).cards)).toBe(CLASSIC_CARDS)
+  })
+
+  it('the jumbo deck has its own cell for each card, the four 21 chaos cards and the SEGURO token', async () => {
+    const ids = BJ21.map((c) => c.id)
+    const codes = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'].flatMap((r) => ['S', 'H', 'D', 'C'].map((s) => r + s))
+    const cells = [...codes, 'joker', 'back', 'chaosBack', ...ids].map((code) => cardCell(code, ids))
+    expect(new Set(cells).size).toBe(cells.length)
+    expect(ids.map((id) => cardCell(id, ids))).toEqual([55, 56, 57, 58])
+    const { cards, chips } = await painted(BJ21, { cardStyle: 'jumbo', tokens: true })
+    // every face carries the jumbo index (the rank a third of the card), twice, and none the classic one
+    for (const code of codes) {
+      const calls = cellCalls(cards, corner(cardCell(code)), true)
+      const rank = code[0] === 'T' ? '10' : code[0]!
+      expect(calls.filter((c) => c === `fillText(${rank},74,138)`), code).toHaveLength(2)
+      expect(calls, code).toContain(`font=700 ${rank === '10' ? 112 : 140}px 'Josefin Sans', 'Trebuchet MS', sans-serif`)
+      expect(calls, code).not.toContain(`fillText(${rank},44,72)`)
+    }
+    // the backs are the house's own, whatever the deck
+    expect(cellCalls(cards, corner(52), true)).toEqual(cellCalls((await painted(POKER)).cards, corner(52), true))
+    // the 21's four chaos cards, each with its name on its own cell
+    BJ21.forEach((c, i) => expect(cellCalls(cards, corner(55 + i), true).some((call) => call.startsWith(`fillText(${c.name},`)), c.id).toBe(true))
+    // each figure is its own drawing
+    expect(new Set(BJ21.map((_, i) => digest(cellCalls(cards, corner(55 + i), true).filter((c) => !c.startsWith('fillText')))).values()).size).toBe(4)
+    // the token: a cell of the chip atlas that no chip and no disc has
+    expect(TOKEN_CELL.seguro).toBeGreaterThan(Math.max(CHIP_CELL.D, CHIP_CELL.SB, CHIP_CELL.BB))
+    expect(TOKEN_CELL.seguro).toBeLessThan(CHIP_ATLAS.cols * CHIP_ATLAS.rowsWithTokens)
+    expect(cellCalls(chips, chipCentre(TOKEN_CELL.seguro))).toContain('fillText(SEGURO,0,62)')
+  })
+
+  it('a long chaos card name shrinks to fit its card', async () => {
+    const long: ChaosFace[] = [{ id: 'game.long', figure: 'moving', name: 'An unreasonably long name', desc: ['one', 'two'] }]
+    const calls = cellCalls((await painted(long)).cards, corner(55), true)
+    const at = calls.findIndex((c) => c.startsWith('fillText(An unreasonably long name,'))
+    const font = calls.slice(0, at).findLast((c) => c.startsWith('font='))!
+    const size = Number(/(\d+)px/.exec(font)![1])
+    // the recorder's letters are half their size wide: the name fits the card's width less its margins, or stops at 28
+    expect(size).toBeLessThan(40)
+    expect(size === 28 || 'An unreasonably long name'.length * size * 0.5 <= ATLAS.cw - 44).toBe(true)
+  })
+
+  it('the SEGURO token leaves the SB disc\'s cell as it was', async () => {
+    const { chips, chipSheet, chipRows } = await painted(BJ21, { cardStyle: 'jumbo', tokens: true })
+    const token = chips.indexOf(`translate(${chipCentre(TOKEN_CELL.seguro)})`)
+    expect(token).toBeGreaterThan(0)
+    // every chip and disc the poker has is painted as before, in the same cells; the token comes after them
+    expect(digest(chips.slice(0, token - 1))).toBe(POKER_CHIPS)
+    expect(digest(cellCalls(chips, chipCentre(CHIP_CELL.SB)))).toBe(SB_DISC)
+    expect(cellCalls(chips, chipCentre(CHIP_CELL.SB))).toContain('fillText(SB,0,6)')
+    // the sheet has the room for it, its cells the same size, and says how many rows it has
+    expect([chipSheet.width, chipSheet.height]).toEqual([CHIP_ATLAS.cols * CHIP_ATLAS.cs, CHIP_ATLAS.rowsWithTokens * CHIP_ATLAS.cs])
+    expect(chipRows).toBe(CHIP_ATLAS.rowsWithTokens)
+    // a game without tokens keeps the sheet it had: the same size, the same calls, no token
+    vi.restoreAllMocks()
+    const poker = await painted(POKER)
+    expect([poker.chipSheet.width, poker.chipSheet.height]).toEqual([CHIP_ATLAS.cols * CHIP_ATLAS.cs, CHIP_ATLAS.rows * CHIP_ATLAS.cs])
+    expect(poker.chipRows).toBe(CHIP_ATLAS.rows)
+    expect(digest(poker.chips)).toBe(POKER_CHIPS)
   })
 })

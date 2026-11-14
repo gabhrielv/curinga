@@ -1,7 +1,7 @@
 /** What a table's scene needs of a renderer, and a stand-in for the tests that draws nothing: it has
  * only the camera's math, keeps the plates as text and counts the frames. */
 
-import type { Frame, Stamp, TableShape } from '../render/frame'
+import type { Frame, PrintRect, Stamp, TableShape } from '../render/frame'
 import type { Vec2, Vec3 } from '../render/math'
 import type { Camera } from '../render/Renderer'
 
@@ -9,8 +9,11 @@ import type { Camera } from '../render/Renderer'
 export interface RendererLike {
   camera: Camera
   light: boolean
+  topDown: boolean
+  printMix: number
   size: { w: number; h: number; dpr: number }
   onRestored: (() => void) | null
+  setPrint(canvas: HTMLCanvasElement, rect: PrintRect, burn: boolean): void
   resize(w: number, h: number, dpr: number): void
   setTable(shape: TableShape): void
   frame(f: Frame): void
@@ -26,6 +29,10 @@ export interface RendererLike {
 export class StubRenderer implements RendererLike {
   camera: Camera = { cx: 0, cy: 0, scale: 100, roll: 0, shakeX: 0, shakeY: 0, elev: 45 }
   light = false
+  topDown = false
+  printMix = 1
+  /** The prints set, in order: where each lies and whether it burned in. */
+  prints: { rect: PrintRect; burn: boolean }[] = []
   size = { w: 1, h: 1, dpr: 1 }
   onRestored: (() => void) | null = null
   frames: Frame[] = []
@@ -33,6 +40,10 @@ export class StubRenderer implements RendererLike {
   keepFrames = false
   resize(w: number, h: number, dpr: number): void { this.size = { w, h, dpr } }
   setTable(): void {}
+  setPrint(_canvas: HTMLCanvasElement, rect: PrintRect, burn: boolean): void {
+    this.prints.push({ rect, burn })
+    this.printMix = burn && this.prints.length > 1 ? 0 : 1
+  }
   frame(f: Frame): void { if (this.keepFrames) this.frames.push(f) }
   toScreen(x: number, y: number, z: number): Vec2 {
     const c = this.camera, S = Math.sin((c.elev * Math.PI) / 180), C = Math.cos((c.elev * Math.PI) / 180)

@@ -151,6 +151,8 @@ export interface Part {
   age: number
   size: number
   grow?: number
+  /** Smoke only: the mint light of chaos smoke (the frame's particle g). */
+  mintK?: number
   col: Vec3
   kind: number
   seed: number

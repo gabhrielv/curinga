@@ -1,5 +1,7 @@
-/** The poker table's shaders, verbatim from the approved `poker-motor` mockup (render.js). The
- * mesh shader switches on the material id (mesh.ts). Passes: the lamp's shadow map, opaque meshes,
+/** The tables' shaders, from the approved `poker-motor` mockup (render.js), with the 21's look
+ * (`21-motor`) as options the poker leaves off: uSpecK under 1 says the camera looks straight down,
+ * uPrintR lays a printed sheet on the felt, a card's negative burn scorches it. The mesh shader
+ * switches on the material id (mesh.ts). Passes: the lamp's shadow map, opaque meshes,
  * glass that refracts the opaque image, particles, light in the smoke, bloom, and the post. */
 
 export const NOISE = `
@@ -52,6 +54,7 @@ uniform vec3 uLamp; uniform float uLampI; uniform vec2 uCone; uniform vec3 uLamp
 uniform float uSE, uCE, uTime, uPx, uUp, uAmb, uDim;
 uniform vec4 uSpot;                  // world x, z, radius, strength: the winner's spotlight
 uniform vec4 uMint;                  // chaos light: world position, strength
+uniform float uSpecK;                // the lamp's highlights: 1, or less when the camera looks straight down onto flat faces
 vec3 mintAt(vec3 P, vec3 N){
   if (uMint.w <= 0.001) return vec3(0.);
   vec3 d = uMint.xyz - P; float dist = length(d);
@@ -85,7 +88,7 @@ vec3 specGGX(vec3 N, vec3 L, vec3 V, float rough, vec3 F0){
   float a = max(rough*rough, 0.002); float D = D_GGX(nh, a); float k = a*0.5;
   float G = nl/(nl*(1.-k)+k) * nv/(nv*(1.-k)+k);
   vec3 F = F0 + (1. - F0)*pow(1. - vh, 5.);
-  return D*G*F / (4.*nv*max(nl, 1e-3)) * nl;
+  return D*G*F / (4.*nv*max(nl, 1e-3)) * nl * uSpecK;
 }
 // what glossy things reflect: a dark salon, the lamp's shade glowing above, two soft tall panels, the green table below
 vec3 envSalon(vec3 R, float rough){
@@ -93,7 +96,7 @@ vec3 envSalon(vec3 R, float rough){
   vec3 toLamp = normalize(uLamp - vec3(0., 0.5, 0.));
   float l = max(dot(R, toLamp), 0.);
   float sharp = mix(400., 12., rough);
-  c += uLampC * (pow(l, sharp) * mix(9., 0.6, rough) + pow(l, 6.) * 0.18) * uLampI;
+  c += uLampC * (pow(l, sharp) * mix(9., 0.6, rough) * (uSpecK < 0.99 ? 0.02 : 1.) + pow(l, 6.) * 0.18) * uLampI;   // seen from above, flat faces would mirror the lamp itself
   c += uLampC * smoothstep(0.55, 0.95, R.y) * 0.10 * uLampI;                                    // the shade's warm inside
   float band = smoothstep(-0.1, 0.2, R.y) * smoothstep(0.75, 0.40, R.y);
   c += vec3(0.42,0.38,0.31) * band * (smoothstep(0.35, 0.6, R.x)*smoothstep(0.95, 0.72, R.x) + 0.6*smoothstep(-0.35, -0.6, R.x)*smoothstep(-0.95, -0.74, R.x)) * mix(0.55, 0.12, rough);
@@ -108,10 +111,12 @@ in vec3 vW; in vec3 vN; in vec2 vUv; flat in float vMat; in vec4 vA; in vec4 vB;
 layout(location=0) out vec4 o;
 uniform sampler2D uCards, uChips, uLabels, uStamp, uDetail, uLeather;
 uniform vec3 uChipBody[5], uChipIns[5];
+uniform vec2 uChipGrid;              // the chip atlas's cells across and down
 uniform vec2 uAB;                    // the felt's semi-axes
 uniform float uExp;                  // the outline's exponent: 2 an ellipse, more a rounded rectangle
 uniform vec4 uMarks[12]; uniform int uMarkN;   // marks on the felt: x, z, radius, kind+strength
 uniform float uStampK;               // the stamp's bevel light sweep
+uniform sampler2D uPrint, uPrintOld; uniform vec4 uPrintR; uniform float uPrintMix;   // the felt's printing (r gold ink, g mint light) over a world rect x, z, w, h (w 0: none), and how far the old sheet has burned into the new one
 ${NOISE}
 ${LIGHTING}
 vec3 srgb(vec3 c){ return pow(c, vec3(2.2)); }
@@ -141,6 +146,7 @@ void main(){
   float soft = (m == 0. || m == 2. || m == 3.) ? 2.2 : 1.4;
   float sh = m == 18. ? 1. : shadowAt(vSh, soft);
   float lit = atten * sh;
+  bool topDown = uSpecK < 0.99;
   vec3 col = vec3(0.); float alpha = 1.; float reflK = 0.05;
   vec3 amb = vec3(0.010, 0.013, 0.012) * uAmb;
   vec3 up = vec3(0.08, 1.0, 0.82) * uUp;                       // the inverted hand: a mint light from under the table
@@ -158,6 +164,25 @@ void main(){
     // a fine printed gold line inside the edge
     float lineD = abs(sd + 0.62) - 0.011;
     float ink = smoothstep(uPx * 1.2, -uPx * 0.6, lineD);
+    // the table's printing: gold ink laid into the nap, and the chaos's mint light shining through its letters
+    vec4 pr = vec4(0.); float prEmber = 0., prFlare = 0.;
+    if (uPrintR.z > 0.) {
+      vec2 puv = vec2((q.x - uPrintR.x) / uPrintR.z, 1. - (q.y - uPrintR.y) / uPrintR.w);
+      float inPr = step(0., puv.x) * step(puv.x, 1.) * step(0., puv.y) * step(puv.y, 1.);
+      pr = texture(uPrint, puv) * inPr;
+      // a rule changes: the old letters burn away along a ragged front and the new ones show through it
+      if (uPrintMix < 0.999) {
+        vec4 po = texture(uPrintOld, puv) * inPr;
+        float diff = smoothstep(0.02, 0.2, abs(po.r - pr.r) + abs(po.g - pr.g));
+        float nb = fbm3(q * 1.6 + 4.3) * 0.8 + 0.2 * vnoise(q * 11.);
+        float front = uPrintMix * 1.5 - 0.25;
+        float burnt = smoothstep(front + 0.015, front - 0.035, nb);
+        prEmber = smoothstep(0.07, 0.0, abs(nb - front)) * max(po.r, po.g) * diff;
+        prFlare = smoothstep(0.16, 0.0, front - nb) * burnt * pr.g * diff;
+        pr = mix(po, pr, burnt);
+      }
+      ink = max(ink, pr.r * (0.82 + 0.18 * fib));
+    }
     // the wear of the lamp's pool: the nap a touch lighter where hands rest, darker toward the rail
     base *= 1. - 0.25 * smoothstep(-0.9, 0.0, sd);
     float nl = max(dot(Nf, L), 0.) * 0.8 + 0.2;
@@ -165,6 +190,10 @@ void main(){
     col += uLampC * lit * fib * 0.012;                                             // stray fibres catch the light
     vec3 goldInk = vec3(0.55, 0.40, 0.12);
     col = mix(col, goldInk * (lit * 0.9 + 0.02) + specGGX(vec3(0,1,0), L, V, 0.35, vec3(0.8,0.6,0.25)) * lit * 0.5, ink * 0.85);
+    if (uPrintR.z > 0.) {
+      col = mix(col, vec3(0.05, 0.55, 0.40) * (lit * 0.55 + 0.05) + vec3(0.06, 0.62, 0.46) * 0.18, pr.g * 0.92);   // the mint letters: their own light, no halo
+      col += vec3(2.4, 0.85, 0.22) * prEmber * 1.6 + vec3(0.25, 2.0, 1.5) * prFlare;
+    }
     // marks laid on the felt: scorched suit, light rings, mint glow
     for (int i = 0; i < 12; i++) { if (i >= uMarkN) break; vec4 mk = uMarks[i];
       float r = length(q - mk.xy) / mk.z; float kind = floor(mk.w); float k = fract(mk.w) * 1.25;
@@ -199,7 +228,9 @@ void main(){
     vec3 F0 = m == 9. ? vec3(1.0, 0.80, 0.40) : vec3(0.95, 0.74, 0.40);
     float rough = 0.22 + 0.08 * brush;
     vec3 R = reflect(-V, N);
-    col = F0 * envSalon(R, rough) * (0.85 + 0.3 * brush) + specGGX(N, L, V, rough, F0) * lit * uLampC + F0 * lit * max(dot(N, L), 0.) * 0.10;
+    vec3 hl = specGGX(N, L, V, rough, F0) * lit * uLampC;
+    if (topDown) hl = min(hl, vec3(0.9));
+    col = F0 * envSalon(R, rough) * (0.85 + 0.3 * brush) + hl + F0 * lit * max(dot(N, L), 0.) * 0.10;
     col += up * F0 * upK * 1.2; reflK = 0.22;
   } else if (m == 3. || m == 22.) {
     // ---- rosewood under a clear lacquer (22: ebony)
@@ -233,6 +264,15 @@ void main(){
       alb = mix(alb, vec3(0.02, 0.012, 0.03), smoothstep(0.0, 0.05, n - front_ + 0.11) * smoothstep(0.12, 0.05, n - front_ + 0.11) * 0.8);
       col += vec3(0.2, 3.2, 2.4) * edge;
     }
+    // a negative burn is the cursed card's scorch: its rim chars inward, a mint ember along the char (depth = -burn)
+    if (front && burn < 0.) {
+      float sk = -burn;
+      float n = fbm(uv * 4. + vA.x * 0.37) * 0.45 + max(abs(uv.x - 0.5) * 1.25, abs(uv.y - 0.5) * 1.1);
+      float fr = 0.9 - sk * 0.12;
+      alb = mix(alb, vec3(0.025, 0.018, 0.02), smoothstep(fr - 0.03, fr + 0.05, n));
+      alb = mix(alb, alb * vec3(0.62, 0.5, 0.4), smoothstep(fr - 0.14, fr, n) * 0.6);
+      col += vec3(0.2, 2.6, 1.9) * smoothstep(0.035, 0.0, abs(n - fr)) * sk;
+    }
     vec3 Nc = N;
     if (vB.y > 0.5 && gSpot < 1.) lit /= max(gSpot, 0.1);     // a winning card keeps its light under the ceremony's spot
     if (dot(Nc, V) < 0.) Nc = -Nc;
@@ -240,19 +280,24 @@ void main(){
     // a dark rim at the edge: the stock's thickness
     float rimE = smoothstep(-0.006, 0.0, corner) + smoothstep(0.012, 0.0, min(min(uv.x, 1.-uv.x)*0.62, min(uv.y, 1.-uv.y)*0.87));
     col += alb * (lit * nl * 0.92 + amb.g * 5. + max(vA.w, 0.) * 0.45) * (1. - 0.25 * clamp(rimE, 0., 1.));
-    col += specGGX(Nc, L, V, 0.30, vec3(0.045)) * lit * uLampC * 1.1;
+    if (topDown) col += min(specGGX(Nc, L, V, 0.45, vec3(0.045)) * lit * uLampC * 0.35, vec3(0.05));   // from above the coat's highlight would wash the ink out
+    else col += specGGX(Nc, L, V, 0.30, vec3(0.045)) * lit * uLampC * 1.1;
     // coated stock: a broad soft sheen, never a mirror of the lamp that would wash the ink out
     col += min(envSalon(reflect(-V, Nc), 0.95), vec3(0.4)) * 0.03;
     // highlights: a gold glow (winning cards), a mint glow (the wild card)
     float rimG = smoothstep(0.03, 0.0, min(min(uv.x, 1.-uv.x)*0.62, min(uv.y, 1.-uv.y)*0.87));
     col += vec3(0.85, 0.62, 0.24) * (rimG * 1.1 + 0.06) * vB.y;
     col += vec3(0.18, 1.0, 0.8) * (rimG * 1.2 + 0.05) * vB.z;
-    col += up * alb * upK * 0.8; reflK = 0.3;
-    if (vA.w < 0.) col *= 1. + vA.w;            // a card stepping back into the dark
+    if (topDown) col = mix(col, col * vec3(1.0, 0.8, 0.46) + vec3(0.16, 0.1, 0.02), clamp(vB.y - 0.45, 0., 0.8) * 0.75);   // a strong gold reads as a gold card, not as a white one
+    col += up * alb * upK * 0.8; reflK = topDown ? 0.06 : 0.3;
+    if (vA.w < 0.) {                              // a card stepping back into the dark (seen from above the ivory runs hot)
+      if (topDown) { float dk = max(0.06, 1. + vA.w * 1.6); col *= dk * dk; }
+      else col *= 1. + vA.w;
+    }
     alpha = vB.x;
   } else if (m == 6.) {
     // ---- clay chip face, the art embossed by its own tones
-    vec4 t = cell(uChips, vUv, vA.x, vec2(4., 2.));
+    vec4 t = cell(uChips, vUv, vA.x, uChipGrid);
     vec3 alb = srgb(t.rgb);
     float lum = dot(t.rgb, vec3(0.3, 0.59, 0.11));
     vec3 Nb = normalize(N + vec3(dFdx(lum), 0., -dFdy(lum)) * 2.0 * vec3(1., 0., 1.));
@@ -273,10 +318,10 @@ void main(){
     col += up * alb * upK;
     alpha = vB.x;
   } else if (m == 10.) {
-    // ---- the dealer's ivory disc, the blinds' bordeaux lacquer discs (top printed from the chip atlas)
+    // ---- the dealer's ivory disc, the blinds' bordeaux lacquer discs, a token (top printed from the chip atlas)
     bool top = N.y > 0.5 && vLoc.y > 0.02;
     vec3 alb = vA.y > 0.5 ? vec3(0.13, 0.008, 0.018) : vec3(0.82, 0.76, 0.62);
-    if (top) { vec4 t = cell(uChips, vUv, vA.x, vec2(4., 2.)); alb = srgb(t.rgb); }
+    if (top) { vec4 t = cell(uChips, vUv, vA.x, uChipGrid); alb = srgb(t.rgb); }
     float nl = max(dot(N, L), 0.);
     float rough = vA.y > 0.5 ? 0.12 : 0.30;
     col = alb * (lit * nl + amb.g * 5.) + specGGX(N, L, V, rough, vec3(0.04)) * lit * uLampC + envSalon(reflect(-V, N), rough) * 0.15;
@@ -295,7 +340,8 @@ void main(){
     vec4 t = texture(uLabels, (vec2(mod(vA.x, 4.), floor(vA.x / 4.)) * 256. + vec2(0., 768.) + vUv * 256.) / vec2(1024., 1280.));
     vec3 alb = srgb(t.rgb);
     float nl = max(dot(N, L), 0.) * 0.7 + 0.3;
-    col = alb * (lit * nl * 0.9 + 0.26 + 0.14 * lit) + specGGX(N, L, V, 0.10, vec3(0.04)) * lit * uLampC * 0.6 + envSalon(reflect(-V, N), 0.06) * 0.08;
+    if (topDown) col = alb * (min(lit, 2.5) * nl * 0.9 + 0.26 + 0.14 * min(lit, 2.5)) + min(specGGX(N, L, V, 0.10, vec3(0.04)) * lit * uLampC * 0.6, vec3(0.06)) + envSalon(reflect(-V, N), 0.06) * 0.08;
+    else col = alb * (lit * nl * 0.9 + 0.26 + 0.14 * lit) + specGGX(N, L, V, 0.10, vec3(0.04)) * lit * uLampC * 0.6 + envSalon(reflect(-V, N), 0.06) * 0.08;
     col *= 1. - vB.z * 0.75;                       // a folded or eliminated seat dims
     col += vec3(1.4, 1.0, 0.45) * vB.y * 0.25;     // the seat on turn: its portrait glows warm
   } else if (m == 14.) {
@@ -401,9 +447,15 @@ void main(){
     vec3 R = reflect(-V, Nb);
     vec3 Ls = normalize(V + vec3(-0.45, 0.6, 0.1));                 // a key light from the upper left, for the bevel
     float key = max(dot(Nb, Ls), 0.);
-    col = F0 * (0.10 + 0.55 * key + 0.25 * max(lit, 0.3) * max(dot(Nb, L), 0.)) + F0 * envSalon(R, 0.25) * 0.8 + specGGX(Nb, Ls, V, 0.22, F0) * 0.9 + specGGX(Nb, L, V, 0.2, F0) * lit * uLampC * 0.8;
+    if (topDown) {
+      // from straight above the flat faces would mirror the key and the lamp into the camera and burn to white
+      float topK = 0.22;
+      col = F0 * (0.10 + 0.55 * key * mix(1., 0.55, 1. - topK) + 0.25 * max(lit, 0.3) * max(dot(Nb, L), 0.) * topK) + F0 * envSalon(R, 0.25) * 0.8 * topK + specGGX(Nb, Ls, V, 0.22, F0) * 0.9 * topK + specGGX(Nb, L, V, 0.2, F0) * lit * uLampC * 0.8 * topK;
+    } else col = F0 * (0.10 + 0.55 * key + 0.25 * max(lit, 0.3) * max(dot(Nb, L), 0.)) + F0 * envSalon(R, 0.25) * 0.8 + specGGX(Nb, Ls, V, 0.22, F0) * 0.9 + specGGX(Nb, L, V, 0.2, F0) * lit * uLampC * 0.8;
     col *= mix(0.35, 1., smoothstep(0.5, 0.56, d));                 // the cut edge reads dark against any ground
-    col = min(col, vec3(1.0));                                        // polished brass, not a light: it never blooms
+    // polished brass, not a light: it never blooms (and from above, where it runs hotter, it keeps its hue)
+    if (topDown) col /= max(1., max(col.r, max(col.g, col.b)));
+    else col = min(col, vec3(1.0));
     // the sweep: a band of light that runs across the letters once
     float sw = exp(-pow((vUv.x - uStampK * 1.4 + 0.2) * 6., 2.)) * smoothstep(0., 0.3, bev + 0.2);
     col += vec3(1.3, 1.05, 0.65) * sw * 0.45;
@@ -532,8 +584,8 @@ void main(){
     float n = fbm(vL * 1.3 + vec2(0., uTime * 0.08) + vCol.a * 17.);
     float m = (1. - smoothstep(0.15, 1., r)) * smoothstep(0.30, 0.75, n + 0.25*(1. - r));
     float li = coneAt(vW);
-    vec3 sc = vec3(0.55, 0.52, 0.47) * (0.04 + li * 0.85);
-    float aa = m * 0.30 * clamp(c.r, 0., 1.);
+    vec3 sc = vec3(0.55, 0.52, 0.47) * (0.04 + li * 0.85) + vec3(0.10, 0.24, 0.20) * c.g;   // chaos smoke (g): its own faint mint light
+    float aa = m * (0.30 + 0.06 * c.g) * clamp(c.r, 0., 1.);
     o = vec4(sc * aa, aa);
   }
   else if (k == 6) { float n = fbm3(vL * 2.2 + c.r * 9.); float m = (1. - smoothstep(0.1, 1., r)) * smoothstep(0.35, 0.75, n + 0.2 * (1. - r)); float li = coneAt(vW); vec3 dc = vec3(0.30, 0.34, 0.28) * (0.04 + li * 0.35); o = vec4(dc * a * m * 0.7, a * m * 0.7); }   // felt dust, lit, wispy

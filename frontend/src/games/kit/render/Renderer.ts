@@ -1,4 +1,4 @@
-/** The poker table's renderer (spec F2 §7.1), from the approved `poker-motor` mockup: a small
+/** The tables' renderer (spec F2 §7.1), from the approved `poker-motor` mockup: a small
  * real-time 3D engine under one lamp. Passes: 1 the lamp's shadow map · 2 opaque meshes with MSAA ·
  * 3 a copy, then glass that refracts it · 4 particles · 5 light in the smoke (quarter size) ·
  * 6 bloom · 7 grade, ripples, spotlight, vignette, a light sharpen.
@@ -7,10 +7,14 @@
  * Without a GPU the browser may still draw WebGL in software: the renderer then runs light (no MSAA,
  * haze or bloom, a 1024 shadow map), and it also goes light after 180 slow frames in a row. When the
  * browser drops the context (a phone's tab in the background), it waits, and rebuilds everything
- * when the context comes back. */
+ * when the context comes back.
+ *
+ * The 21's look (`21-motor`) is here as options a table leaves off: `topDown` for a camera straight
+ * above (elev 90), `setPrint` for a printed felt that burns into its next print as `printMix` runs
+ * 0 to 1, and a card's negative burn for the cursed card's scorch (frame.ts). */
 
-import { type ArtSet, drawMedal, drawPlate, sdfWord } from './art'
-import type { Draw, Frame, MeshName, Stamp, TableShape } from './frame'
+import { type ArtSet, CHIP_ATLAS, drawMedal, drawPlate, sdfWord } from './art'
+import type { Draw, Frame, MeshName, PrintRect, Stamp, TableShape } from './frame'
 import { deleteProgram, fbo, program, type Program, texture } from './gl'
 import { M4, type Mat4, type Vec2, type Vec3 } from './math'
 import {
@@ -22,6 +26,7 @@ import { FS_BLUR, FS_BRIGHT, FS_GLASS, FS_HAZE, FS_MESH, FS_PART, FS_POST, FS_SH
 
 interface GpuMesh { vao: WebGLVertexArrayObject; vb: WebGLBuffer; ib: WebGLBuffer; count: number; type: number }
 interface StampEntry { canvas: HTMLCanvasElement; tex: WebGLTexture | null }
+interface Sheet { canvas: HTMLCanvasElement; rect: PrintRect; tex: WebGLTexture | null }
 interface Packed { first: number; n: number }
 
 export interface Camera {
@@ -41,6 +46,8 @@ const MAX_INST = 6000
 const MAX_PARTS = 4000
 const SLOW_FRAME = 1 / 22
 const SLOW_RUN = 180
+/** The lamp's highlights on a table seen from straight above, where every flat face would mirror them into the camera. */
+const TOP_DOWN_SPEC = 0.35
 
 export class TableRenderer {
   readonly canvas: HTMLCanvasElement
@@ -53,6 +60,12 @@ export class TableRenderer {
   size = { w: 1, h: 1, dpr: 1, pw: 0, ph: 0 }
   /** Called after the context came back and everything was rebuilt (the scene redraws). */
   onRestored: (() => void) | null = null
+  /** The camera looks straight down (the 21): the lamp's highlights on flat faces are held back, so
+   * cards, chips, brass and glass keep their ink and hue. Only uniforms change. */
+  topDown = false
+  /** How far the old print has burned into the new one, 0 to 1 (the scene's timeline runs it after
+   * `setPrint(…, true)`). */
+  printMix = 1
 
   private readonly paint: () => Promise<ArtSet>
   private art: ArtSet | null = null
@@ -69,6 +82,9 @@ export class TableRenderer {
   private readonly inst = new Float32Array(16 * MAX_INST)
   private readonly partData = new Float32Array(12 * MAX_PARTS)
   private readonly stamps = new Map<Stamp, StampEntry>()
+  private print: Sheet | null = null
+  /** The print before this one, kept while it burns away. */
+  private printOld: Sheet | null = null
   // GPU objects that live as long as the context
   private progs: Record<'mesh' | 'shadow' | 'glass' | 'part' | 'haze' | 'bright' | 'blur' | 'post', Program> | null = null
   private meshes: Partial<Record<MeshName, GpuMesh>> = {}
@@ -169,6 +185,7 @@ export class TableRenderer {
     add('card', cardMesh()); add('chip', chipMesh())
     add('chipLo', discMesh(CHIP_R, CHIP_H, MAT.chipFace, MAT.chipEdge, 12, 0.0))
     add('disc', discMesh(0.22, 0.05, MAT.ivory, MAT.ivory, 48, 0.01)); add('blind', discMesh(0.17, 0.04, MAT.ivory, MAT.ivory, 40, 0.008))
+    add('token', discMesh(0.17, 0.04, MAT.ivory, MAT.ivory, 40, 0.008))
     add('medal', medallionMesh()); add('plate', plateMesh()); add('cardbox', cardBoxMesh())
     add('hgFrame', hourglassFrame()); add('hgGlass', hourglassGlass()); add('sandPile', sandCone(true)); add('sandFunnel', sandCone(false))
     add('tumbler', tumblerMesh()); add('whisky', whiskyMesh()); add('ice', iceMesh())
@@ -176,6 +193,7 @@ export class TableRenderer {
     add('loupe', loupeMesh()); add('lens', lensMesh()); add('floor', floorMesh())
     add('leaf', leafMesh()); add('stamp', quadMesh(MAT.stamp))
     for (const entry of this.stamps.values()) entry.tex = texture(gl, { source: entry.canvas, mips: true })
+    for (const sheet of [this.print, this.printOld]) if (sheet) sheet.tex = this.sheetTexture(sheet.canvas)
     this.built = true
   }
 
@@ -221,6 +239,30 @@ export class TableRenderer {
     const old = this.meshes.table
     if (old) this.freeMesh(old)
     this.meshes.table = this.upload(tableMesh(shape.a, shape.b, shape.exp).out())
+  }
+
+  /** The felt's printing: a canvas laid over the world rect [x, z, w, h], its red the gold ink and its
+   * green the mint letters of a rule a chaos event changed. With `burn` the print before it stays, and
+   * the felt burns it away into the new one as `printMix` runs from 0 to 1; without, it swaps at once. */
+  setPrint(canvas: HTMLCanvasElement, rect: PrintRect, burn: boolean): void {
+    this.freeSheet(this.printOld)
+    this.printOld = null
+    if (burn && this.print) {
+      this.printOld = this.print
+      this.printMix = 0
+    } else {
+      this.freeSheet(this.print)
+      this.printMix = 1
+    }
+    this.print = { canvas, rect: [...rect], tex: this.built ? this.sheetTexture(canvas) : null }
+  }
+
+  private sheetTexture(canvas: HTMLCanvasElement): WebGLTexture {
+    return texture(this.gl, { source: canvas, mips: true, aniso: 8 })
+  }
+
+  private freeSheet(sheet: Sheet | null): void {
+    if (sheet?.tex && !this.lost) this.gl.deleteTexture(sheet.tex)
   }
 
   private upload(m: MeshData): GpuMesh {
@@ -449,6 +491,7 @@ export class TableRenderer {
     gl.uniform4f(p.u('uMint'), mt[0], mt[1], mt[2], mt[3])
     gl.uniform1i(p.u('uShadowOn'), 1)
     gl.uniform1f(p.u('uShTexel'), 1 / this.shadowSize)
+    gl.uniform1f(p.u('uSpecK'), this.topDown ? TOP_DOWN_SPEC : 1)
   }
 
   private stampTex(dr: Draw): WebGLTexture | null {
@@ -512,12 +555,20 @@ export class TableRenderer {
     bindTo(pm, 7, T.detail, 'uDetail'); bindTo(pm, 8, T.leather, 'uLeather')
     gl.uniform2f(pm.u('uAB'), shape.a, shape.b)
     gl.uniform1f(pm.u('uExp'), shape.exp)
+    // the felt's print; the one before it only while it burns
+    if (this.printOld && this.printMix >= 1) { this.freeSheet(this.printOld); this.printOld = null }
+    const sheet = this.print?.tex ? this.print : null
+    const rect = sheet?.rect ?? [0, 0, 0, 0]
+    bindTo(pm, 9, sheet?.tex ?? T.stampBlank, 'uPrint'); bindTo(pm, 10, this.printOld?.tex ?? sheet?.tex ?? T.stampBlank, 'uPrintOld')
+    gl.uniform4f(pm.u('uPrintR'), rect[0], rect[1], rect[2], rect[3])
+    gl.uniform1f(pm.u('uPrintMix'), this.printOld ? this.printMix : 1)
     const marks = (F.marks ?? []).slice(0, 12)
     gl.uniform1i(pm.u('uMarkN'), marks.length)
     if (marks.length) gl.uniform4fv(pm.u('uMarks'), new Float32Array(marks.flat()))
     const colors = this.art?.chipColors ?? []
     gl.uniform3fv(pm.u('uChipBody'), new Float32Array(colors.flatMap((c) => c[0])))
     gl.uniform3fv(pm.u('uChipIns'), new Float32Array(colors.flatMap((c) => c[1])))
+    gl.uniform2f(pm.u('uChipGrid'), CHIP_ATLAS.cols, this.art?.chipRows ?? CHIP_ATLAS.rows)
     gl.activeTexture(gl.TEXTURE5); gl.uniform1i(pm.u('uStamp'), 5)
     for (const [dr, at] of opaque) {
       gl.depthMask(dr.depthWrite !== false)
@@ -662,6 +713,9 @@ export class TableRenderer {
     this.canvas.removeEventListener('webglcontextlost', this.onLost)
     this.canvas.removeEventListener('webglcontextrestored', this.onBack)
     for (const s of [...this.stamps.keys()]) s.dispose()
+    this.freeSheet(this.print)
+    this.freeSheet(this.printOld)
+    this.print = this.printOld = null
     if (!this.lost) {
       this.freeSized()
       for (const m of Object.values(this.meshes)) if (m) this.freeMesh(m)
