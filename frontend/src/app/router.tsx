@@ -18,9 +18,12 @@ export const routes: RouteObject[] = [
       { path: '*', element: <NotFoundPage /> },
     ],
   },
-  // A development page for the poker table's engine (dev builds only: the import is dropped from production).
+  // Development pages for the tables' engine (dev builds only: the imports are dropped from production).
   ...(import.meta.env.DEV
-    ? [{ path: '/dev/poker', lazy: async () => ({ Component: (await import('../games/poker/dev/DevPoker')).DevPoker }) }]
+    ? [
+        { path: '/dev/poker', lazy: async () => ({ Component: (await import('../games/poker/dev/DevPoker')).DevPoker }) },
+        { path: '/dev/blackjack', lazy: async () => ({ Component: (await import('../games/blackjack/dev/DevBlackjack')).DevBlackjack }) },
+      ]
     : []),
 ]
 
