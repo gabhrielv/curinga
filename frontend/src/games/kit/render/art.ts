@@ -1,6 +1,6 @@
-/** The poker table's painted art, from the approved `poker-motor` mockup: the deck (faces with art
- * deco court figures, the joker, the backs, the chaos cards) in one atlas, the clay chips and the
- * dealer and blind discs in another, the tiling detail of the felt and the leather, the name plates
+/** The tables' painted art, from the approved `poker-motor` and `21-motor` mockups: the deck (faces with
+ * art deco court figures, classic or with a casino deck's jumbo index, the joker, the backs, the game's
+ * chaos cards) in one atlas, the clay chips, the dealer and blind discs and the 21's brass token in another, the tiling detail of the felt and the leather, the name plates
  * and medallions, and the signed distance field of a word for the brass letters. Painted once, in
  * 2D canvases; the renderer uploads them. */
 
@@ -9,7 +9,10 @@ import { clamp, mulberry32, TAU } from './math'
 type Ctx = CanvasRenderingContext2D
 type Suit = 's' | 'h' | 'd' | 'c'
 /** The figures a chaos card's face can carry. */
-export type ChaosFigure = 'spy' | 'wild' | 'inv' | 'three'
+export type ChaosFigure = 'spy' | 'wild' | 'inv' | 'three' | 'moving' | 'cursed' | 'drunk' | 'insure'
+/** The deck's faces: the poker's small index and centred art, or the 21's jumbo index (the rank and suit
+ * large in two corners, so a card read small or half hidden still reads at a glance). */
+export type CardStyle = 'classic' | 'jumbo'
 
 /** One card cell of the atlas, in px, and the atlas's grid. */
 export const ATLAS = { cw: 320, ch: 448, cols: 8, rows: 8 } as const
@@ -207,7 +210,7 @@ function court(ctx: Ctx, rank: string, s: Suit, w: number, h: number): void {
 }
 
 
-function cardFace(ctx: Ctx, rank: string, s: Suit): void {
+function cardFace(ctx: Ctx, rank: string, s: Suit, style: CardStyle): void {
   const col = red(s) ? RED : INK;
   ctx.fillStyle = IVORY; ctx.fillRect(0, 0, CW, CH);
   // the stock's own grain
@@ -216,6 +219,31 @@ function cardFace(ctx: Ctx, rank: string, s: Suit): void {
   ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
   // a fine gold rule inside the edge
   ctx.strokeStyle = GOLD; ctx.lineWidth = 2.5; roundRectPath(ctx, 9, 9, CW - 18, CH - 18, 14); ctx.stroke();
+  if (style === 'jumbo') {
+    // a casino deck: the rank and suit large top left and (turned) bottom right; the other two corners carry a
+    // pip, or half the court figure
+    const half = (fn: () => void) => { fn(); ctx.save(); ctx.translate(CW, CH); ctx.rotate(Math.PI); fn(); ctx.restore(); };
+    half(() => {
+      ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.font = `700 ${rank === '10' ? 112 : 140}px ${BODY}`; ctx.fillText(rank, 74, 138);
+      pip(ctx, s, 74, 196, 72, col);
+    });
+    if (rank === 'J' || rank === 'Q' || rank === 'K') {
+      const x0 = 150, y0 = 24, w = CW - x0 - 22, hh = CH / 2 - 34;
+      half(() => {
+        ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, w, hh); ctx.clip(); ctx.translate(x0, y0); court(ctx, rank, s, w, hh); ctx.restore();
+        ctx.strokeStyle = GOLD; ctx.lineWidth = 2; ctx.strokeRect(x0, y0, w, hh);
+        ctx.strokeStyle = 'rgba(201,162,60,.55)'; ctx.lineWidth = 1; ctx.strokeRect(x0 + 5, y0 + 5, w - 10, hh - 10);
+      });
+    } else {
+      const ace = rank === 'A';
+      half(() => {
+        pip(ctx, s, 228, 118 + (s === 's' || s === 'c' ? 3 : 0), ace ? 104 : 112, col);
+        if (ace) { ctx.save(); ctx.translate(228, 118); ctx.scale(104, 104); suitPath(ctx, s); ctx.restore(); ctx.strokeStyle = GOLD; ctx.lineWidth = 2.5; ctx.stroke(); }
+      });
+    }
+    return;
+  }
   // the index, top left and (turned) bottom right
   const index = () => {
     ctx.fillStyle = col; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
@@ -335,13 +363,36 @@ function chaosFace(ctx: Ctx, key: ChaosFigure, c: ChaosFace): void {
     ctx.fillStyle = MINT; for (const [x, y] of [[-96, -26], [0, -80], [96, -26]] as [number, number][]) { ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.fill(); }
     ctx.fillRect(-66, 50, 132, 10); }
   else if (key === 'inv') { ctx.font = `400 120px ${DISP}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('A', -40, 0); ctx.save(); ctx.rotate(Math.PI); ctx.fillText('A', -40, 0); ctx.restore(); }
+  else if (key === 'moving') {
+    // a dial: ticks round a ring, the needle between 19 and 25
+    ctx.beginPath(); ctx.arc(0, 0, 78, 0, Math.PI * 2); ctx.stroke();
+    for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; ctx.lineWidth = k % 6 ? 3 : 6; ctx.beginPath(); ctx.moveTo(Math.cos(a) * (k % 6 ? 64 : 56), Math.sin(a) * (k % 6 ? 64 : 56)); ctx.lineTo(Math.cos(a) * 74, Math.sin(a) * 74); ctx.stroke(); }
+    ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(34, -40); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.font = `400 34px ${DISP}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('19', -38, 30); ctx.fillText('25', 40, 30); }
+  else if (key === 'cursed') {
+    // a card with a flame rising from it
+    roundRectPath(ctx, -46, -14, 92, 120, 10); ctx.globalAlpha = 0.35; ctx.fillStyle = UV; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -96); ctx.quadraticCurveTo(44, -40, 26, 6); ctx.quadraticCurveTo(16, -18, 4, -24); ctx.quadraticCurveTo(10, 4, -8, 14); ctx.quadraticCurveTo(-34, -6, -18, -46); ctx.quadraticCurveTo(-8, -64, 0, -96); ctx.closePath(); ctx.fill(); }
+  else if (key === 'drunk') {
+    // a tumbler, its whisky line and two cubes
+    ctx.beginPath(); ctx.moveTo(-60, -70); ctx.lineTo(-48, 80); ctx.lineTo(48, 80); ctx.lineTo(60, -70); ctx.stroke();
+    ctx.globalAlpha = 0.4; ctx.fillStyle = UV; ctx.beginPath(); ctx.moveTo(-54, 0); ctx.lineTo(-48, 80); ctx.lineTo(48, 80); ctx.lineTo(54, 0); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-54, 0); ctx.lineTo(54, 0); ctx.stroke();
+    ctx.save(); ctx.translate(-16, -10); ctx.rotate(0.3); ctx.strokeRect(-18, -18, 36, 36); ctx.restore(); ctx.save(); ctx.translate(20, -24); ctx.rotate(-0.2); ctx.strokeRect(-16, -16, 32, 32); ctx.restore(); }
+  else if (key === 'insure') {
+    // the brass token: a ring and its S
+    ctx.beginPath(); ctx.arc(0, 0, 76, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 62, 0, Math.PI * 2); ctx.stroke();
+    ctx.font = `400 108px ${DISP}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('S', 0, 6); }
   else {
     // three cards fanned, the third one in mint
     [-0.32, 0, 0.32].forEach((a, i) => { ctx.save(); ctx.translate(0, 70); ctx.rotate(a); ctx.translate(0, -70);
       roundRectPath(ctx, -34, -56, 68, 96, 8); ctx.fillStyle = i === 2 ? 'rgba(60,255,208,.30)' : CHAOS; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = MINT; ctx.stroke();
       ctx.font = `400 40px ${DISP}`; ctx.fillStyle = MINT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), 0, -8); ctx.restore(); }); }
   ctx.restore();
-  ctx.fillStyle = MINT; ctx.font = `400 ${c.name.length > 10 ? 40 : c.name.length > 8 ? 46 : 54}px ${DISP}`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(c.name, CW / 2, 330);
+  // a long name shrinks until it fits between the card's rules
+  ctx.fillStyle = MINT; let nf = c.name.length > 10 ? 40 : c.name.length > 8 ? 46 : 54; ctx.font = `400 ${nf}px ${DISP}`;
+  while (ctx.measureText(c.name).width > CW - 44 && nf > 28) { nf -= 2; ctx.font = `400 ${nf}px ${DISP}`; }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(c.name, CW / 2, 330);
   ctx.fillStyle = '#eafff7'; ctx.font = `600 26px ${BODY}`; c.desc.forEach((l, i) => ctx.fillText(l, CW / 2, 370 + i * 32));
 }
 
@@ -371,10 +422,15 @@ const CHIPS: ChipArt[] = [
   { v: 100, body: '#1b1b21', edge: '#08080b', insert: '#f3ebd9', inlay: '#f6efdc', ink: '#1b1b21' },
   { v: 500, body: '#d4af37', edge: '#8d6f17', insert: '#1b1b21', inlay: '#f3dd92', ink: '#5a4510' },
 ]
-/** The chip atlas: 4 x 2 cells of 256 px, the chips 1, 5, 25, 100, 500, then the dealer disc and
- * the small and big blinds. */
+/** The chip atlas: cells of 256 px, 4 across: the chips 1, 5, 25, 100, 500, then the dealer disc and the
+ * small and big blinds (2 rows). A game with tokens gets a taller sheet (4 rows) with them after the
+ * discs; the poker's sheet stays as it was, so its discs filter at their rims as before. */
+export const CHIP_ATLAS = { cs: 256, cols: 4, rows: 2, rowsWithTokens: 4 } as const
 export const CHIP_CELL = { D: 5, SB: 6, BB: 7 } as const
-const CS = 256
+/** A token: a brass disc a chaos event hands out (the `token` mesh), each kind in a chip-atlas cell of its own. */
+export type TokenKind = 'seguro'
+export const TOKEN_CELL: Record<TokenKind, number> = { seguro: 8 }
+const CS = CHIP_ATLAS.cs
 
 const hex = (h: string): [number, number, number] => {
   const v = parseInt(h.slice(1), 16)
@@ -390,20 +446,20 @@ function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
   return [c, ctx]
 }
 
-function cardAtlas(chaos: readonly ChaosFace[]): HTMLCanvasElement {
+function cardAtlas(chaos: readonly ChaosFace[], style: CardStyle): HTMLCanvasElement {
   if (CHAOS_CELL + chaos.length > ATLAS.cols * ATLAS.rows) throw new Error('too many chaos cards for the atlas')
   const [c, ctx] = canvas(CW * ATLAS.cols, CH * ATLAS.rows)
   const at = (i: number, fn: (x: Ctx) => void) => {
     ctx.save(); ctx.translate((i % ATLAS.cols) * CW, Math.floor(i / ATLAS.cols) * CH); ctx.beginPath(); ctx.rect(0, 0, CW, CH); ctx.clip(); fn(ctx); ctx.restore()
   }
-  RANKS.forEach((r, ri) => SUITS.forEach((s, si) => at(ri * 4 + si, (x) => cardFace(x, r, s))))
+  RANKS.forEach((r, ri) => SUITS.forEach((s, si) => at(ri * 4 + si, (x) => cardFace(x, r, s, style))))
   at(52, cardBack); at(53, jokerFace); at(54, chaosBack)
   chaos.forEach((c, i) => at(CHAOS_CELL + i, (x) => chaosFace(x, c.figure, c)))
   return c
 }
 
-function chipAtlas(): HTMLCanvasElement {
-  const [c, ctx] = canvas(CS * 4, CS * 2)
+function chipAtlas(tokens: boolean): HTMLCanvasElement {
+  const [c, ctx] = canvas(CS * CHIP_ATLAS.cols, CS * (tokens ? CHIP_ATLAS.rowsWithTokens : CHIP_ATLAS.rows))
   CHIPS.forEach((ch, i) => { ctx.save(); ctx.translate((i % 4) * CS, Math.floor(i / 4) * CS); chipFace(ctx, ch); ctx.restore() })
   const disc = (i: number, label: string, ground: string, ink: string, rule: string) => {
     ctx.save(); ctx.translate((i % 4) * CS + CS / 2, Math.floor(i / 4) * CS + CS / 2)
@@ -414,6 +470,18 @@ function chipAtlas(): HTMLCanvasElement {
     ctx.restore()
   }
   disc(CHIP_CELL.D, 'D', '#f6efdc', '#2a1a08', '#b8922e'); disc(CHIP_CELL.SB, 'SB', '#6b1020', '#f3dd92', '#d4af37'); disc(CHIP_CELL.BB, 'BB', '#6b1020', '#f3dd92', '#d4af37')
+  // the 21's bust insurance: a brass token, its word cut in, a mint ring (a chaos object)
+  if (tokens) {
+    const i = TOKEN_CELL.seguro
+    ctx.save(); ctx.translate((i % 4) * CS + CS / 2, Math.floor(i / 4) * CS + CS / 2)
+    const g = ctx.createRadialGradient(-40, -50, 10, 0, 0, CS / 2); g.addColorStop(0, '#fff0b8'); g.addColorStop(0.35, '#e2c065'); g.addColorStop(0.8, '#b08a2c'); g.addColorStop(1, '#7a5a14')
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, CS / 2, 0, Math.PI * 2); ctx.fill()
+    ctx.beginPath(); ctx.arc(0, 0, CS / 2 - 16, 0, Math.PI * 2); ctx.strokeStyle = MINT; ctx.lineWidth = 9; ctx.stroke()
+    ctx.beginPath(); ctx.arc(0, 0, CS / 2 - 30, 0, Math.PI * 2); ctx.strokeStyle = '#5a4510'; ctx.lineWidth = 2; ctx.stroke()
+    ctx.fillStyle = '#2a1a08'; ctx.font = `400 104px ${DISP}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('S', 0, -14)
+    ctx.font = `700 34px ${BODY}`; ctx.fillText('SEGURO', 0, 62)
+    ctx.restore()
+  }
   return c
 }
 
@@ -575,11 +643,15 @@ export interface ArtSet {
   leather: Detail
   /** Each chip's body and insert colour (0..1 sRGB), for the edge shader. */
   chipColors: [number[], number[]][]
+  /** The chip atlas's rows (CHIP_ATLAS.rows when left out). */
+  chipRows?: number
 }
 
-/** Paints the whole set, with the faces of the game's chaos cards. */
-export async function paintArt(chaos: readonly ChaosFace[]): Promise<ArtSet> {
+/** Paints the whole set, with the faces of the game's chaos cards. The deck is the classic one unless the
+ * game asks for the jumbo index, and the chip atlas has the tokens only for a game that uses them. */
+export async function paintArt(chaos: readonly ChaosFace[], opts: { cardStyle?: CardStyle; tokens?: boolean } = {}): Promise<ArtSet> {
+  const tokens = opts.tokens ?? false
   await loadFonts()
   const [labels] = canvas(LABELS.w, LABELS.h)
-  return { cards: cardAtlas(chaos), chips: chipAtlas(), labels, ...detail(), chipColors: CHIPS.map((c) => [hex(c.body), hex(c.insert)]) }
+  return { cards: cardAtlas(chaos, opts.cardStyle ?? 'classic'), chips: chipAtlas(tokens), labels, ...detail(), chipColors: CHIPS.map((c) => [hex(c.body), hex(c.insert)]), chipRows: tokens ? CHIP_ATLAS.rowsWithTokens : CHIP_ATLAS.rows }
 }

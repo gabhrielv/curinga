@@ -1,15 +1,20 @@
-/** Everything one frame of the poker table draws: the boundary between the scene (which knows the
+/** Everything one frame of a table draws: the boundary between the scene (which knows the
  * game) and the renderer (which knows only WebGL). The shape is the approved mockup's. */
 
 import type { Quat, Vec2, Vec3, Vec4 } from './math'
 
 export type MeshName =
-  | 'table' | 'floor' | 'card' | 'chip' | 'chipLo' | 'disc' | 'blind' | 'medal' | 'plate' | 'cardbox'
+  | 'table' | 'floor' | 'card' | 'chip' | 'chipLo' | 'disc' | 'blind' | 'token' | 'medal' | 'plate' | 'cardbox'
   | 'hgFrame' | 'hgGlass' | 'sandPile' | 'sandFunnel' | 'tumbler' | 'whisky' | 'ice' | 'ashtray' | 'cigarette'
   | 'sidetable' | 'loupe' | 'lens' | 'leaf' | 'stamp'
 
 /** One instance of a mesh: position, uniform scale, rotation and two free vec4s the shader reads by
- * material (a card: a = [face cell, back cell, bend, light], b = [alpha, gold, mint, burn]). */
+ * material.
+ * - A card: a = [face cell, back cell, bend, light], b = [alpha, gold, mint, burn]. burn above 0 is the
+ *   wild card's mint fire (to 1, the joker under it); burn below 0 is the cursed card's scorch, its
+ *   rim charred with a mint ember, as deep as -burn (to -1).
+ * - A disc, a blind or a token: a = [chip-atlas cell, 1 for a bordeaux lacquer body (0 ivory), 0, 0],
+ *   b = [alpha, 0, 0, 0]. A token's cell is `TOKEN_CELL[kind]` (art.ts). */
 export interface Instance {
   p: Vec3
   s?: number
@@ -42,8 +47,8 @@ export interface Draw {
   lensK?: number
 }
 
-/** A billboard particle. kind: 0 dust, 1 spark, 2 ember, 3 glint, 5 smoke, 6 felt dust, 7 mint
- * flame, 8 mote, 9 ring. */
+/** A billboard particle. kind: 0 dust, 1 spark, 2 ember, 3 glint, 5 smoke (r its density, g the mint
+ * light of chaos smoke), 6 felt dust, 7 mint flame, 8 mote, 9 ring. */
 export interface Particle {
   x: number
   y: number
@@ -104,6 +109,9 @@ export interface Frame {
   /** A chaos card's mint light: x, y, z, strength. */
   mint?: Vec4
 }
+
+/** Where the felt's printed sheet lies on the table, in world units: x, z (its corner), width, depth. */
+export type PrintRect = [x: number, z: number, w: number, h: number]
 
 export interface TableShape {
   a: number
