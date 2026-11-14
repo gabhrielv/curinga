@@ -19,6 +19,7 @@ Web app with **21 (blackjack), Texas Hold'em poker and chess**, each with a laye
 5. **Server-authoritative:** the client only sends intents; hidden information leaves the server only via the engine's `view()`; seeds are revealed only after a match ends (commit-reveal).
 6. **TDD** for every change. Small PRs, one per task, Conventional Commits (`feat(blackjack): ...`).
 7. File ownership per teammate is defined in `.claude/agents/*.md` — do not edit files you do not own.
+8. **No subagents.** One session does all the work inline: implementation, code review, security review and merge. Do not spawn agents (the Agent tool, teammates, `/orchestrate`, reviewer agents): they cost too many tokens. Where a plan or a skill asks for a fresh reviewer or an agent per task, do that pass yourself and say it was a self-review. `.claude/agents/*.md` stay as each role's checklist and file map. Only the owner asking for an agent in that very message lifts this.
 
 ## Layout
 
