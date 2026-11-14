@@ -89,11 +89,11 @@ const SOUNDS = {
   streak: (B: Bus, t: number, n = 2) => { const base = 392 * Math.pow(1.122, Math.min(n, 8)); [1, 1.26, 1.5, 2].forEach((m, i) => { tone(B, base * m, t + i * 0.07, 0.6, 0.05, 'triangle'); tone(B, base * m * 2, t + i * 0.07, 0.3, 0.015, 'square'); }); },
 }
 
-export type PokerSound = keyof typeof SOUNDS
-type Args<K extends PokerSound> = (typeof SOUNDS)[K] extends (B: Bus, t: number, ...a: infer A) => void ? A : never
+export type TableSound = keyof typeof SOUNDS
+type Args<K extends TableSound> = (typeof SOUNDS)[K] extends (B: Bus, t: number, ...a: infer A) => void ? A : never
 
 /** Plays a synthesized effect now (nothing before a gesture has unlocked the audio). */
-export function sound<K extends PokerSound>(name: K, ...args: Args<K>): void {
+export function sound<K extends TableSound>(name: K, ...args: Args<K>): void {
   const B = ensure()
   if (!B || currentVolume() === 0) return
   ;(SOUNDS[name] as unknown as (B: Bus, t: number, ...a: Args<K>) => void)(B, B.ctx.currentTime + 0.005, ...args)

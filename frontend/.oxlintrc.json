@@ -49,6 +49,55 @@
           }
         ]
       }
+    },
+    {
+      "files": [
+        "src/games/kit/**/*.ts",
+        "src/games/kit/**/*.tsx"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "**/fixtures",
+                  "**/fixtures/**",
+                  "./fixtures",
+                  "./fixtures/**",
+                  "../fixtures",
+                  "../fixtures/**"
+                ],
+                "message": "Test fixtures (and their recorded views) stay out of the app bundle: import them from tests only."
+              },
+              {
+                "group": [
+                  "**/games/poker",
+                  "**/games/poker/**",
+                  "**/games/blackjack",
+                  "**/games/blackjack/**",
+                  "**/games/chess",
+                  "**/games/chess/**",
+                  "../poker",
+                  "../poker/**",
+                  "../../poker",
+                  "../../poker/**",
+                  "../blackjack",
+                  "../blackjack/**",
+                  "../../blackjack",
+                  "../../blackjack/**",
+                  "../chess",
+                  "../chess/**",
+                  "../../chess",
+                  "../../chess/**"
+                ],
+                "message": "The engine kit is shared by the tables: it never imports a game. Pass what the game owns as a parameter."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

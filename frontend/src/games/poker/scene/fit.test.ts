@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { type Footprint, footprints, touching } from './fit'
+import { type Footprint, touching } from '../../kit/scene/fit'
+import { footprints } from './fit'
 import { makeScene } from './harness'
 import { plateScale } from './layout'
 import type { SeatModel, TableModel } from './model'

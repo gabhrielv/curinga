@@ -3,12 +3,12 @@
  * shadow), the chips at rest and in flight, the discs, the box, the hourglass, the side tables, the
  * loupe, gold leaf, the brass words and the glass last. */
 
-import { CHIP_CELL } from '../render/art'
-import type { Draw, Frame, Instance, Particle } from '../render/frame'
-import { clamp, lerp, Q, smooth, type Vec3 } from '../render/math'
-import { type CardObj, faceQ, type Mark, placeOfSeat, type World } from './world'
+import { CHIP_CELL } from '../../kit/render/art'
+import type { Draw, Frame, Instance, Particle } from '../../kit/render/frame'
+import { clamp, lerp, Q, smooth, type Vec3 } from '../../kit/render/math'
+import { pileAt } from '../../kit/scene/piles'
+import { type CardObj, faceQ, type Mark, placeOfSeat, type World } from '../../kit/scene/world'
 import { plateScale } from './layout'
-import { pileAt } from './fit'
 
 export interface CameraLike {
   cx: number

@@ -10,10 +10,10 @@
 
 import gsap from 'gsap'
 import type { ActionPayload, PokerActionKind, PokerView } from '../../../net/protocol'
-import { sample } from '../audio'
-import { clamp, lerp, Q, type Quat, type Vec3 } from '../render/math'
+import { sample } from '../../kit/audio'
+import { clamp, lerp, Q, type Quat, type Vec3 } from '../../kit/render/math'
 import type { PokerScene } from './PokerScene'
-import type { CardObj } from './world'
+import type { CardObj } from '../../kit/scene/world'
 
 /** What the gestures say, in the player's language. */
 export interface GestureWords {

@@ -8,12 +8,12 @@
 
 import gsap from 'gsap'
 import type { HandRank, LastHand } from '../../../net/protocol'
-import { sample, sound } from '../audio'
-import { clamp, type Vec2, type Vec3 } from '../render/math'
-import { arcTrail, burst, flyChips, hitstop, leafBurst, leafRain, leafShower, shake, wave } from './effects'
+import { sample, sound } from '../../kit/audio'
+import { clamp, type Vec2, type Vec3 } from '../../kit/render/math'
+import { arcTrail, burst, flyChips, hitstop, leafBurst, leafRain, leafShower, shake, wave } from '../../kit/scene/effects'
 import { freeSpot } from './fit'
 import type { Stage } from './stage'
-import type { Beat, CardObj, StampObj } from './world'
+import type { Beat, CardObj, StampObj } from '../../kit/scene/world'
 
 export interface Win {
   last: LastHand

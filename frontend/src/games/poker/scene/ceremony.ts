@@ -4,13 +4,13 @@
  * drains, "Fora em Nº" drops in brass, no celebration. */
 
 import gsap from 'gsap'
-import type { Stamp } from '../render/frame'
-import { sound } from '../audio'
-import { leafRain, leafShower, shake, stamp } from './effects'
+import type { Stamp } from '../../kit/render/frame'
+import { sound } from '../../kit/audio'
+import { leafRain, leafShower, shake, stamp } from '../../kit/scene/effects'
 import { freeSpot } from './fit'
 import { leanTo } from './place'
 import type { Stage } from './stage'
-import type { Beat } from './world'
+import type { Beat } from '../../kit/scene/world'
 
 /** How wide a letter of a stamp stands on the felt, per unit of its size: its distance field is drawn
  * at 150 px with an 18 px spread (render/art.ts `sdfWord`), so its text is `aspect * 254 - 72` px wide. */

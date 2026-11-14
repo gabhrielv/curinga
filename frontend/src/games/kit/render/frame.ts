@@ -18,7 +18,7 @@ export interface Instance {
   b?: Vec4
 }
 
-/** The letters of a word in brass, uploaded once (PokerRenderer.stampTexture). */
+/** The letters of a word in brass, uploaded once (TableRenderer.stampTexture). */
 export interface Stamp {
   readonly aspect: number
   dispose(): void

@@ -14,7 +14,7 @@ import { ladder } from './ladder'
 import { modelOf } from './model'
 import type { PokerScene } from './PokerScene'
 import type { Stage } from './stage'
-import { placeOfSeat } from './world'
+import { placeOfSeat } from '../../kit/scene/world'
 
 /** A decision's whole time, in seconds (the server's turn clock). */
 export const TURN_SECONDS = 30

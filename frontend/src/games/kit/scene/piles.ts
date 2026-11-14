@@ -4,7 +4,7 @@
 
 import type { Instance } from '../render/frame'
 import { mulberry32, Q, type Vec2 } from '../render/math'
-import type { Pile } from './world'
+import type { Pile, World } from './world'
 
 export type Den = 1 | 5 | 25 | 100 | 500
 export const DENS: Den[] = [1, 5, 25, 100, 500]
@@ -100,4 +100,14 @@ export function pileColumns(items: PileItems): { x: number; z: number; y: number
     if (!c0 || ch.p[1] > c0.y) cols.set(k, { x: ch.p[0], z: ch.p[2], y: ch.p[1] })
   }
   return [...cols.values()]
+}
+
+/** The pile of a kind at a place, as drawn. */
+export function pileAt(w: World, kind: PileStyle, place: number) {
+  if (kind === 'pot') return pileItems(w.piles.pot, w.fixed.pot, 'pot', 99, [1, 0], w.phone)
+  const g = w.geo[place]!
+  const along: Vec2 = kind === 'stack' ? (g.stackAlong ?? [g.tx, g.tz]) : (g.betAlong ?? [g.tx, g.tz])
+  return kind === 'stack'
+    ? pileItems(w.piles.stack[place]!, g.stack, 'stack', place * 7, along, w.phone)
+    : pileItems(w.piles.bet[place]!, g.bet, 'bet', place * 7 + 3, along, w.phone)
 }

@@ -6,44 +6,16 @@ import gsap from 'gsap'
 import { vi } from 'vitest'
 import type { HandRank, PokerView } from '../../../net/protocol'
 import fixtures from '../fixtures/views.json'
-import type { Frame, Stamp } from '../render/frame'
-import { Q, type Vec2, type Vec3 } from '../render/math'
-import type { Camera } from '../render/Renderer'
-import { PokerScene, type RendererLike } from './PokerScene'
+import { Q } from '../../kit/render/math'
+import { StubRenderer } from '../../kit/scene/standin'
+import { PokerScene } from './PokerScene'
 import { type LiveEvent, Stage, type Words } from './stage'
 import { type ControllerOpts, TableController } from './sync'
-import { type Beat, placeOfSeat } from './world'
+import { type Beat, placeOfSeat } from '../../kit/scene/world'
 
 export interface Scenario { about: string; seat: number | null; steps: string[]; views: PokerView[] }
 export type ScenarioName = keyof typeof fixtures
 export const SCENARIOS = fixtures as unknown as Record<ScenarioName, Scenario>
-
-/** A renderer that draws nothing: the camera math, the plates as text, the frames counted. */
-export class StubRenderer implements RendererLike {
-  camera: Camera = { cx: 0, cy: 0, scale: 100, roll: 0, shakeX: 0, shakeY: 0, elev: 45 }
-  light = false
-  size = { w: 1, h: 1, dpr: 1 }
-  onRestored: (() => void) | null = null
-  frames: Frame[] = []
-  plates = new Map<number, { name: string; sub: string; chaos: number }>()
-  keepFrames = false
-  resize(w: number, h: number, dpr: number): void { this.size = { w, h, dpr } }
-  setTable(): void {}
-  frame(f: Frame): void { if (this.keepFrames) this.frames.push(f) }
-  toScreen(x: number, y: number, z: number): Vec2 {
-    const c = this.camera, S = Math.sin((c.elev * Math.PI) / 180), C = Math.cos((c.elev * Math.PI) / 180)
-    return [this.size.w / 2 + (x - c.cx) * c.scale, this.size.h / 2 - (z * S + y * C - c.cy) * c.scale]
-  }
-  toWorld(px: number, py: number, h = 0): Vec3 {
-    const c = this.camera, S = Math.sin((c.elev * Math.PI) / 180), C = Math.cos((c.elev * Math.PI) / 180)
-    const sx = (px - this.size.w / 2) / c.scale + c.cx, sy = -(py - this.size.h / 2) / c.scale + c.cy
-    return [sx, h, (sy - h * C) / S]
-  }
-  stampTexture(text: string): Stamp { return { aspect: Math.max(1, text.length * 0.6), dispose: () => undefined } }
-  drawPlate(i: number, name: string, sub: string, nChaos = 0): void { this.plates.set(i, { name, sub, chaos: nChaos }) }
-  drawMedal(): void {}
-  dispose(): void {}
-}
 
 /** A scene on the stand-in renderer, laid out for a stage of this size (desktop 1440 x 900, phone 390 x 844 by default). */
 export function makeScene(o: { phone?: boolean; size?: [number, number]; reduced?: boolean } = {}): PokerScene & { renderer: StubRenderer } {

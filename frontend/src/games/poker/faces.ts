@@ -1,10 +1,17 @@
 import type { TFunction } from 'i18next'
-import { CHAOS_CARDS, type ChaosCard, type ChaosText } from './render/art'
+import { cardCell, type ChaosFace, type ChaosFigure } from '../kit/render/art'
 
-/** What each chaos card's painted face says, in the player's language. */
-export function cardFaces(t: TFunction): Record<ChaosCard, ChaosText> {
-  return Object.fromEntries(CHAOS_CARDS.map((id) => {
+/** The poker's four chaos cards, by their server ids, in the atlas's order. */
+export const CHAOS_CARDS = ['poker.spy_card', 'poker.wild_card', 'poker.inverted_hand', 'poker.three_cards'] as const
+const FIGURES: ChaosFigure[] = ['spy', 'wild', 'inv', 'three']
+
+/** The atlas cell of a card code, of "joker", "back", "chaosBack", or of a poker chaos card id. */
+export const cellOf = (code: string): number => cardCell(code, CHAOS_CARDS)
+
+/** What each chaos card's painted face shows and says, in the player's language. */
+export function cardFaces(t: TFunction): ChaosFace[] {
+  return CHAOS_CARDS.map((id, i) => {
     const key = `poker.table.face.${id.replace('poker.', '')}`
-    return [id, { name: t(`${key}.name`), desc: [t(`${key}.line1`), t(`${key}.line2`)] }]
-  })) as Record<ChaosCard, ChaosText>
+    return { id, figure: FIGURES[i]!, name: t(`${key}.name`), desc: [t(`${key}.line1`), t(`${key}.line2`)] }
+  })
 }

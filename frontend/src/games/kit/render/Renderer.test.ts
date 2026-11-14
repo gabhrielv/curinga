@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ArtSet } from './art'
 import type { Frame } from './frame'
-import { PokerRenderer } from './Renderer'
+import { TableRenderer } from './Renderer'
 
 /** A WebGL2 stand-in that counts the GPU objects alive by kind (Texture, Buffer, Program, Shader,
  * VertexArray, Framebuffer, Renderbuffer) and the draw calls; `lose()` drops every object, as a
@@ -52,18 +52,18 @@ const frame = (): Frame => ({
 async function ready(fake = fakeGl()) {
   const canvas = document.createElement('canvas')
   vi.spyOn(canvas, 'getContext').mockReturnValue(fake.gl as unknown as RenderingContext)
-  const r = new PokerRenderer(canvas, { art })
+  const r = new TableRenderer(canvas, { art })
   await r.init()
   r.resize(800, 600, 1)
   r.setTable({ a: 5.5, b: 3.1, exp: 2 })
   return { r, canvas, fake }
 }
 
-describe('PokerRenderer', () => {
+describe('TableRenderer', () => {
   it('says so when the browser has no WebGL 2', () => {
     const canvas = document.createElement('canvas')
     vi.spyOn(canvas, 'getContext').mockReturnValue(null)
-    expect(() => new PokerRenderer(canvas, { art })).toThrow('webgl2')
+    expect(() => new TableRenderer(canvas, { art })).toThrow('webgl2')
   })
 
   it('frees every GPU object it made on dispose', async () => {

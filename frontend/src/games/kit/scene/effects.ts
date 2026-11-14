@@ -7,8 +7,7 @@ import gsap from 'gsap'
 import { sample, sound } from '../audio'
 import type { Vec2, Vec3 } from '../render/math'
 import { clamp, lerp, Q } from '../render/math'
-import { pileAt } from './fit'
-import { breakdown, type Den, type PileStyle } from './piles'
+import { breakdown, type Den, pileAt, type PileStyle } from './piles'
 import { type Pile, type StampObj, type World } from './world'
 
 export const rnd = (w: World, a = 0, b = 1): number => a + w.rng() * (b - a)

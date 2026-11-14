@@ -18,8 +18,8 @@ interface Ctl {
 }
 const h = vi.hoisted(() => ({ ctl: null as Ctl | null, noGL: false, rects: new Map<string, DOMRect>() }))
 
-vi.mock('./render/Renderer', () => ({
-  PokerRenderer: class {
+vi.mock('../kit/render/Renderer', () => ({
+  TableRenderer: class {
     camera = { cx: 0, cy: 0, scale: 100, roll: 0, shakeX: 0, shakeY: 0, elev: 45 }
     light = false
     software = false
@@ -39,7 +39,7 @@ vi.mock('./render/Renderer', () => ({
     drawMedal() {}
   },
 }))
-vi.mock('./render/art', () => ({ paintArt: () => Promise.resolve({}) }))
+vi.mock('../kit/render/art', () => ({ paintArt: () => Promise.resolve({}) }))
 vi.mock('./faces', () => ({ cardFaces: () => ({}) }))
 vi.mock('./scene/stage', () => ({ Stage: class {} }))
 vi.mock('./scene/PokerScene', () => ({

@@ -1,11 +1,12 @@
 import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { usePrefersReducedMotion } from '../../design/motion'
+import { PHONE } from '../../design/phone'
 import { useMedia } from '../../design/useMedia'
 import type { ErrorInfo } from '../../net/errors'
 import type { ActionPayload, HandRank, PokerView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
-import { sound } from './audio'
+import { sound } from '../kit/audio'
 import { cardFaces } from './faces'
 import { ActionPlates } from './hud/ActionPlates'
 import { ChaosCardSheet } from './hud/ChaosCardSheet'
@@ -15,9 +16,9 @@ import { Cartouche, MeLine, TurnPill } from './hud/Hud'
 import { type KeyTarget, KeyTargets } from './hud/KeyTargets'
 import './hud/poker.css'
 import { SrTable } from './hud/SrTable'
-import { paintArt } from './render/art'
+import { paintArt } from '../kit/render/art'
 import { attachGestures, type GestureWords } from './scene/gestures'
-import { PokerRenderer } from './render/Renderer'
+import { TableRenderer } from '../kit/render/Renderer'
 import { type Insets, PokerScene } from './scene/PokerScene'
 import { Stage, type Words } from './scene/stage'
 import { TableController } from './scene/sync'
@@ -46,8 +47,6 @@ export interface PokerTableProps {
   onRematch?: () => void
   onLobby?: () => void
 }
-
-const PHONE = '(max-width: 699px), (max-aspect-ratio: 3/4)'
 
 /**
  * The poker table (spec F2 §7): one WebGL canvas with a lamp over real felt, cards and clay chips,
@@ -171,9 +170,9 @@ export function PokerTable(props: PokerTableProps) {
       useRewardStore.getState().setBusy(false) // no scene of the end to wait for
       setEngine({ state: 'failed' })
     }
-    let renderer: PokerRenderer
+    let renderer: TableRenderer
     try {
-      renderer = new PokerRenderer(cv, { art: () => paintArt(cardFaces(tRef.current)) })
+      renderer = new TableRenderer(cv, { art: () => paintArt(cardFaces(tRef.current)) })
     } catch {
       // no WebGL 2 at all: said once the effect has run, as a failed start
       void Promise.resolve().then(fail)

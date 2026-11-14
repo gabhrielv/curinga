@@ -5,13 +5,13 @@
  * its card turns up for the spy only; Três cartas deals a third card while the two make room. */
 
 import gsap from 'gsap'
-import { sample, sound } from '../audio'
-import { lerp, Q, type Vec3 } from '../render/math'
-import { burst, rnd } from './effects'
+import { sample, sound } from '../../kit/audio'
+import { lerp, Q, type Vec3 } from '../../kit/render/math'
+import { burst, rnd } from '../../kit/scene/effects'
 import { freeSpot } from './fit'
 import { activePose, boardPose, claim, downQ, seatCardPose, setFace, yawQ } from './place'
 import type { Stage } from './stage'
-import type { Mark } from './world'
+import type { Mark } from '../../kit/scene/world'
 
 const PI = Math.PI
 

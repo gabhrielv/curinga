@@ -2,10 +2,10 @@
  * snap after a backlog, reduced motion). From the mockup's `seatCardPose`, `boardPose`, `sync`,
  * `turn` and `leanLamp`. */
 
-import { cardCell } from '../render/art'
-import { Q, type Quat, type Vec2, type Vec3 } from '../render/math'
+import { cellOf } from '../faces'
+import { Q, type Quat, type Vec2, type Vec3 } from '../../kit/render/math'
 import type { SeatModel, TableModel } from './model'
-import { type CardObj, faceQ, type World } from './world'
+import { type CardObj, faceQ, type World } from '../../kit/scene/world'
 
 export interface Pose { p: Vec3; q: Quat; s: number; light?: number }
 
@@ -38,8 +38,8 @@ export function claim(c: CardObj): CardObj {
 /** Gives a card its face (a card code, a chaos card id) or its back (null). */
 export function setFace(c: CardObj, code: string | null, chaos = false): void {
   c.code = code
-  c.cell = code ? cardCell(code) : 52
-  c.back = chaos ? cardCell('chaosBack') : 52
+  c.cell = code ? cellOf(code) : 52
+  c.back = chaos ? cellOf('chaosBack') : 52
 }
 
 /** The k-th of a seat's n hole cards: mine large and face up; another seat's face down, side by

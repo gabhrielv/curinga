@@ -1,11 +1,12 @@
 import gsap from 'gsap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PokerView } from '../../../net/protocol'
-import { Q } from '../render/math'
-import { footprints, touching } from './fit'
+import { Q } from '../../kit/render/math'
+import { touching } from '../../kit/scene/fit'
+import { footprints } from './fit'
 import { makeTable, SCENARIOS, type ScenarioName, type Table, WORDS } from './harness'
 import { ladder, volume, type Win } from './ladder'
-import { type Beat, placeOfSeat, type World } from './world'
+import { type Beat, placeOfSeat, type World } from '../../kit/scene/world'
 import type { Words } from './stage'
 
 beforeEach(() => { vi.useFakeTimers() })
