@@ -1,0 +1,245 @@
+/** The 21's chaos as objects with mint light (spec §5.9, §5.10), from the approved mockup: at a
+ * round's boundary expired events leave and new ones enter (the Limite móvel's dial clicks a number
+ * at a time, the drunk dealer's whisky stands by the shoe, the cursed shoe smokes, the SEGURO tokens
+ * fly to every seat that gained a use), and the felt's print burns and reprints; a card played while
+ * bets are open flies to the cartouche (a bot's shows on the stage with its plate first); the Draft's
+ * card stands in the crupiê's box. The rules stay the server's: this only stages what the views say. */
+
+import gsap from 'gsap'
+import type { BlackjackView, ChaosEventView } from '../../../net/protocol'
+import { sample, sound } from '../../kit/audio'
+import { lerp, type Vec3 } from '../../kit/render/math'
+import { burst } from '../../kit/scene/effects'
+import { LABEL } from './labels'
+import { EVENT } from './model'
+import { cardOf, chaosKey, downQ, pickPose, shoeTop, STAKE_KEY, stakePose, yawQ } from './place'
+import { arcPoints, type DrunkVariant, type PrintLine, printLines } from './print'
+import type { Stage } from './stage'
+
+/** The same event (its remaining rounds aside). */
+export const sameEvent = (a: ChaosEventView, b: ChaosEventView): boolean => a.id === b.id && a.owner === b.owner && JSON.stringify(a.params) === JSON.stringify(b.params)
+
+const drunkOf = (v: BlackjackView): DrunkVariant | null => {
+  const variant = v.events.active.find((e) => e.id === EVENT.drunk)?.params.variant
+  return variant === 'hit_to_18' || variant === 'stand_on_15' ? variant : null
+}
+const linesOf = (st: Stage, v: BlackjackView): [PrintLine, PrintLine] => printLines(v.target, v.dealer_threshold, drunkOf(v), st.words.print)
+
+/** A round's boundary: the events that end, the ones that enter, the SEGURO tokens, the felt's print,
+ * the Draft's card. */
+export async function boundary(st: Stage, prev: BlackjackView, next: BlackjackView): Promise<void> {
+  const ended = prev.events.active.filter((e) => !next.events.active.some((x) => sameEvent(x, e)))
+  const started = next.events.active.filter((e) => !prev.events.active.some((x) => sameEvent(x, e)))
+  const m = st.model, t = st.t, w = st.w
+  for (const e of ended) {
+    st.hooks.live({ kind: 'event', id: e.id, params: e.params, on: false })
+    if (e.id === EVENT.moving) await dialTo(st, 21, true)
+    if (e.id === EVENT.drunk) st.track(gsap.to(t, { glass: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' }))
+    if (e.id === EVENT.cursed) { t.curse = false; st.track(gsap.to(t.lights.shoe, { k: 0, duration: 0.6 })) }
+  }
+  for (const e of started) {
+    st.hooks.fire()
+    st.hooks.live({ kind: 'event', id: e.id, params: e.params, on: true })
+    if (!w.reduced) sound('swell', true)
+    if (e.id === EVENT.moving) await dialTo(st, Number(e.params.target ?? next.target))
+    if (e.id === EVENT.drunk) {
+      const [gx, gz] = st.c.glass
+      st.track(gsap.fromTo(t, { glass: 0 }, { glass: 1, duration: w.reduced ? 0.001 : 0.7, ease: 'back.out(2)' }))
+      st.track(gsap.to(t.lights.glass, { k: 0.5, duration: 0.7 }))
+      if (!w.reduced) { gsap.delayedCall(0.25, () => sound('bell')); burst(w, [gx, 0.3, gz], 12, 'mint', { sp0: 0.2, sp1: 0.9 }) }
+      st.beat('glass')
+    }
+    if (e.id === EVENT.cursed) {
+      t.curse = true
+      st.track(gsap.to(t.lights.shoe, { k: 0.55, duration: 0.6 }))
+      const at = shoeTop(st.c)
+      if (!w.reduced) { burst(w, at, 16, 'ember', { sp1: 1.0 }); burst(w, at, 12, 'mint', { sp1: 0.9 }); sound('flame', 1.0) }
+      st.beat('smoke')
+    }
+  }
+  // the bust insurance acts at once: a use for every seat that gained one
+  const gained = next.seats.filter((s) => !s.eliminated && s.insurance_uses > (prev.seats[s.seat]?.insurance_uses ?? 0)).map((s) => s.seat)
+  if (gained.length) await grantTokens(st, gained)
+  Object.assign(m, { target: next.target, threshold: next.dealer_threshold, drunk: drunkOf(next), moving: next.events.active.some((e) => e.id === EVENT.moving), cursed: next.events.active.some((e) => e.id === EVENT.cursed) })
+  await reprint(st, linesOf(st, prev), linesOf(st, next))
+  // a drawn event announced for the next round: the pill lights
+  if (next.events.pending.some((e) => e.owner === null && !prev.events.pending.some((x) => sameEvent(x, e)))) {
+    st.hooks.fire()
+    if (!w.reduced) { sound('ping', 3); gsap.delayedCall(0.12, () => sound('ping', 5)) }
+  }
+  if (next.draft.stake && next.draft.stake !== prev.draft.stake) await stake(st, next.draft.stake)
+}
+
+/** The Limite móvel's dial: the crupiê's medallion clicks round a number at a time; back to 21 it
+ * becomes the house's C again. */
+export async function dialTo(st: Stage, v: number, back = false): Promise<void> {
+  const t = st.t, w = st.w, c = st.c
+  const from = back && t.dial.on ? Number(t.dial.text) : 21
+  t.dial = { on: true, text: String(from), ang: t.dial.ang }
+  t.dirty.add(LABEL.house)
+  st.scene.drawLabels()
+  const n = Math.abs(v - from), dir = v > from ? 1 : -1
+  for (let k = 1; k <= n; k++) {
+    await st.sleep(0.17)
+    t.dial.text = String(from + dir * k)
+    if (!w.reduced) {
+      st.track(gsap.fromTo(t.dial, { ang: t.dial.ang }, { ang: t.dial.ang - dir * 0.26, duration: 0.12, ease: 'back.out(3)' }))
+      sound('click'); sound('tick', k)
+    }
+    t.dirty.add(LABEL.house)
+    st.scene.drawLabels()
+    st.beat('dial', { text: t.dial.text })
+  }
+  if (!w.reduced) {
+    burst(w, [c.dealer.medal[0], 0.15, c.dealer.medal[1]], 12, 'mint', { sp0: 0.2, sp1: 0.9 })
+    sound('ping', back ? 0 : 4)
+    const sg = w.signs[LABEL.house]
+    if (sg) st.track(gsap.fromTo(sg, { pop: 0.2 }, { pop: 0, duration: 0.5, ease: 'back.out(3)' }))
+  }
+  if (back) {
+    await st.sleep(0.25)
+    t.dial = { on: false, text: '', ang: 0 }
+    t.dirty.add(LABEL.house)
+    st.scene.drawLabels()
+  }
+}
+
+/** The felt's print: a changed line burns and the new one reprints (in mint for what an event changed,
+ * back in gold once it ends), with embers along it. Reduced motion swaps it. */
+export async function reprint(st: Stage, old: [PrintLine, PrintLine], lines: [PrintLine, PrintLine]): Promise<void> {
+  const changed = [0, 1].filter((i) => old[i]!.text !== lines[i]!.text || old[i]!.ink !== lines[i]!.ink)
+  if (!changed.length) return
+  st.beat('reprint', { text: changed.length === 2 ? 'both' : changed[0] === 0 ? 'first' : 'second' })
+  const R = st.scene.renderer, w = st.w
+  if (!st.scene.setPrint(lines, true) || w.reduced) { R.printMix = 1; return }
+  const spans = st.scene.print!.spans
+  R.printMix = 0
+  const tl = gsap.timeline()
+  tl.to(R, { printMix: 1, duration: 1.8, ease: 'power1.inOut' }, 0)
+  tl.call(() => sound('flame', 1.7), undefined, 0.05)
+  for (const i of changed) {
+    for (const [x, z] of arcPoints(st.c.arcs[i as 0 | 1], spans[i as 0 | 1], 18)) {
+      tl.call(() => burst(w, [x, 0.02, z], 3, 'ember', { sp0: 0.05, sp1: 0.5, up0: 0.2, up1: 0.7, l0: 0.5, l1: 1.1, s0: 0.012, s1: 0.024 }), undefined, 0.15 + st.rnd(0, 1.3))
+    }
+  }
+  await st.done(tl)
+  R.printMix = 1
+}
+
+/** The SEGURO tokens fly from the shoe to each seat that gained a use (mine beside my cards). */
+export async function grantTokens(st: Stage, seats: number[]): Promise<void> {
+  const t = st.t, c = st.c, w = st.w, m = st.model
+  const tl = gsap.timeline()
+  const from = shoeTop(c)
+  seats.forEach((seat, i) => {
+    const place = c.placeOf(seat), s = m.seats[place]
+    if (!s) return
+    s.insurance += 1
+    const at = place === 0 ? (s.hands.length > 1 ? c.seguroSplit : c.seguro) : c.places[place]?.token
+    if (!at) return
+    const size = place === 0 ? 1.5 : 1.1
+    const f = { p: [...from] as Vec3, s: size, spin: 0, flip: 0, a: 1 }
+    const d = 0.15 + i * 0.12, st0 = { u: 0 }
+    tl.call(() => { t.tokenFly.push(f); if (!w.reduced) sample('chip-lay', 0.4) }, undefined, d)
+    tl.to(st0, {
+      u: 1, duration: 0.6, ease: 'power2.out',
+      onUpdate: () => { f.p = [lerp(from[0], at[0], st0.u), 0.02 + Math.sin(st0.u * Math.PI) * 0.8, lerp(from[2], at[1], st0.u)]; f.spin = (1 - st0.u) * 8 },
+      onComplete: () => {
+        t.tokenFly = t.tokenFly.filter((x) => x !== f)
+        t.tokens.push({ place, p: [at[0], 0.02, at[1]], s: size, q: yawQ(0.3 + place), alpha: 1 })
+        if (!w.reduced) { burst(w, [at[0], 0.06, at[1]], 8, 'mint', { sp0: 0.2, sp1: 0.8 }); sound('clack', 0.5) }
+        st.beat('token', { text: `s${seat}` })
+      },
+    }, d)
+  })
+  await st.done(tl)
+}
+
+/** A card flies to the cartouche, where it waits for the next round. */
+async function toCartouche(st: Stage, key: string): Promise<void> {
+  const w = st.w, o = w.cards.get(key)
+  if (!o) return
+  const R = st.scene.renderer
+  const to = st.hooks.cartouche() ?? R.toWorld(R.size.w * 0.38, 30, 0.6)
+  const tl = gsap.timeline()
+  tl.add(st.moveCard(o, { p: to, q: yawQ(0), s: 0.5, light: 0.4 }, { dur: 0.6, arc: 0.8, ease: 'power2.in' }), 0)
+  tl.to(o, { mint: 1, duration: 0.3 }, 0.1)
+  tl.to(o, { alpha: 0, duration: 0.2 }, 0.5)
+  tl.call(() => {
+    if (!w.reduced) { burst(w, to, 18, 'mint', { sp0: 0.3, sp1: 1.2 }); sound('ping', 4) }
+    w.cards.delete(key)
+    st.hooks.fire()
+    st.beat('cartouche')
+  }, undefined, 0.62)
+  await st.done(tl)
+  w.cards.delete(key)
+}
+
+/** The cards played since the last view, in the order they were queued: mine leaves my fan, a bot's
+ * shows on the stage with its plate first; each flies to the cartouche. */
+export async function played(st: Stage, prev: BlackjackView, next: BlackjackView, me: number | null): Promise<void> {
+  const fresh = next.events.pending.filter((e) => e.owner !== null && !prev.events.pending.some((x) => sameEvent(x, e)))
+  for (const e of fresh) {
+    const seat = e.owner!
+    st.hooks.live({ kind: 'played', id: e.id, seat })
+    if (seat === me) await playedMine(st, prev, next, e.id, seat)
+    else await playedBy(st, seat, e.id)
+  }
+}
+
+async function playedMine(st: Stage, prev: BlackjackView, next: BlackjackView, id: string, seat: number): Promise<void> {
+  const before = prev.you?.chaos_hand ?? [], after = next.you?.chaos_hand ?? []
+  let j = before.findIndex((x, i) => x !== after[i])
+  if (j < 0) j = before.length - 1
+  const w = st.w, o = w.cards.get(chaosKey(j))
+  st.beat('played', { text: `s${seat}`, cards: [id], sig: true })
+  if (!o) return
+  // the card leaves the hand: the fan closes up without it
+  const key = `fly:mine:${id}`
+  w.cards.delete(o.key)
+  o.key = key
+  w.cards.set(key, o)
+  const m = st.model
+  m.myChaos.splice(j, 1)
+  for (let k = j; k < m.myChaos.length; k++) {
+    const card = w.cards.get(chaosKey(k + 1))
+    if (card) { w.cards.delete(card.key); card.key = chaosKey(k); w.cards.set(card.key, card) }
+  }
+  w.cards.delete(chaosKey(m.myChaos.length))
+  if (!w.reduced) { sound('lens'); sound('whoosh', 0.5, 500, 2200, 0.12) }
+  st.relayout(0.3, new Set([key]))
+  await toCartouche(st, key)
+}
+
+async function playedBy(st: Stage, seat: number, id: string): Promise<void> {
+  const c = st.c, w = st.w, place = c.placeOf(seat), g = c.places[place]
+  const o = st.temp(id)
+  o.p = g ? [g.tag[0], 0.05, g.tag[1]] : [0, 0.05, 0]
+  o.q = downQ(0)
+  o.s = 0.6
+  o.vis = true
+  st.plateSay(place, st.words.plays(id), 0.5)
+  const pose = pickPose(c)
+  await st.done(st.moveCard(o, { ...pose, s: pose.s * 0.8 }, { dur: 0.5, arc: 0.6, onStart: () => sample('card-slide', 0.5) }))
+  st.beat('played', { text: `s${seat}`, cards: [id], sig: false })
+  if (!w.reduced) burst(w, [o.p[0], o.p[1] + 0.06, o.p[2]], 10, 'mint', { sp0: 0.2, sp1: 0.9 })
+  await st.sleep(0.9)
+  await toCartouche(st, o.key)
+}
+
+/** The Draft's card comes out of the shoe and stands face up in the crupiê's box, lit in mint. */
+export async function stake(st: Stage, id: string): Promise<void> {
+  const c = st.c, w = st.w, m = st.model
+  m.stake = id
+  const o = cardOf(w, STAKE_KEY, id, true)
+  o.p = shoeTop(c); o.q = downQ(-0.32); o.s = 0.85; o.vis = true
+  st.relayout(0.4, new Set([STAKE_KEY]))
+  await st.done(st.moveCard(o, stakePose(c), { dur: 0.7, arc: 0.8, spin: 2.2, onStart: () => sample('card-slide', 0.5) }))
+  st.track(gsap.to(o, { mint: 0.5, duration: 0.5 }))
+  st.track(gsap.to(st.t.lights.stake, { k: 0.4, duration: 0.6 }))
+  if (!w.reduced) { burst(w, [c.stake[0], 0.1, c.stake[1]], 16, 'mint', { sp0: 0.3, sp1: 1.1 }); sound('chord') }
+  st.hooks.message(st.words.draft(id))
+  st.hooks.live({ kind: 'stake', id })
+  st.beat('stake', { cards: [id] })
+  await st.sleep(0.8)
+}

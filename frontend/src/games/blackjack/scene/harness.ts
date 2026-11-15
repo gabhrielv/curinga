@@ -2,8 +2,11 @@
  * views (fixtures/views.json, written by backend/scripts/blackjack_view_fixtures.py), a hand-built
  * view for the cases no fixture has, and the table read back as plain data. */
 
+import gsap from 'gsap'
+import { vi } from 'vitest'
 import type { BlackjackView, ChaosEventView, HandView, SeatView } from '../../../net/protocol'
 import { StubRenderer } from '../../kit/scene/standin'
+import type { Beat } from '../../kit/scene/world'
 import fixtures from '../fixtures/views.json'
 import { BlackjackScene } from './BlackjackScene'
 import { LABEL, type Words } from './labels'
@@ -11,6 +14,8 @@ import { TRAY_DENS } from './layout'
 import { EVENT, type SeatInfo } from './model'
 import { faceDown, secondPile, STAKE_KEY } from './place'
 import { type PrintLine, printLines } from './print'
+import { Stage } from './stage'
+import { type CartoucheState, TableController } from './sync'
 
 export type { SeatInfo }
 export interface Scenario { about: string; seat: number | null; steps: string[]; views: BlackjackView[] }
@@ -44,6 +49,26 @@ export const WORDS: Words = {
   myTotal: (total) => `Você tem ${total}`,
   myOut: 'Fora da mesa',
   format,
+  act: (kind, total) => `${kind} ${total}`,
+  natural: 'Blackjack',
+  dealerStands: (total) => `stands ${total}`,
+  result: (delta, chips, blackjack) => `${blackjack ? 'bj ' : ''}${delta > 0 ? '+' : ''}${delta} · ${format(chips)}`,
+  plays: (id) => `plays ${id}`,
+  card: (id, params) => `${id}${params.target ?? params.threshold ?? ''}`,
+  short: (id, params) => `short ${id}${params.target ?? params.threshold ?? ''}`,
+  tiny: (id, params) => [`tiny ${id}${params.target ?? params.threshold ?? ''}`, `line ${id}`],
+  next: (id, _params, by, queued) => `next ${id} · ${by ?? '-'} · ${queued}`,
+  you: 'you',
+  calm: ['calm', 'house rules'],
+  marked: (who) => `marked ${who ?? 'me'}`,
+  insured: 'insured',
+  draft: (id) => `draft ${id}`,
+  toll: (n) => `toll ${n}`,
+  peek: 'peek',
+  dealerTurn: 'dealer turn',
+  turnOf: (name) => `turn ${name}`,
+  busted: 'Estourou',
+  live: (e) => JSON.stringify(e),
 }
 
 /** A scene on the stand-in renderer, for a phone of this size (390 x 844 by default). */
@@ -134,6 +159,10 @@ export function tableOf(scene: BlackjackScene): TableSnapshot {
 export function expected(view: BlackjackView, seat: number | null): TableSnapshot {
   const me = seat ?? 0
   const you = seat === null ? null : view.you
+  // once the match is over its last round has been settled and swept
+  if (view.phase === 'over' || view.phase === 'discarding') {
+    view = { ...view, dealer: { ...view.dealer, cards: [], hidden: 0, total: null }, seats: view.seats.map((s) => ({ ...s, bet: null, hands: [] })) }
+  }
   const active = (id: string) => view.events.active.find((e) => e.id === id)
   const label = (h: HandView) => (h.soft && h.total !== view.target ? `${h.total}/${h.total - 10}` : String(h.total))
   const plate = (s: SeatView): string => {
@@ -167,7 +196,8 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
     smoke: Boolean(active(EVENT.cursed)),
     stake: view.draft.stake,
     fan: { open: chaos.length > 0 && open, faces: chaos.length > 0 && view.phase === 'discarding' },
-    piles: !a ? [mine.bet ?? 0, 0] : b ? [a.bet, b.bet] : a.doubled ? [a.bet / 2, a.bet / 2] : [a.bet, 0],
+    // a busted hand's chips went to the house at the bust (spec §5.7); once the match is over the last round is settled
+    piles: view.phase === 'over' || view.phase === 'discarding' ? [0, 0] : !a ? [mine.bet ?? 0, 0] : b ? [a.busted ? 0 : a.bet, b.busted ? 0 : b.bet] : a.busted ? [0, 0] : a.doubled ? [a.bet / 2, a.bet / 2] : [a.bet, 0],
     tray: view.phase === 'betting' && you?.legal.includes('bet') ? TRAY_DENS.filter((den) => mine.chips >= den) : [],
     turn: view.phase === 'playing' && view.turn ? view.turn.seat : null,
   }
@@ -217,5 +247,73 @@ export function tableView(o: TableSpec): BlackjackView {
     draft: { enabled: o.stake !== undefined, stake: o.stake ?? null },
     shoe_remaining: 200, last_round: null,
     you: { seat: me, chaos_hand: o.chaos ?? [], legal: phase === 'betting' ? ['bet'] : phase === 'discarding' ? ['discard_card'] : [], playable_cards: [], bet_limits: { min: 10, max: seats[me]!.chips } },
+  }
+}
+
+/* ---------- a whole table: the scene, the stage and the controller ---------- */
+export interface Table {
+  scene: BlackjackScene & { renderer: StubRenderer }
+  stage: Stage
+  ctl: TableController
+  staging: boolean[]
+  live: string[]
+  balances: [number, number][]
+  cartouches: CartoucheState[]
+  pills: (string | null)[]
+  /** Every moment staged, in order (the world's trace). */
+  beats: Beat[]
+  /** Finishes every timeline, flight and timer until the table is idle. */
+  playAll(): Promise<void>
+  /** Each view applied and played to its end in turn (`each` after each one). */
+  feed(views: BlackjackView[], each?: (i: number) => void): Promise<void>
+  /** Real time passing: the timers, the timelines and the world move on together by `sec`. */
+  tick(sec: number): Promise<void>
+}
+
+const flush = async () => { for (let i = 0; i < 8; i++) await Promise.resolve() }
+
+/** A table on the stand-in renderer for a seat (null: a spectator), with plain words. The cartouche
+ * lies across the top of the screen. */
+export function makeTable(o: { seat?: number | null; reduced?: boolean; size?: readonly [number, number]; names?: SeatInfo[] } = {}): Table {
+  const scene = makeScene({ ...(o.size ? { size: o.size } : {}), reduced: o.reduced ?? false })
+  const stage = new Stage(scene)
+  const staging: boolean[] = [], live: string[] = [], balances: [number, number][] = [], cartouches: CartoucheState[] = [], pills: (string | null)[] = [], beats: Beat[] = []
+  scene.world.trace = beats
+  const ctl = new TableController({
+    scene, stage, seat: o.seat === undefined ? 2 : o.seat, seats: () => o.names ?? NAMES,
+    staging: (b) => staging.push(b),
+    onBalance: (a, b) => balances.push([a, b]),
+    onLive: (text) => live.push(text),
+    onCartouche: (c) => cartouches.push(c),
+    onPill: (text) => pills.push(text),
+    cartoucheRect: () => new DOMRect(40, 8, 250, 54),
+  })
+  let clock = gsap.globalTimeline.rawTime()
+  const playAll = async () => {
+    for (let i = 0; i < 600; i++) {
+      await flush()
+      const kids = gsap.globalTimeline.getChildren(false, true, true)
+      for (const k of kids) k.progress(1)
+      scene.step(10)
+      vi.runOnlyPendingTimers()
+      await flush()
+      if (!ctl.busy && !kids.length && !scene.world.flyers.length) break
+    }
+  }
+  const tick = async (sec: number) => {
+    const dt = 1 / 60
+    for (let t = 0; t < sec - 1e-9; t += dt) {
+      vi.advanceTimersByTime(1000 * dt)
+      clock += dt
+      gsap.updateRoot(clock)
+      scene.step(dt)
+      await flush()
+    }
+  }
+  return {
+    scene, stage, ctl, staging, live, balances, cartouches, pills, beats, playAll, tick,
+    async feed(views, each) {
+      for (const [i, v] of views.entries()) { ctl.apply(v, {}); await playAll(); each?.(i) }
+    },
   }
 }

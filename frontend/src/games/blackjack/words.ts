@@ -1,6 +1,6 @@
 import type { TFunction } from 'i18next'
 import type { ChaosFace, ChaosFigure } from '../kit/render/art'
-import type { Words } from './scene/labels'
+import type { LiveEvent, Words } from './scene/labels'
 import { CHAOS_IDS } from './scene/model'
 
 const FIGURES: ChaosFigure[] = ['moving', 'cursed', 'drunk', 'insure']
@@ -13,9 +13,27 @@ export function cardFaces(t: TFunction): ChaosFace[] {
   })
 }
 
-/** The words the 21's scene draws, in the player's language. */
-export function makeWords(t: TFunction, format: (n: number) => string): Words {
+type Params = Record<string, unknown>
+const short = (id: string) => id.replace('blackjack.', '')
+
+/** The words the 21's scene draws, in the player's language; `nameOf` names a seat (the live region's). */
+export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (seat: number) => string = (seat) => `#${seat + 1}`): Words {
   const k = (key: string, o?: Record<string, unknown>) => t(`blackjack.table.${key}`, o)
+  const ev = (id: string, key: string, o?: Record<string, unknown>) => k(`event.${short(id)}.${key}`, o)
+  const num = (p: Params, key: string) => Number(p[key] ?? 0)
+  const card = (id: string, p: Params) => ev(id, 'name', { target: p.target, threshold: p.threshold })
+  const hits = (p: Params) => p.variant === 'hit_to_18'
+  const live = (e: LiveEvent): string => {
+    switch (e.kind) {
+      case 'deal': return k('live.deal', { round: e.round })
+      case 'act': return k(`live.act.${e.act}`, { name: nameOf(e.seat), total: e.total })
+      case 'dealer': return e.natural ? k('live.dealerNatural') : k(e.busted ? 'live.dealerBust' : 'live.dealer', { total: e.total })
+      case 'result': return e.delta > 0 ? k('live.won', { name: nameOf(e.seat), amount: format(e.delta) }) : e.delta < 0 ? k('live.lost', { name: nameOf(e.seat), amount: format(-e.delta) }) : k('live.push', { name: nameOf(e.seat) })
+      case 'event': return k(e.on ? 'live.eventOn' : 'live.eventOff', { name: card(e.id, e.params) })
+      case 'played': return k('live.played', { name: nameOf(e.seat), card: ev(e.id, 'name', {}) })
+      case 'stake': return k('live.stake', { card: t(`blackjack.table.face.${short(e.id)}.name`) })
+    }
+  }
   return {
     print: {
       natural: k('print.natural'),
@@ -36,5 +54,37 @@ export function makeWords(t: TFunction, format: (n: number) => string): Words {
     myTotal: (total) => k('myTotal', { total }),
     myOut: k('myOut'),
     format,
+    act: (kind, total) => k(`act.${kind}`, { total }),
+    natural: k('natural'),
+    dealerStands: (total) => k('dealerStands', { total }),
+    result: (delta, chips, blackjack) => {
+      const amount = format(Math.abs(delta)), left = format(chips)
+      if (delta > 0) return k(blackjack ? 'result.blackjack' : 'result.win', { amount, chips: left })
+      return k(delta < 0 ? 'result.lose' : 'result.push', { amount, chips: left })
+    },
+    plays: (id) => k('plays', { name: t(`blackjack.table.face.${short(id)}.name`) }),
+    card,
+    short: (id, p) => {
+      if (id === 'blackjack.moving_target') return ev(id, num(p, 'target') > 21 ? 'shortHigh' : 'shortLow', { target: p.target, stand: num(p, 'target') - 4 })
+      if (id === 'blackjack.drunk_dealer') return ev(id, hits(p) ? 'shortHits' : 'shortStands', { threshold: p.threshold })
+      return ev(id, 'short')
+    },
+    tiny: (id, p) => {
+      if (id === 'blackjack.moving_target') return [ev(id, 'tiny', { target: p.target }), ev(id, num(p, 'target') > 21 ? 'lineHigh' : 'lineLow', { target: p.target })]
+      if (id === 'blackjack.drunk_dealer') return [ev(id, 'tiny', { threshold: p.threshold }), ev(id, hits(p) ? 'lineHits' : 'lineStands', { threshold: p.threshold })]
+      return [ev(id, 'tiny'), ev(id, 'line')]
+    },
+    next: (id, p, by, queued) => k(by === null ? 'next' : 'nextBy', { name: card(id, p), by }) + (queued > 0 ? k('nextQueued', { n: queued }) : ''),
+    you: k('you'),
+    calm: [k('calm.name'), k('calm.desc')],
+    marked: (who) => (who === null ? k('markedMe') : k('marked', { name: who })),
+    insured: k('insured'),
+    draft: (id) => k('draft', { name: t(`blackjack.table.face.${short(id)}.name`) }),
+    toll: (n) => k('toll', { amount: format(n) }),
+    peek: k('peek'),
+    dealerTurn: k('dealerTurn'),
+    turnOf: (name) => k('turnOf', { name }),
+    busted: k('busted'),
+    live,
   }
 }

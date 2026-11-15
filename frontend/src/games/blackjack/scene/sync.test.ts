@@ -1,0 +1,515 @@
+import gsap from 'gsap'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Q } from '../../kit/render/math'
+import { touching } from '../../kit/scene/fit'
+import { footprints } from './fit'
+import { REFERENCE_SIZES } from './layout'
+import { expected, makeTable, NAMES, SCENARIOS, type ScenarioName, tableOf, type Table, WORDS } from './harness'
+import { dealerKey, dealerPose, faceDown, handKey, STAKE_KEY, stakePose } from './place'
+import { printLines } from './print'
+
+beforeEach(() => { vi.useFakeTimers(); gsap.ticker.remove(gsap.updateRoot) })
+afterEach(() => {
+  gsap.globalTimeline.clear()
+  gsap.globalTimeline.timeScale(1)
+  gsap.ticker.add(gsap.updateRoot)
+  vi.useRealTimers()
+})
+
+const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve() }
+/** Microtasks until the controller is idle (reduced motion stages without any time passing). */
+const idle = async (t: Table) => { for (let i = 0; i < 2000 && t.ctl.busy; i++) await Promise.resolve() }
+const steps = (t: Table, step: string) => t.beats.filter((b) => b.step === step)
+const names = Object.keys(SCENARIOS) as ScenarioName[]
+/** A card's turn about the vertical, from its pose. */
+const yawOf = (q: [number, number, number, number]) => { const ax = Q.rot(q, [1, 0, 0]); return Math.atan2(-ax[2], ax[0]) }
+const table = (name: ScenarioName, o: Parameters<typeof makeTable>[0] = {}) => {
+  const sc = SCENARIOS[name]
+  return { sc, t: makeTable({ seat: sc.seat, ...o }), views: sc.views }
+}
+
+describe('the controller stages each view on the table', () => {
+  it('ends every scenario with the table equal to its last view', async () => {
+    for (const name of names) {
+      const { sc, t, views } = table(name)
+      await t.feed(views, (i) => {
+        expect(tableOf(t.scene), `${name} view ${i} (${sc.steps[i]})`).toEqual(expected(views[i]!, sc.seat))
+      })
+      // no staging went wrong on the way (the controller would place the view anyway)
+      expect(steps(t, 'error').map((b) => b.text), name).toEqual([])
+      t.ctl.dispose()
+    }
+  })
+
+  it('stages the dealer and the settlement from last_round and ends equal to the next round\'s view', async () => {
+    const { t, views } = table('dealer_bust')
+    await t.feed(views.slice(0, -1))
+    t.beats.length = 0
+    const end = views.at(-1)!
+    await t.feed([end])
+    const last = end.last_round!
+    expect(steps(t, 'hole').map((b) => b.cards)).toEqual([[last.dealer.cards[1]]])
+    expect(steps(t, 'dealer').map((b) => b.cards![0])).toEqual(last.dealer.cards.slice(2))
+    expect(steps(t, 'dealerBust')).toHaveLength(1)
+    // every other seat's result on its plate, then mine, then the sweep
+    expect(steps(t, 'result').map((b) => b.text)).toEqual(last.seats.filter((s) => s.seat !== 2).map((s) => `s${s.seat}:${s.delta}`))
+    const order = t.beats.map((b) => b.step)
+    expect(order.indexOf('hole')).toBeLessThan(order.indexOf('dealer'))
+    expect(order.lastIndexOf('result')).toBeLessThan(order.indexOf('mine'))
+    expect(order.indexOf('mine')).toBeLessThan(order.indexOf('sweep'))
+    // my balance runs from my chips less my bet to what the next round's view says
+    expect(t.balances).toEqual([[views.at(-2)!.seats[2]!.chips - 50, end.seats[2]!.chips]])
+    expect(tableOf(t.scene)).toEqual(expected(end, 2))
+  })
+
+  it('the round\'s last action is staged from last_round before the crupiê plays', async () => {
+    const { t, views } = table('hit_stand_win')
+    await t.feed(views.slice(0, 13))
+    t.beats.length = 0
+    await t.feed([views[13]!]) // seat 5 stands on 19: the round ends in the same view
+    const order = t.beats.map((b) => `${b.step}:${b.text ?? ''}`)
+    expect(order).toContain('say:s5:stand 19')
+    expect(order.indexOf('say:s5:stand 19')).toBeLessThan(order.findIndex((x) => x.startsWith('hole')))
+  })
+
+  it('snaps a backlog to the newest view', async () => {
+    const { t, views } = table('hit_stand_win')
+    await t.feed(views.slice(0, 7))
+    t.beats.length = 0
+    for (const v of views.slice(7)) t.ctl.apply(v, {})
+    await t.playAll()
+    // one view was being staged when the rest arrived; the rest were snapped at once
+    expect(steps(t, 'snap')).toHaveLength(1)
+    expect(steps(t, 'hit')).toHaveLength(0)
+    expect(tableOf(t.scene)).toEqual(expected(views.at(-1)!, 2))
+    expect(t.live.some((l) => l.includes('"kind":"result"') && l.includes('"seat":2'))).toBe(true)
+  })
+
+  it('gives me my turn within 1.5 s of the view that asks me, except for the deal and the peek', async () => {
+    const { t, views } = table('others_hit_double_bust_split')
+    await t.feed(views.slice(0, 7))
+    t.beats.length = 0
+    // seat 0 hits, stands, seat 1 doubles, a view every 0.05 s: then it is my turn
+    for (const v of views.slice(7, 10)) { t.ctl.apply(v, {}); await t.tick(0.05) }
+    await t.tick(1.45)
+    const early = t.ctl.myDecision
+    await t.tick(0.1)
+    expect(early || t.ctl.myDecision).toBe(true)
+    expect(t.ctl.myDecision).toBe(true)
+    expect(steps(t, 'snap')).toHaveLength(0)
+
+    // the deal and the peek are not cut: hit_stand_win deals, seats 0 and 1 stand, then I decide
+    const b = table('hit_stand_win')
+    await b.t.feed(b.views.slice(0, 6))
+    for (const v of b.views.slice(6, 9)) { b.t.ctl.apply(v, {}); await b.t.tick(0.05) }
+    await b.t.tick(4.6)
+    await b.t.playAll()
+    expect(steps(b.t, 'deal').map((x) => x.sig)).toEqual([true])
+    expect(steps(b.t, 'peek').map((x) => x.sig)).toEqual([true])
+    expect(b.t.ctl.myDecision).toBe(true)
+  })
+
+  it('the deal and the peek play in full even when I act first', async () => {
+    const { t, views } = table('two_seats')
+    await t.feed(views.slice(0, 2))
+    t.ctl.apply(views[2]!, {}) // the deal
+    await t.tick(0.5)
+    t.ctl.apply(views[3]!, {}) // the bot stands half a second later: my turn, 1.5 s from now (mid-peek)
+    await t.tick(4)
+    await t.playAll()
+    expect(steps(t, 'deal').map((x) => x.sig)).toEqual([true])
+    expect(steps(t, 'peek').map((x) => x.sig)).toEqual([true])
+    expect(t.ctl.myDecision).toBe(true)
+    expect(tableOf(t.scene)).toEqual(expected(views[3]!, 1))
+  })
+
+  it('a row of bot actions shortens the stage hold and never snaps', async () => {
+    const { t, views } = table('others_hit_double_bust_split')
+    await t.feed(views.slice(0, 7))
+    t.beats.length = 0
+    // a card whose view already waits behind it flies straight to its column
+    t.ctl.apply(views[7]!, {}) // seat 0 hits a 7...
+    t.ctl.apply(views[8]!, {}) // ...and stands at once
+    await t.tick(3)
+    expect(steps(t, 'onStage')).toHaveLength(0)
+    expect(steps(t, 'column').map((b) => b.cards)).toEqual([['7C']])
+    await t.feed(views.slice(9, 11))
+    // a hold on the stage ends when the next view arrives: seat 3 busts (0.8 s on the stage), seat 4 splits 0.3 s later
+    t.beats.length = 0
+    t.ctl.apply(views[11]!, {})
+    await t.tick(0.5)
+    expect(steps(t, 'onStage').map((b) => b.cards)).toEqual([['TH']])
+    t.ctl.apply(views[12]!, {})
+    await t.tick(0.6)
+    expect(steps(t, 'column').map((b) => b.cards)).toEqual([['TH']])
+    // and seats 4 and 5 acting every 0.7 s never build a backlog that snaps
+    for (const v of views.slice(13, 16)) { t.ctl.apply(v, {}); await t.tick(0.7) }
+    await t.tick(12)
+    await t.playAll()
+    expect(steps(t, 'snap')).toHaveLength(0)
+    expect(tableOf(t.scene)).toEqual(expected(views[15]!, 2))
+  })
+
+  it('the round\'s end plays in full before the next bet, and a backlog still snaps', async () => {
+    // two_seats: I am the last to act; my hit asks me again (the 1.5 s cap is armed), and my stand ends the round right behind it
+    const { t, views } = table('two_seats')
+    await t.feed(views.slice(0, 4))
+    t.beats.length = 0
+    const skip = vi.spyOn(t.stage, 'skip')
+    t.ctl.apply(views[4]!, {})
+    t.ctl.apply(views[5]!, {})
+    await t.tick(14)
+    await t.playAll()
+    expect(skip).not.toHaveBeenCalled()
+    for (const step of ['hole', 'result', 'mine', 'sweep']) expect(steps(t, step).length, step).toBeGreaterThan(0)
+    expect(t.beats.filter((b) => ['hole', 'mine', 'sweep'].includes(b.step)).map((b) => b.sig)).toEqual([true, true, true])
+    expect(tableOf(t.scene)).toEqual(expected(views[5]!, 1))
+
+    // the round's end of moving_19 with three bets queued behind it: the bets are snapped
+    const b = table('moving_19')
+    await b.t.feed(b.views.slice(0, 12))
+    b.t.beats.length = 0
+    for (const v of b.views.slice(12, 16)) b.t.ctl.apply(v, {})
+    await b.t.playAll()
+    expect(steps(b.t, 'snap')).toHaveLength(1)
+  })
+
+  it('stages a round that ended at the deal', async () => {
+    for (const name of ['dealer_natural', 'all_resolved_at_deal'] as const) {
+      const { t, views } = table(name)
+      await t.feed(views.slice(0, -1))
+      t.beats.length = 0
+      const end = views.at(-1)!
+      const last = end.last_round!
+      await t.feed([end])
+      // the deal from last_round: each seat's two cards and the crupiê's upcard, its hole card face down
+      expect(steps(t, 'deal')).toHaveLength(1)
+      expect(steps(t, 'deal')[0]!.cards).toEqual([
+        ...last.seats.map((s) => s.hands[0]!.cards[0]!), last.dealer.cards[0],
+        ...last.seats.map((s) => s.hands[0]!.cards[1]!), '?',
+      ])
+      expect(steps(t, 'peek')[0]!.text).toBe(last.dealer.natural ? 'natural' : 'none')
+      expect(steps(t, 'hole')[0]!.text).toBe(last.dealer.natural ? 'fast' : 'slow')
+      expect(steps(t, 'result')).toHaveLength(5)
+      expect(steps(t, 'sweep')).toHaveLength(1)
+      expect(tableOf(t.scene), name).toEqual(expected(end, 2))
+    }
+  })
+
+  it('a tap while the decision is not mine finishes the staging at once', async () => {
+    const { t, views } = table('others_hit_double_bust_split')
+    await t.feed(views.slice(0, 7))
+    t.ctl.apply(views[7]!, {}) // seat 0 hits: its card goes to the stage
+    await flush()
+    expect(t.ctl.busy).toBe(true)
+    t.ctl.skip()
+    await idle(t)
+    expect(t.ctl.busy).toBe(false)
+    expect(tableOf(t.scene)).toEqual(expected(views[7]!, 2))
+  })
+
+  it('the deal takes the tray away and my bet stands in my circle', async () => {
+    const { t, views } = table('hit_stand_win')
+    await t.feed(views.slice(0, 6))
+    expect(t.scene.table!.tray.length).toBeGreaterThan(0)
+    t.ctl.apply(views[6]!, {}) // my bet of 50 goes in: the deal
+    await t.tick(0.2)
+    expect(t.scene.table!.tray).toEqual([])
+    expect(t.scene.world.piles.bet[0]!.shown).toBe(50)
+  })
+
+  it('once the deal lands each plate says its seat\'s total, and the crupiê\'s its upcard', async () => {
+    const { t, views } = table('hit_stand_win')
+    await t.feed(views.slice(0, 6))
+    t.ctl.apply(views[6]!, {})
+    for (let i = 0; i < 80 && !steps(t, 'deal').length; i++) await t.tick(0.05)
+    const w = t.scene.world, c = t.scene.layout!
+    expect(w.signs[c.placeOf(0)]!.sub).toBe('18 · 1.000') // JS 8H
+    expect(w.signs[c.placeOf(5)]!.sub).toBe('19 · 1.000') // JH 9S
+    expect(w.signs[7]!.sub).toBe('10')
+  })
+
+  it('peeks only when the view says so, and turns the hole card fast on the dealer\'s natural', async () => {
+    const a = table('others_hit_double_bust_split') // the crupiê shows a 9: no peek
+    await a.t.feed(a.views)
+    expect(steps(a.t, 'peek')).toHaveLength(0)
+    expect(steps(a.t, 'hole')[0]!.text).toBe('slow')
+    const b = table('peek_no_natural')
+    await b.t.feed(b.views)
+    expect(steps(b.t, 'peek').map((x) => x.text)).toEqual(['none'])
+    expect(steps(b.t, 'hole')[0]!.text).toBe('slow')
+    const c = table('dealer_natural')
+    await c.t.feed(c.views)
+    expect(steps(c.t, 'peek').map((x) => x.text)).toEqual(['natural'])
+    expect(steps(c.t, 'hole')[0]!.text).toBe('fast')
+  })
+})
+
+describe('the others\' turns on the middle stage', () => {
+  it('each card a bot takes shows on the middle stage, then goes to its column', async () => {
+    const { t, views } = table('others_hit_double_bust_split')
+    await t.feed(views.slice(0, 7))
+    t.beats.length = 0
+    await t.feed([views[7]!]) // seat 0 hits a 7
+    const c = t.scene.layout!
+    const shown = steps(t, 'onStage')
+    expect(shown.map((b) => b.cards)).toEqual([['7C']])
+    // on the stage: in the middle under the arcs
+    expect(Math.abs(shown[0]!.at![0])).toBeLessThan(0.2)
+    expect(shown[0]!.at![2]).toBeLessThan(c.stageTop)
+    expect(shown[0]!.at![2]).toBeGreaterThan(c.stageTop - 2)
+    expect(steps(t, 'column').map((b) => b.cards)).toEqual([['7C']])
+    const card = t.scene.world.cards.get(handKey(0, 0, 2))!
+    expect(Math.abs(card.p[0])).toBeGreaterThan(2)
+    expect(steps(t, 'say').map((b) => b.text)).toContain('s0:hit 19')
+  })
+
+  it('a bot that stands shows nothing on the stage', async () => {
+    const { t, views } = table('others_hit_double_bust_split')
+    await t.feed(views.slice(0, 8))
+    t.beats.length = 0
+    await t.feed([views[8]!]) // seat 0 stands on 19
+    expect(steps(t, 'onStage')).toHaveLength(0)
+    expect(steps(t, 'say').map((b) => b.text)).toEqual(['s0:stand 19'])
+  })
+
+  it('a bot that splits plays both hands side by side on the stage', async () => {
+    const { t, views } = table('others_hit_double_bust_split')
+    await t.feed(views.slice(0, 12))
+    t.beats.length = 0
+    await t.feed([views[12]!]) // seat 4 splits its eights
+    const w = t.scene.world, c = t.scene.layout!
+    const hands = [0, 1].map((h) => [0, 1].map((k) => w.cards.get(handKey(4, h, k))!))
+    // side by side in the middle, under the arcs, the first hand on the left
+    for (const hd of hands) for (const card of hd) { expect(Math.abs(card.p[0])).toBeLessThan(1.6); expect(card.p[2]).toBeLessThan(c.stageTop) }
+    expect(hands[0]![0]!.p[0]).toBeLessThan(hands[1]![0]!.p[0])
+    expect(steps(t, 'say').map((b) => b.text)).toContain('s4:split 16')
+    await t.feed(views.slice(13, 15)) // both hands stand; the turn moves on: back to its column
+    for (const hd of hands) for (const card of hd) expect(Math.abs(card.p[0])).toBeGreaterThan(2)
+    expect(tableOf(t.scene).seats[4]!.plate).toBe('hands 18 17')
+  })
+
+  it('my split\'s two plates say each hand\'s total, the one being played lit', async () => {
+    const { t, views } = table('split_both_win')
+    await t.feed(views.slice(0, 10)) // I split my eights: 8 10 and 8 10
+    const w = t.scene.world
+    expect([w.signs[8], w.signs[9]].map((sg) => [sg?.name, sg?.sub, sg?.on])).toEqual([['Mão 1', '18', 0.7], ['Mão 2', '18', 0]])
+    await t.feed([views[10]!]) // the first stands: the second is played
+    expect([w.signs[8], w.signs[9]].map((sg) => [sg?.sub, sg?.on])).toEqual([['18', 0], ['18', 0.7]])
+  })
+
+  it('the double\'s card lies sideways', async () => {
+    const { t, views } = table('double_win')
+    await t.feed(views.slice(0, 9))
+    t.beats.length = 0
+    await t.feed([views[9]!]) // I double an 11 and draw a 9
+    const card = t.scene.world.cards.get(handKey(2, 0, 2))!
+    expect(Math.abs(Math.abs(yawOf(card.q)) - Math.PI / 2)).toBeLessThan(0.01)
+    expect(steps(t, 'double').map((b) => b.cards)).toEqual([['9S']])
+    // a bot's double shows sideways on the stage too
+    const o = table('others_hit_double_bust_split')
+    await o.t.feed(o.views.slice(0, 9))
+    o.t.beats.length = 0
+    await o.t.feed([o.views[9]!])
+    expect(steps(o.t, 'onStage').map((b) => b.text)).toEqual(['s1 sideways'])
+  })
+
+  it('the insurance sends the last card back to the shoe and the token goes', async () => {
+    const { t, views } = table('insurance_on_bust')
+    await t.feed(views.slice(0, 10))
+    expect(tableOf(t.scene).seats[2]!.token).toBe(true)
+    t.beats.length = 0
+    await t.feed([views[10]!]) // I use it: the 9 goes back
+    expect(steps(t, 'insurance').map((b) => [b.text, b.cards])).toEqual([['s2', ['9S']]])
+    expect(t.scene.world.cards.get(handKey(2, 0, 2))).toBeUndefined()
+    expect(tableOf(t.scene).seats[2]!.token).toBe(false)
+    expect(t.cartouches.some((c) => c.message === 'insured')).toBe(true)
+  })
+
+  it('the SEGURO tokens fly from the shoe to every seat that gained a use', async () => {
+    const { t, views } = table('insurance_granted')
+    await t.feed(views.slice(0, 12))
+    t.beats.length = 0
+    await t.feed([views[12]!]) // the round ends: Seguro de estouro gives everyone a use
+    expect(steps(t, 'token').map((b) => b.text).sort()).toEqual(['s0', 's1', 's2', 's3', 's4', 's5'])
+    expect(tableOf(t.scene).seats.every((s) => s.token)).toBe(true)
+  })
+})
+
+describe('chaos as objects', () => {
+  it('the cursed card scorches when dealt to a seat, the shoe smokes while the event lasts, and a cursed card dealt to the crupiê shows nothing', async () => {
+    const { t, views } = table('cursed_to_me')
+    await t.feed(views.slice(0, 9))
+    // the shoe smokes, in mint
+    t.scene.world.parts.length = 0
+    t.scene.step(0.5)
+    expect(t.scene.world.parts.some((p) => p.kind === 5 && (p.mintK ?? 0) > 0)).toBe(true)
+    t.beats.length = 0
+    await t.feed([views[9]!]) // I hit the cursed 7
+    expect(steps(t, 'curse').map((b) => [b.text, b.cards])).toEqual([['s2', ['7S']]])
+    expect(t.scene.world.cards.get(handKey(2, 0, 2))!.burn).toBe(-1)
+    expect(t.cartouches.some((c) => c.message === 'marked me')).toBe(true)
+    // the event ends: no smoke
+    const off = table('two_active_one_queued')
+    await off.t.feed(off.views.slice(0, 2))
+    off.t.scene.world.parts.length = 0
+    off.t.scene.step(0.5)
+    expect(off.t.scene.world.parts.some((p) => p.kind === 5)).toBe(false)
+    const d = table('cursed_to_dealer')
+    await d.t.feed(d.views)
+    expect(steps(d.t, 'curse')).toHaveLength(0)
+  })
+
+  it('a split keeps the scorch on the hand that kept the cursed card', async () => {
+    const { t, views } = table('cursed_split')
+    await t.feed(views.slice(0, 9))
+    t.beats.length = 0
+    await t.feed([views[9]!]) // I split my eights; the first is cursed
+    expect(steps(t, 'split').map((b) => b.cards)).toEqual([[handKey(2, 0, 0)]])
+    expect(t.scene.world.cards.get(handKey(2, 0, 0))!.burn).toBe(-1)
+    expect(t.scene.world.cards.get(handKey(2, 1, 0))!.burn).toBe(0)
+  })
+
+  it('the moving target turns the dial a number at a time and reprints both lines', async () => {
+    const { t, views } = table('moving_19')
+    await t.feed(views.slice(0, 12))
+    t.beats.length = 0
+    const prints = t.scene.renderer.prints.length
+    await t.feed([views[12]!]) // the round ends: Limite móvel 19 enters
+    expect(steps(t, 'dial').map((b) => b.text)).toEqual(['20', '19'])
+    expect(steps(t, 'reprint').map((b) => b.text)).toEqual(['both'])
+    expect(t.scene.renderer.prints.slice(prints).map((p) => p.burn)).toEqual([true])
+    expect(tableOf(t.scene).print).toEqual(printLines(19, 15, null, WORDS.print))
+    t.beats.length = 0
+    await t.feed(views.slice(13, 34)) // round 2, then the event expires at the end of it
+    expect(steps(t, 'dial').map((b) => b.text)).toEqual(['20', '21'])
+    expect(tableOf(t.scene).dial).toBeNull()
+  })
+
+  it('the drunk dealer\'s cards land askew and the glass stands by the shoe', async () => {
+    const { t, views } = table('drunk_18')
+    await t.feed(views.slice(0, 12))
+    t.beats.length = 0
+    await t.feed([views[12]!]) // Dealer bêbado enters
+    expect(steps(t, 'glass')).toHaveLength(1)
+    expect(steps(t, 'reprint').map((b) => b.text)).toEqual(['second'])
+    expect(t.scene.table!.glass).toBe(1)
+    const deal = views.findIndex((v, i) => i > 12 && v.phase === 'playing')
+    await t.feed(views.slice(13, deal + 1))
+    const c = t.scene.layout!, up = t.scene.world.cards.get(dealerKey(0))!
+    const straight = dealerPose(c, 0, 2, true, false, false)
+    expect(Math.hypot(up.p[0] - straight.p[0], up.p[2] - straight.p[2]) + Math.abs(yawOf(up.q) - yawOf(straight.q))).toBeGreaterThan(0.01)
+  })
+
+  it('two active events read as one cartouche, and the pill names who played and how many wait', async () => {
+    const { t, views } = table('two_active_one_queued')
+    await t.feed(views.slice(0, 1))
+    const c = t.cartouches.at(-1)!
+    expect(c.name).toBe('tiny blackjack.drunk_dealer18 + tiny blackjack.moving_target19')
+    expect(c.desc).toBe('Line blackjack.drunk_dealer · line blackjack.moving_target')
+    expect(c.next).toBe(`next blackjack.cursed_card · ${NAMES[4]!.name} · 0`)
+    // one active: its name and short line
+    const one = table('cursed_to_me')
+    await one.t.feed(one.views.slice(0, 1))
+    expect(one.t.cartouches.at(-1)).toMatchObject({ name: 'blackjack.cursed_card', desc: 'short blackjack.cursed_card', next: null })
+  })
+
+  it('a card played by a bot shows on the stage with its plate, then flies to the cartouche', async () => {
+    const { t, views } = table('play_card_bot')
+    await t.feed(views.slice(0, 1))
+    t.beats.length = 0
+    const fires = t.cartouches.at(-1)!.fire
+    await t.feed([views[1]!])
+    expect(steps(t, 'played').map((b) => [b.text, b.cards, b.sig])).toEqual([['s0', ['blackjack.bust_insurance'], false]])
+    expect(steps(t, 'say').map((b) => b.text)).toContain('s0:plays blackjack.bust_insurance')
+    const order = t.beats.map((b) => b.step)
+    expect(order.indexOf('played')).toBeLessThan(order.indexOf('cartouche'))
+    expect(t.cartouches.at(-1)!.fire).toBeGreaterThan(fires)
+    expect(t.cartouches.at(-1)!.next).toBe(`next blackjack.bust_insurance · ${NAMES[0]!.name} · 0`)
+    // mine leaves my fan for the cartouche
+    const me = table('play_card_me')
+    await me.t.feed(me.views.slice(0, 1))
+    me.t.beats.length = 0
+    await me.t.feed([me.views[1]!])
+    expect(steps(me.t, 'played').map((b) => [b.text, b.cards, b.sig])).toEqual([['s2', ['blackjack.moving_target'], true]])
+    expect(me.t.cartouches.at(-1)!.next).toBe('next blackjack.moving_target · you · 0')
+  })
+
+  it('the Draft\'s card stands in the crupiê\'s box', async () => {
+    const { t, views } = table('draft_revealed')
+    await t.feed(views.slice(0, 12))
+    t.beats.length = 0
+    await t.feed([views[12]!])
+    expect(steps(t, 'stake').map((b) => b.cards)).toEqual([['blackjack.bust_insurance']])
+    const card = t.scene.world.cards.get(STAKE_KEY)!, pose = stakePose(t.scene.layout!)
+    expect(card.p[0]).toBeCloseTo(pose.p[0], 5)
+    expect(card.p[2]).toBeCloseTo(pose.p[2], 5)
+    expect(faceDown(card.q)).toBe(false)
+    expect(t.cartouches.some((c) => c.message === 'draft blackjack.bust_insurance')).toBe(true)
+  })
+})
+
+describe('the table\'s whole run', () => {
+  it('no light on the felt marks whose turn it is', async () => {
+    const { t, views } = table('hit_stand_win')
+    t.scene.renderer.keepFrames = true
+    for (const v of views.slice(0, 12)) {
+      t.ctl.apply(v, {})
+      await t.tick(0.3)
+      await t.playAll()
+      t.scene.render()
+    }
+    const warm = t.scene.renderer.frames.flatMap((f) => f.marks ?? []).filter((m) => Math.floor(m[3] ?? 0) === 1)
+    expect(warm).toEqual([])
+  })
+
+  it('nothing touches anything at the end of each step of every scenario', async () => {
+    for (const size of REFERENCE_SIZES) {
+      for (const name of names) {
+        const { t, views } = table(name, { size })
+        await t.feed(views, (i) => {
+          expect(touching(footprints(t.scene)), `${name} ${size.join('x')} view ${i}`).toEqual([])
+        })
+        t.ctl.dispose()
+      }
+    }
+  })
+
+  it('reduced motion: no shake, zoom or flying chips, the print swaps, and the table still ends equal to the view', async () => {
+    for (const name of ['others_hit_double_bust_split', 'moving_19', 'insurance_granted'] as const) {
+      const { t, views } = table(name, { reduced: true })
+      for (const v of views) {
+        t.ctl.apply(v, {})
+        await idle(t)
+        const w = t.scene.world
+        expect(w.fx.trauma).toBe(0)
+        expect(w.fx.zoom).toBe(0)
+        expect(w.flyers).toEqual([])
+        expect(tableOf(t.scene), name).toEqual(expected(v, 2))
+      }
+      expect(t.scene.renderer.prints.every((p) => !p.burn)).toBe(true)
+    }
+  })
+
+  it('while paused every timeline stands still', async () => {
+    const { t, views } = table('others_hit_double_bust_split')
+    await t.feed(views.slice(0, 7))
+    t.ctl.setPaused(1)
+    t.ctl.apply(views[7]!, {})
+    await t.tick(2)
+    expect(t.ctl.view).toBe(views[6]) // nothing staged while paused
+    expect(steps(t, 'hit')).toHaveLength(0)
+    t.ctl.setPaused(null)
+    await t.tick(0.2)
+    t.ctl.setPaused(2) // paused mid-staging: the card stands where it is
+    const card = t.scene.world.cards.get(handKey(0, 0, 2))
+    const at = card ? [...card.p] : null
+    await t.tick(2)
+    expect(card ? [...card.p] : null).toEqual(at)
+    expect(t.ctl.busy).toBe(true)
+    t.ctl.setPaused(null)
+    await t.tick(4)
+    await t.playAll()
+    expect(tableOf(t.scene)).toEqual(expected(views[7]!, 2))
+  })
+})

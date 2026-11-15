@@ -192,6 +192,91 @@
           "line1": "Takes back the last",
           "line2": "card, once"
         }
+      },
+      "act": {
+        "hit": "Hits · {{total}}",
+        "stand": "Stands · {{total}}",
+        "double": "Doubles · {{total}}",
+        "split": "Splits",
+        "bust": "Bust · {{total}}",
+        "insurance": "Insured · {{total}}"
+      },
+      "natural": "Blackjack",
+      "dealerStands": "Stands · {{total}}",
+      "result": {
+        "win": "+{{amount}} · {{chips}}",
+        "blackjack": "Blackjack +{{amount}}",
+        "lose": "−{{amount}} · {{chips}}",
+        "push": "Push · {{chips}}"
+      },
+      "plays": "Plays {{name}}",
+      "event": {
+        "moving_target": {
+          "name": "Moving target {{target}}",
+          "shortLow": "Target {{target}} · the dealer stands on {{stand}}",
+          "shortHigh": "Target {{target}} · no blackjack",
+          "tiny": "Target {{target}}",
+          "lineLow": "target {{target}}",
+          "lineHigh": "target {{target}}, no blackjack"
+        },
+        "drunk_dealer": {
+          "name": "Drunk dealer {{threshold}}",
+          "shortHits": "He hits to {{threshold}} this round",
+          "shortStands": "He stops at {{threshold}} this round",
+          "tiny": "Drunk {{threshold}}",
+          "lineHits": "the dealer hits to {{threshold}}",
+          "lineStands": "the dealer stops at {{threshold}}"
+        },
+        "cursed_card": {
+          "name": "Cursed card",
+          "short": "Whoever gets the marked card pays +1",
+          "tiny": "Marked card",
+          "line": "a marked card in the shoe"
+        },
+        "bust_insurance": {
+          "name": "Bust insurance",
+          "short": "One use: sends the last card back",
+          "tiny": "Insurance",
+          "line": "one insurance use"
+        }
+      },
+      "next": "Next round: {{name}}",
+      "nextBy": "Next round: {{name}} · {{by}}",
+      "nextQueued": " · +{{n}}",
+      "you": "yours",
+      "calm": {
+        "name": "No event",
+        "desc": "The table plays the house rules"
+      },
+      "marked": "Marked card for {{name}}",
+      "markedMe": "Marked card for you",
+      "insured": "Insurance: the card went back to the shoe",
+      "draft": "Draft: the winner takes {{name}}",
+      "toll": "Marked card: −{{amount}} to the house",
+      "peek": "The croupier peeks",
+      "dealerTurn": "The croupier's turn",
+      "turnOf": "{{name}}'s turn",
+      "busted": "Bust",
+      "live": {
+        "deal": "Round {{round}}: the cards leave the shoe",
+        "act": {
+          "hit": "{{name}} hits: {{total}}",
+          "stand": "{{name}} stands on {{total}}",
+          "double": "{{name}} doubles: {{total}}",
+          "split": "{{name}} splits",
+          "bust": "{{name}} busts with {{total}}",
+          "insurance": "{{name}} uses the insurance: {{total}}"
+        },
+        "dealer": "The croupier stands on {{total}}",
+        "dealerBust": "The croupier busts with {{total}}",
+        "dealerNatural": "The croupier has blackjack",
+        "won": "{{name}} wins {{amount}}",
+        "lost": "{{name}} loses {{amount}}",
+        "push": "{{name}} pushes",
+        "eventOn": "{{name}} comes into play",
+        "eventOff": "{{name}} leaves play",
+        "played": "{{name}} plays {{card}}",
+        "stake": "Draft: {{card}} is at stake"
       }
     }
   },

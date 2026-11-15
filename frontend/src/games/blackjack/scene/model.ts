@@ -2,7 +2,7 @@
  * crupiê, the round's rule and what the active events change. The scene never decides a rule and
  * evaluates no hand: every total, every outcome and everything I may do is the view's. */
 
-import type { BlackjackView } from '../../../net/protocol'
+import type { BlackjackView, HandView } from '../../../net/protocol'
 import type { DrunkVariant } from './print'
 
 /** A seat's name and, for a bot, its personality (the medallion's tone). */
@@ -72,17 +72,25 @@ export interface TableModel {
   betting: boolean
 }
 
+/** A hand as the table draws it. */
+export const handModel = (h: HandView): HandModel => ({ cards: [...h.cards], bet: h.bet, total: h.total, soft: h.soft, doubled: h.doubled, stood: h.stood, busted: h.busted, cursedAt: h.cursed_at })
+
+/** A copy the staging may change as it tells a view, card by card. */
+export const cloneModel = (m: TableModel): TableModel => structuredClone(m)
+
 export function modelOf(view: BlackjackView, seat: number | null, info: readonly SeatInfo[]): TableModel {
   const n = view.seats.length
   const me = seat ?? 0
   const spectator = seat === null
+  // once the match is over its last round has been settled and swept: the view still holds its hands
+  const ended = view.phase === 'over' || view.phase === 'discarding'
   const seats = Array.from({ length: n }, (_, place): SeatModel => {
     const s = view.seats[(me + place) % n]!
     const mine = !spectator && s.seat === me
     return {
       seat: s.seat, place, name: info[s.seat]?.name ?? `#${s.seat + 1}`, style: info[s.seat]?.style ?? null,
-      chips: s.chips, bet: s.bet, eliminated: s.eliminated, insurance: s.eliminated ? 0 : s.insurance_uses,
-      hands: s.hands.map((h) => ({ cards: [...h.cards], bet: h.bet, total: h.total, soft: h.soft, doubled: h.doubled, stood: h.stood, busted: h.busted, cursedAt: h.cursed_at })),
+      chips: s.chips, bet: ended ? null : s.bet, eliminated: s.eliminated, insurance: s.eliminated ? 0 : s.insurance_uses,
+      hands: ended ? [] : s.hands.map(handModel),
       chaos: s.eliminated ? 0 : mine ? (view.you?.chaos_hand.length ?? 0) : s.chaos_hand_size,
     }
   })
@@ -91,7 +99,7 @@ export function modelOf(view: BlackjackView, seat: number | null, info: readonly
   const turn = view.turn && view.phase === 'playing' ? { place: (view.turn.seat - me + n) % n, hand: view.turn.hand } : null
   return {
     n, me, spectator, seats,
-    dealer: { cards: [...view.dealer.cards, ...Array.from({ length: view.dealer.hidden }, () => null)], total: view.dealer.total },
+    dealer: ended ? { cards: [], total: null } : { cards: [...view.dealer.cards, ...Array.from({ length: view.dealer.hidden }, () => null)], total: view.dealer.total },
     target: view.target, threshold: view.dealer_threshold,
     drunk: variant === 'hit_to_18' || variant === 'stand_on_15' ? variant : null,
     moving: Boolean(active(EVENT.moving)), cursed: Boolean(active(EVENT.cursed)),

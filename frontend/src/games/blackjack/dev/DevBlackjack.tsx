@@ -1,61 +1,126 @@
-/** A development page (/dev/blackjack, dev builds only): the 21's phone table drawing the server's
- * views from the fixtures (backend/scripts/blackjack_view_fixtures.py), each one snapped at rest, to
- * look at the table at any size and seat count.
- *   ?s=<scenario>&v=<view index>   that view (default hit_stand_win, its first view of a round in play;
- *     a negative index counts from the end)
- *   → and ← step through the scenario's views; the page's title says which one is drawn
- *   window.__bjReady says the first frame is there (the screenshots wait on it) */
+/** A development page (/dev/blackjack, dev builds only): the 21's phone table playing the server's
+ * views from the fixtures (backend/scripts/blackjack_view_fixtures.py) as the room will, with sound:
+ * the first view is placed at rest, each next one is staged by the table's controller.
+ *   ?s=<scenario>&v=<view index>   start at that view (default hit_stand_win at its first view of a round
+ *     in play; a negative index counts from the end)
+ *   &play=1        play the scenario on its own, a view every 0.7 s once the table is idle
+ *   &reduced=1     reduced motion
+ *   &frame=633     the owner's own browser: the table in a 390 x 633 frame
+ *   &hud=0         without the dev lines on top (the cartouche, the pill, the balance)
+ *   → stages the next view, ← places the previous one at rest, space plays or stops, P pauses, a tap
+ *   skips what plays; the page's title says which view is on the table
+ *   window.__bjReady says the first frame is there; window.__bjPlay(i) stages the views up to i, one after
+ *   the other; window.__bjIdle() says nothing plays; window.__bjBeats() lists the moments staged so far
+ *   (the screenshots wait on them) */
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { unlockAudio } from '../../../audio/sfx'
 import { paintArt } from '../../kit/render/art'
 import { TableRenderer } from '../../kit/render/Renderer'
 import { BlackjackScene } from '../scene/BlackjackScene'
 import { NAMES, SCENARIOS, type ScenarioName } from '../scene/harness'
+import { type CartoucheState, TableController } from '../scene/sync'
 import { cardFaces, makeWords } from '../words'
 
 declare global {
-  interface Window { __bjReady?: boolean }
+  interface Window { __bjReady?: boolean; __bjPlay?: (to: number) => Promise<void>; __bjIdle?: () => boolean; __bjBeats?: () => string[] }
 }
+
+interface DevHud { cartouche: CartoucheState | null; pill: string | null; balance: string; live: string }
 
 export function DevBlackjack() {
   const { t, i18n } = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
+  const [hud, setHud] = useState<DevHud>({ cartouche: null, pill: null, balance: '', live: '' })
+  const query = new URLSearchParams(window.location.search)
+  const frame = query.get('frame') === '633'
+  const showHud = query.get('hud') !== '0'
   useEffect(() => {
     const cv = canvas.current
     if (!cv) return
     const params = new URLSearchParams(window.location.search)
     const name = (params.get('s') ?? 'hit_stand_win') as ScenarioName
     const scenario = SCENARIOS[name] ?? SCENARIOS.hit_stand_win
-    const first = Math.max(0, scenario.views.findIndex((v) => v.phase === 'playing'))
+    const views = scenario.views
+    const first = Math.max(0, views.findIndex((v) => v.phase === 'playing'))
     const asked = params.has('v') ? Number(params.get('v')) : first
-    let at = Math.min(scenario.views.length - 1, Math.max(0, asked < 0 ? scenario.views.length + asked : asked))
+    let at = Math.min(views.length - 1, Math.max(0, asked < 0 ? views.length + asked : asked))
     let raf = 0
     let alive = true
+    let auto: ReturnType<typeof setInterval> | null = null
+    let paused = false
     let renderer: TableRenderer
     try { renderer = new TableRenderer(cv, { art: () => paintArt(cardFaces(t), { cardStyle: 'jumbo', tokens: true }) }) } catch { return }
     const format = (n: number) => new Intl.NumberFormat(i18n.language).format(n)
-    const scene = new BlackjackScene({ renderer, words: makeWords(t, format), reduced: false })
-    const seats = NAMES.slice(0, scenario.views[0]!.seats.length)
-    const draw = () => {
-      scene.snap(scenario.views[at]!, scenario.seat, seats)
-      document.title = `${name} · ${at + 1}/${scenario.views.length} · ${scenario.views[at]!.phase}`
+    const seats = NAMES.slice(0, views[0]!.seats.length)
+    const words = makeWords(t, format, (seat) => seats[seat]?.name ?? `#${seat + 1}`)
+    const scene = new BlackjackScene({ renderer, words, reduced: params.get('reduced') === '1' })
+    const title = () => { document.title = `${name} · ${at + 1}/${views.length} · ${views[at]!.phase}` }
+    const controller = () => new TableController({
+      scene, seat: scenario.seat, seats: () => seats,
+      staging: () => {},
+      onBalance: (from, to) => setHud((h) => ({ ...h, balance: `${format(from)} → ${format(to)}` })),
+      onLive: (text) => setHud((h) => ({ ...h, live: text })),
+      onCartouche: (c) => setHud((h) => ({ ...h, cartouche: c })),
+      onPill: (text) => setHud((h) => ({ ...h, pill: text })),
+      cartoucheRect: () => new DOMRect(10, 8, cv.clientWidth - 122, 54),
+    })
+    let ctl = controller()
+    const stageNext = () => {
+      if (at >= views.length - 1) return false
+      at++
+      ctl.apply(views[at]!, {})
+      title()
+      return true
     }
-    const fit = () => scene.resize(window.innerWidth, window.innerHeight, Math.min(3, window.devicePixelRatio || 1))
+    const placeAt = (i: number) => {
+      at = Math.min(views.length - 1, Math.max(0, i))
+      ctl.dispose()
+      ctl = controller()
+      ctl.apply(views[at]!, {})
+      title()
+    }
+    const fit = () => {
+      const r = cv.getBoundingClientRect()
+      scene.resize(r.width, r.height, Math.min(3, window.devicePixelRatio || 1))
+    }
+    const toggleAuto = () => {
+      if (auto) { clearInterval(auto); auto = null; return }
+      auto = setInterval(() => { if (!ctl.busy && !stageNext() && auto) { clearInterval(auto); auto = null } }, 700)
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
-      at = Math.min(scenario.views.length - 1, Math.max(0, at + (e.key === 'ArrowRight' ? 1 : -1)))
-      draw()
+      unlockAudio()
+      if (e.key === 'ArrowRight') stageNext()
+      else if (e.key === 'ArrowLeft') placeAt(at - 1)
+      else if (e.key === ' ') { e.preventDefault(); toggleAuto() }
+      else if (e.key === 'p' || e.key === 'P') { paused = !paused; ctl.setPaused(paused ? Date.now() : null) }
     }
+    const onTap = () => { unlockAudio(); ctl.skip() }
+    window.__bjPlay = async (to: number) => {
+      while (alive && at < Math.min(to, views.length - 1)) {
+        while (alive && ctl.busy) await new Promise((r) => setTimeout(r, 30))
+        stageNext()
+        await new Promise((r) => setTimeout(r, 0))
+      }
+    }
+    window.__bjIdle = () => !ctl.busy
+    // every moment staged, for the screenshots to wait on
+    const beats: { step: string }[] = []
+    scene.world.trace = beats
+    window.__bjBeats = () => beats.map((b) => b.step)
     void renderer.init().then(async () => {
       if (!alive) return
       try { await document.fonts.load('400 60px Limelight') } catch { /* the stack falls back */ }
       if (!alive) return
       renderer.setLight(false)
       fit()
-      draw()
+      ctl.apply(views[at]!, {})
+      title()
       window.addEventListener('resize', fit)
       window.addEventListener('keydown', onKey)
+      cv.addEventListener('pointerdown', onTap)
+      if (params.get('play') === '1') toggleAuto()
       let last = performance.now()
       const loop = (now: number) => {
         if (!alive) return
@@ -69,11 +134,26 @@ export function DevBlackjack() {
     return () => {
       alive = false
       window.__bjReady = false
+      if (auto) clearInterval(auto)
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', fit)
       window.removeEventListener('keydown', onKey)
+      cv.removeEventListener('pointerdown', onTap)
+      ctl.dispose()
       scene.dispose()
     }
   }, [t, i18n.language])
-  return <canvas ref={canvas} aria-label={t('blackjack.table.aria')} style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', background: '#000' }} />
+  const c = hud.cartouche
+  return (
+    <div style={{ position: 'fixed', inset: 0, background: '#000', display: 'grid', placeItems: frame ? 'center' : 'stretch' }}>
+      <canvas ref={canvas} aria-label={t('blackjack.table.aria')} style={frame ? { width: 390, height: 633 } : { width: '100vw', height: '100vh' }} />
+      {showHud && (
+        <div aria-live="polite" style={{ position: 'fixed', left: 10, top: 8, right: 112, font: '11px/1.35 ui-monospace, monospace', color: '#9fffe6', background: 'rgba(6, 18, 16, 0.72)', padding: '4px 8px', borderRadius: 6, pointerEvents: 'none' }}>
+          <div>{c ? `${c.name} · ${c.message ?? c.desc}` : ''}</div>
+          <div style={{ color: '#d6c08a' }}>{[c?.next, hud.pill, hud.balance].filter(Boolean).join(' · ')}</div>
+          <div style={{ color: '#8a9a96' }}>{hud.live}</div>
+        </div>
+      )}
+    </div>
+  )
 }

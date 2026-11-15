@@ -3,12 +3,12 @@
  * (sync.ts, Task 5) stages the changes between views. */
 
 import type { BlackjackView } from '../../../net/protocol'
-import { updateParts } from '../../kit/scene/effects'
+import { burst, rnd, updateFlyers, updateLeaves, updateParts } from '../../kit/scene/effects'
 import type { RendererLike } from '../../kit/scene/standin'
 import { createWorld, type World } from '../../kit/scene/world'
-import { frameOf, plateK, TRAY_CHIP } from './build'
+import { frameOf, TRAY_CHIP } from './build'
 import { LABEL, monogram, paintDial, paintPlate, toneOf, TONES, type Words } from './labels'
-import { CARD_L, CARD_W, compose, type Layout, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
+import { CARD_L, CARD_W, compose, type Layout, plateK, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
 import { modelOf, type SeatInfo, type TableModel } from './model'
 import { chaosKey, createTable, handKey, layoutWorld, placeModel, type Table21 } from './place'
 import { paintPrint, type PrintLine, printLines } from './print'
@@ -169,7 +169,32 @@ export class BlackjackScene {
     L.z += (L.tz - L.z) * k
     L.i += (L.ti - L.i) * (1 - Math.exp(-d * 3))
     w.fx.trauma = Math.max(0, w.fx.trauma - d * 1.6)
+    updateFlyers(w, d)
+    updateLeaves(w, d)
     updateParts(w, d)
+    this.smoke(d)
+  }
+
+  private smokeT = 0
+  private sparkT = 0
+  /** While the cursed card lasts the shoe smokes: thin wisps from its mouth, lit in mint, and a mint spark now and then. */
+  private smoke(d: number): void {
+    const t = this.state, w = this.world
+    if (!t?.curse || w.reduced || d <= 0) return
+    const c = t.layout
+    this.smokeT -= d
+    this.sparkT -= d
+    if (this.smokeT < 0) {
+      this.smokeT = 0.08
+      w.parts.push({
+        x: c.shoe[0] + 0.1 + rnd(w, -0.05, 0.05), y: 0.4, z: c.shoe[1] + 0.12 + rnd(w, -0.04, 0.04), vx: rnd(w, -0.06, 0.1), vy: rnd(w, 0.15, 0.25), vz: rnd(w, 0.12, 0.3),
+        g: -0.02, drag: 0.1, life: rnd(w, 2.6, 3.6), age: 0, size: 0.05, grow: 0.08, col: [0.75, 0, 0], kind: 5, seed: rnd(w, 0, 30), mintK: 0.7,
+      })
+    }
+    if (this.sparkT < 0) {
+      this.sparkT = rnd(w, 0.35, 0.8)
+      burst(w, [c.shoe[0] + rnd(w, -0.15, 0.15), 0.35, c.shoe[1]], 1, 'mint', { sp0: 0.05, sp1: 0.3, up0: 0.3, up1: 0.8, l0: 0.8, l1: 1.4 })
+    }
   }
 
   render(): void {
