@@ -289,6 +289,15 @@ describe('the others\' turns on the middle stage', () => {
     expect(tableOf(t.scene).seats[4]!.plate).toBe('hands 18 17')
   })
 
+  it('my split\'s two plates say each hand\'s total, the one being played lit', async () => {
+    const { t, views } = table('split_both_win')
+    await t.feed(views.slice(0, 10)) // I split my eights: 8 10 and 8 10
+    const w = t.scene.world
+    expect([w.signs[8], w.signs[9]].map((sg) => [sg?.name, sg?.sub, sg?.on])).toEqual([['Mão 1', '18', 0.7], ['Mão 2', '18', 0]])
+    await t.feed([views[10]!]) // the first stands: the second is played
+    expect([w.signs[8], w.signs[9]].map((sg) => [sg?.sub, sg?.on])).toEqual([['18', 0], ['18', 0.7]])
+  })
+
   it('the double\'s card lies sideways', async () => {
     const { t, views } = table('double_win')
     await t.feed(views.slice(0, 9))
