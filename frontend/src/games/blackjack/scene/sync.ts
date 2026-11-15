@@ -11,9 +11,11 @@ import gsap from 'gsap'
 import type { BlackjackView, HandOutcomeView, HandView } from '../../../net/protocol'
 import type { Vec3 } from '../../kit/render/math'
 import type { BlackjackScene } from './BlackjackScene'
+import { endMatch } from './ceremony'
 import { boundary, played } from './chaos'
+import { myRound, playMine } from './ladder'
 import type { Words } from './labels'
-import { cloneModel, handModel, type HandModel, type SeatInfo } from './model'
+import { cloneModel, handModel, type HandModel, modelOf, type SeatInfo } from './model'
 import { handKey } from './place'
 import { Stage } from './stage'
 
@@ -68,6 +70,8 @@ export interface ControllerOpts {
   staging(busy: boolean): void
   /** My balance runs from one sum to another over ms (my round settled). */
   onBalance(from: number, to: number, ms: number): void
+  /** The "+N" or "−N" beside my balance for a moment. */
+  onGain?(amount: number): void
   /** Says a moment once for screen readers. */
   onLive(text: string): void
   onCartouche(state: CartoucheState): void
@@ -127,6 +131,7 @@ export class TableController {
       pill: (text) => this.pill(text),
       live: (e) => this.o.onLive(this.words.live(e)),
       balance: (from, to, ms) => this.o.onBalance(from, to, ms),
+      gain: (amount) => this.o.onGain?.(amount),
       cartouche: () => this.cartoucheAt(),
       fire: () => { this.fires++; this.emitCartouche() },
     }
@@ -345,8 +350,9 @@ export class TableController {
   private async tell(prev: BlackjackView, next: BlackjackView): Promise<void> {
     const pr = prev.last_round?.round ?? 0, nr = next.last_round?.round ?? 0
     const ended = next.last_round !== null && nr !== pr
-    // two rounds in one view, or a round we cannot tell: the newest is said, the table snapped
-    if (nr - pr > 1 || (ended && next.last_round!.round !== prev.round) || (!ended && next.round !== prev.round)) {
+    // two rounds in one view (the round that ended is not the one in play), or a round we cannot tell:
+    // the newest is said, the table snapped
+    if ((ended && next.last_round!.round !== prev.round) || (!ended && next.round !== prev.round)) {
       this.snap({ view: next, deadlines: this.deadlines })
       return
     }
@@ -461,18 +467,32 @@ export class TableController {
       const toll = o.hands.reduce((t, h) => t + h.toll, 0)
       await st.otherResult(c.placeOf(o.seat), o.delta, next.seats[o.seat]?.chips ?? 0, blackjack, toll)
     }
-    // mine
+    // mine: the ladder (a round with a positive balance adds to the streak, a loss ends it, a push leaves it)
     const mine = me === null ? null : last.seats.find((s) => s.seat === me)
     if (mine?.hands.length && me !== null) {
       const bets = mine.hands.reduce((t, h) => t + h.bet, 0)
-      const before = prev.seats[me]!.chips
-      await st.mine(mine.hands.map((h) => ({ outcome: h.outcome, delta: h.delta, toll: h.toll, bet: h.bet })), before - bets, next.seats[me]!.chips)
+      const streak = mine.delta > 0 ? this.wonInARow + 1 : mine.delta < 0 ? 0 : this.wonInARow
+      const round = myRound(last, me, { target: prev.target, streak, from: prev.seats[me]!.chips - bets, to: next.seats[me]!.chips })
+      if (round) await playMine(st, round)
       this.st.hooks.live({ kind: 'result', seat: me, delta: mine.delta, blackjack: mine.hands.some((h) => h.outcome === 'blackjack') })
-      if (mine.delta > 0) this.wonInARow++
-      else if (mine.delta < 0) this.wonInARow = 0
+      this.wonInARow = streak
     }
     // the cards go back to the crupiê (the match's last round too: the fan of a discard opens there)
     await st.sweep()
     await boundary(st, prev, next)
+    if (next.phase === 'over' || next.phase === 'discarding') await this.tellMatchEnd(prev, next)
+  }
+
+  /** The match is over: my victory or my defeat, then the Draft's card flies to each seat that took it
+   * (the seats whose chaos hand grew). The winners are the seats with the most chips, as the engine's. */
+  private async tellMatchEnd(prev: BlackjackView, next: BlackjackView): Promise<void> {
+    const me = this.me, c = this.s.layout!
+    const best = Math.max(...next.seats.map((s) => s.chips))
+    const won = me === null ? null : next.seats[me]!.chips === best
+    const stakeTo = next.draft.stake === null ? [] : next.seats
+      .filter((s) => s.chaos_hand_size > (prev.seats[s.seat]?.chaos_hand_size ?? s.chaos_hand_size))
+      .map((s) => c.placeOf(s.seat))
+      .sort((a, b) => a - b)
+    await endMatch(this.st, { won, stakeTo, next: modelOf(next, me, this.o.seats()) })
   }
 }

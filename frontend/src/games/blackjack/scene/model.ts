@@ -105,7 +105,8 @@ export function modelOf(view: BlackjackView, seat: number | null, info: readonly
     moving: Boolean(active(EVENT.moving)), cursed: Boolean(active(EVENT.cursed)),
     phase: view.phase, round: view.round, turn,
     myChaos: spectator ? [] : [...(view.you?.chaos_hand ?? [])],
-    stake: view.draft.stake,
+    // once the match is over the Draft's card has gone to whoever took it
+    stake: ended ? null : view.draft.stake,
     betting: !spectator && view.phase === 'betting' && (view.you?.legal.includes('bet') ?? false),
   }
 }

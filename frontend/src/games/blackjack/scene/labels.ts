@@ -61,6 +61,12 @@ export interface Words {
   turnOf(name: string): string
   /** The brass word of a bust. */
   busted: string
+  /** The ladder's brass: "Empate", "Dobrou!", "+50", "As duas!", "3 seguidas". */
+  push: string
+  doubled: string
+  plus(amount: string): string
+  both: string
+  streak(n: number): string
   /** What the live region says of a moment. */
   live(e: LiveEvent): string
 }

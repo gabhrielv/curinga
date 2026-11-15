@@ -257,6 +257,13 @@
       "dealerTurn": "The croupier's turn",
       "turnOf": "{{name}}'s turn",
       "busted": "Bust",
+      "ladder": {
+        "push": "Push",
+        "doubled": "Doubled!",
+        "plus": "+{{amount}}",
+        "both": "Both!",
+        "streak": "{{n}} in a row"
+      },
       "live": {
         "deal": "Round {{round}}: the cards leave the shoe",
         "act": {

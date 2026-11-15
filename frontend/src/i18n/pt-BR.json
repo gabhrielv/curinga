@@ -257,6 +257,13 @@
       "dealerTurn": "Vez do crupiê",
       "turnOf": "Vez de {{name}}",
       "busted": "Estourou",
+      "ladder": {
+        "push": "Empate",
+        "doubled": "Dobrou!",
+        "plus": "+{{amount}}",
+        "both": "As duas!",
+        "streak": "{{n}} seguidas"
+      },
       "live": {
         "deal": "Rodada {{round}}: as cartas saem do sapato",
         "act": {
