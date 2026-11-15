@@ -57,10 +57,13 @@ jobs:
       - name: Migrated schema equals the models' schema (catches what alembic check cannot, e.g. CHECKs)
         run: |
           set -euo pipefail
+          # pg_dump may print a per-column storage option whose number is the database's own
+          # (pg_attver): it is not schema, and it differs between any two databases
           dump() {
             pg_dump --schema-only --no-owner --no-privileges --exclude-table=alembic_version \
               "postgresql://curinga:curinga@localhost:5433/$1" \
-              | grep -vE '^(--|\\(un)?restrict |$)' > "$RUNNER_TEMP/$1.sql"
+              | grep -vE '^(--|\\(un)?restrict |$)' \
+              | grep -vE '^ALTER TABLE ONLY [^ ]+ ALTER COLUMN [^ ]+ SET \(pg_attver=[0-9]+\);$' > "$RUNNER_TEMP/$1.sql"
           }
           dump curinga_migrations # migrated by the step above
           dump curinga_test # built by the test session with create_all
