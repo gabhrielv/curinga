@@ -22,6 +22,7 @@ export interface RendererLike {
   stampTexture(text: string, opts?: { size?: number; spread?: number }): Stamp
   drawPlate(i: number, name: string, sub: string, nChaos?: number): void
   drawMedal(i: number, letter: string, tone: [string, string]): void
+  paintLabels(paint: (ctx: CanvasRenderingContext2D) => void): void
   dispose(): void
 }
 
@@ -57,5 +58,6 @@ export class StubRenderer implements RendererLike {
   stampTexture(text: string): Stamp { return { aspect: Math.max(1, text.length * 0.6), dispose: () => undefined } }
   drawPlate(i: number, name: string, sub: string, nChaos = 0): void { this.plates.set(i, { name, sub, chaos: nChaos }) }
   drawMedal(): void {}
+  paintLabels(): void {}
   dispose(): void {}
 }
