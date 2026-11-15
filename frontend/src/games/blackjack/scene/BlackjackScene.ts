@@ -1,0 +1,195 @@
+/** The 21's table scene: the kit's world laid out for the phone, seen from straight above, the
+ * renderer it draws with, and the loop's step. `snap` places a server view at rest; the controller
+ * (sync.ts, Task 5) stages the changes between views. */
+
+import type { BlackjackView } from '../../../net/protocol'
+import { updateParts } from '../../kit/scene/effects'
+import type { RendererLike } from '../../kit/scene/standin'
+import { createWorld, type World } from '../../kit/scene/world'
+import { frameOf, plateK, TRAY_CHIP } from './build'
+import { LABEL, monogram, paintDial, paintPlate, toneOf, TONES, type Words } from './labels'
+import { CARD_L, CARD_W, compose, type Layout, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
+import { modelOf, type SeatInfo, type TableModel } from './model'
+import { chaosKey, createTable, handKey, layoutWorld, placeModel, type Table21 } from './place'
+import { paintPrint, type PrintLine, printLines } from './print'
+import { CHIP_R } from '../../kit/render/mesh'
+
+export interface SceneOptions {
+  renderer: RendererLike
+  words: Words
+  reduced: boolean
+}
+
+/** Something on the table a finger or a key can pick. */
+export type KeyTarget =
+  | { kind: 'tray'; den: TrayDen }
+  | { kind: 'circle' }
+  | { kind: 'myCards'; hand: number }
+  | { kind: 'chaos'; index: number }
+
+/** The smallest side of a touch target, in CSS px. */
+const TOUCH = 44
+
+export class BlackjackScene {
+  readonly world: World
+  readonly renderer: RendererLike
+  private readonly o: SceneOptions
+  private stage = { w: 390, h: 844, dpr: 1 }
+  private state: Table21 | null = null
+  /** The lines printed on the felt now, and the size they were painted for. */
+  private printed: { key: string; lines: [PrintLine, PrintLine]; spans: [number, number] } | null = null
+
+  constructor(o: SceneOptions) {
+    this.o = o
+    this.renderer = o.renderer
+    this.world = createWorld({ phone: true, reduced: o.reduced })
+    this.renderer.topDown = true
+    this.renderer.onRestored = () => { const t = this.state; if (t) for (let i = 0; i < 10; i++) t.dirty.add(i); this.render() }
+  }
+
+  /** The table as it lies now (null before the first view). */
+  get table(): Table21 | null { return this.state }
+  get layout(): Layout | null { return this.state?.layout ?? null }
+  get model(): TableModel | null { return this.state?.model ?? null }
+  get words(): Words { return this.o.words }
+  /** The two lines printed on the felt, and the angle each spans along its arc. */
+  get print(): { lines: [PrintLine, PrintLine]; spans: [number, number] } | null { return this.printed }
+
+  resize(w: number, h: number, dpr: number): void {
+    this.stage = { w, h, dpr }
+    this.renderer.resize(w, h, dpr)
+    const t = this.state
+    if (t) this.place(t.model)
+  }
+
+  /** Places a server view at rest, exactly as it says; `seat` is mine (null: a spectator). */
+  snap(view: BlackjackView, seat: number | null, seats: readonly SeatInfo[]): void {
+    this.place(modelOf(view, seat, seats))
+  }
+
+  private place(m: TableModel): void {
+    const w = this.world
+    const old = this.state
+    const c = compose({ w: this.stage.w, h: this.stage.h }, m.n, m.me)
+    const t = old ?? createTable(c, m)
+    const moved = !old || old.layout.seats !== c.seats || old.layout.me !== c.me || old.layout.size.w !== c.size.w || old.layout.size.h !== c.size.h
+    t.layout = c
+    t.model = m
+    this.state = t
+    if (moved) {
+      layoutWorld(w, c)
+      this.renderer.setTable({ a: TABLE_A, b: c.B, exp: TABLE_EXP })
+      Object.assign(this.renderer.camera, { cx: 0, cy: 0, scale: c.scale, elev: 90 })
+      for (let i = 0; i < 10; i++) t.dirty.add(i)
+    }
+    placeModel(w, t, this.o.words)
+    this.setPrint(printLines(m.target, m.threshold, m.drunk, this.o.words.print), false)
+    this.drawLabels()
+  }
+
+  /** Prints the felt's lines; `burn` keeps the old print to burn it into the new one (the caller runs
+   * `renderer.printMix`). The sheet is painted again only when its lines or the table's size change. */
+  setPrint(lines: [PrintLine, PrintLine], burn: boolean): boolean {
+    const c = this.state?.layout
+    if (!c) return false
+    const key = `${c.size.w}x${c.size.h}|${c.seats}|${c.besideBox}|${lines.map((l) => `${l.ink}:${l.text}`).join('|')}`
+    if (this.printed?.key === key) return false
+    const sheet = paintPrint(lines, c, this.o.words.print)
+    this.renderer.setPrint(sheet.canvas, sheet.rect, burn && this.printed !== null && !this.o.reduced)
+    this.printed = { key, lines, spans: sheet.spans }
+    return true
+  }
+
+  /** Engraves each label whose words changed: the seats' tags and medallions, the crupiê's plate and
+   * its medallion (the house's C, or the dial), my split's plates. */
+  drawLabels(): void {
+    const t = this.state, w = this.world
+    if (!t || !t.dirty.size) return
+    const dirty = [...t.dirty]
+    t.dirty.clear()
+    for (const i of dirty) {
+      const sg = w.signs[i]
+      if (!sg) continue
+      this.renderer.paintLabels((ctx) => paintPlate(ctx, i, sg.name, sg.say ?? sg.sub, sg.chaos))
+      if (i === LABEL.house) {
+        if (t.dial.on) this.renderer.paintLabels((ctx) => paintDial(ctx, i, t.dial.text))
+        else this.renderer.drawMedal(i, 'C', TONES.house!)
+      } else if (i < LABEL.house) {
+        const s = t.model.seats[i]
+        if (s) this.renderer.drawMedal(i, monogram(s.name), toneOf(s.style))
+      }
+    }
+  }
+
+  /** Where a target shows on screen, in CSS px of the stage (for the key targets over the canvas);
+   * null when it is not on the table now. Never smaller than a touch target. */
+  screenRect(target: KeyTarget): DOMRect | null {
+    const t = this.state, w = this.world, R = this.renderer
+    if (!t) return null
+    const c = t.layout
+    const around = (x0: number, z0: number, x1: number, z1: number): DOMRect => {
+      const [ax, ay] = R.toScreen(x0, 0, z1), [bx, by] = R.toScreen(x1, 0, z0)
+      const cx = (ax + bx) / 2, cy = (ay + by) / 2, hw = Math.max(TOUCH, bx - ax) / 2, hh = Math.max(TOUCH, by - ay) / 2
+      return new DOMRect(cx - hw, cy - hh, hw * 2, hh * 2)
+    }
+    if (target.kind === 'tray') {
+      const tr = t.tray.find((x) => x.den === target.den)
+      if (!tr || !tr.n) return null
+      const r = CHIP_R * TRAY_CHIP
+      const rect = around(tr.p[0] - r, tr.p[1] - r, tr.p[0] + r, tr.p[1] + r)
+      // the tray lies on the rail at the screen's foot: its target stays on the screen
+      const over = rect.bottom - this.stage.h
+      return over > 0 ? new DOMRect(rect.x, rect.y - over, rect.width, rect.height) : rect
+    }
+    if (target.kind === 'circle') {
+      if (t.model.spectator) return null
+      const [x, z] = c.my.circle, r = c.ring
+      return around(x - r, z - r, x + r, z + r)
+    }
+    const keys = target.kind === 'myCards'
+      ? (t.model.seats[0]?.hands[target.hand]?.cards ?? []).map((_, k) => handKey(t.model.me, target.hand, k))
+      : target.index < t.model.myChaos.length ? [chaosKey(target.index)] : []
+    const cards = keys.map((key) => w.cards.get(key)).filter((x) => x?.vis)
+    if (!cards.length) return null
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
+    for (const card of cards) {
+      const hw = (CARD_W * card!.s) / 2, hl = (CARD_L * card!.s) / 2
+      x0 = Math.min(x0, card!.p[0] - hw); x1 = Math.max(x1, card!.p[0] + hw); z0 = Math.min(z0, card!.p[2] - hl); z1 = Math.max(z1, card!.p[2] + hl)
+    }
+    return around(x0, z0, x1, z1)
+  }
+
+  /** Moves the world on by dt seconds: the lamp eases to whoever acts, the shake decays. */
+  step(dt: number): void {
+    const w = this.world
+    const d = dt * w.timeScale
+    w.time += d
+    const L = w.lamp, k = 1 - Math.exp(-d * 7)
+    L.x += (L.tx - L.x) * k
+    L.z += (L.tz - L.z) * k
+    L.i += (L.ti - L.i) * (1 - Math.exp(-d * 3))
+    w.fx.trauma = Math.max(0, w.fx.trauma - d * 1.6)
+    updateParts(w, d)
+  }
+
+  render(): void {
+    const t = this.state
+    if (!t) return
+    this.drawLabels()
+    this.renderer.frame(frameOf(this.world, t, this.renderer.camera))
+  }
+
+  /** One turn of the loop: a step, then a frame. */
+  frame(dt: number): void {
+    this.step(dt)
+    this.render()
+  }
+
+  /** The plate size the table draws at (the fit reads it). */
+  get plateScale(): number { return plateK(this.world.camBase.scale) }
+
+  dispose(): void {
+    this.renderer.onRestored = null
+    this.renderer.dispose()
+  }
+}
