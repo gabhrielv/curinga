@@ -1,0 +1,127 @@
+/** The 21's table as one frame for the renderer (the mockup's `buildFrame`): the felt, the plates and
+ * medallions lying flat, the cards, my chips, the tray, the tokens, the shoe, the glass. Seen from
+ * straight above an orthographic camera cannot see height, so a card in the air reads larger. */
+
+import { TOKEN_CELL } from '../../kit/render/art'
+import type { Draw, Frame, Instance, Particle } from '../../kit/render/frame'
+import { clamp, Q } from '../../kit/render/math'
+import { CHIP_H, PLATE_W } from '../../kit/render/mesh'
+import type { CardObj, World } from '../../kit/scene/world'
+import { LABEL } from './labels'
+import { TRAY_DENS } from './layout'
+import { secondPile, stackItems, type Table21, yawQ } from './place'
+
+/** A card's instance: its size grows with its height over the felt. */
+export function cardItem(c: CardObj): Instance {
+  const lift = Math.max(0, c.p[1] - 0.03)
+  return { p: c.p, s: c.s * (1 + lift * 0.32), q: c.q, a: [c.cell, c.back, c.bend, c.light], b: [c.alpha, c.gold, c.mint, c.burn] }
+}
+
+/** The plates' size on the felt: never smaller than a name can be read at. */
+export const plateK = (scale: number): number => Math.max(1.0, 92 / (PLATE_W * scale))
+/** A tray chip's size: large enough for a thumb. */
+export const TRAY_CHIP = 1.8
+
+export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
+  const draws: Draw[] = []
+  const D = (mesh: Draw['mesh'], items: Instance[], extra: Partial<Draw> = {}) => { if (items.length) draws.push({ mesh, items, ...extra }) }
+  const c = t.layout
+  D('floor', [{ p: [0, 0, 0] }], { noShadow: true })
+  D('table', [{ p: [0, 0, 0] }])
+  // the plates and medallions lie flat: the crupiê's under its box, each seat's row over its cards
+  const k = plateK(scale)
+  const plates: Instance[] = [], medals: Instance[] = []
+  const house = w.signs[LABEL.house]
+  if (house) {
+    plates.push({ p: [c.dealer.plate[0], 0.03, c.dealer.plate[1]], s: k * 0.86, a: [LABEL.house, 0, 0, 0], b: [1, house.on, house.dim, 0] })
+    medals.push({ p: [c.dealer.medal[0], 0.09, c.dealer.medal[1]], s: k * 0.62 * (t.dial.on ? 1.3 : 1) * (1 + house.pop), q: yawQ(t.dial.ang), a: [LABEL.house, 0, 0, 0], b: [1, Math.max(house.on, t.dial.on ? 0.55 : 0), 0, 0] })
+  }
+  c.places.forEach((g, place) => {
+    const sg = w.signs[place]
+    if (!g || !sg) return
+    medals.push({ p: [g.medal[0], 0.09, g.medal[1]], s: k * 0.56 * (1 + sg.pop), a: [place, 0, 0, 0], b: [1, sg.on, sg.dim, 0] })
+    plates.push({ p: [g.tag[0], 0.03, g.tag[1]], s: k * g.pk * (1 + sg.pop * 0.6), a: [place, 0, 0, 0], b: [1, sg.on * 0.9, sg.dim, 0] })
+  })
+  // my two hands' plates, above each
+  for (const h of [0, 1]) {
+    const sg = w.signs[LABEL.myHand + h]
+    if (!sg) continue
+    plates.push({ p: [c.X(h ? 262 : 186), 0.03, c.my.cards[1] + (0.87 * c.S.me * 0.8) / 2 + 0.24], s: k * 0.62, a: [LABEL.myHand + h, 0, 0, 0], b: [1, sg.on, sg.dim, 0] })
+  }
+  D('plate', plates, { noShadow: true })
+  D('medal', medals, { noShadow: true })
+  // the cards: the ones held up cast no shadow of their own
+  const cards: Instance[] = [], lifted: Instance[] = []
+  for (const card of w.cards.values()) {
+    if (!card.vis) continue
+    if (card.p[1] > 0.22) lifted.push(cardItem(card))
+    else cards.push(cardItem(card))
+  }
+  D('card', cards)
+  D('card', lifted, { noShadow: true })
+  // my chips in the circle, and the tray on my rail while bets are open
+  const chips: Instance[] = []
+  for (const i of [0, secondPile(w)]) {
+    const pile = w.piles.bet[i], g = w.geo[i]
+    if (pile && g && pile.shown > 0) chips.push(...stackItems(pile.shown, g.bet, i * 7 + 3))
+  }
+  for (const tr of t.tray) {
+    const sz = TRAY_CHIP * (1 + tr.pop * 0.12)
+    for (let h = 0; h < tr.n; h++) chips.push({ p: [tr.p[0] + Math.sin(h * 2.3) * 0.008, 0.01 + h * CHIP_H * sz, tr.p[1] + Math.cos(h * 1.7) * 0.008], q: yawQ(h === tr.n - 1 ? 0 : h * 1.1 + tr.den), s: sz, a: [TRAY_DENS.indexOf(tr.den) + 1, 0, 0, 0] })
+  }
+  D('chip', chips, { shadowMesh: 'chipLo' })
+  // the bust insurance: a brass token by each seat that holds one, mine beside my cards
+  D('token', t.tokens.map((tk) => ({ p: tk.p, q: tk.q, s: tk.s * (1 + Math.max(0, tk.p[1]) * 0.3), a: [TOKEN_CELL.seguro, 1, 0, 0], b: [tk.alpha, 0, 0, 0] })))
+  // the shoe, and the drunk dealer's whisky by it (glass last)
+  D('cardbox', [{ p: [w.fixed.box[0], w.fixed.boxY, w.fixed.box[1]], q: yawQ(w.fixed.boxYaw), a: [0, 52, 0, 0] }])
+  if (t.glass > 0.01) {
+    const [gx, gz] = c.glass, gs = t.glass
+    D('whisky', [{ p: [gx, 0, gz], s: gs }])
+    D('ice', [{ p: [gx - 0.05 * gs, 0.27 * gs, gz + 0.04], q: Q.euler(0.25, 0.5 + w.time * 0.1, 0.18), s: gs }, { p: [gx + 0.06 * gs, 0.26 * gs, gz - 0.05], q: Q.euler(-0.2, 1.1, 0.35), s: gs }])
+    D('tumbler', [{ p: [gx, 0, gz], s: gs }], { glass: true })
+  }
+  return draws
+}
+
+export function particleList(w: World): Particle[] {
+  const out: Particle[] = []
+  for (const p of w.parts) {
+    const life = p.age / p.life
+    if (p.kind === 5) {
+      out.push({ x: p.x + Math.sin(p.age * 0.9 + p.seed) * 0.12 * p.age, y: p.y, z: p.z, size: p.size + (p.grow ?? 0) * p.age, r: Math.sin(Math.min(1, life) * Math.PI) * 0.9, g: p.mintK ?? 0, bb: 0, a: p.seed, kind: 5 })
+      continue
+    }
+    let a = (1 - life) * (p.kind === 6 ? 0.55 : 1)
+    let size = p.size
+    if (p.kind === 6) size = p.size * (1 + life * 1.8)
+    if (p.grow) size = p.size + p.grow * p.age
+    if (p.kind === 8) a = Math.sin(life * Math.PI) * 0.9
+    const sx = p.stretch ? p.vx * 14 : 0, sy = p.stretch ? (p.vz * 0.6 + p.vy) * 14 : 0
+    out.push({ x: p.x, y: p.y, z: p.z, size, r: p.col[0], g: p.col[1], bb: p.col[2], a, kind: p.kind, sx, sy, rot: p.age * 3 })
+  }
+  return out
+}
+
+/** One whole frame: the phone's lamp (high and a little stronger over the long felt), the camera with
+ * its shake, and the post. */
+export function frameOf(w: World, t: Table21, cam: { cx: number; cy: number; scale: number; roll: number; shakeX: number; shakeY: number; elev: number }): Frame {
+  const fx = w.fx, time = w.time
+  const sh = fx.trauma * fx.trauma, base = w.camBase
+  cam.cx = base.cx + (fx.focus ? fx.focus[0] * fx.focusK : 0)
+  cam.cy = base.cy + (fx.focus ? fx.focus[1] * fx.focusK : 0)
+  cam.scale = base.scale * (1 + fx.punch + fx.zoom)
+  cam.shakeX = sh * 14 * Math.sin(time * 47.0) + sh * 6 * Math.sin(time * 91.0)
+  cam.shakeY = sh * 12 * Math.sin(time * 53.0 + 1.3) + sh * 5 * Math.cos(time * 83.0)
+  cam.roll = sh * 0.012 * Math.sin(time * 37.0) + fx.roll
+  cam.elev = 90
+  const lights = Object.values(t.lights).filter((l) => l.k > 0.01)
+  return {
+    time,
+    lamp: { x: w.lamp.x, y: 11.5, z: w.lamp.z, i: w.lamp.i * 1.55, cosOuter: Math.cos(0.92), cosInner: Math.cos(0.42), color: w.lamp.col },
+    draws: buildDraws(w, t, base.scale), particles: particleList(w),
+    post: { bloom: fx.bloom, threshold: 2.0, cutZ: -(w.B + 1.0), vig: 0.9, sat: fx.sat, expo: fx.expo, bars: fx.bars, waves: w.waves.map((v) => [v.x, v.y, v.r, v.a]) },
+    marks: [...lights, ...w.marks].map((mk) => [mk.x, mk.z, mk.r, mk.kind + clamp(mk.k, 0, 0.79)]),
+    up: fx.up, dim: fx.dim,
+    mint: [w.mint.p[0], w.mint.p[1], w.mint.p[2], w.mint.k],
+  }
+}

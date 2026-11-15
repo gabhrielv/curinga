@@ -149,7 +149,51 @@
     "draftStake": "Em jogo no draft",
     "insurance": "Seguros: {{count}}",
     "chaosCards_one": "{{count}} carta de caos",
-    "chaosCards_other": "{{count}} cartas de caos"
+    "chaosCards_other": "{{count}} cartas de caos",
+    "table": {
+      "print": {
+        "natural": "BLACKJACK PAGA 3 PARA 2",
+        "twoCards": "{{target}} EM DUAS PAGA 3 PARA 2",
+        "noNatural": "ALVO {{target}} · SEM BLACKJACK",
+        "stands": "O DEALER PARA EM {{n}}",
+        "drunkHits": "O DEALER PEDE ATÉ {{n}}",
+        "drunkStands": "O DEALER PARA NO {{n}}",
+        "box": "CRUPIÊ"
+      },
+      "house": "Crupiê",
+      "bet": "Aposta {{amount}}",
+      "bust": "Estourou · {{total}}",
+      "hands": "Mãos {{a}} e {{b}}",
+      "hand": "Mão {{n}}",
+      "out": "Fora",
+      "myBet": "Aposta {{amount}}",
+      "myBetMin": "Aposta {{amount}} · mín. {{min}}",
+      "myTotal": "Você tem {{total}}",
+      "myOut": "Fora da mesa",
+      "aria": "Mesa de 21",
+      "face": {
+        "moving_target": {
+          "name": "Limite móvel",
+          "line1": "O alvo vira",
+          "line2": "19 ou 25"
+        },
+        "cursed_card": {
+          "name": "Amaldiçoada",
+          "line1": "A carta marcada",
+          "line2": "custa uma aposta"
+        },
+        "drunk_dealer": {
+          "name": "Dealer bêbado",
+          "line1": "Pede até 18",
+          "line2": "ou para no 15"
+        },
+        "bust_insurance": {
+          "name": "Seguro",
+          "line1": "Devolve a última",
+          "line2": "carta, uma vez"
+        }
+      }
+    }
   },
   "events": {
     "nextLabel": "Próximo turno:",

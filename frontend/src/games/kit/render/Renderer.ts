@@ -432,6 +432,15 @@ export class TableRenderer {
     this.labelsDirty = true
   }
 
+  /** Paints on the label atlas with a game's own painter (the 21's tags and dial); the atlas is
+   * uploaded again with the next frame. Nothing happens without a 2D canvas. */
+  paintLabels(paint: (ctx: CanvasRenderingContext2D) => void): void {
+    const ctx = this.art?.labels.getContext('2d')
+    if (!ctx) return
+    paint(ctx)
+    this.labelsDirty = true
+  }
+
   private pack(draws: Draw[]): Packed[] {
     const d = this.inst
     let n = 0

@@ -1,0 +1,114 @@
+/** The words on the 21's brass: each seat's name tag with its status line and its chaos backs, the
+ * crupiê's plate, the dial of the Limite móvel, a plate per hand of my split, and my own lines beside
+ * the balance. Totals are the view's (`total`, `soft`); nothing here adds a card. */
+
+import { TAU } from '../../kit/render/math'
+import type { HandModel, SeatModel, TableModel } from './model'
+import type { PrintWords } from './print'
+
+/** The words the scene draws, from i18n (`blackjack.table.*`): the scene has no word of its own. */
+export interface Words {
+  print: PrintWords
+  /** The crupiê's plate: "Crupiê". */
+  house: string
+  /** A seat's bet while bets are open: "Aposta 25". */
+  bet(amount: string): string
+  /** "Estourou · 24" */
+  bust(total: number): string
+  /** A split seat's two totals: "Mãos 20 e 18". */
+  hands(a: string, b: string): string
+  /** A plate of my split: "Mão 1". */
+  hand(n: number): string
+  /** A seat out of the match: "Fora". */
+  out: string
+  /** My lines beside the balance. */
+  myBet(amount: string, min: string | null): string
+  myTotal(total: string): string
+  myOut: string
+  format(n: number): string
+}
+
+/** A hand's total as it reads: "18/8" for a soft hand (the low total after the slash), a single
+ * number when the hand is on the target or hard. */
+export function handLabel(h: Pick<HandModel, 'total' | 'soft'>, target: number): string {
+  return h.soft && h.total !== target ? `${h.total}/${h.total - 10}` : String(h.total)
+}
+
+/** The line under a seat's name, at rest. */
+export function seatLine(s: SeatModel, target: number, w: Words): string {
+  if (s.eliminated) return w.out
+  const [a, b] = s.hands
+  if (!a) return s.bet !== null ? w.bet(w.format(s.bet)) : w.format(s.chips)
+  if (b) return w.hands(String(a.total), String(b.total))
+  if (a.busted) return w.bust(a.total)
+  return `${handLabel(a, target)} · ${w.format(s.chips)}`
+}
+
+/** The crupiê's line: the total of the cards I see, or its bust. */
+export function houseLine(m: TableModel, w: Words): string {
+  const d = m.dealer
+  if (!d.cards.length || d.total === null) return ''
+  return d.total > m.target && d.cards.every((c) => c !== null) ? w.bust(d.total) : String(d.total)
+}
+
+/** My lines beside the balance (the HUD's): the bet while bets are open, then the bet and my total,
+ * or a line per hand of a split. */
+export function myLines(m: TableModel, minBet: number, w: Words): string[] {
+  const me = m.seats[0]!
+  if (me.eliminated) return [w.myOut]
+  const [a, b] = me.hands
+  if (!a) return [w.myBet(w.format(me.bet ?? 0), w.format(minBet))]
+  const total = (h: HandModel) => (h.busted ? String(h.total) : handLabel(h, m.target))
+  if (b) return [`${w.hand(1)} ${total(a)}`, `${w.hand(2)} ${total(b)}`]
+  return [w.myBet(w.format(a.bet), null), w.myTotal(total(a))]
+}
+
+/** A medallion's two tones, by a bot's personality; the house's own. */
+export const TONES: Record<string, [string, string]> = {
+  rock: ['#2a3138', '#0c1014'], maniac: ['#3a1520', '#120609'], fisher: ['#1d3328', '#0a1410'], house: ['#1b1408', '#0a0703'],
+}
+export const toneOf = (style: string | null): [string, string] => TONES[style ?? ''] ?? TONES.fisher!
+/** A name's monogram: its first letter after an article ("A Rocha" -> "R"). */
+export const monogram = (name: string): string => (name.replace(/^(A|O|As|Os)\s+/u, '').trim()[0] ?? '?').toUpperCase()
+
+const DISP = "'Limelight', 'Josefin Sans', Georgia, serif"
+const LW = 512, LH = 128, MS = 256
+/** Label atlas cells: the others' places are 1 to 5; the crupiê's plate and medallion; my split's two plates. */
+export const LABEL = { house: 7, myHand: 8 } as const
+
+/** Engraves plate `i` (the mockup's `plate`): the name, a line under it, and the backs of the chaos
+ * cards the seat holds beside the name. Alpha is the engraving. */
+export function paintPlate(ctx: CanvasRenderingContext2D, i: number, name: string, sub: string, nChaos = 0): void {
+  const x = (i % 2) * LW, y = Math.floor(i / 2) * LH
+  ctx.clearRect(x, y, LW, LH)
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.lineJoin = 'round'
+  const free = LW - 50 - nChaos * 64
+  let fs = 66; ctx.font = `400 ${fs}px ${DISP}`
+  while (ctx.measureText(name).width > free && fs > 30) { fs -= 2; ctx.font = `400 ${fs}px ${DISP}` }
+  ctx.fillText(name, x + LW / 2, y + 56); ctx.lineWidth = 3.2; ctx.strokeText(name, x + LW / 2, y + 56)
+  let fz = 52; ctx.font = `400 ${fz}px ${DISP}`
+  while (ctx.measureText(sub).width > LW - 40 && fz > 30) { fz -= 2; ctx.font = `400 ${fz}px ${DISP}` }
+  ctx.fillText(sub, x + LW / 2, y + 112); ctx.lineWidth = 2.6; ctx.strokeText(sub, x + LW / 2, y + 112)
+  for (let k = 0; k < nChaos; k++) {
+    ctx.save(); ctx.translate(x + LW - 40 - k * 30, y + 48); ctx.rotate(-0.12 + k * 0.12)
+    ctx.lineWidth = 4; ctx.strokeRect(-13, -19, 26, 38); ctx.lineWidth = 2; ctx.strokeRect(-7, -12, 14, 24)
+    ctx.restore()
+  }
+}
+
+/** The Limite móvel's dial: the crupiê's medallion with the target engraved in mint. */
+export function paintDial(ctx: CanvasRenderingContext2D, i: number, text: string): void {
+  const x = (i % 4) * MS, y = LH * 6 + Math.floor(i / 4) * MS
+  ctx.clearRect(x, y, MS, MS)
+  ctx.save(); ctx.translate(x + MS / 2, y + MS / 2)
+  const g = ctx.createRadialGradient(-30, -40, 10, 0, 0, MS / 2); g.addColorStop(0, '#123a31'); g.addColorStop(1, '#04100c')
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, MS / 2, 0, TAU); ctx.fill()
+  for (let k = 0; k < 24; k++) {
+    const a = (k / 24) * TAU, L = k % 2 ? 100 : 86
+    ctx.beginPath(); ctx.moveTo(Math.cos(a) * L, Math.sin(a) * L); ctx.lineTo(Math.cos(a) * 118, Math.sin(a) * 118)
+    ctx.strokeStyle = k % 6 === 0 ? 'rgba(60,255,208,.9)' : 'rgba(212,175,55,.45)'; ctx.lineWidth = k % 6 === 0 ? 5 : 3; ctx.stroke()
+  }
+  ctx.beginPath(); ctx.arc(0, 0, 76, 0, TAU); ctx.strokeStyle = 'rgba(60,255,208,.8)'; ctx.lineWidth = 3; ctx.stroke()
+  ctx.fillStyle = '#9fffe6'; ctx.font = `400 ${text.length > 2 ? 80 : 104}px ${DISP}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 0, 8)
+  ctx.restore()
+}

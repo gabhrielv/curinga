@@ -149,7 +149,51 @@
     "draftStake": "At stake in the draft",
     "insurance": "Insurance: {{count}}",
     "chaosCards_one": "{{count}} chaos card",
-    "chaosCards_other": "{{count}} chaos cards"
+    "chaosCards_other": "{{count}} chaos cards",
+    "table": {
+      "print": {
+        "natural": "BLACKJACK PAYS 3 TO 2",
+        "twoCards": "{{target}} IN TWO PAYS 3 TO 2",
+        "noNatural": "TARGET {{target}} · NO BLACKJACK",
+        "stands": "THE DEALER STANDS ON {{n}}",
+        "drunkHits": "THE DEALER HITS TO {{n}}",
+        "drunkStands": "THE DEALER STOPS AT {{n}}",
+        "box": "CROUPIER"
+      },
+      "house": "Croupier",
+      "bet": "Bet {{amount}}",
+      "bust": "Bust · {{total}}",
+      "hands": "Hands {{a}} and {{b}}",
+      "hand": "Hand {{n}}",
+      "out": "Out",
+      "myBet": "Bet {{amount}}",
+      "myBetMin": "Bet {{amount}} · min. {{min}}",
+      "myTotal": "You have {{total}}",
+      "myOut": "Out of the match",
+      "aria": "Blackjack table",
+      "face": {
+        "moving_target": {
+          "name": "Moving target",
+          "line1": "The target turns",
+          "line2": "19 or 25"
+        },
+        "cursed_card": {
+          "name": "Cursed",
+          "line1": "The marked card",
+          "line2": "costs one bet"
+        },
+        "drunk_dealer": {
+          "name": "Drunk dealer",
+          "line1": "Hits to 18",
+          "line2": "or stops at 15"
+        },
+        "bust_insurance": {
+          "name": "Insurance",
+          "line1": "Takes back the last",
+          "line2": "card, once"
+        }
+      }
+    }
   },
   "events": {
     "nextLabel": "Next turn:",

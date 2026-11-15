@@ -1,0 +1,103 @@
+/** What the 21's table draws, read from a server view once: each seat by its drawn place, the
+ * crupiê, the round's rule and what the active events change. The scene never decides a rule and
+ * evaluates no hand: every total, every outcome and everything I may do is the view's. */
+
+import type { BlackjackView } from '../../../net/protocol'
+import type { DrunkVariant } from './print'
+
+/** A seat's name and, for a bot, its personality (the medallion's tone). */
+export interface SeatInfo { name: string; style: string | null }
+
+export const EVENT = {
+  moving: 'blackjack.moving_target',
+  cursed: 'blackjack.cursed_card',
+  drunk: 'blackjack.drunk_dealer',
+  insurance: 'blackjack.bust_insurance',
+} as const
+/** The 21's chaos cards, in the card atlas's order. */
+export const CHAOS_IDS = [EVENT.moving, EVENT.cursed, EVENT.drunk, EVENT.insurance] as const
+
+export interface HandModel {
+  cards: string[]
+  bet: number
+  total: number
+  soft: boolean
+  doubled: boolean
+  stood: boolean
+  busted: boolean
+  /** Where the cursed card sits in `cards`. */
+  cursedAt: number | null
+}
+
+export interface SeatModel {
+  seat: number
+  place: number
+  name: string
+  style: string | null
+  chips: number
+  /** Its bet while bets are open (null: none yet). */
+  bet: number | null
+  eliminated: boolean
+  hands: HandModel[]
+  /** Bust insurance uses it holds. */
+  insurance: number
+  /** Chaos cards it holds (the count; mine are drawn as cards). */
+  chaos: number
+}
+
+export interface TableModel {
+  n: number
+  /** The seat drawn at the foot: mine, or seat 0 for a spectator. */
+  me: number
+  spectator: boolean
+  /** By drawn place: 0 the foot, then the play order. */
+  seats: SeatModel[]
+  /** The crupiê's cards as I may see them: a face, or null for a back. */
+  dealer: { cards: (string | null)[]; total: number | null }
+  target: number
+  threshold: number
+  drunk: DrunkVariant | null
+  /** The Limite móvel is active: the crupiê's medallion is the dial. */
+  moving: boolean
+  /** The cursed card is in the shoe or on the table. */
+  cursed: boolean
+  phase: BlackjackView['phase']
+  round: number
+  /** Whose decision it is: a place and its hand. */
+  turn: { place: number; hand: number } | null
+  myChaos: string[]
+  /** The Draft's card, face up in the crupiê's box. */
+  stake: string | null
+  /** The chip tray is out: bets are open and I may bet. */
+  betting: boolean
+}
+
+export function modelOf(view: BlackjackView, seat: number | null, info: readonly SeatInfo[]): TableModel {
+  const n = view.seats.length
+  const me = seat ?? 0
+  const spectator = seat === null
+  const seats = Array.from({ length: n }, (_, place): SeatModel => {
+    const s = view.seats[(me + place) % n]!
+    const mine = !spectator && s.seat === me
+    return {
+      seat: s.seat, place, name: info[s.seat]?.name ?? `#${s.seat + 1}`, style: info[s.seat]?.style ?? null,
+      chips: s.chips, bet: s.bet, eliminated: s.eliminated, insurance: s.eliminated ? 0 : s.insurance_uses,
+      hands: s.hands.map((h) => ({ cards: [...h.cards], bet: h.bet, total: h.total, soft: h.soft, doubled: h.doubled, stood: h.stood, busted: h.busted, cursedAt: h.cursed_at })),
+      chaos: s.eliminated ? 0 : mine ? (view.you?.chaos_hand.length ?? 0) : s.chaos_hand_size,
+    }
+  })
+  const active = (id: string) => view.events.active.find((e) => e.id === id)
+  const variant = active(EVENT.drunk)?.params.variant
+  const turn = view.turn && view.phase === 'playing' ? { place: (view.turn.seat - me + n) % n, hand: view.turn.hand } : null
+  return {
+    n, me, spectator, seats,
+    dealer: { cards: [...view.dealer.cards, ...Array.from({ length: view.dealer.hidden }, () => null)], total: view.dealer.total },
+    target: view.target, threshold: view.dealer_threshold,
+    drunk: variant === 'hit_to_18' || variant === 'stand_on_15' ? variant : null,
+    moving: Boolean(active(EVENT.moving)), cursed: Boolean(active(EVENT.cursed)),
+    phase: view.phase, round: view.round, turn,
+    myChaos: spectator ? [] : [...(view.you?.chaos_hand ?? [])],
+    stake: view.draft.stake,
+    betting: !spectator && view.phase === 'betting' && (view.you?.legal.includes('bet') ?? false),
+  }
+}

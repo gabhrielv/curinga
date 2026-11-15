@@ -194,6 +194,26 @@ describe('TableRenderer', () => {
     expect(tall.uniforms.get('uChipGrid')).toEqual([4, 4])
   })
 
+  it("a game paints the label atlas with its own painter, and nothing happens without a 2D canvas", async () => {
+    const labels = document.createElement('canvas')
+    const ctx = { fake: true }
+    const getContext = vi.spyOn(labels, 'getContext').mockReturnValue(ctx as unknown as RenderingContext)
+    const fake = fakeGl()
+    const canvas = document.createElement('canvas')
+    vi.spyOn(canvas, 'getContext').mockReturnValue(fake.gl as unknown as RenderingContext)
+    const r = new TableRenderer(canvas, { art: async () => ({ ...(await art()), labels }) })
+    const seen: unknown[] = []
+    // before the art is painted there is no atlas to paint on
+    r.paintLabels((c) => seen.push(c))
+    expect(seen).toEqual([])
+    await r.init()
+    r.paintLabels((c) => seen.push(c))
+    expect(seen).toEqual([ctx])
+    getContext.mockReturnValue(null)
+    r.paintLabels((c) => seen.push(c))
+    expect(seen).toHaveLength(1)
+  })
+
   it('the top-down switch only changes uniforms', async () => {
     const { r, fake } = await ready()
     expect(r.topDown).toBe(false)
