@@ -26,6 +26,9 @@ export type TrayDen = (typeof TRAY_DENS)[number]
 
 export interface Size { w: number; h: number }
 
+/** The plates' size on the felt: never smaller than a name can be read at. */
+export const plateK = (scale: number): number => Math.max(1.0, 92 / (PLATE_W * scale))
+
 /** How many of the others sit on each side (decision 4). */
 export function seatSlots(others: number): { left: number; right: number } {
   const left = Math.min(3, Math.ceil(others / 2))

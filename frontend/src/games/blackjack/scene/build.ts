@@ -4,11 +4,11 @@
 
 import { TOKEN_CELL } from '../../kit/render/art'
 import type { Draw, Frame, Instance, Particle } from '../../kit/render/frame'
-import { clamp, Q } from '../../kit/render/math'
-import { CHIP_H, PLATE_W } from '../../kit/render/mesh'
+import { clamp, lerp, Q, type Vec3 } from '../../kit/render/math'
+import { CHIP_H } from '../../kit/render/mesh'
 import type { CardObj, World } from '../../kit/scene/world'
 import { LABEL } from './labels'
-import { TRAY_DENS } from './layout'
+import { plateK, TRAY_DENS } from './layout'
 import { secondPile, stackItems, type Table21, yawQ } from './place'
 
 /** A card's instance: its size grows with its height over the felt. */
@@ -17,8 +17,6 @@ export function cardItem(c: CardObj): Instance {
   return { p: c.p, s: c.s * (1 + lift * 0.32), q: c.q, a: [c.cell, c.back, c.bend, c.light], b: [c.alpha, c.gold, c.mint, c.burn] }
 }
 
-/** The plates' size on the felt: never smaller than a name can be read at. */
-export const plateK = (scale: number): number => Math.max(1.0, 92 / (PLATE_W * scale))
 /** A tray chip's size: large enough for a thumb. */
 export const TRAY_CHIP = 1.8
 
@@ -70,15 +68,50 @@ export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
     for (let h = 0; h < tr.n; h++) chips.push({ p: [tr.p[0] + Math.sin(h * 2.3) * 0.008, 0.01 + h * CHIP_H * sz, tr.p[1] + Math.cos(h * 1.7) * 0.008], q: yawQ(h === tr.n - 1 ? 0 : h * 1.1 + tr.den), s: sz, a: [TRAY_DENS.indexOf(tr.den) + 1, 0, 0, 0] })
   }
   D('chip', chips, { shadowMesh: 'chipLo' })
-  // the bust insurance: a brass token by each seat that holds one, mine beside my cards
-  D('token', t.tokens.map((tk) => ({ p: tk.p, q: tk.q, s: tk.s * (1 + Math.max(0, tk.p[1]) * 0.3), a: [TOKEN_CELL.seguro, 1, 0, 0], b: [tk.alpha, 0, 0, 0] })))
+  // chips in flight tumble and settle flat as they land; seen from above, the higher the larger
+  const flying: Instance[] = []
+  for (const f of w.flyers) {
+    if (f.t < 0) continue
+    const u = clamp(f.t / f.dur, 0, 1), e = 1 - Math.pow(1 - u, 2.2)
+    const p: Vec3 = [lerp(f.p0[0], f.p1[0], e), lerp(f.p0[1], f.p1[1], u) + Math.sin(u * Math.PI) * f.arc, lerp(f.p0[2], f.p1[2], e)]
+    const settle = 1 - clamp((u - 0.6) / 0.4, 0, 1)
+    flying.push({ p, q: Q.axis(f.spin[0], f.spin[1], f.spin[2], f.t * f.spinV * settle), s: 1 + Math.max(0, p[1]) * 0.25, a: [f.den, 0, 0, 0] })
+  }
+  D('chip', flying, { noShadow: true })
+  // the bust insurance: a brass token by each seat that holds one, mine beside my cards; the ones in flight
+  D('token', [
+    ...t.tokens.map((tk): Instance => ({ p: tk.p, q: tk.q, s: tk.s * (1 + Math.max(0, tk.p[1]) * 0.3), a: [TOKEN_CELL.seguro, 1, 0, 0], b: [tk.alpha, 0, 0, 0] })),
+    ...t.tokenFly.map((f): Instance => ({ p: f.p, q: Q.mul(yawQ(f.spin), Q.axis(1, 0, 0, f.flip)), s: f.s * (1 + Math.max(0, f.p[1]) * 0.3), a: [TOKEN_CELL.seguro, 1, 0, 0], b: [f.a, 0, 0, 0] })),
+  ])
   // the shoe, and the drunk dealer's whisky by it (glass last)
   D('cardbox', [{ p: [w.fixed.box[0], w.fixed.boxY, w.fixed.box[1]], q: yawQ(w.fixed.boxYaw), a: [0, 52, 0, 0] }])
   if (t.glass > 0.01) {
     const [gx, gz] = c.glass, gs = t.glass
     D('whisky', [{ p: [gx, 0, gz], s: gs }])
     D('ice', [{ p: [gx - 0.05 * gs, 0.27 * gs, gz + 0.04], q: Q.euler(0.25, 0.5 + w.time * 0.1, 0.18), s: gs }, { p: [gx + 0.06 * gs, 0.26 * gs, gz - 0.05], q: Q.euler(-0.2, 1.1, 0.35), s: gs }])
-    D('tumbler', [{ p: [gx, 0, gz], s: gs }], { glass: true })
+  }
+  // gold leaf
+  const leaves: Instance[] = []
+  for (const l of w.leaves) {
+    if (l.age < 0) continue
+    leaves.push({ p: l.p, s: l.s, q: l.q, a: [0, 0, 0, l.seed], b: [l.fadeAt !== null ? clamp(1 - (l.age - l.fadeAt) / 0.35, 0, 1) : clamp((l.life - l.age) / 1.2, 0, 1), 0, 0, 0] })
+  }
+  D('leaf', leaves, { noShadow: true })
+  // the brass words, lying flat to the camera; a word in the air reads larger as it drops
+  for (const st of w.stamps) {
+    if (st.alpha <= 0.01) continue
+    const q = Q.axis(0, 1, 0, st.rot)
+    const lift = 1 + Math.max(0, st.p[1] - st.y0) * 0.45
+    draws.push({
+      mesh: 'stamp',
+      items: [{ p: st.p, s: st.size * (1 - 0.4 * st.sq) * lift, q, a: [0, 0, (st.aspect * (1 + 0.9 * st.sq)) / (1 - 0.4 * st.sq), 0], b: [st.alpha, st.danger, st.cere, st.flat ? 1 : 0] }],
+      stamp: st.stamp, stampK: st.k, depthWrite: false, noShadow: true, noDepth: !st.flat,
+    })
+  }
+  // glass last
+  if (t.glass > 0.01) {
+    const [gx, gz] = c.glass
+    D('tumbler', [{ p: [gx, 0, gz], s: t.glass }], { glass: true })
   }
   return draws
 }

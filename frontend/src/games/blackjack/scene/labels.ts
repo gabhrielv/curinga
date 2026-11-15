@@ -26,7 +26,56 @@ export interface Words {
   myTotal(total: string): string
   myOut: string
   format(n: number): string
+  /** A seat's action on its plate: "Pede · 21", "Dobra · 19", "Parou · 18", "Estourou · 24", "Divide",
+   * "Seguro · 15". `total` is the hand's label (a soft hand reads "18/8"). */
+  act(kind: ActKind, total: string): string
+  /** A natural, on a plate: "Blackjack". */
+  natural: string
+  /** The crupiê stands: "Para · 17". */
+  dealerStands(total: number): string
+  /** Another seat's result on its plate: "+50 · 1.050", "Blackjack +75", "−50 · 950", "Empate · 1.000". */
+  result(delta: number, chips: number, blackjack: boolean): string
+  /** A card a seat plays, on its plate: "Joga Limite móvel". */
+  plays(id: string): string
+  /** A chaos event's name with its variant: "Limite móvel 19", "Dealer bêbado 18". */
+  card(id: string, params: Record<string, unknown>): string
+  /** One line of what it changes, when it is the only one active. */
+  short(id: string, params: Record<string, unknown>): string
+  /** Its short name and its line, for two active at once ("Bêbado 18", "o dealer pede até 18"). */
+  tiny(id: string, params: Record<string, unknown>): [string, string]
+  /** The "Na próxima" pill: the event, who played it (null: drawn) and how many more wait. */
+  next(id: string, params: Record<string, unknown>, by: string | null, queued: number): string
+  /** Who played it, when it was me: "sua". */
+  you: string
+  /** The cartouche with nothing active: "Sem evento", "A mesa joga as regras da casa". */
+  calm: [string, string]
+  /** The cartouche's short messages: the cursed card dealt (null: to me), my insurance used, the Draft. */
+  marked(who: string | null): string
+  insured: string
+  draft(id: string): string
+  /** The cursed card's toll on my round: "Carta marcada: −50 para a casa". */
+  toll(n: number): string
+  /** The turn pill's words for the moments the table stages. */
+  peek: string
+  dealerTurn: string
+  turnOf(name: string): string
+  /** The brass word of a bust. */
+  busted: string
+  /** What the live region says of a moment. */
+  live(e: LiveEvent): string
 }
+
+export type ActKind = 'hit' | 'stand' | 'double' | 'split' | 'bust' | 'insurance'
+
+/** A moment for screen readers (the words are i18n'd by the table). */
+export type LiveEvent =
+  | { kind: 'deal'; round: number }
+  | { kind: 'act'; seat: number; act: ActKind; total: string }
+  | { kind: 'dealer'; total: number; busted: boolean; natural: boolean }
+  | { kind: 'result'; seat: number; delta: number; blackjack: boolean }
+  | { kind: 'event'; id: string; params: Record<string, unknown>; on: boolean }
+  | { kind: 'played'; id: string; seat: number }
+  | { kind: 'stake'; id: string }
 
 /** A hand's total as it reads: "18/8" for a soft hand (the low total after the slash), a single
  * number when the hand is on the target or hard. */
@@ -52,10 +101,12 @@ export function houseLine(m: TableModel, w: Words): string {
 }
 
 /** My lines beside the balance (the HUD's): the bet while bets are open, then the bet and my total,
- * or a line per hand of a split. */
+ * or a line per hand of a split; none once the match is over. */
 export function myLines(m: TableModel, minBet: number, w: Words): string[] {
   const me = m.seats[0]!
   if (me.eliminated) return [w.myOut]
+  // the match is over: no bet any more
+  if (m.phase === 'over' || m.phase === 'discarding') return []
   const [a, b] = me.hands
   if (!a) return [w.myBet(w.format(me.bet ?? 0), w.format(minBet))]
   const total = (h: HandModel) => (h.busted ? String(h.total) : handLabel(h, m.target))

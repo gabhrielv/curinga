@@ -192,6 +192,91 @@
           "line1": "Devolve a última",
           "line2": "carta, uma vez"
         }
+      },
+      "act": {
+        "hit": "Pede · {{total}}",
+        "stand": "Parou · {{total}}",
+        "double": "Dobra · {{total}}",
+        "split": "Divide",
+        "bust": "Estourou · {{total}}",
+        "insurance": "Seguro · {{total}}"
+      },
+      "natural": "Blackjack",
+      "dealerStands": "Para · {{total}}",
+      "result": {
+        "win": "+{{amount}} · {{chips}}",
+        "blackjack": "Blackjack +{{amount}}",
+        "lose": "−{{amount}} · {{chips}}",
+        "push": "Empate · {{chips}}"
+      },
+      "plays": "Joga {{name}}",
+      "event": {
+        "moving_target": {
+          "name": "Limite móvel {{target}}",
+          "shortLow": "Alvo {{target}} · o dealer para em {{stand}}",
+          "shortHigh": "Alvo {{target}} · sem blackjack",
+          "tiny": "Alvo {{target}}",
+          "lineLow": "alvo {{target}}",
+          "lineHigh": "alvo {{target}}, sem blackjack"
+        },
+        "drunk_dealer": {
+          "name": "Dealer bêbado {{threshold}}",
+          "shortHits": "Ele pede até {{threshold}} nesta rodada",
+          "shortStands": "Ele para no {{threshold}} nesta rodada",
+          "tiny": "Bêbado {{threshold}}",
+          "lineHits": "o dealer pede até {{threshold}}",
+          "lineStands": "o dealer para no {{threshold}}"
+        },
+        "cursed_card": {
+          "name": "Carta amaldiçoada",
+          "short": "Quem pegar a carta marcada paga +1",
+          "tiny": "Carta marcada",
+          "line": "carta marcada no sapato"
+        },
+        "bust_insurance": {
+          "name": "Seguro de estouro",
+          "short": "Um uso: devolve a última carta",
+          "tiny": "Seguro",
+          "line": "um uso de seguro"
+        }
+      },
+      "next": "Na próxima: {{name}}",
+      "nextBy": "Na próxima: {{name}} · {{by}}",
+      "nextQueued": " · +{{n}}",
+      "you": "sua",
+      "calm": {
+        "name": "Sem evento",
+        "desc": "A mesa joga as regras da casa"
+      },
+      "marked": "Carta marcada para {{name}}",
+      "markedMe": "Carta marcada para você",
+      "insured": "Seguro: a carta voltou ao sapato",
+      "draft": "Draft: quem vencer leva {{name}}",
+      "toll": "Carta marcada: −{{amount}} para a casa",
+      "peek": "Crupiê espia",
+      "dealerTurn": "Vez do crupiê",
+      "turnOf": "Vez de {{name}}",
+      "busted": "Estourou",
+      "live": {
+        "deal": "Rodada {{round}}: as cartas saem do sapato",
+        "act": {
+          "hit": "{{name}} pede: {{total}}",
+          "stand": "{{name}} para com {{total}}",
+          "double": "{{name}} dobra: {{total}}",
+          "split": "{{name}} divide",
+          "bust": "{{name}} estourou com {{total}}",
+          "insurance": "{{name}} usa o seguro: {{total}}"
+        },
+        "dealer": "O crupiê para com {{total}}",
+        "dealerBust": "O crupiê estourou com {{total}}",
+        "dealerNatural": "O crupiê tem blackjack",
+        "won": "{{name}} ganha {{amount}}",
+        "lost": "{{name}} perde {{amount}}",
+        "push": "{{name}} empata",
+        "eventOn": "{{name}} entra em jogo",
+        "eventOff": "{{name}} sai de jogo",
+        "played": "{{name}} joga {{card}}",
+        "stake": "Draft: {{card}} está em jogo"
       }
     }
   },

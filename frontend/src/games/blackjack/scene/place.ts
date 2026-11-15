@@ -3,13 +3,13 @@
  * then my second pile), plus the 21's own objects: the tokens, the glass, the dial, the tray. */
 
 import { cardCell } from '../../kit/render/art'
-import { CHIP_H } from '../../kit/render/mesh'
+import { CHIP_H, PLATE_D, PLATE_W } from '../../kit/render/mesh'
 import type { Instance } from '../../kit/render/frame'
 import { mulberry32, Q, type Quat, type Vec2, type Vec3 } from '../../kit/render/math'
 import { breakdown, type Den } from '../../kit/scene/piles'
 import type { CardObj, Mark, SeatGeo, Sign, World } from '../../kit/scene/world'
 import { handLabel, houseLine, LABEL, seatLine, type Words } from './labels'
-import { CARD_L, CARD_W, type Layout, PX, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
+import { CARD_L, CARD_W, type Layout, plateK, PX, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
 import { CHAOS_IDS, type TableModel } from './model'
 
 const PI = Math.PI
@@ -35,6 +35,8 @@ export interface Table21 {
   curse: boolean
   /** Bust insurance tokens at rest: by each seat that holds one. */
   tokens: { place: number; p: Vec3; s: number; q: Quat; alpha: number }[]
+  /** Tokens in flight: from the shoe to a seat that gained a use, or after a card going back to the shoe. */
+  tokenFly: { p: Vec3; s: number; spin: number; flip: number; a: number }[]
   /** The chip tray on my rail while bets are open: how many chips of each value stand there. */
   tray: { den: TrayDen; p: Vec2; n: number; pop: number }[]
   /** The mint light under a chaos object. */
@@ -45,7 +47,7 @@ export interface Table21 {
 
 export function createTable(layout: Layout, model: TableModel): Table21 {
   const light = (): Mark => ({ x: 0, z: 0, r: 0.9, kind: 2, k: 0, keep: true })
-  return { layout, model, dial: { on: false, text: '', ang: 0 }, glass: 0, curse: false, tokens: [], tray: [], lights: { shoe: light(), glass: light(), stake: light() }, dirty: new Set() }
+  return { layout, model, dial: { on: false, text: '', ang: 0 }, glass: 0, curse: false, tokens: [], tokenFly: [], tray: [], lights: { shoe: light(), glass: light(), stake: light() }, dirty: new Set() }
 }
 
 /** The index of my second pile (a double's second stack, or a split's second hand) among the piles. */
@@ -57,7 +59,8 @@ export const handKey = (seat: number, hand: number, k: number) => `s${seat}:${ha
 export const chaosKey = (j: number) => `x${j}`
 export const STAKE_KEY = 'stake'
 
-function cardOf(w: World, key: string, code: string | null, chaos = false): CardObj {
+/** The card object of a key, claimed fresh: its moves killed, its face set, at full light. */
+export function cardOf(w: World, key: string, code: string | null, chaos = false): CardObj {
   let c = w.cards.get(key)
   if (!c) {
     c = { key, code, cell: 52, back: 52, p: [0, 0, 0], q: Q.id(), s: 1, vis: false, alpha: 1, gold: 0, mint: 0, burn: 0, bend: 0, light: 0, moves: [], gen: 0 }
@@ -72,17 +75,101 @@ function cardOf(w: World, key: string, code: string | null, chaos = false): Card
   Object.assign(c, { vis: true, alpha: 1, gold: 0, mint: 0, burn: 0, bend: 0 })
   return c
 }
-const put = (c: CardObj, pose: Pose) => { c.p = [...pose.p]; c.q = [...pose.q]; c.s = pose.s; c.light = pose.light }
+export const put = (c: CardObj, pose: Pose) => { c.p = [...pose.p]; c.q = [...pose.q]; c.s = pose.s; c.light = pose.light }
 
 /* ---------- the poses ---------- */
-/** The crupiê's k-th card of n in its box; the Draft's card takes the box's left corner. */
-export function dealerPose(c: Layout, k: number, n: number, up: boolean, stake: boolean, bust: boolean): Pose {
+/** The crupiê's k-th card of n in its box; the Draft's card takes the box's left corner. The drunk
+ * dealer's cards land askew (`skew`: along x, along z, and a turn). */
+export function dealerPose(c: Layout, k: number, n: number, up: boolean, stake: boolean, bust: boolean, skew: readonly [number, number, number] | null = null): Pose {
   const ds = c.S.dealer, dw = CARD_W * ds
   const room = stake ? 0.8 : 0, boxW = c.box[2] - c.box[0] - 0.3 - room, cx = c.dealer.cards[0] + room / 2
   let st = dw + 0.08
   if (n > 1 && dw + (n - 1) * st > boxW) st = (boxW - dw) / (n - 1)
-  return { p: [cx + (k - (n - 1) / 2) * st, 0.004 + k * 0.003, c.dealer.cards[1]], q: up ? yawQ(0.015) : downQ(-0.02), s: ds, light: bust ? -0.4 : 0.1 }
+  const [sx, sz, sy] = skew ?? [0, 0, 0]
+  return { p: [cx + (k - (n - 1) / 2) * st + sx, 0.004 + k * 0.003, c.dealer.cards[1] + sz], q: up ? yawQ(0.015 + sy) : downQ(-0.02 + sy), s: ds, light: bust ? -0.4 : 0.1 }
 }
+
+/** How the drunk dealer's k-th card lies askew in a round: the same every time the round is drawn. */
+export function dealerSkew(round: number, k: number): [number, number, number] {
+  const r = mulberry32(round * 131 + k * 17 + 7)
+  return [(r() - 0.5) * 0.2, (r() - 0.5) * 0.14, (r() - 0.5) * 0.6]
+}
+
+/** Where a card leaves the shoe. */
+export const shoeTop = (c: Layout): Vec3 => [c.shoe[0] - 0.18, 0.3, c.shoe[1] - 0.05]
+/** A card shown large on the middle stage under the arcs: the card a bot takes in its turn (a double's lies sideways). */
+export function stagePose(c: Layout, sideways = false): Pose {
+  const bs = c.S.out * 1.25
+  return { p: [0, 0.14, c.stageTop - (CARD_L * bs) / 2], q: yawQ(sideways ? PI / 2 : 0), s: bs, light: 0.2 }
+}
+/** A chaos card held up on the stage: one I picked, or one a bot plays (at 0.8 of it). */
+export function pickPose(c: Layout): Pose {
+  const bs = c.S.out * 2.1
+  return { p: [0, 0.2, c.stageTop - (CARD_L * bs) / 2], q: yawQ(0), s: bs, light: 0.25 }
+}
+
+/** A seat that split plays its two hands out on the stage during its turn, side by side and large (its
+ * side column is too short to read two hands); the one being played lit. */
+export function splitStagePoses(c: Layout, m: TableModel, place: number): Pose[][] {
+  const s = m.seats[place]
+  if (!s) return []
+  let sc = c.S.out, k = 0.55, gap = 0.5
+  const span = () => s.hands.reduce((t, hd) => t + CARD_W * sc + Math.max(0, hd.cards.length - 1) * CARD_W * sc * k, 0) + gap * (s.hands.length - 1)
+  // the two hands sit under the arcs, just below any side plate they would reach; if they still meet
+  // one, the step closes up, then the cards shrink
+  let top = stageTop(c, span() / 2, CARD_L * sc)
+  const room = stageRoom(c, top, CARD_L * sc)
+  if (span() > 2 * room - 0.1) { k = 0.34; gap = 0.3 }
+  if (span() > 2 * room - 0.1) sc *= (2 * room - 0.1) / span()
+  top = Math.min(top, c.stageTop)
+  const cw = CARD_W * sc, ch = CARD_L * sc, st = cw * k
+  const playing = m.turn?.place === place ? m.turn.hand : -1
+  const widths = s.hands.map((hd) => cw + Math.max(0, hd.cards.length - 1) * st)
+  let x = -(widths.reduce((a, b) => a + b, 0) + gap * (s.hands.length - 1)) / 2
+  return s.hands.map((hd, h) => {
+    const x0 = x
+    x += widths[h]! + gap
+    return hd.cards.map((_, k2) => {
+      const dbl = hd.doubled && k2 === hd.cards.length - 1 && k2 >= 2
+      return { p: [x0 + cw / 2 + (dbl ? (k2 - 1) * st + 0.12 : k2 * st), 0.1 + k2 * 0.004, top - ch / 2 - (dbl ? 0.16 : 0)], q: yawQ(dbl ? PI / 2 : 0), s: sc, light: hd.busted ? -0.4 : h === playing ? 0.3 : -0.05 }
+    })
+  })
+}
+
+/** The side plates, each as its box on the felt: x0, x1, z0 (bottom), z1 (top). */
+function plateBoxes(c: Layout): [number, number, number, number][] {
+  const k = plateK(c.scale)
+  return c.places.flatMap((g) => {
+    if (!g) return []
+    const hw = (PLATE_W * k * g.pk) / 2, hd = (PLATE_D * k * g.pk) / 2
+    return [[g.tag[0] - hw, g.tag[0] + hw, g.tag[1] - hd, g.tag[1] + hd] as [number, number, number, number]]
+  })
+}
+
+/** The top of a band on the middle stage `half` wide each side and `tall` long: under the arcs, moved
+ * down below a side plate it would meet. */
+export function stageTop(c: Layout, half: number, tall: number): number {
+  let top = c.stageTop
+  for (let i = 0; i < 4; i++) {
+    const hit = plateBoxes(c).filter(([x0, x1, z0, z1]) => x1 > -half && x0 < half && z0 < top && z1 > top - tall)
+    if (!hit.length) break
+    top = Math.min(...hit.map((b) => b[2])) - 0.06
+  }
+  return top
+}
+
+/** How far from the middle a band of the stage reaches before a side plate level with it (half its free width). */
+export function stageRoom(c: Layout, top = c.stageTop, tall = CARD_L * c.S.out): number {
+  let room = TABLE_A
+  for (const [x0, x1, z0, z1] of plateBoxes(c)) {
+    if (z0 > top || z1 < top - tall) continue
+    room = Math.min(room, x0 > 0 ? x0 : -x1)
+  }
+  return room
+}
+
+/** A seat's hands lie on the stage: its turn, and it split. */
+export const onStageSplit = (m: TableModel, place: number): boolean => place !== 0 && m.turn?.place === place && (m.seats[place]?.hands.length ?? 0) > 1
 
 /** The cards of a seat at a side: turned toward it, one over the next so each jumbo corner shows. The
  * left side reads top to bottom (the newest card lowest), the right bottom to top. A split's second
@@ -175,14 +262,56 @@ export function stackItems(amount: number, base: Vec2, seed: number): Instance[]
   return shown.map((d, h) => ({ p: [base[0] + (rng() - 0.5) * 0.012, 0.004 + h * CHIP_H, base[1] + (rng() - 0.5) * 0.012], q: yawQ(rng() * 6.28), a: [DEN_IDX[d], 0, 0, 0] }))
 }
 
-/** My bet and, beside it, a second stack: the double's, or a split's second hand. */
+/** Where the top of a stack of this amount lies (a chip flying to it lands there). */
+export function stackTop(amount: number, base: Vec2): Vec3 {
+  const b = breakdown(Math.max(0, amount), 'bet')
+  const n = Math.min(STACK_SHOWN, Object.values(b).reduce((t, k) => t + k, 0))
+  return [base[0], 0.004 + n * CHIP_H + 0.01, base[1]]
+}
+
+/** My bet and, beside it, a second stack: the double's, or a split's second hand. A busted hand's chips
+ * went to the house at the bust (spec §5.7); once the match is over its last round is settled. */
 export function myPiles(m: TableModel): [number, number] {
   const me = m.seats[0]
-  if (!me) return [0, 0]
+  if (!me || m.phase === 'over' || m.phase === 'discarding') return [0, 0]
   const [a, b] = me.hands
   if (!a) return [me.bet ?? 0, 0]
-  if (b) return [a.bet, b.bet]
+  if (b) return [a.busted ? 0 : a.bet, b.busted ? 0 : b.bet]
+  if (a.busted) return [0, 0]
   return a.doubled ? [a.bet / 2, a.bet / 2] : [a.bet, 0]
+}
+/** Where my two stacks stand: one in the middle of my circle, or two side by side. */
+export const pileBases = (c: Layout, two: boolean): [Vec2, Vec2] =>
+  [two ? [c.my.circle[0] - 0.2, c.my.circle[1]] : [...c.my.circle], [c.my.circle[0] + 0.21, c.my.circle[1]]]
+
+/** A card the model puts on the table: its key, its face (null: a back), and where it lies. */
+export interface CardSpot { key: string; code: string | null; chaos: boolean; cursed: boolean; pose: Pose }
+
+/** Every card of a model and where it lies (the mockup's `allPoses`): the crupiê's (askew while the
+ * dealer is drunk), each seat's (a bot that split plays its hands on the stage during its turn), mine,
+ * my chaos cards and the Draft's. A card being shown on the middle stage (`onStage`: key to sideways)
+ * leaves its column, which closes up without it. */
+export function allPoses(c: Layout, m: TableModel, balanceChars: number, onStage: ReadonlyMap<string, boolean> = new Map()): CardSpot[] {
+  const out: CardSpot[] = []
+  const d = m.dealer, open = d.cards.every((x) => x !== null), bust = open && d.total !== null && d.total > m.target
+  d.cards.forEach((code, k) => out.push({ key: dealerKey(k), code, chaos: false, cursed: false, pose: dealerPose(c, k, d.cards.length, code !== null, m.stake !== null, bust, m.drunk ? dealerSkew(m.round, k) : null) }))
+  m.seats.forEach((s, place) => {
+    const staged = (h: number, k: number) => onStage.has(handKey(s.seat, h, k))
+    // the column without the cards on the stage (always the newest of a hand)
+    const rest: TableModel = onStage.size ? { ...m, seats: m.seats.map((x, i) => (i !== place ? x : { ...x, hands: x.hands.map((hd, h) => ({ ...hd, cards: hd.cards.filter((_, k) => !staged(h, k)) })) })) } : m
+    const poses = place === 0 ? myPoses(c, rest) : onStageSplit(m, place) ? splitStagePoses(c, rest, place) : seatPoses(c, rest, place)
+    s.hands.forEach((hd, h) => {
+      let j = 0
+      hd.cards.forEach((code, k) => {
+        const key = handKey(s.seat, h, k)
+        const pose = staged(h, k) ? stagePose(c, onStage.get(key)) : poses[h]?.[j++]
+        if (pose) out.push({ key, code, chaos: false, cursed: hd.cursedAt === k, pose })
+      })
+    })
+  })
+  chaosPoses(c, m, balanceChars).forEach((pose, j) => out.push({ key: chaosKey(j), code: m.myChaos[j]!, chaos: true, cursed: false, pose }))
+  if (m.stake) out.push({ key: STAKE_KEY, code: m.stake, chaos: true, cursed: false, pose: stakePose(c) })
+  return out
 }
 
 /* ---------- the whole table ---------- */
@@ -219,25 +348,17 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   w.N = m.n; w.me = m.me
   const used = new Set<string>()
   const lay = (key: string, code: string | null, pose: Pose, chaos = false): CardObj => { const o = cardOf(w, key, code, chaos); put(o, pose); used.add(key); return o }
-  // the crupiê
-  const d = m.dealer, open = d.cards.every((x) => x !== null), bust = open && d.total !== null && d.total > m.target
-  d.cards.forEach((code, k) => lay(dealerKey(k), code, dealerPose(c, k, d.cards.length, code !== null, m.stake !== null, bust)))
-  // the seats
-  m.seats.forEach((s, place) => {
-    const poses = place === 0 ? myPoses(c, m) : seatPoses(c, m, place)
-    s.hands.forEach((hd, h) => hd.cards.forEach((code, k) => {
-      const o = lay(handKey(s.seat, h, k), code, poses[h]![k]!)
-      if (hd.cursedAt === k) o.burn = -1
-    }))
-  })
-  // my chaos cards and the Draft's
-  chaosPoses(c, m, words.format(m.seats[0]?.chips ?? 0).length).forEach((pose, j) => lay(chaosKey(j), m.myChaos[j]!, pose, true))
-  if (m.stake) lay(STAKE_KEY, m.stake, stakePose(c), true).mint = 0.5
+  // the crupiê's cards, the seats', mine, my chaos cards and the Draft's
+  const d = m.dealer, bust = d.cards.every((x) => x !== null) && d.total !== null && d.total > m.target
+  for (const sp of allPoses(c, m, words.format(m.seats[0]?.chips ?? 0).length)) {
+    const o = lay(sp.key, sp.code, sp.pose, sp.chaos)
+    if (sp.cursed) o.burn = -1
+    if (sp.key === STAKE_KEY) o.mint = 0.5
+  }
   for (const [key, o] of w.cards) if (!used.has(key)) { for (const mv of o.moves) mv.kill(); w.cards.delete(key) }
   // my chips: the bet, and a second stack beside it
   const [p0, p1] = myPiles(m)
-  const two = p1 > 0
-  w.geo[0]!.bet = two ? [c.my.circle[0] - 0.2, c.my.circle[1]] : [...c.my.circle]
+  w.geo[0]!.bet = pileBases(c, p1 > 0)[0]
   w.piles.bet.forEach((p, i) => { p.shown = i === 0 ? p0 : i === secondPile(w) ? p1 : 0; p.key = '' })
   // the plates: each seat's tag, the crupiê's, a plate per hand of my split
   const signs: (Sign | null)[] = Array.from({ length: 10 }, () => null)
@@ -260,6 +381,7 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   if (dial.on !== t.dial.on || dial.text !== t.dial.text) t.dirty.add(LABEL.house)
   t.dial = dial
   t.glass = m.drunk ? 1 : 0
+  t.tokenFly = []
   t.curse = m.cursed
   t.tokens = m.seats.flatMap((s, place) => {
     if (!s.insurance) return []

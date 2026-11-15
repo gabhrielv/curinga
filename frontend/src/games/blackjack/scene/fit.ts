@@ -84,7 +84,7 @@ export function footprints(scene: BlackjackScene): Footprint[] {
     const lines = myLines(m, 10, scene.words)
     const balY = H - (lines.length > 1 ? 146 : 126)
     hud('balance', [BALANCE.left, balY, scene.words.format(me.chips).length * BALANCE.char, 24])
-    hud('balance', [14, balY + 26, Math.max(...lines.map((l) => l.length)) * HUD.letter, 20 * lines.length])
+    if (lines.length) hud('balance', [14, balY + 26, Math.max(...lines.map((l) => l.length)) * HUD.letter, 20 * lines.length])
     if (m.betting || m.turn?.place === 0) hud('turn', [W - HUD.turn[0] - 10, H - (me.hands.length > 1 ? c.turnBottomSplit : c.turnBottom) - HUD.turn[1], HUD.turn[0], HUD.turn[1]])
   }
   return out
