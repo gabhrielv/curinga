@@ -37,7 +37,7 @@ for (const [width, height] of SIZES) {
     if (to) {
       await page.evaluate((i) => { void window.__bjPlay(i) }, Number(to))
       if (beat) {
-        await page.waitForFunction((b) => window.__bjBeats().includes(b), beat, { timeout: 30000 })
+        await page.waitForFunction((b) => window.__bjBeats().includes(b), beat, { timeout: 180000 })
         await page.waitForTimeout(Number(after))
         moment = `-${to}-${beat}${after}`
       } else {

@@ -13,7 +13,7 @@ import { sample, sound } from '../../kit/audio'
 import { cardCell } from '../../kit/render/art'
 import { clamp, lerp, Q, type Vec3 } from '../../kit/render/math'
 import { burst, flyChips, hitstop, rnd, shake, stamp, type StampOptions, updateFlyers } from '../../kit/scene/effects'
-import type { CardObj, Sign, World } from '../../kit/scene/world'
+import type { Beat, CardObj, Sign, World } from '../../kit/scene/world'
 import type { BlackjackScene } from './BlackjackScene'
 import { type ActKind, handLabel, houseLine, LABEL, type LiveEvent, seatLine, type Words } from './labels'
 import type { Layout } from './layout'
@@ -34,13 +34,15 @@ export interface StageHooks {
   live(e: LiveEvent): void
   /** My balance runs from one sum to another over ms. */
   balance(from: number, to: number, ms: number): void
+  /** The "+N" or "−N" beside my balance for a moment. */
+  gain(amount: number): void
   /** Where a card flies to reach the cartouche, on the felt (null: the top of the screen). */
   cartouche(): Vec3 | null
   /** The cartouche lights: an event enters, a played card lands in it. */
   fire(): void
 }
 
-const NO_HOOKS: StageHooks = { message: () => {}, pill: () => {}, live: () => {}, balance: () => {}, cartouche: () => null, fire: () => {} }
+const NO_HOOKS: StageHooks = { message: () => {}, pill: () => {}, live: () => {}, balance: () => {}, gain: () => {}, cartouche: () => null, fire: () => {} }
 
 export class Stage {
   readonly scene: BlackjackScene
@@ -53,6 +55,8 @@ export class Stage {
   waiting: () => boolean = () => false
   /** How fast what is staged from now plays (a backlog in front of my turn plays four times as fast). */
   speedK = 1
+  /** The steps of my ladder and of the match's end, in order (the tests read them; null: not kept). */
+  ladderLog: Beat[] | null = null
   private readonly live = new Set<Anim>()
   private holdTl: Anim | null = null
   private paused = false
@@ -652,36 +656,6 @@ export class Stage {
     this.beat('result', { text: `s${s.seat}:${delta}` })
     this.hooks.live({ kind: 'result', seat: s.seat, delta, blackjack })
     await this.sleep(0.14)
-  }
-
-  /** My hands' settlement, plainly (the ladder of my wins takes over in its own task): a win pays into
-   * my circle and the circle runs to my balance; a loss goes to the house; a push comes back. */
-  async mine(results: { outcome: string; delta: number; toll: number; bet: number }[], from: number, to: number): Promise<void> {
-    const m = this.model, w = this.w, s = m.seats[0]
-    if (!s || m.spectator) return
-    const piles = (h: number) => (s.hands.length > 1 ? [h ? secondPile(w) : 0] : [0, secondPile(w)])
-    for (const [h, r] of results.entries()) {
-      if (r.outcome === 'bust') { this.beat('mine', { text: 'bust', sig: !w.instant }); continue }
-      const hd = s.hands[h]
-      if (r.outcome === 'lose') {
-        hd?.cards.forEach((_, k) => { const o = w.cards.get(handKey(s.seat, h, k)); if (o) this.track(gsap.to(o, { light: -0.35, duration: 0.4 })) })
-        if (!w.reduced) sound('thud', 0.5)
-        await Promise.all(piles(h).map((p) => flyChips(w, { kind: 'bet', place: p }, null, w.piles.bet[p]!.shown, { p0: stackTop(w.piles.bet[p]!.shown, w.geo[p]!.bet), p1: this.bankTop(), max: 8, arc: 0.6, stagger: 0.035 })))
-        await this.sleep(0.4)
-      } else {
-        const pay = r.outcome === 'push' ? 0 : r.delta + r.toll
-        if (pay > 0) {
-          sample('chips-handle', 0.55)
-          const p = piles(h)[0]!
-          await flyChips(w, null, { kind: 'bet', place: p }, pay, { p0: this.bankTop(), p1: stackTop(w.piles.bet[p]!.shown, w.geo[p]!.bet), max: 10, arc: 1.0, stagger: 0.035, spread: 0.7, collide: true })
-        }
-        await this.sleep(r.outcome === 'push' ? 0.5 : 0.3)
-        await Promise.all(piles(h).map((p) => flyChips(w, { kind: 'bet', place: p }, null, w.piles.bet[p]!.shown, { p0: stackTop(w.piles.bet[p]!.shown, w.geo[p]!.bet), p1: this.balanceTop(), max: 12, arc: 0.7, stagger: 0.025 })))
-      }
-      this.beat('mine', { text: r.outcome, sig: !w.instant })
-    }
-    if (from !== to) this.hooks.balance(from, to, this.fast ? 0 : 1000)
-    await this.sleep(0.3)
   }
 
   /** The round's cards slide back toward the crupiê and fade; what is left of the bets goes home. */

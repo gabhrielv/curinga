@@ -68,6 +68,11 @@ export const WORDS: Words = {
   dealerTurn: 'dealer turn',
   turnOf: (name) => `turn ${name}`,
   busted: 'Estourou',
+  push: 'Empate',
+  doubled: 'Dobrou!',
+  plus: (amount) => `+${amount}`,
+  both: 'As duas!',
+  streak: (n) => `${n} seguidas`,
   live: (e) => JSON.stringify(e),
 }
 
@@ -194,7 +199,8 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
     glass: Boolean(active(EVENT.drunk)),
     dial: active(EVENT.moving) ? String(view.target) : null,
     smoke: Boolean(active(EVENT.cursed)),
-    stake: view.draft.stake,
+    // once the match is over the Draft's card has gone to whoever took it
+    stake: view.phase === 'over' || view.phase === 'discarding' ? null : view.draft.stake,
     fan: { open: chaos.length > 0 && open, faces: chaos.length > 0 && view.phase === 'discarding' },
     // a busted hand's chips went to the house at the bust (spec §5.7); once the match is over the last round is settled
     piles: view.phase === 'over' || view.phase === 'discarding' ? [0, 0] : !a ? [mine.bet ?? 0, 0] : b ? [a.busted ? 0 : a.bet, b.busted ? 0 : b.bet] : a.busted ? [0, 0] : a.doubled ? [a.bet / 2, a.bet / 2] : [a.bet, 0],
@@ -258,6 +264,12 @@ export interface Table {
   staging: boolean[]
   live: string[]
   balances: [number, number][]
+  /** How long each balance run takes, in ms. */
+  balanceMs: number[]
+  /** Each "+N" or "−N" beside my balance. */
+  gains: number[]
+  /** The steps of my ladder and of the match's end, in order. */
+  ladderLog: Beat[]
   cartouches: CartoucheState[]
   pills: (string | null)[]
   /** Every moment staged, in order (the world's trace). */
@@ -278,11 +290,14 @@ export function makeTable(o: { seat?: number | null; reduced?: boolean; size?: r
   const scene = makeScene({ ...(o.size ? { size: o.size } : {}), reduced: o.reduced ?? false })
   const stage = new Stage(scene)
   const staging: boolean[] = [], live: string[] = [], balances: [number, number][] = [], cartouches: CartoucheState[] = [], pills: (string | null)[] = [], beats: Beat[] = []
+  const balanceMs: number[] = [], gains: number[] = [], ladderLog: Beat[] = []
   scene.world.trace = beats
+  stage.ladderLog = ladderLog
   const ctl = new TableController({
     scene, stage, seat: o.seat === undefined ? 2 : o.seat, seats: () => o.names ?? NAMES,
     staging: (b) => staging.push(b),
-    onBalance: (a, b) => balances.push([a, b]),
+    onBalance: (a, b, ms) => { balances.push([a, b]); balanceMs.push(ms) },
+    onGain: (v) => gains.push(v),
     onLive: (text) => live.push(text),
     onCartouche: (c) => cartouches.push(c),
     onPill: (text) => pills.push(text),
@@ -311,7 +326,7 @@ export function makeTable(o: { seat?: number | null; reduced?: boolean; size?: r
     }
   }
   return {
-    scene, stage, ctl, staging, live, balances, cartouches, pills, beats, playAll, tick,
+    scene, stage, ctl, staging, live, balances, balanceMs, gains, ladderLog, cartouches, pills, beats, playAll, tick,
     async feed(views, each) {
       for (const [i, v] of views.entries()) { ctl.apply(v, {}); await playAll(); each?.(i) }
     },

@@ -148,13 +148,17 @@ export function frameOf(w: World, t: Table21, cam: { cx: number; cy: number; sca
   cam.roll = sh * 0.012 * Math.sin(time * 37.0) + fx.roll
   cam.elev = 90
   const lights = Object.values(t.lights).filter((l) => l.k > 0.01)
+  // the spotlight of five in a row, on my cards (straight above: x and z on the felt map straight to the screen)
+  const size = t.layout.size
+  const spotPx = fx.spot ? [size.w / 2 + (fx.spot[0] - cam.cx) * cam.scale, size.h / 2 - (fx.spot[1] - cam.cy) * cam.scale, fx.spot[2] * base.scale, fx.spotK] as [number, number, number, number] : undefined
   return {
     time,
     lamp: { x: w.lamp.x, y: 11.5, z: w.lamp.z, i: w.lamp.i * 1.55, cosOuter: Math.cos(0.92), cosInner: Math.cos(0.42), color: w.lamp.col },
     draws: buildDraws(w, t, base.scale), particles: particleList(w),
-    post: { bloom: fx.bloom, threshold: 2.0, cutZ: -(w.B + 1.0), vig: 0.9, sat: fx.sat, expo: fx.expo, bars: fx.bars, waves: w.waves.map((v) => [v.x, v.y, v.r, v.a]) },
+    post: { bloom: fx.bloom, threshold: 2.0, cutZ: -(w.B + 1.0), vig: 0.9, sat: fx.sat, expo: fx.expo, bars: fx.bars, waves: w.waves.map((v) => [v.x, v.y, v.r, v.a]), ...(spotPx ? { spotPx } : {}) },
     marks: [...lights, ...w.marks].map((mk) => [mk.x, mk.z, mk.r, mk.kind + clamp(mk.k, 0, 0.79)]),
     up: fx.up, dim: fx.dim,
+    ...(fx.spot ? { spotW: [fx.spot[0], fx.spot[1], fx.spot[2], fx.spotK] as [number, number, number, number] } : {}),
     mint: [w.mint.p[0], w.mint.p[1], w.mint.p[2], w.mint.k],
   }
 }

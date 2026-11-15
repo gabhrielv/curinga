@@ -85,6 +85,11 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
     dealerTurn: k('dealerTurn'),
     turnOf: (name) => k('turnOf', { name }),
     busted: k('busted'),
+    push: k('ladder.push'),
+    doubled: k('ladder.doubled'),
+    plus: (amount) => k('ladder.plus', { amount }),
+    both: k('ladder.both'),
+    streak: (n) => k('ladder.streak', { n }),
     live,
   }
 }

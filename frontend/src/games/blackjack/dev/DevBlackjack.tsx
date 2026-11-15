@@ -10,8 +10,8 @@
  *   → stages the next view, ← places the previous one at rest, space plays or stops, P pauses, a tap
  *   skips what plays; the page's title says which view is on the table
  *   window.__bjReady says the first frame is there; window.__bjPlay(i) stages the views up to i, one after
- *   the other; window.__bjIdle() says nothing plays; window.__bjBeats() lists the moments staged so far
- *   (the screenshots wait on them) */
+ *   the other; window.__bjIdle() says nothing plays; window.__bjBeats() lists the moments staged so far,
+ *   the steps of my ladder and of the match's end among them (the screenshots wait on them) */
 
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -27,12 +27,12 @@ declare global {
   interface Window { __bjReady?: boolean; __bjPlay?: (to: number) => Promise<void>; __bjIdle?: () => boolean; __bjBeats?: () => string[] }
 }
 
-interface DevHud { cartouche: CartoucheState | null; pill: string | null; balance: string; live: string }
+interface DevHud { cartouche: CartoucheState | null; pill: string | null; balance: string; gain: string; live: string }
 
 export function DevBlackjack() {
   const { t, i18n } = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [hud, setHud] = useState<DevHud>({ cartouche: null, pill: null, balance: '', live: '' })
+  const [hud, setHud] = useState<DevHud>({ cartouche: null, pill: null, balance: '', gain: '', live: '' })
   const query = new URLSearchParams(window.location.search)
   const frame = query.get('frame') === '633'
   const showHud = query.get('hud') !== '0'
@@ -57,15 +57,18 @@ export function DevBlackjack() {
     const words = makeWords(t, format, (seat) => seats[seat]?.name ?? `#${seat + 1}`)
     const scene = new BlackjackScene({ renderer, words, reduced: params.get('reduced') === '1' })
     const title = () => { document.title = `${name} · ${at + 1}/${views.length} · ${views[at]!.phase}` }
-    const controller = () => new TableController({
+    // every moment staged (the ladder's steps among them), for the screenshots to wait on
+    const beats: { step: string }[] = []
+    const controller = () => { const c = new TableController({
       scene, seat: scenario.seat, seats: () => seats,
       staging: () => {},
       onBalance: (from, to) => setHud((h) => ({ ...h, balance: `${format(from)} → ${format(to)}` })),
+      onGain: (v) => setHud((h) => ({ ...h, gain: v > 0 ? `+${format(v)}` : `−${format(-v)}` })),
       onLive: (text) => setHud((h) => ({ ...h, live: text })),
       onCartouche: (c) => setHud((h) => ({ ...h, cartouche: c })),
       onPill: (text) => setHud((h) => ({ ...h, pill: text })),
       cartoucheRect: () => new DOMRect(10, 8, cv.clientWidth - 122, 54),
-    })
+    }); c.stage.ladderLog = beats; return c }
     let ctl = controller()
     const stageNext = () => {
       if (at >= views.length - 1) return false
@@ -105,8 +108,6 @@ export function DevBlackjack() {
       }
     }
     window.__bjIdle = () => !ctl.busy
-    // every moment staged, for the screenshots to wait on
-    const beats: { step: string }[] = []
     scene.world.trace = beats
     window.__bjBeats = () => beats.map((b) => b.step)
     void renderer.init().then(async () => {
@@ -150,7 +151,7 @@ export function DevBlackjack() {
       {showHud && (
         <div aria-live="polite" style={{ position: 'fixed', left: 10, top: 8, right: 112, font: '11px/1.35 ui-monospace, monospace', color: '#9fffe6', background: 'rgba(6, 18, 16, 0.72)', padding: '4px 8px', borderRadius: 6, pointerEvents: 'none' }}>
           <div>{c ? `${c.name} · ${c.message ?? c.desc}` : ''}</div>
-          <div style={{ color: '#d6c08a' }}>{[c?.next, hud.pill, hud.balance].filter(Boolean).join(' · ')}</div>
+          <div style={{ color: '#d6c08a' }}>{[c?.next, hud.pill, hud.balance, hud.gain].filter(Boolean).join(' · ')}</div>
           <div style={{ color: '#8a9a96' }}>{hud.live}</div>
         </div>
       )}
