@@ -155,7 +155,7 @@ export class Stage {
   private spots(): Map<string, Pose> {
     const m = this.model
     const chars = this.words.format(m.seats[0]?.chips ?? 0).length
-    return new Map(allPoses(this.c, m, chars, this.onStage).map((sp) => [sp.key, sp.pose]))
+    return new Map(allPoses(this.c, m, chars, this.onStage, this.t.picked).map((sp) => [sp.key, sp.pose]))
   }
 
   /** A card along an arc, turning from its pose to another; seen from above, height reads as size. */

@@ -7,6 +7,9 @@ import { BevelButton } from '../design/BevelButton'
 import { FIELD } from '../design/fields'
 import { FrozenClock } from '../design/useSecondsLeft'
 import { Panel } from '../design/Panel'
+import { PHONE } from '../design/phone'
+import { useMedia } from '../design/useMedia'
+import { hasWebGL2 } from '../design/webgl'
 import { BlackjackTable } from '../games/blackjack/BlackjackTable'
 import { PauseVeil } from '../games/PauseVeil'
 import { isRoomToken } from '../games/blackjack/links'
@@ -22,6 +25,8 @@ import type { RoomState } from '../net/protocol'
 // the chess table (WebGL scene, shaders, the openings) loads only when a chess match is on
 const ChessTable = lazy(() => import('../games/chess/ChessTable').then((m) => ({ default: m.ChessTable })))
 const PokerTable = lazy(() => import('../games/poker/PokerTable').then((m) => ({ default: m.PokerTable })))
+// the 21's engine table (the kit, GSAP) loads only on a phone that draws WebGL 2
+const BlackjackEngineTable = lazy(() => import('../games/blackjack/BlackjackEngineTable').then((m) => ({ default: m.BlackjackEngineTable })))
 
 export function RoomPage() {
   const { token = '' } = useParams()
@@ -55,6 +60,7 @@ function Room({ token }: { token: string }) {
   /** The match whose finished table was closed. */
   const [tableClosed, setTableClosed] = useState<string | null>(null)
   const staging = useRewardStore((s) => s.busy)
+  const phone = useMedia(PHONE)
 
   useEffect(() => {
     useRoomStore.getState().connect(token)
@@ -136,6 +142,13 @@ function Room({ token }: { token: string }) {
   const check = over && verified?.matchId === over.matchId ? verified.ok : null
   // There are no spectators: whoever has no seat in the running match waits for the next one.
   const waitingForNext = running && mySeat < 0
+  // The 21 plays on the engine table on a phone that draws WebGL 2 (spec 2026-11-09 §5.1); turning the
+  // phone swaps the tables, and the new one starts from the view as it is.
+  const engine21 = room.game === 'blackjack' && phone && hasWebGL2()
+  const veil = paused && (
+    <PauseVeil key={`${paused.by}-${store.pausedAt}`} name={paused.name} mine={paused.by === me?.id}
+      resumeIn={paused.resume_in} onResume={seated ? store.resume : undefined} />
+  )
 
   return (
     <div className="flex flex-col gap-4">
@@ -233,16 +246,28 @@ function Room({ token }: { token: string }) {
       )}
       {showVictory && over && (
         <VictoryScreen result={over.result} me={mySeat} names={names.length === over.result.seats.length ? names : over.result.seats}
-          isHost={isHost} kit={room.game === 'poker'} onRematch={store.start} onClose={() => setDismissed(over.matchId)} />
+          isHost={isHost} kit={room.game === 'poker' || engine21} onRematch={store.start} onClose={() => setDismissed(over.matchId)} />
       )}
       {/* One table instance per match, live or finished, so the last round's staging is not cut off. */}
       {store.match && (running || match?.finished) && (
         // A paused table (spec §6, Pausa): its clocks stand still under a veil that says who paused it.
         <div className="relative">
           <FrozenClock.Provider value={paused ? store.pausedAt : null}>
-            {store.match.view.game === 'blackjack' && (
+            {store.match.view.game === 'blackjack' && !engine21 && (
               <BlackjackTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines} rewards
                 onAction={act} toolbar={pauseButton} />
+            )}
+            {store.match.view.game === 'blackjack' && engine21 && tableClosed !== store.match.id && (
+              <ChunkBoundary fallback={<TableLoading failed />}>
+              <Suspense fallback={<TableLoading />}>
+                <BlackjackEngineTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines}
+                  onAction={act} toolbar={pauseButton} chaos={room.config.events_mode !== 'off'}
+                  onRematch={match?.finished && isHost ? store.start : undefined}
+                  onLobby={match?.finished ? () => setTableClosed(store.match?.id ?? null) : undefined}
+                  pausedAt={paused ? store.pausedAt : null} refused={store.lastError} reconnecting={store.status === 'reconnecting'}
+                  veil={veil} />
+              </Suspense>
+              </ChunkBoundary>
             )}
             {store.match.view.game === 'poker' && tableClosed !== store.match.id && (
               <ChunkBoundary fallback={<TableLoading failed />}>
@@ -277,10 +302,7 @@ function Room({ token }: { token: string }) {
               </ChunkBoundary>
             )}
           </FrozenClock.Provider>
-          {paused && store.match.view.game === 'blackjack' && (
-            <PauseVeil key={`${paused.by}-${store.pausedAt}`} name={paused.name} mine={paused.by === me?.id}
-              resumeIn={paused.resume_in} onResume={seated ? store.resume : undefined} />
-          )}
+          {store.match.view.game === 'blackjack' && !engine21 && veil}
         </div>
       )}
     </div>

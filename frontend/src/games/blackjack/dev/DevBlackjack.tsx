@@ -9,15 +9,19 @@
  *   &hud=0         without the dev lines on top (the cartouche, the pill, the balance)
  *   → stages the next view, ← places the previous one at rest, space plays or stops, P pauses, a tap
  *   skips what plays; the page's title says which view is on the table
+ *   &table=1       the room's engine table itself (its HUD, the bar, the fan, the pick panel) on the view, its
+ *     deadlines 20 s from each view, the intents it sends in the console; → stages the next view
  *   window.__bjReady says the first frame is there; window.__bjPlay(i) stages the views up to i, one after
  *   the other; window.__bjIdle() says nothing plays; window.__bjBeats() lists the moments staged so far,
  *   the steps of my ladder and of the match's end among them (the screenshots wait on them) */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { unlockAudio } from '../../../audio/sfx'
 import { paintArt } from '../../kit/render/art'
 import { TableRenderer } from '../../kit/render/Renderer'
+import { useRewardStore } from '../../../rewards/store'
+import { BlackjackEngineTable } from '../BlackjackEngineTable'
 import { BlackjackScene } from '../scene/BlackjackScene'
 import { NAMES, SCENARIOS, type ScenarioName } from '../scene/harness'
 import { type CartoucheState, TableController } from '../scene/sync'
@@ -29,7 +33,52 @@ declare global {
 
 interface DevHud { cartouche: CartoucheState | null; pill: string | null; balance: string; gain: string; live: string }
 
+/** The room's engine table on a fixture's views, stepped with → (or __bjPlay). */
+function DevTable() {
+  const params = new URLSearchParams(window.location.search)
+  const name = (params.get('s') ?? 'hit_stand_win') as ScenarioName
+  const scenario = SCENARIOS[name] ?? SCENARIOS.hit_stand_win
+  const views = scenario.views
+  const asked = params.has('v') ? Number(params.get('v')) : Math.max(0, views.findIndex((v) => v.phase === 'playing'))
+  const [at, setAt] = useState(Math.min(views.length - 1, Math.max(0, asked < 0 ? views.length + asked : asked)))
+  const view = views[at]!
+  const names = useMemo(() => NAMES.slice(0, view.seats.length).map((n) => n.name), [view.seats.length])
+  // a dev page's clock: each view's decisions time out 20 s after it
+  const [until, setUntil] = useState(() => Date.now() + 20_000)
+  const deadlines = useMemo(() => (scenario.seat === null ? {} : { [String(scenario.seat)]: until }), [until, scenario.seat])
+  const step = (to: number) => { setAt(to); setUntil(Date.now() + 20_000) }
+  const atRef = useRef(at)
+  const stepRef = useRef(step)
+  useEffect(() => {
+    atRef.current = at
+    stepRef.current = step
+    document.title = `${name} · ${at + 1}/${views.length} · ${views[at]!.phase}`
+  })
+  useEffect(() => {
+    const ready = setInterval(() => { window.__bjReady = document.querySelector('.bj-table') !== null && document.querySelector('.bj-veil') === null }, 100)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') stepRef.current(Math.min(views.length - 1, atRef.current + 1)) }
+    window.addEventListener('keydown', onKey)
+    window.__bjIdle = () => !useRewardStore.getState().busy
+    window.__bjPlay = async (to: number) => {
+      while (atRef.current < Math.min(to, views.length - 1)) {
+        while (useRewardStore.getState().busy) await new Promise((r) => setTimeout(r, 30))
+        const next = atRef.current + 1
+        stepRef.current(next)
+        while (atRef.current < next) await new Promise((r) => setTimeout(r, 30))
+        await new Promise((r) => setTimeout(r, 60))
+      }
+    }
+    return () => { clearInterval(ready); window.removeEventListener('keydown', onKey) }
+  }, [views.length])
+  return <BlackjackEngineTable view={view} names={names} deadlines={deadlines} onAction={(a) => console.info('intent', a)} chaos={name !== 'events_off'} />
+}
+
 export function DevBlackjack() {
+  if (new URLSearchParams(window.location.search).get('table') === '1') return <DevTable />
+  return <DevScene />
+}
+
+function DevScene() {
   const { t, i18n } = useTranslation()
   const canvas = useRef<HTMLCanvasElement>(null)
   const [hud, setHud] = useState<DevHud>({ cartouche: null, pill: null, balance: '', gain: '', live: '' })

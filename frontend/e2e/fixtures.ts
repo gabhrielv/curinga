@@ -66,7 +66,8 @@ export interface PlayLog {
   sideScrollChecks: number
 }
 
-/** Plays the seat it is given (bet, stand, take insurance, discard an older card) until the podium. */
+/** Plays the seat it is given (bet, stand, take insurance, discard an older card) until the podium, on
+ * today's 21 table (the DOM one): with a GPU the phone plays the engine table instead, which Task 9 drives. */
 export async function playUntilPodium(page: Page, log: PlayLog = { bets: 0, stands: 0, sideScrollChecks: 0 }): Promise<PlayLog> {
   const podium = page.getByRole('heading', { name: 'Pódio' })
   const phone = page.viewportSize()!.width <= 400

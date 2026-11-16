@@ -62,6 +62,7 @@ export const WORDS: Words = {
   calm: ['calm', 'house rules'],
   marked: (who) => `marked ${who ?? 'me'}`,
   insured: 'insured',
+  discarded: (id) => `discarded ${id}`,
   draft: (id) => `draft ${id}`,
   toll: (n) => `toll ${n}`,
   peek: 'peek',

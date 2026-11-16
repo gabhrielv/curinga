@@ -513,3 +513,31 @@ describe('the table\'s whole run', () => {
     expect(tableOf(t.scene)).toEqual(expected(views[7]!, 2))
   })
 })
+
+describe('my discard and the pause', () => {
+  it('my discard scorches the card where it stands, and the fan closes up without it', async () => {
+    const { t, views } = table('draft_won_fourth_card', { reduced: true })
+    await t.feed(views.slice(0, 25)) // the match ends: my hand holds four
+    expect(t.scene.model!.myChaos).toHaveLength(4)
+    await t.feed([views[25]!]) // I discarded the first
+    expect(steps(t, 'discarded').map((b) => [b.text, b.cards])).toEqual([['0', ['blackjack.moving_target']]])
+    expect([...t.scene.world.cards.keys()].filter((k) => k.startsWith('burn:'))).toEqual([])
+    expect(t.scene.model!.myChaos).toEqual(views[25]!.you!.chaos_hand)
+    expect(t.cartouches.some((c) => c.message === 'discarded blackjack.moving_target')).toBe(true)
+  })
+
+  it('a paused table still places its first view, and stages nothing more until the pause ends', async () => {
+    const { t, views } = table('hit_stand_win')
+    t.ctl.setPaused(Date.now())
+    t.ctl.apply(views[0]!, {})
+    await flush()
+    expect(t.scene.table).not.toBeNull()
+    expect(t.ctl.view).toBe(views[0])
+    t.ctl.apply(views[1]!, {})
+    await flush()
+    expect(t.ctl.view).toBe(views[0])
+    t.ctl.setPaused(null)
+    await t.playAll()
+    expect(t.ctl.view).toBe(views[1])
+  })
+})

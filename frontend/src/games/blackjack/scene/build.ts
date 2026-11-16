@@ -63,6 +63,11 @@ export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
     const pile = w.piles.bet[i], g = w.geo[i]
     if (pile && g && pile.shown > 0) chips.push(...stackItems(pile.shown, g.bet, i * 7 + 3))
   }
+  // my pile under the finger, dragged off the circle
+  if (w.dragChips && t.circle > 0) {
+    const [x, y, z] = w.dragChips
+    for (const it of stackItems(t.circle, [x, z], 3)) chips.push({ ...it, p: [it.p[0], it.p[1] + y + 0.02, it.p[2]], s: 1 + y * 0.25 })
+  }
   for (const tr of t.tray) {
     const sz = TRAY_CHIP * (1 + tr.pop * 0.12)
     for (let h = 0; h < tr.n; h++) chips.push({ p: [tr.p[0] + Math.sin(h * 2.3) * 0.008, 0.01 + h * CHIP_H * sz, tr.p[1] + Math.cos(h * 1.7) * 0.008], q: yawQ(h === tr.n - 1 ? 0 : h * 1.1 + tr.den), s: sz, a: [TRAY_DENS.indexOf(tr.den) + 1, 0, 0, 0] })
@@ -77,6 +82,8 @@ export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
     const settle = 1 - clamp((u - 0.6) / 0.4, 0, 1)
     flying.push({ p, q: Q.axis(f.spin[0], f.spin[1], f.spin[2], f.t * f.spinV * settle), s: 1 + Math.max(0, p[1]) * 0.25, a: [f.den, 0, 0, 0] })
   }
+  // chips tossed from the tray, arcing into my circle and hopping on the stack
+  for (const f of t.tosses) if (f.t >= 0) flying.push({ p: f.pos, q: f.q, s: 1 + Math.max(0, f.pos[1]) * 0.25, a: [f.den, 0, 0, 0] })
   D('chip', flying, { noShadow: true })
   // the bust insurance: a brass token by each seat that holds one, mine beside my cards; the ones in flight
   D('token', [
