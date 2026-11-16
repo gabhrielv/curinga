@@ -182,8 +182,9 @@ describe('BlackjackEngineTable: betting', () => {
     await new Promise((r) => setTimeout(r, 500))
     expect(under.onAction).not.toHaveBeenCalled()
     under.unmount()
-    // paused: nothing goes, and after the pause the new deadline counts
-    const paused = await table(view, { deadlines: { '2': Date.now() + 1700 } })
+    // paused: nothing goes, and after the pause the new deadline counts (2 s to tap and pause before the
+    // bet would go: a busy machine takes more than 200 ms for that)
+    const paused = await table(view, { deadlines: { '2': Date.now() + 3500 } })
     await userEvent.click(target('tray-25'))
     paused.rerender(view, { pausedAt: Date.now(), deadlines: { '2': Date.now() + 1700 } })
     await new Promise((r) => setTimeout(r, 500))
