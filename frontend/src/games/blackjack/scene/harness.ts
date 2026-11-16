@@ -63,6 +63,7 @@ export const WORDS: Words = {
   marked: (who) => `marked ${who ?? 'me'}`,
   insured: 'insured',
   discarded: (id) => `discarded ${id}`,
+  drag: { double: 'Dobrar', split: 'Dividir', either: 'Dividir ou dobrar' },
   draft: (id) => `draft ${id}`,
   toll: (n) => `toll ${n}`,
   peek: 'peek',

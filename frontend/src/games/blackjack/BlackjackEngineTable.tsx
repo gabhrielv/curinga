@@ -15,6 +15,7 @@ import { type KeyTarget, KeyTargets } from './hud/KeyTargets'
 import { PickPanel } from './hud/PickPanel'
 import * as bets from './scene/bets'
 import { BlackjackScene } from './scene/BlackjackScene'
+import { attachGestures } from './scene/gestures'
 import { myLines, type Words } from './scene/labels'
 import { TRAY_DENS, type TrayDen } from './scene/layout'
 import { modelOf, type SeatInfo } from './scene/model'
@@ -50,6 +51,8 @@ export interface BlackjackEngineTableProps {
 const NO_DEADLINES: Record<string, number> = {}
 /** The table sends the chips in my circle this long before the bet's deadline (spec §5.5). */
 const BET_EARLY_MS = 1500
+/** The room a drag's label keeps from the screen's sides, in CSS px. */
+const LABEL_EDGE = 8
 const faceKey = (id: string) => `blackjack.table.face.${id.replace('blackjack.', '')}`
 
 /**
@@ -91,6 +94,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   const [actedOn, setActedOn] = useState<BlackjackView | null>(null)
   const [pick, setPick] = useState<{ index: number; moment: string } | null>(null)
   const [drag, setDrag] = useState<{ text: string; x: number; y: number } | null>(null)
+  const dragLabel = useRef<HTMLDivElement>(null)
   const [, setLayout] = useState(0)
 
   const me = view.you?.seat ?? null
@@ -345,6 +349,28 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
     return () => window.clearTimeout(id)
   }, [mode, canAct, circle, minBet, myDeadline])
 
+  // a drag's label rides over the finger, and stays whole on the screen (my circle lies by its right edge)
+  useLayoutEffect(() => {
+    const el = dragLabel.current
+    if (!el || !drag) return
+    const half = el.offsetWidth / 2, w = stage.current?.clientWidth || window.innerWidth
+    el.style.left = `${Math.max(half + LABEL_EDGE, Math.min(drag.x, w - half - LABEL_EDGE))}px`
+  }, [drag])
+
+  // the casino's signals on the felt (two taps, a swipe, my pile dragged): what the plates do, while
+  // the decision is mine; their drag shows its label as the undo drag does
+  const signals = useRef({ legal: [] as readonly BlackjackActionKind[], act })
+  useLayoutEffect(() => { signals.current = { legal: mode === 'play' && canAct ? legal : [], act } })
+  useEffect(() => {
+    const cv = canvas.current
+    if (!scene || !cv) return
+    return attachGestures(cv, scene, {
+      legal: () => signals.current.legal,
+      act: (kind) => signals.current.act(kind),
+      label: (text, x, y) => setDrag(text === null ? null : { text, x, y }),
+    })
+  }, [scene])
+
   // my chaos cards: a tap lifts one to the stage with its panel
   const tapCard = (index: number) => {
     const st = stageOf()
@@ -483,7 +509,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
           {pillLabel && layout && <TurnPill label={pillLabel} strong={pillStrong} deadline={pillDeadline} bottom={pillBottom} warn={warn && !paused} />}
           {panel}
         </div>
-        {drag && <div className="bj-drag-label" data-testid="drag-label" aria-hidden style={{ left: drag.x, top: drag.y }}>{drag.text}</div>}
+        {drag && <div ref={dragLabel} className="bj-drag-label" data-testid="drag-label" aria-hidden style={{ top: drag.y }}>{drag.text}</div>}
         {!scene && !failed && (
           <div className="bj-veil" role="status">
             <h2>{t('app.name')}</h2>

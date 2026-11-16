@@ -182,8 +182,9 @@ describe('BlackjackEngineTable: betting', () => {
     await new Promise((r) => setTimeout(r, 500))
     expect(under.onAction).not.toHaveBeenCalled()
     under.unmount()
-    // paused: nothing goes, and after the pause the new deadline counts
-    const paused = await table(view, { deadlines: { '2': Date.now() + 1700 } })
+    // paused: nothing goes, and after the pause the new deadline counts (2 s to tap and pause before the
+    // bet would go: a busy machine takes more than 200 ms for that)
+    const paused = await table(view, { deadlines: { '2': Date.now() + 3500 } })
     await userEvent.click(target('tray-25'))
     paused.rerender(view, { pausedAt: Date.now(), deadlines: { '2': Date.now() + 1700 } })
     await new Promise((r) => setTimeout(r, 500))
@@ -228,6 +229,60 @@ describe('BlackjackEngineTable: playing', () => {
     rerender(at('insurance_on_bust', 9))
     await userEvent.click(await bar().findByRole('button', { name: 'Usar seguro' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'use_insurance' })
+  })
+
+  it('the casino signals on the felt act as the plates do, with the drag\'s label, and only while the decision is mine', async () => {
+    const { rerender, onAction } = await table(at('split_both_win', 8)) // 8-8: hit, stand, double, split
+    await vi.waitFor(() => expect(bar().getByRole('button', { name: 'Pedir' })).toBeEnabled())
+    const cv = document.querySelector('.bj-stage canvas')!
+    const pointer = (type: string, [x, y]: readonly number[], el: Element | Window = window) => fireEvent(el, new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }))
+    const tap = (p: readonly number[]) => { pointer('pointerdown', p, cv); pointer('pointerup', p) }
+    const centre = (r: DOMRect | null) => [r!.x + r!.width / 2, r!.y + r!.height / 2] as const
+    const felt = [195, 330]
+    tap(felt)
+    tap(felt)
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: 'hit' })
+    // what I sent waits for its view: two more taps send nothing, and my pile does not lift
+    const ring = centre(sceneOf()!.screenRect({ kind: 'circle' })), pair = centre(sceneOf()!.screenRect({ kind: 'myCards', hand: 0 }))
+    tap(felt)
+    tap(felt)
+    pointer('pointerdown', ring, cv)
+    expect(screen.queryByTestId('drag-label')).toBeNull()
+    pointer('pointerup', ring)
+    expect(onAction).toHaveBeenCalledTimes(1)
+    rerender(at('split_both_win', 8))
+    await vi.waitFor(() => expect(bar().getByRole('button', { name: 'Pedir' })).toBeEnabled())
+    // my pile dragged off the circle and let go on my pair
+    pointer('pointerdown', ring, cv)
+    expect(screen.getByTestId('drag-label')).toHaveTextContent('Dividir ou dobrar')
+    pointer('pointermove', pair)
+    expect(screen.getByTestId('drag-label')).toHaveTextContent(/^Dividir$/)
+    pointer('pointerup', pair)
+    expect(screen.queryByTestId('drag-label')).toBeNull()
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'split' })
+    // the bust waiting on the insurance: no signal decides it
+    rerender(at('insurance_on_bust', 9))
+    await vi.waitFor(() => expect(bar().getByRole('button', { name: 'Deixar' })).toBeEnabled())
+    tap(felt)
+    tap(felt)
+    expect(onAction).toHaveBeenCalledTimes(2)
+  })
+
+  it('the drag\'s label stays whole on the screen, over the finger as near as it can', async () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(170) // "Dividir ou dobrar"
+    await table(at('split_both_win', 8))
+    await vi.waitFor(() => expect(bar().getByRole('button', { name: 'Pedir' })).toBeEnabled())
+    const cv = document.querySelector('.bj-stage canvas')!
+    const r = sceneOf()!.screenRect({ kind: 'circle' })!
+    const [x, y] = [r.x + r.width / 2, r.y + r.height / 2]
+    expect(x + 85).toBeGreaterThan(390) // my circle lies by the screen's right edge
+    fireEvent(cv, new MouseEvent('pointerdown', { bubbles: true, clientX: x, clientY: y }))
+    const left = () => parseFloat(screen.getByTestId('drag-label').style.left)
+    expect(left()).toBe(390 - 85 - 8)
+    fireEvent(window, new MouseEvent('pointermove', { bubbles: true, clientX: 195, clientY: 330 }))
+    expect(left()).toBe(195)
+    fireEvent(window, new MouseEvent('pointerup', { bubbles: true, clientX: 195, clientY: 330 }))
+    vi.restoreAllMocks()
   })
 
   it('the insure mode counts the server\'s 30 s and never sends accept_bust on its own', async () => {
