@@ -63,10 +63,11 @@ export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
     const pile = w.piles.bet[i], g = w.geo[i]
     if (pile && g && pile.shown > 0) chips.push(...stackItems(pile.shown, g.bet, i * 7 + 3))
   }
-  // my pile under the finger, dragged off the circle
-  if (w.dragChips && t.circle > 0) {
+  // my pile under the finger: dragged off the circle while bets are open, or my hand's bet offered on my turn
+  const held = t.dragging ? t.circle : t.offer
+  if (w.dragChips && held > 0) {
     const [x, y, z] = w.dragChips
-    for (const it of stackItems(t.circle, [x, z], 3)) chips.push({ ...it, p: [it.p[0], it.p[1] + y + 0.02, it.p[2]], s: 1 + y * 0.25 })
+    for (const it of stackItems(held, [x, z], 3)) chips.push({ ...it, p: [it.p[0], it.p[1] + y + 0.02, it.p[2]], s: 1 + y * 0.25 })
   }
   for (const tr of t.tray) {
     const sz = TRAY_CHIP * (1 + tr.pop * 0.12)

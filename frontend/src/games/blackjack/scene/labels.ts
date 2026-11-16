@@ -54,6 +54,8 @@ export interface Words {
   insured: string
   /** One of my chaos cards, discarded. */
   discarded(id: string): string
+  /** What my pile dragged off the circle on my turn will do: "Dobrar", "Dividir", "Dividir ou dobrar". */
+  drag: { double: string; split: string; either: string }
   draft(id: string): string
   /** The cursed card's toll on my round: "Carta marcada: −50 para a casa". */
   toll(n: number): string

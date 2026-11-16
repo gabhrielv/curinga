@@ -46,6 +46,9 @@ export interface Table21 {
   tosses: Toss[]
   /** My pile is being dragged off the circle: the circle shows none. */
   dragging: boolean
+  /** On my turn, the chips under my finger as my pile is dragged off the circle to double or split
+   * (gestures.ts): my hand's bet, what either puts in; 0 while no drag is under way. */
+  offer: number
   /** One of my chaos cards lifted to the stage while the fan is open (its index), or none. */
   picked: number | null
   /** The mint light under a chaos object. */
@@ -58,7 +61,7 @@ export function createTable(layout: Layout, model: TableModel): Table21 {
   const light = (): Mark => ({ x: 0, z: 0, r: 0.9, kind: 2, k: 0, keep: true })
   return {
     layout, model, dial: { on: false, text: '', ang: 0 }, glass: 0, curse: false, tokens: [], tokenFly: [], tray: [],
-    circle: 0, tosses: [], dragging: false, picked: null, lights: { shoe: light(), glass: light(), stake: light() }, dirty: new Set(),
+    circle: 0, tosses: [], dragging: false, offer: 0, picked: null, lights: { shoe: light(), glass: light(), stake: light() }, dirty: new Set(),
   }
 }
 

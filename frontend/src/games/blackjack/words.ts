@@ -80,6 +80,7 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
     marked: (who) => (who === null ? k('markedMe') : k('marked', { name: who })),
     insured: k('insured'),
     discarded: (id) => k('discarded', { name: t(`blackjack.table.face.${short(id)}.name`) }),
+    drag: { double: t('blackjack.double'), split: t('blackjack.split'), either: k('hud.splitOrDouble') },
     draft: (id) => k('draft', { name: t(`blackjack.table.face.${short(id)}.name`) }),
     toll: (n) => k('toll', { amount: format(n) }),
     peek: k('peek'),

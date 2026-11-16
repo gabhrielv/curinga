@@ -320,6 +320,7 @@
         "circle": "Your circle",
         "takeBack": "Take the bet back",
         "dropToTake": "Let go to take it back",
+        "splitOrDouble": "Split or double",
         "myCards": "Your cards",
         "loading": "Setting the table",
         "noGL": "This device can't draw the table. Reload the page to play.",

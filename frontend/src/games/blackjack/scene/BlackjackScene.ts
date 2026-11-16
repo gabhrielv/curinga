@@ -168,6 +168,14 @@ export class BlackjackScene {
     return Math.hypot(x - sx, y - sy) < Math.max(34, c.ring * this.renderer.camera.scale)
   }
 
+  /** Whether a point of the screen (CSS px of the stage) is over the cards of my hand in turn (my first
+   * while none of mine is): where a swipe stands, and where my pile let go splits. */
+  overMyHand(x: number, y: number): boolean {
+    const turn = this.state?.model.turn
+    const r = this.screenRect({ kind: 'myCards', hand: turn?.place === 0 ? turn.hand : 0 })
+    return r !== null && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
+  }
+
   /** Where the lifted chaos card's lower edge shows on the screen, in CSS px (its panel sits under it). */
   pickBottom(): number | null {
     const c = this.state?.layout
