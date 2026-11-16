@@ -20,6 +20,7 @@ describe("the 21 table's words", () => {
       .toEqual(['Aposta 25', 'Estourou · 24', 'Mãos 20 e 18', 'Mão 1', 'Aposta 100 · mín. 10', 'Aposta 100', 'Você tem 18/8'])
     // the ladder's brass (spec §5.8)
     expect([w.push, w.doubled, w.plus('1.050'), w.both, w.streak(5), w.natural]).toEqual(['Empate', 'Dobrou!', '+1.050', 'As duas!', '5 seguidas', 'Blackjack'])
+    expect(w.discarded('blackjack.drunk_dealer')).toBe('Dealer bêbado descartada')
   })
 
   it('has every word in English too, and none left as a key', async () => {
@@ -28,7 +29,7 @@ describe("the 21 table's words", () => {
       const w = makeWords(i18n.t.bind(i18n), format)
       const said = [w.print.natural, w.print.twoCards(19), w.print.noNatural(25), w.print.stands(17), w.print.drunkHits(18), w.print.drunkStands(15), w.print.box,
         w.house, w.bet('1'), w.bust(22), w.hands('1', '2'), w.hand(2), w.out, w.myBet('1', '10'), w.myBet('1', null), w.myTotal('1'), w.myOut,
-        w.push, w.doubled, w.plus('50'), w.both, w.streak(3),
+        w.push, w.doubled, w.plus('50'), w.both, w.streak(3), w.discarded('blackjack.cursed_card'),
         ...cardFaces(i18n.t.bind(i18n)).flatMap((f) => [f.name, ...f.desc])]
       for (const text of said) { expect(text, lng).not.toContain('blackjack.table'); expect(text.length).toBeGreaterThan(0) }
     }

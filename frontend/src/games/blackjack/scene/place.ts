@@ -39,6 +39,15 @@ export interface Table21 {
   tokenFly: { p: Vec3; s: number; spin: number; flip: number; a: number }[]
   /** The chip tray on my rail while bets are open: how many chips of each value stand there. */
   tray: { den: TrayDen; p: Vec2; n: number; pop: number }[]
+  /** My chips in the circle while bets are open, before the view carries my bet (plan decision 8):
+   * the chips tossed from the tray, those still in the air among them. */
+  circle: number
+  /** Chips tossed from the tray, in the air or hopping on the stack (bets.ts). */
+  tosses: Toss[]
+  /** My pile is being dragged off the circle: the circle shows none. */
+  dragging: boolean
+  /** One of my chaos cards lifted to the stage while the fan is open (its index), or none. */
+  picked: number | null
   /** The mint light under a chaos object. */
   lights: { shoe: Mark; glass: Mark; stake: Mark }
   /** The label cells whose words changed since they were last engraved. */
@@ -47,7 +56,27 @@ export interface Table21 {
 
 export function createTable(layout: Layout, model: TableModel): Table21 {
   const light = (): Mark => ({ x: 0, z: 0, r: 0.9, kind: 2, k: 0, keep: true })
-  return { layout, model, dial: { on: false, text: '', ang: 0 }, glass: 0, curse: false, tokens: [], tokenFly: [], tray: [], lights: { shoe: light(), glass: light(), stake: light() }, dirty: new Set() }
+  return {
+    layout, model, dial: { on: false, text: '', ang: 0 }, glass: 0, curse: false, tokens: [], tokenFly: [], tray: [],
+    circle: 0, tosses: [], dragging: false, picked: null, lights: { shoe: light(), glass: light(), stake: light() }, dirty: new Set(),
+  }
+}
+
+/** A chip tossed from the tray into my circle: it arcs, lands with a clack, hops and settles. */
+export interface Toss {
+  d: number
+  /** Its cell in the chip atlas. */
+  den: number
+  t: number
+  dur: number
+  p0: Vec3
+  p1: Vec2
+  h: number
+  pos: Vec3
+  q: Quat
+  spin: Vec3
+  sv: number
+  landed: 0 | 1 | 2
 }
 
 /** The index of my second pile (a double's second stack, or a split's second hand) among the piles. */
@@ -236,10 +265,12 @@ export function myPoses(c: Layout, m: TableModel): Pose[][] {
 /** My chaos cards open as a fan where my cards will fall (bets open: mint backs; a discard: faces up,
  * the new one lit), or lie as a small stack beside my balance during a round. */
 export const fanOpen = (m: TableModel): boolean => (m.phase === 'betting' && !(m.seats[0]?.hands.length) && !m.seats[0]?.eliminated) || m.phase === 'discarding'
-export function chaosPoses(c: Layout, m: TableModel, balanceChars: number): Pose[] {
+export function chaosPoses(c: Layout, m: TableModel, balanceChars: number, picked: number | null = null): Pose[] {
   const n = m.myChaos.length, open = fanOpen(m), faces = m.phase === 'discarding'
   const stack = c.stackAt(balanceChars)
   return m.myChaos.map((_, k) => {
+    // the card I lifted stands face up on the stage
+    if (open && k === picked) return pickPose(c)
     if (!open) return { p: [stack[0] + k * 0.05, 0.006 + k * 0.004, stack[1] + k * 0.04], q: downQ(0.08 - k * 0.06), s: 0.6, light: 0 }
     const u = k - (n - 1) / 2, sc = c.S.me * 0.85
     return { p: [c.fan[0] + u * 0.62, 0.01 + k * 0.004, c.fan[1] - Math.abs(u) * 0.08], q: faces ? yawQ(-u * 0.12) : downQ(-u * 0.12), s: sc, light: faces && k === n - 1 ? 0.45 : 0.1 }
@@ -248,7 +279,7 @@ export function chaosPoses(c: Layout, m: TableModel, balanceChars: number): Pose
 export const stakePose = (c: Layout): Pose => ({ p: [c.stake[0], 0.012, c.stake[1]], q: yawQ(-0.12), s: 0.8, light: 0.2 })
 
 /* ---------- my chips in the circle ---------- */
-const DEN_IDX: Record<Den, number> = { 1: 0, 5: 1, 25: 2, 100: 3, 500: 4 }
+export const DEN_IDX: Record<Den, number> = { 1: 0, 5: 1, 25: 2, 100: 3, 500: 4 }
 /** The most chips a stack shows: from straight above a taller one reads the same. */
 const STACK_SHOWN = 24
 /** A bet as a casino lays it: one stack, the largest chips at the bottom and the smallest on top. A
@@ -291,7 +322,7 @@ export interface CardSpot { key: string; code: string | null; chaos: boolean; cu
  * dealer is drunk), each seat's (a bot that split plays its hands on the stage during its turn), mine,
  * my chaos cards and the Draft's. A card being shown on the middle stage (`onStage`: key to sideways)
  * leaves its column, which closes up without it. */
-export function allPoses(c: Layout, m: TableModel, balanceChars: number, onStage: ReadonlyMap<string, boolean> = new Map()): CardSpot[] {
+export function allPoses(c: Layout, m: TableModel, balanceChars: number, onStage: ReadonlyMap<string, boolean> = new Map(), picked: number | null = null): CardSpot[] {
   const out: CardSpot[] = []
   const d = m.dealer, open = d.cards.every((x) => x !== null), bust = open && d.total !== null && d.total > m.target
   d.cards.forEach((code, k) => out.push({ key: dealerKey(k), code, chaos: false, cursed: false, pose: dealerPose(c, k, d.cards.length, code !== null, m.stake !== null, bust, m.drunk ? dealerSkew(m.round, k) : null) }))
@@ -309,7 +340,7 @@ export function allPoses(c: Layout, m: TableModel, balanceChars: number, onStage
       })
     })
   })
-  chaosPoses(c, m, balanceChars).forEach((pose, j) => out.push({ key: chaosKey(j), code: m.myChaos[j]!, chaos: true, cursed: false, pose }))
+  chaosPoses(c, m, balanceChars, picked).forEach((pose, j) => out.push({ key: chaosKey(j), code: m.myChaos[j]!, chaos: true, cursed: false, pose }))
   if (m.stake) out.push({ key: STAKE_KEY, code: m.stake, chaos: true, cursed: false, pose: stakePose(c) })
   return out
 }
@@ -346,18 +377,23 @@ export function layoutWorld(w: World, c: Layout): void {
 export function placeModel(w: World, t: Table21, words: Words): void {
   const c = t.layout, m = t.model
   w.N = m.n; w.me = m.me
+  if (!fanOpen(m)) t.picked = null
   const used = new Set<string>()
   const lay = (key: string, code: string | null, pose: Pose, chaos = false): CardObj => { const o = cardOf(w, key, code, chaos); put(o, pose); used.add(key); return o }
   // the crupiê's cards, the seats', mine, my chaos cards and the Draft's
   const d = m.dealer, bust = d.cards.every((x) => x !== null) && d.total !== null && d.total > m.target
-  for (const sp of allPoses(c, m, words.format(m.seats[0]?.chips ?? 0).length)) {
+  for (const sp of allPoses(c, m, words.format(m.seats[0]?.chips ?? 0).length, new Map(), t.picked)) {
     const o = lay(sp.key, sp.code, sp.pose, sp.chaos)
     if (sp.cursed) o.burn = -1
     if (sp.key === STAKE_KEY) o.mint = 0.5
   }
   for (const [key, o] of w.cards) if (!used.has(key)) { for (const mv of o.moves) mv.kill(); w.cards.delete(key) }
-  // my chips: the bet, and a second stack beside it
-  const [p0, p1] = myPiles(m)
+  // my chips: the bet, and a second stack beside it; while bets are open and the view has no bet of
+  // mine yet, the chips I put in my circle (those in the air land on it)
+  const local = m.betting && m.seats[0]?.bet === null
+  if (!local) { t.circle = 0; t.tosses = []; t.dragging = false }
+  const piles = myPiles(m)
+  const p0 = local ? (t.dragging ? 0 : t.circle - t.tosses.reduce((a, f) => a + f.d, 0)) : piles[0], p1 = piles[1]
   w.geo[0]!.bet = pileBases(c, p1 > 0)[0]
   w.piles.bet.forEach((p, i) => { p.shown = i === 0 ? p0 : i === secondPile(w) ? p1 : 0; p.key = '' })
   // the plates: each seat's tag, the crupiê's, a plate per hand of my split

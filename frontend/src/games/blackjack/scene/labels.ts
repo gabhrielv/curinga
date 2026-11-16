@@ -52,6 +52,8 @@ export interface Words {
   /** The cartouche's short messages: the cursed card dealt (null: to me), my insurance used, the Draft. */
   marked(who: string | null): string
   insured: string
+  /** One of my chaos cards, discarded. */
+  discarded(id: string): string
   draft(id: string): string
   /** The cursed card's toll on my round: "Carta marcada: −50 para a casa". */
   toll(n: number): string

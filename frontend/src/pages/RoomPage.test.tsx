@@ -1,6 +1,7 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PHONE } from '../design/phone'
 import chessViews from '../games/chess/fixtures/views.json'
 import { ChessScene } from '../games/chess/scene/Scene'
 import { TableController } from '../games/chess/scene/sync'
@@ -9,6 +10,14 @@ import { useRoomStore } from '../stores/room'
 import { me, mockApi } from '../test/api'
 import { FakeSocket } from '../test/fakeSocket'
 import { renderApp } from '../test/renderApp'
+
+// The 21's engine table draws on the kit's stand-in renderer here; whether the phone has WebGL 2 is the test's.
+const gl = vi.hoisted(() => ({ ok: true }))
+vi.mock('../design/webgl', () => ({ hasWebGL2: () => gl.ok }))
+vi.mock('../games/kit/render/Renderer', async () => {
+  const { StubRenderer } = await import('../games/kit/scene/standin')
+  return { TableRenderer: class extends StubRenderer { init() { return Promise.resolve() } setLight() {} } }
+})
 
 const TOKEN = 'T'.repeat(43)
 const ME = me()
@@ -276,6 +285,98 @@ describe('RoomPage', () => {
       act(() => useRewardStore.getState().setBusy(false))
       expect(await screen.findByRole('dialog', { name: 'Vitória' })).toBeInTheDocument()
     })
+  })
+
+  describe('the 21 on a phone', () => {
+    const seats = [
+      { kind: 'user', name: 'ana_1', user_id: ME.id, connected: true, bot_controlled: false },
+      { kind: 'bot', name: 'Bot 2', user_id: null, connected: true, bot_controlled: false },
+    ]
+    const view = {
+      type: 'match_view', match_id: 'm1', version: 3, seat: 0, deadlines: { '0': 18 },
+      view: {
+        game: 'blackjack', phase: 'betting', round: 2, total_rounds: 10, target: 21, dealer_threshold: 17, min_bet: 10,
+        dealer: { cards: [], hidden: 0, total: null, peeked: false }, turn: null, events: { active: [], pending: [] },
+        draft: { enabled: false, stake: null }, shoe_remaining: 300, last_round: null,
+        you: { seat: 0, chaos_hand: [], legal: ['bet'], playable_cards: [], bet_limits: { min: 10, max: 1000 } },
+        seats: [0, 1].map((seat) => ({ seat, chips: 1000, eliminated: false, bet: null, hands: [], insurance_uses: 0,
+          chaos_hand_size: 0, chaos_hand: null, pending_discard: false })),
+      },
+    }
+    beforeEach(() => { gl.ok = true })
+    /** A screen that answers the phone's query, and turns. */
+    function screenOf(phone: boolean) {
+      let on = phone
+      const heard = new Set<() => void>()
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        media: query, get matches() { return query === PHONE && on },
+        addEventListener: (_: string, f: () => void) => heard.add(f), removeEventListener: (_: string, f: () => void) => heard.delete(f),
+      }))
+      return { turn(to: boolean) { on = to; act(() => { for (const f of heard) f() }) } }
+    }
+    async function playing21() {
+      const before = FakeSocket.instances.length
+      const r = renderApp(`/r/${TOKEN}`)
+      await waitFor(() => expect(FakeSocket.instances.length).toBeGreaterThan(before))
+      const socket = FakeSocket.instances.at(-1)!
+      act(() => socket.open())
+      act(() => socket.receive(roomState({ match: { id: 'm1', commit: 'ab', version: 3, finished: false, seats } })))
+      act(() => socket.receive(view))
+      return { socket, router: r }
+    }
+
+    it('the engine table loads lazily, and the podium runs in kit mode after it', async () => {
+      screenOf(true)
+      const { socket } = await playing21()
+      // the table's code is still on its way: the room's veil stands for it (this test runs first, before
+      // any other test has loaded the table's chunk)
+      expect(screen.queryByRole('region', { name: 'Mesa de 21' })).toBeNull()
+      expect(screen.getByRole('status')).toHaveTextContent('Preparando a mesa')
+      await screen.findByText('Rodada 2 de 10')
+      act(() => socket.receive({ ...view, version: 4, view: { ...view.view, phase: 'over', you: { ...view.view.you, legal: [] } } }))
+      act(() => socket.receive(roomState({ match: { id: 'm1', commit: 'ab', version: 9, finished: true, seats } })))
+      act(() => socket.receive({ type: 'match_over', match_id: 'm1', seed: '00', commit: 'ab', result: { winners: [0], scores: { '0': 1200, '1': 800 }, seats: ['ana_1', 'Bot 2'], data: {} } }))
+      expect(await screen.findByRole('dialog', { name: 'Vitória' })).toBeInTheDocument()
+      expect(screen.queryByTestId('victory-aura')).toBeNull()
+      // after the end the table stays until its player goes back to the room
+      await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
+      await userEvent.click(await screen.findByRole('button', { name: 'Voltar à sala' }))
+      expect(screen.queryByText('Rodada 2 de 10')).toBeNull()
+      expect(screen.getByRole('heading', { name: 'Pódio' })).toBeInTheDocument()
+    })
+
+    it('RoomPage plays the 21 on the engine table on a phone with WebGL 2, and on today\'s table on the desktop or without WebGL 2', async () => {
+      for (const [phone, ok, engine] of [[true, true, true], [false, true, false], [true, false, false]] as const) {
+        screenOf(phone)
+        gl.ok = ok
+        await playing21()
+        if (engine) {
+          expect(await screen.findByText('Rodada 2 de 10')).toBeInTheDocument()
+          expect(screen.queryByText('Rodada 2/10')).toBeNull()
+        } else {
+          expect(await screen.findByText('Rodada 2/10')).toBeInTheDocument()
+          expect(screen.queryByText('Rodada 2 de 10')).toBeNull()
+        }
+        act(() => useRoomStore.getState().disconnect())
+        cleanup()
+      }
+    })
+
+    it('swaps tables when the phone turns, and the new one shows the current round; chips in the circle go back to the balance', async () => {
+      const phone = screenOf(true)
+      const { socket } = await playing21()
+      await screen.findByText('Rodada 2 de 10')
+      await userEvent.click(await screen.findByTestId('key-target-tray-25'))
+      expect(screen.getByLabelText('Seu saldo')).toHaveTextContent('975')
+      phone.turn(false)
+      expect(await screen.findByText('Rodada 2/10')).toBeInTheDocument()
+      expect(screen.queryByText('Rodada 2 de 10')).toBeNull()
+      phone.turn(true)
+      expect(await screen.findByText('Rodada 2 de 10')).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByLabelText('Seu saldo')).toHaveTextContent('1.000'))
+      expect(socket.sent.filter((m) => (m as { type: string }).type === 'action')).toEqual([])
+    })
+
   })
 
   describe('a chess match', () => {

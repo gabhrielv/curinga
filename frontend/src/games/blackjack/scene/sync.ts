@@ -12,7 +12,7 @@ import type { BlackjackView, HandOutcomeView, HandView } from '../../../net/prot
 import type { Vec3 } from '../../kit/render/math'
 import type { BlackjackScene } from './BlackjackScene'
 import { endMatch } from './ceremony'
-import { boundary, played } from './chaos'
+import { boundary, discarded, played } from './chaos'
 import { myRound, playMine } from './ladder'
 import type { Words } from './labels'
 import { cloneModel, handModel, type HandModel, modelOf, type SeatInfo } from './model'
@@ -235,7 +235,8 @@ export class TableController {
       // waits behind it flies straight to its column)
       await Promise.resolve()
       while (this.queue.length && !this.disposed) {
-        if (this.paused) await new Promise<void>((r) => { this.resume = r })
+        // a paused table stands still, but the first view is placed on it
+        if (this.paused && this.prev) await new Promise<void>((r) => { this.resume = r })
         // a backlog (a slow tab, a reconnection) is snapped to the newest view
         if (!this.prev || this.queue.length > 2) {
           const last = this.queue.splice(0).pop()!
@@ -365,6 +366,8 @@ export class TableController {
       return
     }
     if (prev.phase === 'playing' && next.phase === 'playing') await this.tellPlay(prev, next)
+    // my discard, at the match's end
+    if (prev.phase === 'discarding') await discarded(this.st, prev, next)
   }
 
   /** While bets are open: the others' bets knock on their plates; played cards fly to the cartouche. */

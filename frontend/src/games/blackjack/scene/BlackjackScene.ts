@@ -6,11 +6,12 @@ import type { BlackjackView } from '../../../net/protocol'
 import { burst, rnd, updateFlyers, updateLeaves, updateParts } from '../../kit/scene/effects'
 import type { RendererLike } from '../../kit/scene/standin'
 import { createWorld, type World } from '../../kit/scene/world'
+import { updateTosses } from './bets'
 import { frameOf, TRAY_CHIP } from './build'
 import { LABEL, monogram, paintDial, paintPlate, toneOf, TONES, type Words } from './labels'
 import { CARD_L, CARD_W, compose, type Layout, plateK, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
 import { modelOf, type SeatInfo, type TableModel } from './model'
-import { chaosKey, createTable, handKey, layoutWorld, placeModel, type Table21 } from './place'
+import { chaosKey, createTable, handKey, layoutWorld, pickPose, placeModel, type Table21 } from './place'
 import { paintPrint, type PrintLine, printLines } from './print'
 import { CHIP_R } from '../../kit/render/mesh'
 
@@ -159,6 +160,22 @@ export class BlackjackScene {
     return around(x0, z0, x1, z1)
   }
 
+  /** Whether a point of the screen (CSS px of the stage) is over my circle (a finger's reach). */
+  overCircle(x: number, y: number): boolean {
+    const c = this.state?.layout
+    if (!c) return false
+    const [sx, sy] = this.renderer.toScreen(c.my.circle[0], 0, c.my.circle[1])
+    return Math.hypot(x - sx, y - sy) < Math.max(34, c.ring * this.renderer.camera.scale)
+  }
+
+  /** Where the lifted chaos card's lower edge shows on the screen, in CSS px (its panel sits under it). */
+  pickBottom(): number | null {
+    const c = this.state?.layout
+    if (!c) return null
+    const pose = pickPose(c)
+    return this.renderer.toScreen(0, 0, pose.p[2] - (CARD_L * pose.s) / 2)[1]
+  }
+
   /** Moves the world on by dt seconds: the lamp eases to whoever acts, the shake decays. */
   step(dt: number): void {
     const w = this.world
@@ -170,6 +187,7 @@ export class BlackjackScene {
     L.i += (L.ti - L.i) * (1 - Math.exp(-d * 3))
     w.fx.trauma = Math.max(0, w.fx.trauma - d * 1.6)
     updateFlyers(w, d)
+    if (this.state) updateTosses(w, this.state, d)
     updateLeaves(w, d)
     updateParts(w, d)
     this.smoke(d)

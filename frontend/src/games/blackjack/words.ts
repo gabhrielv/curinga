@@ -79,6 +79,7 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
     calm: [k('calm.name'), k('calm.desc')],
     marked: (who) => (who === null ? k('markedMe') : k('marked', { name: who })),
     insured: k('insured'),
+    discarded: (id) => k('discarded', { name: t(`blackjack.table.face.${short(id)}.name`) }),
     draft: (id) => k('draft', { name: t(`blackjack.table.face.${short(id)}.name`) }),
     toll: (n) => k('toll', { amount: format(n) }),
     peek: k('peek'),

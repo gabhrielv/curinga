@@ -10,6 +10,7 @@ import type { BlackjackView, ChaosEventView } from '../../../net/protocol'
 import { sample, sound } from '../../kit/audio'
 import { lerp, type Vec3 } from '../../kit/render/math'
 import { burst } from '../../kit/scene/effects'
+import type { CardObj } from '../../kit/scene/world'
 import { LABEL } from './labels'
 import { EVENT } from './model'
 import { cardOf, chaosKey, downQ, pickPose, shoeTop, STAKE_KEY, stakePose, yawQ } from './place'
@@ -187,15 +188,19 @@ export async function played(st: Stage, prev: BlackjackView, next: BlackjackView
   }
 }
 
-async function playedMine(st: Stage, prev: BlackjackView, next: BlackjackView, id: string, seat: number): Promise<void> {
+/** Which card of my chaos hand left it between two views. */
+function leftHand(prev: BlackjackView, next: BlackjackView): number {
   const before = prev.you?.chaos_hand ?? [], after = next.you?.chaos_hand ?? []
-  let j = before.findIndex((x, i) => x !== after[i])
-  if (j < 0) j = before.length - 1
+  const j = before.findIndex((x, i) => x !== after[i])
+  return j < 0 ? before.length - 1 : j
+}
+
+/** My chaos card at j leaves my hand under a key of its own; the fan closes up without it (and the
+ * card I had lifted, if any, is no longer lifted). */
+function takeFromHand(st: Stage, j: number, key: string): CardObj | null {
   const w = st.w, o = w.cards.get(chaosKey(j))
-  st.beat('played', { text: `s${seat}`, cards: [id], sig: true })
-  if (!o) return
-  // the card leaves the hand: the fan closes up without it
-  const key = `fly:mine:${id}`
+  st.t.picked = null
+  if (!o) return null
   w.cards.delete(o.key)
   o.key = key
   w.cards.set(key, o)
@@ -206,9 +211,38 @@ async function playedMine(st: Stage, prev: BlackjackView, next: BlackjackView, i
     if (card) { w.cards.delete(card.key); card.key = chaosKey(k); w.cards.set(card.key, card) }
   }
   w.cards.delete(chaosKey(m.myChaos.length))
+  return o
+}
+
+async function playedMine(st: Stage, prev: BlackjackView, next: BlackjackView, id: string, seat: number): Promise<void> {
+  const w = st.w, key = `fly:mine:${id}`
+  st.beat('played', { text: `s${seat}`, cards: [id], sig: true })
+  if (!takeFromHand(st, leftHand(prev, next), key)) return
   if (!w.reduced) { sound('lens'); sound('whoosh', 0.5, 500, 2200, 0.12) }
   st.relayout(0.3, new Set([key]))
   await toCartouche(st, key)
+}
+
+/** I discarded one of my four chaos cards (the match's end, spec §5.10): it scorches where it stands
+ * and is gone; the fan closes up without it. */
+export async function discarded(st: Stage, prev: BlackjackView, next: BlackjackView): Promise<void> {
+  const before = prev.you?.chaos_hand ?? [], after = next.you?.chaos_hand ?? []
+  if (after.length >= before.length) return
+  const j = leftHand(prev, next), id = before[j]!, w = st.w, key = `burn:mine:${j}`
+  st.beat('discarded', { text: String(j), cards: [id], sig: true })
+  const o = takeFromHand(st, j, key)
+  st.relayout(0.4, new Set([key]))
+  if (o) {
+    const at = (y: number): Vec3 => [o.p[0], o.p[1] + y, o.p[2]]
+    const tl = gsap.timeline()
+    tl.to(o, { burn: -1, duration: 0.5 }, 0)
+    tl.call(() => { if (!w.reduced) { burst(w, at(0.05), 20, 'ember', { sp1: 1.2 }); burst(w, at(0.05), 10, 'mint', { sp1: 0.9 }); sound('flame', 0.8) } }, undefined, 0)
+    tl.to(o, { alpha: 0, duration: 0.4 }, 0.45)
+    tl.add(st.moveCard(o, { p: [o.p[0], 0.5, o.p[2] + 0.4], q: [...o.q], s: o.s, light: o.light }, { dur: 0.6, arc: 0 }), 0.3)
+    await st.done(tl)
+    w.cards.delete(key)
+  }
+  st.hooks.message(st.words.discarded(id))
 }
 
 async function playedBy(st: Stage, seat: number, id: string): Promise<void> {
