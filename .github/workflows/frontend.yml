@@ -32,7 +32,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      # The whole tree: the build toolchain produces the shipped bundle too.
+      # The whole tree: the build toolchain produces the shipped bundle too. High and critical advisories
+      # fail it, except the dated allowlist in the script (advisories no published version fixes yet).
       - name: npm audit
         if: ${{ !cancelled() }}
-        run: npm audit --audit-level=high
+        run: node scripts/npm-audit.mjs
