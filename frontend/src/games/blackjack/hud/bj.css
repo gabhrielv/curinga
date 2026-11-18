@@ -7,7 +7,8 @@
   font-family: var(--font-body); font-weight: 600; font-synthesis: none;
   overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
-.bj-table button { font: inherit; color: inherit; }
+/* a reset that yields to every class below, as the mockup's bare `button` rule does */
+:where(.bj-table) button { font: inherit; color: inherit; }
 .bj-table :focus-visible { outline: 3px solid var(--color-gold-light); outline-offset: 2px; }
 .bj-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
 .bj-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -40,6 +41,8 @@
 
 /* ---------- the corner: the round of the match and the pause ---------- */
 .bj-corner { position: absolute; z-index: 6; top: 10px; right: 10px; display: grid; justify-items: end; gap: 6px; }
+/* the room's pause, a plate like the bar's: its words in gold (the mockup's `.btn`) */
+.bj-corner button { color: var(--color-gold-light); font-weight: 700; }
 .bj-round { font: 700 .82rem var(--font-body); color: var(--color-ivory-dim); white-space: nowrap; }
 
 /* ---------- the bar: brass and lacquer plates; its empty room is felt (taps reach the table) ---------- */
