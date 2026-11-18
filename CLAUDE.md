@@ -47,6 +47,7 @@ uv run python -m app.scripts.verify <match_id>  # re-simulate a finished match a
 cd frontend && npm ci
 npm run dev                                  # Vite on :5173 (proxies /api and /ws to :8000)
 npm run lint && npm run typecheck && npm test && npm run build
+node scripts/npm-audit.mjs                   # CI's audit: high and critical fail, but for a dated allowlist
 npm run gen:api                              # regenerate TS types from the backend OpenAPI
 npx playwright test                          # E2E against https://localhost (E2E_BASE_URL=http://localhost:5173 for the dev servers)
 PW_GPU=1 npx playwright test e2e/chess.spec.ts  # the chess table in 3D on this machine's GPU (Linux + Vulkan; without it, the flat board)
