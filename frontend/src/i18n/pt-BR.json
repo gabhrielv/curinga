@@ -304,7 +304,7 @@
         "bets": "Apostas",
         "insureAsk": "Seguro?",
         "discardPill": "Mão cheia: descarte uma",
-        "fullHand": "Mão cheia: toque numa das antigas para descartar",
+        "fullHand": "Toque numa das antigas para descartar",
         "short": "Saldo curto para essa ficha",
         "newStays": "A nova entra; descarte uma das antigas",
         "pickDesc": "{{rule}}. Vale a partir da próxima rodada.",

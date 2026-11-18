@@ -193,12 +193,12 @@ The grain sits under every plate and is too faint to move these ratios.
 - **The table on a phone:** the felt plate with the dealer and the fan on top, other seats as
   a compact 2-column grid, your seat large at the bottom with the balance plaque, and the
   **action bar pinned to the bottom** in thumb reach (`pb-[env(safe-area-inset-bottom)]`). This
-  is the DOM 21 as it ships today; when §12 ships, the phone 21 moves to the engine table and the
-  DOM table stays for the desktop (and a phone without WebGL 2), until after F7.
+  is the DOM 21 of the desktop and of a phone without WebGL 2, until after F7; a phone that draws
+  WebGL 2 plays the 21 on the engine table of §12.
 - **Touch targets** at least 44 x 44 px (`min-h-11 min-w-11`), at least 8 px apart.
 - **Containers:** `max-w-5xl mx-auto px-4`, kept inside the gold frame. Full-height screens
   use `min-h-dvh`, never `h-screen`. The poker and chess tables are full-screen canvases with
-  their HUD over them (§10, §11), and so is the phone 21 once §12 ships. Until the poker table ships (§10 status), `main`'s desktop
+  their HUD over them (§10, §11), and so is the phone 21 (§12). Until the poker table ships (§10 status), `main`'s desktop
   poker table (layout A) still widens the column to 90rem from `lg` (`.salle-column` follows
   `[data-layout="wide"]`).
 - **Grid over flex math.** CSS Grid for seats and menus; no percentage `calc()` widths.
@@ -221,7 +221,7 @@ The grain sits under every plate and is too faint to move these ratios.
 > fire aura, its stagings on WAAPI like the 21's (`rewards/ladder.ts`,
 > `rewards/PokerRewardLayer.tsx`), as recorded in the git history of this section.
 > The 21 rules below (the round outcome, the tiers, the match victory, WAAPI) are the DOM 21's:
-> every 21 room until the phone table of §12 ships, then the desktop only, until after F7.
+> the desktop's and a phone's without WebGL 2, until after F7; the phone 21 plays §12.
 
 - **Every animation answers a game event** (bet, card, result, chaos, victory) or a tap. At
   rest only the live tables move, each with its own short list, all stopped under reduced
@@ -255,8 +255,8 @@ The grain sits under every plate and is too faint to move these ratios.
   | Sound | rising ticks | ticks and a chord | ticks and a chord |
   | Gold confetti | no | small burst | large burst |
 
-  This is the 21 as it ships today, and the desktop 21 keeps it until after F7. The phone 21
-  moves to the matter and light kit below with its own ladder (§12): gold leaf instead of
+  This is the DOM 21's ladder, the desktop's (and a phone's without WebGL 2) until after F7. The
+  phone 21 plays on the matter and light kit below with its own ladder (§12): gold leaf instead of
   confetti, no flash, no fire aura.
 - **Poker** has its own ladder, "the hand gives the signature, the pot gives the volume" (§10,
   "My win"), played on the WebGL table.
@@ -274,7 +274,7 @@ The grain sits under every plate and is too faint to move these ratios.
 ### Matter and light ("matéria e luz")
 
 The effects language of the WebGL tables, shared by poker (§10) and chess (§11) and reused by
-the phone 21 (§12, approved, not shipped). The weight of an effect comes from motion, sound and
+the phone 21 (§12). The weight of an effect comes from motion, sound and
 matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and `stage.js`,
 `xadrez-motor/brass.js` and `scene.js`.
 
@@ -356,8 +356,8 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
 - Emoji in the interface (suits are typographic glyphs, not emoji).
 - Em dashes in interface copy; generic filler copy ("Unleash", "Seamless").
 - Confetti: gold leaf takes its place (§6, "Matter and light"). Only the DOM 21 (a tier 2+ win,
-  the match victory, the chaos announcement; the desktop until after F7, the phone until §12
-  ships), and the oval poker table and the chess table in `main` (poker from rung 3; chess on my
+  the match victory, the chaos announcement; the desktop and a phone without WebGL 2 until after
+  F7), and the oval poker table and the chess table in `main` (poker from rung 3; chess on my
   taking of the queen and my mate), keep it until they move to the kit (§6 status, §11 status);
   no new surface uses it. Flicker or strobe effects; custom cursors.
 - Screen flashes (a white or coloured flash over the image, a flash in post), except the short
@@ -714,17 +714,21 @@ spec F3 §8, contract `.impeccable/surfaces/frontend-src-games-chess.md`). Code:
 
 ## 12. Mesa de 21 (celular)
 
-> **Status:** approved, not shipped. The owner played the phone mockup `21-motor` and approved it
-> on 09/11/2026 ("gostei", then "gostei, ta bom"). It ships with the 21 phone engine table's spec
-> and plan; until then every 21 room plays on the DOM table `BlackjackTable.tsx` (§4 to §6).
+> **Status:** shipped on 18/11/2026 (plan `2026-11-09-blackjack-engine-table`, PRs #116 to #127):
+> a phone that draws WebGL 2 plays every 21 room on this table; the desktop and a phone without
+> WebGL 2 keep the DOM table `BlackjackTable.tsx` (§4 to §6). The owner played the phone mockup
+> `21-motor` and approved it on 09/11/2026 ("gostei", then "gostei, ta bom"), then played the built
+> table on the phone and approved it on 18/11/2026 ("gostei"). Where the build
+> differs from the mockup, the text below says what shipped. Later: F6 measures the frame time
+> on phones (60 fps is its goal, as for the poker); F7 is followed by the desktop engine table.
 > **Phone only:** the table is chosen by the poker's phone query,
 > `(max-width: 699px), (max-aspect-ratio: 3/4)`. The desktop keeps the DOM 21 until after F7.
 
 Approved from the mockup `.superpowers/brainstorm/21-motor/`, built over eight composition
 rounds from 04 to 09/11/2026 (contract `.impeccable/surfaces/frontend-src-games-blackjack.md`,
 composition "Os círculos impressos"). Where the rounds overrule the contract, this section
-follows the rounds. Code: `frontend/src/games/blackjack/` (engine table; the plan settles the
-files). Values below come from the mockup (`index.html` for the HUD, `table21.js` for the layout,
+follows the rounds. Code: `frontend/src/games/blackjack/` (`BlackjackEngineTable.tsx`, `hud/`,
+`scene/`) on the tables' shared kit, `frontend/src/games/kit/`. Values below come from the mockup (`index.html` for the HUD, `table21.js` for the layout,
 print, plates and poses, `play21.js` for the staging, the ladder, chaos and input, `bj.js` for
 the rules and the words, `render.js` and `art.js` for the kit and its changes).
 
@@ -858,7 +862,7 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     "Mão 2 X" when split (0.75rem). A gain flashes beside it ("+150", "−100" in `danger`, Limelight
     1.15rem) and fades after 1.6 s; the count pops the number 12% and ticks coins;
   - **the pill** (a lacquer pill with a `gold-light` rule, 0.8rem) on the right, 6 px over my cards
-    (26 px higher when split): "Apostas 20", "Sua vez 30" (`danger` with a warning tick from 5 s),
+    (12 px higher when split): "Apostas 20", "Sua vez 30" (`danger` with a warning tick from 5 s),
     "Seguro? 30", "Vez de Bia", "Crupiê espia", "Vez do crupiê", "Mão cheia: descarte uma". It
     hides while a chaos card is lifted;
   - **the bar** at the foot (8 px from the sides and the bottom), one row of plates in equal
@@ -881,7 +885,8 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     with a label "Dobrar", "Dividir ou dobrar" or "Dividir" over the finger;
   - betting: tap a tray pile to toss one chip; drag my stack off the circle to take the bet back
     ("Tirar a aposta", then "Solte para tirar");
-  - keys: H or P = Pedir, S = Parar, D = Dobrar, Escape = pause.
+  - keys: H = Pedir, S = Parar, D = Dobrar. P pauses, the room's key (main spec §6), so the
+    mockup's P = Pedir and Escape = pause did not ship.
 - **Staging** (GSAP timelines; a new scene drops the one running):
   - **bets** (20 s): the bots' bets land over the first seconds, each tag saying "Aposta 25". A
     tossed chip flies an arc (0.4 s, 0.85 high, spinning), clacks, hops once, hops smaller and
@@ -906,8 +911,8 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     hole card bends and its corner lifts (0.34 s), holds 0.6 s and lies back. **No heartbeat.** If
     it is a natural, the hole card turns at once (0.5 s), the medallion pops and the round settles;
   - **the hole card** turns slowly on the crupiê's turn (1.05 s, bending as it goes);
-  - **the crupiê plays:** "Vez do crupiê", a card every 0.45 s (0.6 s drunk) with its total on the
-    plate; it stands with a knock ("Para · 17"); a bust raises dust off each card, they shudder and
+  - **the crupiê plays:** "Vez do crupiê", a card every 0.45 s (0.6 s drunk); the plate keeps the up
+    card's total until the play ends (the views carry no total per draw), then says how it ended; it stands with a knock ("Para · 17"); a bust raises dust off each card, they shudder and
     dim, a thud, a shake (0.22) and "Estourou" in danger brass;
   - **the others' turns, on the middle stage:** whose turn it is lights its tag and medallion and the
     pill says "Vez de Bia"; after a moment of thought (0.4 to 0.75 s in the mockup; in the room the
@@ -1034,6 +1039,24 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
   - 44 px for Pausar and the pick panel's buttons;
   - the Seguro decision counts the server's 30 s (the mockup ran its own 10 s timer and sent
     Deixar itself); the table never sends `accept_bust` on its own.
+- **Shipped differently from the mockup** (each one came from the views, the fit or the finish
+  review, 17/11/2026):
+  - my SEGURO token lies under my first hand in a split, and my chaos cards' small stack sits
+    right of my balance's last character;
+  - another seat's column closes up to fit its room, and a bot's split on the middle stage sits
+    just below the side tags' row when they would touch;
+  - once the match is over (`discarding`, `over`) the last round is swept: no hands lie on the
+    felt. The Draft's card then leaves the crupiê's box and flies to its winners; mine becomes the
+    fan's lit 4th card;
+  - the curse's toll is staged for a busted cursed hand too;
+  - after any action the bar dims until the view that answers it, and the key targets are
+    focusable buttons;
+  - a signal counts only if it began while its action was legal (the tap that skips a staging
+    never pairs into a Pedir); the drag's first label says "Dividir" when only the split is
+    legal; drag labels stay 8 px inside the screen;
+  - the fan closes at the deal, not when my bet is confirmed (spec §5.5);
+  - at a full hand the cartouche says "Toque numa das antigas para descartar", since the pill
+    already says "Mão cheia".
 - **Exceptions the owner approved** (they ship as the mockup has them, on this table only):
   - the bar's plates add a soft shadow under their hard lip (`0 2px 0` black 40% plus `0 4px 10px`
     black 45%), where §9 bans soft blurred shadows on plates and the poker ships the hard lip

@@ -370,6 +370,19 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
       label: (text, x, y) => setDrag(text === null ? null : { text, x, y }),
     })
   }, [scene])
+  // the mockup's keys on my decision: H = Pedir, S = Parar, D = Dobrar (P is the room's pause, spec §6)
+  useEffect(() => {
+    const keys: Record<string, BlackjackActionKind> = { h: 'hit', s: 'stand', d: 'double' }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      const el = e.target instanceof HTMLElement ? e.target : null
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return
+      const kind = keys[e.key.toLowerCase()]
+      if (kind && signals.current.legal.includes(kind)) signals.current.act(kind)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // my chaos cards: a tap lifts one to the stage with its panel
   const tapCard = (index: number) => {

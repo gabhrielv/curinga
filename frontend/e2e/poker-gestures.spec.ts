@@ -1,54 +1,13 @@
-import { expect, test, type Page } from '@playwright/test'
-import { createRoom, signInAsGuest } from './fixtures'
+import { expect, test } from '@playwright/test'
+import { centre, createRoom, doubleTap, drag, recordIntents, signInAsGuest } from './fixtures'
 
 // The poker table is one WebGL canvas: it runs on this machine's GPU (PW_GPU=1).
 test.skip(!process.env.PW_GPU, 'the poker table draws on the GPU: PW_GPU=1')
 
-type Point = { x: number; y: number }
-
-/** A drag on the page, the mouse on the desktop and a finger (touch events) on the phone, toward `to`
- * in small steps; `until` stops it early, once it holds (the size under my finger, say). */
-async function drag(page: Page, phone: boolean, from: Point, to: Point, until?: () => Promise<boolean>): Promise<void> {
-  const steps = 24
-  const at = (i: number): Point => ({ x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps })
-  const cdp = phone ? await page.context().newCDPSession(page) : null
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', p?: Point) =>
-    cdp!.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y, id: 1 }] : [] })
-  if (cdp) await touch('touchStart', from)
-  else { await page.mouse.move(from.x, from.y); await page.mouse.down() }
-  for (let i = 1; i <= steps; i++) {
-    if (cdp) await touch('touchMove', at(i))
-    else await page.mouse.move(at(i).x, at(i).y)
-    if (until && await until()) break
-  }
-  if (cdp) { await touch('touchEnd'); await cdp.detach() }
-  else await page.mouse.up()
-}
-
-/** Two quick taps (a click each on the desktop, two touches on the phone). */
-async function doubleTap(page: Page, phone: boolean, at: Point): Promise<void> {
-  if (!phone) { await page.mouse.click(at.x, at.y); await page.mouse.click(at.x, at.y); return }
-  const cdp = await page.context().newCDPSession(page)
-  for (let i = 0; i < 2; i++) {
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: at.x, y: at.y, id: 1 }] })
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-  }
-  await cdp.detach()
-}
-
-const centre = (b: { x: number; y: number; width: number; height: number }): Point => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 })
-
 test('I raise by dragging my chips and fold by throwing my cards', async ({ page }, testInfo) => {
   test.setTimeout(600_000)
   const phone = testInfo.project.name === 'phone'
-  // what this page sends to the server
-  const intents: string[] = []
-  page.on('websocket', (socket) => socket.on('framesent', ({ payload }) => {
-    try {
-      const frame = JSON.parse(typeof payload === 'string' ? payload : payload.toString()) as { type?: string; action?: { kind: string } }
-      if (frame.type === 'intent' && frame.action) intents.push(frame.action.kind)
-    } catch { /* not JSON */ }
-  }))
+  const intents = recordIntents(page) // what this page sends to the server
   await signInAsGuest(page)
   await createRoom(page, { game: 'Poker', seats: 3, mode: 'Desligadas' })
   await page.getByRole('button', { name: 'Sentar' }).first().click()

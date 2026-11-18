@@ -268,6 +268,36 @@ describe('BlackjackEngineTable: playing', () => {
     expect(onAction).toHaveBeenCalledTimes(2)
   })
 
+  it('on my decision H asks for a card, S stands and D doubles, only for what you.legal allows (P stays the room\'s pause)', async () => {
+    const { rerender, onAction } = await table(at('hit_stand_win', 8)) // 9-3: hit, stand, double
+    const pedir = () => bar().getByRole('button', { name: 'Pedir' })
+    await vi.waitFor(() => expect(pedir()).toBeEnabled())
+    await userEvent.keyboard('h')
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'hit' })
+    // what I sent waits for its view
+    await userEvent.keyboard('s')
+    expect(onAction).toHaveBeenCalledTimes(1)
+    for (const [key, kind] of [['S', 'stand'], ['d', 'double']] as const) {
+      rerender(at('hit_stand_win', 8))
+      await vi.waitFor(() => expect(pedir()).toBeEnabled())
+      await userEvent.keyboard(key)
+      expect(onAction).toHaveBeenLastCalledWith({ kind })
+    }
+    // the double not legal, P (the room's pause), a held key and a key with Ctrl: nothing
+    rerender(withYou(at('hit_stand_win', 8), { legal: ['hit', 'stand'] }))
+    await vi.waitFor(() => expect(pedir()).toBeEnabled())
+    await userEvent.keyboard('d')
+    await userEvent.keyboard('p')
+    await userEvent.keyboard('{Control>}h{/Control}')
+    fireEvent.keyDown(window, { key: 'h', repeat: true })
+    expect(onAction).toHaveBeenCalledTimes(3)
+    // off my turn
+    rerender(at('hit_stand_win', 10))
+    await vi.waitFor(() => expect(pedir()).toBeDisabled())
+    await userEvent.keyboard('h')
+    expect(onAction).toHaveBeenCalledTimes(3)
+  })
+
   it('the drag\'s label stays whole on the screen, over the finger as near as it can', async () => {
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(170) // "Dividir ou dobrar"
     await table(at('split_both_win', 8))
