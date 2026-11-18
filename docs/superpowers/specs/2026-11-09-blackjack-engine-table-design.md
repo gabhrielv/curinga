@@ -1,7 +1,7 @@
 # Curinga: o 21 na mesa do motor, no celular
 
 - **Data:** 09/11/2026
-- **Status:** proposta, à espera da aprovação do dono
+- **Status:** entregue em 18/11/2026 (spec #113, DESIGN.md #114, plano #115, etapas #116 a #127). O que saiu diferente do mockup está em `DESIGN.md` §12.
 - **Spec principal:** `docs/superpowers/specs/2026-09-29-curinga-design.md`. As regras do 21 estão na §7.1, os eventos na §5 e o frontend na §12.
 - **Design visual:** `DESIGN.md` §12 ("Mesa de 21 (celular)"), escrito junto com esta spec; o contrato de direção é `.impeccable/surfaces/frontend-src-games-blackjack.md`.
 - **Mockup aprovado:** `.superpowers/brainstorm/21-motor/`. O dono o jogou em oito rodadas de composição e ajustes (04 a 09/11/2026) e o aprovou em 09/11/2026 ("gostei", "gostei, ta bom"). A versão publicada está em https://claude.ai/artifact/CdebbqcsGWPgc125iG2zuS.
@@ -304,12 +304,25 @@ O plano detalhado fica em `docs/superpowers/plans/`.
 8. **E2E**, as rodadas reais com o dono e a documentação.
 
 ## 9. Critérios de aceite
+Todos atendidos em 18/11/2026; o dono jogou a mesa no celular e a aprovou ("gostei"). A prova de cada um vem em seguida.
 1. No celular, uma sala com amigos e bots joga o 21 inteiro na mesa do motor, nos quatro modos de eventos, até o pódio.
+   - **Atendido:** `frontend/e2e/blackjack-table.spec.ts`, com `PW_GPU=1` no projeto `phone`.
+   - Draft, Aleatórias e Desligadas jogam com dois bots até o pódio. O Draft segue na revanche, e quem venceu tem a carta do Draft no leque.
+   - Escolhidas a dedo, com os quatro eventos marcados, joga com dois celulares e um bot.
 2. Aposta acima de 500 e Limpar funcionam. O Seguro não devolve o dobrar nem o dividir.
+   - **Atendido:** cada partida do E2E aposta 600 depois de um Limpar.
+   - No motor, `test_insurance_does_not_give_back_double_or_split` e a versão voluntária do mesmo teste.
 3. Cada evento aparece como objeto com luz menta, com a impressão do feltro trocada. Dois ativos se leem na cartela.
+   - **Atendido:** os testes da cena com as fixtures de cada evento e de dois ativos com um na fila.
+   - As capturas da revisão final, lado a lado com o mockup: o dial, o copo, o sapato que fuma, as fichas SEGURO e a carta do Draft.
 4. A escada, a espiada, o dobro de lado, a divisão e a carta amaldiçoada encenam a partir das visões do servidor, sem regra no cliente.
+   - **Atendido:** `sync.test.ts` e `ladder.test.ts` rodam sobre as visões reais das fixtures, e a mesa termina igual à visão.
 5. O teste de encaixe passa em 390 × 633, 390 × 844 e 412 × 915.
+   - **Atendido:** `fit.test.ts`.
+   - O E2E confere ainda 360 × 740 sem rolagem lateral, a cada aposta e a cada vez.
 6. No desktop, o 21 continua igual e passa nos testes de hoje.
+   - **Atendido:** os E2E do 21 de hoje passam no projeto `desktop`, com e sem GPU.
+   - Sem `PW_GPU`, também passam no `phone`, que cai na mesa de hoje.
 
 ## 10. Fora de escopo
 - **A mesa do motor do 21 no desktop:** depois da F7 (decisão 1).
