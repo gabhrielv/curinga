@@ -16,7 +16,7 @@ function paths(value: unknown, at = '', out = new Set<string>()): Set<string> {
 
 // A PokerView with every optional and nullable part filled in, checked by the type checker.
 const play: PokerChaosPlay = { id: 'poker.spy_card', params: {}, owner: 1, remaining: 1, street: 'preflop', at: 2 }
-const shown: ShownHand = { seat: 0, cards: ['AS', 'KD'], rank: 'pair', best: ['AS', 'KD', '7H', '7C', '9D'], wild: '7H', wild_as: 'AS', wild2: null, wild2_as: null }
+const shown: ShownHand = { seat: 0, cards: ['AS', 'KD'], rank: 'pair', best: ['AS', 'KD', '7H', '7C', '9D'], wild: '7H', wild_as: 'AS', wild2: null, wild2_as: null, stepped: false }
 const last: LastHand = {
   hand: 3, board: ['7H', '7C', '2S', '9D', '4C'], inverted: false, shown: [shown],
   pots: [{ amount: 40, winners: [1], eligible: [0, 1], shares: [40] }], deltas: [-20, 20], eliminated: [],

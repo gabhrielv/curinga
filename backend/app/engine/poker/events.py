@@ -17,6 +17,9 @@ THREE_CARDS = "poker.three_cards"
 SWAP = "poker.swap"
 BURN = "poker.burn"
 XRAY = "poker.xray"
+GAG = "poker.gag"
+SAFETY_NET = "poker.safety_net"
+STEP_UP = "poker.step_up"
 
 # The deal draws over this tuple, in this order (rules_version 6).
 POKER_CARDS: tuple[ChaosCardDef, ...] = (
@@ -75,5 +78,8 @@ WAVE1_POKER_CARDS: tuple[ChaosCardDef, ...] = tuple(
         (SWAP, Rarity.COMMON),  # Troca: a hole card for the next of the deck (+: both)
         (BURN, Rarity.COMMON),  # Queima: the next board card is burned (+: two)
         (XRAY, Rarity.RARE),  # Raio-X: see the next board card (+: two)
+        (GAG, Rarity.COMMON),  # Mordaça: nobody raises this street (+: this hand)
+        (SAFETY_NET, Rarity.RARE),  # Rede: half back on a lost showdown (+: three quarters)
+        (STEP_UP, Rarity.LEGENDARY),  # Degrau: one category up at the showdown (+: wins its ties)
     )
 )

@@ -27,15 +27,26 @@ from app.engine.events.modes import EventsMode
 from app.engine.poker.choices import best_wild
 from app.engine.poker.events import (
     BURN,
+    GAG,
     INVERTED_HAND,
     POKER_CARDS,
+    SAFETY_NET,
     SPY_CARD,
+    STEP_UP,
     SWAP,
     THREE_CARDS,
     WILD_CARD,
     XRAY,
 )
-from app.engine.poker.hands import Category, best_five, hand_key, new_deck
+from app.engine.poker.hands import (
+    Category,
+    Key,
+    best_five,
+    hand_key,
+    new_deck,
+    showdown_key,
+    stepped_key,
+)
 from app.engine.poker.pots import side_pots, split, uncalled
 from app.engine.poker.state import (
     BOARD_SIZE,
@@ -217,7 +228,16 @@ class PokerRules:
         short all-in does not reopen the action but several that add up to a full raise do."""
         others = any(p.seat != me.seat and p.in_hand and p.chips > 0 for p in state.players)
         open_action = not me.acted or state.current_bet - me.bet >= state.min_raise
-        return open_action and others and me.bet + me.chips > state.current_bet
+        return (
+            open_action
+            and others
+            and me.bet + me.chips > state.current_bet
+            and not self._gagged(state)
+        )
+
+    def _gagged(self, state: PokerState) -> bool:
+        """Mordaça: nobody raises (its owner neither) until this street ends, or this hand."""
+        return state.gag == "hand" or (state.gag == "street" and state.street is state.gag_street)
 
     # ------------------------------------------------------------ chaos cards
     def _cards_playable_now(self, state: PokerState, seat: SeatId) -> bool:
@@ -253,7 +273,7 @@ class PokerRules:
             return not state.inverted
         if card_id in (BURN, XRAY):  # they act on the next board card: none comes after the river
             return state.street is not Street.RIVER
-        return card_id in (SPY_CARD, THREE_CARDS, SWAP)
+        return card_id in (SPY_CARD, THREE_CARDS, SWAP, GAG, SAFETY_NET, STEP_UP)
 
     def playable_indices(self, state: PokerState, seat: SeatId) -> tuple[int, ...]:
         if not self._cards_playable_now(state, seat):
@@ -520,20 +540,32 @@ class PokerRules:
         # Each seat is evaluated with its own wild (or none) and all its hole cards (3 with Três
         # cartas); the inverted hand turns the order for everyone.
         values = {p.seat: best_five((*p.hole, *state.board), p.wild, p.wild2) for p in live}
-        awards = {p.seat: 0 for p in state.players}
-        results: list[PotResult] = []
+        # Degrau: a stepped hand counts one category up; every key carries the flag that ranks it
+        steps = dict(state.steps)
+        keys = {
+            p.seat: stepped_key(values[p.seat].key, steps[p.seat])
+            if p.seat in steps
+            else showdown_key(values[p.seat].key)
+            for p in live
+        }
         facts: list[Fact] = [Fact("showdown", {"seats": [p.seat for p in live]})]
         invested = {p.seat: p.invested for p in state.players}
-        for amount, eligible in side_pots(invested, [p.seat for p in live]):
-            keys = {seat: values[seat].key for seat in eligible}
-            target = min(keys.values()) if state.inverted else max(keys.values())
-            winners = tuple(seat for seat in eligible if keys[seat] == target)
-            paid = split(amount, winners, state.button, len(state.players))
-            for seat, chips in paid.items():
-                awards[seat] += chips
-            results.append(PotResult(amount, winners, eligible, tuple(paid[w] for w in winners)))
-            for seat in winners:
-                facts.append(Fact("pot_won", {"seat": seat, "amount": amount, "showdown": True}))
+        awards, results, paid_facts = self._pay(state, invested, keys)
+        # Rede: a seat that won nothing gets back its quarters of what it put in, before the
+        # split: the pots are paid again as if it had put in only the rest
+        in_showdown = set(keys)
+        refunds = {
+            seat: invested[seat] * quarters // 4
+            for seat, quarters in state.nets
+            if seat in in_showdown and awards[seat] == 0 and invested[seat] * quarters // 4 > 0
+        }
+        if refunds:
+            lowered = {seat: chips - refunds.get(seat, 0) for seat, chips in invested.items()}
+            awards, results, paid_facts = self._pay(state, lowered, keys)
+            for seat, refund in refunds.items():
+                awards[seat] += refund
+                paid_facts.append(Fact("net_refund", {"seat": seat, "amount": refund}))
+        facts += paid_facts
         state = replace(
             state,
             players=tuple(
@@ -557,11 +589,31 @@ class PokerRules:
                 values[p.seat].wild_as,
                 p.wild2,
                 values[p.seat].wild2_as,
+                p.seat in steps,
             )
             for p in live
         )
         state, more = self._end_hand(state, tuple(results), shown)
         return state, facts + more
+
+    def _pay(
+        self, state: PokerState, invested: Mapping[SeatId, int], keys: Mapping[SeatId, Key]
+    ) -> tuple[dict[SeatId, int], list[PotResult], list[Fact]]:
+        """Each pot to the best key among its eligible seats (the weakest, inverted)."""
+        awards = {p.seat: 0 for p in state.players}
+        results: list[PotResult] = []
+        facts: list[Fact] = []
+        for amount, eligible in side_pots(invested, list(keys)):
+            mine = {seat: keys[seat] for seat in eligible}
+            target = min(mine.values()) if state.inverted else max(mine.values())
+            winners = tuple(seat for seat in eligible if mine[seat] == target)
+            paid = split(amount, winners, state.button, len(state.players))
+            for seat, chips in paid.items():
+                awards[seat] += chips
+            results.append(PotResult(amount, winners, eligible, tuple(paid[w] for w in winners)))
+            for seat in winners:
+                facts.append(Fact("pot_won", {"seat": seat, "amount": amount, "showdown": True}))
+        return awards, results, facts
 
     def _end_hand(
         self, state: PokerState, pots: tuple[PotResult, ...], shown: tuple[ShownHand, ...]
@@ -679,6 +731,13 @@ class PokerRules:
             public["count"] = len(out)
         elif card_id == BURN:  # Queima: the next board card (two upgraded) is burned, face down
             changes["deck_pos"] = state.deck_pos + (2 if plus else 1)
+        elif card_id == GAG:
+            whole = plus or state.gag == "hand"
+            changes |= {"gag": "hand" if whole else "street", "gag_street": state.street}
+        elif card_id == SAFETY_NET:  # Rede: settled at the showdown, if it loses
+            changes["nets"] = (*state.nets, (seat, 3 if plus else 2))
+        elif card_id == STEP_UP:  # Degrau: counted at the showdown
+            changes["steps"] = (*state.steps, (seat, plus))
         elif card_id == XRAY:  # Raio-X: the owner sees the next board card (two upgraded)
             shown = range(state.deck_pos, state.deck_pos + (2 if plus else 1))
             me = replace(me, xray=(*me.xray, *((i, state.deck[i]) for i in shown)))
@@ -800,6 +859,9 @@ class PokerRules:
             spies=(),
             inverted=state.inverted_next,  # Mão invertida+ turns this hand too
             inverted_next=False,
+            gag="",
+            nets=(),
+            steps=(),
             hand_start_chips=tuple(p.chips for p in players),
             history=(),
             deck_rng=deck_rng.snapshot(),
@@ -995,6 +1057,7 @@ class PokerRules:
                     "wild_as": s.wild_as,
                     "wild2": s.wild2,
                     "wild2_as": s.wild2_as,
+                    "stepped": s.stepped,
                 }
                 for s in last.shown
             ],

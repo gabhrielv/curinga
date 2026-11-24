@@ -197,6 +197,8 @@ export interface ShownHand {
   /** A Coringa+'s second wild, and what it stood for (as `wild_as`). */
   wild2: string | null
   wild2_as: string | null
+  /** Degrau: the hand counted one category above `rank` (which stays the real one). */
+  stepped: boolean
 }
 /** A finished pot; `shares` is what each winner took, aligned with `winners` (odd chips included). */
 export interface PotResultView { amount: number; winners: number[]; eligible: number[]; shares: number[] }

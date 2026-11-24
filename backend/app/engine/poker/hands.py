@@ -163,6 +163,19 @@ def _wild_value(combo: Sequence[str], wild: str | None, key: Key) -> str | None:
     return next(sub for sub in _substitutes(others) if _key([*others, sub]) == key)
 
 
+def showdown_key(key: Key) -> Key:
+    """A real hand's key at a showdown that has Degrau: a flag after the category (1: real)."""
+    return (key[0], 1, *key[1:])
+
+
+def stepped_key(key: Key, upgraded: bool) -> Key:
+    """Degrau: the hand counts one category up, below a real hand of that category (flag 0), or
+    above one with the upgrade (flag 2). Five of a kind has nothing above it and stays real."""
+    if key[0] >= Category.FIVE_OF_A_KIND:
+        return showdown_key(key)
+    return (key[0] + 1, 2 if upgraded else 0, *key[1:])
+
+
 def compare(a: Key, b: Key) -> int:
     """-1, 0 or 1 (a weaker, equal, stronger than b)."""
     return (a > b) - (a < b)
