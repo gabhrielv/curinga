@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from functools import partial
 from typing import Any
 
 from app.engine.chess import chaos
@@ -19,7 +20,14 @@ from app.engine.chess.board import (
 from app.engine.chess.movegen import attacked, legal_moves
 from app.engine.chess.state import ChessState
 from app.engine.core.rng import Rng
-from app.engine.events.catalog import ActiveEvent, ChaosCardDef, Rarity, Trigger, WhenPlayed
+from app.engine.events.catalog import (
+    ActiveEvent,
+    ChaosCardDef,
+    Rarity,
+    Trigger,
+    Upgrade,
+    WhenPlayed,
+)
 
 LAVA = "chess.lava"
 ICE = "chess.ice"
@@ -31,6 +39,8 @@ METAMORPHOSIS = "chess.metamorphosis"
 # black's side (ranks 5 and 6), each listed rank by rank from the a-file.
 HALVES = (tuple(range(40, 48)) + tuple(range(32, 40)), tuple(range(24, 32)) + tuple(range(16, 24)))
 PER_HALF = 2
+PER_HALF_UPGRADED = 3  # Lava+ and Gelo+: six squares
+OFFERS, OFFERS_UPGRADED = 3, 4  # Metamorfose and Metamorfose+
 SHORTLIST = 5  # the most contested squares of a half...
 PICK_AMONG = 3  # ...of which each pick takes one of the first three
 CONTESTED, ATTACKED, NEIGHBOUR, DRAW = 300, 120, 60, 81
@@ -68,17 +78,20 @@ def terrain_scores(state: ChessState, squares: Sequence[int]) -> dict[int, int]:
     return out
 
 
-def _near_fight(rng: Rng, state: Any) -> Mapping[str, Any]:
-    """Four squares near the fight, drawn when the card is announced (everyone knows where the
-    terrain will open one turn ahead): two on each side's half, among its most contested."""
+def _near_fight(
+    rng: Rng, state: Any, per_half: tuple[int, int] = (PER_HALF, PER_HALF)
+) -> Mapping[str, Any]:
+    """Squares near the fight, drawn when the card is announced (everyone knows where the
+    terrain will open one turn ahead): two on each side's half (three upgraded), among its most
+    contested; white's half first."""
     picked: list[int] = []
-    for half in HALVES:
+    for half, count in zip(HALVES, per_half, strict=True):
         scores = terrain_scores(state, half)
         drawn = [
             (score + rng.randbelow(DRAW), i, sq) for i, (sq, score) in enumerate(scores.items())
         ]
         shortlist = [sq for _, _, sq in sorted(drawn, key=lambda d: (-d[0], d[1]))[:SHORTLIST]]
-        for _ in range(PER_HALF):
+        for _ in range(count):
             if not shortlist:
                 break
             picked.append(shortlist.pop(rng.randbelow(min(PICK_AMONG, len(shortlist)))))
@@ -175,7 +188,15 @@ def _metamorphosis_on(state: ChessState, event: ActiveEvent) -> ChessState:
     at = list(state.offer_at)
     for seat in seats:
         at[seat] = chaos.turn_start(state, state.colors[seat])
-    return replace(state, offer_at=(at[0], at[1]), offer_rolls=tuple(event.params["rolls"]))
+    return replace(
+        state,
+        offer_at=(at[0], at[1]),
+        offer_rolls=tuple(event.params["rolls"]),
+        offer_count=OFFERS_UPGRADED if event.upgraded else OFFERS,
+    )
+
+
+_SIX = Upgrade(resolve_on=partial(_near_fight, per_half=(PER_HALF_UPGRADED, PER_HALF_UPGRADED)))
 
 
 # The cards chess plays now (spec F3 §4.2): the mockup's three.
@@ -191,6 +212,7 @@ CHESS_CARDS: tuple[ChaosCardDef, ...] = (
         resolve_on=_near_fight,
         on_activate=_lava_on,
         on_expire=_lava_off,
+        upgrade=_SIX,
     ),
     ChaosCardDef(
         id=ICE,
@@ -203,6 +225,7 @@ CHESS_CARDS: tuple[ChaosCardDef, ...] = (
         resolve_on=_near_fight,
         on_activate=_ice_on,
         on_expire=_ice_off,
+        upgrade=_SIX,
     ),
     ChaosCardDef(
         id=FOG,
@@ -213,6 +236,7 @@ CHESS_CARDS: tuple[ChaosCardDef, ...] = (
         when_played=WhenPlayed.OWNER_BENEFITS,
         on_activate=_fog_on,
         on_expire=_fog_off,
+        upgrade=Upgrade(duration=2),
     ),
 )
 
@@ -229,6 +253,7 @@ LATER_CHESS_CARDS: tuple[ChaosCardDef, ...] = (
         incompatible_with=frozenset({METAMORPHOSIS}),
         resolve=_rolls(4),
         on_activate=_swap_on,
+        upgrade=Upgrade(duration=5),
     ),
     ChaosCardDef(
         id=MUTATION,
@@ -239,6 +264,7 @@ LATER_CHESS_CARDS: tuple[ChaosCardDef, ...] = (
         when_played=WhenPlayed.OWNER_BENEFITS,
         on_activate=_mutation_on,
         on_expire=_mutation_off,
+        upgrade=Upgrade(duration=10),
     ),
     ChaosCardDef(
         id=METAMORPHOSIS,
@@ -248,13 +274,15 @@ LATER_CHESS_CARDS: tuple[ChaosCardDef, ...] = (
         duration=1,
         when_played=WhenPlayed.OWNER_BENEFITS,
         incompatible_with=frozenset({ROLE_SWAP}),
-        resolve=_rolls(6),
+        resolve=_rolls(2 * OFFERS),
         on_activate=_metamorphosis_on,
+        upgrade=Upgrade(resolve=_rolls(2 * OFFERS_UPGRADED)),  # four offers each
     ),
 )
 
 
 def wave1_chess_cards() -> tuple[ChaosCardDef, ...]:
-    """The chess cards of the first wave's catalog (wave 1 spec §6): out of the rooms' catalog
-    until the table draws them."""
-    return CHESS_CARDS
+    """The chess cards of the first wave's catalog (wave 1 spec §6): today's three, the three
+    that come back, and the wave's new ones; out of the rooms' catalog until the table draws
+    them."""
+    return (*CHESS_CARDS, *LATER_CHESS_CARDS)

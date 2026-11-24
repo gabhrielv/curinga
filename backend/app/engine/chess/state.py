@@ -143,6 +143,7 @@ class ChessState:
     offers: tuple[tuple[Offer, ...], tuple[Offer, ...]] = ((), ())  # pending, per seat
     offer_at: tuple[int, int] = (-1, -1)  # plies at which each seat gets its offers
     offer_rolls: tuple[int, ...] = ()
+    offer_count: int = 3  # offers per seat: 4 for a Metamorfose+
     fog: tuple[SeatId, ...] = ()  # seats in the Fog
     fog_since: int = -1  # plies when the Fog came
     fog_board: tuple[int, ...] = ()  # the board as everyone last saw it before the Fog

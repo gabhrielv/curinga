@@ -532,8 +532,9 @@ class ChessRules:
             facts += more
         seat = self.seat_to_move(state)
         if state.offer_at[seat] == now:
-            rolls = state.offer_rolls[3 * seat : 3 * seat + 3]
-            picked = chaos.pick_offers(chaos.offers_for(state, state.colors[seat]), rolls)
+            n = state.offer_count
+            rolls = state.offer_rolls[n * seat : n * seat + n]
+            picked = chaos.pick_offers(chaos.offers_for(state, state.colors[seat]), rolls, n=n)
             offers = (picked, state.offers[1]) if seat == 0 else (state.offers[0], picked)
             dealt = (-1, state.offer_at[1]) if seat == 0 else (state.offer_at[0], -1)
             state = replace(state, offers=offers, offer_at=dealt)
