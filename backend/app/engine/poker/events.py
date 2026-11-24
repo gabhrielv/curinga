@@ -14,6 +14,9 @@ WILD_CARD = "poker.wild_card"
 INVERTED_HAND = "poker.inverted_hand"
 SPY_CARD = "poker.spy_card"
 THREE_CARDS = "poker.three_cards"
+SWAP = "poker.swap"
+BURN = "poker.burn"
+XRAY = "poker.xray"
 
 # The deal draws over this tuple, in this order (rules_version 6).
 POKER_CARDS: tuple[ChaosCardDef, ...] = (
@@ -58,4 +61,19 @@ POKER_CARDS: tuple[ChaosCardDef, ...] = (
 )
 
 # The first wave's cards (wave 1 spec §5): out of the rooms' catalog until the table draws them.
-WAVE1_POKER_CARDS: tuple[ChaosCardDef, ...] = ()
+WAVE1_POKER_CARDS: tuple[ChaosCardDef, ...] = tuple(
+    ChaosCardDef(
+        id=card_id,
+        game="poker",
+        rarity=rarity,
+        trigger=Trigger("never"),
+        duration=1,
+        when_played=WhenPlayed.OWNER_BENEFITS,
+        upgrade=Upgrade(),  # its behaviour is in rules.py
+    )
+    for card_id, rarity in (
+        (SWAP, Rarity.COMMON),  # Troca: a hole card for the next of the deck (+: both)
+        (BURN, Rarity.COMMON),  # Queima: the next board card is burned (+: two)
+        (XRAY, Rarity.RARE),  # Raio-X: see the next board card (+: two)
+    )
+)

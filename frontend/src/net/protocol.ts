@@ -179,6 +179,8 @@ export interface PokerCardNeeds {
   card?: string[]
   /** A Coringa+ asks for a second, different board card too. */
   card2?: string[]
+  /** A Troca asks which of my hole cards goes. */
+  hole?: string[]
   target?: number[]
 }
 
@@ -264,6 +266,8 @@ export interface PokerView {
     wild_choices: string[] | null
     /** A Três cartas+'s two cards, to keep one of (`pick_card`); empty otherwise. */
     pick: string[]
+    /** The cards a Raio-X showed me this hand; `coming` is false once dealt, burned or drawn. */
+    xray: { card: string; coming: boolean }[]
   } | null
 }
 
