@@ -19,12 +19,13 @@ def table(
     *,
     hand: int = 1,
     chaos: Mapping[int, tuple[str, ...]] | None = None,
+    rules: PokerRules = R,
     **config: Any,
 ) -> PokerState:
     """Hand ``hand`` with these stacks (0 = already eliminated), this button and these chaos
     hands held before it starts (the hand's own deal comes on top), blinds posted."""
     cfg = PokerConfig(seats=len(chips), **config)
-    state = R.setup(cfg, bytes(16))
+    state = rules.setup(cfg, bytes(16))
     held = chaos or {}
     players = tuple(
         Player(seat=i, chips=c, eliminated=c == 0, chaos_hand=held.get(i, ()))
@@ -47,7 +48,7 @@ def table(
             if not players[(button - step) % seats].eliminated
         )
         before = replace(before, button=back)
-    return R._run(before)[0]
+    return rules._run(before)[0]
 
 
 def rig(state: PokerState, holes: Mapping[int, str], board: str = "") -> PokerState:

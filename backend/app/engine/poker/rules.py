@@ -25,7 +25,16 @@ from app.engine.core.types import EngineError, Fact, Outcome, SeatId, Transition
 from app.engine.events.catalog import RARITY_WEIGHT, Catalog, base_id, is_upgraded
 from app.engine.events.modes import EventsMode
 from app.engine.poker.choices import best_wild
-from app.engine.poker.events import INVERTED_HAND, POKER_CARDS, SPY_CARD, THREE_CARDS, WILD_CARD
+from app.engine.poker.events import (
+    BURN,
+    INVERTED_HAND,
+    POKER_CARDS,
+    SPY_CARD,
+    SWAP,
+    THREE_CARDS,
+    WILD_CARD,
+    XRAY,
+)
 from app.engine.poker.hands import Category, best_five, hand_key, new_deck
 from app.engine.poker.pots import side_pots, split, uncalled
 from app.engine.poker.state import (
@@ -242,7 +251,9 @@ class PokerRules:
             return not state.inverted and WILD_CARD not in played
         if card_id == WILD_CARD:  # before the flop too: its card is chosen when the flop comes
             return not state.inverted
-        return card_id in (SPY_CARD, THREE_CARDS)
+        if card_id in (BURN, XRAY):  # they act on the next board card: none comes after the river
+            return state.street is not Street.RIVER
+        return card_id in (SPY_CARD, THREE_CARDS, SWAP)
 
     def playable_indices(self, state: PokerState, seat: SeatId) -> tuple[int, ...]:
         if not self._cards_playable_now(state, seat):
@@ -265,6 +276,8 @@ class PokerRules:
             if is_upgraded(card_id):  # Coringa+: two different board cards
                 return {"card": list(state.board), "card2": list(state.board)}
             return {"card": list(state.board)}
+        if card_id == SWAP:  # Troca: which hole card goes (Troca+ swaps them all)
+            return {"hole": list(state.players[seat].hole)}
         card_id = base_id(card_id)
         if card_id == SPY_CARD:
             targets = self._spy_targets(state, seat)
@@ -616,7 +629,7 @@ class PokerRules:
             me, chaos_hand=me.chaos_hand[: action.index] + me.chaos_hand[action.index + 1 :]
         )
         if (
-            (action.card and card_id != WILD_CARD)
+            (action.card and card_id != WILD_CARD and not (card_id == SWAP and not plus))
             or (action.card2 and not (card_id == WILD_CARD and plus))
             or (action.target != -1 and card_id != SPY_CARD)
         ):
@@ -650,9 +663,25 @@ class PokerRules:
             secret = Rng.from_state(state.secret_rng)
             # the draw is spent for Espiã+ too, which sees both cards
             card = secret.randbelow(len(state.players[target].hole))
-            mark = SpyMark(seat, target, card, both=plus)
+            hole = state.players[target].hole
+            seen = hole if plus else (hole[card],)
+            mark = SpyMark(seat, target, card, both=plus, seen=seen)
             changes |= {"spies": (*state.spies, mark), "secret_rng": secret.snapshot()}
             public["target"] = target
+        elif card_id == SWAP:
+            # Troca: the named hole card goes for the next card of the deck; Troca+: all of them
+            out = me.hole if plus else (action.card,)
+            if not plus and action.card not in me.hole:
+                raise EngineError("ILLEGAL_ACTION", "choose one of your own cards")
+            fresh = iter(state.deck[state.deck_pos : state.deck_pos + len(out)])
+            me = replace(me, hole=tuple(next(fresh) if c in out else c for c in me.hole))
+            changes["deck_pos"] = state.deck_pos + len(out)
+            public["count"] = len(out)
+        elif card_id == BURN:  # Queima: the next board card (two upgraded) is burned, face down
+            changes["deck_pos"] = state.deck_pos + (2 if plus else 1)
+        elif card_id == XRAY:  # Raio-X: the owner sees the next board card (two upgraded)
+            shown = range(state.deck_pos, state.deck_pos + (2 if plus else 1))
+            me = replace(me, xray=(*me.xray, *((i, state.deck[i]) for i in shown)))
         elif plus:  # Três cartas+: the next two cards, closed; the owner keeps one (pick_card)
             me = replace(me, pick=state.deck[state.deck_pos : state.deck_pos + 2])
             changes["deck_pos"] = state.deck_pos + 2
@@ -746,6 +775,7 @@ class PokerRules:
                 wild2=None,
                 wild_pending=0,
                 pick=(),
+                xray=(),
                 stats=replace(p.stats, hands=p.stats.hands + 1) if p.seat in holes else p.stats,
             )
             for p in state.players
@@ -891,12 +921,13 @@ class PokerRules:
             hole = state.players[mark.target].hole
             # ``index``: which of the target's face-down cards it was (the table slides that one).
             # Espiã+ sees them all (``cards``).
+            seen = mark.seen or ((*hole,) if mark.both else (hole[mark.card],))
             spied = {
                 "seat": mark.target,
-                "card": hole[mark.card],
+                "card": seen[mark.card] if mark.both else seen[0],
                 "index": mark.card,
                 "both": mark.both,
-                "cards": list(hole) if mark.both else [hole[mark.card]],
+                "cards": list(seen),
             }
         rank = hand_key((*me.hole, *state.board), me.wild, me.wild2)[0] if me.hole else None
         return {
@@ -916,6 +947,8 @@ class PokerRules:
             # The flop's cards, while it is my turn to choose my preflop Coringa's card.
             "wild_choices": self._wild_options(state, me) if chooser == me.seat else None,
             "pick": list(me.pick),  # Três cartas+: the two cards to keep one of
+            # Raio-X: each card seen, and whether it is still to come (not dealt, burned or drawn)
+            "xray": [{"card": code, "coming": i >= state.deck_pos} for i, code in me.xray],
         }
 
     def _render_seat(self, p: Player, chooser: SeatId | None) -> dict[str, Any]:

@@ -208,6 +208,30 @@ def test_spy_plus_sees_both_cards() -> None:
     assert R.view(state, 1)["spies"] == [{"spy": 2, "target": 0, "both": True}]
 
 
+def test_xray_shows_the_next_card_to_its_owner_only() -> None:
+    """Raio-X+: the owner sees the next two board cards; no other seat nor a spectator sees either
+    anywhere in its view, until they are dealt."""
+    from app.engine.catalog import WAVE1_CATALOG
+    from app.engine.events.catalog import upgraded
+    from app.engine.poker.events import XRAY
+    from tests.unit.engine.poker_helpers import table
+
+    rules = PokerRules(WAVE1_CATALOG)
+    state = table(
+        [1000, 1000, 1000],
+        button=2,
+        chaos={2: (upgraded(XRAY),)},
+        rules=rules,
+        events_mode=EventsMode.RANDOM,
+    )
+    state = rules.apply(state, Action("play_card", 2)).state
+    coming = {code for _, code in state.players[2].xray}
+    assert len(coming) == 2
+    assert {x["card"] for x in rules.view(state, 2)["you"]["xray"]} == coming
+    for seat in (0, 1, None):
+        assert not _cards(rules.view(state, seat)) & coming
+
+
 def test_only_the_spy_receives_the_spied_index() -> None:
     # Which of the target's cards was seen is the spy's alone: no other view names an index.
     seen = 0

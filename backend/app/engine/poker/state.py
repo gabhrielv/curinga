@@ -115,6 +115,8 @@ class Player:
     wild_pending: int = 0
     wild2: str | None = None  # this hand: a Coringa+'s second board card (public)
     pick: tuple[str, ...] = ()  # secret: a Três cartas+'s two cards, until the owner keeps one
+    # secret, this hand: the deck index and code of each card a Raio-X showed this seat
+    xray: tuple[tuple[int, str], ...] = ()
 
     @property
     def in_hand(self) -> bool:
@@ -177,6 +179,8 @@ class SpyMark:
     target: SeatId
     card: int  # secret: the index of the target's hole card the spy sees
     both: bool = False  # Espiã+: the spy sees both of them
+    # secret: the codes the spy saw, as they were (a Troca afterwards does not change them)
+    seen: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
