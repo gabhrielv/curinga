@@ -8,7 +8,14 @@ from typing import Any
 
 from app.engine.core.rng import Rng
 from app.engine.core.types import SeatId
-from app.engine.events.catalog import ActiveEvent, ChaosCardDef, Rarity, Trigger, WhenPlayed
+from app.engine.events.catalog import (
+    ActiveEvent,
+    ChaosCardDef,
+    Rarity,
+    Trigger,
+    Upgrade,
+    WhenPlayed,
+)
 
 MOVING_TARGET = "blackjack.moving_target"
 CURSED_CARD = "blackjack.cursed_card"
@@ -26,9 +33,16 @@ def _target_hook(value: Any, event: ActiveEvent, info: Mapping[str, Any]) -> Any
     return event.params["target"]
 
 
+def _target(choice: int) -> Mapping[str, Any]:
+    return {"target": choice}
+
+
+def _drunk(threshold: int) -> Mapping[str, Any]:
+    return {"variant": "hit_to_18" if threshold == 18 else "stand_on_15", "threshold": threshold}
+
+
 def _resolve_drunk(rng: Rng) -> Mapping[str, Any]:
-    variant = ("hit_to_18", "stand_on_15")[rng.randbelow(2)]
-    return {"variant": variant, "threshold": 18 if variant == "hit_to_18" else 15}
+    return _drunk((18, 15)[rng.randbelow(2)])
 
 
 def _threshold_hook(value: Any, event: ActiveEvent, info: Mapping[str, Any]) -> Any:
@@ -52,8 +66,9 @@ def _clear_curse(state: Any, event: ActiveEvent) -> Any:
 
 
 def _grant_insurance(state: Any, event: ActiveEvent) -> Any:
+    uses = 2 if event.upgraded else 1  # Seguro de estouro+: two uses
     seats = tuple(
-        replace(s, insurance_uses=s.insurance_uses + 1, insurance_granted=True)
+        replace(s, insurance_uses=s.insurance_uses + uses, insurance_granted=True)
         if not s.eliminated
         and not s.insurance_granted
         and (event.owner is None or event.owner == s.seat)
@@ -77,6 +92,7 @@ BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
         when_played=WhenPlayed.SYMMETRIC,
         resolve=_resolve_target,
         hooks={"blackjack.target": _target_hook},
+        upgrade=Upgrade(choices=(19, 25), choose=_target),  # the player picks the target
     ),
     ChaosCardDef(
         id=CURSED_CARD,
@@ -88,6 +104,8 @@ BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
         resolve_secret=_resolve_curse,
         on_activate=_mark_curse,
         on_expire=_clear_curse,
+        # the rules pay the owner one more bet if the dealer is dealt the cursed card
+        upgrade=Upgrade(),
     ),
     ChaosCardDef(
         id=DRUNK_DEALER,
@@ -98,6 +116,7 @@ BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
         when_played=WhenPlayed.SYMMETRIC,
         resolve=_resolve_drunk,
         hooks={"blackjack.dealer_stand_threshold": _threshold_hook},
+        upgrade=Upgrade(choices=(18, 15), choose=_drunk),  # the player picks the variant
     ),
     ChaosCardDef(
         id=BUST_INSURANCE,
@@ -108,6 +127,7 @@ BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
         when_played=WhenPlayed.OWNER_BENEFITS,
         on_activate=_grant_insurance,
         can_play=_can_play_insurance,
+        upgrade=Upgrade(),  # two uses (see _grant_insurance)
     ),
 )
 

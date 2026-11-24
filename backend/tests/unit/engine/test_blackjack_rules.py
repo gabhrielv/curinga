@@ -392,6 +392,7 @@ def test_last_round_shows_the_dealer_draws_and_a_blackjack() -> None:
         "seat": 0,
         "bet": 10,
         "delta": 15,
+        "bonus": 0,
         "hands": [
             {
                 "cards": ["AS", "KH"],
@@ -458,7 +459,13 @@ def test_eliminated_seats_have_an_empty_outcome() -> None:
     s = act(act(s, "bet", 0, amount=10), "bet", 1, amount=10)
     s = act(s, "stand", 0)
     s = act(s, "stand", 1)
-    assert _outcome_of(s)["seats"][2] == {"seat": 2, "bet": None, "delta": 0, "hands": []}
+    assert _outcome_of(s)["seats"][2] == {
+        "seat": 2,
+        "bet": None,
+        "delta": 0,
+        "bonus": 0,
+        "hands": [],
+    }
 
 
 def test_the_dealer_natural_is_in_the_outcome() -> None:

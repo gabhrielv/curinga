@@ -103,20 +103,32 @@ def _kind_and_seat(data: Any) -> tuple[str, int]:
 
 
 # The type of every field the 21's and poker's logs hold.
-_FIELD_TYPES: dict[str, type] = {"amount": int, "index": int, "card": str, "target": int}
+_FIELD_TYPES: dict[str, type] = {
+    "amount": int,
+    "index": int,
+    "card": str,
+    "target": int,
+    "choice": int,
+}
 
 
 def _codec(
-    fields: Mapping[str, tuple[str, ...]], action_type: Callable[..., Any]
+    fields: Mapping[str, tuple[str, ...]],
+    action_type: Callable[..., Any],
+    unset: Mapping[str, Any] | None = None,
 ) -> tuple[Callable[[Any], dict[str, Any]], Callable[[Mapping[str, Any]], Any]]:
     """The log stores only the fields an action kind uses (no amount on a fold), and reads back
     exactly those, with the types it wrote: a field the log does not hold keeps the action's
-    default."""
+    default. A field added after logs were written (``unset``: its name and default) is stored
+    only when it differs from the default, so an old row and a new one of the same play match."""
+    unset = unset or {}
 
     def to_json(action: Any) -> dict[str, Any]:
         out: dict[str, Any] = {"kind": action.kind, "seat": action.seat}
         for name in fields.get(action.kind, ()):
-            out[name] = getattr(action, name)
+            value = getattr(action, name)
+            if name not in unset or value != unset[name]:
+                out[name] = value
         return out
 
     def from_json(data: Mapping[str, Any]) -> Any:
@@ -152,8 +164,11 @@ def _blackjack_bot(view: dict[str, Any], style: str | None, rng: Rng) -> dict[st
     return blackjack_decide(view)  # the 21 bot has one style and no randomness
 
 
+# An upgraded card's play holds its choice (wave 1 spec §4.1); a play without one stores none.
 _bj_to_json, _bj_from_json = _codec(
-    {"bet": ("amount",), "play_card": ("index",), "discard_card": ("index",)}, Action
+    {"bet": ("amount",), "play_card": ("index", "choice"), "discard_card": ("index",)},
+    Action,
+    unset={"choice": 0},
 )
 
 BLACKJACK = GameAdapter(
