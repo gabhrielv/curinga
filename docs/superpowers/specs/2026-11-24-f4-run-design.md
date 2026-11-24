@@ -150,7 +150,7 @@ Proposta de partida; o efeito exato e os números se fecham no plano. Raridade: 
 | Lente | C | Cada luta de poker começa com uma Espiã extra na mão, que vale só nessa luta. |
 | Pilha alta | C | As lutas de poker começam com +25% de fichas. |
 | Blinds lentas | C | As blinds das lutas de poker sobem na velocidade lenta. |
-| Ás na manga | L | Uma vez por luta de poker, antes do flop, troca uma das suas cartas por outra do baralho. |
+| Ás na manga | R | Cada luta de poker começa com uma Troca extra na mão, que vale só nela (spec das cartas, onda 1, §7). |
 
 ### 5.4 Do xadrez (4)
 | Relíquia | | Efeito |
