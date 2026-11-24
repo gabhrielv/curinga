@@ -148,6 +148,7 @@ class ShownHand:
     wild_as: str | None = None  # what that wild stood for in ``best`` (see HandValue.wild_as)
     wild2: str | None = None  # a Coringa+'s second wild
     wild2_as: str | None = None
+    stepped: bool = False  # Degrau: it counted one category up (``category`` stays the real one)
 
 
 @dataclass(frozen=True, slots=True)
@@ -222,6 +223,10 @@ class PokerState:
     spies: tuple[SpyMark, ...] = ()
     inverted: bool = False  # this hand's pots go to the weakest hand
     inverted_next: bool = False  # Mão invertida+: the next hand starts inverted too
+    gag: str = ""  # Mordaça: "" none, "street" until this street ends (``gag_street``), "hand"
+    gag_street: Street = Street.PREFLOP
+    nets: tuple[tuple[SeatId, int], ...] = ()  # Rede: (seat, quarters back on a lost showdown)
+    steps: tuple[tuple[SeatId, bool], ...] = ()  # Degrau: (seat, upgraded)
     last_hand: HandResult | None = None
     recent_hands: tuple[HandResult, ...] = ()  # the last RECENT_HANDS results, oldest first
 
