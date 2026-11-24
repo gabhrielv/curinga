@@ -109,6 +109,11 @@ class Position:
     lava: frozenset[int] = field(default_factory=frozenset)
     promotions: tuple[str, str] = (STANDARD_PROMOTIONS, STANDARD_PROMOTIONS)
     locked: frozenset[int] = field(default_factory=frozenset)  # pieces the Ice holds in place
+    # Muralha: empty squares no piece enters nor crosses (a knight jumps over them)
+    walls: frozenset[int] = field(default_factory=frozenset)
+    # the row each colour's pawn promotes on, white at or before it (row 0 = rank 8), black at
+    # or after it; Coroação moves them in
+    promo_rows: tuple[int, int] = (0, 7)
 
 
 def find_kings(board: tuple[int, ...]) -> tuple[int, int]:

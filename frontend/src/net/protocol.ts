@@ -326,7 +326,16 @@ export interface ChessView {
   opening: { eco: string; name: string; family: string } | null
   in_book: boolean
   /** ``locked``: pieces the Ice holds in place until it melts. */
-  terrain: { lava: Square[]; ice: Square[]; locked: Square[]; announced: { lava: Square[]; ice: Square[] } }
+  terrain: {
+    lava: Square[]
+    ice: Square[]
+    locked: Square[]
+    /** Muralha: squares no piece enters nor crosses (a knight jumps over them). */
+    walls: Square[]
+    announced: { lava: Square[]; ice: Square[]; wall: Square[] }
+    /** The rank each side's pawns promote on: 8 and 1, or nearer under a Coroação. */
+    promotion_ranks: { white: number; black: number }
+  }
   marks: {
     burning: { square: Square; turns: number }[]
     temporary: { square: Square; turns: number; back: string }[]
