@@ -8,6 +8,7 @@ from typing import Annotated, Any, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
 
 from app.engine.catalog import CATALOG
+from app.engine.events.catalog import is_upgraded
 
 EventsModeName = Literal["off", "chosen", "random", "draft"]
 
@@ -28,6 +29,8 @@ class _GameRoomConfig(BaseModel):
             if not self.chosen_events:
                 raise ValueError("chosen_events must not be empty when events_mode is 'chosen'")
             for card_id in self.chosen_events:
+                if is_upgraded(card_id):  # only a run's hand holds one (wave 1 spec §3)
+                    raise ValueError(f"upgraded cards are only for the run: {card_id}")
                 if not CATALOG.has(card_id) or CATALOG.get(card_id).game != game:
                     raise ValueError(f"unknown {game} chaos card: {card_id}")
         elif self.chosen_events:

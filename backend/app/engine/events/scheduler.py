@@ -75,21 +75,43 @@ def _announce(
     rng: Rng,
     secret_rng: Rng | None,
     game_state: Any = None,
+    *,
+    upgraded: bool = False,
+    choice: int = 0,
 ) -> ActiveEvent:
     """Public params come from ``rng`` (everything it yields is published); hidden values come
-    only from ``secret_rng``. A card may also read the game it is announced in (``resolve_on``)."""
-    params = dict(card.resolve(rng)) if card.resolve else {}
-    if card.resolve_on is not None:
+    only from ``secret_rng``. A card may also read the game it is announced in (``resolve_on``).
+
+    An upgraded card takes its upgrade's duration and resolvers where it sets them; with
+    ``choices``, the player's ``choice`` gives the params in place of ``resolve``."""
+    upgrade = card.upgrade if upgraded else None
+    if upgraded and upgrade is None:
+        raise ValueError(f"{card.id} has no upgrade")
+    resolve = card.resolve
+    resolve_on = card.resolve_on
+    if upgrade is not None:
+        resolve = upgrade.resolve or resolve
+        resolve_on = upgrade.resolve_on or resolve_on
+    if upgrade is not None and upgrade.choose is not None:
+        params = dict(upgrade.choose(choice))
+    else:
+        params = dict(resolve(rng)) if resolve else {}
+    if resolve_on is not None:
         if game_state is None:
             raise ValueError(f"{card.id} reads the game: pass the game state")
-        params.update(card.resolve_on(rng, game_state))
+        params.update(resolve_on(rng, game_state))
     secret: dict[str, Any] = {}
     if card.resolve_secret is not None:
         if secret_rng is None:
             raise ValueError(f"{card.id} draws hidden values: pass the secret stream")
         secret = dict(card.resolve_secret(secret_rng))
     return ActiveEvent(
-        card_id=card.id, params=params, owner=owner, remaining=card.duration, secret=secret
+        card_id=card.id,
+        params=params,
+        owner=owner,
+        remaining=card.duration_for(upgraded),
+        secret=secret,
+        upgraded=upgraded,
     )
 
 
@@ -157,7 +179,13 @@ def boundary(
         next_state = replace(next_state, pending=(*next_state.pending, event), quiet=0)
         out.append(
             Fact(
-                "event_announced", {"card_id": pick.id, "params": dict(event.params), "owner": None}
+                "event_announced",
+                {
+                    "card_id": pick.id,
+                    "params": dict(event.params),
+                    "owner": None,
+                    "upgraded": False,
+                },
             )
         )
     else:
@@ -173,17 +201,27 @@ def announce_played(
     rng: Rng,
     secret_rng: Rng | None = None,
     game_state: Any = None,
+    *,
+    upgraded: bool = False,
+    choice: int = 0,
 ) -> tuple[SchedulerState, Fact]:
     """A player plays a chaos card from their hand: it is announced now and activates
-    at the next boundary like any other event.
+    at the next boundary like any other event. ``upgraded`` plays its upgrade (``choice`` is
+    the player's pick when the upgrade has ``choices``).
 
     Checks only conflicts with current events. Games call it through
     ``app.engine.events.play.play_from_hand``, which also checks the hand, the game and
     ``can_play``."""
     if conflicts(card, state, owner):
         raise EngineError("CARD_NOT_PLAYABLE", f"{card.id} conflicts with a current event")
-    event = _announce(card, owner, rng, secret_rng, game_state)
+    event = _announce(card, owner, rng, secret_rng, game_state, upgraded=upgraded, choice=choice)
     fact = Fact(
-        "event_announced", {"card_id": card.id, "params": dict(event.params), "owner": owner}
+        "event_announced",
+        {
+            "card_id": card.id,
+            "params": dict(event.params),
+            "owner": owner,
+            "upgraded": upgraded,
+        },
     )
     return replace(state, pending=(*state.pending, event)), fact

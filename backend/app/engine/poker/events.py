@@ -52,3 +52,6 @@ POKER_CARDS: tuple[ChaosCardDef, ...] = (
         when_played=WhenPlayed.OWNER_BENEFITS,
     ),
 )
+
+# The first wave's cards (wave 1 spec §5): out of the rooms' catalog until the table draws them.
+WAVE1_POKER_CARDS: tuple[ChaosCardDef, ...] = ()
