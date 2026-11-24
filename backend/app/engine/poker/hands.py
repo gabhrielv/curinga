@@ -112,11 +112,18 @@ def _substitutes(others: Sequence[str]) -> list[str]:
 
 def hand_key(cards: Sequence[str], wild: str | None = None, wild2: str | None = None) -> Key:
     """Strength of the best five among ``cards``; ``wild`` (one of them) stands for any card, and
-    so does ``wild2`` (a Coringa+'s second card): every code is tried for it."""
+    so does ``wild2`` (a Coringa+'s second card). A suit counts only in a flush, so the second
+    wild tries every rank in the rarest suit and in each suit that holds 3 or more of the other
+    cards (with both wilds, 3 make a flush): the same best hand as all 52 codes."""
     if wild2 is not None and wild2 in cards and wild2 != wild:
         others = list(cards)
         others.remove(wild2)
-        return max(hand_key([*others, code], wild) for code in new_deck())
+        real = [c for c in others if c != wild]
+        count = {suit: sum(1 for c in real if c[1] == suit) for suit in SUITS}
+        suits = {min(SUITS, key=lambda s: count[s])} | {s for s in SUITS if count[s] >= 3}
+        return max(
+            hand_key([*others, rank + suit], wild) for suit in sorted(suits) for rank in RANKS
+        )
     if wild is None or wild not in cards:
         return _key(cards)
     others = list(cards)

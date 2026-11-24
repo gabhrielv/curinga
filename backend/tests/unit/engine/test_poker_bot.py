@@ -482,3 +482,190 @@ def test_every_personality_beats_the_naive_bot(style: str) -> None:
         me = i % 2
         wins += chips[me] > chips[1 - me]
     assert wins >= NEEDED
+
+
+# ---------------------------------------------------------------- the wave 1 cards (Task 10)
+from app.engine.bots.poker import MANIAC, ROCK, equity_card, known_next  # noqa: E402
+from app.engine.catalog import WAVE1_CATALOG  # noqa: E402
+from app.engine.events.catalog import upgraded  # noqa: E402
+from app.engine.poker.events import BURN, GAG, SAFETY_NET, STEP_UP, SWAP, XRAY  # noqa: E402
+from app.engine.poker.hands import hand_key  # noqa: E402
+from app.engine.poker.rules import PokerRules  # noqa: E402
+from app.engine.poker.state import Action  # noqa: E402
+
+RW = PokerRules(WAVE1_CATALOG)
+
+
+def wave_table(
+    chips: list[int], held: tuple[str, ...], holes: dict[int, str] | None = None, board: str = ""
+) -> PokerState:
+    """Seat 0 on the button holds these cards; three-handed unless ``chips`` says otherwise."""
+    s = table(chips, button=0, chaos={0: held}, rules=RW, events_mode=EventsMode.RANDOM)
+    return rig(s, holes or {}, board) if holes or board else s
+
+
+def wave_act(state: PokerState, seat: int, kind: str, **kw: Any) -> PokerState:
+    return RW.apply(state, Action(kind, seat, **kw)).state  # type: ignore[arg-type]
+
+
+def wave_to_seat_0_on(state: PokerState, street: str) -> PokerState:
+    while not (state.street.value == street and state.to_act == 0):
+        seat = state.to_act
+        assert seat is not None
+        kind = "check" if "check" in RW.legal_actions(state, seat) else "call"
+        state = wave_act(state, seat, kind)
+    return state
+
+
+def wave_plays(view: dict[str, Any], style: str = "rock") -> list[dict[str, Any]]:
+    return card_plays(view, style)
+
+
+def test_bot_swaps_its_weakest_card_with_a_weak_hand() -> None:
+    weak = RW.view(wave_table([1000, 1000, 1000], (SWAP,), {0: "7C 2D", 1: "9H 8H", 2: "KC QC"}), 0)
+    assert weak["you"]["needs"] == [{"hole": ["7C", "2D"]}]
+    plays = wave_plays(weak)
+    assert plays and all(p == {"kind": "play_card", "index": 0, "card": "2D"} for p in plays)
+    strong = RW.view(
+        wave_table([1000, 1000, 1000], (SWAP,), {0: "AS AD", 1: "9H 8H", 2: "KC QC"}), 0
+    )
+    assert wave_plays(strong) == []
+    plus = RW.view(
+        wave_table([1000, 1000, 1000], (upgraded(SWAP),), {0: "7C 2D", 1: "9H 8H", 2: "KC QC"}), 0
+    )
+    assert all(p == {"kind": "play_card", "index": 0} for p in wave_plays(plus))
+
+
+@pytest.mark.parametrize(
+    ("card", "street", "eq", "facing_all_in", "plays"),
+    [
+        (BURN, "flop", 0.3, False, True),
+        (BURN, "turn", 0.39, False, True),
+        (BURN, "flop", 0.45, False, False),
+        (BURN, "preflop", 0.1, False, False),
+        (XRAY, "flop", 0.45, False, True),
+        (XRAY, "turn", 0.36, False, True),
+        (XRAY, "flop", 0.6, False, False),
+        (XRAY, "river", 0.45, False, False),
+        (SAFETY_NET, "turn", 0.4, True, True),
+        (SAFETY_NET, "turn", 0.4, False, False),
+        (SAFETY_NET, "flop", 0.6, True, False),
+        (STEP_UP, "river", 0.4, False, True),
+        (STEP_UP, "turn", 0.4, False, False),
+        (STEP_UP, "river", 0.6, False, False),
+    ],
+)
+def test_bot_plays_its_equity_cards_in_their_windows(
+    card: str, street: str, eq: float, facing_all_in: bool, plays: bool
+) -> None:
+    assert equity_card(card, street, eq, facing_all_in) is plays
+
+
+def test_bot_burns_a_board_that_helps_the_others() -> None:
+    state = wave_table(
+        [1000, 1000, 1000], (BURN,), {0: "7C 2D", 1: "9H 8H", 2: "6C 5C"}, "AS KH QD JC TS"
+    )
+    view = RW.view(wave_to_seat_0_on(state, "flop"), 0)
+    assert view["street"] == "flop" and view["you"]["playable_cards"] == [0]
+    assert wave_plays(view) and all(
+        p == {"kind": "play_card", "index": 0} for p in wave_plays(view)
+    )
+
+
+def test_the_maniac_gags_a_big_raise_and_the_rock_only_when_behind() -> None:
+    state = wave_table([1000, 1000, 1000], (GAG,))
+    state = wave_act(state, 0, "call")
+    state = wave_act(state, 1, "raise", amount=120)  # the small blind raises to 6 big blinds
+    state = wave_act(state, 2, "call")
+    view = RW.view(state, 0)
+    assert view["to_act"] == 0 and view["you"]["to_call"] >= 3 * view["blinds"]["big"]
+    assert wave_plays(view, "maniac")
+    assert wave_plays(view, "rock") == []  # even stacks: the rock keeps it
+    short = wave_table([300, 1000, 1000], (GAG,))
+    assert wave_plays(RW.view(short, 0), "rock")  # behind: it plays it
+
+
+def test_bot_picks_the_better_of_the_two() -> None:
+    state = wave_table(
+        [1000, 1000], (upgraded("poker.three_cards"),), {0: "AS AD", 1: "KC QC"}, "2C AH"
+    )
+    state = wave_act(state, 0, "play_card")
+    view = RW.view(state, 0)
+    assert view["you"]["pick"] == ["2C", "AH"] and view["you"]["legal"] == ["pick_card"]
+    for style in ROTATION:
+        assert decide(view, style, rng()) == {"kind": "pick_card", "index": 1}
+
+
+def test_bot_gives_a_coringa_plus_its_two_best_cards() -> None:
+    state = table(
+        [300, 1000, 1000],
+        button=2,
+        chaos={0: (upgraded(WILD_CARD),)},
+        rules=RW,
+        events_mode=EventsMode.RANDOM,
+    )
+    state = rig(state, {0: "AS AH", 1: "QC JD", 2: "5S 6S"}, board="7D AC 2S")
+    state = wave_act(wave_act(wave_act(state, 2, "call"), 0, "call"), 1, "check")
+    view = RW.view(state, 0)
+    assert view["you"]["needs"][0] == {"card": ["7D", "AC", "2S"], "card2": ["7D", "AC", "2S"]}
+    first = best_wild(["AS", "AH"], view["board"], ["7D", "AC", "2S"])
+    second = best_wild(
+        ["AS", "AH"], view["board"], [c for c in ["7D", "AC", "2S"] if c != first], first
+    )
+    plays = wave_plays(view)
+    assert plays and all(
+        p == {"kind": "play_card", "index": 0, "card": first, "card2": second} for p in plays
+    )
+    state = wave_act(state, 0, "play_card", card=first, card2=second)
+    assert hand_key(["AS", "AH", *view["board"]], first, second)[0] == Category.FIVE_OF_A_KIND
+
+
+def test_bot_answers_both_choices_of_a_preflop_coringa_plus() -> None:
+    state = table(
+        [1000, 1000],
+        button=0,
+        chaos={0: (upgraded(WILD_CARD),)},
+        rules=RW,
+        events_mode=EventsMode.RANDOM,
+    )
+    state = rig(state, {0: "AS AH", 1: "QC JD", 2: "5S 6S"}, board="7D AC 2S")
+    state = wave_act(wave_act(wave_act(state, 0, "play_card"), 0, "call"), 1, "check")
+    for _ in range(2):
+        view = RW.view(state, 0)
+        assert view["you"]["legal"] == ["choose_wild"]
+        payload = decide(view, "rock", rng())
+        assert payload is not None and payload["card"] in view["you"]["wild_choices"]
+        state = RW.apply(state, RW.parse_action(0, payload)).state
+    assert state.players[0].wild and state.players[0].wild2
+
+
+def test_bot_uses_the_xray_card_in_its_equity() -> None:
+    mine, board = ["AS", "AD"], ["KH", "7C", "2D"]
+    blind = equity(mine, board, [Opponent(1.0)], rng(), samples=300)
+    seen = equity(mine, board, [Opponent(1.0)], rng(), samples=300, known_next=("AH", "AC"))
+    assert seen > 0.97 > blind  # four aces on the turn and the river
+    view = {"you": {"xray": [{"card": "AH", "coming": True}, {"card": "9S", "coming": False}]}}
+    assert known_next(view) == ("AH",)
+
+
+def test_a_decision_takes_less_than_100_ms_against_two_wilds() -> None:
+    """A Coringa+ (two wilds) on each side, with three opponents: the slowest case of the wave."""
+    opponents = [Opponent(1.0, wild="7D", wild2="2S"), Opponent(1.0), Opponent(1.0, cards=3)]
+    slowest = 0.0
+    for n in range(6):
+        start = time.perf_counter()
+        equity(
+            ["AS", "KD"],
+            ["7D", "AC", "2S"],
+            opponents,
+            rng(n),
+            samples=samples_for(opponents, mine_wild2=True),
+            wild="AC",
+            wild2="7D",
+        )
+        slowest = max(slowest, time.perf_counter() - start)
+    assert slowest < 0.1
+
+
+def test_the_styles_used_by_the_wave_cards_exist() -> None:
+    assert ROCK.name == "rock" and MANIAC.name == "maniac"
