@@ -473,7 +473,9 @@ describe('the table\'s whole run', () => {
         t.ctl.dispose()
       }
     }
-  })
+    // Every scenario at every reference size: about 3 s alone, but over 15 s while the whole
+    // suite runs in parallel, so it gets its own budget.
+  }, 60_000)
 
   it('reduced motion: no shake, zoom or flying chips, the print swaps, and the table still ends equal to the view', async () => {
     for (const name of ['others_hit_double_bust_split', 'moving_19', 'insurance_granted'] as const) {
