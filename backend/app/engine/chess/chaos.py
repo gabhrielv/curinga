@@ -93,7 +93,7 @@ def burn(state: ChessState, uid: int) -> tuple[ChessState, list[Fact]]:
     owner = color_of(p)
     board = list(state.pos.board)
     board[sq] = 0
-    if attacked(tuple(board), state.pos.kings[1 - owner], owner):
+    if attacked(tuple(board), state.pos.kings[1 - owner], owner, state.pos.walls):
         return replace(state, burning=(*kept, (uid, plies(state) + 2))), []
     pos = replace(state.pos, board=tuple(board), halfmove=0)
     fact = Fact("piece_burned", {"color": owner, "piece": kind_of(p), "square": sq})

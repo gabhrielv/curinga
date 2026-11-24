@@ -35,12 +35,15 @@ ROLE_SWAP = "chess.role_swap"
 FOG = "chess.fog"
 MUTATION = "chess.mutation"
 METAMORPHOSIS = "chess.metamorphosis"
+WALL = "chess.wall"
+CORONATION = "chess.coronation"
 # Where Lava and Ice may fall, half by half (spec F3 §4.4): white's side (ranks 3 and 4) and
 # black's side (ranks 5 and 6), each listed rank by rank from the a-file.
 HALVES = (tuple(range(40, 48)) + tuple(range(32, 40)), tuple(range(24, 32)) + tuple(range(16, 24)))
 PER_HALF = 2
 PER_HALF_UPGRADED = 3  # Lava+ and Gelo+: six squares
 OFFERS, OFFERS_UPGRADED = 3, 4  # Metamorfose and Metamorfose+
+CORONATION_ROWS, CORONATION_ROWS_UPGRADED = (2, 5), (3, 4)  # ranks 6 and 3; ranks 5 and 4
 SHORTLIST = 5  # the most contested squares of a half...
 PICK_AMONG = 3  # ...of which each pick takes one of the first three
 CONTESTED, ATTACKED, NEIGHBOUR, DRAW = 300, 120, 60, 81
@@ -48,7 +51,7 @@ CONTESTED, ATTACKED, NEIGHBOUR, DRAW = 300, 120, 60, 81
 
 def _taken(state: ChessState) -> set[int]:
     """Squares with terrain live or announced."""
-    taken = set(state.pos.lava | state.pos.ice)
+    taken = set(state.pos.lava | state.pos.ice | state.pos.walls)
     for event in (*state.scheduler.active, *state.scheduler.pending):
         taken.update(square(name) for name in event.params.get("squares", ()))
     return taken
@@ -199,6 +202,33 @@ def _metamorphosis_on(state: ChessState, event: ActiveEvent) -> ChessState:
 _SIX = Upgrade(resolve_on=partial(_near_fight, per_half=(PER_HALF_UPGRADED, PER_HALF_UPGRADED)))
 
 
+def _wall_on(state: ChessState, event: ActiveEvent) -> ChessState:
+    """The Muralha rises on the announced squares still empty, square by square, never on one
+    that would leave the side to move without a legal move (the golden rule)."""
+    pos = state.pos
+    walls: set[int] = set()
+    for sq in sorted(_squares(event)):
+        if pos.board[sq]:
+            continue
+        if legal_moves(replace(pos, walls=frozenset({*walls, sq}))):
+            walls.add(sq)
+    return replace(state, pos=replace(pos, walls=frozenset(walls)))
+
+
+def _wall_off(state: ChessState, event: ActiveEvent) -> ChessState:
+    return replace(state, pos=replace(state.pos, walls=frozenset()))
+
+
+def _coronation_on(state: ChessState, event: ActiveEvent) -> ChessState:
+    """Pawns promote on the 6th rank (3rd for black); upgraded, on the 5th (4th)."""
+    rows = CORONATION_ROWS_UPGRADED if event.upgraded else CORONATION_ROWS
+    return replace(state, pos=replace(state.pos, promo_rows=rows))
+
+
+def _coronation_off(state: ChessState, event: ActiveEvent) -> ChessState:
+    return replace(state, pos=replace(state.pos, promo_rows=(0, 7)))
+
+
 # The cards chess plays now (spec F3 §4.2): the mockup's three.
 CHESS_CARDS: tuple[ChaosCardDef, ...] = (
     ChaosCardDef(
@@ -281,8 +311,43 @@ LATER_CHESS_CARDS: tuple[ChaosCardDef, ...] = (
 )
 
 
+# The first wave's new chess cards (wave 1 spec §6.2).
+WAVE1_CHESS_CARDS: tuple[ChaosCardDef, ...] = (
+    ChaosCardDef(
+        id=WALL,
+        game="chess",
+        rarity=Rarity.COMMON,
+        trigger=Trigger("random"),
+        duration=3,
+        when_played=WhenPlayed.SYMMETRIC,
+        incompatible_with=frozenset({LAVA, ICE}),  # one terrain at a time
+        resolve_on=partial(_near_fight, per_half=(1, 1)),  # two squares
+        on_activate=_wall_on,
+        on_expire=_wall_off,
+        upgrade=Upgrade(resolve_on=partial(_near_fight, per_half=(2, 1))),  # three
+    ),
+    ChaosCardDef(
+        id=CORONATION,
+        game="chess",
+        rarity=Rarity.RARE,
+        trigger=Trigger("random"),
+        duration=3,
+        when_played=WhenPlayed.SYMMETRIC,
+        on_activate=_coronation_on,
+        on_expire=_coronation_off,
+        upgrade=Upgrade(),  # the 5th rank (4th for black): see _coronation_on
+    ),
+)
+
+
 def wave1_chess_cards() -> tuple[ChaosCardDef, ...]:
     """The chess cards of the first wave's catalog (wave 1 spec §6): today's three, the three
     that come back, and the wave's new ones; out of the rooms' catalog until the table draws
-    them."""
-    return (*CHESS_CARDS, *LATER_CHESS_CARDS)
+    them. Lava and Ice are copies that also refuse the Muralha (the rooms' catalog has none)."""
+    terrain = tuple(
+        replace(card, incompatible_with=card.incompatible_with | {WALL})
+        if card.id in (LAVA, ICE)
+        else card
+        for card in CHESS_CARDS
+    )
+    return (*terrain, *LATER_CHESS_CARDS, *WAVE1_CHESS_CARDS)

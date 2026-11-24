@@ -37,7 +37,7 @@ from app.engine.chess.board import (
     uid_of,
 )
 from app.engine.chess.endings import can_mate, insufficient
-from app.engine.chess.events import ICE, LAVA
+from app.engine.chess.events import ICE, LAVA, WALL
 from app.engine.chess.movegen import (
     CAPTURE,
     CASTLE,
@@ -102,6 +102,8 @@ def position_key(pos: Position, scheduler: SchedulerState) -> tuple[object, ...]
         tuple(sorted(pos.ice)),
         tuple(sorted(pos.lava)),
         tuple(sorted(pos.locked)),
+        tuple(sorted(pos.walls)),
+        pos.promo_rows,
         tuple((e.card_id, e.remaining) for e in scheduler.active),
     )
 
@@ -262,14 +264,14 @@ class ChessRules:
 
     def playable_indices(self, state: ChessState, seat: SeatId) -> tuple[int, ...]:
         """Chess timing for chaos cards (spec F3 §4.1): on my turn, before I move, on a board
-        without Lava, without Ice and with nothing announced."""
+        without Lava, Ice or a Muralha, and with nothing announced."""
         scheduler = state.scheduler
         if (
             state.phase is not Phase.PLAYING
             or state.config.events_mode is EventsMode.OFF
             or self.seat_to_move(state) != seat
             or scheduler.pending
-            or any(e.card_id in (LAVA, ICE) for e in scheduler.active)
+            or any(e.card_id in (LAVA, ICE, WALL) for e in scheduler.active)
         ):
             return ()
         return playable_indices(
@@ -781,7 +783,7 @@ class ChessRules:
         return material
 
     def _terrain(self, state: ChessState, hidden: int | None) -> dict[str, Any]:
-        announced: dict[str, list[str]] = {"lava": [], "ice": []}
+        announced: dict[str, list[str]] = {"lava": [], "ice": [], "wall": []}
         for event in state.scheduler.pending:
             kind = event.card_id.removeprefix("chess.")
             if kind in announced:
@@ -795,7 +797,13 @@ class ChessRules:
                 for sq in sorted(state.pos.locked)
                 if not self._unseen(state.pos.board, sq, hidden)
             ],
+            "walls": [square_name(sq) for sq in sorted(state.pos.walls)],
             "announced": announced,
+            # the rank each side's pawns promote on (Coroação brings them in)
+            "promotion_ranks": {
+                "white": 8 - state.pos.promo_rows[0],
+                "black": 8 - state.pos.promo_rows[1],
+            },
         }
 
     def _marks(self, state: ChessState, hidden: int | None) -> dict[str, list[dict[str, Any]]]:
