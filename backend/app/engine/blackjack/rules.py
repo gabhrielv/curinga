@@ -6,8 +6,8 @@ from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, ClassVar
 
-from app.engine.blackjack.cards import hand_total, new_shoe, points
-from app.engine.blackjack.events import CURSED_CARD
+from app.engine.blackjack.cards import JOKER, hand_total, new_shoe, points
+from app.engine.blackjack.events import ALL_SEATS, CURSED_CARD
 from app.engine.blackjack.state import (
     Action,
     BlackjackConfig,
@@ -126,6 +126,15 @@ class BlackjackRules:
         """What the table's events let a player do: "surrender" and "surrender_late" (Bandeira
         branca), "free_split" and "split_aces_play" (Divisão livre)."""
         return frozenset(self.ctx(state).transform("blackjack.player_abilities", frozenset()))
+
+    def _seats_of(self, state: BlackjackState, point: str, seat: SeatId | None) -> bool:
+        """A seat-set rule point covers ``seat`` (a spectator only when it holds every seat)."""
+        seats: frozenset[int] = frozenset(self.ctx(state).transform(point, frozenset()))
+        return ALL_SEATS in seats or (seat is not None and seat in seats)
+
+    def sees_hole(self, state: BlackjackState, seat: SeatId | None) -> bool:
+        """Carta virada: the seat sees the dealer's hole card before the dealer turns it over."""
+        return self._seats_of(state, "blackjack.hole_visible", seat)
 
     def win_multiplier(self, state: BlackjackState) -> int:
         """Rodada de gala: every win pays this many times over (1 without it)."""
@@ -368,11 +377,19 @@ class BlackjackRules:
             for s in state.seats
         )
         state = replace(state, seats=seats, dealer=(), dealer_revealed=False, phase=Phase.PLAYING)
-        for _ in range(2):
+        for card_no in range(2):
             for s in state.seats:
-                if not s.eliminated:
-                    state, more = self._give(state, s.seat, 0)
-                    facts += more
+                if s.eliminated:
+                    continue
+                if card_no == 0 and self._seats_of(state, "blackjack.joker_seats", s.seat):
+                    # Curinga: the seat's first card is a joker, from no shoe
+                    state = self._set_hand(
+                        state, s.seat, 0, PlayerHand(cards=(JOKER,), bet=s.bet or 0)
+                    )
+                    facts.append(Fact("joker_dealt", {"seat": s.seat}))
+                    continue
+                state, more = self._give(state, s.seat, 0)
+                facts += more
             state, more = self._give_dealer(state)
             facts += more
         target = self.target(state)
@@ -837,7 +854,7 @@ class BlackjackRules:
     # ------------------------------------------------------------------ views
     def view(self, state: BlackjackState, seat: SeatId | None) -> View:
         target = self.target(state)
-        reveal_dealer = state.dealer_revealed
+        reveal_dealer = state.dealer_revealed or self.sees_hole(state, seat)
         dealer_cards = list(state.dealer) if reveal_dealer else list(state.dealer[:1])
         view: View = {
             "game": GAME,

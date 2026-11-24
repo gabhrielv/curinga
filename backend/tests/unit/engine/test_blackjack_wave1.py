@@ -4,9 +4,17 @@ from dataclasses import replace
 
 import pytest
 
-from app.engine.blackjack.events import FIVE_CARD_RULE, FREE_SPLIT, GALA_ROUND, WHITE_FLAG
+from app.engine.blackjack.cards import JOKER, hand_total, new_shoe, points
+from app.engine.blackjack.events import (
+    FACE_UP,
+    FIVE_CARD_RULE,
+    FREE_SPLIT,
+    GALA_ROUND,
+    JOKER_CARD,
+    WHITE_FLAG,
+)
 from app.engine.blackjack.rules import BlackjackRules
-from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState
+from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState, EventsMode, Phase
 from app.engine.catalog import WAVE1_CATALOG
 from app.engine.core.types import EngineError
 from app.engine.events.catalog import ActiveEvent
@@ -226,3 +234,107 @@ def test_base_split_rule_unchanged() -> None:
     state = act(state, "split")
     assert hands(state) == [["8S", "8D"], ["8H", "3S"]]
     assert "split" not in legal(state)  # a split hand never splits again
+
+
+# ------------------------------------------------------------------ Curinga
+def owned(
+    state: BlackjackState, card_id: str, owner: int | None, upgraded: bool = False
+) -> BlackjackState:
+    """The event is active this round, played by ``owner`` (None: drawn by the table)."""
+    event = ActiveEvent(card_id, {}, owner, 1, upgraded=upgraded)
+    return replace(state, scheduler=replace(state.scheduler, active=(event,)))
+
+
+def bet_all(state: BlackjackState, amount: int = 100) -> BlackjackState:
+    for seat in range(len(state.seats)):
+        if not state.seats[seat].eliminated:
+            state = act(state, "bet", seat, amount=amount)
+    return state
+
+
+def test_joker_takes_the_best_value() -> None:
+    assert hand_total(["**", "9H"], 21) == (20, True)
+    assert hand_total(["**", "KH"], 21) == (21, True)
+    assert hand_total(["**", "KH", "5C"], 21) == (21, True)
+    assert hand_total(["**", "KH", "QH"], 21) == (21, False)
+    assert hand_total(["**", "KH"], 25) == (21, True)
+    assert hand_total(["**", "AH", "9C"], 21) == (21, True)
+    assert hand_total(["**", "KH", "QH", "5C"], 21) == (26, False)  # the smallest bust
+    assert hand_total(["**", "**", "9C"], 21) == (21, True)
+
+
+def test_the_joker_is_worth_nothing_alone_and_never_in_the_shoe() -> None:
+    assert JOKER == "**" and points(JOKER) == 0
+    assert JOKER not in new_shoe(6)
+
+
+def test_joker_and_ten_is_a_natural() -> None:
+    state = bet_all(rig(owned(table(), JOKER_CARD, None), "9D", "KH", "9C"))
+    assert state.last_round is not None
+    hand = state.last_round.seats[0].hands[0]
+    assert hand.cards == ("**", "KH")
+    assert (hand.delta, hand.outcome) == (150, "blackjack")  # 3:2
+
+
+def test_drawn_joker_goes_to_every_live_seat_not_the_dealer() -> None:
+    state = table(seats=3)
+    state = replace(state, seats=(*state.seats[:2], replace(state.seats[2], eliminated=True)))
+    state = rig(owned(state, JOKER_CARD, None), "9D", "5H", "6H", "9C")
+    state = act(state, "bet", 0, amount=100)
+    transition = R.apply(state, Action("bet", 1, amount=100))
+    state = transition.state
+    assert [s.hands[0].cards for s in state.seats[:2]] == [("**", "5H"), ("**", "6H")]
+    assert state.seats[2].hands == ()
+    assert state.dealer == ("9D", "9C")
+    joker_facts = [f.data["seat"] for f in transition.facts if f.name == "joker_dealt"]
+    assert joker_facts == [0, 1]
+
+
+def test_played_joker_goes_to_its_owner_only() -> None:
+    state = rig(owned(table(seats=2), JOKER_CARD, 1), "5S", "9D", "5H", "6H", "9C")
+    state = bet_all(state)
+    assert [s.hands[0].cards for s in state.seats] == [("5S", "5H"), ("**", "6H")]
+    assert state.dealer == ("9D", "9C")
+
+
+# ------------------------------------------------------------------ Carta virada
+QUIET3 = ("TS", "TH", "TD", "9D", "9S", "8H", "7C", "8C")  # 19, 18, 17 against 9D 8C
+
+
+def stand_out(state: BlackjackState) -> BlackjackState:
+    while state.phase is Phase.PLAYING:
+        assert state.turn is not None
+        state = act(state, "stand", state.turn[0])
+    return state
+
+
+def sees_hole(state: BlackjackState, seat: int | None) -> bool:
+    dealer = R.view(state, seat)["dealer"]
+    if dealer["hidden"] == 0:
+        assert dealer["cards"] == list(state.dealer)
+        return True
+    assert dealer["cards"] == [state.dealer[0]] and dealer["hidden"] == 1
+    return False
+
+
+def test_face_up_drawn_shows_the_hole_card_to_everyone() -> None:
+    state = bet_all(rig(owned(table(seats=3), FACE_UP, None), *QUIET3))
+    assert state.phase is Phase.PLAYING and not state.dealer_revealed
+    assert [sees_hole(state, seat) for seat in (0, 1, 2, None)] == [True] * 4
+    assert R.view(state, None)["dealer"]["total"] == 17
+
+
+def test_face_up_from_a_hand_lasts_its_round_and_the_upgrade_two() -> None:
+    for card, rounds in ((FACE_UP, 1), (f"{FACE_UP}+", 2)):
+        config = BlackjackConfig(
+            seats=3, total_rounds=5, events_mode=EventsMode.CHOSEN, initial_hands=((card,), (), ())
+        )
+        state = act(R.setup(config, bytes(16)), "play_card", 0, index=0)
+        seen = []
+        for _ in range(4):
+            state = bet_all(rig(state, *QUIET3), 10)
+            seen.append(sees_hole(state, 0))
+            assert not any(sees_hole(state, seat) for seat in (1, 2, None))
+            state = stand_out(state)
+        # played in round 1's betting: it acts from round 2 on
+        assert seen == [False] + [True] * rounds + [False] * (3 - rounds)
