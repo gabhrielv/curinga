@@ -252,3 +252,9 @@ LATER_CHESS_CARDS: tuple[ChaosCardDef, ...] = (
         on_activate=_metamorphosis_on,
     ),
 )
+
+
+def wave1_chess_cards() -> tuple[ChaosCardDef, ...]:
+    """The chess cards of the first wave's catalog (wave 1 spec §6): out of the rooms' catalog
+    until the table draws them."""
+    return CHESS_CARDS

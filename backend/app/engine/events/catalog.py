@@ -22,6 +22,22 @@ class Rarity(StrEnum):
 
 RARITY_WEIGHT: Mapping[Rarity, int] = {Rarity.COMMON: 60, Rarity.RARE: 30, Rarity.LEGENDARY: 10}
 
+# An upgraded card is its base id with this mark ("chess.lava+"). Only a run puts one in a hand:
+# the scheduler never draws one and a room never chooses one (wave 1 spec §3).
+UPGRADE_MARK = "+"
+
+
+def base_id(card_id: str) -> str:
+    return card_id.removesuffix(UPGRADE_MARK)
+
+
+def is_upgraded(card_id: str) -> bool:
+    return card_id.endswith(UPGRADE_MARK)
+
+
+def upgraded(card_id: str) -> str:
+    return base_id(card_id) + UPGRADE_MARK
+
 
 class WhenPlayed(StrEnum):
     SYMMETRIC = "symmetric"
@@ -60,6 +76,7 @@ class ActiveEvent:
     remaining: int
     secret: Mapping[str, Any] = field(default_factory=dict)
     hold: int = 0  # boundaries an announced card still waits before it may activate
+    upgraded: bool = False  # played as its upgrade (the "+" id): its duration and params
 
 
 Hook = Callable[[Any, ActiveEvent, Mapping[str, Any]], Any]
@@ -69,6 +86,19 @@ StateResolver = Callable[[Rng, Any], Mapping[str, Any]]
 # Effects are deterministic in (state, event): any randomness is drawn up front by a resolver.
 StateEffect = Callable[[Any, ActiveEvent], Any]
 CanPlay = Callable[[Any, SeatId], bool]
+
+
+@dataclass(frozen=True, slots=True)
+class Upgrade:
+    """What changes when a card is played as its upgrade. A field left at its default keeps the
+    base card's. With ``choices``, the player picks one when playing it, and ``choose(choice)``
+    gives the params in place of ``resolve``."""
+
+    duration: int | None = None
+    resolve: Resolver | None = None
+    resolve_on: StateResolver | None = None
+    choices: tuple[int, ...] = ()
+    choose: Callable[[int], Mapping[str, Any]] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,6 +117,12 @@ class ChaosCardDef:
     on_activate: StateEffect | None = None
     on_expire: StateEffect | None = None
     can_play: CanPlay | None = None
+    upgrade: Upgrade | None = None
+
+    def duration_for(self, upgraded: bool) -> int:
+        if upgraded and self.upgrade is not None and self.upgrade.duration is not None:
+            return self.upgrade.duration
+        return self.duration
 
     @property
     def i18n_key(self) -> str:
@@ -111,18 +147,28 @@ class CatalogError(ValueError):
 
 
 class Catalog:
-    def __init__(self, cards: Iterable[ChaosCardDef]) -> None:
+    """The cards by id. An upgraded id ("x+") finds the base card's def, when it has an upgrade.
+    ``require_upgrades`` refuses a card without one (every card of a wave has its upgrade)."""
+
+    def __init__(self, cards: Iterable[ChaosCardDef], *, require_upgrades: bool = False) -> None:
         self._cards: dict[str, ChaosCardDef] = {}
         for card in cards:
             if card.id in self._cards:
                 raise CatalogError(f"duplicate chaos card id: {card.id}")
+            if is_upgraded(card.id):
+                raise CatalogError(f"{card.id}: a card id never ends in {UPGRADE_MARK!r}")
             self._cards[card.id] = card
-        self._validate()
+        self._validate(require_upgrades)
 
-    def _validate(self) -> None:
+    def _validate(self, require_upgrades: bool) -> None:
         for card in self._cards.values():
             if card.duration < 0:
                 raise CatalogError(f"{card.id}: duration must be >= 0")
+            if card.upgrade is None:
+                if require_upgrades:
+                    raise CatalogError(f"{card.id}: every card needs an upgrade")
+            else:
+                _validate_upgrade(card, card.upgrade)
             if card.trigger.kind not in TRIGGER_KINDS:
                 raise CatalogError(f"{card.id}: unknown trigger kind {card.trigger.kind!r}")
             if card.trigger.kind == "every_n_turns" and card.trigger.n <= 0:
@@ -138,13 +184,15 @@ class Catalog:
                     raise CatalogError(f"{card.id} <-> {other}: incompatibility must be symmetric")
 
     def get(self, card_id: str) -> ChaosCardDef:
-        try:
-            return self._cards[card_id]
-        except KeyError as exc:
-            raise CatalogError(f"unknown chaos card: {card_id}") from exc
+        """The card's def; for an upgraded id, its base card's (which holds the upgrade)."""
+        card = self._cards.get(base_id(card_id))
+        if card is None or (is_upgraded(card_id) and card.upgrade is None):
+            raise CatalogError(f"unknown chaos card: {card_id}")
+        return card
 
     def has(self, card_id: str) -> bool:
-        return card_id in self._cards
+        card = self._cards.get(base_id(card_id))
+        return card is not None and (not is_upgraded(card_id) or card.upgrade is not None)
 
     def for_game(self, game: str) -> tuple[ChaosCardDef, ...]:
         return tuple(
@@ -153,3 +201,16 @@ class Catalog:
 
     def all(self) -> tuple[ChaosCardDef, ...]:
         return tuple(sorted(self._cards.values(), key=lambda c: c.id))
+
+
+def _validate_upgrade(card: ChaosCardDef, upgrade: Upgrade) -> None:
+    if upgrade.duration is not None:
+        if upgrade.duration < 0:
+            raise CatalogError(f"{card.id}: upgrade duration must be >= 0")
+        # the scheduler tells an instant from a lasting card by its def, whichever version
+        if (upgrade.duration == 0) != (card.duration == 0):
+            raise CatalogError(f"{card.id}: an upgrade keeps a card instant or lasting")
+    if upgrade.choices and upgrade.choose is None:
+        raise CatalogError(f"{card.id}: an upgrade with choices needs choose")
+    if upgrade.choose is not None and not upgrade.choices:
+        raise CatalogError(f"{card.id}: an upgrade with choose needs choices")

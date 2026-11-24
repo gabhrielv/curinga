@@ -110,3 +110,6 @@ BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
         can_play=_can_play_insurance,
     ),
 )
+
+# The first wave's cards (wave 1 spec §4): out of the rooms' catalog until the table draws them.
+WAVE1_BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = ()
