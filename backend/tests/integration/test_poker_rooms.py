@@ -18,7 +18,7 @@ from app.core.config import Settings
 from app.core.errors import AppError
 from app.db.models import User
 from app.db.repositories import rooms as repo
-from app.engine.blackjack.events import BUST_INSURANCE
+from app.engine.blackjack.events import BUST_INSURANCE, MOVING_TARGET
 from app.engine.blackjack.state import Action as BlackjackAction
 from app.engine.bots.poker import decide as poker_decide
 from app.engine.events.modes import EventsMode
@@ -608,7 +608,10 @@ async def test_the_21_takeover_still_plays_its_cards(app: FastAPI, steady: RoomS
     assert POKER.takeover_view is poker_takeover_view
     rooms = steady
     host = await make_user(app, "bj_absent")
-    room, token = await rooms.create(host, BlackjackRoomConfig(seats=2, events_mode="random"))
+    # Chaos on, but the table never draws a Seguro: a drawn one (about 1 seed in 70 announces it
+    # at the start) would grant the whole table and leave the held copy unplayable all match.
+    config = BlackjackRoomConfig(seats=2, events_mode="chosen", chosen_events=(MOVING_TARGET,))
+    room, token = await rooms.create(host, config)
     conn = FakeConnection()
     await rooms.join(conn, host, token)
     await rooms.take_seat(conn, host, 0)
