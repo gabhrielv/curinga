@@ -14,6 +14,7 @@ from app.engine.chess.board import (
     BISHOP,
     KNIGHT,
     ROOK,
+    Position,
     color_of,
     extra_of,
     kind_of,
@@ -21,7 +22,16 @@ from app.engine.chess.board import (
     uid_of,
     with_kind,
 )
-from app.engine.chess.movegen import attacked, attacks_from
+from app.engine.chess.movegen import (
+    CAPTURE,
+    KNOCK,
+    Move,
+    attacked,
+    attacks_from,
+    in_check,
+    legal_moves,
+    make,
+)
 from app.engine.chess.state import ChessState, Offer, Swap, Temp
 from app.engine.core.types import Fact
 
@@ -36,7 +46,18 @@ def find(board: Sequence[int], uid: int) -> int:
 
 
 def plies(state: ChessState) -> int:
-    return len(state.history)
+    """Plies by turn: a Pressa's first move keeps the turn, so it does not count."""
+    return len(state.history) - state.hasted
+
+
+def haste_moves(pos: Position, captures: bool) -> list[Move]:
+    """The second move of a Pressa: never a check, and never a capture or a knock-out unless
+    upgraded (``captures``)."""
+    return [
+        m
+        for m in legal_moves(pos)
+        if (captures or not m.flags & (CAPTURE | KNOCK)) and not in_check(make(pos, m))
+    ]
 
 
 def turn_start(state: ChessState, color: int) -> int:
@@ -95,7 +116,7 @@ def burn(state: ChessState, uid: int) -> tuple[ChessState, list[Fact]]:
     board[sq] = 0
     if attacked(tuple(board), state.pos.kings[1 - owner], owner, state.pos.walls):
         return replace(state, burning=(*kept, (uid, plies(state) + 2))), []
-    pos = replace(state.pos, board=tuple(board), halfmove=0)
+    pos = replace(state.pos, board=tuple(board), halfmove=0, shielded=state.pos.shielded - {sq})
     fact = Fact("piece_burned", {"color": owner, "piece": kind_of(p), "square": sq})
     return replace(state, pos=pos, burning=kept, burned=(*state.burned, (owner, kind_of(p)))), [
         fact

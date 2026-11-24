@@ -180,6 +180,21 @@ def _walled(pos: Position, moves: list[Move]) -> list[Move]:
     return out
 
 
+def _unshielded(pos: Position, moves: list[Move]) -> list[Move]:
+    """Escudo: no capture (en passant included) takes a shielded piece."""
+    shielded = pos.shielded
+    out = []
+    for m in moves:
+        if m.flags & CAPTURE:
+            taken = m.to + (8 if pos.turn == WHITE else -8) if m.flags & EN_PASSANT else m.to
+            if taken in shielded:
+                continue
+        if m.flags & KNOCK and m.lands in shielded:
+            continue
+        out.append(m)
+    return out
+
+
 def attacks_from(board: tuple[int, ...], sq: int) -> list[int]:
     """The squares the piece on ``sq`` attacks (for forks and threats), whatever stands there."""
     p = board[sq]
@@ -227,7 +242,8 @@ def slide(pos: Position, frm: int, to: int, jump: bool) -> int:
     nxt = r * 8 + f
     q = pos.board[nxt]
     if q == 0 or ((q >> 1) & 1 != pos.turn and q & 0x1C != _KING_KIND):
-        return nxt
+        # a shielded piece is never knocked out: the slide stops before it (Escudo)
+        return to if q and nxt in pos.shielded else nxt
     return to
 
 
@@ -269,13 +285,15 @@ def pseudo_moves(pos: Position) -> list[Move]:
             _ray_moves(pos, out, sq, DIAGONAL_RAYS[sq], mine)
         if atoms & ROOK:
             _ray_moves(pos, out, sq, ORTHOGONAL_RAYS[sq], mine)
-    return _walled(pos, out) if pos.walls else out
+    if pos.walls:
+        out = _walled(pos, out)
+    return _unshielded(pos, out) if pos.shielded else out
 
 
 def pseudo_captures(pos: Position) -> list[Move]:
     """Only the captures (knock-outs on the Ice included) and promotions (the quiescence search's
     moves)."""
-    if pos.ice or pos.walls:
+    if pos.ice or pos.walls or pos.shielded:
         return [m for m in pseudo_moves(pos) if m.flags & (CAPTURE | KNOCK) or m.promotion]
     board, me = pos.board, pos.turn
     mine = 1 | (me << 1)
@@ -438,6 +456,14 @@ def make(pos: Position, move: Move) -> Position:
     kings = pos.kings
     if is_king:
         kings = (move.lands, kings[1]) if me == WHITE else (kings[0], move.lands)
+    shielded = pos.shielded
+    if shielded:  # the mark goes with its piece (a castling rook's too)
+        marks = {move.lands if s == move.frm else s for s in shielded}
+        if move.flags & CASTLE:
+            for _, king_from, king_to, rook_from, rook_to, _ in CASTLES:
+                if king_from == move.frm and king_to == move.to and rook_from in marks:
+                    marks = (marks - {rook_from}) | {rook_to}
+        shielded = frozenset(s for s in marks if board[s])
     return Position(
         board=tuple(board),
         turn=1 - me,
@@ -452,6 +478,7 @@ def make(pos: Position, move: Move) -> Position:
         locked=locked,
         walls=pos.walls,
         promo_rows=pos.promo_rows,
+        shielded=shielded,
     )
 
 

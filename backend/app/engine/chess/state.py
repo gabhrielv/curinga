@@ -147,6 +147,13 @@ class ChessState:
     fog: tuple[SeatId, ...] = ()  # seats in the Fog
     fog_since: int = -1  # plies when the Fog came
     fog_board: tuple[int, ...] = ()  # the board as everyone last saw it before the Fog
+    # Escudo: the next piece each seat moves gets shielded (the marks live in ``pos.shielded``)
+    shield_next: tuple[bool, bool] = (False, False)
+    # Pressa: each seat's next move is followed by a second one, which may capture if upgraded
+    haste: tuple[bool, bool] = (False, False)
+    haste_captures: tuple[bool, bool] = (False, False)
+    hasting: SeatId | None = None  # the seat making the second move of its Pressa now
+    hasted: int = 0  # first moves that kept the turn: the chaos counts plies by turn
 
 
 ActionKind = Literal[

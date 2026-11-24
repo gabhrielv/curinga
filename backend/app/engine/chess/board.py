@@ -114,6 +114,8 @@ class Position:
     # the row each colour's pawn promotes on, white at or before it (row 0 = rank 8), black at
     # or after it; Coroação moves them in
     promo_rows: tuple[int, int] = (0, 7)
+    # Escudo: squares of pieces that cannot be captured (they still attack and give check)
+    shielded: frozenset[int] = field(default_factory=frozenset)
 
 
 def find_kings(board: tuple[int, ...]) -> tuple[int, int]:

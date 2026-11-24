@@ -37,6 +37,8 @@ MUTATION = "chess.mutation"
 METAMORPHOSIS = "chess.metamorphosis"
 WALL = "chess.wall"
 CORONATION = "chess.coronation"
+SHIELD = "chess.shield"
+HASTE = "chess.haste"
 # Where Lava and Ice may fall, half by half (spec F3 §4.4): white's side (ranks 3 and 4) and
 # black's side (ranks 5 and 6), each listed rank by rank from the a-file.
 HALVES = (tuple(range(40, 48)) + tuple(range(32, 40)), tuple(range(24, 32)) + tuple(range(16, 24)))
@@ -161,7 +163,8 @@ def _swap_on(state: ChessState, event: ActiveEvent) -> ChessState:
 def _fog_on(state: ChessState, event: ActiveEvent) -> ChessState:
     """Played from a hand, only the player's opponent is in the Fog."""
     seats = (0, 1) if event.owner is None else (1 - event.owner,)
-    return replace(state, fog=seats, fog_since=chaos.plies(state), fog_board=state.pos.board)
+    # ``fog_since`` indexes the history (a Pressa's two moves are two entries)
+    return replace(state, fog=seats, fog_since=len(state.history), fog_board=state.pos.board)
 
 
 def _fog_off(state: ChessState, event: ActiveEvent) -> ChessState:
@@ -227,6 +230,31 @@ def _coronation_on(state: ChessState, event: ActiveEvent) -> ChessState:
 
 def _coronation_off(state: ChessState, event: ActiveEvent) -> ChessState:
     return replace(state, pos=replace(state.pos, promo_rows=(0, 7)))
+
+
+def _seats(event: ActiveEvent, on: bool = True) -> tuple[bool, bool]:
+    """Drawn by the table, for both seats; played from a hand, for its owner."""
+    return (on, on) if event.owner is None else (event.owner == 0, event.owner == 1)
+
+
+def _shield_on(state: ChessState, event: ActiveEvent) -> ChessState:
+    """Escudo: the next piece each chosen seat moves cannot be captured until it expires."""
+    return replace(state, shield_next=_seats(event))
+
+
+def _shield_off(state: ChessState, event: ActiveEvent) -> ChessState:
+    return replace(state, shield_next=(False, False), pos=replace(state.pos, shielded=frozenset()))
+
+
+def _haste_on(state: ChessState, event: ActiveEvent) -> ChessState:
+    """Pressa: each chosen seat's next move is followed by a second one (the rules play it)."""
+    seats = _seats(event)
+    captures = seats if event.upgraded else (False, False)
+    return replace(state, haste=seats, haste_captures=captures)
+
+
+def _haste_off(state: ChessState, event: ActiveEvent) -> ChessState:
+    return replace(state, haste=(False, False), haste_captures=(False, False))
 
 
 # The cards chess plays now (spec F3 §4.2): the mockup's three.
@@ -336,6 +364,28 @@ WAVE1_CHESS_CARDS: tuple[ChaosCardDef, ...] = (
         on_activate=_coronation_on,
         on_expire=_coronation_off,
         upgrade=Upgrade(),  # the 5th rank (4th for black): see _coronation_on
+    ),
+    ChaosCardDef(
+        id=SHIELD,
+        game="chess",
+        rarity=Rarity.COMMON,
+        trigger=Trigger("random"),
+        duration=2,
+        when_played=WhenPlayed.OWNER_BENEFITS,
+        on_activate=_shield_on,
+        on_expire=_shield_off,
+        upgrade=Upgrade(duration=3),
+    ),
+    ChaosCardDef(
+        id=HASTE,
+        game="chess",
+        rarity=Rarity.LEGENDARY,
+        trigger=Trigger("random"),
+        duration=1,
+        when_played=WhenPlayed.OWNER_BENEFITS,
+        on_activate=_haste_on,
+        on_expire=_haste_off,
+        upgrade=Upgrade(),  # the second move may capture: see _haste_on
     ),
 )
 

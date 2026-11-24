@@ -340,8 +340,16 @@ export interface ChessView {
     burning: { square: Square; turns: number }[]
     temporary: { square: Square; turns: number; back: string }[]
     grafts: { square: Square; extra: string }[]
+    /** Escudo: pieces that cannot be captured. */
+    shielded: Square[]
   }
   fog: { seats: number[]; since: number | null }
+  /** Escudo: whose next moved piece gets shielded, by seat. */
+  shield_next: [boolean, boolean]
+  /** Pressa: whose next move is followed by a second one, by seat. */
+  haste: [boolean, boolean]
+  /** The seat making the second move of its Pressa now (it moves again), or null. */
+  second_move: number | null
   events: { active: ChaosEventView[]; pending: ChaosEventView[] }
   /** How cards reach a hand (spec F3 §4.1): dealt to two people every 15 full moves, one Ice card
    * for a person facing the AI, or none with the chaos off; ``next_deal`` is the full move. */
