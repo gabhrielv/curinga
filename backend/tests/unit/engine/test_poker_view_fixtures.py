@@ -33,8 +33,12 @@ def scenarios(text: str) -> dict[str, Scenario]:
 
 def test_the_table_fixtures_match_what_the_engine_sends_now(text: str) -> None:
     out = fixtures.OUT
-    assert out.exists(), "run `uv run python -m scripts.poker_view_fixtures`"
-    assert out.read_text() == text, "run `uv run python -m scripts.poker_view_fixtures`"
+    hint = "run `uv run python -m scripts.poker_view_fixtures`"
+    assert out.exists(), hint
+    if out.read_text() != text:  # no assert: pytest's diff of the whole file never finishes
+        disk, now = json.loads(out.read_text()), json.loads(text)
+        stale = sorted(n for n in disk.keys() | now.keys() if disk.get(n) != now.get(n))
+        pytest.fail(f"views.json is out of date in {stale}: {hint}", pytrace=False)
 
 
 def test_every_card_path_the_table_tells_has_a_scenario(scenarios: dict[str, Scenario]) -> None:
@@ -94,7 +98,7 @@ def test_a_multiway_espia_asks_whom_to_spy_and_shows_the_spy_one_card(
     spied = _last_with(views, lambda v: v["you"]["spied"] is not None)
     target = spied["you"]["spied"]["seat"]
     assert target in targets
-    assert spied["spies"] == [{"spy": me, "target": target}]
+    assert spied["spies"] == [{"spy": me, "target": target, "both": False}]
     assert _played(spied, SPY_CARD) == [me]
     assert sum(seat["in_hand"] for seat in spied["seats"]) >= 3
     # The card the spy sees is one of the target's own, as the target's view of the same play says.
@@ -127,7 +131,7 @@ def test_a_heads_up_espia_goes_straight_to_the_only_opponent(
     assert views[0]["you"]["needs"] == [{}]  # nobody to choose: no target asked
     spied = _last_with(views, lambda v: v["you"]["spied"] is not None)
     assert spied["you"]["spied"]["seat"] == 1 - me
-    assert spied["spies"] == [{"spy": me, "target": 1 - me}]
+    assert spied["spies"] == [{"spy": me, "target": 1 - me, "both": False}]
 
 
 def test_an_espia_on_a_seat_with_three_cards(scenarios: dict[str, Scenario]) -> None:
@@ -137,7 +141,7 @@ def test_an_espia_on_a_seat_with_three_cards(scenarios: dict[str, Scenario]) -> 
     target = spied["you"]["spied"]["seat"]
     assert spied["seats"][target]["cards"] == 3
     assert _played(spied, THREE_CARDS) == [target]
-    assert spied["spies"] == [{"spy": me, "target": target}]
+    assert spied["spies"] == [{"spy": me, "target": target, "both": False}]
 
 
 def test_a_coringa_on_the_flop_asks_for_a_board_card_and_two_owners_mark_theirs(

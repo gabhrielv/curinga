@@ -155,6 +155,8 @@ export interface PokerSeatView {
   invested: number
   /** The board card this seat played its Coringa on, public; it counts as any card for this seat only. */
   wild: string | null
+  /** A Coringa+'s second board card, public (null without one). */
+  wild2: string | null
   /** This seat chooses its preflop Coringa's card now (phase `choosing`); public, true for one seat at most. */
   choosing: boolean
   /** How many face-down cards the seat holds (3 with Três cartas); the cards themselves only reach their owner. */
@@ -175,13 +177,25 @@ export interface PokerChaosPlay extends ChaosEventView {
  * more opponents, whom to spy (`target`); anything else, nothing (`{}`). */
 export interface PokerCardNeeds {
   card?: string[]
+  /** A Coringa+ asks for a second, different board card too. */
+  card2?: string[]
   target?: number[]
 }
 
 /** A hand shown at the showdown: its cards (3 with Três cartas), and the board card that was this seat's wild.
  * `wild_as` is the card that wild stood for in `best`: its rank always counts, its suit only in a
  * flush or a straight flush (otherwise it is the suit the evaluator tried, so never draw it as a real card). */
-export interface ShownHand { seat: number; cards: string[]; rank: HandRank; best: string[]; wild: string | null; wild_as: string | null }
+export interface ShownHand {
+  seat: number
+  cards: string[]
+  rank: HandRank
+  best: string[]
+  wild: string | null
+  wild_as: string | null
+  /** A Coringa+'s second wild, and what it stood for (as `wild_as`). */
+  wild2: string | null
+  wild2_as: string | null
+}
 /** A finished pot; `shares` is what each winner took, aligned with `winners` (odd chips included). */
 export interface PotResultView { amount: number; winners: number[]; eligible: number[]; shares: number[] }
 
@@ -196,8 +210,10 @@ export interface LastHand {
   eliminated: number[]
 }
 
-/** `choose_wild` picks a flop card for the Coringa I played before the flop (phase `choosing`). */
-export type PokerActionKind = 'fold' | 'check' | 'call' | 'raise' | 'all_in' | 'play_card' | 'choose_wild'
+/** `choose_wild` picks a flop card for the Coringa I played before the flop (phase `choosing`);
+ * `pick_card` keeps one of a Três cartas+'s two cards (`index` 0 or 1). */
+export type PokerActionKind =
+  | 'fold' | 'check' | 'call' | 'raise' | 'all_in' | 'play_card' | 'choose_wild' | 'pick_card'
 export type Street = 'preflop' | 'flop' | 'turn' | 'river'
 
 export interface PokerView {
@@ -213,6 +229,8 @@ export interface PokerView {
   street: Street
   board: string[]
   inverted: boolean
+  /** A Mão invertida+ was played: the next hand starts inverted too. */
+  inverted_next: boolean
   pot: number
   pots: { amount: number; eligible: number[] }[]
   to_act: number | null
@@ -224,7 +242,7 @@ export interface PokerView {
   /** The chaos cards played this hand, each with its owner; poker announces nothing ahead. */
   events: { active: PokerChaosPlay[] }
   /** Who spied whom this hand (one Espiã per seat); the spied card only reaches the spy, in `you.spied`. */
-  spies: { spy: number; target: number }[]
+  spies: { spy: number; target: number; both: boolean }[]
   last_hand: LastHand | null
   /** The last finished hands, oldest first (last_hand is the newest): a client stages each one. */
   recent_hands: LastHand[]
@@ -239,10 +257,13 @@ export interface PokerView {
     playable_cards: number[]
     to_call: number
     raise: { min: number; max: number }
-    /** `index`: which of the target's face-down cards I saw (2, or 3 with Três cartas). */
-    spied: { seat: number; card: string; index: number } | null
+    /** `index`: which of the target's face-down cards I saw (2, or 3 with Três cartas); `cards`: all I
+     * saw (both with an Espiã+, `both`). */
+    spied: { seat: number; card: string; index: number; both: boolean; cards: string[] } | null
     /** The flop's three cards while I choose my preflop Coringa's card; null otherwise. */
     wild_choices: string[] | null
+    /** A Três cartas+'s two cards, to keep one of (`pick_card`); empty otherwise. */
+    pick: string[]
   } | null
 }
 
