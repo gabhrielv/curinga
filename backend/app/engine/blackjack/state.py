@@ -80,6 +80,9 @@ class Seat:
     insurance_granted: bool = False
     chaos_hand: tuple[str, ...] = ()
     pending_discard: bool = False
+    # Carta amaldiçoada+: the extra bet the dealer's cursed card owes this seat this round.
+    # Secret until the round settles: it says the dealer's hole card may be the cursed one.
+    curse_bonus: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,6 +104,7 @@ class SeatOutcome:
     bet: int | None  # the initial bet of the betting phase (before a double or a split)
     delta: int
     hands: tuple[HandOutcome, ...]
+    bonus: int = 0  # Carta amaldiçoada+ paid by the dealer's cursed card (already in delta)
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,3 +164,4 @@ class Action:
     seat: SeatId
     amount: int = 0  # bet
     index: int = 0  # play_card / discard_card
+    choice: int = 0  # play_card: the pick an upgraded card asks for (0 = none)

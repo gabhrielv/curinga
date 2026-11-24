@@ -48,6 +48,20 @@ TWENTY_ONE_ROWS: list[dict[str, Any]] = [
 ]
 
 
+def test_an_old_21_play_card_without_choice_decodes() -> None:
+    """A play stored before the upgrades has no choice: it reads back as choice 0, and a base
+    card's play is still stored without one."""
+    row = {"kind": "play_card", "seat": 0, "index": 1}
+    assert BLACKJACK.action_from_json(row) == BlackjackAction("play_card", 0, index=1, choice=0)
+    assert BLACKJACK.action_to_json(BLACKJACK.action_from_json(row)) == row
+    chosen = {"kind": "play_card", "seat": 0, "index": 0, "choice": 25}
+    assert BLACKJACK.action_from_json(chosen) == BlackjackAction("play_card", 0, choice=25)
+    assert BLACKJACK.action_to_json(BLACKJACK.action_from_json(chosen)) == chosen
+    for tampered in (True, "25", 25.0):
+        with pytest.raises(LogDecodeError):
+            BLACKJACK.action_from_json({**chosen, "choice": tampered})
+
+
 def test_the_21_log_decodes_exactly_as_before() -> None:
     for row in TWENTY_ONE_ROWS:
         assert BLACKJACK.action_from_json(row) == _21_decoded_before(row)

@@ -7,6 +7,7 @@ from dataclasses import replace
 from typing import Any, ClassVar
 
 from app.engine.blackjack.cards import hand_total, new_shoe, points
+from app.engine.blackjack.events import CURSED_CARD
 from app.engine.blackjack.state import (
     Action,
     BlackjackConfig,
@@ -26,7 +27,7 @@ from app.engine.core.types import EngineError, Fact, Outcome, SeatId, Transition
 from app.engine.events.catalog import Catalog
 from app.engine.events.draft import DraftState, plan_turn, reveal
 from app.engine.events.hand import HAND_LIMIT, award, discard_old
-from app.engine.events.play import play_from_hand, playable_indices
+from app.engine.events.play import card_choices, play_from_hand, playable_indices
 from app.engine.events.scheduler import SchedulerState, boundary
 
 GAME = "blackjack"
@@ -126,10 +127,11 @@ class BlackjackRules:
             raise EngineError("ILLEGAL_ACTION", "unknown action")
         amount = data.get("amount", 0)
         index = data.get("index", 0)
-        for value in (amount, index):
+        choice = data.get("choice", 0)
+        for value in (amount, index, choice):
             if isinstance(value, bool) or not isinstance(value, int):
-                raise EngineError("ILLEGAL_ACTION", "amount and index must be integers")
-        return Action(kind=kind, seat=seat, amount=amount, index=index)  # type: ignore[arg-type]
+                raise EngineError("ILLEGAL_ACTION", "amount, index and choice must be integers")
+        return Action(kind=kind, seat=seat, amount=amount, index=index, choice=choice)  # type: ignore[arg-type]
 
     def legal_actions(self, state: BlackjackState, seat: SeatId) -> tuple[str, ...]:
         if not 0 <= seat < len(state.seats):
@@ -269,6 +271,7 @@ class BlackjackRules:
             game_state=state,
             rng=live,
             secret_rng=secret,
+            choice=action.choice,
         )
         state = replace(
             self._set_seat(state, replace(me, chaos_hand=rest)),
@@ -311,9 +314,18 @@ class BlackjackRules:
         state, card, pos = self._draw(state)
         facts: list[Fact] = []
         if state.curse_index == pos:
-            state = replace(state, curse_index=None)
+            state = self._curse_on_dealer(replace(state, curse_index=None))
             facts.append(Fact("curse_fizzled", {}, public=False))  # may be the hole card
         return replace(state, dealer=(*state.dealer, card)), facts
+
+    def _curse_on_dealer(self, state: BlackjackState) -> BlackjackState:
+        """The dealer was dealt the cursed card. An upgraded curse pays its owner one more bet
+        of the round when it settles (wave 1 spec §4.1, Carta amaldiçoada+)."""
+        for event in state.scheduler.active:
+            if event.card_id == CURSED_CARD and event.upgraded and event.owner is not None:
+                owner = state.seats[event.owner]
+                state = self._set_seat(state, replace(owner, curse_bonus=owner.bet or 0))
+        return state
 
     def _deal(self, state: BlackjackState) -> tuple[BlackjackState, list[Fact]]:
         facts: list[Fact] = []
@@ -542,10 +554,11 @@ class BlackjackRules:
                             "hand_won", {"seat": s.seat, "natural": self._is_natural(hand, target)}
                         )
                     )
+            delta += s.curse_bonus
             delta = max(delta, -s.chips)  # a cursed loss can cost more than the stack
             deltas.append(delta)
-            seats.append(replace(s, chips=s.chips + delta))
-            outcomes.append(SeatOutcome(s.seat, s.bet, delta, tuple(hands)))
+            seats.append(replace(s, chips=s.chips + delta, curse_bonus=0))
+            outcomes.append(SeatOutcome(s.seat, s.bet, delta, tuple(hands), s.curse_bonus))
             facts.append(Fact("round_settled", {"seat": s.seat, "delta": delta}))
         state = replace(
             state,
@@ -789,6 +802,7 @@ class BlackjackRules:
                 "chaos_hand": list(me.chaos_hand),
                 "legal": list(self.legal_actions(state, seat)),
                 "playable_cards": list(self.playable_indices(state, seat)),
+                "card_choices": [list(card_choices(self.catalog, c)) for c in me.chaos_hand],
                 "bet_limits": {
                     "min": state.config.min_bet,
                     "max": me.chips,
@@ -817,6 +831,7 @@ class BlackjackRules:
                     "seat": seat.seat,
                     "bet": seat.bet,
                     "delta": seat.delta,
+                    "bonus": seat.bonus,
                     "hands": [
                         {
                             "cards": list(h.cards),
