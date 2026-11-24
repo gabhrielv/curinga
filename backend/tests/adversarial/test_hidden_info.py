@@ -11,9 +11,10 @@ from typing import Any
 from fastapi import FastAPI
 from httpx import AsyncClient
 
-from app.engine.blackjack.events import CURSED_CARD, MOVING_TARGET
+from app.engine.blackjack.events import CURSED_CARD, FACE_UP, MOVING_TARGET
 from app.engine.blackjack.rules import BlackjackRules
 from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState, EventsMode, Phase
+from app.engine.catalog import WAVE1_CATALOG
 from app.engine.events.catalog import ActiveEvent
 from app.services.room_config import BlackjackRoomConfig
 from tests.integration.test_realtime import FakeConnection, eventually, make_user
@@ -65,6 +66,32 @@ def test_views_never_leak_the_hole_card_other_hands_the_shoe_or_secrets() -> Non
                     assert view["you"] is None
                 else:  # a seat sees its own hand only
                     assert view["you"]["chaos_hand"] == list(state.seats[seat].chaos_hand)
+
+
+def test_face_up_played_shows_it_to_its_owner_only() -> None:
+    """Carta virada from a hand: its owner sees the dealer's hole card; no other seat, nor a
+    spectator, sees it, nor its value in the dealer's total."""
+    rules = BlackjackRules(WAVE1_CATALOG)
+    cfg = BlackjackConfig(
+        seats=3, total_rounds=3, events_mode=EventsMode.CHOSEN, initial_hands=((FACE_UP,), (), ())
+    )
+    state = rules.apply(rules.setup(cfg, bytes(16)), Action("play_card", 0)).state
+    for round_no in (1, 2):
+        cards = ("TS", "TH", "TD", "9D", "9S", "8H", "7C", "8C")
+        state = replace(state, shoe=cards + ("2C",) * 40, shoe_pos=0, curse_index=None)
+        for seat in (0, 1, 2):
+            state = rules.apply(state, Action("bet", seat, amount=10)).state
+        assert state.round_no == round_no and state.phase is Phase.PLAYING
+        owner = rules.view(state, 0)["dealer"]
+        assert (owner["hidden"], owner["cards"]) == (
+            (0, ["9D", "8C"]) if round_no == 2 else (1, ["9D"])
+        )
+        for seat in (1, 2, None):
+            dealer = rules.view(state, seat)["dealer"]
+            assert dealer["cards"] == ["9D"] and dealer["hidden"] == 1 and dealer["total"] == 9
+        while state.phase is Phase.PLAYING:
+            assert state.turn is not None
+            state = rules.apply(state, Action("stand", state.turn[0])).state
 
 
 def test_the_cursed_card_position_stays_secret_until_dealt() -> None:

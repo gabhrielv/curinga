@@ -25,6 +25,10 @@ GALA_ROUND = "blackjack.gala_round"
 FIVE_CARD_RULE = "blackjack.five_card_rule"
 WHITE_FLAG = "blackjack.white_flag"
 FREE_SPLIT = "blackjack.free_split"
+FACE_UP = "blackjack.face_up"
+JOKER_CARD = "blackjack.joker"
+
+ALL_SEATS = -1  # a seat-set rule point holding this means every seat
 
 CURSE_WINDOW = 15  # the cursed card is one of the next N cards in the shoe
 
@@ -154,6 +158,11 @@ def _free_split_hook(value: Any, event: ActiveEvent, info: Mapping[str, Any]) ->
     return value | ({"free_split", "split_aces_play"} if event.upgraded else {"free_split"})
 
 
+def _for_whom(value: Any, event: ActiveEvent, info: Mapping[str, Any]) -> Any:
+    """Drawn by the table, it is for every seat; played from a hand, only for its owner."""
+    return value | {ALL_SEATS if event.owner is None else event.owner}
+
+
 # The first wave's cards (wave 1 spec §4): out of the rooms' catalog until the table draws them.
 WAVE1_BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
     ChaosCardDef(
@@ -195,5 +204,25 @@ WAVE1_BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
         when_played=WhenPlayed.SYMMETRIC,
         hooks={"blackjack.player_abilities": _free_split_hook},
         upgrade=Upgrade(),
+    ),
+    ChaosCardDef(
+        id=FACE_UP,
+        game="blackjack",
+        rarity=Rarity.RARE,
+        trigger=Trigger("random"),
+        duration=1,
+        when_played=WhenPlayed.OWNER_BENEFITS,
+        hooks={"blackjack.hole_visible": _for_whom},
+        upgrade=Upgrade(duration=2),
+    ),
+    ChaosCardDef(
+        id=JOKER_CARD,
+        game="blackjack",
+        rarity=Rarity.LEGENDARY,
+        trigger=Trigger("random"),
+        duration=1,
+        when_played=WhenPlayed.OWNER_BENEFITS,
+        hooks={"blackjack.joker_seats": _for_whom},
+        upgrade=Upgrade(duration=2),
     ),
 )
