@@ -16,15 +16,22 @@ from typing import Any
 from app.engine.poker.hands import hand_key
 
 
-def best_wild(hole: Sequence[str], board: Sequence[str], options: Sequence[str]) -> str:
-    """The option that, as the owner's wild, gives the highest ``hand_key`` of hole and board."""
+def best_wild(
+    hole: Sequence[str], board: Sequence[str], options: Sequence[str], wild: str | None = None
+) -> str:
+    """The option that, as the owner's wild, gives the highest ``hand_key`` of hole and board; with
+    ``wild`` already chosen, the best second wild of a Coringa+."""
     if not options:
         raise ValueError("a wild needs at least one board card to choose from")
     cards = [*hole, *board]
+
+    def strength(option: str) -> tuple[int, ...]:
+        return hand_key(cards, wild, option) if wild is not None else hand_key(cards, option)
+
     best = options[0]
-    best_key = hand_key(cards, best)
+    best_key = strength(best)
     for option in options[1:]:
-        key = hand_key(cards, option)
+        key = strength(option)
         if key > best_key:
             best, best_key = option, key
     return best

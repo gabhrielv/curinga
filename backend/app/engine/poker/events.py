@@ -8,7 +8,7 @@ weighs and the i18n keys.
 
 from __future__ import annotations
 
-from app.engine.events.catalog import ChaosCardDef, Rarity, Trigger, WhenPlayed
+from app.engine.events.catalog import ChaosCardDef, Rarity, Trigger, Upgrade, WhenPlayed
 
 WILD_CARD = "poker.wild_card"
 INVERTED_HAND = "poker.inverted_hand"
@@ -25,6 +25,7 @@ POKER_CARDS: tuple[ChaosCardDef, ...] = (
         duration=1,
         when_played=WhenPlayed.OWNER_BENEFITS,
         incompatible_with=frozenset({INVERTED_HAND}),
+        upgrade=Upgrade(),  # its behaviour is in rules.py
     ),
     ChaosCardDef(
         id=INVERTED_HAND,
@@ -34,6 +35,7 @@ POKER_CARDS: tuple[ChaosCardDef, ...] = (
         duration=1,
         when_played=WhenPlayed.SYMMETRIC,
         incompatible_with=frozenset({WILD_CARD}),
+        upgrade=Upgrade(),  # its behaviour is in rules.py
     ),
     ChaosCardDef(
         id=SPY_CARD,
@@ -42,6 +44,7 @@ POKER_CARDS: tuple[ChaosCardDef, ...] = (
         trigger=Trigger("never"),
         duration=1,
         when_played=WhenPlayed.OWNER_BENEFITS,
+        upgrade=Upgrade(),  # its behaviour is in rules.py
     ),
     ChaosCardDef(
         id=THREE_CARDS,
@@ -50,6 +53,7 @@ POKER_CARDS: tuple[ChaosCardDef, ...] = (
         trigger=Trigger("never"),
         duration=1,
         when_played=WhenPlayed.OWNER_BENEFITS,
+        upgrade=Upgrade(),  # its behaviour is in rules.py
     ),
 )
 

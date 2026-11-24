@@ -19,9 +19,10 @@ from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, ClassVar
 
+from app.engine.catalog import CATALOG
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError, Fact, Outcome, SeatId, Transition, View
-from app.engine.events.catalog import RARITY_WEIGHT
+from app.engine.events.catalog import RARITY_WEIGHT, Catalog, base_id, is_upgraded
 from app.engine.events.modes import EventsMode
 from app.engine.poker.choices import best_wild
 from app.engine.poker.events import INVERTED_HAND, POKER_CARDS, SPY_CARD, THREE_CARDS, WILD_CARD
@@ -53,19 +54,33 @@ from app.engine.poker.state import (
 
 GAME = "poker"
 _CATEGORY_LABELS = {category.value: category.label for category in Category}
-_CLIENT_KINDS = frozenset({"fold", "check", "call", "raise", "all_in", "play_card", "choose_wild"})
+_CLIENT_KINDS = frozenset(
+    {"fold", "check", "call", "raise", "all_in", "play_card", "choose_wild", "pick_card"}
+)
 # A choice goes into the action log as sent, so only these may get there: no card ("") or one of
 # the 52 codes, and no seat (-1) or a seat a table can have.
 _CARD_CHOICES = frozenset({"", *new_deck()})
 _TARGET_CHOICES = range(-1, MAX_SEATS)
-# The chaos hand's deal: one card by rarity weight (common 60, rare 30) over the four.
-_DEAL = tuple(card.id for card in POKER_CARDS)
-_DEAL_WEIGHTS = tuple(RARITY_WEIGHT[card.rarity] for card in POKER_CARDS)
 Needs = dict[str, list[str] | list[int]]
+
+
+def _deal_cards(catalog: Catalog) -> tuple[tuple[str, ...], tuple[int, ...]]:
+    """The chaos hand's deal: one card by rarity weight (common 60, rare 30, legendary 10) over
+    the catalog's poker cards: ``POKER_CARDS`` first, in their order, then any other by id, so
+    ``CATALOG`` deals exactly as before the wave. Never an upgraded card."""
+    first = [card for card in POKER_CARDS if catalog.has(card.id)]
+    known = {card.id for card in first}
+    rest = [card for card in catalog.for_game(GAME) if card.id not in known]
+    cards = (*first, *rest)
+    return tuple(card.id for card in cards), tuple(RARITY_WEIGHT[card.rarity] for card in cards)
 
 
 class PokerRules:
     game_id: ClassVar[str] = GAME
+
+    def __init__(self, catalog: Catalog = CATALOG) -> None:
+        self.catalog = catalog
+        self._deal, self._deal_weights = _deal_cards(catalog)
 
     # ------------------------------------------------------------------ setup
     def setup(self, config: PokerConfig, seed: bytes) -> PokerState:
@@ -116,9 +131,19 @@ class PokerRules:
         if target not in _TARGET_CHOICES:
             raise EngineError("ILLEGAL_ACTION", "target must be a seat")
         card = data.get("card", "")
-        if not isinstance(card, str) or card not in _CARD_CHOICES:
-            raise EngineError("ILLEGAL_ACTION", "card must be a card code")
-        return Action(kind=kind, seat=seat, amount=amount, index=index, card=card, target=target)  # type: ignore[arg-type]
+        card2 = data.get("card2", "")
+        for value in (card, card2):
+            if not isinstance(value, str) or value not in _CARD_CHOICES:
+                raise EngineError("ILLEGAL_ACTION", "card must be a card code")
+        return Action(
+            kind=kind,  # type: ignore[arg-type]
+            seat=seat,
+            amount=amount,
+            index=index,
+            card=card,
+            card2=card2,
+            target=target,
+        )
 
     def legal_actions(self, state: PokerState, seat: SeatId) -> tuple[str, ...]:
         if not 0 <= seat < len(state.players):
@@ -128,6 +153,8 @@ class PokerRules:
             return ("choose_wild",) if self._chooser(state) == seat else ()
         if state.phase is not Phase.BETTING:
             return ()
+        if me.pick and state.to_act == seat:  # Três cartas+: keep one of the two first
+            return ("pick_card",)
         kinds: list[str] = []
         if state.to_act == seat:
             kinds += ["fold", "call" if state.current_bet > me.bet else "check"]
@@ -195,21 +222,26 @@ class PokerRules:
             and state.to_act == seat
             and me.in_hand
             and me.chips > 0
+            and not me.pick
             and state.config.events_mode is not EventsMode.OFF
         )
 
     def _card_allowed(self, state: PokerState, seat: SeatId, card_id: str) -> bool:
-        """Not two of the same type per seat and hand; the inverted hand once per hand for the
-        table; never a Coringa together with the inverted hand, whoever played them (a Coringa
-        played by a seat that folded still counts)."""
+        """Not two of the same type per seat and hand (an upgraded card is of its base's type);
+        the inverted hand once per hand for the table; never a Coringa together with the
+        inverted hand, whoever played them (a Coringa played by a seat that folded still
+        counts), nor in a hand a Mão invertida+ turned from the hand before."""
+        if not self.catalog.has(card_id):
+            return False
+        card_id = base_id(card_id)
         played = {play.card_id for play in state.plays}
         mine = {play.card_id for play in state.plays if play.owner == seat}
         if card_id in mine:
             return False
         if card_id == INVERTED_HAND:
-            return INVERTED_HAND not in played and WILD_CARD not in played
+            return not state.inverted and WILD_CARD not in played
         if card_id == WILD_CARD:  # before the flop too: its card is chosen when the flop comes
-            return INVERTED_HAND not in played
+            return not state.inverted
         return card_id in (SPY_CARD, THREE_CARDS)
 
     def playable_indices(self, state: PokerState, seat: SeatId) -> tuple[int, ...]:
@@ -229,8 +261,11 @@ class PokerRules:
         is chosen when the flop comes); an Espiã facing two or more opponents in the hand asks
         whom to spy (``target``); anything else asks nothing."""
         card_id = state.players[seat].chaos_hand[index]
-        if card_id == WILD_CARD and state.board:
+        if base_id(card_id) == WILD_CARD and state.board:
+            if is_upgraded(card_id):  # Coringa+: two different board cards
+                return {"card": list(state.board), "card2": list(state.board)}
             return {"card": list(state.board)}
+        card_id = base_id(card_id)
         if card_id == SPY_CARD:
             targets = self._spy_targets(state, seat)
             if len(targets) >= 2:
@@ -244,6 +279,8 @@ class PokerRules:
             raise EngineError("ILLEGAL_ACTION", "no such seat")
         if action.kind == "timeout":
             action = self._timeout_action(state, action.seat)
+        if state.players[action.seat].pick and action.kind != "pick_card":
+            raise EngineError("ILLEGAL_ACTION", "keep one of the two cards first")
         handler = {
             "fold": self._fold,
             "check": self._check,
@@ -252,6 +289,7 @@ class PokerRules:
             "all_in": self._all_in,
             "play_card": self._play_card,
             "choose_wild": self._choose_wild,
+            "pick_card": self._pick_card,
         }.get(action.kind)
         if handler is None:
             raise EngineError("ILLEGAL_ACTION", "unknown action")
@@ -263,11 +301,14 @@ class PokerRules:
 
     def _timeout_action(self, state: PokerState, seat: SeatId) -> Action:
         me = state.players[seat]
+        if me.pick and state.phase is Phase.BETTING and state.to_act == seat:
+            return Action("pick_card", seat, index=0, timed_out=True)  # the first card
         if state.phase is Phase.BETTING and state.to_act == seat:
             kind: ActionKind = "check" if state.current_bet == me.bet else "fold"
             return Action(kind, seat, timed_out=True)
         if self._chooser(state) == seat:  # the engine keeps the flop card of my best hand
-            card = best_wild(me.hole, state.board, state.board)
+            options = self._wild_options(state, me)
+            card = best_wild(me.hole, state.board, options, me.wild)
             return Action("choose_wild", seat, card=card, timed_out=True)
         raise EngineError("NOT_YOUR_TURN", "nothing is pending for this seat")
 
@@ -279,7 +320,7 @@ class PokerRules:
 
     def _fold(self, state: PokerState, action: Action) -> tuple[PokerState, list[Fact]]:
         me = self._actor(state, action.seat)
-        state = self._set(state, replace(me, folded=True, wild_pending=False))  # lost with the hand
+        state = self._set(state, replace(me, folded=True, wild_pending=0))  # lost with the hand
         state = self._log(state, me.seat, "fold", timed_out=action.timed_out)
         return self._advance(
             state, me.seat, Fact("poker_action", {"seat": me.seat, "kind": "fold"})
@@ -465,7 +506,7 @@ class PokerRules:
         live = [p for p in state.players if p.in_hand]
         # Each seat is evaluated with its own wild (or none) and all its hole cards (3 with Três
         # cartas); the inverted hand turns the order for everyone.
-        values = {p.seat: best_five((*p.hole, *state.board), p.wild) for p in live}
+        values = {p.seat: best_five((*p.hole, *state.board), p.wild, p.wild2) for p in live}
         awards = {p.seat: 0 for p in state.players}
         results: list[PotResult] = []
         facts: list[Fact] = [Fact("showdown", {"seats": [p.seat for p in live]})]
@@ -501,6 +542,8 @@ class PokerRules:
                 values[p.seat].best,
                 p.wild,
                 values[p.seat].wild_as,
+                p.wild2,
+                values[p.seat].wild2_as,
             )
             for p in live
         )
@@ -567,26 +610,37 @@ class PokerRules:
         if action.index not in self.playable_indices(state, seat):
             raise EngineError("CARD_NOT_PLAYABLE", "that card cannot be played now")
         me = state.players[seat]
-        card_id = me.chaos_hand[action.index]
+        played_id = me.chaos_hand[action.index]
+        card_id, plus = base_id(played_id), is_upgraded(played_id)
         me = replace(
             me, chaos_hand=me.chaos_hand[: action.index] + me.chaos_hand[action.index + 1 :]
         )
-        if (action.card and card_id != WILD_CARD) or (action.target != -1 and card_id != SPY_CARD):
+        if (
+            (action.card and card_id != WILD_CARD)
+            or (action.card2 and not (card_id == WILD_CARD and plus))
+            or (action.target != -1 and card_id != SPY_CARD)
+        ):
             raise EngineError("ILLEGAL_ACTION", "this card takes no such choice")
-        play = ChaosPlay(card_id, seat, state.street, len(state.history))
+        play = ChaosPlay(card_id, seat, state.street, len(state.history), upgraded=plus)
         changes: dict[str, Any] = {"plays": (*state.plays, play)}
-        public: dict[str, Any] = {"seat": seat, "card_id": card_id}
+        public: dict[str, Any] = {"seat": seat, "card_id": card_id, "upgraded": plus}
         if card_id == WILD_CARD and not state.board:
-            if action.card:
+            if action.card or action.card2:
                 raise EngineError("ILLEGAL_ACTION", "the card is chosen when the flop comes")
-            me = replace(me, wild_pending=True)
+            me = replace(me, wild_pending=2 if plus else 1)
         elif card_id == WILD_CARD:
             if action.card not in state.board:
                 raise EngineError("ILLEGAL_ACTION", "choose one of the board's cards")
-            me = replace(me, wild=action.card)
+            if plus and (action.card2 not in state.board or action.card2 == action.card):
+                raise EngineError("ILLEGAL_ACTION", "choose two different board cards")
+            me = replace(me, wild=action.card, wild2=action.card2 if plus else None)
             public["card"] = action.card
+            if plus:
+                public["card2"] = action.card2
         elif card_id == INVERTED_HAND:
             changes["inverted"] = True
+            if plus:  # Mão invertida+: the next hand starts inverted too
+                changes["inverted_next"] = True
         elif card_id == SPY_CARD:
             targets = self._spy_targets(state, seat)
             # With one opponent left the Espiã goes straight to it; otherwise the choice is due.
@@ -594,13 +648,33 @@ class PokerRules:
             if target not in targets:
                 raise EngineError("ILLEGAL_ACTION", "choose an opponent still in the hand")
             secret = Rng.from_state(state.secret_rng)
-            mark = SpyMark(seat, target, secret.randbelow(len(state.players[target].hole)))
+            # the draw is spent for Espiã+ too, which sees both cards
+            card = secret.randbelow(len(state.players[target].hole))
+            mark = SpyMark(seat, target, card, both=plus)
             changes |= {"spies": (*state.spies, mark), "secret_rng": secret.snapshot()}
             public["target"] = target
+        elif plus:  # Três cartas+: the next two cards, closed; the owner keeps one (pick_card)
+            me = replace(me, pick=state.deck[state.deck_pos : state.deck_pos + 2])
+            changes["deck_pos"] = state.deck_pos + 2
         else:  # THREE_CARDS: the next card of the deck, closed, for the owner only
             me = replace(me, hole=(*me.hole, state.deck[state.deck_pos]))
             changes["deck_pos"] = state.deck_pos + 1
         return replace(self._set(state, me), **changes), [Fact("card_played", public)]
+
+    def _pick_card(self, state: PokerState, action: Action) -> tuple[PokerState, list[Fact]]:
+        """Três cartas+: the owner keeps one of its two cards as a third hole card; the other is
+        lost. Its turn goes on."""
+        me = state.players[action.seat]
+        if not me.pick or state.to_act != action.seat or state.phase is not Phase.BETTING:
+            raise EngineError("ILLEGAL_ACTION", "there is no card to keep")
+        if action.index not in (0, 1):
+            raise EngineError("ILLEGAL_ACTION", "keep the first or the second card")
+        me = replace(me, hole=(*me.hole, me.pick[action.index]), pick=())
+        return self._set(state, me), [Fact("card_picked", {"seat": action.seat})]
+
+    def _wild_options(self, state: PokerState, me: Player) -> list[str]:
+        """The flop cards the chooser may take: a Coringa+'s second is not its first."""
+        return [card for card in state.board if card != me.wild]
 
     def _choose_wild(self, state: PokerState, action: Action) -> tuple[PokerState, list[Fact]]:
         """The chooser keeps one of the flop's cards as its wild. With nobody left to choose the
@@ -610,9 +684,13 @@ class PokerRules:
         seat = action.seat
         if self._chooser(state) != seat:
             raise EngineError("NOT_YOUR_TURN", "it is not your choice")
-        if action.card not in state.board:
+        me = state.players[seat]
+        if action.card not in self._wild_options(state, me):
             raise EngineError("ILLEGAL_ACTION", "choose one of the flop's cards")
-        me = replace(state.players[seat], wild=action.card, wild_pending=False)
+        if me.wild is None:  # the first (a Coringa+ chooses its second next)
+            me = replace(me, wild=action.card, wild_pending=me.wild_pending - 1)
+        else:
+            me = replace(me, wild2=action.card, wild_pending=me.wild_pending - 1)
         state = self._set(state, me)
         fact = Fact("wild_chosen", {"seat": seat, "card": action.card})
         if self._chooser(state) is not None:
@@ -665,7 +743,9 @@ class PokerRules:
                 voluntary=False,
                 raised_pre=False,
                 wild=None,
-                wild_pending=False,
+                wild2=None,
+                wild_pending=0,
+                pick=(),
                 stats=replace(p.stats, hands=p.stats.hands + 1) if p.seat in holes else p.stats,
             )
             for p in state.players
@@ -688,7 +768,8 @@ class PokerRules:
             bb_seat=bb,
             plays=(),
             spies=(),
-            inverted=False,
+            inverted=state.inverted_next,  # Mão invertida+ turns this hand too
+            inverted_next=False,
             hand_start_chips=tuple(p.chips for p in players),
             history=(),
             deck_rng=deck_rng.snapshot(),
@@ -718,7 +799,7 @@ class PokerRules:
         for seat in order:
             me = state.players[seat]
             if len(me.chaos_hand) < HAND_CAP:
-                card_id = _DEAL[draft.weighted_index(_DEAL_WEIGHTS)]
+                card_id = self._deal[draft.weighted_index(self._deal_weights)]
                 state = self._set(state, replace(me, chaos_hand=(*me.chaos_hand, card_id)))
         return replace(state, draft_rng=draft.snapshot())
 
@@ -771,6 +852,7 @@ class PokerRules:
             "street": state.street.value,
             "board": list(state.board),
             "inverted": state.inverted,
+            "inverted_next": state.inverted_next,
             "pot": sum(p.invested for p in state.players),
             "pots": [
                 {"amount": amount, "eligible": list(eligible)}
@@ -791,7 +873,9 @@ class PokerRules:
                 for a in state.history
             ],
             "events": {"active": [self._render_play(play) for play in state.plays]},
-            "spies": [{"spy": mark.spy, "target": mark.target} for mark in state.spies],
+            "spies": [
+                {"spy": mark.spy, "target": mark.target, "both": mark.both} for mark in state.spies
+            ],
             "last_hand": self._render_last_hand(state.last_hand),
             "recent_hands": [self._render_hand(h) for h in state.recent_hands],
             "you": None,
@@ -806,8 +890,15 @@ class PokerRules:
         if mark is not None and state.players[mark.target].hole:
             hole = state.players[mark.target].hole
             # ``index``: which of the target's face-down cards it was (the table slides that one).
-            spied = {"seat": mark.target, "card": hole[mark.card], "index": mark.card}
-        rank = hand_key((*me.hole, *state.board), me.wild)[0] if me.hole else None
+            # Espiã+ sees them all (``cards``).
+            spied = {
+                "seat": mark.target,
+                "card": hole[mark.card],
+                "index": mark.card,
+                "both": mark.both,
+                "cards": list(hole) if mark.both else [hole[mark.card]],
+            }
+        rank = hand_key((*me.hole, *state.board), me.wild, me.wild2)[0] if me.hole else None
         return {
             "seat": me.seat,
             "hole": list(me.hole),
@@ -823,7 +914,8 @@ class PokerRules:
             },
             "spied": spied,
             # The flop's cards, while it is my turn to choose my preflop Coringa's card.
-            "wild_choices": list(state.board) if chooser == me.seat else None,
+            "wild_choices": self._wild_options(state, me) if chooser == me.seat else None,
+            "pick": list(me.pick),  # Três cartas+: the two cards to keep one of
         }
 
     def _render_seat(self, p: Player, chooser: SeatId | None) -> dict[str, Any]:
@@ -839,6 +931,7 @@ class PokerRules:
             "bet": p.bet,
             "invested": p.invested,
             "wild": p.wild,
+            "wild2": p.wild2,
             "choosing": p.seat == chooser,
             "cards": len(p.hole) if p.in_hand else 0,
             "stats": {
@@ -867,6 +960,8 @@ class PokerRules:
                     "best": list(s.best),
                     "wild": s.wild,
                     "wild_as": s.wild_as,
+                    "wild2": s.wild2,
+                    "wild2_as": s.wild2_as,
                 }
                 for s in last.shown
             ],

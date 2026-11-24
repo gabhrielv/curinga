@@ -308,10 +308,12 @@ def test_the_spy_sees_one_card_of_the_chosen_target() -> None:
     assert s.to_act == 1 and R.card_needs(s, 1, 0) == {"target": [2, 3]}
     k = Rng.from_state(s.secret_rng).randbelow(2)  # the secret stream picks the card
     s = play(s, 1, target=3)
-    assert R.view(s, 1)["you"]["spied"] == {"seat": 3, "card": s.players[3].hole[k], "index": k}
+    card = s.players[3].hole[k]
+    spied = {"seat": 3, "card": card, "index": k, "both": False, "cards": [card]}
+    assert R.view(s, 1)["you"]["spied"] == spied
     for seat in (0, 1, 2, 3, None):
         view = R.view(s, seat)
-        assert view["spies"] == [{"spy": 1, "target": 3}]
+        assert view["spies"] == [{"spy": 1, "target": 3, "both": False}]
         if seat != 1 and view["you"] is not None:
             assert view["you"]["spied"] is None
 
@@ -453,7 +455,7 @@ def test_the_view_hides_other_seats_cards_and_shows_counts() -> None:
         {"id": THREE_CARDS, "params": {}, "owner": 1, "remaining": 1, "street": "preflop", "at": 3},
         {"id": SPY_CARD, "params": {}, "owner": 1, "remaining": 1, "street": "preflop", "at": 3},
     ]
-    assert view["spies"] == [{"spy": 1, "target": 2}]
+    assert view["spies"] == [{"spy": 1, "target": 2, "both": False}]
     assert view["you"]["needs"] == [{"target": [1, 2]}]
     mine = R.view(s, 1)["you"]
     assert mine["chaos_hand"] == [INVERTED_HAND, WILD_CARD] and mine["needs"] == [{}, {}]

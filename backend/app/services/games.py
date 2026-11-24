@@ -109,6 +109,7 @@ _FIELD_TYPES: dict[str, type] = {
     "card": str,
     "target": int,
     "choice": int,
+    "card2": str,
 }
 
 
@@ -204,14 +205,17 @@ def _poker_config(cfg: Any, seats: MatchSeats) -> PokerConfig:
 
 
 # A card goes with the choice it needs (spec F2 §8): the Coringa's board card, the Espiã's seat;
-# a Coringa played before the flop gets its flop card later, with choose_wild.
+# a Coringa played before the flop gets its flop card later, with choose_wild. A Coringa+'s
+# second card is stored only when there is one, so older rows and new ones of a play match.
 _pk_to_json, _pk_from_json = _codec(
     {
         "raise": ("amount",),
-        "play_card": ("index", "card", "target"),
+        "play_card": ("index", "card", "card2", "target"),
         "choose_wild": ("card",),
+        "pick_card": ("index",),
     },
     PokerAction,
+    unset={"card2": ""},
 )
 
 

@@ -67,7 +67,7 @@ def _check_view(state: PokerState, seat: int | None) -> None:
         assert word not in text
     for other in view["seats"]:
         assert "hole" not in other and other["chaos_hand"] is None
-    assert [set(m) for m in view["spies"]] == [{"spy", "target"}] * len(state.spies)
+    assert [set(m) for m in view["spies"]] == [{"spy", "target", "both"}] * len(state.spies)
     # By value, not by key name: the live table shows no card but the board dealt so far...
     live = {k: v for k, v in view.items() if k not in ("you", "last_hand", "recent_hands")}
     assert _cards(live) <= set(state.board)
@@ -159,6 +159,8 @@ def test_no_view_shows_another_seats_chaos_cards_third_card_or_spied_card() -> N
                             "seat": other.seat,
                             "card": other.hole[mine.card],
                             "index": mine.card,
+                            "both": False,  # an Espiã+ never comes from the deal
+                            "cards": [other.hole[mine.card]],
                         }
                     else:
                         # Unless the viewer spied it, the third card is nowhere (earlier hands
@@ -182,6 +184,28 @@ def test_no_view_shows_another_seats_chaos_cards_third_card_or_spied_card() -> N
     # the walk really exercised the four chaos cards and the hidden parts
     assert {SPY_CARD, WILD_CARD, THREE_CARDS, INVERTED_HAND} <= played
     assert spied and three
+
+
+def test_spy_plus_sees_both_cards() -> None:
+    """Espiã+: the spy sees both of its target's hole cards; no third seat nor a spectator sees
+    either of them anywhere in its view."""
+    from app.engine.events.catalog import upgraded
+    from tests.unit.engine.poker_helpers import table
+
+    state = table(
+        [1000, 1000, 1000],
+        button=2,
+        chaos={2: (upgraded(SPY_CARD),)},
+        events_mode=EventsMode.RANDOM,
+    )
+    assert state.to_act == 2
+    state = R.apply(state, Action("play_card", 2, target=0)).state
+    hole = list(state.players[0].hole)
+    spied = R.view(state, 2)["you"]["spied"]
+    assert spied["seat"] == 0 and spied["both"] is True and spied["cards"] == hole
+    for seat in (1, None):
+        assert not _cards(R.view(state, seat)) & set(hole)
+    assert R.view(state, 1)["spies"] == [{"spy": 2, "target": 0, "both": True}]
 
 
 def test_only_the_spy_receives_the_spied_index() -> None:
