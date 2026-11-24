@@ -7,16 +7,7 @@ import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
 /** Advisories let through while no published version fixes them. */
-export const ALLOW = [
-  {
-    id: 'GHSA-fc5q-39xc-vjpf',
-    package: 'picomatch',
-    since: '2026-11-18',
-    until: '2026-12-18',
-    why: 'ReDoS through repeated extglobs in picomatch <=4.0.7, every published version (via vite, vitest and '
-      + 'tinyglobby). It runs only in the build tools, on our own globs, and never ships in the bundle.',
-  },
-]
+export const ALLOW = []
 
 const RANK = { info: 0, low: 1, moderate: 2, high: 3, critical: 4 }
 
