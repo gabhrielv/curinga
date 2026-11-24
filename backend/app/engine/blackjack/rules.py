@@ -120,6 +120,14 @@ class BlackjackRules:
             self.ctx(state).transform("blackjack.dealer_stand_threshold", self.target(state) - 4)
         )
 
+    def win_multiplier(self, state: BlackjackState) -> int:
+        """Rodada de gala: every win pays this many times over (1 without it)."""
+        return int(self.ctx(state).transform("blackjack.win_multiplier", 1))
+
+    def five_card_pays(self, state: BlackjackState) -> int:
+        """Regra dos cinco: what a 5-card hand at or under the target wins per chip (0 = off)."""
+        return int(self.ctx(state).transform("blackjack.five_card_pays", 0))
+
     # ---------------------------------------------------------------- actions
     def parse_action(self, seat: SeatId, data: Mapping[str, Any]) -> Action:
         kind = data.get("kind")
@@ -394,9 +402,17 @@ class BlackjackRules:
             else:
                 hand = replace(hand, stood=True)
                 facts.append(Fact("player_busted", {"seat": seat}))
-        elif total == target or hand.doubled:
+        elif total == target or hand.doubled or self._five_cards(hand, target, state):
             hand = replace(hand, stood=True)
         return self._set_hand(state, seat, index, hand), facts
+
+    def _five_cards(self, hand: PlayerHand, target: int, state: BlackjackState) -> bool:
+        """Regra dos cinco: the hand holds 5 cards at or under the target (it wins at once)."""
+        return (
+            self.five_card_pays(state) > 0
+            and len(hand.cards) == 5
+            and hand_total(hand.cards, target)[0] <= target
+        )
 
     def _hit(self, state: BlackjackState, action: Action) -> tuple[BlackjackState, list[Fact]]:
         index, hand = self._current(state, action.seat)
@@ -500,6 +516,7 @@ class BlackjackRules:
     def _finish_round(self, state: BlackjackState) -> tuple[BlackjackState, list[Fact]]:
         target = self.target(state)
         threshold = self.dealer_threshold(state)
+        multiplier = self.win_multiplier(state)
         state = replace(state, dealer_revealed=True, turn=None)
         facts: list[Fact] = []
         live_hands = [
@@ -531,7 +548,12 @@ class BlackjackRules:
             delta = 0
             hands: list[HandOutcome] = []
             for hand in s.hands:
-                result = self._settle_hand(hand, target, dealer_total, dealer_bust, dealer_natural)
+                five = self._five_cards(hand, target, state)
+                result = self._settle_hand(
+                    hand, target, dealer_total, dealer_bust, dealer_natural, multiplier
+                )
+                if five:
+                    result = hand.bet * self.five_card_pays(state) * multiplier
                 toll = hand.bet if hand.cursed else 0
                 hand_delta = result - toll
                 delta += hand_delta
@@ -540,7 +562,7 @@ class BlackjackRules:
                         cards=hand.cards,
                         bet=hand.bet,
                         total=hand_total(hand.cards, target)[0],
-                        outcome=self._outcome(hand, result, target),
+                        outcome="five_card" if five else self._outcome(hand, result, target),
                         cursed=hand.cursed,
                         delta=hand_delta,
                         doubled=hand.doubled,
@@ -605,7 +627,10 @@ class BlackjackRules:
         dealer_total: int,
         dealer_bust: bool,
         dealer_natural: bool,
+        multiplier: int = 1,
     ) -> int:
+        """The hand's result; a win pays ``multiplier`` times over (Rodada de gala: a natural
+        then pays exactly 3:1)."""
         total, _ = hand_total(hand.cards, target)
         natural = self._is_natural(hand, target)
         if total > target:
@@ -613,9 +638,9 @@ class BlackjackRules:
         if dealer_natural:
             return 0 if natural else -hand.bet
         if natural:
-            return (hand.bet * 3) // 2
+            return (hand.bet * 3 * multiplier) // 2
         if dealer_bust or total > dealer_total:
-            return hand.bet
+            return hand.bet * multiplier
         if total == dealer_total:
             return 0
         return -hand.bet

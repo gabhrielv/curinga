@@ -21,6 +21,8 @@ MOVING_TARGET = "blackjack.moving_target"
 CURSED_CARD = "blackjack.cursed_card"
 DRUNK_DEALER = "blackjack.drunk_dealer"
 BUST_INSURANCE = "blackjack.bust_insurance"
+GALA_ROUND = "blackjack.gala_round"
+FIVE_CARD_RULE = "blackjack.five_card_rule"
 
 CURSE_WINDOW = 15  # the cursed card is one of the next N cards in the shoe
 
@@ -131,5 +133,35 @@ BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
     ),
 )
 
+
+def _gala_hook(value: Any, event: ActiveEvent, info: Mapping[str, Any]) -> Any:
+    return value * 2  # every win pays double this round
+
+
+def _five_card_hook(value: Any, event: ActiveEvent, info: Mapping[str, Any]) -> Any:
+    return 2 if event.upgraded else 1  # Regra dos cinco+ pays 2:1
+
+
 # The first wave's cards (wave 1 spec §4): out of the rooms' catalog until the table draws them.
-WAVE1_BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = ()
+WAVE1_BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
+    ChaosCardDef(
+        id=GALA_ROUND,
+        game="blackjack",
+        rarity=Rarity.COMMON,
+        trigger=Trigger("random"),
+        duration=1,
+        when_played=WhenPlayed.SYMMETRIC,
+        hooks={"blackjack.win_multiplier": _gala_hook},
+        upgrade=Upgrade(duration=2),
+    ),
+    ChaosCardDef(
+        id=FIVE_CARD_RULE,
+        game="blackjack",
+        rarity=Rarity.RARE,
+        trigger=Trigger("random"),
+        duration=2,
+        when_played=WhenPlayed.SYMMETRIC,
+        hooks={"blackjack.five_card_pays": _five_card_hook},
+        upgrade=Upgrade(),
+    ),
+)
