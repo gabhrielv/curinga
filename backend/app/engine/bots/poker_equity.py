@@ -26,6 +26,7 @@ class Opponent:
     made: int = 0  # least hand category it holds on the current board (it bet after the flop)
     cards: int = 2  # hole cards it holds: 3 after Três cartas
     wild: str | None = None  # its own wild, a board card only it plays with
+    wild2: str | None = None  # a Coringa+'s second wild
 
 
 def _draw(rng: Rng, deck: list[str], taken: set[str]) -> str:
@@ -46,13 +47,17 @@ def equity(
     *,
     samples: int = 300,
     wild: str | None = None,
+    wild2: str | None = None,
     inverted: bool = False,
+    known_next: Sequence[str] = (),
 ) -> float:
     """Share of the pot we expect: 1 per win, 1/k per k-way tie, averaged over ``samples``.
-    ``wild`` is my own wild; each opponent plays with its own."""
+    ``wild`` (and a Coringa+'s ``wild2``) is my own; each opponent plays with its own.
+    ``known_next``: the coming board cards a Raio-X showed me, dealt first."""
     if not opponents:
         return 1.0
-    used = {*hole, *board, *(c for o in opponents for c in o.known)}
+    coming = list(known_next)[: 5 - len(board)]
+    used = {*hole, *board, *coming, *(c for o in opponents for c in o.known)}
     deck = [c for c in DECK if c not in used]
     total = 0.0
     for _ in range(samples):
@@ -71,9 +76,13 @@ def equity(
                     break
                 taken.difference_update(pick)
             hands.append((*cards, *pick))
-        full = [*board, *(_draw(rng, deck, taken) for _ in range(5 - len(board)))]
-        mine = hand_key([*hole, *full], wild)
-        theirs = [hand_key([*h, *full], opp.wild) for h, opp in zip(hands, opponents, strict=True)]
+        rest = 5 - len(board) - len(coming)
+        full = [*board, *coming, *(_draw(rng, deck, taken) for _ in range(rest))]
+        mine = hand_key([*hole, *full], wild, wild2)
+        theirs = [
+            hand_key([*h, *full], opp.wild, opp.wild2)
+            for h, opp in zip(hands, opponents, strict=True)
+        ]
         best = min(mine, *theirs) if inverted else max(mine, *theirs)
         if mine == best:
             total += 1 / (1 + sum(1 for k in theirs if k == best))

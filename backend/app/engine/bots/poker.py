@@ -19,9 +19,21 @@ from typing import Any
 from app.engine.bots.poker_equity import Opponent, equity
 from app.engine.bots.poker_ranges import SHORT_STACK_BB, percentile, push_range
 from app.engine.core.rng import Rng
+from app.engine.events.catalog import base_id
 from app.engine.poker.choices import best_wild, spy_target
-from app.engine.poker.events import INVERTED_HAND, SPY_CARD, THREE_CARDS, WILD_CARD
-from app.engine.poker.hands import Category
+from app.engine.poker.events import (
+    BURN,
+    GAG,
+    INVERTED_HAND,
+    SAFETY_NET,
+    SPY_CARD,
+    STEP_UP,
+    SWAP,
+    THREE_CARDS,
+    WILD_CARD,
+    XRAY,
+)
+from app.engine.poker.hands import RANKS, Category, hand_key
 
 Payload = dict[str, Any]
 MIN_HANDS_FOR_STATS = 8  # trust a player's stats only after this many hands
@@ -30,6 +42,10 @@ EARLY_CARDS = (SPY_CARD, THREE_CARDS)  # pre-flop or on the flop
 EARLY_STREETS = ("preflop", "flop")
 BEHIND_CARDS = (WILD_CARD, INVERTED_HAND)  # when my stack is below 60% of the biggest
 PLAY_CHANCE = 40  # percent, once per turn, when a card may go
+# Wave 1 (spec §5.2, the "Bot" column): the cards played by the equity on this street.
+EQUITY_CARDS = (BURN, XRAY, SAFETY_NET, STEP_UP)
+GAG_RAISE_BB = 3  # the Maníaco gags a raise of this many big blinds or more
+WILD2_SAMPLES = 40  # deals with one Coringa+ hand (two wilds, ~1.5 ms to evaluate)
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,11 +90,35 @@ STYLES: dict[str, Style] = {s.name: s for s in (ROCK, MANIAC, FISHER)}
 ROTATION: tuple[str, ...] = ("rock", "maniac", "fisher")
 
 
-def samples_for(opponents: Sequence[Opponent]) -> int:
+def samples_for(opponents: Sequence[Opponent], mine_wild2: bool = False) -> int:
     """~300 simulated deals, fewer with many opponents so a decision stays under 100 ms. An
-    opponent with a third hole card or a wild of its own costs another one to evaluate."""
+    opponent with a third hole card or a wild of its own costs another one to evaluate; two
+    wilds (a Coringa+, mine or theirs) cost so much more that a few dozen deals must do."""
+    doubled = mine_wild2 + sum(o.wild2 is not None for o in opponents)
+    if doubled:
+        return WILD2_SAMPLES // doubled
     load = sum(1 + (o.cards > 2) + (o.wild is not None) for o in opponents)
     return 300 if load <= 2 else 200 if load <= 5 else 120
+
+
+def known_next(view: dict[str, Any]) -> tuple[str, ...]:
+    """The coming board cards a Raio-X showed me (still to come: not dealt, burned or drawn)."""
+    return tuple(x["card"] for x in view["you"].get("xray", ()) if x["coming"])
+
+
+def equity_card(card: str, street: str, eq: float, facing_all_in: bool) -> bool:
+    """When a card that reads the equity goes (wave 1 spec §5.2): Queima on the flop or the turn
+    when the board helps the others; Raio-X before the turn or the river with a marginal hand;
+    Rede facing an all-in with a hand the odds call; Degrau on the river just below."""
+    if card == BURN:
+        return street in ("flop", "turn") and eq < 0.4
+    if card == XRAY:
+        return street in ("flop", "turn") and 0.35 <= eq <= 0.55
+    if card == SAFETY_NET:
+        return facing_all_in and 0.35 <= eq <= 0.5
+    if card == STEP_UP:
+        return street == "river" and 0.3 <= eq <= 0.5
+    return False
 
 
 def decide(view: dict[str, Any], style_name: str | None, rng: Rng) -> Payload | None:
@@ -88,13 +128,16 @@ def decide(view: dict[str, Any], style_name: str | None, rng: Rng) -> Payload | 
         return None
     style = STYLES.get(style_name or "rock", ROCK)
     legal: list[str] = me["legal"]
+    if "pick_card" in legal:  # Três cartas+: the card that makes my better hand
+        return {"kind": "pick_card", "index": _better_pick(view, me)}
     if "choose_wild" in legal:  # my preflop Coringa: the flop card that makes my best hand
+        mine = view["seats"][me["seat"]]["wild"]  # a Coringa+'s first, when it chooses its second
         return {
             "kind": "choose_wild",
-            "card": best_wild(me["hole"], view["board"], me["wild_choices"]),
+            "card": best_wild(me["hole"], view["board"], me["wild_choices"], mine),
         }
     if "play_card" in legal:
-        card = _card_to_play(view, me, rng)
+        card = _card_to_play(view, me, rng, style)
         if card is not None:
             return card
     if "fold" not in legal:
@@ -301,9 +344,37 @@ def _ranges(t: Table) -> list[Opponent]:
             width = max(0.15, _rate(s["stats"], "vpip", 0.45))
         else:
             width = 1.0
-        known = (spied["card"],) if spied and spied["seat"] == s["seat"] else ()
-        out.append(Opponent(width, known, _made(t, s), cards=s["cards"], wild=s["wild"]))
+        known = tuple(spied["cards"]) if spied and spied["seat"] == s["seat"] else ()
+        out.append(
+            Opponent(
+                width,
+                known,
+                _made(t, s),
+                cards=s["cards"],
+                wild=s["wild"],
+                wild2=s.get("wild2"),
+            )
+        )
     return out
+
+
+def _equity(t: Table, rng: Rng, share: int = 1) -> float:
+    """My equity on this view: my own wilds, the opponents' ranges and what a Raio-X showed me.
+    ``share``: a fraction of the usual deals (a card's decision, before the betting one)."""
+    me = t.view["seats"][t.seat]
+    ranges = _ranges(t)
+    wild2 = me.get("wild2")
+    return equity(
+        t.hole,
+        t.view["board"],
+        ranges,
+        rng,
+        samples=max(1, samples_for(ranges, wild2 is not None) // share),
+        wild=me["wild"],
+        wild2=wild2,
+        inverted=t.view["inverted"],
+        known_next=known_next(t.view),
+    )
 
 
 def _made(t: Table, seat: dict[str, Any]) -> int:
@@ -322,18 +393,8 @@ def _made(t: Table, seat: dict[str, Any]) -> int:
 
 
 def _postflop(t: Table, style: Style, rng: Rng) -> Payload:
-    board = t.view["board"]
-    wild = t.view["seats"][t.seat]["wild"]  # my own wild; another seat's is not mine
     ranges = _ranges(t)
-    eq = equity(
-        t.hole,
-        board,
-        ranges,
-        rng,
-        samples=samples_for(ranges),
-        wild=wild,
-        inverted=t.view["inverted"],
-    )
+    eq = _equity(t, rng)  # with my own wilds; another seat's are not mine
     river = t.view["street"] == "river"
     bluff = style.bluff
     if style is MANIAC and _tight_table(t):
@@ -374,24 +435,39 @@ def _continuation(t: Table, style: Style, rng: Rng) -> bool:
 
 
 # ------------------------------------------------------------------------------- chaos cards
-def _card_to_play(view: dict[str, Any], me: dict[str, Any], rng: Rng) -> Payload | None:
+def _card_to_play(
+    view: dict[str, Any], me: dict[str, Any], rng: Rng, style: Style = ROCK
+) -> Payload | None:
     """Spec F2 §6.3: on my own turn, before acting, at most one card per turn. The Espiã and Três
     cartas may go pre-flop or on the flop; the Coringa and the inverted hand when I am behind in
-    chips. When one may go, I play with a 40% chance per turn, the first such card of my hand.
-    The payload carries the choice the card needs (spec F2 §4): the board card that makes my best
-    hand, or the opponent who put the most chips in the hand."""
+    chips. Wave 1 (spec §5.2): Troca before the flop with a hand below my style's range, Mordaça
+    for the Maníaco facing a big raise and for the others when behind, and the cards that read
+    the equity (``equity_card``). An upgraded card plays like its base. When one may go, I play
+    with a 40% chance per turn, the first such card of my hand. The payload carries the choice
+    the card needs (spec F2 §4): the board card that makes my best hand (two for a Coringa+),
+    the opponent who put the most chips in the hand, or my weakest hole card."""
     seat: int = me["seat"]
     now = len(view["history"])
     if any(p["owner"] == seat and p["at"] == now for p in view["events"]["active"]):
         return None  # I already played one this turn
-    hand: list[str] = me["chaos_hand"]
-    early = view["street"] in EARLY_STREETS
+    hand = [base_id(card) for card in me["chaos_hand"]]
+    street: str = view["street"]
+    early = street in EARLY_STREETS
     behind = _behind(view, seat)
     may = [
         index
         for index in me["playable_cards"]
-        if (hand[index] in EARLY_CARDS and early) or (hand[index] in BEHIND_CARDS and behind)
+        if (hand[index] in EARLY_CARDS and early)
+        or (hand[index] in BEHIND_CARDS and behind)
+        or (hand[index] == SWAP and street == "preflop" and _below_range(view, style))
+        or (hand[index] == GAG and _wants_gag(view, style, behind))
     ]
+    reading = [i for i in me["playable_cards"] if hand[i] in EQUITY_CARDS and i not in may]
+    if reading:  # only these cost a simulation (never in the rooms' catalog)
+        t = Table.read(view)
+        eq = _equity(t, rng, share=3)
+        facing = t.to_call > 0 and (t.to_call >= t.stack or any(s["all_in"] for s in t.opponents))
+        may = sorted([*may, *(i for i in reading if equity_card(hand[i], street, eq, facing))])
     if not may or rng.randbelow(100) >= PLAY_CHANCE:
         return None
     index = may[0]
@@ -399,9 +475,37 @@ def _card_to_play(view: dict[str, Any], me: dict[str, Any], rng: Rng) -> Payload
     needs = me["needs"][index]
     if "card" in needs:
         payload["card"] = best_wild(me["hole"], view["board"], needs["card"])
+    if "card2" in needs:  # Coringa+: the best second card, with the first one wild
+        others = [card for card in needs["card2"] if card != payload["card"]]
+        payload["card2"] = best_wild(me["hole"], view["board"], others, payload["card"])
     if "target" in needs:
         payload["target"] = spy_target(view["seats"], seat)
+    if "hole" in needs:  # Troca: my weakest card goes
+        payload["card"] = min(needs["hole"], key=lambda card: RANKS.index(card[0]))
     return payload
+
+
+def _below_range(view: dict[str, Any], style: Style) -> bool:
+    """Troca: my hand is weaker than what my style plays from this table."""
+    t = Table.read(view)
+    return percentile(t.hole) > _widen(style.play, t.players)
+
+
+def _wants_gag(view: dict[str, Any], style: Style, behind: bool) -> bool:
+    """Mordaça: the Maníaco stops a raise of 3 big blinds or more; the others gag when behind."""
+    if style is MANIAC:
+        return bool(view["you"]["to_call"] >= GAG_RAISE_BB * view["blinds"]["big"])
+    return behind
+
+
+def _better_pick(view: dict[str, Any], me: dict[str, Any]) -> int:
+    """Três cartas+: the card of the two that gives the better hand with mine and the board."""
+    mine = view["seats"][me["seat"]]
+    keys = [
+        hand_key([*me["hole"], card, *view["board"]], mine["wild"], mine.get("wild2"))
+        for card in me["pick"]
+    ]
+    return 1 if keys[1] > keys[0] else 0
 
 
 def _behind(view: dict[str, Any], seat: int) -> bool:
