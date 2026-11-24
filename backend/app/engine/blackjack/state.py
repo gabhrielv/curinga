@@ -63,6 +63,7 @@ class PlayerHand:
     cursed_at: int | None = None  # index of the cursed card inside ``cards``
     bust_pending: bool = False  # busted with insurance available: waiting for a decision
     drew: bool = False  # took a card after the deal; the bust insurance keeps it
+    surrendered: bool = False  # Bandeira branca: gave the hand up for half its bet
 
     @property
     def cursed(self) -> bool:
@@ -150,6 +151,7 @@ ActionKind = Literal[
     "stand",
     "double",
     "split",
+    "surrender",
     "use_insurance",
     "accept_bust",
     "play_card",

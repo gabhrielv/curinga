@@ -23,6 +23,8 @@ DRUNK_DEALER = "blackjack.drunk_dealer"
 BUST_INSURANCE = "blackjack.bust_insurance"
 GALA_ROUND = "blackjack.gala_round"
 FIVE_CARD_RULE = "blackjack.five_card_rule"
+WHITE_FLAG = "blackjack.white_flag"
+FREE_SPLIT = "blackjack.free_split"
 
 CURSE_WINDOW = 15  # the cursed card is one of the next N cards in the shoe
 
@@ -142,6 +144,16 @@ def _five_card_hook(value: Any, event: ActiveEvent, info: Mapping[str, Any]) -> 
     return 2 if event.upgraded else 1  # Regra dos cinco+ pays 2:1
 
 
+def _white_flag_hook(value: Any, event: ActiveEvent, info: Mapping[str, Any]) -> Any:
+    # Bandeira branca+: also after drawing
+    return value | ({"surrender", "surrender_late"} if event.upgraded else {"surrender"})
+
+
+def _free_split_hook(value: Any, event: ActiveEvent, info: Mapping[str, Any]) -> Any:
+    # Divisão livre+: a split ace plays on (it may draw)
+    return value | ({"free_split", "split_aces_play"} if event.upgraded else {"free_split"})
+
+
 # The first wave's cards (wave 1 spec §4): out of the rooms' catalog until the table draws them.
 WAVE1_BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
     ChaosCardDef(
@@ -162,6 +174,26 @@ WAVE1_BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
         duration=2,
         when_played=WhenPlayed.SYMMETRIC,
         hooks={"blackjack.five_card_pays": _five_card_hook},
+        upgrade=Upgrade(),
+    ),
+    ChaosCardDef(
+        id=WHITE_FLAG,
+        game="blackjack",
+        rarity=Rarity.COMMON,
+        trigger=Trigger("random"),
+        duration=3,
+        when_played=WhenPlayed.SYMMETRIC,
+        hooks={"blackjack.player_abilities": _white_flag_hook},
+        upgrade=Upgrade(),
+    ),
+    ChaosCardDef(
+        id=FREE_SPLIT,
+        game="blackjack",
+        rarity=Rarity.COMMON,
+        trigger=Trigger("random"),
+        duration=2,
+        when_played=WhenPlayed.SYMMETRIC,
+        hooks={"blackjack.player_abilities": _free_split_hook},
         upgrade=Upgrade(),
     ),
 )

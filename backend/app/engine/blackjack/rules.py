@@ -32,6 +32,7 @@ from app.engine.events.scheduler import SchedulerState, boundary
 
 GAME = "blackjack"
 BASE_TARGET = 21
+MAX_HANDS = 4  # Divisão livre: a seat splits again up to this many hands
 _CLIENT_KINDS = frozenset(
     {
         "bet",
@@ -39,6 +40,7 @@ _CLIENT_KINDS = frozenset(
         "stand",
         "double",
         "split",
+        "surrender",
         "use_insurance",
         "accept_bust",
         "play_card",
@@ -120,6 +122,11 @@ class BlackjackRules:
             self.ctx(state).transform("blackjack.dealer_stand_threshold", self.target(state) - 4)
         )
 
+    def abilities(self, state: BlackjackState) -> frozenset[str]:
+        """What the table's events let a player do: "surrender" and "surrender_late" (Bandeira
+        branca), "free_split" and "split_aces_play" (Divisão livre)."""
+        return frozenset(self.ctx(state).transform("blackjack.player_abilities", frozenset()))
+
     def win_multiplier(self, state: BlackjackState) -> int:
         """Rodada de gala: every win pays this many times over (1 without it)."""
         return int(self.ctx(state).transform("blackjack.win_multiplier", 1))
@@ -160,14 +167,32 @@ class BlackjackRules:
                 return ("use_insurance", "accept_bust")
             kinds = ["hit", "stand"]
             free = self._free_chips(me)
+            abilities = self.abilities(state)
             if len(hand.cards) == 2 and not hand.drew and free >= hand.bet:
                 kinds.append("double")
-                if len(me.hands) == 1 and hand.cards[0][0] == hand.cards[1][0]:
+                if self._can_split(me, hand, abilities):
                     kinds.append("split")
             if me.insurance_uses > 0 and len(hand.cards) >= 3:
                 kinds.append("use_insurance")
+            if self._can_surrender(me, hand, abilities):
+                kinds.append("surrender")
             return tuple(kinds)
         return ()
+
+    def _can_split(self, me: Seat, hand: PlayerHand, abilities: frozenset[str]) -> bool:
+        """A pair splits once; under Divisão livre any two cards split, up to 4 hands."""
+        if "free_split" in abilities:
+            return len(me.hands) < MAX_HANDS
+        return len(me.hands) == 1 and hand.cards[0][0] == hand.cards[1][0]
+
+    def _can_surrender(self, me: Seat, hand: PlayerHand, abilities: frozenset[str]) -> bool:
+        """Bandeira branca: the seat's only hand (never a split one), with its first two cards;
+        upgraded, also after drawing."""
+        if len(me.hands) != 1 or hand.from_split or hand.stood:
+            return False
+        if "surrender_late" in abilities:
+            return True
+        return "surrender" in abilities and len(hand.cards) == 2 and not hand.drew
 
     def decision_key(self, state: BlackjackState, seat: SeatId) -> Hashable:
         return (state.phase, state.round_no, state.turn, state.seats[seat])
@@ -220,6 +245,7 @@ class BlackjackRules:
             "stand": self._stand,
             "double": self._double,
             "split": self._split,
+            "surrender": self._surrender,
             "use_insurance": self._use_insurance,
             "accept_bust": self._accept_bust,
             "discard_card": self._discard,
@@ -444,10 +470,12 @@ class BlackjackRules:
         return state, facts + more + rest
 
     def _split(self, state: BlackjackState, action: Action) -> tuple[BlackjackState, list[Fact]]:
-        _, hand = self._current(state, action.seat)
+        """The current hand becomes two, in its place; each gets one more card."""
+        at, hand = self._current(state, action.seat)
         if "split" not in self.legal_actions(state, action.seat):
             raise EngineError("ILLEGAL_ACTION", "you cannot split now")
         aces = hand.cards[0][0] == "A"
+        aces_stand = aces and "split_aces_play" not in self.abilities(state)
         me = state.seats[action.seat]
         # the cursed card stays marked in the hand it goes to, as that hand's first card
         first, second = (
@@ -460,19 +488,31 @@ class BlackjackRules:
             )
             for i in (0, 1)
         )
-        state = self._set_seat(state, replace(me, hands=(first, second)))
+        hands = (*me.hands[:at], first, second, *me.hands[at + 1 :])
+        state = self._set_seat(state, replace(me, hands=hands))
         facts: list[Fact] = [Fact("hand_split", {"seat": action.seat})]
         target = self.target(state)
-        for i in (0, 1):
+        for i in (at, at + 1):
             state, more = self._give(state, action.seat, i)
             facts += more
-            if aces:  # split aces get exactly one card
+            if aces_stand:  # split aces get exactly one card
                 split_hand = state.seats[action.seat].hands[i]
                 state = self._set_hand(state, action.seat, i, replace(split_hand, stood=True))
             state, more = self._resolve_dealt(state, action.seat, i, target)
             facts += more
         state, rest = self._advance(state)
         return state, facts + rest
+
+    def _surrender(
+        self, state: BlackjackState, action: Action
+    ) -> tuple[BlackjackState, list[Fact]]:
+        index, hand = self._current(state, action.seat)
+        if "surrender" not in self.legal_actions(state, action.seat):
+            raise EngineError("ILLEGAL_ACTION", "you cannot surrender now")
+        hand = replace(hand, surrendered=True, stood=True)
+        state = self._set_hand(state, action.seat, index, hand)
+        state, rest = self._advance(state)
+        return state, [Fact("hand_surrendered", {"seat": action.seat}), *rest]
 
     def _use_insurance(
         self, state: BlackjackState, action: Action
@@ -524,7 +564,7 @@ class BlackjackRules:
             for s in state.seats
             if not s.eliminated
             for h in s.hands
-            if hand_total(h.cards, target)[0] <= target
+            if hand_total(h.cards, target)[0] <= target and not h.surrendered
         ]
         dealer_natural = len(state.dealer) == 2 and hand_total(state.dealer, target)[0] == target
         if live_hands and not dealer_natural:
@@ -614,6 +654,8 @@ class BlackjackRules:
         )
 
     def _outcome(self, hand: PlayerHand, result: int, target: int) -> str:
+        if hand.surrendered:
+            return "surrender"
         if hand_total(hand.cards, target)[0] > target:
             return "bust"
         if result > 0:
@@ -633,6 +675,8 @@ class BlackjackRules:
         then pays exactly 3:1)."""
         total, _ = hand_total(hand.cards, target)
         natural = self._is_natural(hand, target)
+        if hand.surrendered:
+            return -(hand.bet - hand.bet // 2)  # half the bet comes back, rounded for the table
         if total > target:
             return -hand.bet
         if dealer_natural:
@@ -896,6 +940,7 @@ class BlackjackRules:
                     "cursed": h.cursed,
                     "cursed_at": h.cursed_at,
                     "bust_pending": h.bust_pending,
+                    "surrendered": h.surrendered,
                 }
                 for h in seat.hands
             ],
