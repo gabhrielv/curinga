@@ -58,7 +58,9 @@ async function table(view: BlackjackView, props: Props = {}) {
 const bar = () => within(screen.getByRole('group', { name: 'Suas ações' }))
 const balance = () => screen.getByLabelText('Seu saldo')
 const cartouche = () => screen.getByRole('status', { name: 'Caos' })
-const target = (id: string) => screen.getByTestId(`key-target-${id}`)
+// A key target mounts once the scene lays its piece out, after the table: wait for it.
+const target = (id: string) => screen.findByTestId(`key-target-${id}`)
+const targetNow = (id: string) => screen.getByTestId(`key-target-${id}`)
 const circle = () => sceneOf()!.world.piles.bet[0]!.shown
 
 describe('BlackjackEngineTable: choosing the table', () => {
@@ -75,7 +77,7 @@ describe('BlackjackEngineTable: choosing the table', () => {
     expect(screen.getByRole('dialog', { name: 'Pausado' })).toBeInTheDocument()
     // the HUD under the veil takes no taps
     expect(screen.getByRole('group', { name: 'Suas ações' }).closest('[inert]')).not.toBeNull()
-    await userEvent.click(target('tray-25'))
+    await userEvent.click(await target('tray-25'))
     expect(circle()).toBe(0)
     // a view that comes meanwhile waits: the table still shows round 2
     const next = at('hit_stand_win', 13)
@@ -93,8 +95,8 @@ describe('BlackjackEngineTable: betting', () => {
   it('a tap on a tray chip adds it to the circle and takes it off the shown balance', async () => {
     await table(at('hit_stand_win', 0))
     expect(balance()).toHaveTextContent('1.000')
-    await userEvent.click(target('tray-25'))
-    await userEvent.click(target('tray-5'))
+    await userEvent.click(await target('tray-25'))
+    await userEvent.click(await target('tray-5'))
     expect(balance()).toHaveTextContent('970')
     expect(screen.getByText(/^Aposta\s/)).toHaveTextContent('Aposta 30 · mín. 10')
     await vi.waitFor(() => expect(circle()).toBe(30))
@@ -103,8 +105,8 @@ describe('BlackjackEngineTable: betting', () => {
   it('a chip over my chips stays and the cartouche says so', async () => {
     const view = tableView({ phase: 'betting', chips: [1000, 1000, 30, 1000, 1000, 1000] })
     await table(view)
-    await userEvent.click(target('tray-25'))
-    await userEvent.click(target('tray-25'))
+    await userEvent.click(await target('tray-25'))
+    await userEvent.click(await target('tray-25'))
     expect(balance()).toHaveTextContent('5')
     expect(cartouche()).toHaveTextContent('Saldo curto para essa ficha')
     await vi.waitFor(() => expect(circle()).toBe(25))
@@ -113,13 +115,13 @@ describe('BlackjackEngineTable: betting', () => {
   it('Apostar is lit only from the minimum and sends bet with the circle\'s amount, 600 included', async () => {
     const { onAction } = await table(at('hit_stand_win', 0))
     expect(bar().getByRole('button', { name: 'Apostar' })).toBeDisabled()
-    await userEvent.click(target('tray-5'))
+    await userEvent.click(await target('tray-5'))
     expect(bar().getByRole('button', { name: 'Apostar 5' })).toBeDisabled()
-    await userEvent.click(target('tray-5'))
+    await userEvent.click(await target('tray-5'))
     expect(bar().getByRole('button', { name: 'Apostar 10' })).toBeEnabled()
     await userEvent.click(bar().getByRole('button', { name: 'Limpar' }))
-    await userEvent.click(target('tray-500'))
-    await userEvent.click(target('tray-100'))
+    await userEvent.click(await target('tray-500'))
+    await userEvent.click(await target('tray-100'))
     await userEvent.click(bar().getByRole('button', { name: 'Apostar 600' }))
     expect(onAction).toHaveBeenCalledWith({ kind: 'bet', amount: 600 })
     expect(onAction).toHaveBeenCalledTimes(1)
@@ -147,19 +149,20 @@ describe('BlackjackEngineTable: betting', () => {
 
   it('dragging the pile off the circle takes the bet back', async () => {
     await table(at('hit_stand_win', 0))
-    await userEvent.click(target('tray-100'))
+    await userEvent.click(await target('tray-100'))
     await vi.waitFor(() => expect(circle()).toBe(100))
-    const [cx, cy] = [Number.parseFloat(target('circle').style.left) + Number.parseFloat(target('circle').style.width) / 2, Number.parseFloat(target('circle').style.top) + Number.parseFloat(target('circle').style.height) / 2]
+    const ring = await target('circle')
+    const [cx, cy] = [Number.parseFloat(ring.style.left) + Number.parseFloat(ring.style.width) / 2, Number.parseFloat(ring.style.top) + Number.parseFloat(ring.style.height) / 2]
     const pointer = (type: string, x: number, y: number, el: Element | Window = window) => fireEvent(el, new MouseEvent(type, { bubbles: true, clientX: x, clientY: y }))
     // dropped back on the circle: the bet stays
-    pointer('pointerdown', cx, cy, target('circle'))
+    pointer('pointerdown', cx, cy, await target('circle'))
     pointer('pointermove', cx + 10, cy)
     expect(screen.getByTestId('drag-label')).toHaveTextContent('Tirar a aposta')
     pointer('pointerup', cx + 10, cy)
     expect(circle()).toBe(100)
     expect(balance()).toHaveTextContent('900')
     // dropped off it: the chips go back to the balance
-    pointer('pointerdown', cx, cy, target('circle'))
+    pointer('pointerdown', cx, cy, await target('circle'))
     pointer('pointermove', cx - 160, cy - 200)
     expect(screen.getByTestId('drag-label')).toHaveTextContent('Solte para tirar')
     pointer('pointerup', cx - 160, cy - 200)
@@ -172,20 +175,20 @@ describe('BlackjackEngineTable: betting', () => {
   it('sends the bet in the circle 1.5 s before the bet deadline, nothing under the minimum, and nothing while paused', async () => {
     const view = at('hit_stand_win', 0)
     const first = await table(view, { deadlines: { '2': Date.now() + 1800 } })
-    await userEvent.click(target('tray-25'))
+    await userEvent.click(await target('tray-25'))
     await vi.waitFor(() => expect(first.onAction).toHaveBeenCalledWith({ kind: 'bet', amount: 25 }), { timeout: 1500 })
     expect(first.onAction).toHaveBeenCalledTimes(1)
     first.unmount()
     // under the minimum: the server's own timeout bets for me
     const under = await table(view, { deadlines: { '2': Date.now() + 1700 } })
-    await userEvent.click(target('tray-5'))
+    await userEvent.click(await target('tray-5'))
     await new Promise((r) => setTimeout(r, 500))
     expect(under.onAction).not.toHaveBeenCalled()
     under.unmount()
     // paused: nothing goes, and after the pause the new deadline counts (2 s to tap and pause before the
     // bet would go: a busy machine takes more than 200 ms for that)
     const paused = await table(view, { deadlines: { '2': Date.now() + 3500 } })
-    await userEvent.click(target('tray-25'))
+    await userEvent.click(await target('tray-25'))
     paused.rerender(view, { pausedAt: Date.now(), deadlines: { '2': Date.now() + 1700 } })
     await new Promise((r) => setTimeout(r, 500))
     expect(paused.onAction).not.toHaveBeenCalled()
@@ -354,14 +357,14 @@ describe('BlackjackEngineTable: my chaos cards', () => {
   it('my chaos cards fan out while bets are open; a tap lifts one to the stage with Guardar and Jogar; Jogar sends play_card', async () => {
     const { onAction } = await table(at('play_card_me', 0)) // Limite móvel, Dealer bêbado
     const s = sceneOf()!
-    await userEvent.click(target('chaos-1'))
+    await userEvent.click(await target('chaos-1'))
     const panel = await screen.findByRole('dialog', { name: 'Dealer bêbado' })
     expect(panel).toHaveTextContent('Pede até 18 ou para no 15. Vale a partir da próxima rodada.')
     const lifted = pickPose(s.layout!)
     await vi.waitFor(() => expect(s.world.cards.get(chaosKey(1))!.p[2]).toBeCloseTo(lifted.p[2], 2))
     await userEvent.click(within(panel).getByRole('button', { name: 'Guardar' }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    await userEvent.click(target('chaos-0'))
+    await userEvent.click(await target('chaos-0'))
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Limite móvel' })).getByRole('button', { name: 'Jogar' }))
     expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0 })
   })
@@ -369,7 +372,7 @@ describe('BlackjackEngineTable: my chaos cards', () => {
   it('a card outside playable_cards opens without Jogar and says why', async () => {
     const last = withYou({ ...at('play_card_me', 0), round: 10 }, { playable_cards: [] })
     const { rerender } = await table(last)
-    await userEvent.click(target('chaos-0'))
+    await userEvent.click(await target('chaos-0'))
     let panel = await screen.findByRole('dialog', { name: 'Limite móvel' })
     expect(panel).toHaveTextContent('Na última rodada uma carta não chega a valer')
     expect(within(panel).queryByRole('button', { name: 'Jogar' })).toBeNull()
@@ -392,10 +395,10 @@ describe('BlackjackEngineTable: my chaos cards', () => {
     // face up: the card's face looks at the camera (not turned over)
     for (let k = 0; k < 4; k++) expect(Math.abs(s.world.cards.get(chaosKey(k))!.q[0])).toBeLessThan(0.5)
     expect(screen.getByRole('timer')).toHaveTextContent('Mão cheia: descarte uma')
-    await userEvent.click(target('chaos-3'))
+    await userEvent.click(await target('chaos-3'))
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(cartouche()).toHaveTextContent('A nova entra; descarte uma das antigas')
-    await userEvent.click(target('chaos-0'))
+    await userEvent.click(await target('chaos-0'))
     const panel = await screen.findByRole('dialog', { name: 'Limite móvel' })
     await userEvent.click(within(panel).getByRole('button', { name: 'Descartar' }))
     expect(onAction).toHaveBeenCalledWith({ kind: 'discard_card', index: 0 })
@@ -408,19 +411,21 @@ describe('BlackjackEngineTable: keys and staging', () => {
     const s = sceneOf()!
     const rect = (el: HTMLElement) => [el.style.left, el.style.top, el.style.width, el.style.height].map((x) => Math.round(Number.parseFloat(x)))
     const of = (r: DOMRect | null) => [r!.x, r!.y, r!.width, r!.height].map(Math.round)
-    for (const den of [5, 25, 100, 500] as const) expect(rect(target(`tray-${den}`))).toEqual(of(s.screenRect({ kind: 'tray', den })))
-    expect(rect(target('circle'))).toEqual(of(s.screenRect({ kind: 'circle' })))
-    expect(rect(target('chaos-1'))).toEqual(of(s.screenRect({ kind: 'chaos', index: 1 })))
+    for (const den of [5, 25, 100, 500] as const) expect(rect(await target(`tray-${den}`))).toEqual(of(s.screenRect({ kind: 'tray', den })))
+    expect(rect(await target('circle'))).toEqual(of(s.screenRect({ kind: 'circle' })))
+    expect(rect(await target('chaos-1'))).toEqual(of(s.screenRect({ kind: 'chaos', index: 1 })))
     // a key press on a chip tosses it, on a chaos card lifts it
-    target('tray-100').focus()
+    const tray = await target('tray-100')
+    tray.focus()
     await userEvent.keyboard('{Enter}')
     expect(balance()).toHaveTextContent('900')
-    target('chaos-0').focus()
+    const card = await target('chaos-0')
+    card.focus()
     await userEvent.keyboard('{Enter}')
     expect(await screen.findByRole('dialog', { name: 'Limite móvel' })).toBeInTheDocument()
     // my turn: my cards
     rerender(at('hit_stand_win', 8))
-    await vi.waitFor(() => expect(rect(target('hand-0'))).toEqual(of(sceneOf()!.screenRect({ kind: 'myCards', hand: 0 }))))
+    await vi.waitFor(() => expect(rect(targetNow('hand-0'))).toEqual(of(sceneOf()!.screenRect({ kind: 'myCards', hand: 0 }))))
   })
 
   it('staging holds the room\'s victory screen until the ceremony ends', async () => {

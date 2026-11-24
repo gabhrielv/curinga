@@ -17,6 +17,7 @@ from app.db.repositories import rooms as repo
 from app.engine.blackjack.state import Action as BlackjackAction
 from app.engine.chess.board import square
 from app.engine.chess.state import Action as ChessAction
+from app.engine.poker.state import Action as PokerAction
 from app.services.games import BLACKJACK, CHESS, POKER, LogDecodeError
 from app.services.matches import MatchService
 from app.services.recovery import recover
@@ -76,6 +77,24 @@ def test_the_21_log_decodes_exactly_as_before() -> None:
     ):
         with pytest.raises(LogDecodeError):
             BLACKJACK.action_from_json(tampered)
+
+
+def test_an_old_poker_play_card_without_card2_decodes() -> None:
+    """A play stored before the upgrades has no card2: it reads back as "", and a play without one
+    is still stored without it. A Coringa+'s second card and a Três cartas+ pick read back too."""
+    row = {"kind": "play_card", "seat": 0, "index": 1, "card": "AS", "target": -1}
+    action = POKER.action_from_json(row)
+    assert action == PokerAction("play_card", 0, index=1, card="AS", card2="")
+    assert POKER.action_to_json(action) == row
+    two = {"kind": "play_card", "seat": 0, "index": 0, "card": "AS", "card2": "KD", "target": -1}
+    assert POKER.action_from_json(two).card2 == "KD"
+    assert POKER.action_to_json(POKER.action_from_json(two)) == two
+    pick = {"kind": "pick_card", "seat": 2, "index": 1}
+    assert POKER.action_from_json(pick) == PokerAction("pick_card", 2, index=1)
+    assert POKER.action_to_json(POKER.action_from_json(pick)) == pick
+    for tampered in (7, True, None):
+        with pytest.raises(LogDecodeError):
+            POKER.action_from_json({**two, "card2": tampered})
 
 
 @pytest.mark.parametrize(

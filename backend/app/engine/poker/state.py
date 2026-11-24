@@ -111,7 +111,12 @@ class Player:
     stats: Stats = field(default_factory=Stats)
     chaos_hand: tuple[str, ...] = ()  # secret: only the seat itself sees which cards
     wild: str | None = None  # this hand: the board card that is this seat's own wild (public)
-    wild_pending: bool = False  # this hand: a Coringa played before the flop, its card not chosen
+    # this hand: the cards a Coringa played before the flop still owes (1, or 2 for a Coringa+)
+    wild_pending: int = 0
+    wild2: str | None = None  # this hand: a Coringa+'s second board card (public)
+    pick: tuple[str, ...] = ()  # secret: a Três cartas+'s two cards, until the owner keeps one
+    # secret, this hand: the deck index and code of each card a Raio-X showed this seat
+    xray: tuple[tuple[int, str], ...] = ()
 
     @property
     def in_hand(self) -> bool:
@@ -141,6 +146,8 @@ class ShownHand:
     best: tuple[str, ...]
     wild: str | None = None  # the seat's own wild, which it was evaluated with
     wild_as: str | None = None  # what that wild stood for in ``best`` (see HandValue.wild_as)
+    wild2: str | None = None  # a Coringa+'s second wild
+    wild2_as: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -171,6 +178,9 @@ class SpyMark:
     spy: SeatId
     target: SeatId
     card: int  # secret: the index of the target's hole card the spy sees
+    both: bool = False  # Espiã+: the spy sees both of them
+    # secret: the codes the spy saw, as they were (a Troca afterwards does not change them)
+    seen: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -178,10 +188,11 @@ class ChaosPlay:
     """A chaos card played this hand. ``at`` is ``len(history)`` when it was played, so a seat
     can tell it already played one this turn."""
 
-    card_id: str
+    card_id: str  # the base id, also for an upgraded card
     owner: SeatId
     street: Street
     at: int
+    upgraded: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,12 +221,13 @@ class PokerState:
     plays: tuple[ChaosPlay, ...] = ()
     spies: tuple[SpyMark, ...] = ()
     inverted: bool = False  # this hand's pots go to the weakest hand
+    inverted_next: bool = False  # Mão invertida+: the next hand starts inverted too
     last_hand: HandResult | None = None
     recent_hands: tuple[HandResult, ...] = ()  # the last RECENT_HANDS results, oldest first
 
 
 ActionKind = Literal[
-    "fold", "check", "call", "raise", "all_in", "play_card", "choose_wild", "timeout"
+    "fold", "check", "call", "raise", "all_in", "play_card", "choose_wild", "pick_card", "timeout"
 ]
 
 
@@ -226,5 +238,6 @@ class Action:
     amount: int = 0  # raise: the seat's total bet for the street
     index: int = 0  # play_card: which card of the seat's chaos hand
     card: str = ""  # play_card: the board card a Coringa makes wild; choose_wild: a flop card
+    card2: str = ""  # play_card: a Coringa+'s second board card
     target: int = -1  # play_card: the seat an Espiã looks at
     timed_out: bool = False  # set by the server's timeout only; parse_action never reads it

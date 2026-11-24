@@ -110,8 +110,13 @@ def _substitutes(others: Sequence[str]) -> list[str]:
     return [rank + suit for suit in suits for rank in RANKS]
 
 
-def hand_key(cards: Sequence[str], wild: str | None = None) -> Key:
-    """Strength of the best five among ``cards``; ``wild`` (one of them) stands for any card."""
+def hand_key(cards: Sequence[str], wild: str | None = None, wild2: str | None = None) -> Key:
+    """Strength of the best five among ``cards``; ``wild`` (one of them) stands for any card, and
+    so does ``wild2`` (a Coringa+'s second card): every code is tried for it."""
+    if wild2 is not None and wild2 in cards and wild2 != wild:
+        others = list(cards)
+        others.remove(wild2)
+        return max(hand_key([*others, code], wild) for code in new_deck())
     if wild is None or wild not in cards:
         return _key(cards)
     others = list(cards)
@@ -126,18 +131,26 @@ class HandValue:
     # The card the wild stands for in ``best`` (None without a wild in it). Its rank always counts;
     # its suit only when the hand needs one (a flush), else it is the suit the evaluator tried.
     wild_as: str | None = None
+    wild2_as: str | None = None  # the same for a Coringa+'s second card
 
     @property
     def category(self) -> Category:
         return Category(self.key[0])
 
 
-def best_five(cards: Sequence[str], wild: str | None = None) -> HandValue:
+def best_five(cards: Sequence[str], wild: str | None = None, wild2: str | None = None) -> HandValue:
     """The best hand and the five cards that make it (for the showdown)."""
-    key = hand_key(cards, wild)
+    key = hand_key(cards, wild, wild2)
     for combo in combinations(cards, min(5, len(cards))):
-        if hand_key(combo, wild) == key:
-            return HandValue(key, tuple(combo), _wild_value(combo, wild, key))
+        if hand_key(combo, wild, wild2) == key:
+            if wild2 is None or wild2 not in combo or wild2 == wild:
+                return HandValue(key, tuple(combo), _wild_value(combo, wild, key))
+            others = list(combo)
+            others.remove(wild2)
+            for code in new_deck():  # the first code for the second wild that keeps the key
+                if hand_key([*others, code], wild) == key:
+                    first = _wild_value([*others, code], wild, key)
+                    return HandValue(key, tuple(combo), first, code)
     raise AssertionError("unreachable: some five cards make the best hand")
 
 
