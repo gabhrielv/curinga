@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from app.engine.poker.hands import Category, best_five, compare, hand_key, new_deck
 
@@ -112,3 +114,19 @@ def test_best_five_has_no_wild_value_without_a_wild() -> None:
     assert best_five(hand("AS AH AD KC 2S 9H 7C")).wild_as is None
     # A wild that is not among the cards stands for nothing.
     assert best_five(hand("AS AH AD KC 2S 9H 7C"), wild="5D").wild_as is None
+
+
+def _two_wilds_by_every_code(cards: list[str], wild: str, wild2: str) -> tuple[int, ...]:
+    """The plain definition: every one of the 52 codes for the second wild."""
+    others = list(cards)
+    others.remove(wild2)
+    return max(hand_key([*others, code], wild) for code in new_deck())
+
+
+@given(st.lists(st.sampled_from(new_deck()), min_size=7, max_size=8, unique=True))
+@settings(max_examples=60, deadline=None)
+def test_two_wilds_search_only_the_codes_that_can_matter(cards: list[str]) -> None:
+    """Coringa+: the second wild tries the rarest suit and the suits a flush could use, not all
+    52 codes, and finds the same best hand."""
+    wild, wild2 = cards[0], cards[1]
+    assert hand_key(cards, wild, wild2) == _two_wilds_by_every_code(cards, wild, wild2)
