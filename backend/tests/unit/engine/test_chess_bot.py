@@ -251,3 +251,87 @@ def test_the_search_beats_a_random_mover_in_every_one_of_100_games(
     monkeypatch.setitem(LEVELS, "beginner", replace(LEVELS["beginner"], wobble=0))
     games = range(batch * 10, batch * 10 + 10)
     assert [n for n in games if play_against_random(n % 2, n) != (n % 2,)] == []
+
+
+# ---------------------------------------------------------------- the wave 1 cards (Task 14)
+from app.engine.catalog import WAVE1_CATALOG  # noqa: E402
+from app.engine.chess.events import HASTE  # noqa: E402
+from app.engine.chess.movegen import attacks_from  # noqa: E402
+from app.engine.chess.rules import position_key  # noqa: E402
+from app.engine.chess.state import ChessState  # noqa: E402
+from app.engine.events.catalog import ActiveEvent  # noqa: E402
+
+RW = ChessRules(WAVE1_CATALOG)
+
+
+def wave_at(fen: str, **pos_fields: object) -> ChessState:
+    state = RW.setup(ChessConfig(white=0), bytes(16))
+    pos = replace(from_fen(fen), **pos_fields)  # type: ignore[arg-type]
+    return replace(state, pos=pos, seen=(position_key(pos, state.scheduler),))
+
+
+def wave_decide(state: ChessState, level: str = "club") -> dict[str, object]:
+    seat = RW.seat_to_move(state)
+    payload = decide(RW.view(state, seat), level, rng())
+    assert payload is not None
+    return payload
+
+
+def wave_apply(state: ChessState, payload: dict[str, object]) -> ChessState:
+    seat = RW.seat_to_move(state)
+    return RW.apply(state, RW.parse_action(seat, payload)).state
+
+
+def test_ai_never_moves_onto_or_through_a_wall() -> None:
+    walls = frozenset({square("a4"), square("e3")})
+    state = wave_at("4k3/8/8/8/8/8/8/R1B1K3 w - - 0 1", walls=walls)
+    view = RW.view(state, 0)
+    assert position_from_view(view).walls == walls
+    for level in LEVELS:
+        payload = decide(view, level, rng())
+        assert payload is not None
+        legal = {(m["from"], m["to"]) for m in view["you"]["moves"]}
+        assert (payload["from"], payload["to"]) in legal
+        assert payload["to"] not in ("a4", "a5", "a6", "a7", "a8", "e3", "f4", "g5", "h6")
+
+
+def test_ai_does_not_count_a_shielded_piece_as_hanging() -> None:
+    fen = "4k3/8/8/3r4/8/8/8/3QK3 w - - 0 1"  # the rook hangs to the queen, unless shielded
+    plain = from_fen(fen)
+    shielded = replace(plain, shielded=frozenset({square("d5")}))
+    view = RW.view(wave_at(fen, shielded=frozenset({square("d5")})), 0)
+    assert position_from_view(view).shielded == {square("d5")}
+    _, won, _ = Searcher(5_000).best(plain, legal_moves(plain))
+    _, kept, _ = Searcher(5_000).best(shielded, legal_moves(shielded))
+    assert won - kept > 300  # without the shield the search wins the rook; with it, not
+    assert uci(searched(shielded)) != "d1d5"
+
+
+def test_ai_promotes_on_the_coronation_rank() -> None:
+    state = wave_at("4k3/8/8/4P3/8/8/8/4K3 w - - 0 1", promo_rows=(2, 5))
+    view = RW.view(state, 0)
+    assert view["terrain"]["promotion_ranks"] == {"white": 6, "black": 3}
+    assert position_from_view(view).promo_rows == (2, 5)
+    payload = decide(view, "club", rng())
+    assert payload == {"kind": "move", "from": "e5", "to": "e6", "promotion": "q"}
+
+
+def test_ai_uses_haste_to_save_two_forked_pieces() -> None:
+    """The black knight on c3 forks the queen on d1 and the rook on e2; with a Pressa white
+    takes both out of its reach."""
+    state = wave_at("7k/8/8/8/8/2n5/4R3/3Q3K w - - 0 1")
+    event = ActiveEvent(HASTE, {}, 0, 1)
+    card = WAVE1_CATALOG.get(HASTE)
+    assert card.on_activate is not None
+    state = card.on_activate(state, event)
+    state = replace(state, scheduler=replace(state.scheduler, active=(event,), pool=()))
+    state = wave_apply(state, wave_decide(state))
+    assert RW.seat_to_move(state) == 0 and state.hasting == 0
+    state = wave_apply(state, wave_decide(state))
+    assert RW.seat_to_move(state) == 1
+    board = state.pos.board
+    reach = set(attacks_from(board, square("c3")))
+    mine = {
+        sq for sq, p in enumerate(board) if p and (p >> 1) & 1 == WHITE and sq != state.pos.kings[0]
+    }
+    assert len(mine) == 2 and not mine & reach
