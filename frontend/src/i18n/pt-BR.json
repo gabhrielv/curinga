@@ -337,19 +337,53 @@
     "blackjack": {
       "moving_target": {
         "name": "Limite móvel",
-        "desc": "O alvo vira {{target}} nesta rodada. O dealer para em {{stand}}."
+        "desc": "O alvo vira {{target}} nesta rodada. O dealer para em {{stand}}.",
+        "up": "Você escolhe o alvo: 19 ou 25."
       },
       "cursed_card": {
         "name": "Carta amaldiçoada",
-        "desc": "Uma carta do sapato está marcada. Quem recebê-la paga 1 aposta extra."
+        "desc": "Uma carta do sapato está marcada. Quem recebê-la paga 1 aposta extra.",
+        "up": "Se o dealer receber a carta amaldiçoada, quem jogou ganha 1 aposta extra."
       },
       "drunk_dealer": {
         "name": "Dealer bêbado",
-        "desc": "O dealer para em {{threshold}} nesta rodada."
+        "desc": "O dealer para em {{threshold}} nesta rodada.",
+        "up": "Você escolhe: o dealer pede até 18 ou para no 15."
       },
       "bust_insurance": {
         "name": "Seguro de estouro",
-        "desc": "Descarte a última carta recebida uma vez nesta partida."
+        "desc": "Descarte a última carta recebida uma vez nesta partida.",
+        "up": "Dois usos."
+      },
+      "gala_round": {
+        "name": "Rodada de gala",
+        "desc": "Nesta rodada, toda vitória paga o dobro (2:1; natural 3:1).",
+        "up": "Dura 2 rodadas."
+      },
+      "white_flag": {
+        "name": "Bandeira branca",
+        "desc": "Rendição: com as 2 primeiras cartas, antes de pedir, você desiste da mão e recebe metade da aposta.",
+        "up": "Também depois de pedir."
+      },
+      "free_split": {
+        "name": "Divisão livre",
+        "desc": "Divide quaisquer 2 primeiras cartas (mesmo diferentes) e divide de novo, até 4 mãos.",
+        "up": "O Ás dividido joga normal (pode pedir)."
+      },
+      "face_up": {
+        "name": "Carta virada",
+        "desc": "A carta escondida do dealer sai virada para cima.",
+        "up": "Dura 2 rodadas."
+      },
+      "five_card_rule": {
+        "name": "Regra dos cinco",
+        "desc": "Uma mão com 5 cartas sem estourar vence na hora, 1:1.",
+        "up": "Paga 2:1."
+      },
+      "joker": {
+        "name": "Curinga",
+        "desc": "A 1ª carta de cada jogador é um curinga: vale de 1 a 11, o que der o melhor total, com qualquer alvo. O dealer não recebe.",
+        "up": "Dura 2 rodadas."
       }
     },
     "title": "Eventos de caos",
@@ -357,36 +391,108 @@
       "wild_card": {
         "name": "Coringa",
         "desc": "Quem jogou escolhe uma carta da mesa que vale qualquer carta, só para si, nesta mão.",
-        "rule": "Uma carta da mesa vira curinga só para quem jogou"
+        "rule": "Uma carta da mesa vira curinga só para quem jogou",
+        "up": "Dois curingas: escolhe duas cartas da mesa."
       },
       "inverted_hand": {
         "name": "Mão invertida",
         "desc": "No showdown, a mão mais fraca leva cada pote.",
-        "rule": "Nesta mão, cada pote vai para a mão mais fraca"
+        "rule": "Nesta mão, cada pote vai para a mão mais fraca",
+        "up": "Vale nesta mão e na seguinte."
       },
       "spy_card": {
         "name": "Carta espiã",
         "desc": "Quem jogou vê uma das cartas de um adversário nesta mão.",
-        "rule": "Quem jogou vê uma carta de outro jogador"
+        "rule": "Quem jogou vê uma carta de outro jogador",
+        "up": "Vê as duas cartas do adversário."
       },
       "three_cards": {
         "name": "Três cartas",
         "desc": "Quem jogou recebe uma terceira carta nesta mão.",
-        "rule": "Quem jogou recebe uma 3ª carta"
+        "rule": "Quem jogou recebe uma 3ª carta",
+        "up": "Vê as 2 próximas cartas do baralho e fica com uma."
+      },
+      "swap": {
+        "name": "Troca",
+        "desc": "Troca uma das suas cartas pela próxima do baralho; a outra fica.",
+        "up": "Troca as duas."
+      },
+      "burn": {
+        "name": "Queima",
+        "desc": "A próxima carta que iria para a mesa é descartada fechada, e sai a seguinte.",
+        "up": "Queima as 2 próximas."
+      },
+      "gag": {
+        "name": "Mordaça",
+        "desc": "Até o fim desta rodada de apostas, ninguém (nem você) pode aumentar: só passar, pagar ou desistir.",
+        "up": "Vale até o fim da mão."
+      },
+      "xray": {
+        "name": "Raio-X",
+        "desc": "Você vê a próxima carta que vai sair na mesa.",
+        "up": "Vê as 2 próximas."
+      },
+      "safety_net": {
+        "name": "Rede",
+        "desc": "Se você perder o showdown desta mão, metade do que você pôs no pote volta para você, antes da divisão. Desistir não ativa.",
+        "up": "Volta 3/4."
+      },
+      "step_up": {
+        "name": "Degrau",
+        "desc": "No showdown, a sua combinação conta uma categoria acima (par vira dois pares, sequência vira flush…). Contra uma mão de verdade dessa categoria, a de verdade vence.",
+        "up": "Ganha também os empates na categoria nova."
       }
     },
     "chess": {
       "lava": {
         "name": "Lava",
-        "desc": "Quem terminar o lance nela queima no 2º turno"
+        "desc": "Quem terminar o lance nela queima no 2º turno",
+        "up": "6 casas em vez de 4."
       },
       "ice": {
         "name": "Gelo",
-        "desc": "Prende a peça que pega; quem parar nele escorrega"
+        "desc": "Prende a peça que pega; quem parar nele escorrega",
+        "up": "6 casas em vez de 4."
       },
       "fog": {
         "name": "Névoa",
-        "desc": "A metade do adversário some na névoa"
+        "desc": "A metade do adversário some na névoa",
+        "up": "Dura 2 turnos."
+      },
+      "role_swap": {
+        "name": "Troca de papéis",
+        "desc": "Uma peça de cada lado vira outra por 3 turnos do dono.",
+        "up": "Dura 5 turnos."
+      },
+      "mutation": {
+        "name": "Mutação",
+        "desc": "Os peões também podem promover a chanceler (torre + cavalo) ou arcebispo (bispo + cavalo).",
+        "up": "Dura 10 turnos."
+      },
+      "metamorphosis": {
+        "name": "Metamorfose",
+        "desc": "Escolha 1 de 3 transformações para uma das suas peças.",
+        "up": "4 ofertas em vez de 3."
+      },
+      "wall": {
+        "name": "Muralha",
+        "desc": "2 casas vazias perto da luta viram muralha: nenhuma peça entra nem atravessa; o cavalo salta por cima.",
+        "up": "3 casas."
+      },
+      "shield": {
+        "name": "Escudo",
+        "desc": "A próxima peça que você mover fica blindada: não pode ser capturada.",
+        "up": "Dura 3 turnos."
+      },
+      "coronation": {
+        "name": "Coroação",
+        "desc": "O peão promove ao terminar o lance na 6ª fileira (3ª para as pretas).",
+        "up": "5ª fileira (4ª para as pretas)."
+      },
+      "haste": {
+        "name": "Pressa",
+        "desc": "Dois lances seguidos na sua vez; o 2º não captura nem dá xeque. Se o 1º dá xeque, não há 2º.",
+        "up": "O 2º lance pode capturar."
       }
     }
   },

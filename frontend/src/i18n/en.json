@@ -337,19 +337,53 @@
     "blackjack": {
       "moving_target": {
         "name": "Moving target",
-        "desc": "The target becomes {{target}} this round. The dealer stands on {{stand}}."
+        "desc": "The target becomes {{target}} this round. The dealer stands on {{stand}}.",
+        "up": "You choose the target: 19 or 25."
       },
       "cursed_card": {
         "name": "Cursed card",
-        "desc": "A card in the shoe is marked. Whoever gets it pays one extra bet."
+        "desc": "A card in the shoe is marked. Whoever gets it pays one extra bet.",
+        "up": "If the dealer is dealt the cursed card, whoever played it wins one extra bet."
       },
       "drunk_dealer": {
         "name": "Drunk dealer",
-        "desc": "The dealer stands on {{threshold}} this round."
+        "desc": "The dealer stands on {{threshold}} this round.",
+        "up": "You choose: the dealer hits to 18 or stands on 15."
       },
       "bust_insurance": {
         "name": "Bust insurance",
-        "desc": "Discard your last card once this match."
+        "desc": "Discard your last card once this match.",
+        "up": "Two uses."
+      },
+      "gala_round": {
+        "name": "Gala round",
+        "desc": "This round every win pays double (2:1; a natural 3:1).",
+        "up": "Lasts 2 rounds."
+      },
+      "white_flag": {
+        "name": "White flag",
+        "desc": "Surrender: with your first 2 cards, before hitting, you give up the hand and get half your bet back.",
+        "up": "Also after hitting."
+      },
+      "free_split": {
+        "name": "Free split",
+        "desc": "Split any first 2 cards (even different ones) and split again, up to 4 hands.",
+        "up": "A split ace plays on (it may hit)."
+      },
+      "face_up": {
+        "name": "Face up",
+        "desc": "The dealer's hole card is dealt face up.",
+        "up": "Lasts 2 rounds."
+      },
+      "five_card_rule": {
+        "name": "Five-card rule",
+        "desc": "A hand of 5 cards that does not bust wins at once, 1:1.",
+        "up": "Pays 2:1."
+      },
+      "joker": {
+        "name": "Joker",
+        "desc": "Each player's 1st card is a joker: worth 1 to 11, whatever makes the best total, under any target. The dealer gets none.",
+        "up": "Lasts 2 rounds."
       }
     },
     "title": "Chaos events",
@@ -357,36 +391,108 @@
       "wild_card": {
         "name": "Wild card",
         "desc": "Whoever played it picks a board card that counts as any card, for them alone, this hand.",
-        "rule": "A board card turns wild for whoever played it"
+        "rule": "A board card turns wild for whoever played it",
+        "up": "Two wilds: pick two board cards."
       },
       "inverted_hand": {
         "name": "Inverted hand",
         "desc": "At the showdown the weakest hand takes each pot.",
-        "rule": "This hand, each pot goes to the weaker hand"
+        "rule": "This hand, each pot goes to the weaker hand",
+        "up": "Lasts this hand and the next."
       },
       "spy_card": {
         "name": "Spy card",
         "desc": "Whoever played it sees one of an opponent's cards this hand.",
-        "rule": "Whoever played it sees another player's card"
+        "rule": "Whoever played it sees another player's card",
+        "up": "See both of the opponent's cards."
       },
       "three_cards": {
         "name": "Three cards",
         "desc": "Whoever played it gets a third card this hand.",
-        "rule": "Whoever played it gets a 3rd card"
+        "rule": "Whoever played it gets a 3rd card",
+        "up": "See the next 2 cards of the deck and keep one."
+      },
+      "swap": {
+        "name": "Swap",
+        "desc": "Swap one of your cards for the next one in the deck; the other stays.",
+        "up": "Swap both."
+      },
+      "burn": {
+        "name": "Burn",
+        "desc": "The next card that would go to the board is burned face down, and the one after comes out.",
+        "up": "Burn the next 2."
+      },
+      "gag": {
+        "name": "Gag",
+        "desc": "Until this betting round ends, nobody (you included) may raise: only check, call or fold.",
+        "up": "Lasts until the hand ends."
+      },
+      "xray": {
+        "name": "X-ray",
+        "desc": "You see the next card that will come out on the board.",
+        "up": "See the next 2."
+      },
+      "safety_net": {
+        "name": "Safety net",
+        "desc": "If you lose this hand's showdown, half of what you put in the pot comes back to you, before the split. Folding does not trigger it.",
+        "up": "3/4 comes back."
+      },
+      "step_up": {
+        "name": "Step up",
+        "desc": "At the showdown your hand counts one category higher (a pair becomes two pair, a straight a flush…). Against a real hand of that category, the real one wins.",
+        "up": "Also wins the ties in the new category."
       }
     },
     "chess": {
       "lava": {
         "name": "Lava",
-        "desc": "A piece that ends its move on it burns on the 2nd turn"
+        "desc": "A piece that ends its move on it burns on the 2nd turn",
+        "up": "6 squares instead of 4."
       },
       "ice": {
         "name": "Ice",
-        "desc": "Holds the piece it forms under; a piece that stops on it slides"
+        "desc": "Holds the piece it forms under; a piece that stops on it slides",
+        "up": "6 squares instead of 4."
       },
       "fog": {
         "name": "Fog",
-        "desc": "The other side's half disappears in the fog"
+        "desc": "The other side's half disappears in the fog",
+        "up": "Lasts 2 turns."
+      },
+      "role_swap": {
+        "name": "Role swap",
+        "desc": "One piece on each side becomes another for 3 of its owner's turns.",
+        "up": "Lasts 5 turns."
+      },
+      "mutation": {
+        "name": "Mutation",
+        "desc": "Pawns may also promote to a chancellor (rook + knight) or an archbishop (bishop + knight).",
+        "up": "Lasts 10 turns."
+      },
+      "metamorphosis": {
+        "name": "Metamorphosis",
+        "desc": "Pick 1 of 3 transformations for one of your pieces.",
+        "up": "4 offers instead of 3."
+      },
+      "wall": {
+        "name": "Wall",
+        "desc": "2 empty squares near the fight become walls: no piece enters or crosses them; a knight jumps over.",
+        "up": "3 squares."
+      },
+      "shield": {
+        "name": "Shield",
+        "desc": "The next piece you move is shielded: it cannot be captured.",
+        "up": "Lasts 3 turns."
+      },
+      "coronation": {
+        "name": "Coronation",
+        "desc": "A pawn promotes when it ends its move on the 6th rank (the 3rd for black).",
+        "up": "The 5th rank (the 4th for black)."
+      },
+      "haste": {
+        "name": "Haste",
+        "desc": "Two moves in a row on your turn; the 2nd neither captures nor gives check. If the 1st gives check, there is no 2nd.",
+        "up": "The 2nd move may capture."
       }
     }
   },

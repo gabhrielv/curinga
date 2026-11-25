@@ -48,6 +48,24 @@ describe('translations', () => {
   const pt = leaves(ptBR)
   const eng = leaves(en)
 
+  // Wave 1 (spec 2026-11-24): every card of the three games has a name, a rule and its upgrade.
+  const WAVE1: Record<string, string[]> = {
+    blackjack: ['moving_target', 'cursed_card', 'drunk_dealer', 'bust_insurance', 'gala_round', 'white_flag', 'free_split', 'face_up', 'five_card_rule', 'joker'],
+    poker: ['wild_card', 'inverted_hand', 'spy_card', 'three_cards', 'swap', 'burn', 'gag', 'xray', 'safety_net', 'step_up'],
+    chess: ['lava', 'ice', 'fog', 'role_swap', 'mutation', 'metamorphosis', 'wall', 'shield', 'coronation', 'haste'],
+  }
+
+  it('has the words of every wave 1 card in both languages', () => {
+    for (const [game, cards] of Object.entries(WAVE1)) {
+      for (const card of cards) {
+        for (const part of ['name', 'desc', 'up']) {
+          const key = `events.${game}.${card}.${part}`
+          expect({ key, pt: Boolean(pt.get(key)), en: Boolean(eng.get(key)) }).toEqual({ key, pt: true, en: true })
+        }
+      }
+    }
+  })
+
   it('has the same keys in PT-BR and EN', () => {
     expect([...eng.keys()].sort()).toEqual([...pt.keys()].sort())
   })
