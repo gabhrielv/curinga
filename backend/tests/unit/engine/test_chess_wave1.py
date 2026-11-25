@@ -6,7 +6,15 @@ from dataclasses import replace
 
 from app.engine.catalog import CATALOG, WAVE1_CATALOG
 from app.engine.chess.board import Position, square
-from app.engine.chess.events import CORONATION, ICE, LAVA, WALL, _wall_on
+from app.engine.chess.events import (
+    CORONATION,
+    HASTE,
+    ICE,
+    LAVA,
+    SHIELD,
+    WALL,
+    _wall_on,
+)
 from app.engine.chess.movegen import in_check, legal_moves
 from app.engine.chess.rules import ChessRules, position_key
 from app.engine.chess.state import Action, ChessConfig, ChessState, HandRule
@@ -176,3 +184,143 @@ def test_promotion_rows_go_back_on_expiry() -> None:
     assert state.pos.promo_rows == (3, 4)  # three turns
     state = play(state, "d2d3 d7d6")
     assert state.pos.promo_rows == (0, 7)
+
+
+# ----------------------------------------------------------------------------------- Escudo
+def shielded(fen: str, squares: str, **terrain: str) -> Position:
+    pos = position(fen, **terrain)
+    return replace(pos, shielded=frozenset(square(s) for s in squares.split()))
+
+
+def with_event(
+    state: ChessState, card_id: str, owner: int | None = None, upgraded: bool = False
+) -> ChessState:
+    """The event is active now (it activated at the last boundary), as the scheduler leaves it."""
+    card = WAVE1_CATALOG.get(card_id)
+    event = ActiveEvent(card_id, {}, owner, card.duration_for(upgraded), upgraded=upgraded)
+    assert card.on_activate is not None
+    state = card.on_activate(state, event)
+    return replace(state, scheduler=replace(state.scheduler, active=(event,), pool=()))
+
+
+def test_a_shielded_piece_cannot_be_captured() -> None:
+    queen = shielded("4k3/8/8/3p4/8/8/8/3QK3 w - - 0 1", "d5")
+    assert "d5" not in targets(queen, "d1") and "d4" in targets(queen, "d1")
+    passant = replace(shielded("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1", "d5"))
+    assert "d6" not in targets(passant, "e5")
+    assert "d6" in targets(position("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 1"), "e5")
+    # on the Ice a slide stops before a shielded piece instead of knocking it out
+    iced = shielded("4k3/8/8/p7/8/8/8/R3K3 w - - 0 1", "a5", ice="a4")
+    assert targets(iced, "a1")["a4"] == "a4"
+
+
+def test_a_check_by_a_shielded_piece_must_be_met_another_way() -> None:
+    plain = position("R3r2k/8/8/8/8/8/8/4K3 w - - 0 1")
+    assert in_check(plain) and "e8" in targets(plain, "a8")
+    pos = shielded("R3r2k/8/8/8/8/8/8/4K3 w - - 0 1", "e8")
+    assert in_check(pos)  # a shielded piece still gives check
+    assert "e8" not in targets(pos, "a8")  # capturing it is not legal
+    assert set(targets(pos, "e1")) == {"d1", "d2", "f1", "f2"}  # the king flees
+
+
+def test_drawn_shield_marks_the_next_piece_of_each_side() -> None:
+    assert with_event(friends(), SHIELD).shield_next == (True, True)
+    assert with_event(friends(), SHIELD, owner=0).shield_next == (True, False)
+
+
+def test_the_shield_follows_the_piece_and_lasts_two_turns() -> None:
+    state = with_event(friends(), SHIELD)
+    state = play(state, "g1f3 g8f6")
+    assert state.pos.shielded == {square("f3"), square("f6")}
+    assert state.shield_next == (False, False)
+    assert RW.view(state, 0)["marks"]["shielded"] == ["f6", "f3"]
+    state = play(state, "f3e5")
+    assert state.pos.shielded == {square("e5"), square("f6")}  # the mark moves with the knight
+    state = mv(state, "f6e4")  # the second boundary: it expires
+    assert state.pos.shielded == frozenset() and state.scheduler.active == ()
+
+
+def test_shield_plus_lasts_three() -> None:
+    assert WAVE1_CATALOG.get(SHIELD).duration_for(True) == 3
+    state = with_event(friends(), SHIELD, owner=0, upgraded=True)
+    state = play(state, "g1f3 g8f6 b1c3 b8c6")
+    assert state.pos.shielded == {square("f3")}  # only the owner's piece
+    state = play(state, "e2e3 e7e6")
+    assert state.pos.shielded == frozenset()
+
+
+# ------------------------------------------------------------------------------------ Pressa
+def test_haste_moves_twice() -> None:
+    card = WAVE1_CATALOG.get(HASTE)
+    assert (card.rarity.value, card.duration) == ("legendary", 1)
+    state = with_event(friends(), HASTE)
+    assert state.haste == (True, True) and RW.view(state, 1)["haste"] == [True, True]
+    state = mv(state, "e2e4")
+    assert RW.seat_to_move(state) == 0 and state.pos.ep == -1
+    assert RW.view(state, 0)["haste"] == [False, True]
+    state = mv(state, "d2d4")
+    assert RW.seat_to_move(state) == 1
+    state = play(state, "e7e5 d7d5")  # black's haste too
+    assert RW.seat_to_move(state) == 0 and len(state.history) == 4
+
+
+def _second_moves(state: ChessState) -> set[str]:
+    from app.engine.chess.board import square_name
+
+    return {square_name(m.frm) + square_name(m.to) for m in RW.legal_moves(state, 0)}
+
+
+def test_haste_second_move_never_captures_or_checks() -> None:
+    state = with_event(at("4k3/8/8/p7/8/8/8/R3K3 w - - 0 1"), HASTE, owner=0)
+    state = mv(state, "a1a2")
+    seconds = _second_moves(state)
+    assert "a2a5" not in seconds  # a capture
+    assert "a2e2" not in seconds  # a check
+    assert {"a2a3", "a2b2", "e1d1"} <= seconds
+    you = RW.view(state, 0)["you"]
+    assert {m["from"] + m["to"] for m in you["moves"]} == seconds
+
+
+def test_haste_plus_second_move_may_capture() -> None:
+    state = with_event(at("4k3/8/8/p7/8/8/8/R3K3 w - - 0 1"), HASTE, owner=0, upgraded=True)
+    state = mv(state, "a1a2")
+    seconds = _second_moves(state)
+    assert "a2a5" in seconds and "a2e2" not in seconds
+
+
+def test_a_checking_first_move_ends_the_haste() -> None:
+    state = with_event(at("4k3/8/8/8/8/8/8/R3K3 w - - 0 1"), HASTE, owner=0)
+    state = mv(state, "a1a8")
+    assert RW.seat_to_move(state) == 1 and state.haste == (False, False)
+
+
+def test_haste_with_no_second_move_passes_the_turn() -> None:
+    state = with_event(at("8/8/8/p7/8/1b6/P1k5/K7 w - - 0 1"), HASTE, owner=0)
+    state = mv(state, "a2a4")  # nothing quiet is left to play: the turn passes
+    assert RW.seat_to_move(state) == 1 and state.phase.value == "playing"
+
+
+def test_no_card_is_played_between_the_two_moves() -> None:
+    state = replace(with_event(friends(), HASTE, owner=0), hands=(("chess.fog",), ()))
+    assert RW.playable_indices(state, 0) == (0,)
+    assert RW.playable_indices(mv(state, "e2e4"), 0) == ()
+
+
+def test_one_boundary_per_full_move_with_haste() -> None:
+    state = with_event(friends(), HASTE)
+    turn = state.scheduler.turn
+    state = play(state, "e2e4 d2d4")
+    assert state.scheduler.turn == turn  # no boundary between white's two moves
+    state = mv(state, "e7e5")
+    assert state.scheduler.turn == turn  # black's first move keeps the turn too
+    state = mv(state, "d7d5")
+    assert state.scheduler.turn == turn + 1 and state.haste == (False, False)
+
+
+def test_the_chaos_timers_count_a_haste_as_one_turn() -> None:
+    from app.engine.chess import chaos
+
+    state = with_event(friends(), HASTE, owner=0)
+    before = chaos.plies(state)
+    state = play(state, "e2e4 d2d4")
+    assert chaos.plies(state) == before + 1 and len(state.history) == 2
