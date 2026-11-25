@@ -18,5 +18,6 @@ WAVE1_CATALOG = Catalog(
         *POKER_CARDS,
         *WAVE1_POKER_CARDS,
         *wave1_chess_cards(),
-    )
+    ),
+    require_upgrades=True,  # every card of the wave has its upgrade (wave 1 spec §3)
 )

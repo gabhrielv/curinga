@@ -77,3 +77,39 @@ def test_catalog_rejects_unknown_trigger_kind() -> None:
 def test_catalog_rejects_self_incompatibility() -> None:
     with pytest.raises(CatalogError, match="itself"):
         Catalog([card("a", incompatible_with=frozenset({"a"}))])
+
+
+WAVE1_IDS = {
+    "blackjack": {
+        "moving_target", "cursed_card", "drunk_dealer", "bust_insurance", "gala_round",
+        "white_flag", "free_split", "face_up", "five_card_rule", "joker",
+    },
+    "poker": {
+        "wild_card", "inverted_hand", "spy_card", "three_cards", "swap",
+        "burn", "gag", "xray", "safety_net", "step_up",
+    },
+    "chess": {
+        "lava", "ice", "fog", "role_swap", "mutation",
+        "metamorphosis", "wall", "shield", "coronation", "haste",
+    },
+}  # fmt: skip
+
+
+def test_the_wave_catalog_has_ten_cards_per_game_each_with_an_upgrade() -> None:
+    """Wave 1 spec §3-§6: ten cards per game, 5 common, 4 rare and 1 legendary, every one with
+    its upgrade (the catalog refuses a card without one)."""
+    from collections import Counter
+    from dataclasses import replace
+
+    from app.engine.catalog import WAVE1_CATALOG
+    from app.engine.events.catalog import Catalog, CatalogError, ChaosCardDef
+
+    for game, ids in WAVE1_IDS.items():
+        cards = WAVE1_CATALOG.for_game(game)
+        assert {c.id.removeprefix(f"{game}.") for c in cards} == ids
+        assert Counter(c.rarity.value for c in cards) == {"common": 5, "rare": 4, "legendary": 1}
+        assert all(c.upgrade is not None for c in cards)
+    bare = replace(WAVE1_CATALOG.get("chess.haste"), upgrade=None)
+    others: list[ChaosCardDef] = [c for c in WAVE1_CATALOG.all() if c.id != "chess.haste"]
+    with pytest.raises(CatalogError, match="every card needs an upgrade"):
+        Catalog([*others, bare], require_upgrades=True)
