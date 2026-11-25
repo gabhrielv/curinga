@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 
 from app.engine.bots.chess_eval import LAVA_RISK, LOCK_COST, evaluate, value
 from app.engine.chess.board import BLACK, Position, kind_of
+from app.engine.chess.chaos import haste_moves
 from app.engine.chess.movegen import (
     CAPTURE,
     Move,
@@ -49,7 +50,18 @@ class Pending:
 
 
 def _key(pos: Position) -> TTKey:
-    return (pos.board, pos.turn, pos.castling, pos.ep, pos.lava, pos.ice, pos.locked)
+    return (
+        pos.board,
+        pos.turn,
+        pos.castling,
+        pos.ep,
+        pos.lava,
+        pos.ice,
+        pos.locked,
+        pos.walls,
+        pos.shielded,
+        pos.promo_rows,
+    )
 
 
 class Searcher:
@@ -96,6 +108,42 @@ class Searcher:
                 break
         move, score = ranked[0]
         return move, score, ranked
+
+    def best_pair(self, pos: Position, roots: Sequence[Move], depth: int = 3) -> Move | None:
+        """Pressa: each first move scored with the best second move after it (never a check,
+        never a capture: the view does not say whether the haste is upgraded), then the reply
+        searched at ``depth - 2``. A first move that gives check, or leaves no second move,
+        ends the haste and is searched as usual. Deepens while the budget lasts; None when even
+        the first depth does not fit (the caller searches as usual)."""
+        best: Move | None = None
+        for d in range(2, depth + 1):
+            try:
+                best = self._pair_root(pos, roots, d)
+            except _OutOfBudget:
+                break
+        return best
+
+    def _pair_root(self, pos: Position, roots: Sequence[Move], depth: int) -> Move:
+        """The first move of the best pair; each second move needs only to beat the best pair
+        found so far (a fail-low score is a bound below it, which is enough to discard it)."""
+        best_move, best_score = roots[0], -MATE * 2
+        for first in roots:
+            raw = make(pos, first)  # the turn stays: no boundary between the two moves
+            kept = replace(raw, turn=pos.turn, ep=-1, fullmove=pos.fullmove)
+            seconds = [] if in_check(raw) else haste_moves(kept, captures=False)
+            if seconds:
+                score = -MATE * 2
+                for second in seconds:
+                    after, after_pending = self._child(kept, second, self.pending)
+                    window = max(best_score, score)
+                    reply = -self._alphabeta(after, depth - 2, -MATE * 2, -window, 2, after_pending)
+                    score = max(score, reply)
+            else:
+                child, pending = self._child(pos, first, self.pending)
+                score = -self._alphabeta(child, depth - 1, -MATE * 2, -best_score, 1, pending)
+            if score > best_score:
+                best_move, best_score = first, score
+        return best_move
 
     def _root(self, pos: Position, roots: Sequence[Move], depth: int) -> list[tuple[Move, int]]:
         scored: list[tuple[Move, int]] = []

@@ -108,7 +108,16 @@ def position_from_view(view: dict[str, Any]) -> Position:
         lava=frozenset(square(s) for s in terrain["lava"]),
         promotions=(promotions[0], promotions[1]),
         locked=frozenset(square(s) for s in terrain.get("locked", ())),
+        walls=frozenset(square(s) for s in terrain.get("walls", ())),
+        promo_rows=_promo_rows(terrain),
+        shielded=frozenset(square(s) for s in view["marks"].get("shielded", ())),
     )
+
+
+def _promo_rows(terrain: dict[str, Any]) -> tuple[int, int]:
+    """The rows each side promotes on, from the ranks the view gives (Coroação moves them)."""
+    ranks = terrain.get("promotion_ranks") or {"white": 8, "black": 1}
+    return 8 - int(ranks["white"]), 8 - int(ranks["black"])
 
 
 def _kind(p: int) -> str:
@@ -233,7 +242,14 @@ def _search(view: dict[str, Any], pos: Position, level: str, rng: Rng) -> Move:
         lava_risk=spec.lava_risk,
         lock_cost=LOCK_COST if spec.sees_ice else 0.0,
     )
-    move, score, ranked = searcher.best(seen_pos, _roots(view, seen_pos))
+    roots = _roots(view, seen_pos)
+    seat = view["you"]["seat"]
+    if view.get("haste", (False, False))[seat] and view.get("second_move") != seat:
+        # Pressa: the first move is chosen with the best second move after it
+        paired = Searcher(spec.budget, pending, seen=_seen(view)).best_pair(seen_pos, roots)
+        if paired is not None:
+            return paired
+    move, score, ranked = searcher.best(seen_pos, roots)
     if spec.wobble and rng.randbelow(100) < spec.wobble:
         near = [m for m, s in ranked[:4] if s >= score - spec.margin]
         move = near[rng.randbelow(len(near))]
