@@ -29,7 +29,18 @@ from pathlib import Path
 from typing import Any, cast
 
 from app.engine.blackjack.cards import points
-from app.engine.blackjack.events import BUST_INSURANCE, CURSED_CARD, DRUNK_DEALER, MOVING_TARGET
+from app.engine.blackjack.events import (
+    BUST_INSURANCE,
+    CURSED_CARD,
+    DRUNK_DEALER,
+    FACE_UP,
+    FIVE_CARD_RULE,
+    FREE_SPLIT,
+    GALA_ROUND,
+    JOKER_CARD,
+    MOVING_TARGET,
+    WHITE_FLAG,
+)
 from app.engine.blackjack.rules import BlackjackRules
 from app.engine.blackjack.state import (
     Action,
@@ -40,11 +51,15 @@ from app.engine.blackjack.state import (
     Phase,
 )
 from app.engine.bots.blackjack import decide
+from app.engine.catalog import WAVE1_CATALOG
 from app.engine.events.catalog import ActiveEvent
 from app.engine.events.draft import DraftState
 
 OUT = Path(__file__).resolve().parents[2] / "frontend/src/games/blackjack/fixtures/views.json"
 R = BlackjackRules()
+# The wave 1 cards are out of the rooms' catalog until the table plan's flip; their scenarios
+# play on the wave's.
+WAVE = BlackjackRules(WAVE1_CATALOG)
 SEED = bytes(16)
 ME = 2  # I am seat 2 of 6 unless a scenario says otherwise
 
@@ -55,11 +70,12 @@ STAND = ("JS 8H", "QC 9D", "KD 7C", "TH 8S", "JH 9S", "QD 7H")
 class Game:
     """One scenario: a state, the seat whose views are recorded, and the views so far."""
 
-    def __init__(self, state: BlackjackState, seat: int) -> None:
+    def __init__(self, state: BlackjackState, seat: int, rules: BlackjackRules = R) -> None:
         self.state = state
         self.seat = seat
+        self.rules = rules
         self.steps: list[str] = ["start"]
-        self.views: list[dict[str, Any]] = [R.view(state, seat)]
+        self.views: list[dict[str, Any]] = [rules.view(state, seat)]
 
     # ------------------------------------------------------------- actions
     def act(self, seat: int, kind: str, *, amount: int = 0, index: int = 0) -> Game:
@@ -71,14 +87,14 @@ class Game:
         elif kind == "discard_card":
             step += f":{index}"
         action = Action(cast(ActionKind, kind), seat, amount=amount, index=index)
-        self.state = R.apply(self.state, action).state
+        self.state = self.rules.apply(self.state, action).state
         self.steps.append(step)
-        self.views.append(R.view(self.state, self.seat))
+        self.views.append(self.rules.view(self.state, self.seat))
         return self
 
     def bot(self, seat: int) -> Game:
         """``seat`` does what its bot decides from its own view."""
-        payload = decide(R.view(self.state, seat))
+        payload = decide(self.rules.view(self.state, seat))
         assert payload is not None, f"seat {seat} has nothing to do"
         return self.act(
             seat, payload["kind"], amount=payload.get("amount", 0), index=payload.get("index", 0)
@@ -119,8 +135,8 @@ class Game:
             if self.state.phase is not Phase.BETTING or self.state.seats[seat].eliminated:
                 continue
             if seat != self.seat:
-                while "play_card" in R.legal_actions(self.state, seat):
-                    payload = decide(R.view(self.state, seat))
+                while "play_card" in self.rules.legal_actions(self.state, seat):
+                    payload = decide(self.rules.view(self.state, seat))
                     if payload is None or payload["kind"] != "play_card":
                         break
                     self.bot(seat)
@@ -159,11 +175,12 @@ class Game:
 
 def order(hands: Sequence[str], dealer: str, then: str = "") -> str:
     """The shoe for one round: ``hands[seat]`` is each live seat's two cards (``""`` for an
-    eliminated seat), ``dealer`` the upcard and the hole card, ``then`` the draws in order."""
+    eliminated seat), ``dealer`` the upcard and the hole card, ``then`` the draws in order. A
+    hand of one card is a Curinga's: the joker is its first card, dealt without the shoe."""
     pairs = [h.split() for h in hands if h]
     up, hole = dealer.split()
-    first = [p[0] for p in pairs]
-    second = [p[1] for p in pairs]
+    first = [p[0] for p in pairs if len(p) == 2]
+    second = [p[-1] for p in pairs]
     return " ".join([*first, up, *second, hole, *then.split()])
 
 
@@ -189,6 +206,7 @@ def deal(
     round_no: int = 1,
     draft_turn: int = 0,
     insured: Sequence[int] = (),
+    rules: BlackjackRules = R,
 ) -> Game:
     """Round ``round_no`` of a match of ``seats`` seen by ``me``. Pinned: the next cards of the
     shoe, each seat's chips and chaos hand, the scheduler's active and announced events (and
@@ -200,7 +218,7 @@ def deal(
         events_mode=mode,
         initial_hands=tuple(tuple(h) for h in hands) if hands else (),
     )
-    state = R.setup(config, SEED)
+    state = rules.setup(config, SEED)
     stacks = chips or [config.starting_chips] * seats
     state = replace(
         state,
@@ -219,7 +237,7 @@ def deal(
     )
     if draft_turn:
         state = replace(state, draft=DraftState(turn=draft_turn))
-    game = Game(state, me)
+    game = Game(state, me, rules)
     if shoe:
         game.pin(shoe)
     if bets:
@@ -369,6 +387,49 @@ def _events_off() -> Game:
     return game.round(table("TS 9D", "TC 7H"), moves="stand")
 
 
+# ------------------------------------------------------------------ the wave 1 cards
+def _wave(
+    events: Sequence[ActiveEvent], mine: str, dealer: str, then: str, moves: str, **kw: Any
+) -> Game:
+    """One round under the wave's ``events`` where I hold ``mine`` and make ``moves``."""
+    me = kw.pop("me", ME)
+    shoe = table(mine, dealer, then, me=me)
+    game = deal(events=events, shoe=shoe, bets=[50] * 6, me=me, rules=WAVE, **kw)
+    return game.play(moves)
+
+
+def _wave_activation(card_id: str, mine: str, dealer: str, then: str = "", **params: Any) -> Game:
+    """``_activation`` on the wave's catalog."""
+    game = deal(pending=[event(card_id, 1, **params)], rules=WAVE)
+    game.round(table("TS 8D", "TC 7H"), moves="stand")
+    game.round(table(mine, dealer, then))
+    game.round(table("TS 8D", "TC 7H"), moves="stand")
+    return game
+
+
+def _flag_bot() -> Game:
+    """Seat 0's bot surrenders a hard 16 against a ten; I stand on 19."""
+    hands = ("TD 6C", "QC 9D", "TS 9D", "KD 7C", "TH 8S", "JH 9S")
+    game = deal(events=[event(WHITE_FLAG, 3)], shoe=order(hands, "TC 7H"), rules=WAVE)
+    return game.bets([50] * 6).play("stand")
+
+
+def _joker_activation() -> Game:
+    """The drawn Curinga announced in round 1, every seat's first card a joker in round 2."""
+    game = deal(pending=[event(JOKER_CARD, 1)], rules=WAVE)
+    game.round(table("TS 8D", "TC 7H"), moves="stand")
+    game.round(order(("8S", "9C", "9D", "7C", "8H", "9S"), "TC 7H"), moves="stand")
+    game.round(table("TS 8D", "TC 7H"), moves="stand")
+    return game
+
+
+def _joker_bot() -> Game:
+    """The drawn Curinga: every seat's first card is a joker; the bots play theirs."""
+    seconds = ("5S", "9C", "7S", "6D", "8C", "4H")
+    game = deal(events=[event(JOKER_CARD, 1)], shoe=order(seconds, "TC 7H"), rules=WAVE)
+    return game.bets([50] * 6).play("stand")
+
+
 SCENARIOS: dict[str, tuple[str, Any]] = {
     # my actions
     "hit_stand_win": (
@@ -501,6 +562,101 @@ SCENARIOS: dict[str, tuple[str, Any]] = {
     "bet_over_500": (
         "I bet 800 and win with 19",
         lambda: _mine("TS 9D", "TC 7H", "", "stand", bet=800),
+    ),
+    # the wave 1 cards
+    "gala_activation": (
+        "Rodada de gala announced, active for a round, then gone",
+        lambda: _wave_activation(GALA_ROUND, "TS QD", "TC 8H"),
+    ),
+    "gala_win": (
+        "Under Rodada de gala my 20 beats the dealer's 18: paid 2 to 1",
+        lambda: _wave([event(GALA_ROUND, 1)], "TS QD", "TC 8H", "", "stand"),
+    ),
+    "gala_blackjack": (
+        "Under Rodada de gala my natural pays 3 to 1",
+        lambda: _wave([event(GALA_ROUND, 1)], "AS KH", "TC 8H", "", ""),
+    ),
+    "flag_activation": (
+        "Bandeira branca announced, active for a round, then gone",
+        lambda: _wave_activation(WHITE_FLAG, "TS 9D", "TC 7H"),
+    ),
+    "flag_me": (
+        "Under Bandeira branca I surrender a 16 against a ten: half the bet back",
+        lambda: _wave([event(WHITE_FLAG, 3)], "TS 6D", "TC 7H", "", "surrender"),
+    ),
+    "flag_bot": ("Under Bandeira branca seat 0's bot surrenders a 16", _flag_bot),
+    "flag_and_five": (
+        "Bandeira branca and Regra dos cinco at once: they share the third arc",
+        lambda: _wave(
+            [event(WHITE_FLAG, 3), event(FIVE_CARD_RULE, 2)], "TS 9D", "TC 7H", "", "stand"
+        ),
+    ),
+    "free_activation": (
+        "Divisão livre announced, active for a round, then gone",
+        lambda: _wave_activation(FREE_SPLIT, "TS 9D", "TC 7H"),
+    ),
+    "free_split_differ": (
+        "Under Divisão livre I split a K and a 7 (19 and 17)",
+        lambda: _wave([event(FREE_SPLIT, 2)], "KS 7D", "TC 6H", "9S TD", "split stand stand"),
+    ),
+    "free_split_four": (
+        "Under Divisão livre I split eights three times: four hands",
+        lambda: _wave(
+            [event(FREE_SPLIT, 2)],
+            "8S 8H",
+            "TC 7H",
+            "8D TS 8C 9H TD TH",
+            "split split split stand stand stand stand",
+        ),
+    ),
+    "free_split_middle": (
+        "Under Divisão livre hand 2 of 3 splits: four hands, each with its own chips",
+        lambda: _wave(
+            [event(FREE_SPLIT, 2)],
+            "8S 8H",
+            "TC 7H",
+            "8D TS TD 8C 9S TH",
+            "split split stand split stand stand stand",
+        ),
+    ),
+    "face_up_all": (
+        "The drawn Carta virada: everyone sees the hole card",
+        lambda: _wave([event(FACE_UP, 1)], "TS 8D", "TC 7H", "", "stand"),
+    ),
+    "face_up_mine": (
+        "My Carta virada: only I see the hole card",
+        lambda: _wave([event(FACE_UP, 1, owner=ME)], "TS 8D", "TC 7H", "", "stand"),
+    ),
+    "face_up_other": (
+        "Seat 0's Carta virada: I do not see the hole card",
+        lambda: _wave([event(FACE_UP, 1, owner=0)], "TS 8D", "TC 7H", "", "stand"),
+    ),
+    "five_activation": (
+        "Regra dos cinco announced, active for a round, then gone",
+        lambda: _wave_activation(FIVE_CARD_RULE, "TS 9D", "TC 7H"),
+    ),
+    "five_cards": (
+        "Under Regra dos cinco I hit 2-3 to five cards (16): it stands and wins",
+        lambda: _wave([event(FIVE_CARD_RULE, 2)], "2S 3D", "TC 9H", "4H 2C 5D", "hit hit hit"),
+    ),
+    "five_cards_ends_round": (
+        "My five cards are the round's last action (seat 5): the dealer plays at once",
+        lambda: _wave(
+            [event(FIVE_CARD_RULE, 2)], "2S 3D", "TC 9H", "4H 2C 5D", "hit hit hit", me=5
+        ),
+    ),
+    "joker_activation": (
+        "The Curinga announced, then every seat's first card is a joker for a round",
+        _joker_activation,
+    ),
+    "joker_dealt": (
+        "My Curinga: a joker and a 5 (16), then a 9: the joker counts 7 and I stand on 21",
+        lambda: _wave([event(JOKER_CARD, 1, owner=ME)], "5H", "TC 7H", "9S", "hit"),
+    ),
+    "joker_bot": ("The drawn Curinga: the bots play their jokers", _joker_bot),
+    "joker_natural": (
+        "My Curinga and a king: a blackjack",
+        lambda: _wave([event(JOKER_CARD, 1, owner=ME)], "KH", "TC 7H", "", ""),
     ),
     # events off
     "events_off": ("Chaos off: my chaos cards stay in hand and none is playable", _events_off),

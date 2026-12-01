@@ -52,3 +52,23 @@ def hand_total(cards: Sequence[str], target: int) -> tuple[int, bool]:
         aces -= 1
         soft = True
     return total, soft
+
+
+def joker_values(cards: Sequence[str], target: int) -> list[int]:
+    """What each joker in ``cards`` counts now, in order, each 1 to 11: with the rest of the hand
+    counted as ``hand_total`` counts it, they make the hand's total. The first joker takes as much
+    as fits. A hand that busts even with every joker at 1 reads 1 for each."""
+    jokers = sum(1 for c in cards if c == JOKER)
+    if not jokers:
+        return []
+    total = hand_total(cards, target)[0]
+    if total > target:
+        return [1] * jokers
+    rest = hand_total([c for c in cards if c != JOKER], target - jokers)[0]
+    left = total - rest
+    values = []
+    for k in range(jokers, 0, -1):
+        value = max(1, min(11, left - (k - 1)))
+        values.append(value)
+        left -= value
+    return values

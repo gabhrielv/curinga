@@ -13,7 +13,18 @@ from typing import Any
 import pytest
 
 import scripts.blackjack_view_fixtures as fixtures
-from app.engine.blackjack.events import BUST_INSURANCE, CURSED_CARD, DRUNK_DEALER, MOVING_TARGET
+from app.engine.blackjack.events import (
+    BUST_INSURANCE,
+    CURSED_CARD,
+    DRUNK_DEALER,
+    FACE_UP,
+    FIVE_CARD_RULE,
+    FREE_SPLIT,
+    GALA_ROUND,
+    JOKER_CARD,
+    MOVING_TARGET,
+    WHITE_FLAG,
+)
 
 Scenario = dict[str, Any]
 View = dict[str, Any]
@@ -371,6 +382,128 @@ def _events_off(sc: Scenario) -> None:
     assert all(not v["events"]["active"] and not v["events"]["pending"] for v in sc["views"])
 
 
+# ------------------------------------------------------------------ the wave 1 cards
+def _gala(sc: Scenario, two: View) -> None:
+    assert results(sc)[2]["win_multiplier"] == 2 and results(sc)[1]["win_multiplier"] == 1
+
+
+def _gala_win(sc: Scenario) -> None:
+    assert results(sc)[1]["win_multiplier"] == 2
+    (hand,) = my_hands(sc)
+    assert hand["outcome"] == "win" and hand["delta"] == 2 * hand["bet"]
+
+
+def _gala_blackjack(sc: Scenario) -> None:
+    (hand,) = my_hands(sc)
+    assert hand["outcome"] == "blackjack" and hand["delta"] == 3 * hand["bet"]
+
+
+def _flag(sc: Scenario, two: View) -> None:
+    assert "surrender" not in sc["views"][0]["you"]["legal"]
+
+
+def _flag_me(sc: Scenario) -> None:
+    asked = before(sc, "2:surrender")
+    assert "surrender" in asked["you"]["legal"]
+    hand = my_seat(sc, after(sc, "2:surrender"))["hands"][0]
+    assert hand["surrendered"] and hand["stood"] and hand["refund"] == 25
+    (out,) = my_hands(sc)
+    assert out["outcome"] == "surrender" and out["refund"] == 25 and out["delta"] == -25
+
+
+def _flag_bot(sc: Scenario) -> None:
+    assert "0:surrender" in sc["steps"]
+    bot = results(sc)[1]["seats"][0]["hands"][0]
+    assert bot["outcome"] == "surrender" and bot["refund"] == 25
+
+
+def _flag_and_five(sc: Scenario) -> None:
+    assert ids(sc["views"][0]["events"]["active"]) == [WHITE_FLAG, FIVE_CARD_RULE]
+
+
+def _free(sc: Scenario, two: View) -> None:
+    assert ids(two["events"]["active"]) == [FREE_SPLIT]
+
+
+def _free_split_differ(sc: Scenario) -> None:
+    split = before(sc, "2:split")
+    assert [c[0] for c in my_seat(sc, split)["hands"][0]["cards"]] == ["K", "7"]
+    assert [h["cards"] for h in my_hands(sc)] == [["KS", "9S"], ["7D", "TD"]]
+
+
+def _free_split_four(sc: Scenario) -> None:
+    assert sc["steps"].count("2:split") == 3 and len(my_hands(sc)) == 4
+    four = next(v for v in sc["views"] if len(my_seat(sc, v)["hands"]) == 4)
+    assert "split" not in four["you"]["legal"]  # four hands is the most
+
+
+def _free_split_middle(sc: Scenario) -> None:
+    splits = [i for i, step in enumerate(sc["steps"]) if step == "2:split"]
+    third = sc["views"][splits[2] - 1]
+    assert (
+        third["turn"] == {"seat": sc["seat"], "hand": 1} and len(my_seat(sc, third)["hands"]) == 3
+    )
+    assert [h["cards"] for h in my_hands(sc)] == [
+        ["8S", "TD"],
+        ["8D", "9S"],
+        ["8C", "TH"],
+        ["8H", "TS"],
+    ]
+
+
+def _face_up(shown: str | None) -> Callable[[Scenario], None]:
+    def run(sc: Scenario) -> None:
+        playing = next(v for v in sc["views"] if v["phase"] == "playing")
+        assert ids(playing["events"]["active"]) == [FACE_UP]
+        dealer = playing["dealer"]
+        assert dealer["hole_shown"] == shown
+        assert dealer["hidden"] == (1 if shown is None else 0)
+
+    return run
+
+
+def _five(sc: Scenario, two: View) -> None:
+    assert ids(two["events"]["active"]) == [FIVE_CARD_RULE]
+
+
+def _five_cards(sc: Scenario) -> None:
+    fifth = [i for i, step in enumerate(sc["steps"]) if step.endswith(":hit")][-1]
+    hand = my_seat(sc, sc["views"][fifth])["hands"][0]
+    assert len(hand["cards"]) == 5 and hand["five_card"] and hand["stood"]
+    assert outcomes(sc) == ["five_card"]
+
+
+def _five_cards_ends_round(sc: Scenario) -> None:
+    fifth = [i for i, step in enumerate(sc["steps"]) if step.endswith(":hit")][-1]
+    view = sc["views"][fifth]
+    assert view["phase"] == "betting" and view["last_round"]["round"] == 1
+    assert outcomes(sc) == ["five_card"]
+
+
+def _joker(sc: Scenario, two: View) -> None:
+    playing = next(v for v in in_round(sc, 2) if v["phase"] == "playing")
+    assert all(s["hands"][0]["cards"][0] == "**" for s in playing["seats"])
+    assert playing["dealer"]["cards"][0] != "**"
+
+
+def _joker_dealt(sc: Scenario) -> None:
+    dealt = before(sc, "2:hit")
+    assert my_seat(sc, dealt)["hands"][0]["joker_values"] == [11]
+    assert all(not s["hands"][0]["joker_values"] for s in dealt["seats"] if s["seat"] != sc["seat"])
+    (hand,) = my_hands(sc)
+    assert hand["cards"] == ["**", "5H", "9S"] and hand["total"] == 21
+    assert hand["joker_values"] == [7]
+
+
+def _joker_bot(sc: Scenario) -> None:
+    hands = [s["hands"][0] for s in results(sc)[1]["seats"]]
+    assert all(h["cards"][0] == "**" and len(h["joker_values"]) == 1 for h in hands)
+
+
+def _joker_natural(sc: Scenario) -> None:
+    assert outcomes(sc) == ["blackjack"]
+
+
 POINTS: dict[str, Callable[[Scenario], None]] = {
     "hit_stand_win": _hit_stand_win,
     "double_win": _double_win,
@@ -410,6 +543,27 @@ POINTS: dict[str, Callable[[Scenario], None]] = {
     "four_seats": _four_seats,
     "bet_over_500": _bet_over_500,
     "events_off": _events_off,
+    "gala_activation": _activation(GALA_ROUND, _gala),
+    "gala_win": _gala_win,
+    "gala_blackjack": _gala_blackjack,
+    "flag_activation": _activation(WHITE_FLAG, _flag),
+    "flag_me": _flag_me,
+    "flag_bot": _flag_bot,
+    "flag_and_five": _flag_and_five,
+    "free_activation": _activation(FREE_SPLIT, _free),
+    "free_split_differ": _free_split_differ,
+    "free_split_four": _free_split_four,
+    "free_split_middle": _free_split_middle,
+    "face_up_all": _face_up("all"),
+    "face_up_mine": _face_up("you"),
+    "face_up_other": _face_up(None),
+    "five_activation": _activation(FIVE_CARD_RULE, _five),
+    "five_cards": _five_cards,
+    "five_cards_ends_round": _five_cards_ends_round,
+    "joker_activation": _activation(JOKER_CARD, _joker),
+    "joker_dealt": _joker_dealt,
+    "joker_bot": _joker_bot,
+    "joker_natural": _joker_natural,
 }
 
 
