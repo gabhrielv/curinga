@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 
-from app.engine.blackjack.cards import JOKER, hand_total, new_shoe, points
+from app.engine.blackjack.cards import JOKER, hand_total, joker_values, new_shoe, points
 from app.engine.blackjack.events import (
     FACE_UP,
     FIVE_CARD_RULE,
@@ -338,3 +338,96 @@ def test_face_up_from_a_hand_lasts_its_round_and_the_upgrade_two() -> None:
             state = stand_out(state)
         # played in round 1's betting: it acts from round 2 on
         assert seen == [False] + [True] * rounds + [False] * (3 - rounds)
+
+
+# ------------------------------------------------------------------ what the table reads
+def test_joker_values_fill_to_the_total() -> None:
+    assert joker_values(["**", "5C"], 21) == [11]
+    assert joker_values(["**", "5C", "9H"], 21) == [7]
+    assert joker_values(["**", "KH", "QH"], 21) == [1]
+    assert joker_values(["**", "AH", "9C"], 21) == [1]  # the ace counts 11: 11 + 9 + 1
+    assert joker_values(["**", "KH", "QH", "5C"], 21) == [1]  # bust even at 1
+    assert joker_values(["**", "KH"], 25) == [11]
+    assert joker_values(["KH", "5C"], 21) == []
+
+
+def test_joker_values_and_the_rest_make_the_total() -> None:
+    hands = (["**", "2C"], ["**", "AS"], ["**", "AS", "AD"], ["**", "7C", "7D"], ["**", "AS", "KD"])
+    for cards in hands:
+        for target in (19, 21, 25):
+            total = hand_total(cards, target)[0]
+            values = joker_values(cards, target)
+            assert all(1 <= v <= 11 for v in values)
+            rest = hand_total([c for c in cards if c != JOKER], target - sum(values))[0]
+            assert rest + sum(values) == total, (cards, target)
+
+
+def test_view_says_the_joker_value_per_hand() -> None:
+    state = bet_all(rig(owned(table(seats=2), JOKER_CARD, 0), "TS", "9D", "5H", "7H", "9C", "9S"))
+    assert [h.cards for s in state.seats for h in s.hands] == [("**", "5H"), ("TS", "7H")]
+    assert R.view(state, 1)["seats"][0]["hands"][0]["joker_values"] == [11]
+    state = act(state, "hit", 0)  # 21: the hand stands and the turn passes on
+    assert R.view(state, 1)["seats"][0]["hands"][0]["joker_values"] == [7]
+    assert R.view(state, 1)["seats"][1]["hands"][0]["joker_values"] == []
+
+
+def test_view_marks_a_five_card_stand() -> None:
+    state = active(rig(table(), "2S", "9D", "3H", "TC", "4D", "2C", "5H"), (FIVE_CARD_RULE, False))
+    state = act(state, "bet", amount=100)
+    seen = []
+    for _ in range(3):
+        seen.append(R.view(state, 0)["seats"][0]["hands"][0]["five_card"])
+        state = act(state, "hit")
+    assert seen == [False, False, False]
+    assert (
+        state.last_round is not None and state.last_round.seats[0].hands[0].outcome == "five_card"
+    )
+
+
+def test_view_marks_a_five_card_stand_before_the_round_ends() -> None:
+    state = active(
+        rig(table(seats=2), "2S", "TH", "9D", "3H", "8H", "TC", "4D", "2C", "5H"),
+        (FIVE_CARD_RULE, False),
+    )
+    state = bet_all(state)
+    for _ in range(3):
+        state = act(state, "hit", 0)
+    hand = R.view(state, 1)["seats"][0]["hands"][0]
+    assert len(hand["cards"]) == 5 and hand["five_card"] is True and hand["stood"] is True
+    assert R.view(state, 1)["seats"][1]["hands"][0]["five_card"] is False
+
+
+@pytest.mark.parametrize(("bet", "refund"), [(100, 50), (15, 7)])
+def test_view_gives_a_surrender_refund(bet: int, refund: int) -> None:
+    state = active(rig(table(seats=2), "TS", "7H", "9D", "6H", "TC", "5C"), (WHITE_FLAG, False))
+    state = act(act(state, "bet", 0, amount=bet), "bet", 1, amount=100)
+    assert R.view(state, 1)["seats"][0]["hands"][0]["refund"] == 0
+    state = act(state, "surrender", 0)
+    assert R.view(state, 1)["seats"][0]["hands"][0]["refund"] == refund
+    state = act(state, "stand", 1)
+    last = R.view(state, 1)["last_round"]
+    assert last["seats"][0]["hands"][0]["refund"] == refund
+    assert last["seats"][0]["hands"][0]["delta"] == refund - bet
+
+
+def test_last_round_carries_the_win_multiplier() -> None:
+    win = settle(active(rig(table(), "TS", "9D", "QH", "9C"), (GALA_ROUND, False)), "s")
+    assert R.view(win, 0)["last_round"]["win_multiplier"] == 2
+    plain = settle(rig(table(), "TS", "9D", "QH", "9C"), "s")
+    assert R.view(plain, 0)["last_round"]["win_multiplier"] == 1
+
+
+def test_last_round_carries_the_joker_values() -> None:
+    state = bet_all(rig(owned(table(seats=1), JOKER_CARD, None), "9D", "5H", "9C"))
+    state = act(state, "stand")
+    assert R.view(state, 0)["last_round"]["seats"][0]["hands"][0]["joker_values"] == [11]
+
+
+def test_hole_shown_all_you_and_none() -> None:
+    drawn = bet_all(rig(owned(table(seats=3), FACE_UP, None), *QUIET3))
+    assert [R.view(drawn, s)["dealer"]["hole_shown"] for s in (0, 1, 2, None)] == ["all"] * 4
+    mine = bet_all(rig(owned(table(seats=3), FACE_UP, 2), *QUIET3))
+    shown = [R.view(mine, s)["dealer"]["hole_shown"] for s in (0, 1, 2, None)]
+    assert shown == [None, None, "you", None]
+    plain = bet_all(rig(table(seats=3), *QUIET3))
+    assert [R.view(plain, s)["dealer"]["hole_shown"] for s in (0, 1, 2, None)] == [None] * 4

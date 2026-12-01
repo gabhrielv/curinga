@@ -404,10 +404,13 @@ def test_last_round_shows_the_dealer_draws_and_a_blackjack() -> None:
                 "delta": 15,
                 "doubled": False,
                 "toll": 0,
+                "joker_values": [],
+                "refund": 0,
             }
         ],
     }
     assert seat1["hands"][0]["outcome"] == "win" and seat1["delta"] == 10
+    assert last["win_multiplier"] == 1
     assert (
         last["deltas"] == [15, 10] and last["dealer_total"] == 26 and last["dealer_busted"] is True
     )

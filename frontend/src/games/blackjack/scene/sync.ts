@@ -89,6 +89,7 @@ interface Step { view: BlackjackView; deadlines: Record<string, number> }
 const outcomeHand = (h: HandOutcomeView): HandView => ({
   cards: [...h.cards], bet: h.bet, total: h.total, soft: false, doubled: h.doubled, stood: true, busted: h.outcome === 'bust',
   cursed: h.cursed, cursed_at: h.cursed_at, bust_pending: false,
+  surrendered: h.outcome === 'surrender', refund: h.refund, joker_values: [...h.joker_values], five_card: h.outcome === 'five_card',
 })
 const sameHands = (a: readonly HandView[], b: readonly HandView[]) =>
   a.length === b.length && a.every((h, i) => h.cards.join() === b[i]!.cards.join() && h.stood === b[i]!.stood && h.busted === b[i]!.busted && h.doubled === b[i]!.doubled)
