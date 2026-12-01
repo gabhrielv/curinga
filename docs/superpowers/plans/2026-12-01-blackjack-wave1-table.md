@@ -113,7 +113,7 @@ What a person gets: nothing visible; the table tasks get the fields and the fixt
   - `free_activation`, `free_split_differ` (my K-7 splits), `free_split_four` (8-8, then 8-8 again, then once more: four hands, played to the end), `free_split_middle` (hand 2 of 3 splits);
   - `face_up_all`, `face_up_mine`, `face_up_other` (another seat played it: my view hides it);
   - `five_activation`, `five_cards` (2-3-4-2-5 stands and wins), `five_cards_ends_round` (my five is the round's last action);
-  - `joker_activation`, `joker_dealt` (joker, then 5, then 9: values 11, 6, then the view's), `joker_bot` (a bot's joker), `joker_natural` (joker and a ten).
+  - `joker_activation`, `joker_dealt` (a joker and a 5 at the deal, then a 9: values 11, then 7), `joker_bot` (a bot's joker), `joker_natural` (joker and a ten).
 - `protocol.ts`: `Outcome` adds `'surrender' | 'five_card'`; `BlackjackActionKind` adds `'surrender'`; `HandView` adds `surrendered`, `joker_values`, `five_card`, `refund`; `HandOutcomeView` adds `joker_values`, `refund`; `LastRound` adds `win_multiplier`; `dealer` adds `hole_shown`; `you` adds `card_choices` if missing.
 
 - [ ] **Step 1: Write the failing engine tests** in `test_blackjack_wave1.py`:
@@ -263,7 +263,7 @@ What a person gets: the hole card open with a mint rim, or frosted for my eyes o
 - The frosted hole card is a face-down card whose cell is its face's, with `burn` 1 and `mint` 0.8 under `topDown`. It exists only in my own frame, when `hole_shown === 'you'`.
 - The joker's index starts at 11 at the deal and steps to each new `joker_values` entry; a snap shows the value at once.
 
-- [ ] **Step 1: Write the failing tests:** `face_up_all` lays the hole card face up with mint and no peek; `face_up_mine` lays it face down, frosted, with its face cell; `face_up_other` lays an ordinary back; `the frosted hole card keeps its face out of other seats' frames` (Review Focus 3: a frame built for another seat's view holds no cell of the hole card's face); `joker_dealt` clicks 11 → 6 → the view's value, one step at a time; `joker_natural` signs as a blackjack.
+- [ ] **Step 1: Write the failing tests:** `face_up_all` lays the hole card face up with mint and no peek; `face_up_mine` lays it face down, frosted, with its face cell; `face_up_other` lays an ordinary back; `the frosted hole card keeps its face out of other seats' frames` (Review Focus 3: a frame built for another seat's view holds no cell of the hole card's face); `joker_dealt` shows 11 at the deal, then clicks down to 7 one step at a time after the 9; `joker_natural` signs as a blackjack.
 - [ ] **Step 2: Run** them. Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Screenshots** beside `C-faceup`, `C-faceupMine` and `C-joker`.
