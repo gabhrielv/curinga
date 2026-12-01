@@ -160,7 +160,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
     }
     let renderer: TableRenderer
     try {
-      renderer = new TableRenderer(cv, { art: () => paintArt(cardFaces(tRef.current), { cardStyle: 'jumbo', tokens: true }) })
+      renderer = new TableRenderer(cv, { art: () => paintArt(cardFaces(tRef.current), { cardStyle: 'jumbo', tokens: true, cols: 12, jokers: true }) })
     } catch {
       void Promise.resolve().then(fail)
       return () => { alive = false }

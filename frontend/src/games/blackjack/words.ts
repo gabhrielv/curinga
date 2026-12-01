@@ -3,7 +3,7 @@ import type { ChaosFace, ChaosFigure } from '../kit/render/art'
 import type { LiveEvent, Words } from './scene/labels'
 import { CHAOS_IDS } from './scene/model'
 
-const FIGURES: ChaosFigure[] = ['moving', 'cursed', 'drunk', 'insure']
+const FIGURES: ChaosFigure[] = ['moving', 'cursed', 'drunk', 'insure', 'coupe', 'flag', 'blade', 'mirror', 'fan', 'jester']
 
 /** What each of the 21's chaos cards shows and says on its painted face, in the player's language. */
 export function cardFaces(t: TFunction): ChaosFace[] {

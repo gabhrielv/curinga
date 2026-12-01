@@ -100,7 +100,7 @@ function DevScene() {
     let auto: ReturnType<typeof setInterval> | null = null
     let paused = false
     let renderer: TableRenderer
-    try { renderer = new TableRenderer(cv, { art: () => paintArt(cardFaces(t), { cardStyle: 'jumbo', tokens: true }) }) } catch { return }
+    try { renderer = new TableRenderer(cv, { art: () => paintArt(cardFaces(t), { cardStyle: 'jumbo', tokens: true, cols: 12, jokers: true }) }) } catch { return }
     const format = (n: number) => new Intl.NumberFormat(i18n.language).format(n)
     const seats = NAMES.slice(0, views[0]!.seats.length)
     const words = makeWords(t, format, (seat) => seats[seat]?.name ?? `#${seat + 1}`)
