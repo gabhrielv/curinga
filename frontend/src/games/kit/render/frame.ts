@@ -7,6 +7,7 @@ export type MeshName =
   | 'table' | 'floor' | 'card' | 'chip' | 'chipLo' | 'disc' | 'blind' | 'token' | 'medal' | 'plate' | 'cardbox'
   | 'hgFrame' | 'hgGlass' | 'sandPile' | 'sandFunnel' | 'tumbler' | 'whisky' | 'ice' | 'ashtray' | 'cigarette'
   | 'sidetable' | 'loupe' | 'lens' | 'leaf' | 'stamp'
+  | 'bucket' | 'flagStaff' | 'flagCloth0' | 'flagCloth1' | 'flagCloth2' | 'flagCloth3' | 'flagCloth4' | 'flagCloth5' | 'blade' | 'mirror' | 'bell'
 
 /** One instance of a mesh: position, uniform scale, rotation and two free vec4s the shader reads by
  * material.

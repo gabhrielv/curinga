@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CARD_H, CARD_W, CHIP_H, CHIP_R, cardMesh, chipMesh, tableMesh, type MeshData } from './mesh'
+import { bellMesh, bladeMesh, bucketMesh, CARD_H, CARD_W, CHIP_H, CHIP_R, cardMesh, chipMesh, flagClothMesh, flagStaffMesh, MAT, mirrorMesh, tableMesh, type MeshData } from './mesh'
 
 const STRIDE = 9 // position, normal, uv, material
 // spread-free max: a table has too many vertices for Math.max(...list)
@@ -39,5 +39,43 @@ describe('meshes', () => {
     const chip = vertices(chipMesh().out())
     expect(Math.max(...chip.map((v) => Math.hypot(v.p[0]!, v.p[2]!)))).toBeCloseTo(CHIP_R, 6)
     expect(Math.max(...chip.map((v) => v.p[1]!))).toBeCloseTo(CHIP_H, 6)
+  })
+
+  it("the 21's wave objects are whole, of the mockup's size, and in their materials", () => {
+    const mats = (m: MeshData) => { const out = new Set<number>(); for (let k = 8; k < m.data.length; k += STRIDE) out.add(m.data[k]!); return out }
+    const span = (m: MeshData, axis: number) => { const vs = vertices(m).map((v) => v.p[axis]!); return Math.max(...vs) - Math.min(...vs) }
+    const objects: [string, MeshData, number[], number, number][] = [
+      // name, mesh, materials, height, width across x (the mockup's mesh.js: the bottle leans out of the
+      // bucket, the staff leans over, the blade's grip sits behind it, the mirror's handle beside it)
+      ['bucket', bucketMesh().out(), [MAT.brass, MAT.crushed, MAT.lacquer, MAT.goldEdge], 0.71, 0.69],
+      ['flag staff', flagStaffMesh().out(), [MAT.brass], 0.57, 0.81],
+      ['blade', bladeMesh().out(), [MAT.brass, MAT.ebony], 0.035, 1.12],
+      ['mirror', mirrorMesh().out(), [MAT.brass, MAT.mirror], 0.072, 0.85],
+      ['bell', bellMesh().out(), [MAT.brass], 0.22, 0.2],
+    ]
+    for (const [name, m, want, h, w] of objects) {
+      const vs = vertices(m)
+      for (const { p, n } of vs) {
+        expect(p.every(Number.isFinite), name).toBe(true)
+        expect(Math.hypot(n[0]!, n[1]!, n[2]!), name).toBeCloseTo(1, 1)
+      }
+      expect(max(m.idx), name).toBeLessThan(vs.length)
+      expect([...mats(m)].sort(), name).toEqual([...want].sort())
+      expect(span(m, 1), name).toBeGreaterThan(h * 0.9)
+      expect(span(m, 1), name).toBeLessThan(h * 1.1)
+      expect(span(m, 0), name).toBeGreaterThan(w * 0.9)
+      expect(span(m, 0), name).toBeLessThan(w * 1.1)
+    }
+  })
+
+  it('the flag is one silk sheet whose six phases share their vertices and face up', () => {
+    const phases = Array.from({ length: 6 }, (_, k) => flagClothMesh((k / 6) * Math.PI * 2).out())
+    for (const m of phases) {
+      expect(m.data.length).toBe(phases[0]!.data.length)
+      expect([...m.idx]).toEqual([...phases[0]!.idx])   // one sheet, no second face to z-fight
+      for (const { n } of vertices(m)) expect(n[1]!).toBeGreaterThanOrEqual(0)
+      for (let k = 8; k < m.data.length; k += STRIDE) expect(m.data[k]).toBe(MAT.silk)
+    }
+    expect(phases[1]!.data).not.toEqual(phases[0]!.data)   // it waves
   })
 })

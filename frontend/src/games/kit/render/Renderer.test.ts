@@ -97,6 +97,16 @@ describe('TableRenderer', () => {
     expect(fake.draws()).toBeGreaterThan(drawn)
   })
 
+  it("draws the 21's wave objects: the bucket, the flag's staff and every phase of its cloth, the blade, the mirror, the bell", async () => {
+    const { r, fake } = await ready()
+    r.frame(frame())
+    const base = fake.draws()
+    const names = ['bucket', 'flagStaff', 'flagCloth0', 'flagCloth1', 'flagCloth2', 'flagCloth3', 'flagCloth4', 'flagCloth5', 'blade', 'mirror', 'bell'] as const
+    r.frame({ ...frame(), draws: [...frame().draws, ...names.map((mesh) => ({ mesh, items: [{ p: [0, 0, 0] as [number, number, number] }] }))] })
+    // each one is a mesh of its own: one more draw call apiece
+    expect(fake.draws() - base).toBeGreaterThanOrEqual(base + names.length)
+  })
+
   it('maps a world point to the screen and back', async () => {
     const { r } = await ready()
     for (const elev of [45, 62]) {
