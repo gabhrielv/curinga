@@ -56,6 +56,13 @@ export interface HandView {
   /** Where the cursed card sits in `cards`, public once it is dealt. */
   cursed_at: number | null
   bust_pending: boolean
+  /** Bandeira branca: the hand gave up; `refund` is the half of its bet that comes back. */
+  surrendered: boolean
+  refund: number
+  /** What each Curinga joker ("**") in `cards` counts now, in order (1 to 11). */
+  joker_values: number[]
+  /** Regra dos cinco: the hand stood on its 5th card at or under the target. */
+  five_card: boolean
 }
 
 export interface SeatView {
@@ -70,7 +77,7 @@ export interface SeatView {
   pending_discard: boolean
 }
 
-export type Outcome = 'blackjack' | 'win' | 'push' | 'lose' | 'bust'
+export type Outcome = 'blackjack' | 'win' | 'push' | 'lose' | 'bust' | 'surrender' | 'five_card'
 
 export interface HandOutcomeView {
   cards: string[]
@@ -83,6 +90,10 @@ export interface HandOutcomeView {
   doubled: boolean
   /** The extra bet the cursed card took from this hand (0 or the hand's bet), before the seat's delta is clamped. */
   toll: number
+  /** What each joker counted. */
+  joker_values: number[]
+  /** A surrender's half of the bet that came back (0 for any other outcome). */
+  refund: number
 }
 
 /** `bet` is the initial bet (before a double or a split); null for an eliminated seat. */
@@ -101,10 +112,12 @@ export interface LastRound {
   dealer_busted: boolean
   dealer: { cards: string[]; total: number; busted: boolean; natural: boolean; peeked: boolean }
   seats: SeatOutcomeView[]
+  /** Rodada de gala: every win of the round was paid this many times over (1 without it). */
+  win_multiplier: number
 }
 
 export type BlackjackActionKind =
-  | 'bet' | 'hit' | 'stand' | 'double' | 'split' | 'use_insurance' | 'accept_bust' | 'play_card' | 'discard_card'
+  | 'bet' | 'hit' | 'stand' | 'double' | 'split' | 'surrender' | 'use_insurance' | 'accept_bust' | 'play_card' | 'discard_card'
 
 export interface BlackjackView {
   game: 'blackjack'
@@ -114,8 +127,9 @@ export interface BlackjackView {
   target: number
   dealer_threshold: number
   min_bet: number
-  /** `peeked`: the upcard can make a natural with the round's target, so the dealer looked. */
-  dealer: { cards: string[]; hidden: number; total: number | null; peeked: boolean }
+  /** `peeked`: the upcard can make a natural with the round's target, so the dealer looked.
+   * `hole_shown` (Carta virada): "all" when everyone sees the hole card, "you" when only I do. */
+  dealer: { cards: string[]; hidden: number; total: number | null; peeked: boolean; hole_shown: 'all' | 'you' | null }
   seats: SeatView[]
   turn: { seat: number; hand: number } | null
   events: { active: ChaosEventView[]; pending: ChaosEventView[] }
@@ -129,6 +143,8 @@ export interface BlackjackView {
     playable_cards: number[]
     /** `max` is the seat's chips: a bet has no ceiling but the stack. */
     bet_limits: { min: number; max: number }
+    /** Per chaos card in hand, the choices its play takes (an upgraded card's; empty otherwise). */
+    card_choices: number[][]
   } | null
 }
 

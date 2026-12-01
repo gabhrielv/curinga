@@ -10,15 +10,14 @@
 
 import gsap from 'gsap'
 import { sample, sound } from '../../kit/audio'
-import { cardCell } from '../../kit/render/art'
 import { clamp, lerp, Q, type Vec3 } from '../../kit/render/math'
 import { burst, flyChips, hitstop, rnd, shake, stamp, type StampOptions, updateFlyers } from '../../kit/scene/effects'
 import type { Beat, CardObj, Sign, World } from '../../kit/scene/world'
 import type { BlackjackScene } from './BlackjackScene'
 import { type ActKind, handLabel, houseLine, LABEL, type LiveEvent, seatLine, type Words } from './labels'
 import type { Layout } from './layout'
-import { CHAOS_IDS, type HandModel, type TableModel } from './model'
-import { allPoses, cardOf, dealerKey, downQ, handKey, pileBases, type Pose, secondPile, shoeTop, stackTop, type Table21 } from './place'
+import type { HandModel, TableModel } from './model'
+import { allPoses, cardOf, dealerKey, downQ, faceCell, handKey, pileBases, type Pose, secondPile, shoeTop, stackTop, type Table21 } from './place'
 
 const PI = Math.PI
 type Anim = gsap.core.Animation
@@ -197,7 +196,7 @@ export class Stage {
   /** A card's face once it is known. */
   setFace(c: CardObj, code: string | null): void {
     c.code = code
-    c.cell = code === null ? c.back : cardCell(code, CHAOS_IDS)
+    c.cell = code === null ? c.back : faceCell(code)
   }
 
   /** A card from the shoe to its place in the told model (the model already holds it). */

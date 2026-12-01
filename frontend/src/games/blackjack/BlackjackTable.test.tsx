@@ -8,19 +8,19 @@ function makeView(overrides: Partial<BlackjackView> = {}): BlackjackView {
   return {
     game: 'blackjack', phase: 'playing', round: 2, total_rounds: 10, target: 21, dealer_threshold: 17,
     min_bet: 10,
-    dealer: { cards: ['9D'], hidden: 1, total: 9, peeked: false },
+    dealer: { cards: ['9D'], hidden: 1, total: 9, peeked: false, hole_shown: null },
     seats: [
       { seat: 0, chips: 990, eliminated: false, bet: 10, insurance_uses: 0, chaos_hand_size: 1, chaos_hand: null, pending_discard: false,
-        hands: [{ cards: ['TS', '6S'], bet: 10, total: 16, soft: false, doubled: false, stood: false, busted: false, cursed: false, cursed_at: null, bust_pending: false }] },
+        hands: [{ cards: ['TS', '6S'], bet: 10, total: 16, soft: false, doubled: false, stood: false, busted: false, cursed: false, cursed_at: null, bust_pending: false, surrendered: false, refund: 0, joker_values: [], five_card: false }] },
       { seat: 1, chips: 1010, eliminated: false, bet: 10, insurance_uses: 0, chaos_hand_size: 0, chaos_hand: null, pending_discard: false,
-        hands: [{ cards: ['9H', '9C'], bet: 10, total: 18, soft: false, doubled: false, stood: true, busted: false, cursed: false, cursed_at: null, bust_pending: false }] },
+        hands: [{ cards: ['9H', '9C'], bet: 10, total: 18, soft: false, doubled: false, stood: true, busted: false, cursed: false, cursed_at: null, bust_pending: false, surrendered: false, refund: 0, joker_values: [], five_card: false }] },
     ],
     turn: { seat: 0, hand: 0 },
     events: { active: [], pending: [] },
     draft: { enabled: false, stake: null },
     shoe_remaining: 300,
     last_round: null,
-    you: { seat: 0, chaos_hand: ['blackjack.moving_target'], legal: ['hit', 'stand', 'double'], playable_cards: [], bet_limits: { min: 10, max: 990 } },
+    you: { seat: 0, chaos_hand: ['blackjack.moving_target'], legal: ['hit', 'stand', 'double'], playable_cards: [], bet_limits: { min: 10, max: 990 }, card_choices: [] },
     ...overrides,
   }
 }
@@ -74,7 +74,7 @@ describe('BlackjackTable', () => {
 
   it('lets you bet within the limits', async () => {
     const onAction = vi.fn()
-    const view = makeView({ phase: 'betting', turn: null, you: { seat: 0, chaos_hand: [], legal: ['bet'], playable_cards: [], bet_limits: { min: 10, max: 200 } } })
+    const view = makeView({ phase: 'betting', turn: null, you: { seat: 0, chaos_hand: [], legal: ['bet'], playable_cards: [], bet_limits: { min: 10, max: 200 }, card_choices: [] } })
     render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} onAction={onAction} />)
     await userEvent.click(screen.getByRole('button', { name: '200' }))
     await userEvent.click(screen.getByRole('button', { name: 'Apostar 200' }))
@@ -103,7 +103,7 @@ describe('BlackjackTable', () => {
     const view = makeView({
       phase: 'betting', turn: null,
       you: { seat: 0, chaos_hand: ['blackjack.moving_target', 'blackjack.bust_insurance'], legal: ['bet', 'play_card'],
-        playable_cards: [1], bet_limits: { min: 10, max: 990 } },
+        playable_cards: [1], bet_limits: { min: 10, max: 990 }, card_choices: [] },
     })
     render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} onAction={vi.fn()} />)
     const buttons = screen.getAllByRole('button', { name: 'Jogar' })
@@ -121,7 +121,7 @@ describe('BlackjackTable', () => {
   it('offers discarding only the older chaos cards when the hand is full', async () => {
     const onAction = vi.fn()
     const hand = ['blackjack.moving_target', 'blackjack.cursed_card', 'blackjack.drunk_dealer', 'blackjack.bust_insurance']
-    const view = makeView({ phase: 'discarding', turn: null, you: { seat: 0, chaos_hand: hand, legal: ['discard_card'], playable_cards: [], bet_limits: { min: 10, max: 990 } } })
+    const view = makeView({ phase: 'discarding', turn: null, you: { seat: 0, chaos_hand: hand, legal: ['discard_card'], playable_cards: [], bet_limits: { min: 10, max: 990 }, card_choices: [] } })
     render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} onAction={onAction} />)
     expect(screen.getAllByRole('button', { name: 'Descartar' })).toHaveLength(3)
     await userEvent.click(screen.getAllByRole('button', { name: 'Descartar' })[1]!)

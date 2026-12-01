@@ -91,6 +91,12 @@ export const handKey = (seat: number, hand: number, k: number) => `s${seat}:${ha
 export const chaosKey = (j: number) => `x${j}`
 export const STAKE_KEY = 'stake'
 
+/** The Curinga's joker as the server sends it. */
+export const JOKER = '**'
+/** A face's atlas cell: a card, a chaos card, or the Curinga's joker (the kit's wild face until
+ * the joker by value comes). */
+export const faceCell = (code: string): number => code === JOKER ? cardCell('joker') : cardCell(code, CHAOS_IDS)
+
 /** The card object of a key, claimed fresh: its moves killed, its face set, at full light. */
 export function cardOf(w: World, key: string, code: string | null, chaos = false): CardObj {
   let c = w.cards.get(key)
@@ -103,7 +109,7 @@ export function cardOf(w: World, key: string, code: string | null, chaos = false
   c.gen++
   c.code = code
   c.back = chaos ? cardCell('chaosBack') : cardCell('back')
-  c.cell = code === null ? c.back : cardCell(code, CHAOS_IDS)
+  c.cell = code === null ? c.back : faceCell(code)
   Object.assign(c, { vis: true, alpha: 1, gold: 0, mint: 0, burn: 0, bend: 0 })
   return c
 }
