@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ATLAS, cardCell, CHIP_ATLAS, CHIP_CELL, type ChaosFace, paintArt, TOKEN_CELL } from './art'
+import { ATLAS, cardCell, CHIP_ATLAS, CHIP_CELL, type ChaosFace, JOKER_CELL, jokerCell, MAX_CHAOS, paintArt, TOKEN_CELL } from './art'
 
 const GAME = ['game.first', 'game.second', 'game.third', 'game.fourth']
 
@@ -79,7 +79,7 @@ function cellCalls(log: readonly string[], at: string, clip = false): string[] {
 async function painted(chaos: readonly ChaosFace[], opts?: Parameters<typeof paintArt>[1]) {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) { return recorder(this) } as never)
   const art = await paintArt(chaos, opts)
-  return { cards: logs.get(art.cards as HTMLCanvasElement)!, chips: logs.get(art.chips as HTMLCanvasElement)!, chipSheet: art.chips as HTMLCanvasElement, chipRows: art.chipRows }
+  return { cards: logs.get(art.cards as HTMLCanvasElement)!, chips: logs.get(art.chips as HTMLCanvasElement)!, chipSheet: art.chips as HTMLCanvasElement, chipRows: art.chipRows, sheet: art.cards as HTMLCanvasElement, cardCols: art.cardCols }
 }
 const corner = (cell: number) => `${(cell % ATLAS.cols) * ATLAS.cw},${Math.floor(cell / ATLAS.cols) * ATLAS.ch}`
 const chipCentre = (cell: number) => `${(cell % CHIP_ATLAS.cols) * CHIP_ATLAS.cs + CHIP_ATLAS.cs / 2},${Math.floor(cell / CHIP_ATLAS.cols) * CHIP_ATLAS.cs + CHIP_ATLAS.cs / 2}`
@@ -95,6 +95,15 @@ const BJ21: ChaosFace[] = [
   { id: 'blackjack.cursed_card', figure: 'cursed', name: 'Amaldiçoada', desc: ['A carta marcada', 'custa uma aposta'] },
   { id: 'blackjack.drunk_dealer', figure: 'drunk', name: 'Dealer bêbado', desc: ['Pede até 18', 'ou para no 15'] },
   { id: 'blackjack.bust_insurance', figure: 'insure', name: 'Seguro', desc: ['Devolve a última', 'carta, uma vez'] },
+]
+const WAVE: ChaosFace[] = [
+  ...BJ21,
+  { id: 'blackjack.gala_round', figure: 'coupe', name: 'Rodada de gala', desc: ['Toda vitória', 'paga 2 para 1'] },
+  { id: 'blackjack.white_flag', figure: 'flag', name: 'Bandeira branca', desc: ['Render-se devolve', 'meia aposta'] },
+  { id: 'blackjack.free_split', figure: 'blade', name: 'Divisão livre', desc: ['Divide quaisquer', 'duas, até 4 mãos'] },
+  { id: 'blackjack.face_up', figure: 'mirror', name: 'Carta virada', desc: ['A carta escondida', 'vem aberta'] },
+  { id: 'blackjack.five_card_rule', figure: 'fan', name: 'Regra dos cinco', desc: ['5 cartas sem', 'estourar vencem'] },
+  { id: 'blackjack.joker', figure: 'jester', name: 'Curinga', desc: ['A 1ª carta vale', 'de 1 a 11'] },
 ]
 // the calls of the art as it was before the 21's look came in (PR #117), taken with this recorder
 const CLASSIC_CARDS = '17318:beaf370fa88969a7'
@@ -137,6 +146,39 @@ describe('what the art paints', () => {
     expect(TOKEN_CELL.seguro).toBeGreaterThan(Math.max(CHIP_CELL.D, CHIP_CELL.SB, CHIP_CELL.BB))
     expect(TOKEN_CELL.seguro).toBeLessThan(CHIP_ATLAS.cols * CHIP_ATLAS.rowsWithTokens)
     expect(cellCalls(chips, chipCentre(TOKEN_CELL.seguro))).toContain('fillText(SEGURO,0,62)')
+  })
+
+  it("the 21's wide atlas holds its ten chaos cards and the joker worth 1 to 11", async () => {
+    const ids = WAVE.map((c) => c.id)
+    expect(ids.map((id) => cardCell(id, ids))).toEqual([55, 56, 57, 58, 59, 60, 61, 62, 63, 64])
+    expect([JOKER_CELL, jokerCell(1), jokerCell(7), jokerCell(11)]).toEqual([65, 65, 71, 75])
+    expect([jokerCell(0), jokerCell(14)]).toEqual([65, 75])   // a value out of range reads its end
+    const { cards, sheet, cardCols } = await painted(WAVE, { cardStyle: 'jumbo', tokens: true, cols: 12, jokers: true })
+    expect([sheet.width, sheet.height, cardCols]).toEqual([12 * ATLAS.cw, ATLAS.rows * ATLAS.ch, 12])
+    const at = (cell: number) => cellCalls(cards, `${(cell % 12) * ATLAS.cw},${Math.floor(cell / 12) * ATLAS.ch}`, true)
+    WAVE.forEach((c, i) => expect(at(55 + i).some((call) => call.startsWith(`fillText(${c.name},`)), c.id).toBe(true))
+    // each of the ten figures is its own drawing
+    const figures = WAVE.map((_, i) => digest(at(55 + i).filter((c) => !c.startsWith('fillText'))))
+    expect(new Set(figures).size).toBe(10)
+    // the joker's value is its jumbo index, in both corners, in mint
+    for (let v = 1; v <= 11; v++) {
+      const calls = at(jokerCell(v))
+      expect(calls.filter((c) => c === `fillText(${v},74,138)`), String(v)).toHaveLength(2)
+      expect(calls, String(v)).toContain('fillStyle=#3cffd0')
+    }
+    // the deck's cells keep their places in the wider grid
+    expect(at(cardCell('AS')).filter((c) => c === 'fillText(A,74,138)')).toHaveLength(2)
+  })
+
+  it('a game paints at most ten chaos cards, and the poker keeps its 8 x 8 atlas', async () => {
+    const eleven = Array.from({ length: MAX_CHAOS + 1 }, (_, i) => ({ ...POKER[0]!, id: `game.c${i}` }))
+    await expect(painted(eleven)).rejects.toThrow()
+    vi.restoreAllMocks()
+    // the joker by value needs the wide grid
+    await expect(painted(BJ21, { cardStyle: 'jumbo', jokers: true })).rejects.toThrow()
+    vi.restoreAllMocks()
+    const { sheet, cardCols } = await painted(POKER)
+    expect([sheet.width, sheet.height, cardCols]).toEqual([ATLAS.cols * ATLAS.cw, ATLAS.rows * ATLAS.ch, 8])
   })
 
   it('a long chaos card name shrinks to fit its card', async () => {

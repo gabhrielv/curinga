@@ -112,6 +112,7 @@ layout(location=0) out vec4 o;
 uniform sampler2D uCards, uChips, uLabels, uStamp, uDetail, uLeather;
 uniform vec3 uChipBody[5], uChipIns[5];
 uniform vec2 uChipGrid;              // the chip atlas's cells across and down
+uniform vec2 uCardGrid;              // the card atlas's cells across and down (8 x 8; the 21's 12 x 8)
 uniform vec2 uAB;                    // the felt's semi-axes
 uniform float uExp;                  // the outline's exponent: 2 an ellipse, more a rounded rectangle
 uniform vec4 uMarks[12]; uniform int uMarkN;   // marks on the felt: x, z, radius, kind+strength
@@ -250,14 +251,24 @@ void main(){
     float corner = length(max(cc, 0.)) - 0.045;
     if (corner > 0.) discard;
     bool front = m == 4.;
-    vec4 t = cell(uCards, uv, front ? vA.x : vA.y, vec2(8., 8.));
+    vec4 t = cell(uCards, uv, front ? vA.x : vA.y, uCardGrid);
     vec3 alb = srgb(t.rgb);
+    if (topDown && !front && vB.w > 0.) {
+      // Carta virada for my eyes only: the back turns to frosted glass, the face behind it in mint (blurred by the frost)
+      vec2 fc = vec2(mod(vA.x, uCardGrid.x), floor(vA.x / uCardGrid.x));
+      vec3 face = srgb(texture(uCards, (fc + clamp(uv, 0.01, 0.99)) / uCardGrid, 0.6).rgb);
+      float frost = vnoise(uv * vec2(62., 86.)) * 0.55 + vnoise(uv * vec2(19., 27.) + 4.) * 0.45;
+      // dark frosted glass; the face's ink shows through it in mint, its ivory stays glass
+      float inkK = 1. - smoothstep(0.3, 0.8, dot(face, vec3(0.33)));
+      vec3 glass = vec3(0.035, 0.13, 0.115) + vec3(0.05, 0.11, 0.1) * frost + alb * 0.12;
+      alb = mix(alb, mix(glass, vec3(0.42, 1.0, 0.84), inkK * 0.9), vB.w);
+    }
     // the wild card burns from its edges in mint fire and shows the joker under it
     float burn = vB.w;
     if (front && burn > 0.) {
       float n = fbm(uv * 5. + vA.x) * 0.6 + length(uv - 0.5) * 0.7;
       float front_ = burn * 1.5 - 0.1;
-      vec4 j = cell(uCards, uv, 53., vec2(8.,8.));
+      vec4 j = cell(uCards, uv, 53., uCardGrid);
       float under = smoothstep(front_ - 0.02, front_ - 0.08, n);
       alb = mix(alb, srgb(j.rgb), under);
       float edge = smoothstep(0.07, 0.0, abs(n - front_ + 0.04)) * step(burn, 0.98);

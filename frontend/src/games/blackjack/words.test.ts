@@ -36,10 +36,13 @@ describe("the 21 table's words", () => {
       for (const text of said) { expect(text, lng).not.toContain('blackjack.table'); expect(text.length).toBeGreaterThan(0) }
     }
     await i18n.changeLanguage('pt-BR')
-    // the four faces, in the atlas's order
+    // the ten faces, in the atlas's order
     expect(cardFaces(i18n.t.bind(i18n)).map((f) => [f.id, f.figure, f.name])).toEqual([
       ['blackjack.moving_target', 'moving', 'Limite móvel'], ['blackjack.cursed_card', 'cursed', 'Amaldiçoada'],
       ['blackjack.drunk_dealer', 'drunk', 'Dealer bêbado'], ['blackjack.bust_insurance', 'insure', 'Seguro'],
+      ['blackjack.gala_round', 'coupe', 'Rodada de gala'], ['blackjack.white_flag', 'flag', 'Bandeira branca'],
+      ['blackjack.free_split', 'blade', 'Divisão livre'], ['blackjack.face_up', 'mirror', 'Carta virada'],
+      ['blackjack.five_card_rule', 'fan', 'Regra dos cinco'], ['blackjack.joker', 'jester', 'Curinga'],
     ])
   })
 })

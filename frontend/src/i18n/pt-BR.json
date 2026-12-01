@@ -191,6 +191,36 @@
           "name": "Seguro",
           "line1": "Devolve a última",
           "line2": "carta, uma vez"
+        },
+        "gala_round": {
+          "name": "Rodada de gala",
+          "line1": "Toda vitória",
+          "line2": "paga 2 para 1"
+        },
+        "white_flag": {
+          "name": "Bandeira branca",
+          "line1": "Render-se devolve",
+          "line2": "meia aposta"
+        },
+        "free_split": {
+          "name": "Divisão livre",
+          "line1": "Divide quaisquer",
+          "line2": "duas, até 4 mãos"
+        },
+        "face_up": {
+          "name": "Carta virada",
+          "line1": "A carta escondida",
+          "line2": "vem aberta"
+        },
+        "five_card_rule": {
+          "name": "Regra dos cinco",
+          "line1": "5 cartas sem",
+          "line2": "estourar vencem"
+        },
+        "joker": {
+          "name": "Curinga",
+          "line1": "A 1ª carta vale",
+          "line2": "de 1 a 11"
         }
       },
       "act": {

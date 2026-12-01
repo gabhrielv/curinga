@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { ArtSet } from './art'
 import type { Frame } from './frame'
 import { TableRenderer } from './Renderer'
+import { FS_MESH } from './shaders'
 
 /** A WebGL2 stand-in that counts the GPU objects alive by kind (Texture, Buffer, Program, Shader,
  * VertexArray, Framebuffer, Renderbuffer) and the draw calls; `lose()` drops every object, as a
@@ -204,6 +205,22 @@ describe('TableRenderer', () => {
     expect(tall.uniforms.get('uChipGrid')).toEqual([4, 4])
   })
 
+  it('tells the shader the columns of the card atlas it was given, eight when the art does not say', async () => {
+    const { r, fake } = await ready()
+    r.frame(frame())
+    expect(fake.uniforms.get('uCardGrid')).toEqual([8, 8])
+    r.dispose()
+    const wide = fakeGl()
+    const canvas = document.createElement('canvas')
+    vi.spyOn(canvas, 'getContext').mockReturnValue(wide.gl as unknown as RenderingContext)
+    const twelve = new TableRenderer(canvas, { art: async () => ({ ...(await art()), cardCols: 12 }) })
+    await twelve.init()
+    twelve.resize(800, 600, 1)
+    twelve.setTable({ a: 3, b: 5.6, exp: 5 })
+    twelve.frame(frame())
+    expect(wide.uniforms.get('uCardGrid')).toEqual([12, 8])
+  })
+
   it("a game paints the label atlas with its own painter, and nothing happens without a 2D canvas", async () => {
     const labels = document.createElement('canvas')
     const ctx = { fake: true }
@@ -235,5 +252,10 @@ describe('TableRenderer', () => {
     // no other program, mesh or texture: the same shaders, told the camera looks straight down
     expect(fake.counts()).toEqual(before)
     expect(fake.uniforms.get('uSpecK')).toBe(0.35)
+  })
+
+  it("the card shader reads the atlas's grid, and frosts a face-down card's back only from above", () => {
+    expect(FS_MESH).not.toMatch(/cell\(uCards[^)]*vec2\(8\./)   // no grid written in
+    expect(FS_MESH).toContain('if (topDown && !front && vB.w > 0.) {')
   })
 })

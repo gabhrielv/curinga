@@ -13,9 +13,17 @@ export const EVENT = {
   cursed: 'blackjack.cursed_card',
   drunk: 'blackjack.drunk_dealer',
   insurance: 'blackjack.bust_insurance',
+  gala: 'blackjack.gala_round',
+  flag: 'blackjack.white_flag',
+  free: 'blackjack.free_split',
+  faceUp: 'blackjack.face_up',
+  five: 'blackjack.five_card_rule',
+  joker: 'blackjack.joker',
 } as const
 /** The 21's chaos cards, in the card atlas's order. */
-export const CHAOS_IDS = [EVENT.moving, EVENT.cursed, EVENT.drunk, EVENT.insurance] as const
+export const CHAOS_IDS = [
+  EVENT.moving, EVENT.cursed, EVENT.drunk, EVENT.insurance, EVENT.gala, EVENT.flag, EVENT.free, EVENT.faceUp, EVENT.five, EVENT.joker,
+] as const
 
 export interface HandModel {
   cards: string[]
