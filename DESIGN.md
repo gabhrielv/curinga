@@ -723,6 +723,11 @@ spec F3 §8, contract `.impeccable/surfaces/frontend-src-games-chess.md`). Code:
 > on phones (60 fps is its goal, as for the poker); F7 is followed by the desktop engine table.
 > **Phone only:** the table is chosen by the poker's phone query,
 > `(max-width: 699px), (max-aspect-ratio: 3/4)`. The desktop keeps the DOM 21 until after F7.
+> **The wave 1 cards** (spec `2026-11-24-chaos-cards-wave-1-design.md` §4): the owner chose each
+> card's table effects in a grill (25 to 27/11/2026) and approved the mockup on 01/12/2026
+> ("gostei, segue"). They are built by plan `2026-12-01-blackjack-wave1-table`; the block "The
+> wave 1 cards" below and the third arc in the layout are theirs. The upgraded cards' look is in
+> the mockup too, but it ships with the run (F4), since rooms never deal upgrades.
 
 Approved from the mockup `.superpowers/brainstorm/21-motor/`, built over eight composition
 rounds from 04 to 09/11/2026 (contract `.impeccable/surfaces/frontend-src-games-blackjack.md`,
@@ -771,8 +776,9 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
   | crupiê's plate and medallion row | 170 | 254 |
   | gold arc (its lowest point) | 204 | 306 |
   | second arc | 224 | 336 |
-  | the others' zone starts | 232 | 368 |
-  | middle stage's top | 246 | 382 |
+  | third arc (wave 1) | 244 | 363 |
+  | the others' zone starts (232 / 368 before the third arc) | 248 | 387 |
+  | middle stage's top (246 / 382 before) | 262 | 401 |
   | my cards' centre | 521 | 708 |
   | the bar's top | 567 | 778 |
   | card scale: crupiê / others / middle stage / mine | 1.25 / 1.3 / 1.19 / 1.45 | 1.45 / 1.5 / 1.28 / 1.6 |
@@ -791,6 +797,11 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
   - **two arcs** bowing toward me, letter by letter in Limelight with 16% spacing (a longer rule
     shrinks to the house line's span): the first (radius 5.6, 12 to 15 px letters) "BLACKJACK PAGA
     3 PARA 2", the second (radius 6.4, 10 to 12 px) "O DEALER PARA EM 17";
+  - **a third arc** (wave 1; radius 7.2, 9 to 11 px letters), printed only while an event's rule
+    lives there and empty with the house's rules, its room always kept: one rule takes its long
+    line ("VITÓRIA PAGA 2 PARA 1", "RENDIÇÃO: METADE DE VOLTA", "DIVIDE QUAISQUER DUAS · ATÉ 4
+    MÃOS", "5 CARTAS SEM ESTOURAR VENCEM"), two share it in their short lines joined by a middle
+    dot ("RENDIÇÃO · 5 CARTAS VENCEM");
   - **my circle** on the right of my cards: a ring and a fine inner ring (radius 28 to 33 px);
   - an event that changes a rule reprints its line in **mint light** ("ALVO 25 · SEM BLACKJACK",
     "19 EM DUAS PAGA 3 PARA 2", "O DEALER PEDE ATÉ 18", "O DEALER PARA NO 15", "O DEALER PARA EM
@@ -874,7 +885,7 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     | Mode | Plates |
     |---|---|
     | bet | Repetir (while the circle is empty) or Limpar (once there is a bet), Apostar N (disabled under 10); they start 178 px from the left, leaving the tray, at 1 : 1.45 |
-    | play | Dividir (only on a pair I can split), Dobrar (only on two cards), Seguro (only with my token and three or more cards), Parar, Pedir |
+    | play | Render (wave 1: ivory, only while surrender is legal), Dividir (only on a pair I can split, or any two cards under Divisão livre), Dobrar (only on two cards), Seguro (only with my token and three or more cards), Parar, Pedir |
     | wait | the play plates at 42%, the gold leaf desaturated |
     | insure | Deixar, Usar seguro (the server's 30 s; its time-out lets the bust stand) |
 - **Gestures** (casino signals on top of the bar; only on my decision):
@@ -976,6 +987,99 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
   - **two effects at once:** the cartouche joins them ("Bêbado 18 + Alvo 19") over one line of what
     changes ("O dealer pede até 18 · alvo 19"); the pill shows who played the next one and how many
     wait.
+- **The wave 1 cards** (mockup `21-motor`, scenes `C-gala` to `C-twoNew`; approved 01/12/2026).
+  Each new object grows in when its event starts (0.5 to 0.7 s, `back.out`, a mint burst, mint
+  light under it at 0.26) and shrinks away when it ends (0.5 s, `power2.in`); none loops at rest.
+  With Dealer bêbado on too, the glass and the bucket both stand. Each card's face carries a
+  figure in the line style of the first four: a coupe (Gala), a flag (Bandeira branca), two cards
+  and a blade (Divisão livre), a hand mirror over an A (Carta virada), a five-card fan (Regra dos
+  cinco), a jester's cap over the house's C (Curinga). The card atlas grows to 12 × 8 cells.
+  - **Rodada de gala:**
+    - a brass **champagne bucket** under the shoe at (336, box bottom + 48 to 60) at 1.2 times:
+      crushed ice to the rim, five cubes, a lacquer bottle with gold foil leaning out; a snap and
+      a sparkle as it lands;
+    - the lamp warms toward gold (tint (1.0, 0.8, 0.5) from the house's (1.0, 0.86, 0.66)), never
+      whiting the cards out;
+    - the first arc reprints "BLACKJACK PAGA 3 PARA 1" (at 19, "19 EM DUAS PAGA 3 PARA 1"), the
+      third "VITÓRIA PAGA 2 PARA 1"; my circle gets a **second ring in mint** just outside it
+      (0.09 units out, line 0.03);
+    - **the win pays in two stacks:** the bank's first half rains as usual, then 0.55 s later the
+      second half flies from the bank on a higher arc (1.2 times) with mint sparks and a clack.
+  - **Bandeira branca:**
+    - a **white silk flag** on a brass staff (foot, leaning staff, finial) above my circle's right
+      at (351, my cards' centre − 18 to 24), turned 0.62 rad, 1.1 times. It waves as it comes in
+      (1.4 s, six cloth frames at 9 a second) and hangs still at rest. While it stands, the pill
+      steps left to 86 px from the screen's right;
+    - the third arc prints "RENDIÇÃO: METADE DE VOLTA";
+    - **Render**, an **ivory plate** in the bar (lacquer `#fbf7ec` → `#ddd3b8` → `#b9ad8d`, ink
+      `#1d1a12`, border `#8f8466`, the bar's lip and shadow), only while `surrender` is legal;
+    - two shortcuts: **a tap on the flag** (30 px round it), and **the casino signal**, a finger
+      line from my circle sideways (over 50 px across, under 18 px up or down; the chips stay, the
+      label says "Render", a whoosh);
+    - **my surrender:** the flag lifts (35% larger, 0.3 s, `back.out`) and waves 1.8 s; my two
+      cards turn face down (0.32 s), slide to the CRUPIÊ box's near corner (box left + 0.45, box
+      bottom + 0.32 units) at 0.9 and fade, with a shove; the house's half of the bet flies to the
+      bank, mine back to my balance, which counts up; "Rendeu" lands in quiet brass (0.55, hold
+      0.9 s) and the cartouche's line says "Rendeu: 50 de volta". My balance line reads "Aposta
+      100 / Rendeu";
+    - **a bot's surrender:** its tag says "Rende", its two cards fly to the middle stage (0.4 s),
+      hold 0.45 s, turn down and slide to the same corner; the tag says "Rendeu · 50 de volta" and
+      two chips fly to its medallion, two to the bank.
+  - **Divisão livre:**
+    - a thin **brass blade** leaves the shoe on a 0.6 high arc, spinning one full turn (0.7 s),
+      and lies across my circle's lower right at (337, my cards' centre + 22 to 36), turned 0.62
+      rad, 0.85 times, with a clack and a shove;
+    - the third arc prints "DIVIDE QUAISQUER DUAS · ATÉ 4 MÃOS", and a **mint dashed line** (0.07
+      on, 0.06 off, 0.025 wide) cuts my circle from top to bottom;
+    - **my split:** the blade flies into the gap between the two cards (0.42 s, lifting 0.25 and
+      turning across them), a shove and a clack; when the two cards differ (only the event lets
+      them split), **a mint spark** bursts between them; it flies home 0.5 s later (0.45 s). Each
+      new hand gets **a small mint circle** (radius 0.2 units, a double ring) that burns into the
+      felt in a row 14 px above my cards' top (x 301, 327 and 353 px), and its stack slides into it.
+      The small circles burn away at the sweep. While they show, the pill rises above them;
+    - **two hands** lie as a normal split. **Three or four:** the hand in play keeps my band at my
+      full scale; the others lie at the others' scale (0.95 to 1.02) **on a row just above it**,
+      centred at x 168 px, in order, each card 55% over the next, each hand under a small plate
+      (0.6) "Mão 2 · 18". The next hand slides down large as the finished one rises small (0.45 s).
+      My balance line names only the hand in play: "Mão 2 de 4 · 15";
+    - **a bot's split** under the event: its tag says "Divide livre" when the two cards differ.
+  - **Carta virada:**
+    - a small **brass peek mirror** by the crupiê's medallion (box left + 16 px, the plate's row
+      + 2), turned and tipped toward the box, 0.7 times; it glints (a lens) when it lands and when
+      the hole card shows;
+    - **open for everyone** (the drawn event): the hole card lands face up with a mint rim; after
+      the deal it shines and a mint burst rises from it. It does not bend for the peek, and on the
+      crupiê's turn it only lights;
+    - **for my eyes only** (my card): the hole card stays down, its back **frosted glass**, dark
+      green with the face showing through in mint; a mint burst, the glint, and the cartouche's
+      line "Só você vê a carta escondida". On the crupiê's turn the glass clears, then it turns;
+    - another player's card shows me nothing; the mirror still stands.
+  - **Regra dos cinco:**
+    - the third arc prints "5 CARTAS SEM ESTOURAR VENCEM"; **five small mint dots** sit inside the
+      top of my ring (0.34 rad apart, 0.17 units in), one lit per card of my hand in play;
+    - **a 5th card under the target:** the hand opens into a **fan** (radius 2.3 units, 0.16 rad
+      between cards); each card shines and flashes mint in turn (0.07 s apart, a rising tick);
+      **"5 cartas"** lands in brass (0.7, hold 1.1 s, ripple) with a chord. The hand stands and is
+      paid at settlement on the common win's rung. Its plate and my balance line say "5 cartas ·
+      19".
+  - **Curinga:**
+    - its face is the jumbo deck's: chaos-ink stock, **what it counts now** as the jumbo index in
+      mint (1 to 11) with a gold C under it, half an **art deco jester** in a gold frame in the
+      other corners, like the court cards;
+    - a small **brass bell** hangs at the shoe's foot (309, box top + 62 to 70; 1.9 times); it
+      rings and swings (1.0 s) as it lands;
+    - **each joker leaves the shoe** slower and higher than a card (1.4 times the time, 1.5 times
+      the arc) with a mint trail, the bell ringing and swinging; it lands in mint that fades;
+    - **its index clicks** to what it counts after every card of its hand, one value at a time
+      (0.06 s a step, a click and a tick, a flash of light), from 11 at the deal, then a small mint
+      burst.
+  - **Reduced motion:** objects appear and leave in place, the flag never waves, the bell never
+    swings, the blade jumps home, the fan and the plates land at once, the index shows its value.
+  - **The upgraded cards** (the run's, F4; in the mockup's group "Melhoradas"): the chaos back
+    takes a gold filet and an engraved "+" in two corners; the pick panel's name carries a gold
+    "+" and the upgrade's text in mint under the normal one; Limite móvel+ and Dealer bêbado+ turn
+    Jogar into two plates ("Jogar · 19" / "Jogar · 25", "Pede até 18" / "Para no 15"), one tap
+    choosing and playing, Guardar staying. **Not on this table until F4.**
 - **The chaos hand** (the Draft's cards, up to three, played between rounds):
   - while bets are open my cards **fan out where my cards will fall**: chaos backs at 0.85 of my
     card scale, 0.62 units apart, tilting and sinking toward the ends; at any other time they sit
