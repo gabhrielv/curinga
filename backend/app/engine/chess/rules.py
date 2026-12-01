@@ -547,10 +547,13 @@ class ChessRules:
 
     def _turn_start(self, state: ChessState) -> tuple[ChessState, list[Fact]]:
         """What the chaos does when a turn begins (spec F3 §4.3): temporary pieces whose time ran
-        out go back, a waiting role swap happens, the Lava takes what stayed, and the seat to
-        move receives its Metamorfose offers."""
+        out go back, a waiting role swap happens, the Lava takes what stayed, a Muralha that
+        outlived its event to keep a king safe falls once it can, and the seat to move receives
+        its Metamorfose offers."""
         now = chaos.plies(state)
         facts: list[Fact] = []
+        if state.pos.walls and not any(e.card_id == WALL for e in state.scheduler.active):
+            state = chaos.lift_walls(state)
         for temp in [t for t in state.temps if t.at == now]:
             state, more = chaos.revert(state, temp)
             facts += more

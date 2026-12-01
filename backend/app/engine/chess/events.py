@@ -219,7 +219,7 @@ def _wall_on(state: ChessState, event: ActiveEvent) -> ChessState:
 
 
 def _wall_off(state: ChessState, event: ActiveEvent) -> ChessState:
-    return replace(state, pos=replace(state.pos, walls=frozenset()))
+    return chaos.lift_walls(state)
 
 
 def _coronation_on(state: ChessState, event: ActiveEvent) -> ChessState:
