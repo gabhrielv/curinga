@@ -18,8 +18,8 @@ import type { Draw, Frame, MeshName, PrintRect, Stamp, TableShape } from './fram
 import { deleteProgram, fbo, program, type Program, texture } from './gl'
 import { M4, type Mat4, type Vec2, type Vec3 } from './math'
 import {
-  ashtrayMesh, CHIP_H, CHIP_R, cardBoxMesh, cardMesh, chipMesh, cigaretteMesh, discMesh, floorMesh, hourglassFrame, hourglassGlass, iceMesh,
-  leafMesh, lensMesh, loupeMesh, MAT, type MB, type MeshData, medallionMesh, plateMesh, quadMesh, sandCone, sideTableMesh, tableMesh,
+  ashtrayMesh, bellMesh, bladeMesh, bucketMesh, CHIP_H, CHIP_R, cardBoxMesh, cardMesh, chipMesh, cigaretteMesh, discMesh, flagClothMesh, flagStaffMesh,
+  floorMesh, hourglassFrame, hourglassGlass, iceMesh, leafMesh, lensMesh, loupeMesh, MAT, type MB, type MeshData, medallionMesh, mirrorMesh, plateMesh, quadMesh, sandCone, sideTableMesh, tableMesh,
   tumblerMesh, whiskyMesh,
 } from './mesh'
 import { FS_BLUR, FS_BRIGHT, FS_GLASS, FS_HAZE, FS_MESH, FS_PART, FS_POST, FS_SHADOW_FULL, VS_FULL, VS_MESH, VS_PART } from './shaders'
@@ -192,6 +192,9 @@ export class TableRenderer {
     add('ashtray', ashtrayMesh()); add('cigarette', cigaretteMesh()); add('sidetable', sideTableMesh())
     add('loupe', loupeMesh()); add('lens', lensMesh()); add('floor', floorMesh())
     add('leaf', leafMesh()); add('stamp', quadMesh(MAT.stamp))
+    // the 21's wave 1 objects: the champagne bucket, the white flag (six phases of its wave), the blade, the peek mirror, the bell
+    add('bucket', bucketMesh()); add('flagStaff', flagStaffMesh()); add('blade', bladeMesh()); add('mirror', mirrorMesh()); add('bell', bellMesh())
+    for (let k = 0; k < 6; k++) add(`flagCloth${k}` as MeshName, flagClothMesh((k / 6) * Math.PI * 2))
     for (const entry of this.stamps.values()) entry.tex = texture(gl, { source: entry.canvas, mips: true })
     for (const sheet of [this.print, this.printOld]) if (sheet) sheet.tex = this.sheetTexture(sheet.canvas)
     this.built = true

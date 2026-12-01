@@ -413,6 +413,24 @@ void main(){
     float g = step(0.5, fract(vUv.y * 3.)) ;
     vec3 alb = mix(vec3(0.12, 0.008, 0.015), vec3(0.8, 0.6, 0.25), g);
     col = alb * (lit * max(dot(N, L), 0.) + 0.01) + specGGX(N, L, V, g > 0.5 ? 0.2 : 0.5, g > 0.5 ? vec3(0.9, 0.7, 0.35) : vec3(0.04)) * lit * uLampC;
+  } else if (m == 28.) {
+    // ---- white silk: a soft sheen along the folds, light through it at the edges
+    vec3 Ns = N.y < 0. ? -N : N;   // both faces of the sheet
+    vec3 alb = vec3(0.92, 0.91, 0.86);
+    float nl = max(dot(Ns, L), 0.) * 0.85 + 0.25;
+    col = alb * (lit * nl + amb.g * 5. + 0.015) + specGGX(Ns, L, V, 0.38, vec3(0.05)) * lit * uLampC * 0.5 + envSalon(reflect(-V, Ns), 0.5) * 0.05;
+    col += up * alb * upK * 0.6;
+  } else if (m == 34.) {
+    // ---- crushed ice in the champagne bucket: pale, broken into bright facets
+    float n = vnoise(vW.xz * 70.) * 0.6 + vnoise(vW.xz * 23. + 3.) * 0.4;
+    vec3 alb = vec3(0.62, 0.70, 0.72) * (0.65 + 0.5 * n);
+    vec3 Nf = normalize(N + vec3(vnoise(vW.xz * 50.) - 0.5, 0., vnoise(vW.zx * 50. + 7.) - 0.5) * 0.9);
+    col = alb * (lit * max(dot(Nf, L), 0.) * 0.8 + amb.g * 6. + 0.02) + min(specGGX(Nf, L, V, 0.12, vec3(0.08)) * lit * uLampC, vec3(0.6)) + envSalon(reflect(-V, Nf), 0.2) * 0.12;
+  } else if (m == 29.) {
+    // ---- the peek mirror: the salon above it, a faint mint cast
+    vec3 R = reflect(-V, N);
+    col = envSalon(R, 0.03) * vec3(0.62, 0.78, 0.74) + specGGX(N, L, V, 0.05, vec3(0.6)) * lit * uLampC * 0.2 + vec3(0.01, 0.05, 0.04);
+    reflK = 0.3;
   } else if (m == 31.) {
     // ---- whisky: amber lit from within by the lamp, a bright meniscus
     vec3 R = reflect(-V, N); float F = 0.02 + 0.98 * pow(1. - max(dot(N, V), 0.), 5.);
