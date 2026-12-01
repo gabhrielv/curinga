@@ -213,7 +213,7 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
 
 /* ---------- a hand-built view, for the tables no fixture has ---------- */
 export function hand(cards: string[], total: number, o: Partial<HandView> = {}): HandView {
-  return { cards, bet: 50, total, soft: false, doubled: false, stood: false, busted: false, cursed: false, cursed_at: null, bust_pending: false, ...o }
+  return { cards, bet: 50, total, soft: false, doubled: false, stood: false, busted: false, cursed: false, cursed_at: null, bust_pending: false, surrendered: false, refund: 0, joker_values: [], five_card: false, ...o }
 }
 
 export interface TableSpec {
@@ -249,12 +249,12 @@ export function tableView(o: TableSpec): BlackjackView {
   const dealer = o.dealer ?? []
   return {
     game: 'blackjack', phase, round: 3, total_rounds: 10, target: o.target ?? 21, dealer_threshold: o.threshold ?? 17, min_bet: 10,
-    dealer: { cards: dealer, hidden: o.hidden ?? 0, total: dealer.length ? 10 : null, peeked: false },
+    dealer: { cards: dealer, hidden: o.hidden ?? 0, total: dealer.length ? 10 : null, peeked: false, hole_shown: null },
     seats, turn: phase === 'playing' ? (o.turn ?? null) : null,
     events: { active: o.active ?? [], pending: o.pending ?? [] },
     draft: { enabled: o.stake !== undefined, stake: o.stake ?? null },
     shoe_remaining: 200, last_round: null,
-    you: { seat: me, chaos_hand: o.chaos ?? [], legal: phase === 'betting' ? ['bet'] : phase === 'discarding' ? ['discard_card'] : [], playable_cards: [], bet_limits: { min: 10, max: seats[me]!.chips } },
+    you: { seat: me, chaos_hand: o.chaos ?? [], legal: phase === 'betting' ? ['bet'] : phase === 'discarding' ? ['discard_card'] : [], playable_cards: [], bet_limits: { min: 10, max: seats[me]!.chips }, card_choices: [] },
   }
 }
 

@@ -153,6 +153,23 @@ def test_a_played_wall_is_announced_in_the_view() -> None:
     assert state.pos.walls == empty
 
 
+def test_a_wall_stands_while_its_fall_would_check_the_side_that_just_moved() -> None:
+    """Black moves behind a wall that shields its king from the rook; the wall's time runs out at
+    that move's boundary. Falling then would leave black, not to move, in check (the golden rule):
+    it stands until a boundary where its fall opens no line onto the king of the side that just
+    moved, as the Lava waits."""
+    wall = ActiveEvent(WALL, {"squares": ["d4"]}, None, 1)
+    state = replace(friends(), pos=walled("8/p7/8/8/R6k/8/8/4K3 b - - 0 1", "d4"))
+    state = replace(state, scheduler=replace(state.scheduler, active=(wall,)))
+    state = mv(state, "a7a6")
+    assert not state.scheduler.active  # its time ran out
+    assert state.pos.walls == {square("d4")}
+    assert not in_check(replace(state.pos, turn=1))  # black, who just moved, is not in check
+    state = mv(state, "e1e2")  # white's king is not behind it: it falls
+    assert state.pos.walls == frozenset()
+    assert in_check(state.pos)  # black to move answers the rook, as any check
+
+
 # --------------------------------------------------------------------------------- Coroação
 def test_coronation_promotes_on_the_sixth_rank() -> None:
     pos = promoting("4k3/8/8/4P3/8/8/8/4K3 w - - 0 1", (2, 5))

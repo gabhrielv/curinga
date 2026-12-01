@@ -6,7 +6,7 @@ from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, ClassVar
 
-from app.engine.blackjack.cards import JOKER, hand_total, new_shoe, points
+from app.engine.blackjack.cards import JOKER, hand_total, joker_values, new_shoe, points
 from app.engine.blackjack.events import ALL_SEATS, CURSED_CARD
 from app.engine.blackjack.state import (
     Action,
@@ -625,6 +625,7 @@ class BlackjackRules:
                         doubled=hand.doubled,
                         cursed_at=hand.cursed_at,
                         toll=toll,
+                        jokers=tuple(joker_values(hand.cards, target)),
                     )
                 )
                 if result > 0:
@@ -651,6 +652,7 @@ class BlackjackRules:
                 dealer_natural=dealer_natural,
                 seats=tuple(outcomes),
                 dealer_peeked=self._peeks(state.dealer[0] if state.dealer else None, target),
+                win_multiplier=multiplier,
             ),
         )
         return self._end_round(state, facts)
@@ -869,8 +871,9 @@ class BlackjackRules:
                 "hidden": len(state.dealer) - len(dealer_cards),
                 "total": hand_total(dealer_cards, target)[0] if dealer_cards else None,
                 "peeked": self._peeks(state.dealer[0] if state.dealer else None, target),
+                "hole_shown": self._hole_shown(state, seat),
             },
-            "seats": [self._render_seat(s, target) for s in state.seats],
+            "seats": [self._render_seat(state, s, target) for s in state.seats],
             "turn": {"seat": state.turn[0], "hand": state.turn[1]} if state.turn else None,
             "events": {
                 "active": [self._render_event(e) for e in state.scheduler.active],
@@ -912,6 +915,7 @@ class BlackjackRules:
                 "natural": last.dealer_natural,
                 "peeked": last.dealer_peeked,
             },
+            "win_multiplier": last.win_multiplier,
             "seats": [
                 {
                     "seat": seat.seat,
@@ -929,6 +933,8 @@ class BlackjackRules:
                             "delta": h.delta,
                             "doubled": h.doubled,
                             "toll": h.toll,
+                            "joker_values": list(h.jokers),
+                            "refund": h.bet // 2 if h.outcome == "surrender" else 0,
                         }
                         for h in seat.hands
                     ],
@@ -937,7 +943,17 @@ class BlackjackRules:
             ],
         }
 
-    def _render_seat(self, seat: Seat, target: int) -> dict[str, Any]:
+    def _hole_shown(self, state: BlackjackState, seat: SeatId | None) -> str | None:
+        """Carta virada, for the table's look: "all" when everyone sees the hole card, "you" when
+        only this seat does, None otherwise."""
+        seats: frozenset[int] = frozenset(
+            self.ctx(state).transform("blackjack.hole_visible", frozenset())
+        )
+        if ALL_SEATS in seats:
+            return "all"
+        return "you" if seat is not None and seat in seats else None
+
+    def _render_seat(self, state: BlackjackState, seat: Seat, target: int) -> dict[str, Any]:
         """Public seat data. Chaos hands are never listed here: they carry over to the room's
         next match. A seat sees its own hand only under ``view()["you"]``."""
         return {
@@ -958,6 +974,9 @@ class BlackjackRules:
                     "cursed_at": h.cursed_at,
                     "bust_pending": h.bust_pending,
                     "surrendered": h.surrendered,
+                    "joker_values": joker_values(h.cards, target),
+                    "five_card": h.stood and self._five_cards(h, target, state),
+                    "refund": h.bet // 2 if h.surrendered else 0,
                 }
                 for h in seat.hands
             ],

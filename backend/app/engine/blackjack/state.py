@@ -91,12 +91,13 @@ class HandOutcome:
     cards: tuple[str, ...]
     bet: int
     total: int
-    outcome: str  # blackjack | win | push | lose | bust
+    outcome: str  # blackjack | win | push | lose | bust | surrender | five_card
     cursed: bool
     delta: int
     doubled: bool = False
     cursed_at: int | None = None
     toll: int = 0  # the extra bet the cursed card took, before the seat's delta is clamped
+    jokers: tuple[int, ...] = ()  # what each Curinga joker in ``cards`` counted
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,6 +121,7 @@ class RoundResult:
     dealer_natural: bool
     seats: tuple[SeatOutcome, ...]
     dealer_peeked: bool = False  # the upcard could make a natural with the round's target
+    win_multiplier: int = 1  # Rodada de gala: every win of the round paid this many times over
 
 
 @dataclass(frozen=True, slots=True)

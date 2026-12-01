@@ -86,9 +86,11 @@ def test_face_up_played_shows_it_to_its_owner_only() -> None:
         assert (owner["hidden"], owner["cards"]) == (
             (0, ["9D", "8C"]) if round_no == 2 else (1, ["9D"])
         )
+        assert owner["hole_shown"] == ("you" if round_no == 2 else None)
         for seat in (1, 2, None):
             dealer = rules.view(state, seat)["dealer"]
             assert dealer["cards"] == ["9D"] and dealer["hidden"] == 1 and dealer["total"] == 9
+            assert dealer["hole_shown"] is None  # nor that someone else sees it
         while state.phase is Phase.PLAYING:
             assert state.turn is not None
             state = rules.apply(state, Action("stand", state.turn[0])).state
