@@ -191,6 +191,36 @@
           "name": "Insurance",
           "line1": "Takes back the last",
           "line2": "card, once"
+        },
+        "gala_round": {
+          "name": "Gala round",
+          "line1": "Every win",
+          "line2": "pays 2 to 1"
+        },
+        "white_flag": {
+          "name": "White flag",
+          "line1": "Giving up returns",
+          "line2": "half the bet"
+        },
+        "free_split": {
+          "name": "Free split",
+          "line1": "Split any two,",
+          "line2": "up to 4 hands"
+        },
+        "face_up": {
+          "name": "Face up",
+          "line1": "The hole card",
+          "line2": "comes face up"
+        },
+        "five_card_rule": {
+          "name": "Five-card rule",
+          "line1": "5 cards without",
+          "line2": "busting win"
+        },
+        "joker": {
+          "name": "Joker",
+          "line1": "The 1st card is",
+          "line2": "worth 1 to 11"
         }
       },
       "act": {

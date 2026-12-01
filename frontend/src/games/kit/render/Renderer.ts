@@ -13,7 +13,7 @@
  * above (elev 90), `setPrint` for a printed felt that burns into its next print as `printMix` runs
  * 0 to 1, and a card's negative burn for the cursed card's scorch (frame.ts). */
 
-import { type ArtSet, CHIP_ATLAS, drawMedal, drawPlate, sdfWord } from './art'
+import { type ArtSet, ATLAS, CHIP_ATLAS, drawMedal, drawPlate, sdfWord } from './art'
 import type { Draw, Frame, MeshName, PrintRect, Stamp, TableShape } from './frame'
 import { deleteProgram, fbo, program, type Program, texture } from './gl'
 import { M4, type Mat4, type Vec2, type Vec3 } from './math'
@@ -578,6 +578,7 @@ export class TableRenderer {
     gl.uniform3fv(pm.u('uChipBody'), new Float32Array(colors.flatMap((c) => c[0])))
     gl.uniform3fv(pm.u('uChipIns'), new Float32Array(colors.flatMap((c) => c[1])))
     gl.uniform2f(pm.u('uChipGrid'), CHIP_ATLAS.cols, this.art?.chipRows ?? CHIP_ATLAS.rows)
+    gl.uniform2f(pm.u('uCardGrid'), this.art?.cardCols ?? ATLAS.cols, ATLAS.rows)
     gl.activeTexture(gl.TEXTURE5); gl.uniform1i(pm.u('uStamp'), 5)
     for (const [dr, at] of opaque) {
       gl.depthMask(dr.depthWrite !== false)
