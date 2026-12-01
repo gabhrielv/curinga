@@ -123,6 +123,16 @@ def burn(state: ChessState, uid: int) -> tuple[ChessState, list[Fact]]:
     ]
 
 
+def lift_walls(state: ChessState) -> ChessState:
+    """The Muralha falls, unless its fall would open a line onto the king of the side that just
+    moved (a position the side to move could never face): then it stands, and the next boundary
+    tries again, as the Lava waits."""
+    pos = state.pos
+    if not pos.walls or attacked(pos.board, pos.kings[1 - pos.turn], pos.turn):
+        return state
+    return replace(state, pos=replace(pos, walls=frozenset()))
+
+
 # ------------------------------------------------------------------------- Troca de papéis
 def swap_choices(state: ChessState, color: int) -> list[tuple[int, str]]:
     """Every (square, new kind) a role swap may pick for ``color``: a non-king piece that is not
