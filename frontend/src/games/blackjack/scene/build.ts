@@ -9,7 +9,7 @@ import { CHIP_H } from '../../kit/render/mesh'
 import type { CardObj, Mark, World } from '../../kit/scene/world'
 import { LABEL } from './labels'
 import { plateK, TRAY_DENS } from './layout'
-import { secondPile, stackItems, type Table21, yawQ } from './place'
+import { BLADE_YAW, myPileSlots, myPlateSpots, stackItems, type Table21, yawQ } from './place'
 
 /** A card's instance: its size grows with its height over the felt. */
 export function cardItem(c: CardObj): Instance {
@@ -40,11 +40,11 @@ export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
     medals.push({ p: [g.medal[0], 0.09, g.medal[1]], s: k * 0.56 * (1 + sg.pop), a: [place, 0, 0, 0], b: [1, sg.on, sg.dim, 0] })
     plates.push({ p: [g.tag[0], 0.03, g.tag[1]], s: k * g.pk * (1 + sg.pop * 0.6), a: [place, 0, 0, 0], b: [1, sg.on * 0.9, sg.dim, 0] })
   })
-  // my two hands' plates, above each
-  for (const h of [0, 1]) {
-    const sg = w.signs[LABEL.myHand + h]
+  // my hands' plates: above each of a split's two, or above each waiting hand of three or four
+  for (const sp of myPlateSpots(c, t.model)) {
+    const sg = w.signs[LABEL.myHand + sp.h]
     if (!sg) continue
-    plates.push({ p: [c.X(h ? 262 : 186), 0.03, c.my.cards[1] + (0.87 * c.S.me * 0.8) / 2 + 0.24], s: k * 0.62, a: [LABEL.myHand + h, 0, 0, 0], b: [1, sg.on, sg.dim, 0] })
+    plates.push({ p: [sp.p[0], 0.03, sp.p[1]], s: k * sp.s, a: [LABEL.myHand + sp.h, 0, 0, 0], b: [1, sg.on, sg.dim, 0] })
   }
   D('plate', plates, { noShadow: true })
   D('medal', medals, { noShadow: true })
@@ -59,7 +59,7 @@ export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
   D('card', lifted, { noShadow: true })
   // my chips in the circle, and the tray on my rail while bets are open
   const chips: Instance[] = []
-  for (const i of [0, secondPile(w)]) {
+  for (const i of myPileSlots(w)) {
     const pile = w.piles.bet[i], g = w.geo[i]
     if (pile && g && pile.shown > 0) chips.push(...stackItems(pile.shown, g.bet, i * 7 + 3))
   }
@@ -125,8 +125,6 @@ export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
   return draws
 }
 
-/** The blade's turn at rest: across my circle's lower right, pointing up the rail. */
-const BLADE_YAW = 0.62
 /** The bucket's crushed ice: where each piece sits off its middle, and its turn. */
 const BUCKET_ICE: readonly (readonly [number, number, number])[] = [[-0.13, 0.09, 0.4], [0.1, -0.1, 1.2], [0.13, 0.12, 2.1], [-0.1, -0.14, 0.8], [0.0, 0.16, 2.7]]
 

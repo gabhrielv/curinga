@@ -10,7 +10,7 @@ import type { BlackjackScene } from './BlackjackScene'
 import { TRAY_CHIP } from './build'
 import { LABEL, myLines } from './labels'
 import { BALANCE } from './layout'
-import { secondPile, STAKE_KEY } from './place'
+import { myPileSlots, myPlateSpots, pillAt, STAKE_KEY } from './place'
 
 /** The HUD's boxes over the table, in CSS px from the mockup's own page: the cartouche with its pill,
  * the corner, the bar's buttons, the balance with its lines, the turn's pill. */
@@ -36,8 +36,9 @@ export function footprints(scene: BlackjackScene): Footprint[] {
     if (key.startsWith('d:')) return 'dealer'
     if (key === STAKE_KEY) return 'stake'
     if (key.startsWith('x')) return 'chaos'
-    const seat = Number(key.slice(1, key.indexOf(':')))
-    return `hand:${c.placeOf(seat)}`
+    const seat = Number(key.slice(1, key.indexOf(':'))), place = c.placeOf(seat)
+    // my hands each on their own (a free split's row lies beside the one in play)
+    return place === 0 && m.seats[0]!.hands.length > 1 ? `hand:0:${key.split(':')[1]}` : `hand:${place}`
   }
   for (const card of w.cards.values()) {
     if (!card.vis) continue
@@ -56,12 +57,12 @@ export function footprints(scene: BlackjackScene): Footprint[] {
     out.push(rect(`row:${place}`, 'plate', g.tag[0], g.tag[1], (PLATE_W * k * g.pk) / 2, (PLATE_D * k * g.pk) / 2))
     out.push(circle(`row:${place}`, 'medal', g.medal[0], g.medal[1], 0.405 * k * 0.56))
   })
-  for (const h of [0, 1]) {
-    if (!w.signs[LABEL.myHand + h]) continue
-    out.push(rect(`myplate:${h}`, 'plate', c.X(h ? 262 : 186), c.my.cards[1] + (0.87 * c.S.me * 0.8) / 2 + 0.24, (PLATE_W * k * 0.62) / 2, (PLATE_D * k * 0.62) / 2))
+  for (const sp of myPlateSpots(c, m)) {
+    if (!w.signs[LABEL.myHand + sp.h]) continue
+    out.push(rect(`myplate:${sp.h}`, 'plate', sp.p[0], sp.p[1], (PLATE_W * k * sp.s) / 2, (PLATE_D * k * sp.s) / 2))
   }
   // my chips, the tray, the tokens
-  for (const i of [0, secondPile(w)]) {
+  for (const i of myPileSlots(w)) {
     const pile = w.piles.bet[i], g = w.geo[i]
     if (pile && g && pile.shown > 0) out.push(circle('bet', 'chips', g.bet[0], g.bet[1], CHIP_R))
   }
@@ -85,7 +86,8 @@ export function footprints(scene: BlackjackScene): Footprint[] {
     const balY = H - (lines.length > 1 ? 146 : 126)
     hud('balance', [BALANCE.left, balY, scene.words.format(me.chips).length * BALANCE.char, 24])
     if (lines.length) hud('balance', [14, balY + 26, Math.max(...lines.map((l) => l.length)) * HUD.letter, 20 * lines.length])
-    if (m.betting || m.turn?.place === 0) hud('turn', [W - HUD.turn[0] - 10, H - (me.hands.length > 1 ? c.turnBottomSplit : c.turnBottom) - HUD.turn[1], HUD.turn[0], HUD.turn[1]])
+    const pill = pillAt(c, { hands: me.hands.length, playing: m.phase === 'playing', extra: m.marks.extraHands > 0, flag: m.rules.surrender })
+    if (m.betting || m.turn?.place === 0) hud('turn', [W - HUD.turn[0] - (pill.right ?? 10), H - pill.bottom - HUD.turn[1], HUD.turn[0], HUD.turn[1]])
   }
   return out
 }

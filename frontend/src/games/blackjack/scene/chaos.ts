@@ -2,9 +2,9 @@
  * round's boundary expired events leave and new ones enter (the Limite móvel's dial clicks a number
  * at a time, the drunk dealer's whisky stands by the shoe, the cursed shoe smokes, the SEGURO tokens
  * fly to every seat that gained a use, the gala's champagne bucket grows under the shoe and the lamp
- * warms), and the felt's print burns and reprints; a card played while
- * bets are open flies to the cartouche (a bot's shows on the stage with its plate first); the Draft's
- * card stands in the crupiê's box. The rules stay the server's: this only stages what the views say. */
+ * warms, the Divisão livre's blade slides out of the shoe to my circle), and the felt's print burns
+ * and reprints; a card played while bets are open flies to the cartouche (a bot's shows on the stage
+ * with its plate first); the Draft's card stands in the crupiê's box. The rules stay the server's: this only stages what the views say. */
 
 import gsap from 'gsap'
 import type { BlackjackView, ChaosEventView } from '../../../net/protocol'
@@ -14,7 +14,7 @@ import { burst } from '../../kit/scene/effects'
 import type { CardObj } from '../../kit/scene/world'
 import { LABEL } from './labels'
 import { EVENT, marksOf, rulesOf } from './model'
-import { cardOf, chaosKey, downQ, LAMP_GALA, LAMP_HOUSE, pickPose, shoeTop, STAKE_KEY, stakePose, yawQ } from './place'
+import { BLADE_YAW, cardOf, chaosKey, downQ, LAMP_GALA, LAMP_HOUSE, pickPose, shoeTop, STAKE_KEY, stakePose, yawQ } from './place'
 import { arcPoints, type DrunkVariant, type PrintLines, printLines } from './print'
 import type { Stage } from './stage'
 
@@ -40,6 +40,7 @@ export async function boundary(st: Stage, prev: BlackjackView, next: BlackjackVi
     if (e.id === EVENT.cursed) { t.curse = false; st.track(gsap.to(t.lights.shoe, { k: 0, duration: 0.6 })) }
     if (e.id === EVENT.gala) { st.track(gsap.to(t.objects, { bucket: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })); w.lamp.tcol = [...LAMP_HOUSE] }
     if (e.id === EVENT.flag) { Object.assign(t.objects, { flagWave: 0, flagUp: 0, flagLift: 0 }); st.track(gsap.to(t.objects, { flag: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })) }
+    if (e.id === EVENT.free) { t.objects.bladeAt = null; st.track(gsap.to(t.objects, { blade: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })) }
   }
   for (const e of started) {
     st.hooks.fire()
@@ -75,6 +76,7 @@ export async function boundary(st: Stage, prev: BlackjackView, next: BlackjackVi
       if (!w.reduced) { t.objects.flagWave = 1.4; sound('whoosh', 0.35, 400, 1400, 0.2); burst(w, [fx, 0.2, fz], 12, 'mint', { sp0: 0.2, sp1: 0.9 }) }
       st.beat('flag')
     }
+    if (e.id === EVENT.free) await bladeIn(st)
   }
   // the bust insurance acts at once: a use for every seat that gained one
   const gained = next.seats.filter((s) => !s.eliminated && s.insurance_uses > (prev.seats[s.seat]?.insurance_uses ?? 0)).map((s) => s.seat)
@@ -153,6 +155,23 @@ export async function reprint(st: Stage, old: PrintLines, lines: PrintLines): Pr
   }
   await st.done(tl)
   R.printMix = 1
+}
+
+/** The Divisão livre's brass blade slides out of the shoe, turning, and lies down by my circle with a
+ * clack and a mint burst. */
+async function bladeIn(st: Stage): Promise<void> {
+  const O = st.t.objects, w = st.w, [hx, hz] = st.c.objects.blade, from = shoeTop(st.c)
+  const at = { p: [...from] as Vec3, yaw: 0 }
+  O.blade = 1
+  O.bladeAt = at
+  const u = { u: 0 }
+  await st.done(gsap.to(u, {
+    u: 1, duration: w.reduced ? 0.001 : 0.7, ease: 'power2.inOut',
+    onUpdate: () => { at.p = [lerp(from[0], hx, u.u), from[1] * (1 - u.u) + Math.sin(u.u * Math.PI) * 0.6, lerp(from[2], hz, u.u)]; at.yaw = lerp(0, BLADE_YAW + Math.PI * 2, u.u) },
+  }))
+  if (O.bladeAt === at) O.bladeAt = null
+  if (!w.reduced) { sound('clack', 0.8); sample('card-shove', 0.4); burst(w, [hx, 0.08, hz], 12, 'mint', { sp0: 0.2, sp1: 0.9 }) }
+  st.beat('blade', { text: 'in' })
 }
 
 /** The SEGURO tokens fly from the shoe to each seat that gained a use (mine beside my cards). */

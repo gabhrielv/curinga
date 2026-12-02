@@ -183,6 +183,7 @@
         "message": "Rendeu: {{refund}} de volta"
       },
       "hand": "Mão {{n}}",
+      "handOf": "Mão {{n}} de {{of}} · {{total}}",
       "out": "Fora",
       "myBet": "Aposta {{amount}}",
       "myBetMin": "Aposta {{amount}} · mín. {{min}}",
@@ -246,6 +247,7 @@
         "stand": "Parou · {{total}}",
         "double": "Dobra · {{total}}",
         "split": "Divide",
+        "freeSplit": "Divide livre",
         "bust": "Estourou · {{total}}",
         "insurance": "Seguro · {{total}}"
       },
@@ -361,6 +363,7 @@
           "stand": "{{name}} para com {{total}}",
           "double": "{{name}} dobra: {{total}}",
           "split": "{{name}} divide",
+          "freeSplit": "{{name}} divide livre",
           "bust": "{{name}} estourou com {{total}}",
           "insurance": "{{name}} usa o seguro: {{total}}"
         },

@@ -358,6 +358,17 @@ describe('BlackjackEngineTable: playing', () => {
     await vi.waitFor(() => expect(screen.getByRole('timer').style.right).toBe(''))
   })
 
+  it('under the Divisão livre the pill rises above my small circles, and my balance line names the hand in play', async () => {
+    const { rerender } = await table(at('free_split_differ', 9), { deadlines: { '2': Date.now() + 25_000 } })
+    await vi.waitFor(() => expect(screen.getByRole('timer').style.bottom).toBe(`${sceneOf()!.layout!.turnMini}px`))
+    // a step in from the right, clear of the right side's last cards
+    expect(screen.getByRole('timer').style.right).toBe('86px')
+    // four hands, the second in play: the pill over the row's plates
+    rerender(at('free_split_four', 12))
+    await vi.waitFor(() => expect(document.querySelector('.bj-pot')).toHaveTextContent(/^Mão 2 de 4 · 18$/))
+    await vi.waitFor(() => expect(screen.getByRole('timer').style.bottom).toBe(`${sceneOf()!.layout!.turnRow}px`))
+  })
+
   it('the turn pill counts my seconds and sits over my cards', async () => {
     const { rerender } = await table(at('hit_stand_win', 8), { deadlines: { '2': Date.now() + 25_000 } })
     const pill = await screen.findByRole('timer')

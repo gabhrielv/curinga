@@ -19,7 +19,7 @@ import { attachGestures } from './scene/gestures'
 import { myLines, type Words } from './scene/labels'
 import { TRAY_DENS, type TrayDen } from './scene/layout'
 import { modelOf, type SeatInfo } from './scene/model'
-import { fanOpen } from './scene/place'
+import { fanOpen, pillAt } from './scene/place'
 import type { Stage } from './scene/stage'
 import { type CartoucheState, MESSAGE_MS, TableController } from './scene/sync'
 import { cardFaces, makeWords } from './words'
@@ -53,8 +53,6 @@ const NO_DEADLINES: Record<string, number> = {}
 const BET_EARLY_MS = 1500
 /** The room a drag's label keeps from the screen's sides, in CSS px. */
 const LABEL_EDGE = 8
-/** The turn pill's right edge while the white flag stands at the foot's right (the mockup's 86 px). */
-const FLAG_PILL_RIGHT = 86
 const faceKey = (id: string) => `blackjack.table.face.${id.replace('blackjack.', '')}`
 
 /**
@@ -483,9 +481,9 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
     else if (pill) lead(pill, t('blackjack.table.turnOf', { name: '' }))
   }
   const layout = scene?.layout ?? null
-  const pillBottom = layout ? (myHands.length > 1 && hud.phase === 'playing' ? layout.turnBottomSplit : layout.turnBottom) : 0
-  // the white flag stands under the pill's place (unless my free split's small circles sit there): the pill steps left
-  const pillRight = model?.rules.surrender && !model.marks.extraHands ? FLAG_PILL_RIGHT : undefined
+  // over my cards; higher over a split's plates; a free split raises it a step in from the right, as the white flag does
+  const spot = layout ? pillAt(layout, { hands: myHands.length, playing: hud.phase === 'playing', extra: Boolean(model?.marks.extraHands), flag: Boolean(model?.rules.surrender) }) : null
+  const pillBottom = spot?.bottom ?? 0, pillRight = spot?.right ?? undefined
   let panel: ReactNode = null
   if (openPick !== null && you) {
     const id = chaosHand[openPick]!

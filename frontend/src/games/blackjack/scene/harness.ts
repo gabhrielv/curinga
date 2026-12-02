@@ -48,9 +48,10 @@ export const WORDS: Words = {
   house: 'Crupiê',
   bet: (amount) => `bet ${amount}`,
   bust: (total) => `bust ${total}`,
-  hands: (a, b) => `hands ${a} ${b}`,
+  hands: (totals) => `hands ${totals.join(' ')}`,
   five: (total) => `five ${total}`,
   hand: (n) => `Mão ${n}`,
+  handOf: (n, of, total) => `Mão ${n} de ${of} · ${total}`,
   out: 'out',
   myBet: (amount, min) => (min ? `Aposta ${amount} · mín. ${min}` : `Aposta ${amount}`),
   myTotal: (total) => `Você tem ${total}`,
@@ -122,8 +123,11 @@ export interface TableSnapshot {
   stake: string | null
   /** My chaos cards: open as a fan, and face up. */
   fan: { open: boolean; faces: boolean }
-  /** My bet's stack and the second one beside it. */
-  piles: [number, number]
+  /** My chips: the stack in my circle, the second one beside it (a double's, a split's second hand),
+   * then the three small circles of a free split's hands 2 to 4. */
+  piles: number[]
+  /** The plates of my hands (null: none drawn): both of a split, or the waiting ones of three or four. */
+  myPlates: (string | null)[]
   /** The values standing in the tray. */
   tray: number[]
   /** The seat the table lights. */
@@ -165,7 +169,8 @@ export function tableOf(scene: BlackjackScene): TableSnapshot {
     smoke: t.curse,
     stake: stake?.vis ? face(stake) : null,
     fan: { open: mine.length > 0 && mine.every((x) => x.s > 0.7), faces: mine.length > 0 && mine.every((x) => !faceDown(x.q)) },
-    piles: [w.piles.bet[0]?.shown ?? 0, w.piles.bet[secondPile(w)]?.shown ?? 0],
+    piles: [0, secondPile(w), w.N + 1, w.N + 2, w.N + 3].map((i) => w.piles.bet[i]?.shown ?? 0),
+    myPlates: [0, 1, 2, 3].map((h) => { const sg = w.signs[LABEL.myHand + h]; return sg ? `${sg.name} · ${sg.sub}` : null }),
     tray: t.tray.filter((tr) => tr.n > 0).map((tr) => tr.den),
     turn: lit > 0 ? (c.me + lit) % w.N : w.lamp.tz < -1 ? c.me : null,
   }
@@ -186,12 +191,26 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
     if (s.eliminated) return 'out'
     const [a, b] = s.hands
     if (!a) return s.bet !== null ? `bet ${format(s.bet)}` : format(s.chips)
-    if (b) return `hands ${a.total} ${b.total}`
+    if (b) return `hands ${s.hands.map((h) => h.total).join(' ')}`
     return a.busted ? `bust ${a.total}` : a.surrendered ? `rendeu ${format(a.refund)}` : a.five_card ? `five ${a.total}` : `${label(a)} · ${format(s.chips)}`
   }
   const mine = view.seats[me]!
   const [a, b] = mine.hands
   const d = view.dealer
+  // my hand in play: my turn's, else the first not yet done, else the last
+  const open1 = mine.hands.findIndex((h) => !h.stood && !h.busted && !h.surrendered)
+  const playing = view.turn?.seat === me ? view.turn.hand : open1 >= 0 ? open1 : mine.hands.length - 1
+  const handPlate = (h: HandView, i: number) => `Mão ${i + 1} · ${h.busted ? `bust ${h.total}` : h.five_card ? `five ${h.total}` : label(h)}`
+  const myPlates = mine.hands.length === 2 ? [handPlate(a!, 0), handPlate(b!, 1), null, null]
+    : [0, 1, 2, 3].map((i) => (mine.hands.length > 2 && i !== playing && mine.hands[i] ? handPlate(mine.hands[i]!, i) : null))
+  const bare = (h: HandView | undefined) => (!h || h.busted || h.surrendered ? 0 : h.bet)
+  // a busted hand's chips went to the house at the bust (spec §5.7); once the match is over the last round is
+  // settled. Under the Divisão livre each hand after the first has its small circle.
+  const piles = view.phase === 'over' || view.phase === 'discarding' ? [0, 0, 0, 0, 0]
+    : !a ? [mine.bet ?? 0, 0, 0, 0, 0]
+    : b && active(EVENT.free) ? [bare(a), 0, bare(b), bare(mine.hands[2]), bare(mine.hands[3])]
+    : b ? [bare(a), bare(b), 0, 0, 0]
+    : a.busted || a.surrendered ? [0, 0, 0, 0, 0] : a.doubled ? [a.bet / 2, a.bet / 2, 0, 0, 0] : [a.bet, 0, 0, 0, 0]
   const drunk = active(EVENT.drunk)?.params.variant as 'hit_to_18' | 'stand_on_15' | undefined
   const chaos = you?.chaos_hand ?? []
   const open = (view.phase === 'betting' && !mine.hands.length && !mine.eliminated) || view.phase === 'discarding'
@@ -214,8 +233,8 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
     // once the match is over the Draft's card has gone to whoever took it
     stake: view.phase === 'over' || view.phase === 'discarding' ? null : view.draft.stake,
     fan: { open: chaos.length > 0 && open, faces: chaos.length > 0 && view.phase === 'discarding' },
-    // a busted hand's chips went to the house at the bust (spec §5.7); once the match is over the last round is settled
-    piles: view.phase === 'over' || view.phase === 'discarding' ? [0, 0] : !a ? [mine.bet ?? 0, 0] : b ? [a.busted ? 0 : a.bet, b.busted ? 0 : b.bet] : a.busted || a.surrendered ? [0, 0] : a.doubled ? [a.bet / 2, a.bet / 2] : [a.bet, 0],
+    piles,
+    myPlates: view.phase === 'over' || view.phase === 'discarding' ? [null, null, null, null] : myPlates,
     tray: view.phase === 'betting' && you?.legal.includes('bet') ? TRAY_DENS.filter((den) => mine.chips >= den) : [],
     turn: view.phase === 'playing' && view.turn ? view.turn.seat : null,
   }

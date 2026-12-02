@@ -38,12 +38,14 @@ describe("the 21 table's words", () => {
     expect(w.short('blackjack.gala_round', {}, 'other')).toBe('Toda vitória paga 2 para 1')
     // the box and the plate say Crupiê; the rules keep "dealer"
     expect([w.print.box, w.house]).toEqual(['CRUPIÊ', 'Crupiê'])
-    expect([w.bet('25'), w.bust(24), w.hands('20', '18'), w.hand(1), w.myBet('100', '10'), w.myBet('100', null), w.myTotal('18/8')])
+    expect([w.bet('25'), w.bust(24), w.hands(['20', '18']), w.hand(1), w.myBet('100', '10'), w.myBet('100', null), w.myTotal('18/8')])
       .toEqual(['Aposta 25', 'Estourou · 24', 'Mãos 20 e 18', 'Mão 1', 'Aposta 100 · mín. 10', 'Aposta 100', 'Você tem 18/8'])
     // the ladder's brass (spec §5.8)
     expect([w.push, w.doubled, w.plus('1.050'), w.both, w.streak(5), w.natural]).toEqual(['Empate', 'Dobrou!', '+1.050', 'As duas!', '5 seguidas', 'Blackjack'])
     // the Regra dos cinco: the brass, and the plate of a hand that stood on its fifth card
     expect([w.fiveStamp, w.five(19)]).toEqual(['5 cartas', '5 cartas · 19'])
+    // the Divisão livre: a bot's three hands, my line with four, a bot's free split on its tag
+    expect([w.hands(['20', '18', '17']), w.handOf(2, 4, '15'), w.act('freeSplit', '17')]).toEqual(['Mãos 20, 18 e 17', 'Mão 2 de 4 · 15', 'Divide livre'])
     expect(w.discarded('blackjack.drunk_dealer')).toBe('Dealer bêbado descartada')
     // what my pile dragged off the circle will do (spec §5.5)
     expect([w.drag.double, w.drag.split, w.drag.either]).toEqual(['Dobrar', 'Dividir', 'Dividir ou dobrar'])
@@ -57,8 +59,9 @@ describe("the 21 table's words", () => {
         w.print.naturalGala, w.print.twoCardsGala(19), ...Object.values(w.print.extra).flat(),
         ...['gala_round', 'white_flag', 'free_split', 'face_up', 'five_card_rule', 'joker'].map((id) => `blackjack.${id}`)
           .flatMap((e) => [w.card(e, {}), w.short(e, {}), w.short(e, {}, 'me'), w.short(e, {}, 'other'), ...w.tiny(e, {})]),
-        w.house, w.bet('1'), w.bust(22), w.hands('1', '2'), w.hand(2), w.out, w.myBet('1', '10'), w.myBet('1', null), w.myTotal('1'), w.myOut,
+        w.house, w.bet('1'), w.bust(22), w.hands(['1', '2']), w.hand(2), w.out, w.myBet('1', '10'), w.myBet('1', null), w.myTotal('1'), w.myOut,
         w.push, w.doubled, w.plus('50'), w.both, w.streak(3), w.fiveStamp, w.five(19), w.discarded('blackjack.cursed_card'), w.drag.double, w.drag.split, w.drag.either,
+        w.handOf(2, 3, '15'), w.act('freeSplit', ''), w.live({ kind: 'act', seat: 0, act: 'freeSplit', total: '' }),
         ...cardFaces(i18n.t.bind(i18n)).flatMap((f) => [f.name, ...f.desc])]
       for (const text of said) { expect(text, lng).not.toContain('blackjack.table'); expect(text.length).toBeGreaterThan(0) }
     }

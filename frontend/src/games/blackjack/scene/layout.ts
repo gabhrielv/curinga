@@ -136,11 +136,14 @@ export interface Layout {
   /** A free split's extra hands: their small circles in a row over mine, and their radius. */
   mini: [Vec2, Vec2, Vec2]
   miniR: number
-  /** Three or four hands of mine: the ones waiting lie small on a row above my band (its middle and
-   * its cards' z, and their size). */
-  row: { x: number; z: number; sc: number }
-  /** The turn's pill over the small circles, in CSS px from the screen's bottom. */
+  /** Three or four hands of mine: the ones waiting lie small on a row above my band (its middle, its
+   * cards' z and their size), between the left column's cards (a split's second hand stepped in, a
+   * double's card askew) and the first small circle (`l`, `r`). */
+  row: { x: number; z: number; sc: number; l: number; r: number }
+  /** The turn's pill over the small circles (two hands), and over the plates of the row (three or
+   * four), in CSS px from the screen's bottom. */
   turnMini: number
+  turnRow: number
 }
 
 export function compose(size: Size, seats: number, me: number): Layout {
@@ -221,7 +224,8 @@ export function compose(size: Size, seats: number, me: number): Layout {
       flag: P(351, meY - l(18, 24)), blade: P(337, meY + l(22, 36)),
     },
     mini: [P(301, meTop - 14), P(327, meTop - 14), P(353, meTop - 14)], miniR: MINI_R,
-    row: { x: X(168), z: Z(meTop - 8 - (CARD_L * S.out * PX) / 2), sc: S.out },
+    row: { x: X(168), z: Z(meTop - 8 - (CARD_L * S.out * PX) / 2), sc: S.out, l: -(TABLE_A - 0.05 * Lc) + 0.24 + (Lc / 2) * Math.cos(0.5) + (Wc / 2) * Math.sin(0.5) + 0.06, r: X(301) - MINI_R - 0.1 },
     turnMini: (H - (meTop - 14 - MINI_R * PX - 4)) * s,
+    turnRow: (H - (meTop - 8 - CARD_L * S.out * PX - 0.16 * PX - (PLATE_D * plateK(scale) * 0.6 * PX) / 2 - 4)) * s,
   }
 }
