@@ -32,7 +32,8 @@
       "D": "diamonds",
       "C": "clubs"
     },
-    "wild": "{{name}}, wild"
+    "wild": "{{name}}, wild",
+    "joker": "Joker, worth {{value}}"
   },
   "auth": {
     "title": "Take a seat",
@@ -634,7 +635,9 @@
       "win": "Won",
       "push": "Push",
       "lose": "Lost",
-      "bust": "Bust"
+      "bust": "Bust",
+      "surrender": "Surrendered",
+      "five_card": "Five cards"
     },
     "pot": "{{who}} takes {{amount}}",
     "potWithHand": "{{who}} takes {{amount}} with {{hand}}",

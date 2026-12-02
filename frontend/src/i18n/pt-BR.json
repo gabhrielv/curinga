@@ -32,7 +32,8 @@
       "D": "ouros",
       "C": "paus"
     },
-    "wild": "{{name}}, curinga"
+    "wild": "{{name}}, curinga",
+    "joker": "Curinga, vale {{value}}"
   },
   "auth": {
     "title": "Entrar na mesa",
@@ -634,7 +635,9 @@
       "win": "Ganhou",
       "push": "Empate",
       "lose": "Perdeu",
-      "bust": "Estourou"
+      "bust": "Estourou",
+      "surrender": "Rendeu",
+      "five_card": "5 cartas"
     },
     "pot": "{{who}} leva {{amount}}",
     "potWithHand": "{{who}} leva {{amount}} com {{hand}}",

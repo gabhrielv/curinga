@@ -7,17 +7,23 @@ import { cx } from '../../design/cx'
 import { DecoFan } from '../../design/DecoFan'
 import { Countdown } from '../../design/Countdown'
 import { CONTROL } from '../../design/fields'
-import { PlayingCard } from '../../design/PlayingCard'
-import type { ActionPayload, BlackjackActionKind, BlackjackView, SeatView } from '../../net/protocol'
+import { JOKER_CODE, PlayingCard } from '../../design/PlayingCard'
+import type { ActionPayload, BlackjackActionKind, BlackjackView, HandView, SeatView } from '../../net/protocol'
 import { RewardLayer } from '../../rewards/RewardLayer'
 import { useRewardStore } from '../../rewards/store'
 import { ChaosCartouche } from './ChaosCartouche'
 
 const ACTION_KEYS: Partial<Record<BlackjackActionKind, string>> = {
   hit: 'blackjack.hit', stand: 'blackjack.stand', double: 'blackjack.double', split: 'blackjack.split',
-  use_insurance: 'blackjack.useInsurance', accept_bust: 'blackjack.acceptBust',
+  surrender: 'blackjack.surrender', use_insurance: 'blackjack.useInsurance', accept_bust: 'blackjack.acceptBust',
 }
-const ACTION_ORDER: BlackjackActionKind[] = ['hit', 'stand', 'double', 'split', 'use_insurance', 'accept_bust']
+const ACTION_ORDER: BlackjackActionKind[] = ['hit', 'stand', 'double', 'split', 'surrender', 'use_insurance', 'accept_bust']
+
+/** What each card of a hand shows: the Curinga's joker with what it counts (`joker_values`, in order). */
+function handCards(hand: HandView): { card: string; joker: number | undefined }[] {
+  let j = 0
+  return hand.cards.map((card) => ({ card, joker: card === JOKER_CODE ? (hand.joker_values[j++] ?? 11) : undefined }))
+}
 
 export interface BlackjackTableProps {
   view: BlackjackView
@@ -45,14 +51,18 @@ function SeatBox({ seat, name, isTurn, isYou, target }: {
       {seat.bet !== null && seat.hands.length === 0 && <p className="text-xs">{t('blackjack.bet')}: {seat.bet}</p>}
       <div className="mt-1 flex flex-wrap gap-3">
         {seat.hands.map((hand, i) => (
-          <div key={i} className="flex flex-col gap-1">
+          <div key={i} role="group" aria-label={t('blackjack.table.hand', { n: i + 1 })} className="flex flex-col gap-1">
             <div className="flex -space-x-6">
-              {hand.cards.map((card, j) => <PlayingCard key={`${card}-${j}`} card={card} size="sm" cursed={hand.cursed_at === j} />)}
+              {handCards(hand).map(({ card, joker }, j) => (
+                <PlayingCard key={`${card}-${j}`} card={card} size="sm" cursed={hand.cursed_at === j} {...(joker === undefined ? {} : { jokerValue: joker })} />
+              ))}
             </div>
             <span className="text-xs">
               {hand.total}{hand.soft ? '*' : ''} · {hand.bet}
               {hand.busted && ` · ${t('blackjack.bust')}`}
-              {hand.cards.length === 2 && hand.total === target && !hand.busted && ` · ${t('blackjack.natural')}`}
+              {hand.cards.length === 2 && hand.total === target && !hand.busted && !hand.surrendered && ` · ${t('blackjack.natural')}`}
+              {hand.surrendered && ` · ${t('rewards.outcome.surrender')}`}
+              {hand.five_card && ` · ${t('rewards.outcome.five_card')}`}
               {hand.cursed && ` · ${t('blackjack.cursed')}`}
             </span>
           </div>
@@ -125,6 +135,10 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
             {dealerCards.map((card, i) => <PlayingCard key={i} card={card} />)}
           </div>
           <h2 className="relative font-display text-ivory">{t('blackjack.dealer')} {view.dealer.total !== null && `· ${view.dealer.total}`}</h2>
+          {/* Carta virada for my eyes only: the view shows me the hole card; the others still see its back */}
+          {view.dealer.hole_shown === 'you' && view.dealer.cards.length >= 2 && (
+            <p className="relative text-xs font-semibold text-chaos-mint">{t('blackjack.table.event.face_up.shortMine')}</p>
+          )}
         </section>
 
         <p aria-live="polite" className="min-h-6 text-center font-display text-gold-light">

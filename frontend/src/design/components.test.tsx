@@ -35,6 +35,14 @@ describe('design components', () => {
     expect(screen.getByRole('img', { name: 'carta virada para baixo' })).toBeInTheDocument()
   })
 
+  it("draws the Curinga's joker with what it counts, in its name too", () => {
+    render(<><PlayingCard card="**" jokerValue={7} size="sm" /><PlayingCard card="**" /></>)
+    const seven = screen.getByRole('img', { name: 'Curinga, vale 7' })
+    expect(seven).toHaveTextContent('7')
+    // dealt and not yet counted, it is worth 11
+    expect(screen.getByRole('img', { name: 'Curinga, vale 11' })).toBeInTheDocument()
+  })
+
   it('keeps touch targets at least 44px (min-h-11 min-w-11)', () => {
     render(<BevelButton>Pedir</BevelButton>)
     expect(screen.getByRole('button', { name: 'Pedir' }).className).toMatch(/min-h-11/)

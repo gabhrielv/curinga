@@ -11,6 +11,7 @@
  *   skips what plays; the page's title says which view is on the table
  *   &table=1       the room's engine table itself (its HUD, the bar, the fan, the pick panel) on the view, its
  *     deadlines 20 s from each view, the intents it sends in the console; → stages the next view
+ *   &table=1&dom=1 the desktop's DOM table (and a phone's without WebGL 2) on the same views
  *   window.__bjReady says the first frame is there; window.__bjPlay(i) stages the views up to i, one after
  *   the other; window.__bjIdle() says nothing plays; window.__bjBeats() lists the moments staged so far,
  *   the steps of my ladder and of the match's end among them (the screenshots wait on them) */
@@ -22,6 +23,7 @@ import { paintArt } from '../../kit/render/art'
 import { TableRenderer } from '../../kit/render/Renderer'
 import { useRewardStore } from '../../../rewards/store'
 import { BlackjackEngineTable } from '../BlackjackEngineTable'
+import { BlackjackTable } from '../BlackjackTable'
 import { BlackjackScene } from '../scene/BlackjackScene'
 import { NAMES, SCENARIOS, type ScenarioName } from '../scene/harness'
 import { type CartoucheState, TableController } from '../scene/sync'
@@ -37,6 +39,7 @@ interface DevHud { cartouche: CartoucheState | null; pill: string | null; balanc
 function DevTable() {
   const params = new URLSearchParams(window.location.search)
   const name = (params.get('s') ?? 'hit_stand_win') as ScenarioName
+  const dom = params.get('dom') === '1'
   const scenario = SCENARIOS[name] ?? SCENARIOS.hit_stand_win
   const views = scenario.views
   const asked = params.has('v') ? Number(params.get('v')) : Math.max(0, views.findIndex((v) => v.phase === 'playing'))
@@ -55,7 +58,7 @@ function DevTable() {
     document.title = `${name} · ${at + 1}/${views.length} · ${views[at]!.phase}`
   })
   useEffect(() => {
-    const ready = setInterval(() => { window.__bjReady = document.querySelector('.bj-table') !== null && document.querySelector('.bj-veil') === null }, 100)
+    const ready = setInterval(() => { window.__bjReady = dom ? document.querySelector('[data-reward="stage"]') !== null : document.querySelector('.bj-table') !== null && document.querySelector('.bj-veil') === null }, 100)
     const onKey = (e: KeyboardEvent) => { if (e.key === 'ArrowRight') stepRef.current(Math.min(views.length - 1, atRef.current + 1)) }
     window.addEventListener('keydown', onKey)
     window.__bjIdle = () => !useRewardStore.getState().busy
@@ -69,7 +72,8 @@ function DevTable() {
       }
     }
     return () => { clearInterval(ready); window.removeEventListener('keydown', onKey) }
-  }, [views.length])
+  }, [views.length, dom])
+  if (dom) return <div className="mx-auto max-w-5xl p-4"><BlackjackTable view={view} names={names} deadlines={deadlines} onAction={(a) => console.info('intent', a)} rewards /></div>
   return <BlackjackEngineTable view={view} names={names} deadlines={deadlines} onAction={(a) => console.info('intent', a)} chaos={name !== 'events_off'} />
 }
 
