@@ -17,7 +17,7 @@ import type { BlackjackScene } from './BlackjackScene'
 import { type ActKind, handLabel, houseLine, LABEL, type LiveEvent, seatLine, type Words } from './labels'
 import { CARD_W, type Layout } from './layout'
 import { type HandModel, marksOf, type TableModel } from './model'
-import { allPoses, cardOf, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, pileBases, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
+import { allPoses, BLADE_YAW, cardOf, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, handPile, handPiles, myPlateSign, myPlateSpots, pileBases, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
 
 const PI = Math.PI
 type Anim = gsap.core.Animation
@@ -266,7 +266,37 @@ export class Stage {
     const house = w.signs[LABEL.house]
     const line = houseLine(m, this.words)
     if (house && line !== house.sub) { house.sub = line; t.dirty.add(LABEL.house) }
+    this.myPlates()
+  }
+
+  /** My hands' plates as the told model has them: a split's two, or the waiting ones of three or four. */
+  myPlates(): void {
+    const m = this.model, w = this.w, t = this.t
+    const plates = new Set(myPlateSpots(this.c, m).map((sp) => sp.h))
+    for (let h = 0; h < 4; h++) {
+      const i = LABEL.myHand + h, old = w.signs[i]
+      if (!plates.has(h)) { w.signs[i] = null; continue }
+      const sg = myPlateSign(m, h, this.words)
+      if (!old || old.name !== sg.name || old.sub !== sg.sub) t.dirty.add(i)
+      w.signs[i] = sg
+    }
     this.scene.drawLabels()
+  }
+
+  /** The settlement shows my hand h large in my band while its rung plays (three or four hands). */
+  async focus(h: number): Promise<void> {
+    this.model.focus = h
+    this.relayout(0.35)
+    this.myPlates()
+    await this.sleep(0.3)
+  }
+
+  /** My turn moved on to my next hand (three or four): it slides down large, the one done goes up small. */
+  async myTurnTo(h: number): Promise<void> {
+    this.turn(0, h)
+    this.relayout(0.4)
+    this.myPlates()
+    await this.sleep(0.4)
   }
 
   /** My bet is in: its stack stands in my circle, the tray leaves my rail. */
@@ -505,6 +535,18 @@ export class Stage {
     if (sc.print) sc.setPrint(sc.print.lines, false, m.rules, m.marks)
   }
 
+  /** My circle's marks again, a free split's small circle burning into the felt (or out of it). */
+  async burnMarks(dur = 0.9): Promise<void> {
+    const m = this.model, sc = this.scene, R = sc.renderer
+    m.marks = marksOf(m.rules, m.seats[0], m.turn)
+    if (!sc.print || !sc.setPrint(sc.print.lines, true, m.rules, m.marks)) return
+    if (this.fast) { R.printMix = 1; return }
+    R.printMix = 0
+    sound('flame', 0.8)
+    await this.done(gsap.timeline().to(R, { printMix: 1, duration: dur, ease: 'power1.inOut' }))
+    R.printMix = 1
+  }
+
   /** The Regra dos cinco: my hand opens into a fan, each card shines mint on a rising tick, and
    * "5 cartas" lands in brass with a chord. The hand wins at the settlement. */
   private async fiveCards(seat: number, h: number): Promise<void> {
@@ -532,8 +574,8 @@ export class Stage {
     hd.bet = next.bet
     if (place === 0 && !m.spectator) {
       // the second stack stands beside the first (a split's hand doubles its own stack)
-      const w = this.w, into = s.hands.length > 1 ? (h ? secondPile(w) : 0) : secondPile(w)
-      w.geo[0]!.bet = pileBases(this.c, true)[0]
+      const w = this.w, into = s.hands.length > 1 ? handPile(w, m, h) : secondPile(w)
+      if (s.hands.length === 1) w.geo[0]!.bet = pileBases(this.c, true)[0]
       sample('chips-handle', 0.4)
       await flyChips(w, null, { kind: 'bet', place: into }, base, { p0: this.balanceTop(), p1: stackTop(w.piles.bet[into]!.shown, w.geo[into]!.bet), max: 8, stagger: 0.06 })
     } else if (!this.w.reduced) sample('chips-stack', 0.4)
@@ -543,41 +585,92 @@ export class Stage {
     this.beat('double', { cards: card?.code ? [card.code] : [] })
   }
 
-  /** The split: the pair slides apart (the second card becomes the second hand's first), a second stack
-   * joins, and each hand takes its second card. The cursed card stays with its hand. */
-  async split(place: number, next: HandModel[], cursed: (h: number) => boolean): Promise<void> {
-    const m = this.model, w = this.w, s = m.seats[place]!, hd = this.hand(place, 0)
+  /** The split of hand h: its pair slides apart (the second card becomes the first of hand h + 1, the
+   * hands after it move one on), a stack joins for the new hand, and the two take their second cards.
+   * Under the Divisão livre the blade parts my two cards first (a mint spark when only the event lets
+   * them split), the new hand's small circle burns into the felt, the later hands' stacks slide one
+   * circle on and the new hand's goes into the circle they left. The cursed card stays with its hand. */
+  async split(place: number, h: number, next: HandModel[], cursed: (h: number) => boolean): Promise<void> {
+    const m = this.model, w = this.w, s = m.seats[place]!, hd = s.hands[h]
+    if (!hd || next.length !== s.hands.length + 1) return
     const [first, second] = hd.cards
-    if (!first || !second || next.length < 2) return
-    const oldKey = handKey(s.seat, 0, 1), newKey = handKey(s.seat, 1, 0)
-    const moved = w.cards.get(oldKey)
-    if (moved) { w.cards.delete(oldKey); moved.key = newKey; w.cards.set(newKey, moved) }
-    s.hands = [
-      { ...hd, cards: [first], cursedAt: hd.cursedAt === 0 ? 0 : null },
-      { ...hd, cards: [second], cursedAt: hd.cursedAt === 1 ? 0 : null },
-    ]
+    if (!first || !second) return
+    const free = m.rules.freeSplit, act: ActKind = free && first[0] !== second[0] ? 'freeSplit' : 'split'
+    const rekey = (from: string, to: string) => { const o = w.cards.get(from); if (o) { w.cards.delete(from); o.key = to; w.cards.set(to, o) } }
+    // from the last, so no key is taken while it moves
+    for (let j = s.hands.length - 1; j > h; j--) s.hands[j]!.cards.forEach((_, k) => rekey(handKey(s.seat, j, k), handKey(s.seat, j + 1, k)))
+    const a = w.cards.get(handKey(s.seat, h, 0)), b = w.cards.get(handKey(s.seat, h, 1))
+    rekey(handKey(s.seat, h, 1), handKey(s.seat, h + 1, 0))
+    s.hands.splice(h, 1, { ...hd, cards: [first], cursedAt: hd.cursedAt === 0 ? 0 : null }, { ...hd, cards: [second], cursedAt: hd.cursedAt === 1 ? 0 : null })
     if (place === 0 && !m.spectator) {
+      if (free && a && b && this.t.objects.blade > 0.5 && !this.fast) await this.bladeParts(a, b, act === 'freeSplit')
       sample('card-shove', 0.5)
       this.relayout(0.5)
-      const [b0, b1] = pileBases(this.c, true)
-      this.w.geo[0]!.bet = b0
-      await flyChips(w, null, { kind: 'bet', place: secondPile(w) }, hd.bet, { p0: this.balanceTop(), p1: stackTop(hd.bet, b1), max: 8, stagger: 0.06 })
+      const bet = next[h + 1]!.bet, into = handPile(w, m, h + 1)
+      if (free) {
+        // the new small circle burns in while the later hands' stacks slide one circle on
+        const burning = this.burnMarks()
+        const slides: Promise<void>[] = []
+        for (let j = s.hands.length - 1; j > h + 1; j--) {
+          const from = handPile(w, m, j - 1), to = handPile(w, m, j)
+          slides.push(flyChips(w, { kind: 'bet', place: from }, { kind: 'bet', place: to }, w.piles.bet[from]!.shown, { p0: stackTop(w.piles.bet[from]!.shown, w.geo[from]!.bet), p1: stackTop(0, w.geo[to]!.bet), max: 4, arc: 0.12, stagger: 0.04 }))
+        }
+        await Promise.all(slides)
+        await flyChips(w, null, { kind: 'bet', place: into }, bet, { p0: this.balanceTop(), p1: stackTop(bet, w.geo[into]!.bet), max: 8, stagger: 0.06 })
+        await burning
+      } else {
+        const [b0, b1] = pileBases(this.c, true)
+        w.geo[0]!.bet = b0
+        await flyChips(w, null, { kind: 'bet', place: into }, bet, { p0: this.balanceTop(), p1: stackTop(bet, b1), max: 8, stagger: 0.06 })
+      }
     } else {
-      this.say(place, 'split', this.label(hd), 0.5)
+      this.say(place, act, this.label(hd), 0.5)
       this.relayout(0.45)
     }
     await this.sleep(0.35)
-    for (const h of [0, 1]) {
-      const nh = next[h]!
-      const mine = s.hands[h]!
-      mine.cards.push(nh.cards[1]!)
+    for (const j of [h, h + 1]) {
+      const nh = next[j]!, mine = s.hands[j]!
+      const code = nh.cards[1]
+      if (code) mine.cards.push(code)
       Object.assign(mine, { ...nh, cards: [...mine.cards] })
-      const c = await this.give(handKey(s.seat, h, 1), nh.cards[1]!, { arc: 0.4 })
-      if (cursed(h) && nh.cursedAt === 1) await this.curse(c, place)
+      if (!code) continue
+      const c = await this.give(handKey(s.seat, j, 1), code, { arc: 0.4 })
+      if (cursed(j) && nh.cursedAt === 1) await this.curse(c, place)
     }
-    const scorched = s.hands.flatMap((x, h) => (x.cursedAt === null ? [] : [handKey(s.seat, h, x.cursedAt)]))
+    if (place === 0) { this.marks(); this.myPlates() }
+    const scorched = s.hands.flatMap((x, j) => (x.cursedAt === null ? [] : [handKey(s.seat, j, x.cursedAt)]))
     this.beat('split', { text: `s${s.seat}`, cards: scorched })
-    this.hooks.live({ kind: 'act', seat: s.seat, act: 'split', total: '' })
+    this.hooks.live({ kind: 'act', seat: s.seat, act, total: '' })
+  }
+
+  /** The Divisão livre's blade: from its place by my circle into the gap between my two cards, a shove
+   * and a clack (a mint spark when only the event lets them split), then home again a moment later. */
+  private async bladeParts(a: CardObj, b: CardObj, spark: boolean): Promise<void> {
+    const O = this.t.objects, w = this.w, [hx, hz] = this.c.objects.blade
+    const mid: Vec3 = [(a.p[0] + b.p[0]) / 2, 0.06, (a.p[2] + b.p[2]) / 2 - 0.3]
+    const at = { p: [hx, 0.004, hz] as Vec3, yaw: BLADE_YAW }
+    O.bladeAt = at
+    const go = { u: 0 }, back = { u: 0 }
+    const tl = gsap.timeline()
+    tl.to(go, { u: 1, duration: 0.42, ease: 'power2.inOut', onUpdate: () => { at.p = [lerp(hx, mid[0], go.u), 0.004 + Math.sin(go.u * Math.PI) * 0.25, lerp(hz, mid[2], go.u)]; at.yaw = lerp(BLADE_YAW, Math.PI / 2, go.u) } })
+    tl.call(() => {
+      sample('card-shove', 0.55)
+      sound('clack', 0.6)
+      if (spark && !w.reduced) {
+        const p: Vec3 = [mid[0], 0.1, mid[2] + 0.3]
+        burst(w, p, 16, 'mint', { sp0: 0.4, sp1: 1.4 })
+        burst(w, p, 8, 'spark', { sp0: 0.4, sp1: 1.2, col: [0.6, 2.6, 2.0] })
+        sound('sparkle', 4)
+      }
+      this.beat('blade', { text: spark ? 'spark' : 'part' })
+    })
+    await this.done(tl)
+    // home again, while the split goes on
+    this.track(gsap.to(back, {
+      u: 1, duration: 0.45, delay: 0.5, ease: 'power2.inOut',
+      onUpdate: () => { at.p = [lerp(mid[0], hx, back.u), 0.004 + Math.sin(back.u * Math.PI) * 0.2, lerp(mid[2], hz, back.u)]; at.yaw = lerp(Math.PI / 2, BLADE_YAW, back.u) },
+      onComplete: () => { if (O.bladeAt === at) O.bladeAt = null },
+    }))
   }
 
   /** A stand: a bot's plate says its total; mine knocks. */
@@ -604,7 +697,7 @@ export class Stage {
     this.beat('bust', { text: `s${s.seat}` })
     await this.sleep(0.35)
     if (!m.spectator) {
-      const piles = s.hands.length > 1 ? [h ? secondPile(w) : 0] : [0, secondPile(w)]
+      const piles = handPiles(w, m, h)
       await Promise.all(piles.map((p) => flyChips(w, { kind: 'bet', place: p }, null, w.piles.bet[p]!.shown, { p0: stackTop(w.piles.bet[p]!.shown, w.geo[p]!.bet), p1: this.bankTop(), max: 8, arc: 0.7, stagger: 0.03 })))
     }
     await this.sleep(0.3)
@@ -728,7 +821,7 @@ export class Stage {
     this.stamp(this.words.surrender.mine, { at: [c.myStamp[0], 0.4, c.myStamp[1]], size: 0.55, hold: 0.9, quiet: true })
     this.beat('surrender', { text: `s${s.seat}` })
     if (!m.spectator) {
-      const pile = s.hands.length > 1 && h ? secondPile(w) : 0
+      const pile = s.hands.length > 1 ? handPile(w, m, h) : 0
       const top = () => stackTop(w.piles.bet[pile]!.shown, w.geo[pile]!.bet)
       const flights = [flyChips(w, { kind: 'bet', place: pile }, null, lose, { p0: top(), p1: this.bankTop(), max: 5, arc: 0.7, stagger: 0.04 })]
       await this.sleep(0.25)
@@ -785,7 +878,11 @@ export class Stage {
     for (const p of w.piles.bet) p.shown = 0
     for (const s of m.seats) s.hands = []
     m.dealer = { cards: [], total: null }
+    m.focus = null
     this.onStage.clear()
+    this.myPlates()
+    // a free split's small circles burn away with the round
+    if (m.marks.extraHands > 0) await this.burnMarks()
     this.beat('sweep', { sig: !w.instant })
   }
 

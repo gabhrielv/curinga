@@ -582,7 +582,7 @@ describe('chaos as objects', () => {
     // my cards and my chips are off the table; my lines say so
     const snap = tableOf(t.scene)
     expect(snap.seats[2]!.hands).toEqual([])
-    expect(snap.piles).toEqual([0, 0])
+    expect(snap.piles).toEqual([0, 0, 0, 0, 0])
     expect(snap).toEqual(expected(views[i]!, sc.seat))
     expect(myLines(t.scene.model!, 10, WORDS)).toEqual(['Aposta 50', 'Rendeu'])
     // the flag settles back down
@@ -809,5 +809,141 @@ describe('my discard and the pause', () => {
     t.ctl.setPaused(null)
     await t.playAll()
     expect(t.ctl.view).toBe(views[1])
+  })
+})
+
+describe('Divisão livre: the blade, the small circles, up to four hands of mine', () => {
+  const FREE = 'blackjack.free_split'
+  /** The pile of my hand h under the Divisão livre: my circle, then the small circles in order. */
+  const pileOf = (t: Table, h: number) => (h === 0 ? 0 : t.scene.world.N + h)
+  const shown = (t: Table) => t.scene.world.piles.bet.map((p) => p.shown)
+  /** Plays a view on, a twentieth of a second at a time, calling `each` after every step. */
+  const watch = async (t: Table, view: (typeof SCENARIOS)[ScenarioName]['views'][number], each: () => void) => {
+    t.ctl.apply(view, {})
+    for (let i = 0; i < 400 && t.ctl.busy; i++) { await t.tick(0.05); each() }
+    await t.playAll()
+  }
+
+  it('the blade slides out of the shoe and lies down by my circle, and goes when the event ends', async () => {
+    const { t, views } = table('free_activation')
+    const on = (v: (typeof views)[number]) => v.events.active.some((e) => e.id === FREE)
+    const enter = views.findIndex(on), leave = views.findIndex((v, i) => i > enter && !on(v))
+    await t.feed(views.slice(0, enter))
+    t.beats.length = 0
+    const O = t.scene.table!.objects, c = t.scene.layout!
+    const flight: [number, number][] = []
+    await watch(t, views[enter]!, () => { if (O.bladeAt) flight.push([O.bladeAt.p[0], O.bladeAt.p[2]]) })
+    // in flight from the shoe to its place by my circle
+    expect(flight.length).toBeGreaterThan(3)
+    const near = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!)
+    expect(near(flight[0]!, [c.shoe[0], c.shoe[1]])).toBeLessThan(near(flight[0]!, c.objects.blade))
+    expect(near(flight.at(-1)!, c.objects.blade)).toBeLessThan(0.3)
+    expect(O.blade).toBe(1)
+    expect(steps(t, 'blade').map((b) => b.text)).toEqual(['in'])
+    expect(O.bladeAt).toBeNull()
+    await t.feed(views.slice(enter + 1, leave + 1))
+    expect(O.blade).toBe(0)
+  })
+
+  it('my free split of two different cards: the blade parts them with a mint spark, the small circle burns in, my second stack goes into it', async () => {
+    const { t, sc, views } = table('free_split_differ')
+    await t.feed(views.slice(0, 9))
+    t.beats.length = 0
+    const prints = t.scene.renderer.prints.length
+    const O = t.scene.table!.objects, mid = t.scene.layout!.my.cards
+    let closest = Infinity
+    await watch(t, views[9]!, () => { if (O.bladeAt) closest = Math.min(closest, Math.abs(O.bladeAt.p[0] - mid[0])) })
+    // it went to my cards, between the two
+    expect(closest).toBeLessThan(0.5)
+    expect(steps(t, 'blade').map((b) => b.text)).toEqual(['spark'])
+    expect(t.scene.table!.objects.bladeAt).toBeNull()
+    // the new small circle burns into the felt
+    expect(t.scene.renderer.prints.slice(prints).some((p) => p.burn)).toBe(true)
+    expect(shown(t)[pileOf(t, 1)]).toBe(50)
+    expect(shown(t)[t.scene.world.N]).toBe(0)
+    expect(tableOf(t.scene)).toEqual(expected(views[9]!, sc.seat))
+  })
+
+  it("a bot's free split of two different cards says Divide livre on its tag", async () => {
+    const { t, views } = table('free_split_differ')
+    await t.feed(views.slice(0, 12))
+    t.beats.length = 0
+    await t.feed([views[12]!])
+    expect(steps(t, 'say').map((b) => b.text)).toContain('s3:freeSplit 17')
+  })
+
+  it('four hands of mine: the one in play large in my band, the others small on a row above with their plates, each stack in its own circle', async () => {
+    const { t, sc, views } = table('free_split_four')
+    await t.feed(views.slice(0, 13))
+    const c = t.scene.layout!, w = t.scene.world
+    const at = (h: number, k = 0) => w.cards.get(handKey(2, h, k))!
+    // hand 2 of 4 is mine to play
+    expect(at(1).p[2]).toBeCloseTo(c.my.cards[1], 3)
+    expect(at(1).s).toBeCloseTo(c.S.me, 6)
+    for (const h of [0, 2, 3]) { expect(at(h).p[2]).toBeCloseTo(c.row.z, 3); expect(at(h).s).toBeCloseTo(c.row.sc, 6) }
+    expect(at(0).p[0]).toBeLessThan(at(2).p[0])
+    expect(at(2).p[0]).toBeLessThan(at(3).p[0])
+    expect(tableOf(t.scene).myPlates).toEqual(['Mão 1 · 18', null, 'Mão 3 · 17', 'Mão 4 · 18'])
+    expect(myLines(t.scene.model!, 10, WORDS)).toEqual(['Mão 2 de 4 · 18'])
+    expect([0, 1, 2, 3].map((h) => shown(t)[pileOf(t, h)])).toEqual([50, 50, 50, 50])
+    // the next hand comes down large, the finished one goes up small: they slide, not jump
+    let between = false
+    await watch(t, views[13]!, () => { const z = at(2).p[2]; if (z < c.row.z - 0.1 && z > c.my.cards[1] + 0.1) between = true })
+    expect(between).toBe(true)
+    expect(at(2).p[2]).toBeCloseTo(c.my.cards[1], 3)
+    expect(at(1).p[2]).toBeCloseTo(c.row.z, 3)
+    expect(tableOf(t.scene)).toEqual(expected(views[13]!, sc.seat))
+  })
+
+  it('a split of a middle hand keeps each hand’s chips in its own circle', async () => {
+    const { t, sc } = table('free_split_middle')
+    // the last hand of mine (8H TS) doubles its bet, so its stack reads apart from the others
+    const views = SCENARIOS.free_split_middle.views.map((v) => structuredClone(v))
+    for (const v of views) for (const hd of v.seats[2]!.hands) if (hd.cards[0] === '8H') hd.bet = 100
+    await t.feed(views.slice(0, 12))
+    // before: my circle, then 50 and 100 in the first two small circles
+    expect([0, 1, 2].map((h) => shown(t)[pileOf(t, h)])).toEqual([50, 50, 100])
+    const peak = shown(t).map(() => 0)
+    t.ctl.apply(views[12]!, {})
+    for (let i = 0; i < 160 && t.ctl.busy; i++) {
+      await t.tick(0.05)
+      shown(t).forEach((v, p) => { peak[p] = Math.max(peak[p]!, v) })
+    }
+    await t.playAll()
+    // the 100 slid one circle over and the new hand's 50 came into the circle it left: no circle ever held two hands' chips
+    expect([0, 1, 2, 3].map((h) => shown(t)[pileOf(t, h)])).toEqual([50, 50, 50, 100])
+    expect(peak[pileOf(t, 2)]).toBeLessThanOrEqual(100)
+    expect(peak[pileOf(t, 3)]).toBeLessThanOrEqual(100)
+    expect(tableOf(t.scene)).toEqual(expected(views[12]!, sc.seat))
+  })
+
+  it('my small circles burn away when the round is swept', async () => {
+    const { t, views } = table('free_split_differ')
+    await t.feed(views.slice(0, -1))
+    const prints = t.scene.renderer.prints.length
+    await t.feed([views.at(-1)!])
+    expect(t.scene.renderer.prints.slice(prints).some((p) => p.burn)).toBe(true)
+    expect(t.scene.table!.model.marks.extraHands).toBe(0)
+  })
+
+  it('my four hands settle one by one, each large in my band while its rung plays', async () => {
+    const { t, sc, views } = table('free_split_four')
+    await t.feed(views.slice(0, -1))
+    t.ladderLog.length = 0
+    await t.feed([views.at(-1)!])
+    expect(t.ladderLog.filter((b) => b.step === 'focus').map((b) => b.text)).toEqual(['0', '1', '2', '3'])
+    expect(tableOf(t.scene)).toEqual(expected(views.at(-1)!, sc.seat))
+  })
+
+  it('reduced motion: the blade, the split and four hands land at once and end equal to the view', async () => {
+    for (const name of ['free_activation', 'free_split_four', 'free_split_middle'] as const) {
+      const { t, sc, views } = table(name, { reduced: true })
+      for (const v of views) {
+        t.ctl.apply(v, {})
+        await idle(t)
+        expect(t.scene.world.flyers, name).toEqual([])
+        expect(tableOf(t.scene), name).toEqual(expected(v, sc.seat))
+      }
+    }
   })
 })

@@ -10,7 +10,7 @@ import { sample, sound } from '../../kit/audio'
 import type { Vec3 } from '../../kit/render/math'
 import { arcTrail, burst, flyChips, hitstop, leafBurst, leafRain, ringRise, shake } from '../../kit/scene/effects'
 import type { Beat, CardObj } from '../../kit/scene/world'
-import { handKey, type Pose, secondPile, stackTop } from './place'
+import { handKey, handPiles, type Pose, stackTop } from './place'
 import type { Stage } from './stage'
 
 /** One of my hands, settled. */
@@ -123,6 +123,8 @@ class Ladder {
       const rung = rungOf(hd, r.target, r.dealerBust)
       // a bust's chips and a surrender's went when it happened: no rung
       const gone = rung === 'bust' || rung === 'surrender'
+      // three or four hands: the one settling comes down large into my band
+      if (!gone && r.hands.length > 2) { this.log('focus', { text: String(h) }); await st.focus(h) }
       if (!gone) this.log('rung', { text: rung })
       if (rung === 'push') await this.push(h)
       else if (rung === 'lose') await this.lose(h)
@@ -130,7 +132,7 @@ class Ladder {
       if (hd.toll > 0) await this.toll(hd.toll)
       st.beat('mine', { text: hd.outcome, sig: !this.w.instant })
     }
-    if (this.split && r.hands.every((hd) => hd.delta + hd.toll > 0)) await this.both()
+    if (r.hands.length === 2 && r.hands.every((hd) => hd.delta + hd.toll > 0)) await this.both()
     if (r.delta > 0 && r.streak >= 3) await this.streak(r.streak)
     // a cursed loss can cost more than my stack: the balance lands on what the server says
     this.balance(r.to, 0.4)
@@ -142,7 +144,7 @@ class Ladder {
     const hd = this.r.hands[h]!
     return hd.cards.map((_, k) => this.w.cards.get(handKey(s, h, k))).filter((o): o is CardObj => Boolean(o))
   }
-  private piles(h: number): number[] { return this.split ? [h ? secondPile(this.w) : 0] : [0, secondPile(this.w)] }
+  private piles(h: number): number[] { return handPiles(this.w, this.st.model, h) }
   private pileTop(p: number): Vec3 { return stackTop(this.w.piles.bet[p]!.shown, this.w.geo[p]!.bet) }
   private stampAt(y = 0.5): Vec3 { return [this.c.myStamp[0], y, this.c.myStamp[1] + (this.split ? 0.4 : 0)] }
   private stamp(text: string, o: { y?: number; size: number; hold: number; wave?: boolean; rot?: number; quiet?: boolean; cere?: boolean }): void {

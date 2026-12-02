@@ -3,7 +3,7 @@
  * the balance. Totals are the view's (`total`, `soft`); nothing here adds a card. */
 
 import { TAU } from '../../kit/render/math'
-import type { HandModel, SeatModel, TableModel } from './model'
+import { type HandModel, myHandInPlay, type SeatModel, type TableModel } from './model'
 import type { PrintWords } from './print'
 
 /** The words the scene draws, from i18n (`blackjack.table.*`): the scene has no word of its own. */
@@ -15,12 +15,14 @@ export interface Words {
   bet(amount: string): string
   /** "Estourou · 24" */
   bust(total: number): string
-  /** A split seat's two totals: "Mãos 20 e 18". */
-  hands(a: string, b: string): string
+  /** A split seat's totals: "Mãos 20 e 18", "Mãos 20, 18 e 17". */
+  hands(totals: string[]): string
   /** A hand that stood on its fifth card under the Regra dos cinco: "5 cartas · 19". */
   five(total: number): string
   /** A plate of my split: "Mão 1". */
   hand(n: number): string
+  /** My line with three or four hands: the one in play and its total, "Mão 2 de 4 · 15". */
+  handOf(n: number, of: number, total: string): string
   /** A seat out of the match: "Fora". */
   out: string
   /** My lines beside the balance. */
@@ -83,7 +85,7 @@ export interface Words {
   live(e: LiveEvent): string
 }
 
-export type ActKind = 'hit' | 'stand' | 'double' | 'split' | 'bust' | 'insurance'
+export type ActKind = 'hit' | 'stand' | 'double' | 'split' | 'freeSplit' | 'bust' | 'insurance'
 
 /** A moment for screen readers (the words are i18n'd by the table). */
 export type LiveEvent =
@@ -107,7 +109,7 @@ export function seatLine(s: SeatModel, target: number, w: Words): string {
   if (s.eliminated) return w.out
   const [a, b] = s.hands
   if (!a) return s.bet !== null ? w.bet(w.format(s.bet)) : w.format(s.chips)
-  if (b) return w.hands(String(a.total), String(b.total))
+  if (b) return w.hands(s.hands.map((h) => String(h.total)))
   if (a.busted) return w.bust(a.total)
   if (a.surrendered) return w.surrender.done(w.format(a.refund))
   if (a.five) return w.five(a.total)
@@ -131,6 +133,8 @@ export function myLines(m: TableModel, minBet: number, w: Words): string[] {
   const [a, b] = me.hands
   if (!a) return [w.myBet(w.format(me.bet ?? 0), w.format(minBet))]
   const total = (h: HandModel) => (h.busted ? String(h.total) : handLabel(h, m.target))
+  // three or four hands (the Divisão livre): one line, the hand in play
+  if (me.hands.length > 2) { const h = myHandInPlay(m); return [w.handOf(h + 1, me.hands.length, total(me.hands[h]!))] }
   if (b) return [`${w.hand(1)} ${total(a)}`, `${w.hand(2)} ${total(b)}`]
   return [w.myBet(w.format(a.bet), null), a.surrendered ? w.surrender.mine : w.myTotal(total(a))]
 }

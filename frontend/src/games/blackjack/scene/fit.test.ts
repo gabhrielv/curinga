@@ -39,6 +39,23 @@ describe.each(REFERENCE_SIZES.map(([w, h]) => ({ w, h })))('nothing touches at $
     clear(tableView({ me: 2, hands: { ...others5(2), 2: [hand(['5S', '6D', 'TC'], 21, { doubled: true, bet: 1000 })] }, dealer: ['KS'], hidden: 1, turn: null }))
   })
 
+  it('four hands of four cards of mine under the Divisão livre, one in play and three waiting, with a bot split in four', () => {
+    const FREE = [{ id: 'blackjack.free_split', params: {}, owner: null, remaining: 1 }]
+    const four = (stood: number) => [
+      hand(['8S', '2D', '3C', '4H'], 17, { stood: stood > 0 }), hand(['8C', '2H', '3S', '4D'], 17, { stood: stood > 1 }),
+      hand(['8D', '2S', '3H', '4C'], 17, { stood: stood > 2 }), hand(['8H', '2C', '3D', '5S'], 18, { doubled: true, bet: 100 }),
+    ]
+    for (const turn of [0, 1, 3]) {
+      const scene = clear(tableView({ me: 2, hands: { ...others5(2), 2: four(turn) }, dealer: ['KS'], hidden: 1, turn: { seat: 2, hand: turn }, active: FREE }))
+      // my four hands, each on its own: the three waiting ones on the row
+      const mine = footprints(scene).filter((f) => f.id.startsWith('hand:0:'))
+      expect(new Set(mine.map((f) => f.id)).size).toBe(4)
+      expect(mine.filter((f) => f.id !== `hand:0:${turn}` && Math.abs(f.z - scene.layout!.row.z) < 0.2)).toHaveLength(12)
+    }
+    // a bot's four hands at rest in its column, and mine all done
+    clear(tableView({ me: 2, hands: { ...others5(2), 3: four(4).map((h) => ({ ...h, stood: true })), 2: four(4).map((h) => ({ ...h, stood: true })) }, dealer: ['KS'], hidden: 1, turn: { seat: 4, hand: 0 }, active: FREE }))
+  })
+
   it('long names', () => {
     clear(tableView({ me: 2, hands: { ...others5(2), 2: [hand(FIVE, 16)] }, dealer: ['KS'], hidden: 1, turn: { seat: 2, hand: 0 }, chaosCounts: [3, 3, 0, 3, 3, 3] }), LONG)
     clear(tableView({ me: 2, phase: 'betting', bets: [500, 500, null, 500, 500, 500], chaosCounts: [3, 3, 0, 3, 3, 3] }), LONG)

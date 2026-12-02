@@ -46,7 +46,7 @@ export class BlackjackScene {
     this.renderer = o.renderer
     this.world = createWorld({ phone: true, reduced: o.reduced })
     this.renderer.topDown = true
-    this.renderer.onRestored = () => { const t = this.state; if (t) for (let i = 0; i < 10; i++) t.dirty.add(i); this.render() }
+    this.renderer.onRestored = () => { const t = this.state; if (t) for (let i = 0; i < LABEL.myHand + 4; i++) t.dirty.add(i); this.render() }
   }
 
   /** The table as it lies now (null before the first view). */
@@ -82,7 +82,7 @@ export class BlackjackScene {
       layoutWorld(w, c)
       this.renderer.setTable({ a: TABLE_A, b: c.B, exp: TABLE_EXP })
       Object.assign(this.renderer.camera, { cx: 0, cy: 0, scale: c.scale, elev: 90 })
-      for (let i = 0; i < 10; i++) t.dirty.add(i)
+      for (let i = 0; i < LABEL.myHand + 4; i++) t.dirty.add(i)
     }
     placeModel(w, t, this.o.words)
     this.setPrint(printLines(m.target, m.threshold, m.drunk, m.rules, this.o.words.print), false, m.rules, m.marks)
@@ -92,8 +92,8 @@ export class BlackjackScene {
   /** Prints the felt's lines and my circle's marks under the rules the caller tells (the staging's
    * model runs ahead of the scene's); `burn` keeps the old print to burn it into the new one (the caller
    * runs `renderer.printMix`). The sheet is painted again only when something on it or the table's size
-   * changes. A change of the marks alone (a dot lit) never burns; a new small circle of a free split
-   * does, like a change of the rules. */
+   * changes. A change of the marks alone (a dot lit) never burns; a free split's small circle coming
+   * or going does, like a change of the rules. */
   setPrint(lines: PrintLines, burn: boolean, rules: PrintRules, marks: PrintMarks): boolean {
     const c = this.state?.layout
     if (!c) return false
@@ -103,7 +103,7 @@ export class BlackjackScene {
     const was = this.printed
     if (was?.key === key) return false
     const sheet = paintPrint(lines, c, this.o.words.print, rules, marks)
-    const news = was !== null && (was.base !== base || marks.extraHands > was.extra)
+    const news = was !== null && (was.base !== base || marks.extraHands !== was.extra)
     this.renderer.setPrint(sheet.canvas, sheet.rect, burn && news && !this.o.reduced)
     this.printed = { key, base, extra: marks.extraHands, lines, spans: sheet.spans }
     return true

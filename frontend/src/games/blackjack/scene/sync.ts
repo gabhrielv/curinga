@@ -412,15 +412,20 @@ export class TableController {
     for (const ns of next.seats) {
       const ps = prev.seats[ns.seat]
       if (!ps || sameHands(ps.hands, ns.hands)) continue
-      await this.tellSeat(ns.seat, ps.hands, ns.hands)
+      await this.tellSeat(ns.seat, ps.hands, ns.hands, prev.turn?.seat === ns.seat ? prev.turn.hand : null)
     }
+    // my turn moved on to my next hand of three or four: it slides down, the one done goes up
+    const me = this.me, turn = next.turn
+    if (me !== null && turn?.seat === me && prev.turn?.seat === me && turn.hand !== prev.turn.hand && (next.seats[me]?.hands.length ?? 0) > 2) await this.st.myTurnTo(turn.hand)
   }
 
   /** A seat's action, from its hands before and after. */
-  private async tellSeat(seat: number, before: readonly HandView[], after: readonly HandView[]): Promise<void> {
+  private async tellSeat(seat: number, before: readonly HandView[], after: readonly HandView[], turnHand: number | null): Promise<void> {
     const st = this.st, place = this.s.layout!.placeOf(seat)
-    if (after.length > before.length && before.length === 1) {
-      await st.split(place, after.map(handModel), (h) => after[h]!.cursed_at === 1)
+    if (after.length === before.length + 1) {
+      // the hand that split is the one that was in play (else the first that changed)
+      const changed = before.findIndex((ph, j) => ph.cards.join() !== after[j]?.cards.join())
+      await st.split(place, turnHand ?? Math.max(0, changed), after.map(handModel), (h) => after[h]!.cursed_at === 1)
       return
     }
     for (const [h, nh] of after.entries()) {
@@ -454,7 +459,7 @@ export class TableController {
         if (!ps || !o.hands.length) continue
         const hands = o.hands.map(outcomeHand)
         const acted = prev.turn?.seat === o.seat
-        if (acted || !sameHands(ps.hands.map((h) => ({ ...h, stood: true })), hands)) await this.tellSeat(o.seat, ps.hands, hands)
+        if (acted || !sameHands(ps.hands.map((h) => ({ ...h, stood: true })), hands)) await this.tellSeat(o.seat, ps.hands, hands, acted ? prev.turn!.hand : null)
       }
     } else {
       // it ended at the deal: the last bet, then the deal from last_round

@@ -1,6 +1,7 @@
 /** Where everything of a view lies at rest (the mockup's poses, `placeBets`, `syncCards` and
  * `drawLabels`): the kit's world filled the 21's way (my place first, then the others in play order,
- * then my second pile), plus the 21's own objects: the tokens, the glass, the dial, the tray. */
+ * then my second pile, then a free split's three small circles), plus the 21's own objects: the
+ * tokens, the glass, the dial, the tray. */
 
 import { cardCell } from '../../kit/render/art'
 import { CHIP_H, PLATE_D, PLATE_W } from '../../kit/render/mesh'
@@ -10,7 +11,7 @@ import { breakdown, type Den } from '../../kit/scene/piles'
 import type { CardObj, Mark, SeatGeo, Sign, World } from '../../kit/scene/world'
 import { handLabel, houseLine, LABEL, seatLine, type Words } from './labels'
 import { CARD_L, CARD_W, type Layout, plateK, PX, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
-import { CHAOS_IDS, type TableModel } from './model'
+import { CHAOS_IDS, myHandInPlay, type TableModel } from './model'
 
 const PI = Math.PI
 export const yawQ = (y: number): Quat => Q.axis(0, 1, 0, y)
@@ -88,6 +89,8 @@ export function flagLiftAt(up: number): number {
 }
 /** The faint mint a five-card hand keeps while it lies fanned. */
 export const FIVE_MINT = 0.15
+/** The Divisão livre's blade at rest: across my circle's lower right, pointing up the rail. */
+export const BLADE_YAW = 0.62
 
 export function createTable(layout: Layout, model: TableModel): Table21 {
   const light = (): Mark => ({ x: 0, z: 0, r: 0.9, kind: 2, k: 0, keep: true })
@@ -117,6 +120,14 @@ export interface Toss {
 
 /** The index of my second pile (a double's second stack, or a split's second hand) among the piles. */
 export const secondPile = (w: World): number => w.N
+/** My piles in order: my circle, the stack beside it, then the small circles of a free split's hands 2 to 4. */
+export const myPileSlots = (w: World): number[] => [0, w.N, w.N + 1, w.N + 2, w.N + 3]
+/** The pile my hand h's chips lie in, once I split: my circle for the first; the stack beside it for a
+ * split's second hand, or under the Divisão livre each hand after the first in its own small circle. */
+export const handPile = (w: World, m: TableModel, h: number): number => (h === 0 ? 0 : m.rules.freeSplit ? w.N + h : secondPile(w))
+/** The piles a hand of mine pays into and loses from: a single hand's bet and its double's stack, or a
+ * split hand's own. */
+export const handPiles = (w: World, m: TableModel, h: number): number[] => ((m.seats[0]?.hands.length ?? 0) > 1 ? [handPile(w, m, h)] : [0, secondPile(w)])
 
 /* ---------- card keys ---------- */
 export const dealerKey = (k: number) => `d:${k}`
@@ -297,6 +308,7 @@ export function myPoses(c: Layout, m: TableModel): Pose[][] {
       return { p: [dbl ? x0 + st * 0.5 + 0.08 : x0 + k * st, 0.006 + k * 0.004, c.my.cards[1] - (dbl ? 0.2 * ms : 0)], q: yawQ(dbl ? PI / 2 : 0), s: ms, light: hd.busted ? -0.4 : 0.15 }
     })]
   }
+  if (hs.length > 2) return manyPoses(c, m)
   const ms = c.S.me * 0.8, mw = CARD_W * ms
   return hs.map((hd, h) => {
     const cx = c.X(h ? 262 : 186), n = hd.cards.length, avail = 72 / PX
@@ -310,6 +322,72 @@ export function myPoses(c: Layout, m: TableModel): Pose[][] {
       }
     })
   })
+}
+
+/** Three or four hands of mine (a free split): the waiting ones small on a row above my band, in order,
+ * each with its plate above it. A row too wide for its room closes its cards up to a third of a card,
+ * then shrinks them. */
+export interface RowSlot { h: number; x0: number; cx: number; st: number; sc: number }
+export function rowSlots(c: Layout, m: TableModel): RowSlot[] {
+  const hs = m.seats[0]?.hands ?? [], play = myHandInPlay(m)
+  const { l, r } = c.row
+  const others = hs.map((_, h) => h).filter((h) => h !== play && !hs[h]!.surrendered)
+  if (!others.length) return []
+  const extra = others.reduce((a, h) => a + Math.max(0, hs[h]!.cards.length - 1), 0)
+  let sc = c.row.sc, cw = CARD_W * sc, gap = 0.22, st = cw * 0.55
+  const span = () => others.length * cw + extra * st + gap * (others.length - 1)
+  if (span() > r - l) st = Math.max(cw * 0.3, (r - l - others.length * cw - gap * (others.length - 1)) / extra)
+  if (span() > r - l) { const k = (r - l) / span(); sc *= k; cw *= k; st *= k; gap *= k }
+  let x = Math.min(Math.max(c.row.x - span() / 2, l), r - span())
+  return others.map((h) => { const w = cw + Math.max(0, hs[h]!.cards.length - 1) * st, at = { h, x0: x, cx: x + w / 2, st, sc }; x += w + gap; return at })
+}
+/** Three or four hands of mine: the one in play large and whole in my band, the others on the row. */
+function manyPoses(c: Layout, m: TableModel): Pose[][] {
+  const hs = m.seats[0]!.hands, play = myHandInPlay(m), out: Pose[][] = hs.map(() => [])
+  const hd = hs[play]
+  if (hd) {
+    const n = hd.cards.length, ms = c.S.me, mw = CARD_W * ms
+    const x0 = c.my.cards[0] - (mw / 2 + 0.06), xr = c.X(298) - mw / 2
+    let st = mw + 0.12
+    if (n > 2) st = Math.min(st, (xr - x0) / (n - 1))
+    out[play] = hd.cards.map((_, k) => {
+      const dbl = hd.doubled && k === 2
+      return { p: [dbl ? x0 + st * 0.5 + 0.08 : x0 + k * st, 0.006 + k * 0.004, c.my.cards[1] - (dbl ? 0.2 * ms : 0)], q: yawQ(dbl ? PI / 2 : 0), s: ms, light: hd.busted ? -0.4 : 0.15 }
+    })
+  }
+  for (const sl of rowSlots(c, m)) {
+    const h2 = hs[sl.h]!, cw = CARD_W * sl.sc
+    out[sl.h] = h2.cards.map((_, k) => {
+      const dbl = h2.doubled && k === h2.cards.length - 1 && k >= 2
+      return { p: [sl.x0 + cw / 2 + k * sl.st, 0.006 + k * 0.003, c.row.z - (dbl ? 0.12 : 0)], q: yawQ(dbl ? PI / 2 : 0), s: sl.sc, light: h2.busted ? -0.4 : -0.02 }
+    })
+  }
+  return out
+}
+/** Where my hands' plates lie: above each of a split's two, or above each waiting hand on the row. */
+export function myPlateSpots(c: Layout, m: TableModel): { h: number; p: Vec2; s: number }[] {
+  const hs = m.seats[0]?.hands ?? []
+  if (hs.length === 2) return hs.map((_, h) => ({ h, p: [c.X(h ? 262 : 186), c.my.cards[1] + (CARD_L * c.S.me * 0.8) / 2 + 0.24] as Vec2, s: 0.62 }))
+  if (hs.length > 2) return rowSlots(c, m).map((sl) => ({ h: sl.h, p: [sl.cx, c.row.z + (CARD_L * sl.sc) / 2 + 0.16] as Vec2, s: 0.6 }))
+  return []
+}
+
+/** My hand h's plate: "Mão 2" over its total, lit while it is the one I play. */
+export function myPlateSign(m: TableModel, h: number, words: Words): Sign {
+  const hd = m.seats[0]!.hands[h]!
+  return { ...sign(words.hand(h + 1)), sub: hd.busted ? words.bust(hd.total) : hd.five ? words.five(hd.total) : handLabel(hd, m.target), on: m.turn?.place === 0 && m.turn.hand === h ? 0.7 : 0, dim: hd.busted ? 0.45 : 0 }
+}
+
+/** How far the turn's pill steps in from the right, in CSS px: clear of the white flag, or of the right
+ * side's last cards when a free split raises it. */
+export const PILL_STEP = 86
+/** Where the turn's pill stands, in CSS px from the screen's bottom and right (null: its own 10): over
+ * my cards; a little higher over a split's plates. A free split raises it over the small circles (two
+ * hands) or over the row's plates (three or four), a step in from the right. */
+export function pillAt(c: Layout, o: { hands: number; playing: boolean; extra: boolean; flag: boolean }): { bottom: number; right: number | null } {
+  const split = o.hands > 1 && o.playing
+  const bottom = !split ? c.turnBottom : !o.extra ? c.turnBottomSplit : o.hands > 2 ? c.turnRow : c.turnMini
+  return { bottom, right: o.flag || (split && o.extra) ? PILL_STEP : null }
 }
 
 /** My chaos cards open as a fan where my cards will fall (bets open: mint backs; a discard: faces up,
@@ -350,16 +428,19 @@ export function stackTop(amount: number, base: Vec2): Vec3 {
   return [base[0], 0.004 + n * CHIP_H + 0.01, base[1]]
 }
 
-/** My bet and, beside it, a second stack: the double's, or a split's second hand. A busted hand's chips
- * went to the house at the bust (spec §5.7); once the match is over its last round is settled. */
-export function myPiles(m: TableModel): [number, number] {
-  const me = m.seats[0]
-  if (!me || m.phase === 'over' || m.phase === 'discarding') return [0, 0]
+/** My chips, by `myPileSlots`: my bet and, beside it, a second stack (the double's, or a split's second
+ * hand), then a free split's hands 2 to 4 in their small circles. A busted hand's chips went to the
+ * house at the bust (spec §5.7); once the match is over its last round is settled. */
+export function myPiles(m: TableModel): number[] {
+  const me = m.seats[0], out = [0, 0, 0, 0, 0]
+  if (!me || m.phase === 'over' || m.phase === 'discarding') return out
   const [a, b] = me.hands
-  if (!a) return [me.bet ?? 0, 0]
-  if (b) return [a.busted ? 0 : a.bet, b.busted ? 0 : b.bet]
-  if (a.busted || a.surrendered) return [0, 0]
-  return a.doubled ? [a.bet / 2, a.bet / 2] : [a.bet, 0]
+  if (!a) { out[0] = me.bet ?? 0; return out }
+  const bare = (h: (typeof me.hands)[number]) => (h.busted || h.surrendered ? 0 : h.bet)
+  if (b) { me.hands.forEach((hd, h) => { out[h === 0 ? 0 : m.rules.freeSplit ? h + 1 : 1] = bare(hd) }); return out }
+  if (a.busted || a.surrendered) return out
+  if (a.doubled) { out[0] = a.bet / 2; out[1] = a.bet / 2 } else out[0] = a.bet
+  return out
 }
 /** Where my two stacks stand: one in the middle of my circle, or two side by side. */
 export const pileBases = (c: Layout, two: boolean): [Vec2, Vec2] =>
@@ -412,6 +493,7 @@ export function layoutWorld(w: World, c: Layout): void {
     geoAt({ cards: c.my.cards, bet: [...c.my.circle], sign: c.balance, nz: -1, tx: -1, yaw: PI }),
     ...c.places.slice(1).map((g) => geoAt({ cards: [g!.cardX, g!.firstTop], bet: g!.tag, sign: g!.tag })),
     geoAt({ cards: c.my.cards, bet: [c.my.circle[0] + 0.21, c.my.circle[1]], sign: c.balance }),
+    ...c.mini.map((b) => geoAt({ cards: c.my.cards, bet: [...b], sign: c.balance })),
   ]
   const keep = (old: World['piles']['bet'][number] | undefined) => ({ shown: old?.shown ?? 0, key: '', items: null })
   w.piles.bet = w.geo.map((_, i) => keep(w.piles.bet[i]))
@@ -448,11 +530,12 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   const local = m.betting && m.seats[0]?.bet === null
   if (!local) { t.circle = 0; t.tosses = []; t.dragging = false }
   const piles = myPiles(m)
-  const p0 = local ? (t.dragging ? 0 : t.circle - t.tosses.reduce((a, f) => a + f.d, 0)) : piles[0], p1 = piles[1]
-  w.geo[0]!.bet = pileBases(c, p1 > 0)[0]
-  w.piles.bet.forEach((p, i) => { p.shown = i === 0 ? p0 : i === secondPile(w) ? p1 : 0; p.key = '' })
-  // the plates: each seat's tag, the crupiê's, a plate per hand of my split
-  const signs: (Sign | null)[] = Array.from({ length: 10 }, () => null)
+  piles[0] = local ? (t.dragging ? 0 : t.circle - t.tosses.reduce((a, f) => a + f.d, 0)) : piles[0]!
+  w.geo[0]!.bet = pileBases(c, piles[1]! > 0)[0]
+  w.piles.bet.forEach((p) => { p.shown = 0; p.key = '' })
+  myPileSlots(w).forEach((i, k) => { const p = w.piles.bet[i]; if (p) p.shown = piles[k]! })
+  // the plates: each seat's tag, the crupiê's, a plate per hand of my split (the waiting ones of three or four)
+  const signs: (Sign | null)[] = Array.from({ length: LABEL.myHand + 4 }, () => null)
   const say = (i: number, name: string, sub: string, o: Partial<Sign> = {}) => {
     const old = w.signs[i]
     const sg = { ...sign(name), sub, ...o }
@@ -465,7 +548,7 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   })
   say(LABEL.house, words.house, houseLine(m, words), { dim: bust ? 0.45 : 0 })
   const mine = m.seats[0]!
-  if (mine.hands.length > 1) mine.hands.forEach((hd, h) => say(LABEL.myHand + h, words.hand(h + 1), hd.busted ? words.bust(hd.total) : hd.five ? words.five(hd.total) : handLabel(hd, m.target), { on: m.turn?.place === 0 && m.turn.hand === h ? 0.7 : 0, dim: hd.busted ? 0.45 : 0 }))
+  for (const { h } of myPlateSpots(c, m)) { const sg = myPlateSign(m, h, words); say(LABEL.myHand + h, sg.name, sg.sub, sg) }
   w.signs = signs
   // the chaos objects
   const dial = { on: m.moving, text: m.moving ? String(m.target) : '', ang: 0 }
@@ -474,6 +557,9 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   t.glass = m.drunk ? 1 : 0
   t.objects.bucket = m.rules.gala ? 1 : 0
   t.objects.flag = m.rules.surrender ? 1 : 0
+  // the blade lies at its place (one in flight lands there)
+  t.objects.blade = m.rules.freeSplit ? 1 : 0
+  t.objects.bladeAt = null
   if (!m.rules.surrender) Object.assign(t.objects, { flagLift: 0, flagWave: 0, flagUp: 0 })
   t.tokenFly = []
   t.curse = m.cursed

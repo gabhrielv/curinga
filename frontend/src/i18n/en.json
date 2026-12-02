@@ -183,6 +183,7 @@
         "message": "Surrendered: {{refund}} back"
       },
       "hand": "Hand {{n}}",
+      "handOf": "Hand {{n}} of {{of}} · {{total}}",
       "out": "Out",
       "myBet": "Bet {{amount}}",
       "myBetMin": "Bet {{amount}} · min. {{min}}",
@@ -246,6 +247,7 @@
         "stand": "Stands · {{total}}",
         "double": "Doubles · {{total}}",
         "split": "Splits",
+        "freeSplit": "Splits freely",
         "bust": "Bust · {{total}}",
         "insurance": "Insured · {{total}}"
       },
@@ -361,6 +363,7 @@
           "stand": "{{name}} stands on {{total}}",
           "double": "{{name}} doubles: {{total}}",
           "split": "{{name}} splits",
+          "freeSplit": "{{name}} splits freely",
           "bust": "{{name}} busts with {{total}}",
           "insurance": "{{name}} uses the insurance: {{total}}"
         },

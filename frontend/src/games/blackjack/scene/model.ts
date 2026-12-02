@@ -88,6 +88,8 @@ export interface TableModel {
   rules: TableRules
   /** What my circle shows of my hands under those rules. */
   marks: PrintMarks
+  /** The hand of mine the settlement shows large while its rung plays (three or four hands); null otherwise. */
+  focus: number | null
 }
 
 export interface TableRules extends PrintRules {
@@ -110,14 +112,22 @@ export function rulesOf(view: BlackjackView): TableRules {
  * in play under the five-card rule (my turn's hand, else the first not yet done, else the last). */
 export function marksOf(rules: PrintRules, me: SeatModel | undefined, turn: TableModel['turn']): PrintMarks {
   const hands = me?.hands ?? []
-  const open = hands.findIndex((h) => !h.stood && !h.busted && !h.surrendered)
-  const hand = hands[turn?.place === 0 ? turn.hand : open >= 0 ? open : hands.length - 1]
+  const hand = hands[handInPlay(hands, turn, null)]
   return {
     extraHands: rules.freeSplit ? Math.max(0, hands.length - 1) : 0,
     // a surrendered hand's cards went to the crupiê: its dots go out with them
     fiveLit: rules.five && !hand?.surrendered ? Math.min(5, hand?.cards.length ?? 0) : 0,
   }
 }
+
+/** My hand in play: my turn's, else the one the settlement shows, else the first not yet done, else the last. */
+export function handInPlay(hands: readonly HandModel[], turn: TableModel['turn'], focus: number | null): number {
+  if (turn?.place === 0) return turn.hand
+  if (focus !== null) return focus
+  const open = hands.findIndex((h) => !h.stood && !h.busted && !h.surrendered)
+  return open >= 0 ? open : hands.length - 1
+}
+export const myHandInPlay = (m: TableModel): number => handInPlay(m.seats[0]?.hands ?? [], m.turn, m.focus)
 
 /** A hand as the table draws it. */
 export const handModel = (h: HandView): HandModel => ({ cards: [...h.cards], bet: h.bet, total: h.total, soft: h.soft, doubled: h.doubled, stood: h.stood, busted: h.busted, cursedAt: h.cursed_at, five: h.five_card, surrendered: h.surrendered, refund: h.refund })
@@ -156,6 +166,6 @@ export function modelOf(view: BlackjackView, seat: number | null, info: readonly
     // once the match is over the Draft's card has gone to whoever took it
     stake: ended ? null : view.draft.stake,
     betting: !spectator && view.phase === 'betting' && (view.you?.legal.includes('bet') ?? false),
-    rules, marks: marksOf(rules, seats[0], turn),
+    rules, marks: marksOf(rules, seats[0], turn), focus: null,
   }
 }
