@@ -41,6 +41,8 @@ export interface MyRound {
   /** My balance before the settlement (my chips less my bets in play), and after it (the view's chips). */
   from: number
   to: number
+  /** Rodada de gala: every win paid this many times over (1 without it); the pay then comes in two stacks. */
+  mult: number
 }
 
 /** My round from the server's `last_round`. */
@@ -49,7 +51,7 @@ export function myRound(last: LastRound, seat: number, o: { target: number; stre
   if (!s?.hands.length) return null
   return {
     hands: s.hands.map((h) => ({ outcome: h.outcome, cards: [...h.cards], total: h.total, bet: h.bet, doubled: h.doubled, cursedAt: h.cursed_at, delta: h.delta, toll: h.toll })),
-    target: o.target, dealerBust: last.dealer.busted, delta: s.delta, streak: o.streak, from: o.from, to: o.to,
+    target: o.target, dealerBust: last.dealer.busted, delta: s.delta, streak: o.streak, from: o.from, to: o.to, mult: last.win_multiplier,
   }
 }
 
@@ -166,20 +168,33 @@ class Ladder {
     tl.to(o, { gold: 1.05, duration: 0.3 }, t + 0.05)
   }
 
-  /** The house pays into my circle, then my circle runs into my balance, counting up. */
+  /** The house pays into my circle, then my circle runs into my balance, counting up. The gala pays in
+   * two stacks: the house's, then a second one as big from the bank with mint light (a split of the
+   * view's pay for the eye; the server decided the sum). */
   private payAndCollect(tl: gsap.core.Timeline, t: number, h: number, pay: number, o: PayOptions = {}): number {
     const w = this.w, bet = this.r.hands[h]!.bet
     const piles = this.piles(h)
-    let paid: Promise<void> = Promise.resolve()
+    const second = this.r.mult > 1 ? Math.floor(pay / 2) : 0, first = pay - second
+    let paid: Promise<void> = Promise.resolve(), paid2: Promise<void> = Promise.resolve()
     tl.call(() => {
       this.sfx(() => sample('chips-handle', 0.55))
-      paid = flyChips(w, null, { kind: 'bet', place: piles[0]! }, pay, { p0: this.st.bankTop(), p1: this.pileTop(piles[0]!), max: o.max ?? 10, minN: o.minN ?? 8, arc: o.arc ?? 1.0, stagger: o.stagger ?? 0.035, spread: 0.7, collide: true, sparks: Boolean(o.sparks) && !this.reduced })
-      this.log('pay', { text: String(pay) })
+      paid = flyChips(w, null, { kind: 'bet', place: piles[0]! }, first, { p0: this.st.bankTop(), p1: this.pileTop(piles[0]!), max: o.max ?? 10, minN: o.minN ?? 8, arc: o.arc ?? 1.0, stagger: o.stagger ?? 0.035, spread: 0.7, collide: true, sparks: Boolean(o.sparks) && !this.reduced })
+      this.log('pay', { text: String(first) })
     }, undefined, t)
+    if (second) {
+      tl.call(() => {
+        this.sfx(() => sample('chips-handle', 0.6))
+        const at = w.geo[piles[0]!]!.bet
+        this.fx('galaSparks', () => { gsap.delayedCall(0.35, () => { this.sfx(() => sound('clack', 1.1)); burst(w, [at[0], 0.12, at[1]], 14, 'mint', { sp0: 0.3, sp1: 1.1 }) }) })
+        paid2 = flyChips(w, null, { kind: 'bet', place: piles[0]! }, second, { p0: this.st.bankTop(), p1: this.pileTop(piles[0]!), max: o.max ?? 10, minN: o.minN ?? 8, arc: (o.arc ?? 1.0) * 1.2, stagger: 0.03, spread: 0.7, collide: true, sparks: !this.reduced })
+        this.log('galaPay', { text: String(second) })
+      }, undefined, t + 0.55)
+      t += 0.6
+    }
     if (!o.quiet) tl.call(() => this.gain(pay), undefined, t + 0.7)
     // the circle runs to the balance once the house's chips are in it
     tl.call(() => {
-      this.collects.push(paid.then(() => {
+      this.collects.push(Promise.all([paid, paid2]).then(() => {
         const amount = piles.reduce((n, p) => n + w.piles.bet[p]!.shown, 0)
         this.log('collect', { text: String(amount) })
         const flights = piles.map((p) => flyChips(w, { kind: 'bet', place: p }, null, w.piles.bet[p]!.shown, { p0: this.pileTop(p), p1: this.st.balanceTop(), max: 12, arc: 0.7, stagger: 0.025 }))

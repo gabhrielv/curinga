@@ -49,6 +49,7 @@ export const WORDS: Words = {
   bet: (amount) => `bet ${amount}`,
   bust: (total) => `bust ${total}`,
   hands: (a, b) => `hands ${a} ${b}`,
+  five: (total) => `five ${total}`,
   hand: (n) => `Mão ${n}`,
   out: 'out',
   myBet: (amount, min) => (min ? `Aposta ${amount} · mín. ${min}` : `Aposta ${amount}`),
@@ -81,6 +82,7 @@ export const WORDS: Words = {
   plus: (amount) => `+${amount}`,
   both: 'As duas!',
   streak: (n) => `${n} seguidas`,
+  fiveStamp: '5 cartas',
   live: (e) => JSON.stringify(e),
 }
 
@@ -184,7 +186,7 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
     const [a, b] = s.hands
     if (!a) return s.bet !== null ? `bet ${format(s.bet)}` : format(s.chips)
     if (b) return `hands ${a.total} ${b.total}`
-    return a.busted ? `bust ${a.total}` : `${label(a)} · ${format(s.chips)}`
+    return a.busted ? `bust ${a.total}` : a.five_card ? `five ${a.total}` : `${label(a)} · ${format(s.chips)}`
   }
   const mine = view.seats[me]!
   const [a, b] = mine.hands

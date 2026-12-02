@@ -101,6 +101,29 @@ describe('the ladder of my wins (spec §5.8)', () => {
     expect([fx.dim, fx.spotK, fx.zoom, fx.spot]).toEqual([0, 0, 0, null])
   })
 
+  it('the gala pays in two stacks: the house\'s, then as many again from the bank, and the balance ends on the view\'s chips', async () => {
+    const { t, end, me } = await lastEnd('gala_win')
+    const log = said(t.ladderLog)
+    // a win of 50 on 50 paid twice over: 100, in two flights of 50 (the sum in brass lands between them, as in the mockup)
+    expect(log.filter((x) => /^(pay|galaPay|stamp|collect):/.test(x))).toEqual(['pay:50', 'stamp:+100', 'galaPay:50', 'collect:150'])
+    expect(t.balances.at(-1)).toEqual([end.seats[me]!.chips - 150, end.seats[me]!.chips])
+    // the round's multiplier reaches the ladder
+    expect(end.last_round!.win_multiplier).toBe(2)
+  })
+
+  it('an odd gala pay splits with the larger half first', async () => {
+    const tb = makeTable({ seat: 2 })
+    await tb.feed(SCENARIOS.hit_stand_win.views.slice(0, -1))
+    const win: MyHand = { outcome: 'win', cards: ['TS', '9H'], total: 19, bet: 75, doubled: false, cursedAt: null, delta: 150, toll: 0 }
+    tb.ladderLog.length = 0
+    await played(tb, playMine(tb.stage, { hands: [win], target: 21, dealerBust: false, delta: 150, streak: 1, from: 925, to: 1150, mult: 2 }))
+    expect(said(tb.ladderLog).filter((x) => /^(pay|galaPay):/.test(x))).toEqual(['pay:75', 'galaPay:75'])
+    const odd: MyHand = { ...win, bet: 25, delta: 75 }
+    tb.ladderLog.length = 0
+    await played(tb, playMine(tb.stage, { hands: [odd], target: 21, dealerBust: false, delta: 75, streak: 1, from: 925, to: 1025, mult: 3 }))
+    expect(said(tb.ladderLog).filter((x) => /^(pay|galaPay):/.test(x))).toEqual(['pay:38', 'galaPay:37'])
+  })
+
   it('the first rung that fits wins, in the mockup\'s order: blackjack, the double, 21 in three or more, the common win', () => {
     const h = (o: Partial<MyHand>): MyHand => ({ outcome: 'win', cards: ['TS', '9H'], total: 19, bet: 50, doubled: false, cursedAt: null, delta: 50, toll: 0, ...o })
     expect(rungOf(h({ outcome: 'blackjack', cards: ['AS', 'KH'], total: 21, delta: 75 }), 21, true)).toBe('blackjack')
@@ -146,14 +169,14 @@ describe('the ladder of my wins (spec §5.8)', () => {
     const lost = makeTable({ seat: 2 })
     await lost.feed(SCENARIOS.lose.views.slice(0, -1))
     const hand: MyHand = { outcome: 'lose', cards: ['TS', '6H'], total: 16, bet: 50, doubled: false, cursedAt: 0, delta: -100, toll: 50 }
-    await played(lost, playMine(lost.stage, { hands: [hand], target: 21, dealerBust: false, delta: -80, streak: 0, from: 30, to: 0 }))
+    await played(lost, playMine(lost.stage, { hands: [hand], target: 21, dealerBust: false, delta: -80, streak: 0, from: 30, to: 0, mult: 1 }))
     expect(lost.balances.flat().every((v) => v >= 0)).toBe(true)
     expect(lost.balances.at(-1)![1]).toBe(0)
     // whatever the parts add up to, the last word is the server's
     const won = makeTable({ seat: 2 })
     await won.feed(SCENARIOS.hit_stand_win.views.slice(0, -1))
     const win: MyHand = { outcome: 'win', cards: ['TS', '2H', '7C'], total: 19, bet: 50, doubled: false, cursedAt: null, delta: 50, toll: 0 }
-    await played(won, playMine(won.stage, { hands: [win], target: 21, dealerBust: false, delta: 50, streak: 1, from: 950, to: 1080 }))
+    await played(won, playMine(won.stage, { hands: [win], target: 21, dealerBust: false, delta: 50, streak: 1, from: 950, to: 1080, mult: 1 }))
     expect(won.balances).toEqual([[950, 1050], [1050, 1080]])
   })
 
@@ -220,7 +243,7 @@ describe('the end of the match (spec §5.11)', () => {
 
 describe('reduced motion', () => {
   it('reduced motion: no leaf, rain or zoom, and the balance lands at once', async () => {
-    for (const name of ['blackjack', 'double_win', 'streak_5', 'split_both_win', 'match_won', 'cursed_to_me'] as const) {
+    for (const name of ['blackjack', 'double_win', 'streak_5', 'split_both_win', 'match_won', 'cursed_to_me', 'gala_win'] as const) {
       const { t, end, me } = await lastEnd(name, { reduced: true })
       const log = said(t.ladderLog)
       for (const step of ['leaf', 'rain', 'zoom', 'shake', 'wave', 'hitstop', 'sparks']) expect(log.filter((x) => x.split(':')[0] === step), `${name} ${step}`).toEqual([])
@@ -245,5 +268,30 @@ describe('the frame', () => {
     const f = frameOf(w, tb, t.scene.renderer.camera)
     expect(f.spotW).toEqual([0.2, -3.1, 2.2, 0.7])
     expect(f.post.spotPx?.[3]).toBe(0.7)
+  })
+
+  it("the wave's chaos objects draw where the layout puts them, each with a soft mint light under it", () => {
+    const t = makeTable({ seat: 2 })
+    t.scene.snap(SCENARIOS.hit_stand_win.views[0]!, 2, [])
+    const w = t.scene.world, tb = t.scene.table!, c = t.scene.layout!
+    const meshes = () => frameOf(w, tb, t.scene.renderer.camera).draws.map((d) => d.mesh)
+    for (const m of ['bucket', 'flagStaff', 'flagCloth0', 'blade', 'mirror', 'bell'] as const) expect(meshes()).not.toContain(m)
+    Object.assign(tb.objects, { bucket: 1, flag: 1, blade: 1, mirror: 1, bell: 1 })
+    const f = frameOf(w, tb, t.scene.renderer.camera)
+    for (const m of ['bucket', 'flagStaff', 'flagCloth0', 'blade', 'mirror', 'bell'] as const) expect(f.draws.map((d) => d.mesh)).toContain(m)
+    for (const k of ['bucket', 'flag', 'blade', 'mirror', 'bell'] as const) {
+      const [x, z] = c.objects[k]
+      expect(f.marks!.some(([mx, mz, , kk]) => mx === x && mz === z && Math.abs(kk! - 2.26) < 1e-9), k).toBe(true)
+    }
+    // a flag that waves steps through its cloth's frames; at rest it keeps the first
+    tb.objects.flagWave = 1
+    w.time = 0.25
+    expect(frameOf(w, tb, t.scene.renderer.camera).draws.map((d) => d.mesh)).toContain('flagCloth2')
+    // half grown, half the light
+    Object.assign(tb.objects, { bucket: 0.5, flag: 0, blade: 0, mirror: 0, bell: 0 })
+    const half = frameOf(w, tb, t.scene.renderer.camera)
+    const [bx, bz] = c.objects.bucket
+    expect(half.marks!.some(([mx, mz, , kk]) => mx === bx && mz === bz && Math.abs(kk! - 2.13) < 1e-9)).toBe(true)
+    expect(half.draws.map((d) => d.mesh)).not.toContain('blade')
   })
 })

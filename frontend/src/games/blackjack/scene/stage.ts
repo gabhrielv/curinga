@@ -16,8 +16,8 @@ import type { Beat, CardObj, Sign, World } from '../../kit/scene/world'
 import type { BlackjackScene } from './BlackjackScene'
 import { type ActKind, handLabel, houseLine, LABEL, type LiveEvent, seatLine, type Words } from './labels'
 import type { Layout } from './layout'
-import type { HandModel, TableModel } from './model'
-import { allPoses, cardOf, dealerKey, downQ, faceCell, handKey, pileBases, type Pose, secondPile, shoeTop, stackTop, type Table21 } from './place'
+import { type HandModel, marksOf, type TableModel } from './model'
+import { allPoses, cardOf, dealerKey, downQ, faceCell, FIVE_MINT, handKey, pileBases, type Pose, secondPile, shoeTop, stackTop, type Table21 } from './place'
 
 const PI = Math.PI
 type Anim = gsap.core.Animation
@@ -311,7 +311,9 @@ export class Stage {
         const code = h.cards[r]!
         s.hands[0].cards.push(code)
         dealt.push(code)
-        flights.push(this.give(handKey(h.seat, 0, r), code, { dur: 0.3, arc: 0.35 }))
+        const card = this.give(handKey(h.seat, 0, r), code, { dur: 0.3, arc: 0.35 })
+        // the five-card rule's dots light with my cards as they land
+        flights.push(placeOf(h.seat) === 0 ? card.then((o) => { this.marks(); return o }) : card)
         await this.sleep(0.1)
       }
       const code = r === 0 ? up : null
@@ -462,7 +464,7 @@ export class Stage {
     const code = next.cards[next.cards.length - 1]!
     const k = hd.cards.length
     const key = handKey(s.seat, h, k)
-    const me = place === 0
+    const me = place === 0, wasFive = hd.five
     const staged = !me && s.hands.length === 1 && !this.waiting() && !this.fast
     Object.assign(hd, { ...next, cards: [...next.cards] })
     if (staged) this.onStage.set(key, Boolean(o.sideways))
@@ -486,13 +488,40 @@ export class Stage {
       this.beat('column', { cards: [code] })
       return
     }
-    // mine
+    // mine: the five-card rule's dots light with my cards
+    this.marks()
     if (next.busted) await this.myBust(h)
     else if (next.total === m.target) {
       hd.cards.forEach((_, j) => { const o2 = w.cards.get(handKey(s.seat, h, j)); if (o2) gsap.delayedCall(j * 0.08, () => this.sheen(o2, 0.7)) })
       if (!w.reduced) sound('chord')
-    }
+    } else if (next.five && !wasFive) await this.fiveCards(s.seat, h)
     this.hooks.live({ kind: 'act', seat: s.seat, act: 'hit', total: this.label(next) })
+  }
+
+  /** My circle's marks follow my hands as the staging tells them: a dot of the five-card rule lit per card. */
+  marks(): void {
+    const m = this.model, sc = this.scene
+    m.marks = marksOf(m.rules, m.seats[0], m.turn)
+    if (sc.print) sc.setPrint(sc.print.lines, false, m.rules, m.marks)
+  }
+
+  /** The Regra dos cinco: my hand opens into a fan, each card shines mint on a rising tick, and
+   * "5 cartas" lands in brass with a chord. The hand wins at the settlement. */
+  private async fiveCards(seat: number, h: number): Promise<void> {
+    const w = this.w, c = this.c, text = this.words.fiveStamp, one = this.model.seats[0]!.hands.length === 1
+    const cards = this.hand(0, h).cards.map((_, j) => w.cards.get(handKey(seat, h, j))).filter((o): o is CardObj => o !== undefined)
+    // only a hand alone opens into the fan and keeps its faint mint
+    this.relayout(0.45)
+    this.beat('five', { text })
+    const tl = gsap.timeline()
+    cards.forEach((o, j) => {
+      const at = 0.1 + j * 0.07
+      tl.call(() => { this.sheen(o, 0.7); if (!this.fast) sound('tick', j + 2) }, undefined, at)
+      tl.fromTo(o, { mint: 0.9 }, { mint: one ? FIVE_MINT : 0, duration: 0.7 }, at)
+    })
+    tl.call(() => { this.stamp(text, { at: [c.myStamp[0], 0.5, c.myStamp[1] + (one ? 0 : 0.4)], size: 0.7, hold: 1.1, wave: true }); if (!this.fast) sound('chord') }, undefined, 0.5)
+    tl.to({}, { duration: 1.3 }, 0)
+    await this.done(tl)
   }
 
   /** The double: a second stack joins the bet, and the card comes sideways. */
@@ -706,6 +735,6 @@ export class Stage {
 
 /** A hand with no cards yet (the deal fills it). */
 function blankHand(bet: number): HandModel {
-  return { cards: [], bet, total: 0, soft: false, doubled: false, stood: false, busted: false, cursedAt: null }
+  return { cards: [], bet, total: 0, soft: false, doubled: false, stood: false, busted: false, cursedAt: null, five: false }
 }
 

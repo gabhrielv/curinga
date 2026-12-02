@@ -53,15 +53,38 @@ export interface Table21 {
   picked: number | null
   /** The mint light under a chaos object. */
   lights: { shoe: Mark; glass: Mark; stake: Mark }
+  /** The wave's chaos objects, each grown in (1) or gone (0): the champagne bucket, the white flag (it
+   * rises while `flagLift` lasts and waves while `flagWave` runs down), the brass blade (`bladeAt` while
+   * it moves), the peek mirror, the bell (it swings while `bellSwing` lasts). */
+  objects: WaveObjects
   /** The label cells whose words changed since they were last engraved. */
   dirty: Set<number>
 }
+
+export interface WaveObjects {
+  bucket: number
+  flag: number
+  flagLift: number
+  flagWave: number
+  blade: number
+  bladeAt: { p: Vec3; yaw: number } | null
+  mirror: number
+  bell: number
+  bellSwing: number
+}
+
+/** The lamp's colour: the house's, and the gala's warmer gold. */
+export const LAMP_HOUSE: Vec3 = [1.0, 0.86, 0.66]
+export const LAMP_GALA: Vec3 = [1.0, 0.8, 0.5]
+/** The faint mint a five-card hand keeps while it lies fanned. */
+export const FIVE_MINT = 0.15
 
 export function createTable(layout: Layout, model: TableModel): Table21 {
   const light = (): Mark => ({ x: 0, z: 0, r: 0.9, kind: 2, k: 0, keep: true })
   return {
     layout, model, dial: { on: false, text: '', ang: 0 }, glass: 0, curse: false, tokens: [], tokenFly: [], tray: [],
-    circle: 0, tosses: [], dragging: false, offer: 0, picked: null, lights: { shoe: light(), glass: light(), stake: light() }, dirty: new Set(),
+    circle: 0, tosses: [], dragging: false, offer: 0, picked: null, lights: { shoe: light(), glass: light(), stake: light() },
+    objects: { bucket: 0, flag: 0, flagLift: 0, flagWave: 0, blade: 0, bladeAt: null, mirror: 0, bell: 0, bellSwing: 0 }, dirty: new Set(),
   }
 }
 
@@ -244,6 +267,14 @@ export function seatPoses(c: Layout, m: TableModel, place: number): Pose[][] {
  * lifted and lit. A double's card lies sideways across the two. */
 export function myPoses(c: Layout, m: TableModel): Pose[][] {
   const hs = m.seats[0]?.hands ?? []
+  if (hs.length === 1 && hs[0]!.five) {
+    // five cards under the Regra dos cinco: the hand opens into a fan, the middle card highest
+    const hd = hs[0]!, ms = c.S.me, R = 2.3, n = hd.cards.length, cx = c.my.cards[0] - 0.1, cz = c.my.cards[1] - R + 0.06
+    return [hd.cards.map((_, k) => {
+      const a = (k - (n - 1) / 2) * 0.16
+      return { p: [cx + Math.sin(a) * R, 0.006 + k * 0.004, cz + Math.cos(a) * R], q: yawQ(-a), s: ms, light: 0.22 }
+    })]
+  }
   if (hs.length <= 1) {
     const hd = hs[0]
     if (!hd) return []
@@ -397,6 +428,9 @@ export function placeModel(w: World, t: Table21, words: Words): void {
     if (sp.key === STAKE_KEY) o.mint = 0.5
   }
   for (const [key, o] of w.cards) if (!used.has(key)) { for (const mv of o.moves) mv.kill(); w.cards.delete(key) }
+  // my hand that stood on five cards keeps a faint mint while it lies fanned
+  const foot = m.seats[0]
+  if (foot?.hands.length === 1 && foot.hands[0]!.five) foot.hands[0]!.cards.forEach((_, k) => { const o = w.cards.get(handKey(foot.seat, 0, k)); if (o) o.mint = FIVE_MINT })
   // my chips: the bet, and a second stack beside it; while bets are open and the view has no bet of
   // mine yet, the chips I put in my circle (those in the air land on it)
   const local = m.betting && m.seats[0]?.bet === null
@@ -419,13 +453,14 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   })
   say(LABEL.house, words.house, houseLine(m, words), { dim: bust ? 0.45 : 0 })
   const mine = m.seats[0]!
-  if (mine.hands.length > 1) mine.hands.forEach((hd, h) => say(LABEL.myHand + h, words.hand(h + 1), hd.busted ? words.bust(hd.total) : handLabel(hd, m.target), { on: m.turn?.place === 0 && m.turn.hand === h ? 0.7 : 0, dim: hd.busted ? 0.45 : 0 }))
+  if (mine.hands.length > 1) mine.hands.forEach((hd, h) => say(LABEL.myHand + h, words.hand(h + 1), hd.busted ? words.bust(hd.total) : hd.five ? words.five(hd.total) : handLabel(hd, m.target), { on: m.turn?.place === 0 && m.turn.hand === h ? 0.7 : 0, dim: hd.busted ? 0.45 : 0 }))
   w.signs = signs
   // the chaos objects
   const dial = { on: m.moving, text: m.moving ? String(m.target) : '', ang: 0 }
   if (dial.on !== t.dial.on || dial.text !== t.dial.text) t.dirty.add(LABEL.house)
   t.dial = dial
   t.glass = m.drunk ? 1 : 0
+  t.objects.bucket = m.rules.gala ? 1 : 0
   t.tokenFly = []
   t.curse = m.cursed
   t.tokens = m.seats.flatMap((s, place) => {
@@ -444,6 +479,9 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   else if (turn) { const g = c.places[turn.place]!; lamp.tx = g.tag[0] * 0.3; lamp.tz = g.tag[1] * 0.3 }
   else { lamp.tx = 0; lamp.tz = 0.3 }
   lamp.x = lamp.tx; lamp.z = lamp.tz
+  // the gala warms it toward gold
+  lamp.tcol = [...(m.rules.gala ? LAMP_GALA : LAMP_HOUSE)]
+  lamp.col = [...lamp.tcol]
 }
 
 /** A card's half sizes on the felt. */
