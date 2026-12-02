@@ -289,6 +289,27 @@ describe('the hole card and the felt', () => {
     })
   }
 
+  // every card seen through whole rounds: the deal, the turns, a surrender (mine and a bot's), a split,
+  // the five-card fan, the joker, the settlement and the sweep
+  for (const name of ['hit_stand_win', 'split_both_win', 'flag_me', 'flag_bot', 'free_split_four', 'five_cards', 'joker_dealt'] as const) {
+    it(`no card sinks into the felt through ${name}, the sweep and the surrender included`, async () => {
+      const { t, views } = table(name)
+      let lo = Infinity, worst = '', i = 0, idle = 0
+      for (let f = 0; f < 60 * 120 && idle < 30; f++) {
+        if (i < views.length && !t.ctl.busy) t.ctl.apply(views[i++]!, {})
+        await t.tick(1 / 60)
+        for (const c of t.scene.world.cards.values()) {
+          if (!c.vis || c.alpha < 0.05) continue
+          const [a] = extent(c)
+          if (a < lo) { lo = a; worst = `${c.key} after ${t.beats.at(-1)?.step ?? 'nothing'}` }
+        }
+        idle = i >= views.length && !t.ctl.busy ? idle + 1 : 0
+      }
+      expect(i).toBe(views.length)
+      expect(lo, worst).toBeGreaterThanOrEqual(FELT)
+    })
+  }
+
   it('the hole card turns on the crupiê\'s natural and on its turn without sinking into the felt', async () => {
     const a = table('dealer_natural')
     expect((await watch(a.t, a.views, 0, 'hole', 'fast')).lo).toBeGreaterThanOrEqual(FELT)

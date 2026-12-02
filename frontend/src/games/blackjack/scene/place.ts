@@ -196,9 +196,27 @@ export function peekPose(base: Pose): Pose {
   return { ...base, p: [base.p[0] + 0.04, base.p[1] + sink * 1.1 + 0.01, base.p[2] + 0.07], q }
 }
 
-/** How high a card of size `s` rises as it turns over its long side: midway it stands on that side, half
- * its width under its middle, and its size grows with its height (`cardItem`), hence the 1.3. */
-export const flipArc = (s: number): number => Math.max(0.4, (CARD_W / 2) * s * 1.3 + 0.03)
+/** A card grows with its height over the felt (seen from above, height reads as size): by `grow` a unit
+ * above `from` (`cardItem`). */
+export const LIFT = { from: 0.03, grow: 0.32 } as const
+/** How far over the felt a moving card's lowest corner stays: its thickness, and a little air. */
+const CLEAR = 0.012
+const CORNERS: Vec2[] = [[-CARD_W / 2, -CARD_L / 2], [CARD_W / 2, -CARD_L / 2], [-CARD_W / 2, CARD_L / 2], [CARD_W / 2, CARD_L / 2]]
+
+/** The least arc that keeps a card's every corner over the felt on its way between two poses (the
+ * arc is a half sine over the way, the turn a slerp by `turn` of the same progress): a card turning
+ * over stands on an edge midway and must rise by about half its width, more as it grows with height. */
+export function clearArc(from: Pose, to: Pose, turn: (u: number) => number = (u) => u): number {
+  let need = 0
+  for (let i = 1; i < 24; i++) {
+    const u = i / 24, q = Q.slerp(from.q, to.q, turn(u)), s = from.s + (to.s - from.s) * u
+    // how far under its middle the lowest corner lies, and the least height for it at that size
+    const d = -Math.min(...CORNERS.map(([x, z]) => Q.rot(q, [x, 0, z])[1])) * s
+    const y = (CLEAR + d * (1 - LIFT.from * LIFT.grow)) / (1 - d * LIFT.grow)
+    need = Math.max(need, (y - (from.p[1] + (to.p[1] - from.p[1]) * u)) / Math.sin(u * PI))
+  }
+  return need
+}
 
 /** How the drunk dealer's k-th card lies askew in a round: the same every time the round is drawn. */
 export function dealerSkew(round: number, k: number): [number, number, number] {

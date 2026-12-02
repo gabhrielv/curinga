@@ -9,15 +9,15 @@ import { CHIP_H } from '../../kit/render/mesh'
 import type { CardObj, Mark, World } from '../../kit/scene/world'
 import { LABEL } from './labels'
 import { plateK, TRAY_DENS } from './layout'
-import { BLADE_YAW, myPileSlots, myPlateSpots, stackItems, type Table21, yawQ } from './place'
+import { BLADE_YAW, LIFT, myPileSlots, myPlateSpots, stackItems, type Table21, yawQ } from './place'
 
 /** A card's instance: its size grows with its height over the felt, and its bend always curls its sides
  * up, off the felt: the shader curls a card toward its face, so a face-down card's bend turns over with
  * it (none while it stands on its side, halfway through a turn). */
 export function cardItem(c: CardObj): Instance {
-  const lift = Math.max(0, c.p[1] - 0.03)
+  const lift = Math.max(0, c.p[1] - LIFT.from)
   const faceUp = Q.rot(c.q, [0, 1, 0])[1]
-  return { p: c.p, s: c.s * (1 + lift * 0.32), q: c.q, a: [c.cell, c.back, c.bend * faceUp, c.light], b: [c.alpha, c.gold, c.mint, c.burn] }
+  return { p: c.p, s: c.s * (1 + lift * LIFT.grow), q: c.q, a: [c.cell, c.back, c.bend * faceUp, c.light], b: [c.alpha, c.gold, c.mint, c.burn] }
 }
 
 /** A tray chip's size: large enough for a thumb. */
