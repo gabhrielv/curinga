@@ -335,6 +335,29 @@ describe('BlackjackEngineTable: playing', () => {
     await vi.waitFor(() => expect(screen.getByText(/Você tem/)).toHaveTextContent(/^Você tem 21$/))
   })
 
+  it('Render shows in ivory only while surrender is legal, and sends it; the pill steps left while the flag stands', async () => {
+    const { rerender, onAction } = await table(at('flag_me', 8), { deadlines: { '2': Date.now() + 25_000 } })
+    const plate = await bar().findByRole('button', { name: 'Render' })
+    expect(plate).toHaveClass('ivory')
+    // between Dobrar and Parar, as in the mockup
+    expect(bar().getAllByRole('button').map((b) => b.textContent)).toEqual(['Dobrar', 'Render', 'Parar', 'Pedir'])
+    expect(screen.getByRole('timer').style.right).toBe('86px')
+    expect(balance()).toHaveTextContent('950')
+    await userEvent.click(plate)
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'surrender' })
+    // my surrender told: half my bet is back in my balance while the round goes on
+    rerender(at('flag_me', 9))
+    await vi.waitFor(() => expect(balance()).toHaveTextContent('975'))
+    expect(bar().queryByRole('button', { name: 'Render' })).toBeNull()
+    // the flag stands but surrender is not legal: no plate
+    rerender(withYou(at('flag_me', 8), { legal: ['hit', 'stand', 'double'] }))
+    await vi.waitFor(() => expect(bar().getByRole('button', { name: 'Pedir' })).toBeEnabled())
+    expect(bar().queryByRole('button', { name: 'Render' })).toBeNull()
+    // no flag on the table: the pill at its place
+    rerender(at('hit_stand_win', 8))
+    await vi.waitFor(() => expect(screen.getByRole('timer').style.right).toBe(''))
+  })
+
   it('the turn pill counts my seconds and sits over my cards', async () => {
     const { rerender } = await table(at('hit_stand_win', 8), { deadlines: { '2': Date.now() + 25_000 } })
     const pill = await screen.findByRole('timer')

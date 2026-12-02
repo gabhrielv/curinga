@@ -53,6 +53,8 @@ const NO_DEADLINES: Record<string, number> = {}
 const BET_EARLY_MS = 1500
 /** The room a drag's label keeps from the screen's sides, in CSS px. */
 const LABEL_EDGE = 8
+/** The turn pill's right edge while the white flag stands at the foot's right (the mockup's 86 px). */
+const FLAG_PILL_RIGHT = 86
 const faceKey = (id: string) => `blackjack.table.face.${id.replace('blackjack.', '')}`
 
 /**
@@ -272,7 +274,8 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   else if (decision && fresh && turnHand?.bust_pending && legal.includes('accept_bust')) mode = 'insure'
   else if (decision && fresh && turnHand && (legal.includes('hit') || legal.includes('stand'))) mode = 'play'
   // my chips in play: the circle's or my bet while bets are open, my hands' bets in a round
-  const inPlay = hud.phase === 'betting' ? (myBetIn ?? circle) : hud.phase === 'playing' ? myHands.reduce((a, h) => a + h.bet, 0) : 0
+  // (a surrendered hand's refund is back in my balance already, its other half gone to the house)
+  const inPlay = hud.phase === 'betting' ? (myBetIn ?? circle) : hud.phase === 'playing' ? myHands.reduce((a, h) => a + (h.surrendered ? h.bet - h.refund : h.bet), 0) : 0
   const shown = roll ?? Math.max(0, myChips - inPlay)
   const model = me === null ? null : modelOf(hud, me, seats)
   if (model && hud.phase === 'betting' && model.seats[0]!.bet === null) model.seats[0]!.bet = circle
@@ -481,6 +484,8 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   }
   const layout = scene?.layout ?? null
   const pillBottom = layout ? (myHands.length > 1 && hud.phase === 'playing' ? layout.turnBottomSplit : layout.turnBottom) : 0
+  // the white flag stands under the pill's place (unless my free split's small circles sit there): the pill steps left
+  const pillRight = model?.rules.surrender && !model.marks.extraHands ? FLAG_PILL_RIGHT : undefined
   let panel: ReactNode = null
   if (openPick !== null && you) {
     const id = chaosHand[openPick]!
@@ -519,7 +524,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
             legal={legal} twoCards={turnHand?.cards.length === 2} onAction={act} onRematch={onRematch} onLobby={onLobby} format={format}>
             {mySeat && <div ref={balance}><MeLine balance={shown} gain={gain} lines={lines} format={format} /></div>}
           </Bar>
-          {pillLabel && layout && <TurnPill label={pillLabel} strong={pillStrong} deadline={pillDeadline} bottom={pillBottom} warn={warn && !paused} />}
+          {pillLabel && layout && <TurnPill label={pillLabel} strong={pillStrong} deadline={pillDeadline} bottom={pillBottom} right={pillRight} warn={warn && !paused} />}
           {panel}
         </div>
         {drag && <div ref={dragLabel} className="bj-drag-label" data-testid="drag-label" aria-hidden style={{ top: drag.y }}>{drag.text}</div>}

@@ -76,6 +76,9 @@
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .55), inset 0 -2px 0 rgb(90 64 16 / .55), 0 2px 0 rgb(0 0 0 / .4), 0 4px 10px rgb(0 0 0 / .45); text-shadow: 0 1px 0 rgb(255 244 210 / .5); }
 .bj-btn.danger { border-color: var(--color-bordeaux-light); color: var(--color-bordeaux-light); background: linear-gradient(180deg, #2a0811, #12040a); }
 .bj-btn.chaos { border-color: var(--color-chaos-mint); color: var(--color-chaos-mint); background: var(--color-chaos-ink); }
+/* Bandeira branca's plate: ivory, the flag's cloth (the mockup's .btn.ivory) */
+.bj-btn.ivory { color: #1d1a12; border-color: #8f8466; background: linear-gradient(180deg, #fbf7ec, #ddd3b8 60%, #b9ad8d);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), inset 0 -2px 0 rgb(90 80 50 / .35), 0 2px 0 rgb(0 0 0 / .4), 0 4px 10px rgb(0 0 0 / .45); }
 .bj-btn.mint { background: linear-gradient(180deg, #9fffe6, #3cffd0 45%, #22c9a2); color: var(--color-chaos-ink); border-color: #1a8f74;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), inset 0 -2px 0 rgb(10 80 64 / .5), 0 2px 0 rgb(0 0 0 / .4), 0 4px 10px rgb(0 0 0 / .45); }
 

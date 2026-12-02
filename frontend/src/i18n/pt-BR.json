@@ -133,6 +133,7 @@
     "stand": "Parar",
     "double": "Dobrar",
     "split": "Dividir",
+    "surrender": "Render",
     "useInsurance": "Usar seguro de estouro",
     "acceptBust": "Aceitar estouro",
     "bust": "Estourou",
@@ -175,6 +176,12 @@
       "bust": "Estourou · {{total}}",
       "hands": "Mãos {{a}} e {{b}}",
       "five": "5 cartas · {{total}}",
+      "surrender": {
+        "act": "Rende",
+        "done": "Rendeu · {{refund}} de volta",
+        "mine": "Rendeu",
+        "message": "Rendeu: {{refund}} de volta"
+      },
       "hand": "Mão {{n}}",
       "out": "Fora",
       "myBet": "Aposta {{amount}}",
@@ -357,6 +364,7 @@
           "bust": "{{name}} estourou com {{total}}",
           "insurance": "{{name}} usa o seguro: {{total}}"
         },
+        "surrender": "{{name}} se rende: {{refund}} de volta",
         "dealer": "O crupiê para com {{total}}",
         "dealerBust": "O crupiê estourou com {{total}}",
         "dealerNatural": "O crupiê tem blackjack",

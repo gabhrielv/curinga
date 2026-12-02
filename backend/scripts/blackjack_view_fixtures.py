@@ -585,6 +585,10 @@ SCENARIOS: dict[str, tuple[str, Any]] = {
         lambda: _wave([event(WHITE_FLAG, 3)], "TS 6D", "TC 7H", "", "surrender"),
     ),
     "flag_bot": ("Under Bandeira branca seat 0's bot surrenders a 16", _flag_bot),
+    "flag_ends_round": (
+        "My surrender is the round's last action (seat 5): the dealer plays at once",
+        lambda: _wave([event(WHITE_FLAG, 3)], "TS 6D", "TC 7H", "", "surrender", me=5),
+    ),
     "flag_and_five": (
         "Bandeira branca and Regra dos cinco at once: they share the third arc",
         lambda: _wave(

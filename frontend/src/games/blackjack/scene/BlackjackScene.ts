@@ -11,7 +11,7 @@ import { frameOf, TRAY_CHIP } from './build'
 import { LABEL, monogram, paintDial, paintPlate, toneOf, TONES, type Words } from './labels'
 import { CARD_L, CARD_W, compose, type Layout, plateK, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
 import { modelOf, type SeatInfo, type TableModel } from './model'
-import { chaosKey, createTable, handKey, layoutWorld, pickPose, placeModel, type Table21 } from './place'
+import { chaosKey, createTable, flagLiftAt, handKey, layoutWorld, pickPose, placeModel, type Table21 } from './place'
 import { EXTRA_RULES, paintPrint, type PrintLines, printLines, type PrintMarks, type PrintRules } from './print'
 import { CHIP_R } from '../../kit/render/mesh'
 
@@ -168,6 +168,20 @@ export class BlackjackScene {
     return around(x0, z0, x1, z1)
   }
 
+  /** Where a finger taps the white flag on the screen (its cloth), in CSS px of the stage; null while it does not stand. */
+  flagPoint(): [number, number] | null {
+    const t = this.state
+    if (!t || t.objects.flag <= 0.5) return null
+    const [x, z] = t.layout.objects.flag
+    return this.renderer.toScreen(x - 0.2, 0, z - 0.12)
+  }
+
+  /** Whether a point of the screen is on the white flag (within 30 px of its cloth). */
+  overFlag(x: number, y: number): boolean {
+    const p = this.flagPoint()
+    return p !== null && Math.hypot(x - p[0], y - p[1]) < 30
+  }
+
   /** Whether a point of the screen (CSS px of the stage) is over my circle (a finger's reach). */
   overCircle(x: number, y: number): boolean {
     const c = this.state?.layout
@@ -203,6 +217,13 @@ export class BlackjackScene {
     L.i += (L.ti - L.i) * (1 - Math.exp(-d * 3))
     const kc = 1 - Math.exp(-d * 2)
     for (let i = 0; i < 3; i++) L.col[i] = L.col[i]! + (L.tcol[i]! - L.col[i]!) * kc
+    // the white flag waves, and stands up, as long as it was told to
+    const O = this.state?.objects
+    if (O) {
+      O.flagWave = Math.max(0, O.flagWave - d)
+      O.flagUp = Math.max(0, O.flagUp - d)
+      O.flagLift = flagLiftAt(O.flagUp)
+    }
     w.fx.trauma = Math.max(0, w.fx.trauma - d * 1.6)
     updateFlyers(w, d)
     if (this.state) updateTosses(w, this.state, d)

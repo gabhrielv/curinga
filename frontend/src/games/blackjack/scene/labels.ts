@@ -58,7 +58,7 @@ export interface Words {
   /** One of my chaos cards, discarded. */
   discarded(id: string): string
   /** What my pile dragged off the circle on my turn will do: "Dobrar", "Dividir", "Dividir ou dobrar". */
-  drag: { double: string; split: string; either: string }
+  drag: { double: string; split: string; either: string; surrender: string }
   draft(id: string): string
   /** The cursed card's toll on my round: "Carta marcada: −50 para a casa". */
   toll(n: number): string
@@ -76,6 +76,9 @@ export interface Words {
   streak(n: number): string
   /** The brass of a five-card hand: "5 cartas". */
   fiveStamp: string
+  /** Bandeira branca: a bot's tag as it gives up ("Rende"), what came back ("Rendeu · 25 de volta"),
+   * my line and brass ("Rendeu"), and the cartouche's line ("Rendeu: 25 de volta"). */
+  surrender: { act: string; done(refund: string): string; mine: string; message(refund: string): string }
   /** What the live region says of a moment. */
   live(e: LiveEvent): string
 }
@@ -86,6 +89,7 @@ export type ActKind = 'hit' | 'stand' | 'double' | 'split' | 'bust' | 'insurance
 export type LiveEvent =
   | { kind: 'deal'; round: number }
   | { kind: 'act'; seat: number; act: ActKind; total: string }
+  | { kind: 'surrender'; seat: number; refund: number }
   | { kind: 'dealer'; total: number; busted: boolean; natural: boolean }
   | { kind: 'result'; seat: number; delta: number; blackjack: boolean }
   | { kind: 'event'; id: string; params: Record<string, unknown>; on: boolean }
@@ -105,6 +109,7 @@ export function seatLine(s: SeatModel, target: number, w: Words): string {
   if (!a) return s.bet !== null ? w.bet(w.format(s.bet)) : w.format(s.chips)
   if (b) return w.hands(String(a.total), String(b.total))
   if (a.busted) return w.bust(a.total)
+  if (a.surrendered) return w.surrender.done(w.format(a.refund))
   if (a.five) return w.five(a.total)
   return `${handLabel(a, target)} · ${w.format(s.chips)}`
 }
@@ -127,7 +132,7 @@ export function myLines(m: TableModel, minBet: number, w: Words): string[] {
   if (!a) return [w.myBet(w.format(me.bet ?? 0), w.format(minBet))]
   const total = (h: HandModel) => (h.busted ? String(h.total) : handLabel(h, m.target))
   if (b) return [`${w.hand(1)} ${total(a)}`, `${w.hand(2)} ${total(b)}`]
-  return [w.myBet(w.format(a.bet), null), w.myTotal(total(a))]
+  return [w.myBet(w.format(a.bet), null), a.surrendered ? w.surrender.mine : w.myTotal(total(a))]
 }
 
 /** A medallion's two tones, by a bot's personality; the house's own. */
