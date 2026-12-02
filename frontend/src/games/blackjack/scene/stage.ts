@@ -11,13 +11,14 @@
 import gsap from 'gsap'
 import { sample, sound } from '../../kit/audio'
 import { clamp, lerp, Q, type Vec3 } from '../../kit/render/math'
-import { burst, flyChips, hitstop, rnd, shake, stamp, type StampOptions, updateFlyers } from '../../kit/scene/effects'
+import { jokerCell } from '../../kit/render/art'
+import { arcTrail, burst, flyChips, hitstop, rnd, shake, stamp, type StampOptions, updateFlyers } from '../../kit/scene/effects'
 import type { Beat, CardObj, Sign, World } from '../../kit/scene/world'
 import type { BlackjackScene } from './BlackjackScene'
 import { type ActKind, handLabel, houseLine, LABEL, type LiveEvent, seatLine, type Words } from './labels'
 import { CARD_W, type Layout } from './layout'
-import { type HandModel, marksOf, type TableModel } from './model'
-import { allPoses, BLADE_YAW, cardOf, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, handPile, handPiles, myPlateSign, myPlateSpots, pileBases, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
+import { EVENT, type HandModel, type HoleLook, marksOf, type TableModel } from './model'
+import { allPoses, BLADE_YAW, cardOf, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, handPile, handPiles, holeLooks, JOKER, JOKER_MINT, jokerValueOf, myPlateSign, myPlateSpots, pileBases, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
 
 const PI = Math.PI
 type Anim = gsap.core.Animation
@@ -206,10 +207,58 @@ export class Stage {
     c.p = shoeTop(this.c); c.q = downQ(-0.32); c.s = 0.85; c.light = 0; c.vis = true
     this.relayout(0.25, new Set([key]))
     if (!pose) return Promise.resolve(c)
-    return this.done(this.moveCard(c, pose, { dur: o.dur ?? 0.34, arc: o.arc ?? 0.45, ease: 'power2.out', spin: o.spin ?? 0, onStart: () => { c.vis = true; sample('card-slide', 0.5); o.onStart?.() } })).then(() => {
+    // the Curinga's joker leaves the shoe slower and higher, in mint, and the bell on the shoe rings
+    const jk = code === JOKER
+    if (jk) this.jokerLeaves(c, pose)
+    const k = jk ? 1.4 : 1
+    return this.done(this.moveCard(c, pose, { dur: (o.dur ?? 0.34) * k, arc: (o.arc ?? 0.45) * (jk ? 1.5 : 1), ease: 'power2.out', spin: o.spin ?? 0, onStart: () => { c.vis = true; sample('card-slide', 0.5); o.onStart?.() } })).then(() => {
       if (!this.fast) sample('card-place', 0.45)
+      if (jk) { if (this.fast) c.mint = JOKER_MINT; else this.track(gsap.to(c, { mint: JOKER_MINT, duration: 0.6 })) }
       return c
     })
+  }
+
+  /** The joker's flight: a mint trail from the shoe and the bell's ring. */
+  private jokerLeaves(c: CardObj, pose: Pose): void {
+    c.mint = this.fast ? JOKER_MINT : 0.6
+    if (this.fast) return
+    sound('bell')
+    this.track(gsap.fromTo(this.t.objects, { bellSwing: 1 }, { bellSwing: 0, duration: 0.9, ease: 'power2.out' }))
+    arcTrail(this.w, shoeTop(this.c), [pose.p[0], 0.1, pose.p[2]], 0.7, 0.45, [0.4, 2.6, 2.0], 1.4)
+  }
+
+  /** The jokers of a hand: each index clicks a value at a time, 0.06 s a step, to what the joker counts
+   * now (as the told model says), like the Limite móvel's dial; a mint puff when it gets there. */
+  async jokerSync(place: number, h: number): Promise<void> {
+    const s = this.model.seats[place], hd = s?.hands[h]
+    if (!s || !hd) return
+    let j = 0
+    for (const [k, code] of hd.cards.entries()) {
+      if (code !== JOKER) continue
+      const v = hd.jokers[j++] ?? 11, o = this.w.cards.get(handKey(s.seat, h, k))
+      if (!o) continue
+      const from = jokerValueOf(o.cell)
+      if (v === from) continue
+      const dir = v > from ? 1 : -1, base = o.light
+      for (let x = from + dir; dir > 0 ? x <= v : x >= v; x += dir) {
+        o.cell = jokerCell(x)
+        if (!this.fast) {
+          sound('click'); sound('tick', Math.abs(x - from))
+          this.track(gsap.fromTo(o, { light: base + 0.35 }, { light: base, duration: 0.2 }))
+        }
+        await this.sleep(0.06)
+      }
+      if (!this.fast) burst(this.w, [o.p[0], o.p[1] + 0.04, o.p[2]], 8, 'mint', { sp0: 0.15, sp1: 0.7 })
+      this.beat('joker', { text: `s${s.seat}:${v}` })
+    }
+  }
+
+  /** The peek mirror catches the light (a glint and the lens's chime) while it stands by the box. */
+  private mirrorGlint(): void {
+    if (this.t.objects.mirror < 0.5 || this.fast) return
+    const [x, z] = this.c.objects.mirror
+    burst(this.w, [x, 0.12, z], 6, 'glint', { sp0: 0.05, sp1: 0.4 })
+    sound('lens')
   }
 
   /** A quick glint along a card. */
@@ -320,12 +369,14 @@ export class Stage {
 
   /* ---------- the deal ---------- */
   /** The cards leave the shoe one by one in play order, two rounds, the crupiê's hole card face down;
-   * then mine catch the light. `hands`: each seat's two cards, by seat; `up` the crupiê's upcard. */
-  async deal(hands: { seat: number; cards: string[]; final: HandModel }[], up: string, upTotal: number | null): Promise<void> {
+   * then mine catch the light. `hands`: each seat's two cards, by seat; `up` the crupiê's upcard; `hole`
+   * the hole card a Carta virada shows (open for the table, or frosted for my eyes only). A joker's
+   * index clicks to what it counts once the cards are down. */
+  async deal(hands: { seat: number; cards: string[]; final: HandModel }[], up: string, upTotal: number | null, hole: { code: string; look: HoleLook } | null = null): Promise<void> {
     const m = this.model, c = this.c
     const placeOf = (seat: number) => c.placeOf(seat)
     for (const s of m.seats) s.hands = []
-    m.dealer = { cards: [], total: null }
+    m.dealer = { cards: [], total: null, hole: null }
     m.betting = false
     m.phase = 'playing'
     this.t.tray = []
@@ -346,16 +397,30 @@ export class Stage {
         flights.push(placeOf(h.seat) === 0 ? card.then((o) => { this.marks(); return o }) : card)
         await this.sleep(0.1)
       }
-      const code = r === 0 ? up : null
+      const code = r === 0 ? up : (hole?.code ?? null)
       m.dealer.cards.push(code)
-      dealt.push(code ?? '?')
+      if (r === 1) m.dealer.hole = hole?.look ?? null
+      dealt.push(code !== null && !(r === 1 && hole?.look === 'frost') ? code : '?')
       flights.push(this.give(dealerKey(r), code, { dur: 0.3, arc: 0.35 }))
+      if (r === 1) holeLooks(this.w.cards.get(dealerKey(1))!, m.dealer.hole)
       await this.sleep(0.1)
     }
     await Promise.all(flights)
     for (const h of order) { const hd = m.seats[placeOf(h.seat)]?.hands[0]; if (hd) Object.assign(hd, { ...h.final, cards: [...hd.cards] }) }
     m.dealer.total = upTotal
     this.engrave()
+    for (const h of order) await this.jokerSync(placeOf(h.seat), 0)
+    // the Carta virada: the open hole card shines; the frosted one puffs, and the cartouche says only I see it
+    const hc = this.w.cards.get(dealerKey(1))
+    if (hc && m.dealer.hole) {
+      if (!this.fast) {
+        if (m.dealer.hole === 'mint') this.sheen(hc, 0.8)
+        burst(this.w, [hc.p[0], hc.p[1] + 0.04, hc.p[2]], m.dealer.hole === 'mint' ? 10 : 8, 'mint', { sp0: m.dealer.hole === 'mint' ? 0.2 : 0.15, sp1: m.dealer.hole === 'mint' ? 0.8 : 0.6 })
+      }
+      this.mirrorGlint()
+      if (m.dealer.hole === 'frost') this.hooks.message(this.words.short(EVENT.faceUp, {}, 'me'))
+      this.beat('mirror', { text: 'glint' })
+    }
     const mine = m.seats[0]?.hands[0]
     if (mine && !m.spectator) mine.cards.forEach((_, k) => {
       const o = this.w.cards.get(handKey(m.seats[0]!.seat, 0, k))
@@ -383,6 +448,17 @@ export class Stage {
   async peek(natural: boolean, hole: string | null): Promise<void> {
     const c = this.w.cards.get(dealerKey(1))
     if (!c) return
+    if (this.model.dealer.hole === 'mint') {
+      // the Carta virada laid it open: no peek; a natural shows at once
+      if (!natural) return
+      this.model.dealer.hole = null
+      if (this.fast) c.mint = 0; else this.track(gsap.to(c, { mint: 0, duration: 0.6 }))
+      this.housePop(0.18)
+      sound('stamp', 1.1)
+      shake(this.w, 0.2)
+      this.beat('peek', { text: 'natural', sig: !this.w.instant })
+      return
+    }
     this.lean('d')
     this.hooks.pill(this.words.peek)
     const base = this.spots().get(dealerKey(1))!
@@ -419,6 +495,22 @@ export class Stage {
   async revealHole(code: string | null, fast = false): Promise<void> {
     const m = this.model, c = this.w.cards.get(dealerKey(1))
     if (!c || !code) return
+    if (m.dealer.hole === 'mint') {
+      // the Carta virada laid it open: it only lights
+      m.dealer.hole = null
+      this.sheen(c, 0.9)
+      if (this.fast) c.mint = 0; else { this.track(gsap.to(c, { mint: 0, duration: 0.6 })); sound('chord') }
+      await this.sleep(0.45)
+      this.beat('hole', { cards: [code], text: 'lit', sig: !this.w.instant })
+      return
+    }
+    // frosted for my eyes only: the glass clears first, then it turns for everyone
+    if (m.dealer.hole === 'frost') {
+      m.dealer.hole = null
+      await this.done(gsap.timeline().to(c, { burn: 0, mint: 0, duration: 0.35, ease: 'power2.in' }))
+      c.burn = 0; c.mint = 0
+      if (!this.fast) sound('lens')
+    }
     m.dealer.cards[1] = code
     this.setFace(c, code)
     const pose = this.spots().get(dealerKey(1))!, d = fast ? 0.5 : 1.05
@@ -500,6 +592,7 @@ export class Stage {
     if (staged) this.onStage.set(key, Boolean(o.sideways))
     const c = await this.give(key, code, { arc: me ? 0.45 : 0.6 })
     if (o.cursed) await this.curse(c, place)
+    await this.jokerSync(place, h)
     const bust = next.busted || (!me && next.total > m.target)
     if (!me) {
       this.say(place, bust ? 'bust' : o.sideways ? 'double' : 'hit', bust ? String(next.total) : this.label(next), bust ? 0.7 : 0.35)
@@ -636,6 +729,7 @@ export class Stage {
       if (!code) continue
       const c = await this.give(handKey(s.seat, j, 1), code, { arc: 0.4 })
       if (cursed(j) && nh.cursedAt === 1) await this.curse(c, place)
+      await this.jokerSync(place, j)
     }
     if (place === 0) { this.marks(); this.myPlates() }
     const scorched = s.hands.flatMap((x, j) => (x.cursedAt === null ? [] : [handKey(s.seat, j, x.cursedAt)]))
@@ -737,6 +831,7 @@ export class Stage {
     if (place !== 0) this.say(place, 'insurance', this.label(next), 0.5)
     else this.hooks.message(this.words.insured)
     this.relayout(0.3)
+    await this.jokerSync(place, h)
   }
 
   /** The cursed card's face burns with a mint rim, in the hand of whoever got it. */
@@ -877,7 +972,7 @@ export class Stage {
     for (const o of gone) w.cards.delete(o.key)
     for (const p of w.piles.bet) p.shown = 0
     for (const s of m.seats) s.hands = []
-    m.dealer = { cards: [], total: null }
+    m.dealer = { cards: [], total: null, hole: null }
     m.focus = null
     this.onStage.clear()
     this.myPlates()
@@ -911,6 +1006,6 @@ export class Stage {
 
 /** A hand with no cards yet (the deal fills it). */
 function blankHand(bet: number): HandModel {
-  return { cards: [], bet, total: 0, soft: false, doubled: false, stood: false, busted: false, cursedAt: null, five: false, surrendered: false, refund: 0 }
+  return { cards: [], bet, total: 0, soft: false, doubled: false, stood: false, busted: false, cursedAt: null, five: false, surrendered: false, refund: 0, jokers: [] }
 }
 
