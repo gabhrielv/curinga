@@ -57,6 +57,17 @@ describe('a table that matches a view', () => {
     expect(t).toEqual(expected(view, 2))
   })
 
+  it('a seat that stood on five cards under the rule says "5 cartas" and its total on its tag', () => {
+    const scene = makeScene()
+    const five = hand(['2S', '3D', '4H', '2C', '5D'], 16, { stood: true, five_card: true })
+    const view = tableView({ me: 2, hands: { 0: [five], 1: [hand(['TS', '6D'], 16, { stood: true })] }, dealer: ['KS'], hidden: 1 })
+    scene.snap(view, 2, NAMES)
+    const t = tableOf(scene)
+    expect(t.seats[0]!.plate).toBe('five 16')
+    expect(t.seats[1]!.plate).toBe('16 · 1.000')
+    expect(t).toEqual(expected(view, 2))
+  })
+
   it('the cursed card is scorched at cursed_at', () => {
     const sc = SCENARIOS.cursed_to_me
     const view = sc.views.find((v) => v.seats.some((s) => s.hands.some((h) => h.cursed_at !== null)))!

@@ -4,9 +4,9 @@
 
 import { TOKEN_CELL } from '../../kit/render/art'
 import type { Draw, Frame, Instance, Particle } from '../../kit/render/frame'
-import { clamp, lerp, Q, type Vec3 } from '../../kit/render/math'
+import { clamp, lerp, Q, type Vec2, type Vec3 } from '../../kit/render/math'
 import { CHIP_H } from '../../kit/render/mesh'
-import type { CardObj, World } from '../../kit/scene/world'
+import type { CardObj, Mark, World } from '../../kit/scene/world'
 import { LABEL } from './labels'
 import { plateK, TRAY_DENS } from './layout'
 import { secondPile, stackItems, type Table21, yawQ } from './place'
@@ -98,6 +98,7 @@ export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
     D('whisky', [{ p: [gx, 0, gz], s: gs }])
     D('ice', [{ p: [gx - 0.05 * gs, 0.27 * gs, gz + 0.04], q: Q.euler(0.25, 0.5 + w.time * 0.1, 0.18), s: gs }, { p: [gx + 0.06 * gs, 0.26 * gs, gz - 0.05], q: Q.euler(-0.2, 1.1, 0.35), s: gs }])
   }
+  waveObjects(D, t, w.time)
   // gold leaf
   const leaves: Instance[] = []
   for (const l of w.leaves) {
@@ -122,6 +123,52 @@ export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
     D('tumbler', [{ p: [gx, 0, gz], s: t.glass }], { glass: true })
   }
   return draws
+}
+
+/** The blade's turn at rest: across my circle's lower right, pointing up the rail. */
+const BLADE_YAW = 0.62
+/** The bucket's crushed ice: where each piece sits off its middle, and its turn. */
+const BUCKET_ICE: readonly (readonly [number, number, number])[] = [[-0.13, 0.09, 0.4], [0.1, -0.1, 1.2], [0.13, 0.12, 2.1], [-0.1, -0.14, 0.8], [0.0, 0.16, 2.7]]
+
+/** The wave's chaos objects (the mockup's `waveObjects`): each grows in when its event starts and
+ * shrinks away when it ends. The flag is still at rest; it waves only while `flagWave` runs down. */
+function waveObjects(D: (mesh: Draw['mesh'], items: Instance[], extra?: Partial<Draw>) => void, t: Table21, time: number): void {
+  const c = t.layout.objects, O = t.objects
+  const at = (spot: Vec2, y = 0): Vec3 => [spot[0], y, spot[1]]
+  if (O.bucket > 0.01) {
+    // the champagne bucket: brass, ice to the rim
+    const s = O.bucket, [bx, bz] = c.bucket
+    D('bucket', [{ p: at(c.bucket), q: yawQ(0.4), s: s * 1.2 }])
+    D('ice', BUCKET_ICE.map(([dx, dz, r]) => ({ p: [bx + dx * s, 0.52 * s, bz + dz * s] as Vec3, q: Q.euler(0.3, r, 0.2), s: s * 0.7 })), { glass: true })
+  }
+  if (O.flag > 0.01) {
+    const s = O.flag * (1 + O.flagLift * 0.35), frame = O.flagWave > 0 ? Math.floor(time * 9) % 6 : 0
+    const q = yawQ(0.62 + Math.sin(time * 3) * 0.05 * O.flagLift)
+    D('flagStaff', [{ p: at(c.flag, 0.002), q, s: s * 1.1 }])
+    D(`flagCloth${frame}` as Draw['mesh'], [{ p: at(c.flag, 0.002), q, s: s * 1.1 }])
+  }
+  if (O.blade > 0.01) {
+    const b = O.bladeAt ?? { p: at(c.blade, 0.004), yaw: BLADE_YAW }
+    D('blade', [{ p: b.p, q: yawQ(b.yaw), s: O.blade * 0.85 }])
+  }
+  if (O.mirror > 0.01) D('mirror', [{ p: at(c.mirror, 0.01), q: Q.mul(yawQ(2.4), Q.axis(1, 0, 0, 0.18)), s: O.mirror * 0.7 }])
+  if (O.bell > 0.01) {
+    const sw = O.bellSwing * Math.sin(time * 18)
+    D('bell', [{ p: at(c.bell, 0.02), q: Q.mul(Q.axis(1, 0, 0, sw * 0.5), Q.axis(0, 0, 1, sw * 0.3)), s: O.bell * 1.9 }])
+  }
+}
+
+/** The light each object of the wave casts on the felt, as large as the object and as strong as it has grown. */
+const OBJECT_LIGHT = { bucket: 0.7, flag: 0.55, blade: 0.55, mirror: 0.5, bell: 0.5 } as const
+function objectLights(t: Table21): Mark[] {
+  const out: Mark[] = []
+  for (const k of Object.keys(OBJECT_LIGHT) as (keyof typeof OBJECT_LIGHT)[]) {
+    const g = t.objects[k]
+    if (g <= 0.01) continue
+    const [x, z] = t.layout.objects[k]
+    out.push({ x, z, r: OBJECT_LIGHT[k], kind: 2, k: g * 0.26, keep: true })
+  }
+  return out
 }
 
 export function particleList(w: World): Particle[] {
@@ -155,7 +202,7 @@ export function frameOf(w: World, t: Table21, cam: { cx: number; cy: number; sca
   cam.shakeY = sh * 12 * Math.sin(time * 53.0 + 1.3) + sh * 5 * Math.cos(time * 83.0)
   cam.roll = sh * 0.012 * Math.sin(time * 37.0) + fx.roll
   cam.elev = 90
-  const lights = Object.values(t.lights).filter((l) => l.k > 0.01)
+  const lights = [...Object.values(t.lights).filter((l) => l.k > 0.01), ...objectLights(t)]
   // the spotlight of five in a row, on my cards (straight above: x and z on the felt map straight to the screen)
   const size = t.layout.size
   const spotPx = fx.spot ? [size.w / 2 + (fx.spot[0] - cam.cx) * cam.scale, size.h / 2 - (fx.spot[1] - cam.cy) * cam.scale, fx.spot[2] * base.scale, fx.spotK] as [number, number, number, number] : undefined

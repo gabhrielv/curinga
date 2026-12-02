@@ -35,6 +35,8 @@ export interface HandModel {
   busted: boolean
   /** Where the cursed card sits in `cards`. */
   cursedAt: number | null
+  /** Regra dos cinco: it stood on its fifth card at or under the target. */
+  five: boolean
 }
 
 export interface SeatModel {
@@ -114,7 +116,7 @@ export function marksOf(rules: PrintRules, me: SeatModel | undefined, turn: Tabl
 }
 
 /** A hand as the table draws it. */
-export const handModel = (h: HandView): HandModel => ({ cards: [...h.cards], bet: h.bet, total: h.total, soft: h.soft, doubled: h.doubled, stood: h.stood, busted: h.busted, cursedAt: h.cursed_at })
+export const handModel = (h: HandView): HandModel => ({ cards: [...h.cards], bet: h.bet, total: h.total, soft: h.soft, doubled: h.doubled, stood: h.stood, busted: h.busted, cursedAt: h.cursed_at, five: h.five_card })
 
 /** A copy the staging may change as it tells a view, card by card. */
 export const cloneModel = (m: TableModel): TableModel => structuredClone(m)

@@ -192,7 +192,7 @@ export class BlackjackScene {
     return this.renderer.toScreen(0, 0, pose.p[2] - (CARD_L * pose.s) / 2)[1]
   }
 
-  /** Moves the world on by dt seconds: the lamp eases to whoever acts, the shake decays. */
+  /** Moves the world on by dt seconds: the lamp eases to whoever acts and to its colour, the shake decays. */
   step(dt: number): void {
     const w = this.world
     const d = dt * w.timeScale
@@ -201,6 +201,8 @@ export class BlackjackScene {
     L.x += (L.tx - L.x) * k
     L.z += (L.tz - L.z) * k
     L.i += (L.ti - L.i) * (1 - Math.exp(-d * 3))
+    const kc = 1 - Math.exp(-d * 2)
+    for (let i = 0; i < 3; i++) L.col[i] = L.col[i]! + (L.tcol[i]! - L.col[i]!) * kc
     w.fx.trauma = Math.max(0, w.fx.trauma - d * 1.6)
     updateFlyers(w, d)
     if (this.state) updateTosses(w, this.state, d)

@@ -1,7 +1,8 @@
 /** The 21's chaos as objects with mint light (spec §5.9, §5.10), from the approved mockup: at a
  * round's boundary expired events leave and new ones enter (the Limite móvel's dial clicks a number
  * at a time, the drunk dealer's whisky stands by the shoe, the cursed shoe smokes, the SEGURO tokens
- * fly to every seat that gained a use), and the felt's print burns and reprints; a card played while
+ * fly to every seat that gained a use, the gala's champagne bucket grows under the shoe and the lamp
+ * warms), and the felt's print burns and reprints; a card played while
  * bets are open flies to the cartouche (a bot's shows on the stage with its plate first); the Draft's
  * card stands in the crupiê's box. The rules stay the server's: this only stages what the views say. */
 
@@ -13,7 +14,7 @@ import { burst } from '../../kit/scene/effects'
 import type { CardObj } from '../../kit/scene/world'
 import { LABEL } from './labels'
 import { EVENT, marksOf, rulesOf } from './model'
-import { cardOf, chaosKey, downQ, pickPose, shoeTop, STAKE_KEY, stakePose, yawQ } from './place'
+import { cardOf, chaosKey, downQ, LAMP_GALA, LAMP_HOUSE, pickPose, shoeTop, STAKE_KEY, stakePose, yawQ } from './place'
 import { arcPoints, type DrunkVariant, type PrintLines, printLines } from './print'
 import type { Stage } from './stage'
 
@@ -37,6 +38,7 @@ export async function boundary(st: Stage, prev: BlackjackView, next: BlackjackVi
     if (e.id === EVENT.moving) await dialTo(st, 21, true)
     if (e.id === EVENT.drunk) st.track(gsap.to(t, { glass: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' }))
     if (e.id === EVENT.cursed) { t.curse = false; st.track(gsap.to(t.lights.shoe, { k: 0, duration: 0.6 })) }
+    if (e.id === EVENT.gala) { st.track(gsap.to(t.objects, { bucket: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })); w.lamp.tcol = [...LAMP_HOUSE] }
   }
   for (const e of started) {
     st.hooks.fire()
@@ -56,6 +58,14 @@ export async function boundary(st: Stage, prev: BlackjackView, next: BlackjackVi
       const at = shoeTop(st.c)
       if (!w.reduced) { burst(w, at, 16, 'ember', { sp1: 1.0 }); burst(w, at, 12, 'mint', { sp1: 0.9 }); sound('flame', 1.0) }
       st.beat('smoke')
+    }
+    if (e.id === EVENT.gala) {
+      // the champagne bucket under the shoe, and the lamp warms toward gold (my circle's ring comes with the reprint)
+      const [bx, bz] = st.c.objects.bucket
+      st.track(gsap.fromTo(t.objects, { bucket: 0 }, { bucket: 1, duration: w.reduced ? 0.001 : 0.7, ease: 'back.out(2)' }))
+      if (!w.reduced) { gsap.delayedCall(0.3, () => { sound('snap'); sound('sparkle', 6) }); burst(w, [bx, 0.4, bz], 16, 'mint', { sp0: 0.2, sp1: 1.0 }) }
+      w.lamp.tcol = [...LAMP_GALA]
+      st.beat('bucket')
     }
   }
   // the bust insurance acts at once: a use for every seat that gained one

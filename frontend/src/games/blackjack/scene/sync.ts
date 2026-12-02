@@ -296,11 +296,11 @@ export class TableController {
   private place(step: Step, keepWords: boolean): void {
     const w = this.s.world, v = step.view
     const says = w.signs.map((sg) => sg?.say ?? null)
-    const lamp = { x: w.lamp.x, z: w.lamp.z }
+    const lamp = { x: w.lamp.x, z: w.lamp.z, col: [...w.lamp.col] as typeof w.lamp.col }
     this.st.land()
     for (const c of w.cards.values()) { gsap.killTweensOf(c); gsap.killTweensOf(c.p) }
     const t0 = this.s.table
-    if (t0) for (const o of [t0, t0.dial, t0.lights.shoe, t0.lights.glass, t0.lights.stake]) gsap.killTweensOf(o)
+    if (t0) for (const o of [t0, t0.dial, t0.lights.shoe, t0.lights.glass, t0.lights.stake, t0.objects]) gsap.killTweensOf(o)
     this.st.onStage.clear()
     this.st.m = null
     this.s.snap(v, this.me, this.o.seats())

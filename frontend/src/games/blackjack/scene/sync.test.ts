@@ -430,6 +430,107 @@ describe('chaos as objects', () => {
     expect(t.scene.model!.rules).toMatchObject({ surrender: true, five: true })
   })
 
+  it("the gala brings the champagne bucket and warms the lamp, and the next boundary takes them away", async () => {
+    const { t, views } = table('gala_activation')
+    const gala = (v: (typeof views)[number]) => v.events.active.some((e) => e.id === 'blackjack.gala_round')
+    const enter = views.findIndex(gala), leave = views.findIndex((v, i) => i > enter && !gala(v))
+    await t.feed(views.slice(0, enter))
+    const L = t.scene.world.lamp, frame = () => { t.scene.renderer.keepFrames = true; t.scene.frame(1 / 60); return t.scene.renderer.frames.at(-1)! }
+    expect(t.scene.table!.objects.bucket).toBe(0)
+    expect(frame().draws.some((d) => d.mesh === 'bucket')).toBe(false)
+    t.beats.length = 0
+    await t.feed([views[enter]!])
+    expect(steps(t, 'bucket')).toHaveLength(1)
+    expect(t.scene.table!.objects.bucket).toBe(1)
+    expect(L.tcol).toEqual([1.0, 0.8, 0.5])
+    // the bucket stands under the shoe with the crushed ice in it, a soft mint light under it
+    const f = frame(), [bx, bz] = t.scene.layout!.objects.bucket
+    expect(f.draws.find((d) => d.mesh === 'bucket')!.items[0]!.p).toEqual([bx, 0, bz])
+    expect(f.draws.some((d) => d.mesh === 'ice' && d.glass)).toBe(true)
+    expect(f.marks!.some(([x, z, , k]) => x === bx && z === bz && Math.abs(k! - 2.26) < 1e-9)).toBe(true)
+    // the lamp's colour has eased toward the gala's gold over the staging; it eases, it never jumps
+    expect(L.col[2]).toBeLessThan(0.6)
+    L.col = [1.0, 0.86, 0.66]
+    t.scene.step(0.1)
+    expect(L.col[2]).toBeLessThan(0.66)
+    expect(L.col[2]).toBeGreaterThan(0.6)
+    await t.feed(views.slice(enter + 1, leave))
+    expect(t.scene.table!.objects.bucket).toBe(1)
+    t.beats.length = 0
+    await t.feed([views[leave]!])
+    expect(t.scene.table!.objects.bucket).toBe(0)
+    expect(L.tcol).toEqual([1.0, 0.86, 0.66])
+    expect(frame().draws.some((d) => d.mesh === 'bucket')).toBe(false)
+  })
+
+  it('a view that opens on the gala places the bucket and the lamp\'s tint at once', () => {
+    const t = makeTable({ seat: 2 })
+    t.scene.snap(SCENARIOS.gala_win.views[0]!, 2, NAMES)
+    expect(t.scene.table!.objects.bucket).toBe(1)
+    expect(t.scene.world.lamp.tcol).toEqual([1.0, 0.8, 0.5])
+    t.scene.snap(SCENARIOS.hit_stand_win.views[0]!, 2, NAMES)
+    expect(t.scene.table!.objects.bucket).toBe(0)
+    expect(t.scene.world.lamp.tcol).toEqual([1.0, 0.86, 0.66])
+  })
+
+  it('my fifth card under the five-card rule opens my hand into a fan, shines it and stamps "5 cartas"', async () => {
+    const { t, views } = table('five_cards')
+    const fifth = views.findIndex((v) => v.seats[2]!.hands[0]?.five_card)
+    await t.feed(views.slice(0, fifth))
+    expect(steps(t, 'five')).toEqual([])
+    t.beats.length = 0
+    await t.feed([views[fifth]!])
+    expect(steps(t, 'five').map((b) => b.text)).toEqual(['5 cartas'])
+    const cards = [0, 1, 2, 3, 4].map((k) => t.scene.world.cards.get(handKey(2, 0, k))!)
+    const yaws = cards.map((c) => yawOf(c.q))
+    // turned out from the middle card, 0.16 rad a card, the middle one straight
+    expect(yaws[2]).toBeCloseTo(0, 6)
+    for (let k = 1; k < 5; k++) expect(Math.abs(yaws[k]! - yaws[k - 1]!)).toBeCloseTo(0.16, 6)
+    expect(Math.sign(yaws[0]!)).toBe(-Math.sign(yaws[4]!))
+    // the middle card highest on the arc
+    expect(cards[2]!.p[2]).toBeGreaterThan(cards[0]!.p[2])
+    expect(cards[2]!.p[2]).toBeGreaterThan(cards[4]!.p[2])
+    // a faint mint stays on the hand while it stands
+    expect(cards.every((c) => c.mint > 0.1 && c.mint < 0.2)).toBe(true)
+  })
+
+  it('a five-card hand that ends the round still fans and stamps, then settles', async () => {
+    const { t, sc, views } = table('five_cards_ends_round')
+    await t.feed(views.slice(0, -1))
+    t.beats.length = 0
+    await t.feed(views.slice(-1))
+    const order = t.beats.map((b) => b.step)
+    expect(steps(t, 'five').map((b) => b.text)).toEqual(['5 cartas'])
+    expect(order.indexOf('five')).toBeLessThan(order.indexOf('hole'))
+    expect(order.indexOf('five')).toBeLessThan(order.indexOf('mine'))
+    expect(tableOf(t.scene)).toEqual(expected(views.at(-1)!, sc.seat))
+  })
+
+  it('reduced motion lands the bucket and the fan at once', async () => {
+    const gala = table('gala_activation', { reduced: true })
+    const enter = gala.views.findIndex((v) => v.events.active.some((e) => e.id === 'blackjack.gala_round'))
+    // no time passes: each view is applied and the table is idle
+    const at = async (t: Table, vs: (typeof gala.views)) => { for (const v of vs) { t.ctl.apply(v, {}); await idle(t) } }
+    await at(gala.t, gala.views.slice(0, enter + 1))
+    expect(gala.t.scene.table!.objects.bucket).toBe(1)
+    const five = table('five_cards', { reduced: true })
+    const fifth = five.views.findIndex((v) => v.seats[2]!.hands[0]?.five_card)
+    await at(five.t, five.views.slice(0, fifth + 1))
+    expect(steps(five.t, 'five')).toHaveLength(1)
+    expect(Math.abs(yawOf(five.t.scene.world.cards.get(handKey(2, 0, 0))!.q))).toBeCloseTo(0.32, 6)
+  })
+
+  it('the deal lights a dot of the five-card rule as each of my cards lands', async () => {
+    const { t, views } = table('five_cards')
+    const deal = views.findIndex((v) => v.phase === 'playing')
+    await t.feed(views.slice(0, deal))
+    const prints = t.scene.renderer.prints.length
+    await t.feed([views[deal]!])
+    // one repaint per card of mine (the reconcile then finds nothing new to paint)
+    expect(t.scene.renderer.prints.slice(prints).map((p) => p.burn)).toEqual([false, false])
+    expect(t.scene.model!.marks.fiveLit).toBe(2)
+  })
+
   it("a dot of the five-card rule lit by a card repaints my circle without burning", async () => {
     const { t, views } = table('five_cards')
     const five = (v: (typeof views)[number]) => v.events.active.some((e) => e.id === 'blackjack.five_card_rule')

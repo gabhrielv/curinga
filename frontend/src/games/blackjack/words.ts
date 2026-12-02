@@ -54,6 +54,7 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
     bet: (amount) => k('bet', { amount }),
     bust: (total) => k('bust', { total }),
     hands: (a, b) => k('hands', { a, b }),
+    five: (total) => k('five', { total }),
     hand: (n) => k('hand', { n }),
     out: k('out'),
     myBet: (amount, min) => (min === null ? k('myBet', { amount }) : k('myBetMin', { amount, min })),
@@ -100,6 +101,7 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
     plus: (amount) => k('ladder.plus', { amount }),
     both: k('ladder.both'),
     streak: (n) => k('ladder.streak', { n }),
+    fiveStamp: k('ladder.five'),
     live,
   }
 }

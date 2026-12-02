@@ -17,6 +17,8 @@ export interface Words {
   bust(total: number): string
   /** A split seat's two totals: "Mãos 20 e 18". */
   hands(a: string, b: string): string
+  /** A hand that stood on its fifth card under the Regra dos cinco: "5 cartas · 19". */
+  five(total: number): string
   /** A plate of my split: "Mão 1". */
   hand(n: number): string
   /** A seat out of the match: "Fora". */
@@ -72,6 +74,8 @@ export interface Words {
   plus(amount: string): string
   both: string
   streak(n: number): string
+  /** The brass of a five-card hand: "5 cartas". */
+  fiveStamp: string
   /** What the live region says of a moment. */
   live(e: LiveEvent): string
 }
@@ -101,6 +105,7 @@ export function seatLine(s: SeatModel, target: number, w: Words): string {
   if (!a) return s.bet !== null ? w.bet(w.format(s.bet)) : w.format(s.chips)
   if (b) return w.hands(String(a.total), String(b.total))
   if (a.busted) return w.bust(a.total)
+  if (a.five) return w.five(a.total)
   return `${handLabel(a, target)} · ${w.format(s.chips)}`
 }
 
