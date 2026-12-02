@@ -12,4 +12,5 @@ trigger, a changed rule). Matches store it; recovery and the verify CLI refuse a
 # cartas replaces Blinds dobram; no scheduler, Draft or carried hands in poker.
 # 7: the 21's bet has no ceiling but the stack; no double or split once a hand drew (the bust
 # insurance no longer gives them back); a split cursed card keeps its toll.
-RULES_VERSION = 7
+# 8: the 21's wave 1 cards join the rooms' catalog.
+RULES_VERSION = 8

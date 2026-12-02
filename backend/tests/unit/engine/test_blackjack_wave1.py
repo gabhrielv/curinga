@@ -1,23 +1,27 @@
 """The first wave's 21 cards (wave 1 spec §4.2), played on ``WAVE1_CATALOG``."""
 
+from collections import Counter
 from dataclasses import replace
 
 import pytest
 
 from app.engine.blackjack.cards import JOKER, hand_total, joker_values, new_shoe, points
 from app.engine.blackjack.events import (
+    BLACKJACK_CARDS,
     FACE_UP,
     FIVE_CARD_RULE,
     FREE_SPLIT,
     GALA_ROUND,
     JOKER_CARD,
+    WAVE1_BLACKJACK_CARDS,
     WHITE_FLAG,
 )
 from app.engine.blackjack.rules import BlackjackRules
 from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState, EventsMode, Phase
-from app.engine.catalog import WAVE1_CATALOG
+from app.engine.catalog import CATALOG, WAVE1_CATALOG
 from app.engine.core.types import EngineError
 from app.engine.events.catalog import ActiveEvent
+from app.engine.version import RULES_VERSION
 
 R = BlackjackRules(WAVE1_CATALOG)
 FILLER = ("2C",) * 60
@@ -431,3 +435,14 @@ def test_hole_shown_all_you_and_none() -> None:
     assert shown == [None, None, "you", None]
     plain = bet_all(rig(table(seats=3), *QUIET3))
     assert [R.view(plain, s)["dealer"]["hole_shown"] for s in (0, 1, 2, None)] == [None] * 4
+
+
+def test_the_rooms_catalog_deals_the_ten_21_cards() -> None:
+    """Rules version 8: the first wave's six join the four in every 21 room, and a room with
+    random events draws from all ten."""
+    cards = CATALOG.for_game("blackjack")
+    assert {c.id for c in cards} == {c.id for c in (*BLACKJACK_CARDS, *WAVE1_BLACKJACK_CARDS)}
+    assert Counter(c.rarity.value for c in cards) == {"common": 5, "rare": 4, "legendary": 1}
+    assert RULES_VERSION == 8
+    config = BlackjackConfig(seats=2, total_rounds=10, events_mode=EventsMode.RANDOM)
+    assert set(BlackjackRules().setup(config, bytes(16)).scheduler.pool) == {c.id for c in cards}

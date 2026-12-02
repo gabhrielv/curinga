@@ -709,12 +709,14 @@ describe('chaos as objects', () => {
     await t.feed(views.slice(0, 12))
     t.beats.length = 0
     await t.feed([views[12]!])
-    expect(steps(t, 'stake').map((b) => b.cards)).toEqual([['blackjack.bust_insurance']])
+    // whichever card the Draft drew (from the rooms' ten 21 cards since rules_version 8)
+    const drawn = views[12]!.draft.stake!
+    expect(steps(t, 'stake').map((b) => b.cards)).toEqual([[drawn]])
     const card = t.scene.world.cards.get(STAKE_KEY)!, pose = stakePose(t.scene.layout!)
     expect(card.p[0]).toBeCloseTo(pose.p[0], 5)
     expect(card.p[2]).toBeCloseTo(pose.p[2], 5)
     expect(faceDown(card.q)).toBe(false)
-    expect(t.cartouches.some((c) => c.message === 'draft blackjack.bust_insurance')).toBe(true)
+    expect(t.cartouches.some((c) => c.message === `draft ${drawn}`)).toBe(true)
   })
 })
 

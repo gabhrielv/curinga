@@ -327,6 +327,15 @@ def _play_card_me() -> Game:
     return game.round(table("TS 8D", "TC 7H"))
 
 
+def _play_gala_me() -> Game:
+    """A wave card from my hand in a room (rules_version 8): Rodada de gala, played while bets are
+    open, takes the next round."""
+    game = deal(hands=[(), (), (GALA_ROUND, MOVING_TARGET), (), (), ()])
+    game.act(ME, "play_card", index=0)
+    game.round(table("TS 8D", "TC 7H"), moves="stand")
+    return game.round(table("TS 9D", "TC 7H"), moves="stand")
+
+
 def _play_card_bot() -> Game:
     game = deal(hands=[(BUST_INSURANCE,), (), (), (), (), ()])
     game.round(table("TS 8D", "TC 7H"), moves="stand")
@@ -539,6 +548,7 @@ SCENARIOS: dict[str, tuple[str, Any]] = {
     ),
     # played cards
     "play_card_me": ("I play Limite móvel from my hand while bets are open", _play_card_me),
+    "play_gala_me": ("I play Rodada de gala from my hand while bets are open", _play_gala_me),
     "play_card_bot": (
         "Seat 0's bot plays its Seguro de estouro while bets are open",
         _play_card_bot,

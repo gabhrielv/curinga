@@ -40,4 +40,22 @@ describe('RoomConfigForm', () => {
     const { modes } = renderForm(DEFAULT_CONFIGS.blackjack)
     expect(modes()).toEqual(['Desligadas', 'Escolhidas a dedo', 'Aleatórias', 'Draft'])
   })
+
+  it("the 21's chosen chaos lists its ten cards, the first wave's six among them", async () => {
+    const ids = ['moving_target', 'cursed_card', 'drunk_dealer', 'bust_insurance', 'gala_round', 'five_card_rule', 'white_flag', 'free_split', 'face_up', 'joker']
+    mockApi({ 'GET /api/events': ids.map((id) => ({ id: `blackjack.${id}`, game: 'blackjack', rarity: 'common' })) })
+    const onSubmit = vi.fn()
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <RoomConfigForm initial={DEFAULT_CONFIGS.blackjack} submitLabel="Criar sala" onSubmit={onSubmit} />
+      </QueryClientProvider>,
+    )
+    await userEvent.click(screen.getByRole('button', { name: 'Escolhidas a dedo' }))
+    const boxes = await within(screen.getByRole('group', { name: 'Cartas de caos' })).findAllByRole('checkbox')
+    expect(boxes.map((b) => b.closest('label')!.textContent)).toEqual(['Limite móvel', 'Carta amaldiçoada', 'Dealer bêbado', 'Seguro de estouro', 'Rodada de gala', 'Regra dos cinco', 'Bandeira branca', 'Divisão livre', 'Carta virada', 'Curinga'])
+    for (const name of ['Rodada de gala', 'Curinga']) await userEvent.click(screen.getByRole('checkbox', { name }))
+    await userEvent.click(screen.getByRole('button', { name: 'Criar sala' }))
+    expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ events_mode: 'chosen', chosen_events: ['blackjack.gala_round', 'blackjack.joker'] }))
+  })
 })

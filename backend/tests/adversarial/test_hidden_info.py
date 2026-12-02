@@ -41,6 +41,7 @@ def _random_match(seed: bytes, rng: random.Random) -> Iterator[BlackjackState]:
 
 def test_views_never_leak_the_hole_card_other_hands_the_shoe_or_secrets() -> None:
     rng = random.Random(7)
+    seen_hidden = 0
     for match in range(30):
         for state in _random_match(match.to_bytes(16, "big"), rng):
             hole = state.dealer[1] if len(state.dealer) >= 2 else None
@@ -50,9 +51,17 @@ def test_views_never_leak_the_hole_card_other_hands_the_shoe_or_secrets() -> Non
                 for hidden in ("rng", "shoe_pos", "curse_index", "secret", '"shoe"'):
                     assert hidden not in text
                 if not state.dealer_revealed and hole is not None:
-                    assert view["dealer"]["hidden"] == 1 and view["dealer"]["cards"] == [
-                        state.dealer[0]
-                    ]
+                    # the hole card shows only to a seat the Carta virada covers (rules_version 8:
+                    # the Draft draws it now): to everyone else it stays hidden
+                    if R.sees_hole(state, seat):
+                        assert view["dealer"]["hidden"] == 0 and view["dealer"]["cards"] == list(
+                            state.dealer
+                        )
+                    else:
+                        assert view["dealer"]["hidden"] == 1 and view["dealer"]["cards"] == [
+                            state.dealer[0]
+                        ]
+                        seen_hidden += 1
                 assert all(other["chaos_hand"] is None for other in view["seats"])
                 last = view["last_round"]
                 if last is not None:  # the public outcome of the settled round
@@ -66,6 +75,7 @@ def test_views_never_leak_the_hole_card_other_hands_the_shoe_or_secrets() -> Non
                     assert view["you"] is None
                 else:  # a seat sees its own hand only
                     assert view["you"]["chaos_hand"] == list(state.seats[seat].chaos_hand)
+    assert seen_hidden > 0  # the hole card was hidden from someone, many times
 
 
 def test_face_up_played_shows_it_to_its_owner_only() -> None:
