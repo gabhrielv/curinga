@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { BlackjackView } from '../../net/protocol'
@@ -126,5 +126,51 @@ describe('BlackjackTable', () => {
     expect(screen.getAllByRole('button', { name: 'Descartar' })).toHaveLength(3)
     await userEvent.click(screen.getAllByRole('button', { name: 'Descartar' })[1]!)
     expect(onAction).toHaveBeenCalledWith({ kind: 'discard_card', index: 1 })
+  })
+
+  it('offers Render only when the server allows a surrender, and sends it', async () => {
+    const onAction = vi.fn()
+    const { rerender } = render(<BlackjackTable view={makeView()} names={['Ana', 'Bot 2']} onAction={onAction} />)
+    expect(screen.queryByRole('button', { name: 'Render' })).toBeNull()
+    rerender(<BlackjackTable view={makeView({ you: { ...makeView().you!, legal: ['hit', 'stand', 'surrender'] } })} names={['Ana', 'Bot 2']} onAction={onAction} />)
+    await userEvent.click(screen.getByRole('button', { name: 'Render' }))
+    expect(onAction).toHaveBeenCalledWith({ kind: 'surrender' })
+  })
+
+  it("shows the Curinga's joker with what it counts", () => {
+    const seats = makeView().seats
+    const hand = { ...seats[0]!.hands[0]!, cards: ['**', '5H', '9S'], total: 21, joker_values: [7] }
+    render(<BlackjackTable view={makeView({ seats: [{ ...seats[0]!, hands: [hand] }, seats[1]!] })} names={['Ana', 'Bot 2']} />)
+    expect(screen.getByRole('img', { name: 'Curinga, vale 7' })).toBeInTheDocument()
+  })
+
+  it('says when a hand gave up and when one stood on five cards', () => {
+    const seats = makeView().seats
+    const gaveUp = { ...seats[0]!.hands[0]!, surrendered: true, refund: 5, stood: true }
+    const five = { ...seats[1]!.hands[0]!, cards: ['2H', '3C', '4D', '5S', '2C'], total: 16, five_card: true }
+    render(<BlackjackTable view={makeView({ seats: [{ ...seats[0]!, hands: [gaveUp] }, { ...seats[1]!, hands: [five] }] })} names={['Ana', 'Bot 2']} />)
+    expect(within(screen.getByRole('region', { name: /Ana/ })).getByText(/Rendeu/)).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Bot 2' })).getByText(/5 cartas/)).toBeInTheDocument()
+  })
+
+  it("lays out a free split's four hands, each named", () => {
+    const seats = makeView().seats
+    const hand = (cards: string[]) => ({ ...seats[0]!.hands[0]!, cards, total: 18 })
+    const hands = [hand(['TS', '8H']), hand(['9C', '9D']), hand(['7S', 'JH']), hand(['8C', 'KD'])]
+    render(<BlackjackTable view={makeView({ seats: [{ ...seats[0]!, hands }, seats[1]!], turn: { seat: 0, hand: 1 } })} names={['Ana', 'Bot 2']} />)
+    const mine = within(screen.getByRole('region', { name: /Ana/ }))
+    expect(mine.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Mão 1', 'Mão 2', 'Mão 3', 'Mão 4'])
+  })
+
+  it('lays the hole card face up under the Carta virada, and says when only I see it', () => {
+    const open = (shown: 'all' | 'you') => makeView({ dealer: { cards: ['9D', '7H'], hidden: 0, total: 16, peeked: true, hole_shown: shown } })
+    const { rerender } = render(<BlackjackTable view={open('all')} names={['Ana', 'Bot 2']} />)
+    const dealer = () => within(screen.getByRole('region', { name: 'Dealer' }))
+    expect(dealer().queryByRole('img', { name: 'carta virada para baixo' })).toBeNull()
+    expect(dealer().getByRole('img', { name: '7 de copas' })).toBeInTheDocument()
+    expect(screen.queryByText('Só você vê a carta escondida')).toBeNull()
+    rerender(<BlackjackTable view={open('you')} names={['Ana', 'Bot 2']} />)
+    expect(dealer().getByRole('img', { name: '7 de copas' })).toBeInTheDocument()
+    expect(screen.getByText('Só você vê a carta escondida')).toBeInTheDocument()
   })
 })

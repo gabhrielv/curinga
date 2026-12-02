@@ -33,9 +33,14 @@ export interface PlayingCardProps {
   cursed?: boolean
   /** The poker wild card: the same chaos ring, named as wild. */
   wild?: boolean
+  /** The 21's Curinga (the code "**"): what the joker counts now, on its index in mint. */
+  jokerValue?: number
 }
 
-export function PlayingCard({ card, size = 'md', entrance = true, cursed = false, wild = false }: PlayingCardProps) {
+/** The 21's Curinga as the server sends it. */
+export const JOKER_CODE = '**'
+
+export function PlayingCard({ card, size = 'md', entrance = true, cursed = false, wild = false, jokerValue = 11 }: PlayingCardProps) {
   const { t } = useTranslation()
   const reduceMotion = usePrefersReducedMotion()
   const dims = SIZES[size]
@@ -50,6 +55,21 @@ export function PlayingCard({ card, size = 'md', entrance = true, cursed = false
         className={cx(dims.box, 'relative shrink-0 rounded-md border border-gold card-back shadow-[0_2px_0_rgb(0_0_0/0.18),0_8px_14px_-6px_rgb(0_0_0/0.6)]')}
       >
         <span aria-hidden className="absolute inset-1 rounded-sm border border-gold/60" />
+      </motion.div>
+    )
+  }
+
+  if (card === JOKER_CODE) {
+    // the Curinga: a chaos card, what it counts on its index in mint and in its name (its middle stays plain:
+    // it is a hand's first card, under the others)
+    return (
+      <motion.div
+        role="img"
+        aria-label={t('cards.joker', { value: jokerValue })}
+        {...motionProps}
+        className={cx(dims.box, 'relative shrink-0 rounded-md border border-chaos-mint bg-chaos-ink font-display font-bold text-chaos-mint shadow-[0_2px_0_rgb(0_0_0/0.18),0_8px_14px_-6px_rgb(0_0_0/0.6)]')}
+      >
+        <span aria-hidden className={cx(dims.index, 'absolute left-1 top-0.5 leading-none tabular-nums')}>{jokerValue}</span>
       </motion.div>
     )
   }

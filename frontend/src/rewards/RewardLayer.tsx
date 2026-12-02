@@ -81,7 +81,8 @@ export function RewardLayer({ view, seat, names }: { view: BlackjackView; seat: 
       })
       end = Math.max(start + (blackjack ? 260 : 0) + 1500, start + 450 + COUNT_MS[tier] + 400) + 300
     } else if (mine && mine.delta < 0) {
-      tl.at(done, () => play('lose'))
+      // a hand that gave up got half back: no loss sound for it
+      if (!mine.hands.every((h) => h.outcome === 'surrender')) tl.at(done, () => play('lose'))
       countUp(tl, balance, { from: before, to: before + mine.delta, ms: 520, intensity: 0, delay: done + 300, format, done: release })
     } else {
       tl.at(0, release)
