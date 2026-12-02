@@ -180,6 +180,26 @@ export function dealerPose(c: Layout, k: number, n: number, up: boolean, stake: 
   return { p: [cx + (k - (n - 1) / 2) * st + sx, 0.004 + k * 0.003, c.dealer.cards[1] + sz], q: up ? yawQ(0.015 + sy) : downQ(-0.02 + sy), s: ds, light: bust ? -0.4 : 0.1 }
 }
 
+/** The peek's tilt: the hole card's edge on the crupiê's side rises by this much (radians). */
+export const PEEK_TILT = 0.32
+/** The peek's curl: the hole card's sides curl up off the felt, as under a thumb (`cardItem`). */
+export const PEEK_BEND = 0.95
+
+/** The peeked hole card: tilted up on the crupiê's side and lifted just enough that the edge on my side
+ * stays on the felt (it pivots on it, as a card the house lifts by its far edge does). Measured on the
+ * card's corners as its pose turns them, the drunk dealer's skew included, with room for its thickness
+ * and for the size it grows by over the felt. */
+export function peekPose(base: Pose): Pose {
+  const q = Q.mul(Q.axis(1, 0, 0, -PEEK_TILT), base.q)
+  const corners = [-1, 1].flatMap((i) => [-1, 1].map((j) => Q.rot(q, [(i * CARD_W) / 2, 0, (j * CARD_L) / 2])[1]))
+  const sink = -Math.min(...corners) * base.s
+  return { ...base, p: [base.p[0] + 0.04, base.p[1] + sink * 1.1 + 0.01, base.p[2] + 0.07], q }
+}
+
+/** How high a card of size `s` rises as it turns over its long side: midway it stands on that side, half
+ * its width under its middle, and its size grows with its height (`cardItem`), hence the 1.3. */
+export const flipArc = (s: number): number => Math.max(0.4, (CARD_W / 2) * s * 1.3 + 0.03)
+
 /** How the drunk dealer's k-th card lies askew in a round: the same every time the round is drawn. */
 export function dealerSkew(round: number, k: number): [number, number, number] {
   const r = mulberry32(round * 131 + k * 17 + 7)

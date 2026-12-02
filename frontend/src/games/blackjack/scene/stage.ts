@@ -18,7 +18,7 @@ import type { BlackjackScene } from './BlackjackScene'
 import { type ActKind, handLabel, houseLine, LABEL, type LiveEvent, seatLine, type Words } from './labels'
 import { CARD_W, type Layout } from './layout'
 import { EVENT, type HandModel, type HoleLook, marksOf, type TableModel } from './model'
-import { allPoses, BLADE_YAW, cardOf, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, handPile, handPiles, holeLooks, JOKER, JOKER_MINT, jokerValueOf, myPlateSign, myPlateSpots, pileBases, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
+import { allPoses, BLADE_YAW, cardOf, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, handPile, handPiles, holeLooks, JOKER, JOKER_MINT, jokerValueOf, flipArc, myPlateSign, myPlateSpots, PEEK_BEND, peekPose, pileBases, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
 
 const PI = Math.PI
 type Anim = gsap.core.Animation
@@ -463,8 +463,8 @@ export class Stage {
     this.hooks.pill(this.words.peek)
     const base = this.spots().get(dealerKey(1))!
     const tl = gsap.timeline()
-    tl.to(c, { bend: 0.95, duration: 0.32, ease: 'power2.out' }, 0.15)
-    tl.add(this.moveCard(c, { ...base, p: [base.p[0] + 0.04, 0.09, base.p[2] + 0.07], q: Q.mul(Q.axis(1, 0, 0, -0.32), base.q) }, { dur: 0.34, arc: 0 }), 0.15)
+    tl.to(c, { bend: PEEK_BEND, duration: 0.32, ease: 'power2.out' }, 0.15)
+    tl.add(this.moveCard(c, peekPose(base), { dur: 0.34, arc: 0 }), 0.15)
     tl.call(() => sample('card-slide', 0.22), undefined, 0.16)
     tl.to({}, { duration: 0.6 })
     await this.done(tl)
@@ -516,7 +516,7 @@ export class Stage {
     const pose = this.spots().get(dealerKey(1))!, d = fast ? 0.5 : 1.05
     const tl = gsap.timeline()
     tl.to(c, { bend: 0.5, duration: 0.25 }, 0)
-    tl.add(this.moveCard(c, pose, { dur: d, arc: 0.4, ease: 'power2.inOut', turnEase: 'power3.inOut', onStart: () => sample('card-slide', 0.4) }), 0.08)
+    tl.add(this.moveCard(c, pose, { dur: d, arc: flipArc(pose.s), ease: 'power2.inOut', turnEase: 'power3.inOut', onStart: () => sample('card-slide', 0.4) }), 0.08)
     tl.to(c, { bend: 0, duration: 0.3 }, d - 0.15)
     tl.call(() => sample('card-place', 0.55), undefined, d + 0.08)
     await this.done(tl)
