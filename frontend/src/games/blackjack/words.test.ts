@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
-import { printLines } from './scene/print'
+import { HOUSE_RULES, printLines } from './scene/print'
 import { cardFaces, makeWords } from './words'
 
 const format = (n: number) => new Intl.NumberFormat('pt-BR').format(n)
@@ -9,11 +9,33 @@ describe("the 21 table's words", () => {
   it('prints the rules as the spec writes them, in Portuguese', async () => {
     await i18n.changeLanguage('pt-BR')
     const w = makeWords(i18n.t.bind(i18n), format)
-    expect(printLines(21, 17, null, w.print).map((l) => l.text)).toEqual(['BLACKJACK PAGA 3 PARA 2', 'O DEALER PARA EM 17'])
-    expect(printLines(19, 15, null, w.print)[0].text).toBe('19 EM DUAS PAGA 3 PARA 2')
-    expect(printLines(25, 21, null, w.print)[0].text).toBe('ALVO 25 · SEM BLACKJACK')
-    expect(printLines(21, 18, 'hit_to_18', w.print)[1].text).toBe('O DEALER PEDE ATÉ 18')
-    expect(printLines(21, 15, 'stand_on_15', w.print)[1].text).toBe('O DEALER PARA NO 15')
+    expect(printLines(21, 17, null, HOUSE_RULES, w.print).map((l) => l.text)).toEqual(['BLACKJACK PAGA 3 PARA 2', 'O DEALER PARA EM 17', ''])
+    expect(printLines(19, 15, null, HOUSE_RULES, w.print)[0].text).toBe('19 EM DUAS PAGA 3 PARA 2')
+    expect(printLines(25, 21, null, HOUSE_RULES, w.print)[0].text).toBe('ALVO 25 · SEM BLACKJACK')
+    expect(printLines(21, 18, 'hit_to_18', HOUSE_RULES, w.print)[1].text).toBe('O DEALER PEDE ATÉ 18')
+    expect(printLines(21, 15, 'stand_on_15', HOUSE_RULES, w.print)[1].text).toBe('O DEALER PARA NO 15')
+    // the wave's rules on the third arc; the gala pays 3 to 1 on the first
+    const r = (o: Partial<typeof HOUSE_RULES>) => ({ ...HOUSE_RULES, ...o })
+    expect(printLines(21, 17, null, r({ gala: true }), w.print).map((l) => l.text)).toEqual(['BLACKJACK PAGA 3 PARA 1', 'O DEALER PARA EM 17', 'VITÓRIA PAGA 2 PARA 1'])
+    expect(printLines(19, 15, null, r({ gala: true }), w.print)[0].text).toBe('19 EM DUAS PAGA 3 PARA 1')
+    expect(printLines(21, 17, null, r({ surrender: true }), w.print)[2].text).toBe('RENDIÇÃO: METADE DE VOLTA')
+    expect(printLines(21, 17, null, r({ freeSplit: true }), w.print)[2].text).toBe('DIVIDE QUAISQUER DUAS · ATÉ 4 MÃOS')
+    expect(printLines(21, 17, null, r({ five: true }), w.print)[2].text).toBe('5 CARTAS SEM ESTOURAR VENCEM')
+    expect(printLines(21, 17, null, r({ surrender: true, five: true }), w.print)[2].text).toBe('RENDIÇÃO · 5 CARTAS VENCEM')
+    expect(printLines(21, 17, null, r({ gala: true, freeSplit: true }), w.print)[2].text).toBe('VITÓRIA 2 PARA 1 · DIVISÃO LIVRE')
+    // the six cards in the cartouche and the pill: a name, a short line, and the pair for two at once
+    const ev = (id: string) => [w.card(`blackjack.${id}`, {}), w.short(`blackjack.${id}`, {}), ...w.tiny(`blackjack.${id}`, {})]
+    expect(ev('gala_round')).toEqual(['Rodada de gala', 'Toda vitória paga 2 para 1', 'Gala', 'vitória paga 2 para 1'])
+    expect(ev('white_flag')).toEqual(['Bandeira branca', 'Render-se devolve meia aposta', 'Rendição', 'meia aposta de volta'])
+    expect(ev('free_split')).toEqual(['Divisão livre', 'Divide quaisquer duas, até 4 mãos', 'Divisão livre', 'divide quaisquer duas'])
+    expect(ev('face_up')).toEqual(['Carta virada', 'A carta escondida vem aberta', 'Carta virada', 'a carta do dealer aberta'])
+    expect(ev('five_card_rule')).toEqual(['Regra dos cinco', '5 cartas sem estourar vencem', '5 cartas', '5 cartas vencem'])
+    expect(ev('joker')).toEqual(['Curinga', 'A 1ª carta de cada um é um curinga', 'Curinga', 'a 1ª carta é curinga'])
+    // a card played from a hand serves its owner only: Carta virada and Curinga say whom
+    expect([w.short('blackjack.face_up', {}, 'me'), w.short('blackjack.face_up', {}, 'other')]).toEqual(['Só você vê a carta escondida', 'Um jogador vê a carta escondida'])
+    expect([w.short('blackjack.joker', {}, 'me'), w.short('blackjack.joker', {}, 'other')]).toEqual(['A 1ª carta de quem jogou é um curinga', 'A 1ª carta de quem jogou é um curinga'])
+    // the others keep one short line whoever played them
+    expect(w.short('blackjack.gala_round', {}, 'other')).toBe('Toda vitória paga 2 para 1')
     // the box and the plate say Crupiê; the rules keep "dealer"
     expect([w.print.box, w.house]).toEqual(['CRUPIÊ', 'Crupiê'])
     expect([w.bet('25'), w.bust(24), w.hands('20', '18'), w.hand(1), w.myBet('100', '10'), w.myBet('100', null), w.myTotal('18/8')])
@@ -30,6 +52,9 @@ describe("the 21 table's words", () => {
       await i18n.changeLanguage(lng)
       const w = makeWords(i18n.t.bind(i18n), format)
       const said = [w.print.natural, w.print.twoCards(19), w.print.noNatural(25), w.print.stands(17), w.print.drunkHits(18), w.print.drunkStands(15), w.print.box,
+        w.print.naturalGala, w.print.twoCardsGala(19), ...Object.values(w.print.extra).flat(),
+        ...['gala_round', 'white_flag', 'free_split', 'face_up', 'five_card_rule', 'joker'].map((id) => `blackjack.${id}`)
+          .flatMap((e) => [w.card(e, {}), w.short(e, {}), w.short(e, {}, 'me'), w.short(e, {}, 'other'), ...w.tiny(e, {})]),
         w.house, w.bet('1'), w.bust(22), w.hands('1', '2'), w.hand(2), w.out, w.myBet('1', '10'), w.myBet('1', null), w.myTotal('1'), w.myOut,
         w.push, w.doubled, w.plus('50'), w.both, w.streak(3), w.discarded('blackjack.cursed_card'), w.drag.double, w.drag.split, w.drag.either,
         ...cardFaces(i18n.t.bind(i18n)).flatMap((f) => [f.name, ...f.desc])]

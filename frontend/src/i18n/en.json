@@ -158,7 +158,17 @@
         "stands": "THE DEALER STANDS ON {{n}}",
         "drunkHits": "THE DEALER HITS TO {{n}}",
         "drunkStands": "THE DEALER STOPS AT {{n}}",
-        "box": "CROUPIER"
+        "box": "CROUPIER",
+        "naturalGala": "BLACKJACK PAYS 3 TO 1",
+        "twoCardsGala": "{{target}} IN TWO PAYS 3 TO 1",
+        "gala": "EVERY WIN PAYS 2 TO 1",
+        "galaShort": "WINS PAY 2 TO 1",
+        "surrender": "SURRENDER: HALF BACK",
+        "surrenderShort": "SURRENDER",
+        "freeSplit": "SPLIT ANY TWO · UP TO 4 HANDS",
+        "freeSplitShort": "FREE SPLIT",
+        "five": "5 CARDS WITHOUT BUSTING WIN",
+        "fiveShort": "5 CARDS WIN"
       },
       "house": "Croupier",
       "bet": "Bet {{amount}}",
@@ -268,6 +278,46 @@
           "short": "One use: sends the last card back",
           "tiny": "Insurance",
           "line": "one insurance use"
+        },
+        "gala_round": {
+          "name": "Gala round",
+          "short": "Every win pays 2 to 1",
+          "tiny": "Gala",
+          "line": "wins pay 2 to 1"
+        },
+        "white_flag": {
+          "name": "White flag",
+          "short": "Giving up returns half the bet",
+          "tiny": "Surrender",
+          "line": "half the bet back"
+        },
+        "free_split": {
+          "name": "Free split",
+          "short": "Split any two, up to 4 hands",
+          "tiny": "Free split",
+          "line": "split any two"
+        },
+        "face_up": {
+          "name": "Face up",
+          "short": "The hole card comes face up",
+          "shortMine": "Only you see the hole card",
+          "shortOther": "A player sees the hole card",
+          "tiny": "Face up",
+          "line": "the dealer's card open"
+        },
+        "five_card_rule": {
+          "name": "Five-card rule",
+          "short": "5 cards without busting win",
+          "tiny": "5 cards",
+          "line": "5 cards win"
+        },
+        "joker": {
+          "name": "Joker",
+          "short": "Everyone's 1st card is a joker",
+          "shortMine": "The player's 1st card is a joker",
+          "shortOther": "The player's 1st card is a joker",
+          "tiny": "Joker",
+          "line": "the 1st card is a joker"
         }
       },
       "next": "Next round: {{name}}",

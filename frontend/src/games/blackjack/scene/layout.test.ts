@@ -45,9 +45,9 @@ describe("the 21's layout", () => {
     expect(tall.besideBox).toBe(false)
     expect(tall.px.boxLeft).toBe(56)
     expect(tall.places[3]!.top).toBeGreaterThanOrEqual(tall.px.zoneTop)
-    // three fit under the arcs only from about 390 x 902
-    expect(compose(size(390, 890), 6, 0).besideBox).toBe(true)
-    expect(compose(size(390, 910), 6, 0).besideBox).toBe(false)
+    // three fit under the arcs only from 390 x 921 (the third arc keeps its room)
+    expect(compose(size(390, 920), 6, 0).besideBox).toBe(true)
+    expect(compose(size(390, 921), 6, 0).besideBox).toBe(false)
   })
 
   it('two or fewer on the left sit under the arcs at 390 x 633, and the box keeps x 56', () => {
@@ -76,7 +76,7 @@ describe("the 21's layout", () => {
     let last: number[] | null = null
     for (let h = 633; h <= 844; h += 1) {
       const c = compose(size(390, h), 6, 0)
-      const ys = [c.px.boxTop, c.px.boxBot, c.px.plateY, c.px.goldY, c.px.mintY, c.px.zoneTop, c.px.meY, c.px.meTop, c.px.barTop, ...c.places.slice(1).flatMap((p) => [p!.top, p!.bottom]), c.S.dealer, c.S.me, c.S.out]
+      const ys = [c.px.boxTop, c.px.boxBot, c.px.plateY, c.px.goldY, c.px.mintY, c.px.extraY, c.px.zoneTop, c.px.meY, c.px.meTop, c.px.barTop, ...c.places.slice(1).flatMap((p) => [p!.top, p!.bottom]), c.S.dealer, c.S.me, c.S.out]
       if (last) ys.forEach((y, i) => expect(y, `value ${i} at ${h}`).toBeGreaterThanOrEqual(last![i]! - 1e-9))
       last = ys
     }
@@ -84,6 +84,49 @@ describe("the 21's layout", () => {
     const a = compose(size(390, 844), 6, 0), b = compose(size(390, 915), 6, 0)
     expect(b.S).toEqual(a.S)
     expect(b.px.boxTop).toBe(a.px.boxTop)
+  })
+
+  it('keeps room for a third arc under the dealer line, the others and the stage under it', () => {
+    // design px: the third arc's lowest point, the top of the others' zone, the top of the stage
+    for (const [h, low, zone, stage, size] of [[633, 244, 248, 262, 0.16], [844, 363, 387, 401, 0.2]] as const) {
+      const c = compose({ w: 390, h }, 6, 0), arc = c.arcs[2]
+      expect(c.px.extraY, `${h}`).toBeCloseTo(low, 9)
+      // the arc bows toward me: its lowest point is its centre less its radius
+      expect(arc.c[1] - arc.r).toBeCloseTo(c.Z(low), 9)
+      expect(arc.r).toBe(7.2)
+      expect(arc.size).toBeCloseTo(size, 9)
+      expect(c.px.zoneTop).toBeCloseTo(zone, 9)
+      expect(c.stageTop).toBeCloseTo(c.Z(stage), 9)
+      // the three lines go down the felt in order, each under the one before
+      expect(c.arcs[1].c[1] - c.arcs[1].r).toBeLessThan(c.arcs[0].c[1] - c.arcs[0].r)
+      expect(arc.c[1] - arc.r).toBeLessThan(c.arcs[1].c[1] - c.arcs[1].r)
+    }
+  })
+
+  it("places the wave's objects where the mockup has them", () => {
+    for (const [w, h] of REFERENCE_SIZES) {
+      const c = compose(size(w, h), 6, 0), [mx, mz] = c.my.circle
+      const inFelt = (p: readonly number[]) => Math.abs(p[0]!) < 3.0 && Math.abs(p[1]!) < c.B
+      for (const key of ['bucket', 'mirror', 'bell', 'flag', 'blade'] as const) expect(inFelt(c.objects[key]), `${key} at ${w}x${h}`).toBe(true)
+      // the bucket under the shoe, the bell at its foot, the mirror at the crupiê's medallion's side
+      expect(c.objects.bucket[1]).toBeLessThan(c.shoe[1])
+      expect(c.objects.bell[1]).toBeLessThan(c.shoe[1])
+      expect(c.objects.mirror[0]).toBeLessThan(c.dealer.medal[0])
+      // the flag above and right of my circle, the blade across its lower right
+      expect(c.objects.flag[0]).toBeGreaterThan(mx)
+      expect(c.objects.flag[1]).toBeGreaterThan(mz)
+      expect(c.objects.blade[0]).toBeGreaterThan(mx)
+      expect(c.objects.blade[1]).toBeLessThan(mz)
+      // a free split's small circles: three in a row over my circle, clear of each other
+      expect(c.mini).toHaveLength(3)
+      for (const p of c.mini) expect(p[1]).toBeGreaterThan(mz + c.ring)
+      for (let k = 1; k < 3; k++) expect(c.mini[k]![0] - c.mini[k - 1]![0]).toBeGreaterThan(2 * c.miniR)
+      // the turn's pill rises over them
+      expect(c.turnMini).toBeGreaterThan(c.turnBottom)
+      // the waiting hands' row sits above my band, left of my circle
+      expect(c.row.z).toBeGreaterThan(c.Z(c.px.meTop))
+      expect(c.row.x).toBeLessThan(mx)
+    }
   })
 
   it('a wider phone is the same table, larger', () => {

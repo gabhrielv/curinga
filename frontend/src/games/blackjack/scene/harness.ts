@@ -11,9 +11,9 @@ import fixtures from '../fixtures/views.json'
 import { BlackjackScene } from './BlackjackScene'
 import { LABEL, type Words } from './labels'
 import { TRAY_DENS } from './layout'
-import { EVENT, type SeatInfo } from './model'
+import { EVENT, rulesOf, type SeatInfo } from './model'
 import { faceDown, secondPile, STAKE_KEY } from './place'
-import { type PrintLine, printLines } from './print'
+import { type PrintLines, printLines } from './print'
 import { Stage } from './stage'
 import { type CartoucheState, TableController } from './sync'
 
@@ -32,11 +32,17 @@ const format = (n: number) => new Intl.NumberFormat('pt-BR').format(n)
 export const WORDS: Words = {
   print: {
     natural: 'BLACKJACK PAGA 3 PARA 2',
+    naturalGala: 'BLACKJACK PAGA 3 PARA 1',
     twoCards: (target) => `${target} EM DUAS PAGA 3 PARA 2`,
+    twoCardsGala: (target) => `${target} EM DUAS PAGA 3 PARA 1`,
     noNatural: (target) => `ALVO ${target} · SEM BLACKJACK`,
     stands: (n) => `O DEALER PARA EM ${n}`,
     drunkHits: (n) => `O DEALER PEDE ATÉ ${n}`,
     drunkStands: (n) => `O DEALER PARA NO ${n}`,
+    extra: {
+      gala: ['VITÓRIA PAGA 2 PARA 1', 'VITÓRIA 2 PARA 1'], surrender: ['RENDIÇÃO: METADE DE VOLTA', 'RENDIÇÃO'],
+      freeSplit: ['DIVIDE QUAISQUER DUAS · ATÉ 4 MÃOS', 'DIVISÃO LIVRE'], five: ['5 CARTAS SEM ESTOURAR VENCEM', '5 CARTAS VENCEM'],
+    },
     box: 'CRUPIÊ',
   },
   house: 'Crupiê',
@@ -55,7 +61,7 @@ export const WORDS: Words = {
   result: (delta, chips, blackjack) => `${blackjack ? 'bj ' : ''}${delta > 0 ? '+' : ''}${delta} · ${format(chips)}`,
   plays: (id) => `plays ${id}`,
   card: (id, params) => `${id}${params.target ?? params.threshold ?? ''}`,
-  short: (id, params) => `short ${id}${params.target ?? params.threshold ?? ''}`,
+  short: (id, params, by = null) => `short ${id}${params.target ?? params.threshold ?? ''}${by ? ` ${by}` : ''}`,
   tiny: (id, params) => [`tiny ${id}${params.target ?? params.threshold ?? ''}`, `line ${id}`],
   next: (id, _params, by, queued) => `next ${id} · ${by ?? '-'} · ${queued}`,
   you: 'you',
@@ -105,7 +111,7 @@ export interface TableSnapshot {
   dealer: (string | null)[]
   dealerPlate: string
   seats: SeatSnapshot[]
-  print: [PrintLine, PrintLine]
+  print: PrintLines
   glass: boolean
   /** The dial's number while the crupiê's medallion is the dial. */
   dial: string | null
@@ -197,7 +203,7 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
       token: !s.eliminated && s.insurance_uses > 0,
       chaos: s.eliminated ? 0 : s.seat === me ? chaos.length : s.chaos_hand_size,
     })),
-    print: printLines(view.target, view.dealer_threshold, drunk ?? null, WORDS.print),
+    print: printLines(view.target, view.dealer_threshold, drunk ?? null, rulesOf(view), WORDS.print),
     glass: Boolean(active(EVENT.drunk)),
     dial: active(EVENT.moving) ? String(view.target) : null,
     smoke: Boolean(active(EVENT.cursed)),

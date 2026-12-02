@@ -792,8 +792,8 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
   once per rule set:
   - the **CRUPIÊ box**: a rounded rectangle (line 0.03, radius 0.18 world units) from x 146 to 296
     px, "CRUPIÊ" in Limelight (0.25 units, 14 px) on its top edge with the line broken behind it.
-    When three left seats fit under the arcs (from about 390 × 902), or when two or fewer sit on
-    the left, the box starts at 56 px;
+    When three left seats fit under the arcs (from 390 × 921, the third arc keeping its room), or
+    when two or fewer sit on the left, the box starts at 56 px;
   - **two arcs** bowing toward me, letter by letter in Limelight with 16% spacing (a longer rule
     shrinks to the house line's span): the first (radius 5.6, 12 to 15 px letters) "BLACKJACK PAGA
     3 PARA 2", the second (radius 6.4, 10 to 12 px) "O DEALER PARA EM 17";
