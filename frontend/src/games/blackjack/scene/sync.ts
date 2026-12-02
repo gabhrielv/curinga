@@ -47,7 +47,11 @@ export function cartoucheOf(v: BlackjackView, words: Words, names: readonly Seat
   const a = v.events.active
   let name: string, desc: string
   if (!a.length) [name, desc] = words.calm
-  else if (a.length === 1) { name = words.card(a[0]!.id, a[0]!.params); desc = words.short(a[0]!.id, a[0]!.params) }
+  else if (a.length === 1) {
+    const e = a[0]!
+    name = words.card(e.id, e.params)
+    desc = words.short(e.id, e.params, e.owner === null ? null : e.owner === me ? 'me' : 'other')
+  }
   else {
     const tiny = a.map((e) => words.tiny(e.id, e.params))
     name = tiny.map((x) => x[0]).join(' + ')

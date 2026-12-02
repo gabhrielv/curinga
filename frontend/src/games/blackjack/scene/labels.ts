@@ -39,8 +39,9 @@ export interface Words {
   plays(id: string): string
   /** A chaos event's name with its variant: "Limite móvel 19", "Dealer bêbado 18". */
   card(id: string, params: Record<string, unknown>): string
-  /** One line of what it changes, when it is the only one active. */
-  short(id: string, params: Record<string, unknown>): string
+  /** One line of what it changes, when it is the only one active; `by` says whom a card played from
+   * a hand serves (me, another seat; null: the table drew it, so everyone). */
+  short(id: string, params: Record<string, unknown>, by?: 'me' | 'other' | null): string
   /** Its short name and its line, for two active at once ("Bêbado 18", "o dealer pede até 18"). */
   tiny(id: string, params: Record<string, unknown>): [string, string]
   /** The "Na próxima" pill: the event, who played it (null: drawn) and how many more wait. */

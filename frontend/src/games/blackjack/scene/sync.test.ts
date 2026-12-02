@@ -6,7 +6,7 @@ import { footprints } from './fit'
 import { REFERENCE_SIZES } from './layout'
 import { expected, makeTable, NAMES, SCENARIOS, type ScenarioName, tableOf, type Table, WORDS } from './harness'
 import { dealerKey, dealerPose, faceDown, handKey, STAKE_KEY, stakePose } from './place'
-import { printLines } from './print'
+import { HOUSE_RULES, printLines } from './print'
 
 beforeEach(() => { vi.useFakeTimers(); gsap.ticker.remove(gsap.updateRoot) })
 afterEach(() => {
@@ -377,9 +377,9 @@ describe('chaos as objects', () => {
     const prints = t.scene.renderer.prints.length
     await t.feed([views[12]!]) // the round ends: Limite móvel 19 enters
     expect(steps(t, 'dial').map((b) => b.text)).toEqual(['20', '19'])
-    expect(steps(t, 'reprint').map((b) => b.text)).toEqual(['both'])
+    expect(steps(t, 'reprint').map((b) => b.text)).toEqual(['first+second'])
     expect(t.scene.renderer.prints.slice(prints).map((p) => p.burn)).toEqual([true])
-    expect(tableOf(t.scene).print).toEqual(printLines(19, 15, null, WORDS.print))
+    expect(tableOf(t.scene).print).toEqual(printLines(19, 15, null, HOUSE_RULES, WORDS.print))
     t.beats.length = 0
     await t.feed(views.slice(13, 34)) // round 2, then the event expires at the end of it
     expect(steps(t, 'dial').map((b) => b.text)).toEqual(['20', '21'])
@@ -399,6 +399,57 @@ describe('chaos as objects', () => {
     const c = t.scene.layout!, up = t.scene.world.cards.get(dealerKey(0))!
     const straight = dealerPose(c, 0, 2, true, false, false)
     expect(Math.hypot(up.p[0] - straight.p[0], up.p[2] - straight.p[2]) + Math.abs(yawOf(up.q) - yawOf(straight.q))).toBeGreaterThan(0.01)
+  })
+
+  it('the gala reprints the first arc in mint and fills the third, and both burn back when it ends', async () => {
+    const { t, views } = table('gala_activation')
+    const gala = (v: (typeof views)[number]) => v.events.active.some((e) => e.id === 'blackjack.gala_round')
+    const enter = views.findIndex(gala), leave = views.findIndex((v, i) => i > enter && !gala(v))
+    await t.feed(views.slice(0, enter))
+    t.beats.length = 0
+    let prints = t.scene.renderer.prints.length
+    await t.feed([views[enter]!])
+    expect(steps(t, 'reprint').map((b) => b.text)).toEqual(['first+third'])
+    expect(t.scene.renderer.prints.slice(prints).map((p) => p.burn)).toEqual([true])
+    expect(tableOf(t.scene).print).toEqual([{ text: 'BLACKJACK PAGA 3 PARA 1', ink: 'mint' }, { text: 'O DEALER PARA EM 17', ink: 'gold' }, { text: 'VITÓRIA PAGA 2 PARA 1', ink: 'mint' }])
+    expect(t.scene.model!.rules.gala).toBe(true)
+    await t.feed(views.slice(enter + 1, leave))
+    t.beats.length = 0
+    prints = t.scene.renderer.prints.length
+    await t.feed([views[leave]!])
+    expect(steps(t, 'reprint').map((b) => b.text)).toEqual(['first+third'])
+    expect(t.scene.renderer.prints.slice(prints).map((p) => p.burn)).toEqual([true])
+    expect(tableOf(t.scene).print).toEqual(printLines(21, 17, null, HOUSE_RULES, WORDS.print))
+  })
+
+  it('two events share the third arc', async () => {
+    const { t, views } = table('flag_and_five')
+    const both = views.findIndex((v) => v.events.active.length === 2)
+    await t.feed(views.slice(0, both + 1))
+    expect(tableOf(t.scene).print[2]).toEqual({ text: 'RENDIÇÃO · 5 CARTAS VENCEM', ink: 'mint' })
+    expect(t.scene.model!.rules).toMatchObject({ surrender: true, five: true })
+  })
+
+  it("a dot of the five-card rule lit by a card repaints my circle without burning", async () => {
+    const { t, views } = table('five_cards')
+    const five = (v: (typeof views)[number]) => v.events.active.some((e) => e.id === 'blackjack.five_card_rule')
+    const dealt = views.findIndex((v) => five(v) && (v.seats[2]!.hands[0]?.cards.length ?? 0) === 2)
+    const fifth = views.findIndex((v) => five(v) && v.seats[2]!.hands[0]?.cards.length === 5)
+    await t.feed(views.slice(0, dealt + 1))
+    expect(t.scene.model!.marks.fiveLit).toBe(2)
+    const prints = t.scene.renderer.prints.length
+    await t.feed(views.slice(dealt + 1, fifth + 1))
+    expect(t.scene.model!.marks.fiveLit).toBe(5)
+    const after = t.scene.renderer.prints.slice(prints)
+    expect(after.length).toBeGreaterThan(0)
+    expect(after.every((p) => !p.burn)).toBe(true)
+  })
+
+  it('Carta virada and Curinga say in the cartouche whom a played card serves', async () => {
+    const mine = table('face_up_mine'), other = table('face_up_other')
+    for (const { t, views } of [mine, other]) await t.feed(views.slice(0, views.findIndex((v) => v.events.active.some((e) => e.id === 'blackjack.face_up')) + 1))
+    expect(mine.t.cartouches.at(-1)).toMatchObject({ name: 'blackjack.face_up', desc: 'short blackjack.face_up me' })
+    expect(other.t.cartouches.at(-1)).toMatchObject({ name: 'blackjack.face_up', desc: 'short blackjack.face_up other' })
   })
 
   it('two active events read as one cartouche, and the pill names who played and how many wait', async () => {

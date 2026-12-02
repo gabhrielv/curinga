@@ -12,9 +12,9 @@ import { lerp, type Vec3 } from '../../kit/render/math'
 import { burst } from '../../kit/scene/effects'
 import type { CardObj } from '../../kit/scene/world'
 import { LABEL } from './labels'
-import { EVENT } from './model'
+import { EVENT, marksOf, rulesOf } from './model'
 import { cardOf, chaosKey, downQ, pickPose, shoeTop, STAKE_KEY, stakePose, yawQ } from './place'
-import { arcPoints, type DrunkVariant, type PrintLine, printLines } from './print'
+import { arcPoints, type DrunkVariant, type PrintLines, printLines } from './print'
 import type { Stage } from './stage'
 
 /** The same event (its remaining rounds aside). */
@@ -24,7 +24,7 @@ const drunkOf = (v: BlackjackView): DrunkVariant | null => {
   const variant = v.events.active.find((e) => e.id === EVENT.drunk)?.params.variant
   return variant === 'hit_to_18' || variant === 'stand_on_15' ? variant : null
 }
-const linesOf = (st: Stage, v: BlackjackView): [PrintLine, PrintLine] => printLines(v.target, v.dealer_threshold, drunkOf(v), st.words.print)
+const linesOf = (st: Stage, v: BlackjackView): PrintLines => printLines(v.target, v.dealer_threshold, drunkOf(v), rulesOf(v), st.words.print)
 
 /** A round's boundary: the events that end, the ones that enter, the SEGURO tokens, the felt's print,
  * the Draft's card. */
@@ -61,7 +61,11 @@ export async function boundary(st: Stage, prev: BlackjackView, next: BlackjackVi
   // the bust insurance acts at once: a use for every seat that gained one
   const gained = next.seats.filter((s) => !s.eliminated && s.insurance_uses > (prev.seats[s.seat]?.insurance_uses ?? 0)).map((s) => s.seat)
   if (gained.length) await grantTokens(st, gained)
-  Object.assign(m, { target: next.target, threshold: next.dealer_threshold, drunk: drunkOf(next), moving: next.events.active.some((e) => e.id === EVENT.moving), cursed: next.events.active.some((e) => e.id === EVENT.cursed) })
+  const rules = rulesOf(next)
+  Object.assign(m, {
+    target: next.target, threshold: next.dealer_threshold, drunk: drunkOf(next), moving: next.events.active.some((e) => e.id === EVENT.moving),
+    cursed: next.events.active.some((e) => e.id === EVENT.cursed), rules, marks: marksOf(rules, m.seats[0], m.turn),
+  })
   await reprint(st, linesOf(st, prev), linesOf(st, next))
   // a drawn event announced for the next round: the pill lights
   if (next.events.pending.some((e) => e.owner === null && !prev.events.pending.some((x) => sameEvent(x, e)))) {
@@ -105,21 +109,27 @@ export async function dialTo(st: Stage, v: number, back = false): Promise<void> 
   }
 }
 
+const LINE = ['first', 'second', 'third'] as const
 /** The felt's print: a changed line burns and the new one reprints (in mint for what an event changed,
- * back in gold once it ends), with embers along it. Reduced motion swaps it. */
-export async function reprint(st: Stage, old: [PrintLine, PrintLine], lines: [PrintLine, PrintLine]): Promise<void> {
-  const changed = [0, 1].filter((i) => old[i]!.text !== lines[i]!.text || old[i]!.ink !== lines[i]!.ink)
+ * back in gold once it ends; the third arc empties), with embers along it; my circle's marks burn with
+ * the rule that prints them. Reduced motion swaps it. */
+export async function reprint(st: Stage, old: PrintLines, lines: PrintLines): Promise<void> {
+  const changed = [0, 1, 2].filter((i) => old[i]!.text !== lines[i]!.text || old[i]!.ink !== lines[i]!.ink)
   if (!changed.length) return
-  st.beat('reprint', { text: changed.length === 2 ? 'both' : changed[0] === 0 ? 'first' : 'second' })
+  st.beat('reprint', { text: changed.map((i) => LINE[i]).join('+') })
   const R = st.scene.renderer, w = st.w
-  if (!st.scene.setPrint(lines, true) || w.reduced) { R.printMix = 1; return }
+  const before = st.scene.print?.spans ?? [0, 0, 0]
+  if (!st.scene.setPrint(lines, true, st.model.rules, st.model.marks) || w.reduced) { R.printMix = 1; return }
   const spans = st.scene.print!.spans
   R.printMix = 0
   const tl = gsap.timeline()
   tl.to(R, { printMix: 1, duration: 1.8, ease: 'power1.inOut' }, 0)
   tl.call(() => sound('flame', 1.7), undefined, 0.05)
   for (const i of changed) {
-    for (const [x, z] of arcPoints(st.c.arcs[i as 0 | 1], spans[i as 0 | 1], 18)) {
+    // the embers run along whichever line is longer, the old one burning or the new one printing
+    const span = Math.max(spans[i as 0 | 1 | 2], before[i as 0 | 1 | 2])
+    if (!span) continue
+    for (const [x, z] of arcPoints(st.c.arcs[i as 0 | 1 | 2], span, 18)) {
       tl.call(() => burst(w, [x, 0.02, z], 3, 'ember', { sp0: 0.05, sp1: 0.5, up0: 0.2, up1: 0.7, l0: 0.5, l1: 1.1, s0: 0.012, s1: 0.024 }), undefined, 0.15 + st.rnd(0, 1.3))
     }
   }

@@ -37,11 +37,17 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
   return {
     print: {
       natural: k('print.natural'),
+      naturalGala: k('print.naturalGala'),
       twoCards: (target) => k('print.twoCards', { target }),
+      twoCardsGala: (target) => k('print.twoCardsGala', { target }),
       noNatural: (target) => k('print.noNatural', { target }),
       stands: (n) => k('print.stands', { n }),
       drunkHits: (n) => k('print.drunkHits', { n }),
       drunkStands: (n) => k('print.drunkStands', { n }),
+      extra: {
+        gala: [k('print.gala'), k('print.galaShort')], surrender: [k('print.surrender'), k('print.surrenderShort')],
+        freeSplit: [k('print.freeSplit'), k('print.freeSplitShort')], five: [k('print.five'), k('print.fiveShort')],
+      },
       box: k('print.box'),
     },
     house: k('house'),
@@ -64,7 +70,9 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
     },
     plays: (id) => k('plays', { name: t(`blackjack.table.face.${short(id)}.name`) }),
     card,
-    short: (id, p) => {
+    short: (id, p, by = null) => {
+      // a card played from a hand serves its owner only: these two say whom
+      if (by !== null && (id === 'blackjack.face_up' || id === 'blackjack.joker')) return ev(id, by === 'me' ? 'shortMine' : 'shortOther')
       if (id === 'blackjack.moving_target') return ev(id, num(p, 'target') > 21 ? 'shortHigh' : 'shortLow', { target: p.target, stand: num(p, 'target') - 4 })
       if (id === 'blackjack.drunk_dealer') return ev(id, hits(p) ? 'shortHits' : 'shortStands', { threshold: p.threshold })
       return ev(id, 'short')

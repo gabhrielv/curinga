@@ -3,7 +3,7 @@
  * evaluates no hand: every total, every outcome and everything I may do is the view's. */
 
 import type { BlackjackView, HandView } from '../../../net/protocol'
-import type { DrunkVariant } from './print'
+import type { DrunkVariant, PrintMarks, PrintRules } from './print'
 
 /** A seat's name and, for a bot, its personality (the medallion's tone). */
 export interface SeatInfo { name: string; style: string | null }
@@ -78,6 +78,39 @@ export interface TableModel {
   stake: string | null
   /** The chip tray is out: bets are open and I may bet. */
   betting: boolean
+  /** What the wave's active events change on the table (the third arc, my circle's marks, the hole
+   * card, the joker): as the view says, deciding nothing. */
+  rules: TableRules
+  /** What my circle shows of my hands under those rules. */
+  marks: PrintMarks
+}
+
+export interface TableRules extends PrintRules {
+  /** Carta virada: the hole card is up for everyone, or only for my eyes (null: neither). */
+  faceUp: 'all' | 'you' | null
+  /** Curinga is active. */
+  joker: boolean
+}
+
+/** The rules a view's active events turn on (the hole card's as the view shows it to me). */
+export function rulesOf(view: BlackjackView): TableRules {
+  const on = (id: string) => view.events.active.some((e) => e.id === id)
+  return {
+    gala: on(EVENT.gala), surrender: on(EVENT.flag), freeSplit: on(EVENT.free), five: on(EVENT.five),
+    faceUp: view.dealer.hole_shown ?? null, joker: on(EVENT.joker),
+  }
+}
+
+/** My circle's marks: a small circle per extra hand of a free split, a lit dot per card of my hand
+ * in play under the five-card rule (my turn's hand, else the first not yet done, else the last). */
+export function marksOf(rules: PrintRules, me: SeatModel | undefined, turn: TableModel['turn']): PrintMarks {
+  const hands = me?.hands ?? []
+  const open = hands.findIndex((h) => !h.stood && !h.busted)
+  const hand = hands[turn?.place === 0 ? turn.hand : open >= 0 ? open : hands.length - 1]
+  return {
+    extraHands: rules.freeSplit ? Math.max(0, hands.length - 1) : 0,
+    fiveLit: rules.five ? Math.min(5, hand?.cards.length ?? 0) : 0,
+  }
 }
 
 /** A hand as the table draws it. */
@@ -105,6 +138,7 @@ export function modelOf(view: BlackjackView, seat: number | null, info: readonly
   const active = (id: string) => view.events.active.find((e) => e.id === id)
   const variant = active(EVENT.drunk)?.params.variant
   const turn = view.turn && view.phase === 'playing' ? { place: (view.turn.seat - me + n) % n, hand: view.turn.hand } : null
+  const rules = rulesOf(view)
   return {
     n, me, spectator, seats,
     dealer: ended ? { cards: [], total: null } : { cards: [...view.dealer.cards, ...Array.from({ length: view.dealer.hidden }, () => null)], total: view.dealer.total },
@@ -116,5 +150,6 @@ export function modelOf(view: BlackjackView, seat: number | null, info: readonly
     // once the match is over the Draft's card has gone to whoever took it
     stake: ended ? null : view.draft.stake,
     betting: !spectator && view.phase === 'betting' && (view.you?.legal.includes('bet') ?? false),
+    rules, marks: marksOf(rules, seats[0], turn),
   }
 }

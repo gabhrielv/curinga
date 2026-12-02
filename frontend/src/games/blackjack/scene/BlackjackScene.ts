@@ -12,7 +12,7 @@ import { LABEL, monogram, paintDial, paintPlate, toneOf, TONES, type Words } fro
 import { CARD_L, CARD_W, compose, type Layout, plateK, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
 import { modelOf, type SeatInfo, type TableModel } from './model'
 import { chaosKey, createTable, handKey, layoutWorld, pickPose, placeModel, type Table21 } from './place'
-import { paintPrint, type PrintLine, printLines } from './print'
+import { EXTRA_RULES, paintPrint, type PrintLines, printLines, type PrintMarks, type PrintRules } from './print'
 import { CHIP_R } from '../../kit/render/mesh'
 
 export interface SceneOptions {
@@ -37,8 +37,9 @@ export class BlackjackScene {
   private readonly o: SceneOptions
   private stage = { w: 390, h: 844, dpr: 1 }
   private state: Table21 | null = null
-  /** The lines printed on the felt now, and the size they were painted for. */
-  private printed: { key: string; lines: [PrintLine, PrintLine]; spans: [number, number] } | null = null
+  /** The lines and marks printed on the felt now, and the size they were painted for (`base`: all of
+   * it but the marks that follow my hands). */
+  private printed: { key: string; base: string; extra: number; lines: PrintLines; spans: [number, number, number] } | null = null
 
   constructor(o: SceneOptions) {
     this.o = o
@@ -53,8 +54,8 @@ export class BlackjackScene {
   get layout(): Layout | null { return this.state?.layout ?? null }
   get model(): TableModel | null { return this.state?.model ?? null }
   get words(): Words { return this.o.words }
-  /** The two lines printed on the felt, and the angle each spans along its arc. */
-  get print(): { lines: [PrintLine, PrintLine]; spans: [number, number] } | null { return this.printed }
+  /** The three lines printed on the felt, and the angle each spans along its arc. */
+  get print(): { lines: PrintLines; spans: [number, number, number] } | null { return this.printed }
 
   resize(w: number, h: number, dpr: number): void {
     this.stage = { w, h, dpr }
@@ -84,20 +85,27 @@ export class BlackjackScene {
       for (let i = 0; i < 10; i++) t.dirty.add(i)
     }
     placeModel(w, t, this.o.words)
-    this.setPrint(printLines(m.target, m.threshold, m.drunk, this.o.words.print), false)
+    this.setPrint(printLines(m.target, m.threshold, m.drunk, m.rules, this.o.words.print), false, m.rules, m.marks)
     this.drawLabels()
   }
 
-  /** Prints the felt's lines; `burn` keeps the old print to burn it into the new one (the caller runs
-   * `renderer.printMix`). The sheet is painted again only when its lines or the table's size change. */
-  setPrint(lines: [PrintLine, PrintLine], burn: boolean): boolean {
+  /** Prints the felt's lines and my circle's marks under the rules the caller tells (the staging's
+   * model runs ahead of the scene's); `burn` keeps the old print to burn it into the new one (the caller
+   * runs `renderer.printMix`). The sheet is painted again only when something on it or the table's size
+   * changes. A change of the marks alone (a dot lit) never burns; a new small circle of a free split
+   * does, like a change of the rules. */
+  setPrint(lines: PrintLines, burn: boolean, rules: PrintRules, marks: PrintMarks): boolean {
     const c = this.state?.layout
     if (!c) return false
-    const key = `${c.size.w}x${c.size.h}|${c.seats}|${c.besideBox}|${lines.map((l) => `${l.ink}:${l.text}`).join('|')}`
-    if (this.printed?.key === key) return false
-    const sheet = paintPrint(lines, c, this.o.words.print)
-    this.renderer.setPrint(sheet.canvas, sheet.rect, burn && this.printed !== null && !this.o.reduced)
-    this.printed = { key, lines, spans: sheet.spans }
+    const ruled = EXTRA_RULES.filter((r) => rules[r]).join(',')
+    const base = `${c.size.w}x${c.size.h}|${c.seats}|${c.besideBox}|${lines.map((l) => `${l.ink}:${l.text}`).join('|')}|${ruled}`
+    const key = `${base}|${marks.extraHands}:${marks.fiveLit}`
+    const was = this.printed
+    if (was?.key === key) return false
+    const sheet = paintPrint(lines, c, this.o.words.print, rules, marks)
+    const news = was !== null && (was.base !== base || marks.extraHands > was.extra)
+    this.renderer.setPrint(sheet.canvas, sheet.rect, burn && news && !this.o.reduced)
+    this.printed = { key, base, extra: marks.extraHands, lines, spans: sheet.spans }
     return true
   }
 

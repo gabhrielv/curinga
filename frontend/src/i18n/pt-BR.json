@@ -158,7 +158,17 @@
         "stands": "O DEALER PARA EM {{n}}",
         "drunkHits": "O DEALER PEDE ATÉ {{n}}",
         "drunkStands": "O DEALER PARA NO {{n}}",
-        "box": "CRUPIÊ"
+        "box": "CRUPIÊ",
+        "naturalGala": "BLACKJACK PAGA 3 PARA 1",
+        "twoCardsGala": "{{target}} EM DUAS PAGA 3 PARA 1",
+        "gala": "VITÓRIA PAGA 2 PARA 1",
+        "galaShort": "VITÓRIA 2 PARA 1",
+        "surrender": "RENDIÇÃO: METADE DE VOLTA",
+        "surrenderShort": "RENDIÇÃO",
+        "freeSplit": "DIVIDE QUAISQUER DUAS · ATÉ 4 MÃOS",
+        "freeSplitShort": "DIVISÃO LIVRE",
+        "five": "5 CARTAS SEM ESTOURAR VENCEM",
+        "fiveShort": "5 CARTAS VENCEM"
       },
       "house": "Crupiê",
       "bet": "Aposta {{amount}}",
@@ -268,6 +278,46 @@
           "short": "Um uso: devolve a última carta",
           "tiny": "Seguro",
           "line": "um uso de seguro"
+        },
+        "gala_round": {
+          "name": "Rodada de gala",
+          "short": "Toda vitória paga 2 para 1",
+          "tiny": "Gala",
+          "line": "vitória paga 2 para 1"
+        },
+        "white_flag": {
+          "name": "Bandeira branca",
+          "short": "Render-se devolve meia aposta",
+          "tiny": "Rendição",
+          "line": "meia aposta de volta"
+        },
+        "free_split": {
+          "name": "Divisão livre",
+          "short": "Divide quaisquer duas, até 4 mãos",
+          "tiny": "Divisão livre",
+          "line": "divide quaisquer duas"
+        },
+        "face_up": {
+          "name": "Carta virada",
+          "short": "A carta escondida vem aberta",
+          "shortMine": "Só você vê a carta escondida",
+          "shortOther": "Um jogador vê a carta escondida",
+          "tiny": "Carta virada",
+          "line": "a carta do dealer aberta"
+        },
+        "five_card_rule": {
+          "name": "Regra dos cinco",
+          "short": "5 cartas sem estourar vencem",
+          "tiny": "5 cartas",
+          "line": "5 cartas vencem"
+        },
+        "joker": {
+          "name": "Curinga",
+          "short": "A 1ª carta de cada um é um curinga",
+          "shortMine": "A 1ª carta de quem jogou é um curinga",
+          "shortOther": "A 1ª carta de quem jogou é um curinga",
+          "tiny": "Curinga",
+          "line": "a 1ª carta é curinga"
         }
       },
       "next": "Na próxima: {{name}}",

@@ -119,7 +119,7 @@ Também vem desta etapa um **conjunto de visões reais do motor** (fixtures gera
 - **As cadeiras dos outros** ficam nas bordas, viradas para o meio (decisão 5): até 3 à esquerda e 2 à direita.
   - **Ordem:** seguem a ordem do jogo em volta do U. Depois de mim vem a coluna da esquerda, de baixo para cima; depois a da direita, de cima para baixo, até a cadeira antes de mim.
   - **Menos de 6 cadeiras:** com 4 outros, ficam 2 + 2; com 3, 2 + 1; com 2, 1 + 1; com 1, só à esquerda. A altura de cada lugar é a da mesa cheia, a partir do alto.
-  - **Tela baixa:** quando não cabem 3 à esquerda, o primeiro da esquerda senta ao lado da caixa do crupiê, e a caixa anda para a direita. Com 6 cadeiras isso acontece em todos os tamanhos de referência; 3 só cabem embaixo dos arcos a partir de uns 390 × 902.
+  - **Tela baixa:** quando não cabem 3 à esquerda, o primeiro da esquerda senta ao lado da caixa do crupiê, e a caixa anda para a direita. Com 6 cadeiras isso acontece em todos os tamanhos de referência; 3 só cabem embaixo dos arcos a partir de 390 × 921 (com o espaço do 3º arco).
   - Com 2 ou menos à esquerda, todos sentam embaixo dos arcos (cabem em 390 × 633), e a caixa fica no lugar.
   - **A placa** grava a ação ("Pede · 21"), o resultado ("+50 · 1.050") e as cartas de caos que o jogador tem, como versos pequenos.
 - **Eu:** as minhas cartas grandes ficam embaixo, sempre inteiras; o meu círculo fica à direita delas; o saldo e a fileira de fichas ficam no trilho, à esquerda da barra.
