@@ -3,7 +3,7 @@
  * then my second pile, then a free split's three small circles), plus the 21's own objects: the
  * tokens, the glass, the dial, the tray. */
 
-import { cardCell } from '../../kit/render/art'
+import { cardCell, jokerCell } from '../../kit/render/art'
 import { CHIP_H, PLATE_D, PLATE_W } from '../../kit/render/mesh'
 import type { Instance } from '../../kit/render/frame'
 import { mulberry32, Q, type Quat, type Vec2, type Vec3 } from '../../kit/render/math'
@@ -11,7 +11,7 @@ import { breakdown, type Den } from '../../kit/scene/piles'
 import type { CardObj, Mark, SeatGeo, Sign, World } from '../../kit/scene/world'
 import { handLabel, houseLine, LABEL, seatLine, type Words } from './labels'
 import { CARD_L, CARD_W, type Layout, plateK, PX, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
-import { CHAOS_IDS, myHandInPlay, type TableModel } from './model'
+import { CHAOS_IDS, type HoleLook, myHandInPlay, type TableModel } from './model'
 
 const PI = Math.PI
 export const yawQ = (y: number): Quat => Q.axis(0, 1, 0, y)
@@ -137,12 +137,14 @@ export const STAKE_KEY = 'stake'
 
 /** The Curinga's joker as the server sends it. */
 export const JOKER = '**'
-/** A face's atlas cell: a card, a chaos card, or the Curinga's joker (the kit's wild face until
- * the joker by value comes). */
-export const faceCell = (code: string): number => code === JOKER ? cardCell('joker') : cardCell(code, CHAOS_IDS)
+/** A face's atlas cell: a card, a chaos card, or the Curinga's joker with what it counts on its index. */
+export const faceCell = (code: string, joker = 11): number => (code === JOKER ? jokerCell(joker) : cardCell(code, CHAOS_IDS))
+/** What a joker's index shows, from its cell. */
+export const jokerValueOf = (cell: number): number => cell - jokerCell(1) + 1
 
-/** The card object of a key, claimed fresh: its moves killed, its face set, at full light. */
-export function cardOf(w: World, key: string, code: string | null, chaos = false): CardObj {
+/** The card object of a key, claimed fresh: its moves killed, its face set (a joker's index at
+ * `joker`), at full light. */
+export function cardOf(w: World, key: string, code: string | null, chaos = false, joker = 11): CardObj {
   let c = w.cards.get(key)
   if (!c) {
     c = { key, code, cell: 52, back: 52, p: [0, 0, 0], q: Q.id(), s: 1, vis: false, alpha: 1, gold: 0, mint: 0, burn: 0, bend: 0, light: 0, moves: [], gen: 0 }
@@ -153,9 +155,16 @@ export function cardOf(w: World, key: string, code: string | null, chaos = false
   c.gen++
   c.code = code
   c.back = chaos ? cardCell('chaosBack') : cardCell('back')
-  c.cell = code === null ? c.back : faceCell(code)
+  c.cell = code === null ? c.back : faceCell(code, joker)
   Object.assign(c, { vis: true, alpha: 1, gold: 0, mint: 0, burn: 0, bend: 0 })
   return c
+}
+/** The Curinga's joker keeps a faint mint once it lies in its hand. */
+export const JOKER_MINT = 0.25
+/** The Carta virada's hole card: a mint rim when it lies open, frosted glass for my eyes only. */
+export function holeLooks(o: CardObj, look: HoleLook | null): void {
+  if (look === 'mint') o.mint = 1
+  if (look === 'frost') { o.burn = 1; o.mint = 0.8 }
 }
 export const put = (c: CardObj, pose: Pose) => { c.p = [...pose.p]; c.q = [...pose.q]; c.s = pose.s; c.light = pose.light }
 
@@ -446,8 +455,9 @@ export function myPiles(m: TableModel): number[] {
 export const pileBases = (c: Layout, two: boolean): [Vec2, Vec2] =>
   [two ? [c.my.circle[0] - 0.2, c.my.circle[1]] : [...c.my.circle], [c.my.circle[0] + 0.21, c.my.circle[1]]]
 
-/** A card the model puts on the table: its key, its face (null: a back), and where it lies. */
-export interface CardSpot { key: string; code: string | null; chaos: boolean; cursed: boolean; pose: Pose }
+/** A card the model puts on the table: its key, its face (null: a back), and where it lies; a joker
+ * with what its index shows. */
+export interface CardSpot { key: string; code: string | null; chaos: boolean; cursed: boolean; pose: Pose; joker?: number }
 
 /** Every card of a model and where it lies (the mockup's `allPoses`): the crupiê's (askew while the
  * dealer is drunk), each seat's (a bot that split plays its hands on the stage during its turn), mine,
@@ -456,7 +466,9 @@ export interface CardSpot { key: string; code: string | null; chaos: boolean; cu
 export function allPoses(c: Layout, m: TableModel, balanceChars: number, onStage: ReadonlyMap<string, boolean> = new Map(), picked: number | null = null): CardSpot[] {
   const out: CardSpot[] = []
   const d = m.dealer, open = d.cards.every((x) => x !== null), bust = open && d.total !== null && d.total > m.target
-  d.cards.forEach((code, k) => out.push({ key: dealerKey(k), code, chaos: false, cursed: false, pose: dealerPose(c, k, d.cards.length, code !== null, m.stake !== null, bust, m.drunk ? dealerSkew(m.round, k) : null) }))
+  // the Carta virada's frosted hole card lies face down with its face behind the glass
+  const up = (code: string | null, k: number) => code !== null && !(k === 1 && d.hole === 'frost')
+  d.cards.forEach((code, k) => out.push({ key: dealerKey(k), code, chaos: false, cursed: false, pose: dealerPose(c, k, d.cards.length, up(code, k), m.stake !== null, bust, m.drunk ? dealerSkew(m.round, k) : null) }))
   m.seats.forEach((s, place) => {
     const staged = (h: number, k: number) => onStage.has(handKey(s.seat, h, k))
     // the column without the cards on the stage (always the newest of a hand)
@@ -465,11 +477,12 @@ export function allPoses(c: Layout, m: TableModel, balanceChars: number, onStage
     s.hands.forEach((hd, h) => {
       // a surrendered hand's cards went to the crupiê
       if (hd.surrendered) return
-      let j = 0
+      let j = 0, jk = 0
       hd.cards.forEach((code, k) => {
         const key = handKey(s.seat, h, k)
         const pose = staged(h, k) ? stagePose(c, onStage.get(key)) : poses[h]?.[j++]
-        if (pose) out.push({ key, code, chaos: false, cursed: hd.cursedAt === k, pose })
+        const joker = code === JOKER ? { joker: hd.jokers[jk++] ?? 11 } : {}
+        if (pose) out.push({ key, code, chaos: false, cursed: hd.cursedAt === k, pose, ...joker })
       })
     })
   })
@@ -513,13 +526,15 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   w.N = m.n; w.me = m.me
   if (!fanOpen(m)) t.picked = null
   const used = new Set<string>()
-  const lay = (key: string, code: string | null, pose: Pose, chaos = false): CardObj => { const o = cardOf(w, key, code, chaos); put(o, pose); used.add(key); return o }
+  const lay = (sp: CardSpot): CardObj => { const o = cardOf(w, sp.key, sp.code, sp.chaos, sp.joker); put(o, sp.pose); used.add(sp.key); return o }
   // the crupiê's cards, the seats', mine, my chaos cards and the Draft's
   const d = m.dealer, bust = d.cards.every((x) => x !== null) && d.total !== null && d.total > m.target
   for (const sp of allPoses(c, m, words.format(m.seats[0]?.chips ?? 0).length, new Map(), t.picked)) {
-    const o = lay(sp.key, sp.code, sp.pose, sp.chaos)
+    const o = lay(sp)
     if (sp.cursed) o.burn = -1
     if (sp.key === STAKE_KEY) o.mint = 0.5
+    if (sp.key === dealerKey(1)) holeLooks(o, d.hole)
+    if (sp.code === JOKER) o.mint = JOKER_MINT
   }
   for (const [key, o] of w.cards) if (!used.has(key)) { for (const mv of o.moves) mv.kill(); w.cards.delete(key) }
   // my hand that stood on five cards keeps a faint mint while it lies fanned
@@ -560,6 +575,9 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   // the blade lies at its place (one in flight lands there)
   t.objects.blade = m.rules.freeSplit ? 1 : 0
   t.objects.bladeAt = null
+  t.objects.mirror = m.rules.mirror ? 1 : 0
+  t.objects.bell = m.rules.joker ? 1 : 0
+  t.objects.bellSwing = 0
   if (!m.rules.surrender) Object.assign(t.objects, { flagLift: 0, flagWave: 0, flagUp: 0 })
   t.tokenFly = []
   t.curse = m.cursed

@@ -15,7 +15,7 @@ import { endMatch } from './ceremony'
 import { boundary, discarded, played } from './chaos'
 import { myRound, playMine } from './ladder'
 import type { Words } from './labels'
-import { cloneModel, handModel, type HandModel, modelOf, type SeatInfo } from './model'
+import { cloneModel, handModel, type HandModel, holeLook, type HoleLook, modelOf, type SeatInfo } from './model'
 import { handKey } from './place'
 import { Stage } from './stage'
 
@@ -97,6 +97,12 @@ const outcomeHand = (h: HandOutcomeView): HandView => ({
 })
 const sameHands = (a: readonly HandView[], b: readonly HandView[]) =>
   a.length === b.length && a.every((h, i) => h.cards.join() === b[i]!.cards.join() && h.stood === b[i]!.stood && h.busted === b[i]!.busted && h.doubled === b[i]!.doubled && h.surrendered === b[i]!.surrendered)
+
+/** The hole card a Carta virada shows at the deal: open for the table, or frosted for my eyes only. */
+const holeOf = (shown: BlackjackView['dealer']['hole_shown'], code: string | undefined): { code: string; look: HoleLook } | null => {
+  const look = holeLook(shown)
+  return look && code ? { code, look } : null
+}
 
 export class TableController {
   readonly stage: Stage
@@ -389,7 +395,7 @@ export class TableController {
   /** The round starts: the deal in play order, the cursed card if it came out, the naturals, the peek. */
   private async tellDeal(next: BlackjackView): Promise<void> {
     const hands = next.seats.filter((s) => s.hands.length).map((s) => ({ seat: s.seat, cards: s.hands[0]!.cards.slice(0, 2), final: handModel(s.hands[0]!) }))
-    await this.st.deal(hands, next.dealer.cards[0] ?? '?', next.dealer.total)
+    await this.st.deal(hands, next.dealer.cards[0] ?? '?', next.dealer.total, holeOf(next.dealer.hole_shown, next.dealer.cards[1]))
     await this.cursedAtDeal(next.seats.map((s) => ({ seat: s.seat, hands: s.hands })))
     this.st.naturals()
     if (next.dealer.peeked) await this.st.peek(false, null)
@@ -465,7 +471,7 @@ export class TableController {
       // it ended at the deal: the last bet, then the deal from last_round
       await this.tellBets(prev, next)
       const dealt = last.seats.filter((s) => s.hands.length)
-      await st.deal(dealt.map((s) => ({ seat: s.seat, cards: s.hands[0]!.cards.slice(0, 2), final: handModel(outcomeHand(s.hands[0]!)) })), last.dealer.cards[0] ?? '?', null)
+      await st.deal(dealt.map((s) => ({ seat: s.seat, cards: s.hands[0]!.cards.slice(0, 2), final: handModel(outcomeHand(s.hands[0]!)) })), last.dealer.cards[0] ?? '?', null, holeOf(prev.dealer.hole_shown, last.dealer.cards[1]))
       await this.cursedAtDeal(dealt.map((s) => ({ seat: s.seat, hands: s.hands.map(outcomeHand) })))
       if (last.dealer.peeked) { await st.peek(last.dealer.natural, last.dealer.cards[1] ?? null); peekedNatural = last.dealer.natural }
     }

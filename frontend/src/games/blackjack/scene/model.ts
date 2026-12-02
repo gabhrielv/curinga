@@ -40,6 +40,8 @@ export interface HandModel {
   /** Bandeira branca: it gave up; `refund` is the half of its bet that came back. */
   surrendered: boolean
   refund: number
+  /** Curinga: what each joker in `cards` counts now, in order. */
+  jokers: number[]
 }
 
 export interface SeatModel {
@@ -65,8 +67,10 @@ export interface TableModel {
   spectator: boolean
   /** By drawn place: 0 the foot, then the play order. */
   seats: SeatModel[]
-  /** The crupiê's cards as I may see them: a face, or null for a back. */
-  dealer: { cards: (string | null)[]; total: number | null }
+  /** The crupiê's cards as I may see them: a face, or null for a back. `hole`: under the Carta virada
+   * the hole card lies open with a mint rim (`mint`), or face down as frosted glass with its face behind
+   * it for my eyes only (`frost`); null once it turned, or with neither. */
+  dealer: { cards: (string | null)[]; total: number | null; hole: HoleLook | null }
   target: number
   threshold: number
   drunk: DrunkVariant | null
@@ -92,9 +96,14 @@ export interface TableModel {
   focus: number | null
 }
 
+/** How the Carta virada shows the hole card: open for the table, or frosted for my eyes only. */
+export type HoleLook = 'mint' | 'frost'
+
 export interface TableRules extends PrintRules {
   /** Carta virada: the hole card is up for everyone, or only for my eyes (null: neither). */
   faceUp: 'all' | 'you' | null
+  /** Carta virada is active, whoever sees the hole card: the peek mirror stands by the crupiê's box. */
+  mirror: boolean
   /** Curinga is active. */
   joker: boolean
 }
@@ -104,7 +113,7 @@ export function rulesOf(view: BlackjackView): TableRules {
   const on = (id: string) => view.events.active.some((e) => e.id === id)
   return {
     gala: on(EVENT.gala), surrender: on(EVENT.flag), freeSplit: on(EVENT.free), five: on(EVENT.five),
-    faceUp: view.dealer.hole_shown ?? null, joker: on(EVENT.joker),
+    faceUp: view.dealer.hole_shown ?? null, mirror: on(EVENT.faceUp), joker: on(EVENT.joker),
   }
 }
 
@@ -130,7 +139,10 @@ export function handInPlay(hands: readonly HandModel[], turn: TableModel['turn']
 export const myHandInPlay = (m: TableModel): number => handInPlay(m.seats[0]?.hands ?? [], m.turn, m.focus)
 
 /** A hand as the table draws it. */
-export const handModel = (h: HandView): HandModel => ({ cards: [...h.cards], bet: h.bet, total: h.total, soft: h.soft, doubled: h.doubled, stood: h.stood, busted: h.busted, cursedAt: h.cursed_at, five: h.five_card, surrendered: h.surrendered, refund: h.refund })
+export const handModel = (h: HandView): HandModel => ({ cards: [...h.cards], bet: h.bet, total: h.total, soft: h.soft, doubled: h.doubled, stood: h.stood, busted: h.busted, cursedAt: h.cursed_at, five: h.five_card, surrendered: h.surrendered, refund: h.refund, jokers: [...h.joker_values] })
+
+/** The hole card's look a Carta virada gives (`shown`, the view's `hole_shown`). */
+export const holeLook = (shown: TableRules['faceUp']): HoleLook | null => (shown === 'all' ? 'mint' : shown === 'you' ? 'frost' : null)
 
 /** A copy the staging may change as it tells a view, card by card. */
 export const cloneModel = (m: TableModel): TableModel => structuredClone(m)
@@ -157,7 +169,10 @@ export function modelOf(view: BlackjackView, seat: number | null, info: readonly
   const rules = rulesOf(view)
   return {
     n, me, spectator, seats,
-    dealer: ended ? { cards: [], total: null } : { cards: [...view.dealer.cards, ...Array.from({ length: view.dealer.hidden }, () => null)], total: view.dealer.total },
+    dealer: ended ? { cards: [], total: null, hole: null } : {
+      cards: [...view.dealer.cards, ...Array.from({ length: view.dealer.hidden }, () => null)], total: view.dealer.total,
+      hole: view.phase === 'playing' && view.dealer.cards.length >= 2 ? holeLook(view.dealer.hole_shown) : null,
+    },
     target: view.target, threshold: view.dealer_threshold,
     drunk: variant === 'hit_to_18' || variant === 'stand_on_15' ? variant : null,
     moving: Boolean(active(EVENT.moving)), cursed: Boolean(active(EVENT.cursed)),

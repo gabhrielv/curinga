@@ -12,7 +12,7 @@ import { BlackjackScene } from './BlackjackScene'
 import { LABEL, type Words } from './labels'
 import { TRAY_DENS } from './layout'
 import { EVENT, rulesOf, type SeatInfo } from './model'
-import { faceDown, secondPile, STAKE_KEY } from './place'
+import { dealerKey, faceDown, JOKER, jokerValueOf, secondPile, STAKE_KEY } from './place'
 import { type PrintLines, printLines } from './print'
 import { Stage } from './stage'
 import { type CartoucheState, TableController } from './sync'
@@ -113,6 +113,10 @@ export interface SeatSnapshot {
 export interface TableSnapshot {
   /** The crupiê's cards: a face, or null for a back. */
   dealer: (string | null)[]
+  /** Carta virada: the hole card open with its mint edge, or frosted for my eyes only (null: neither). */
+  hole: 'mint' | 'frost' | null
+  /** Each joker on the table and the value its index shows: "s2:0:0=7". */
+  jokers: string[]
   dealerPlate: string
   seats: SeatSnapshot[]
   print: PrintLines
@@ -159,8 +163,11 @@ export function tableOf(scene: BlackjackScene): TableSnapshot {
   const lit = w.signs.findIndex((sg, i) => i > 0 && i < LABEL.house && sg !== null && sg.on > 0)
   const mine = cards('x')
   const stake = w.cards.get(STAKE_KEY)
+  const hc = w.cards.get(dealerKey(1))
   return {
     dealer: cards('d:').map(face),
+    hole: !hc?.vis ? null : faceDown(hc.q) ? (hc.burn > 0 ? 'frost' : null) : hc.mint >= 0.9 ? 'mint' : null,
+    jokers: cards('s').filter((x) => x.code === JOKER).map((x) => `${x.key}=${jokerValueOf(x.cell)}`),
     dealerPlate: w.signs[LABEL.house]?.sub ?? '',
     seats,
     print: scene.print!.lines,
@@ -214,8 +221,16 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
   const drunk = active(EVENT.drunk)?.params.variant as 'hit_to_18' | 'stand_on_15' | undefined
   const chaos = you?.chaos_hand ?? []
   const open = (view.phase === 'betting' && !mine.hands.length && !mine.eliminated) || view.phase === 'discarding'
+  // Carta virada for my eyes only: the hole card lies face down, frosted
+  const shown = view.phase === 'playing' && d.cards.length >= 2 ? d.hole_shown : null
   return {
-    dealer: [...d.cards, ...Array.from({ length: d.hidden }, () => null)],
+    dealer: [...d.cards, ...Array.from({ length: d.hidden }, () => null)].map((x, k) => (k === 1 && shown === 'you' ? null : x)),
+    hole: shown === 'all' ? 'mint' : shown === 'you' ? 'frost' : null,
+    jokers: view.seats.flatMap((s) => s.hands.flatMap((h, hi) => {
+      if (h.surrendered) return []
+      let j = 0
+      return h.cards.flatMap((x, k) => (x === '**' ? [`s${s.seat}:${hi}:${k}=${h.joker_values[j++] ?? 11}`] : []))
+    })).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })),
     dealerPlate: !d.cards.length || d.total === null ? '' : d.hidden === 0 && d.total > view.target ? `bust ${d.total}` : String(d.total),
     seats: view.seats.map((s): SeatSnapshot => ({
       seat: s.seat,

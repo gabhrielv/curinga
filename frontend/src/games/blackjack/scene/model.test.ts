@@ -15,7 +15,7 @@ const mine = (v: BlackjackView, seat = 2) => v.seats[seat]!.hands
 describe('the rules and marks a view gives the table', () => {
   it('no event: the house rules, nothing marked', () => {
     const m = at('gala_activation', (v) => v.events.active.length === 0)
-    expect(m.rules).toEqual({ gala: false, surrender: false, freeSplit: false, five: false, faceUp: null, joker: false })
+    expect(m.rules).toEqual({ gala: false, surrender: false, freeSplit: false, five: false, faceUp: null, mirror: false, joker: false })
     expect(m.marks).toEqual({ extraHands: 0, fiveLit: 0 })
   })
 

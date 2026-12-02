@@ -4,8 +4,9 @@ import { Q } from '../../kit/render/math'
 import { touching } from '../../kit/scene/fit'
 import { footprints } from './fit'
 import { CARD_W, REFERENCE_SIZES } from './layout'
-import { expected, makeTable, NAMES, SCENARIOS, type ScenarioName, tableOf, type Table, WORDS } from './harness'
-import { dealerKey, dealerPose, faceDown, handKey, STAKE_KEY, stagePose, stakePose } from './place'
+import { buildDraws } from './build'
+import { expected, makeScene, makeTable, NAMES, SCENARIOS, type ScenarioName, tableOf, type Table, WORDS } from './harness'
+import { dealerKey, dealerPose, faceCell, faceDown, handKey, jokerValueOf, STAKE_KEY, stagePose, stakePose } from './place'
 import { myLines } from './labels'
 import { HOUSE_RULES, printLines } from './print'
 
@@ -937,6 +938,161 @@ describe('Divisão livre: the blade, the small circles, up to four hands of mine
 
   it('reduced motion: the blade, the split and four hands land at once and end equal to the view', async () => {
     for (const name of ['free_activation', 'free_split_four', 'free_split_middle'] as const) {
+      const { t, sc, views } = table(name, { reduced: true })
+      for (const v of views) {
+        t.ctl.apply(v, {})
+        await idle(t)
+        expect(t.scene.world.flyers, name).toEqual([])
+        expect(tableOf(t.scene), name).toEqual(expected(v, sc.seat))
+      }
+    }
+  })
+})
+
+describe('Carta virada and the Curinga', () => {
+  const hole = (t: Table) => t.scene.world.cards.get(dealerKey(1))!
+  const watch = async (t: Table, view: (typeof SCENARIOS)[ScenarioName]['views'][number], each: () => void) => {
+    t.ctl.apply(view, {})
+    for (let i = 0; i < 600 && t.ctl.busy; i++) { await t.tick(0.03); each() }
+    await t.playAll()
+  }
+  const jokerValue = jokerValueOf
+
+  it("Carta virada for everyone: the hole card comes face up with a mint edge and no peek; on the crupiê's turn it only lights", async () => {
+    const { t, views } = table('face_up_all')
+    await t.feed(views.slice(0, 6))
+    t.beats.length = 0
+    await t.feed([views[6]!])
+    const o = hole(t)
+    expect([faceDown(o.q), o.code, o.mint]).toEqual([false, '7H', 1])
+    expect(steps(t, 'peek')).toEqual([])
+    expect(steps(t, 'deal')[0]!.cards).toContain('7H')
+    expect(steps(t, 'mirror').map((b) => b.text)).toEqual(['glint'])
+    await t.feed(views.slice(7, 12))
+    t.beats.length = 0
+    // until it has lit (the sweep then takes every card face down)
+    let down = false
+    await watch(t, views[12]!, () => { const c = t.scene.world.cards.get(dealerKey(1)); if (!steps(t, 'hole').length && c?.vis && faceDown(c.q)) down = true })
+    expect(down).toBe(false)
+    expect(steps(t, 'hole').map((b) => b.text)).toEqual(['lit'])
+  })
+
+  it("my Carta virada: the hole card lies face down as frosted glass with its face behind it, the cartouche says only I see it; on the crupiê's turn the glass clears, then it turns", async () => {
+    const { t, views } = table('face_up_mine')
+    await t.feed(views.slice(0, 6))
+    t.beats.length = 0
+    await t.feed([views[6]!])
+    const o = hole(t)
+    expect([faceDown(o.q), o.cell, o.burn, o.mint]).toEqual([true, faceCell('7H'), 1, 0.8])
+    expect(t.cartouches.some((c) => c.message === 'short blackjack.face_up me')).toBe(true)
+    // the house still peeks under its ten
+    expect(steps(t, 'peek')).toHaveLength(1)
+    await t.feed(views.slice(7, 12))
+    let clearFirst: boolean | null = null
+    await watch(t, views[12]!, () => { const c = t.scene.world.cards.get(dealerKey(1)); if (clearFirst === null && c?.vis && !faceDown(c.q)) clearFirst = c.burn === 0 })
+    expect(clearFirst).toBe(true)
+  })
+
+  it("the crupiê's natural under the Carta virada: open, it shows at once with no peek; frosted, the glass clears before it turns", async () => {
+    for (const [shown, bends] of [['all', false], ['you', true]] as const) {
+      const sc = SCENARIOS.dealer_natural
+      const views = sc.views.map((v) => (v.phase === 'betting' && !v.last_round ? { ...v, dealer: { ...v.dealer, hole_shown: shown } } : v))
+      const t = makeTable({ seat: sc.seat })
+      await t.feed(views.slice(0, 6))
+      t.beats.length = 0
+      let bent = false, turnedFrosted = false
+      await watch(t, views[6]!, () => {
+        const c = t.scene.world.cards.get(dealerKey(1))
+        if (!c?.vis || steps(t, 'sweep').length) return
+        if (c.bend > 0.5) bent = true
+        if (!faceDown(c.q) && c.burn > 0) turnedFrosted = true
+      })
+      expect(steps(t, 'peek').map((b) => b.text), shown).toEqual(['natural'])
+      expect(bent, shown).toBe(bends)
+      expect(steps(t, 'hole').map((b) => b.text), shown).toEqual(shown === 'all' ? [] : ['fast'])
+      expect(turnedFrosted, shown).toBe(false)
+    }
+  })
+
+  it("another seat's Carta virada: an ordinary back for me, and the mirror by the crupiê's box", async () => {
+    const { t, views } = table('face_up_other')
+    await t.feed(views.slice(0, 7))
+    const o = hole(t)
+    expect([faceDown(o.q), o.cell === o.back, o.burn, o.mint]).toEqual([true, true, 0, 0])
+    expect(t.cartouches.some((c) => c.message?.includes('face_up'))).toBe(false)
+    expect(t.scene.table!.objects.mirror).toBe(1)
+  })
+
+  it("the frosted hole card keeps its face out of other seats' frames", () => {
+    const v = SCENARIOS.face_up_mine.views[6]!
+    const frame = (seat: number, view: typeof v) => {
+      const scene = makeScene()
+      scene.snap(view, seat, NAMES)
+      return buildDraws(scene.world, scene.table!, scene.layout!.scale).filter((d) => d.mesh === 'card').flatMap((d) => d.items)
+    }
+    // mine: face down, its face's cell behind the frost
+    expect(frame(2, v).some((it) => it.a?.[0] === faceCell('7H') && it.b?.[3] === 1)).toBe(true)
+    // seat 3's view of the same table: the hole card hidden, nothing of its face anywhere
+    const theirs: typeof v = { ...v, you: { ...v.you!, seat: 3 }, dealer: { ...v.dealer, cards: ['TC'], hidden: 1, hole_shown: null, total: 10 } }
+    expect(frame(3, theirs).some((it) => it.a?.[0] === faceCell('7H'))).toBe(false)
+  })
+
+  it('the Curinga: my joker leaves the shoe with the bell, shows 11 at the deal, then clicks down to 7 a step at a time after the 9', async () => {
+    const { t, views } = table('joker_dealt')
+    await t.feed(views.slice(0, 6))
+    const O = t.scene.table!.objects, joker = () => t.scene.world.cards.get(handKey(2, 0, 0))!
+    let swung = false
+    await watch(t, views[6]!, () => { if (O.bellSwing > 0) swung = true })
+    expect(swung).toBe(true)
+    expect(jokerValue(joker().cell)).toBe(11)
+    await t.feed(views.slice(7, 9))
+    t.beats.length = 0
+    const seen: number[] = []
+    await watch(t, views[9]!, () => { const v = jokerValue(joker().cell); if (seen.at(-1) !== v) seen.push(v) })
+    expect(seen).toEqual([11, 10, 9, 8, 7])
+    expect(steps(t, 'joker').map((b) => b.text)).toEqual(['s2:7'])
+    // a snap shows the value at once
+    const snap = makeScene()
+    snap.snap(views[9]!, 2, NAMES)
+    expect(jokerValue(snap.world.cards.get(handKey(2, 0, 0))!.cell)).toBe(7)
+  })
+
+  it("the bots' jokers click too, each in its own column", async () => {
+    const { t, sc, views } = table('joker_bot')
+    await t.feed(views.slice(0, 8))
+    t.beats.length = 0
+    await t.feed([views[8]!])
+    expect(steps(t, 'joker').map((b) => b.text)).toEqual(['s0:3'])
+    expect(tableOf(t.scene)).toEqual(expected(views[8]!, sc.seat))
+  })
+
+  it('the Curinga and a king sign as a blackjack', async () => {
+    const { t, views } = table('joker_natural')
+    await t.feed(views.slice(0, -1))
+    t.ladderLog.length = 0
+    await t.feed([views.at(-1)!])
+    expect(t.ladderLog.filter((b) => b.step === 'rung').map((b) => b.text)).toEqual(['blackjack'])
+  })
+
+  it('the bell comes in with the Curinga and goes when it ends; the mirror with the Carta virada', async () => {
+    for (const [id, obj, beat] of [['blackjack.joker', 'bell', 'bell'], ['blackjack.face_up', 'mirror', 'mirror']] as const) {
+      // joker_activation's event, renamed for the mirror
+      const views = SCENARIOS.joker_activation.views.map((v) => ({ ...v, events: { ...v.events, active: v.events.active.map((e) => ({ ...e, id })) } }))
+      const t = makeTable({ seat: 2 })
+      const on = (v: (typeof views)[number]) => v.events.active.length > 0
+      const enter = views.findIndex(on), leave = views.findIndex((v, i) => i > enter && !on(v))
+      await t.feed(views.slice(0, enter))
+      t.beats.length = 0
+      await t.feed([views[enter]!])
+      expect(steps(t, beat).map((b) => b.text), id).toEqual(['in'])
+      expect(t.scene.table!.objects[obj], id).toBe(1)
+      await t.feed(views.slice(enter + 1, leave + 1))
+      expect(t.scene.table!.objects[obj], id).toBe(0)
+    }
+  })
+
+  it('reduced motion: the open hole card, the frost and the jokers land at once and end equal to the view', async () => {
+    for (const name of ['face_up_all', 'face_up_mine', 'joker_dealt', 'joker_bot'] as const) {
       const { t, sc, views } = table(name, { reduced: true })
       for (const v of views) {
         t.ctl.apply(v, {})

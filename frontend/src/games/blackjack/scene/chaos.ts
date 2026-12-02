@@ -2,7 +2,8 @@
  * round's boundary expired events leave and new ones enter (the Limite móvel's dial clicks a number
  * at a time, the drunk dealer's whisky stands by the shoe, the cursed shoe smokes, the SEGURO tokens
  * fly to every seat that gained a use, the gala's champagne bucket grows under the shoe and the lamp
- * warms, the Divisão livre's blade slides out of the shoe to my circle), and the felt's print burns
+ * warms, the Divisão livre's blade slides out of the shoe to my circle, the Carta virada's mirror and the
+ * Curinga's bell grow in), and the felt's print burns
  * and reprints; a card played while bets are open flies to the cartouche (a bot's shows on the stage
  * with its plate first); the Draft's card stands in the crupiê's box. The rules stay the server's: this only stages what the views say. */
 
@@ -41,6 +42,8 @@ export async function boundary(st: Stage, prev: BlackjackView, next: BlackjackVi
     if (e.id === EVENT.gala) { st.track(gsap.to(t.objects, { bucket: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })); w.lamp.tcol = [...LAMP_HOUSE] }
     if (e.id === EVENT.flag) { Object.assign(t.objects, { flagWave: 0, flagUp: 0, flagLift: 0 }); st.track(gsap.to(t.objects, { flag: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })) }
     if (e.id === EVENT.free) { t.objects.bladeAt = null; st.track(gsap.to(t.objects, { blade: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })) }
+    if (e.id === EVENT.faceUp) st.track(gsap.to(t.objects, { mirror: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' }))
+    if (e.id === EVENT.joker) { t.objects.bellSwing = 0; st.track(gsap.to(t.objects, { bell: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })) }
   }
   for (const e of started) {
     st.hooks.fire()
@@ -77,6 +80,23 @@ export async function boundary(st: Stage, prev: BlackjackView, next: BlackjackVi
       st.beat('flag')
     }
     if (e.id === EVENT.free) await bladeIn(st)
+    if (e.id === EVENT.faceUp) {
+      // the peek mirror grows in by the crupiê's medallion and catches the light
+      const [mx, mz] = st.c.objects.mirror
+      st.track(gsap.fromTo(t.objects, { mirror: 0 }, { mirror: 1, duration: w.reduced ? 0.001 : 0.6, ease: 'back.out(2)' }))
+      if (!w.reduced) gsap.delayedCall(0.3, () => { burst(w, [mx, 0.12, mz], 6, 'glint', { sp0: 0.05, sp1: 0.4 }); sound('lens') })
+      st.beat('mirror', { text: 'in' })
+    }
+    if (e.id === EVENT.joker) {
+      // the bell grows in at the shoe's foot and rings
+      const [bx, bz] = st.c.objects.bell
+      st.track(gsap.fromTo(t.objects, { bell: 0 }, { bell: 1, duration: w.reduced ? 0.001 : 0.5, ease: 'back.out(2)' }))
+      if (!w.reduced) {
+        gsap.delayedCall(0.2, () => { sound('bell'); st.track(gsap.fromTo(t.objects, { bellSwing: 1 }, { bellSwing: 0, duration: 1.0 })) })
+        burst(w, [bx, 0.3, bz], 14, 'mint', { sp0: 0.2, sp1: 1.0 })
+      }
+      st.beat('bell', { text: 'in' })
+    }
   }
   // the bust insurance acts at once: a use for every seat that gained one
   const gained = next.seats.filter((s) => !s.eliminated && s.insurance_uses > (prev.seats[s.seat]?.insurance_uses ?? 0)).map((s) => s.seat)
