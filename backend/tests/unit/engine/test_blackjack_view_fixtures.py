@@ -417,6 +417,16 @@ def _flag_bot(sc: Scenario) -> None:
     assert bot["outcome"] == "surrender" and bot["refund"] == 25
 
 
+def _flag_ends_round(sc: Scenario) -> None:
+    # my surrender is the round's last action: its view already settled the round
+    i = sc["steps"].index("5:surrender")
+    assert "surrender" in sc["views"][i - 1]["you"]["legal"]
+    view = sc["views"][i]
+    assert view["phase"] == "betting" and view["last_round"]["round"] == 1
+    (out,) = my_hands(sc)
+    assert out["outcome"] == "surrender" and out["refund"] == 25 and out["delta"] == -25
+
+
 def _flag_and_five(sc: Scenario) -> None:
     assert ids(sc["views"][0]["events"]["active"]) == [WHITE_FLAG, FIVE_CARD_RULE]
 
@@ -549,6 +559,7 @@ POINTS: dict[str, Callable[[Scenario], None]] = {
     "flag_activation": _activation(WHITE_FLAG, _flag),
     "flag_me": _flag_me,
     "flag_bot": _flag_bot,
+    "flag_ends_round": _flag_ends_round,
     "flag_and_five": _flag_and_five,
     "free_activation": _activation(FREE_SPLIT, _free),
     "free_split_differ": _free_split_differ,

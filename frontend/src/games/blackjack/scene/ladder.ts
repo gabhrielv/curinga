@@ -55,12 +55,12 @@ export function myRound(last: LastRound, seat: number, o: { target: number; stre
   }
 }
 
-export type Rung = 'lose' | 'push' | 'bust' | 'win' | 'dealer_bust' | 'double' | 'twenty_one' | 'blackjack'
+export type Rung = 'lose' | 'push' | 'bust' | 'surrender' | 'win' | 'dealer_bust' | 'double' | 'twenty_one' | 'blackjack'
 
 /** The rung a hand plays: the first that fits, in the mockup's order (blackjack, the double, 21 in
  * three or more cards, the common win with or without the crupiê's bust). */
 export function rungOf(h: MyHand, target: number, dealerBust: boolean): Rung {
-  if (h.outcome === 'lose' || h.outcome === 'push' || h.outcome === 'bust' || h.outcome === 'blackjack') return h.outcome
+  if (h.outcome === 'lose' || h.outcome === 'push' || h.outcome === 'bust' || h.outcome === 'surrender' || h.outcome === 'blackjack') return h.outcome
   if (h.doubled) return 'double'
   if (h.total === target && h.cards.length >= 3) return 'twenty_one'
   return dealerBust ? 'dealer_bust' : 'win'
@@ -121,10 +121,12 @@ class Ladder {
     const st = this.st, r = this.r
     for (const [h, hd] of r.hands.entries()) {
       const rung = rungOf(hd, r.target, r.dealerBust)
-      if (rung !== 'bust') this.log('rung', { text: rung })
+      // a bust's chips and a surrender's went when it happened: no rung
+      const gone = rung === 'bust' || rung === 'surrender'
+      if (!gone) this.log('rung', { text: rung })
       if (rung === 'push') await this.push(h)
       else if (rung === 'lose') await this.lose(h)
-      else if (rung !== 'bust') await this.win(h, hd, rung)
+      else if (!gone) await this.win(h, hd, rung)
       if (hd.toll > 0) await this.toll(hd.toll)
       st.beat('mine', { text: hd.outcome, sig: !this.w.instant })
     }

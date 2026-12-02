@@ -27,6 +27,7 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
     switch (e.kind) {
       case 'deal': return k('live.deal', { round: e.round })
       case 'act': return k(`live.act.${e.act}`, { name: nameOf(e.seat), total: e.total })
+      case 'surrender': return k('live.surrender', { name: nameOf(e.seat), refund: format(e.refund) })
       case 'dealer': return e.natural ? k('live.dealerNatural') : k(e.busted ? 'live.dealerBust' : 'live.dealer', { total: e.total })
       case 'result': return e.delta > 0 ? k('live.won', { name: nameOf(e.seat), amount: format(e.delta) }) : e.delta < 0 ? k('live.lost', { name: nameOf(e.seat), amount: format(-e.delta) }) : k('live.push', { name: nameOf(e.seat) })
       case 'event': return k(e.on ? 'live.eventOn' : 'live.eventOff', { name: card(e.id, e.params) })
@@ -89,7 +90,7 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
     marked: (who) => (who === null ? k('markedMe') : k('marked', { name: who })),
     insured: k('insured'),
     discarded: (id) => k('discarded', { name: t(`blackjack.table.face.${short(id)}.name`) }),
-    drag: { double: t('blackjack.double'), split: t('blackjack.split'), either: k('hud.splitOrDouble') },
+    drag: { double: t('blackjack.double'), split: t('blackjack.split'), either: k('hud.splitOrDouble'), surrender: t('blackjack.surrender') },
     draft: (id) => k('draft', { name: t(`blackjack.table.face.${short(id)}.name`) }),
     toll: (n) => k('toll', { amount: format(n) }),
     peek: k('peek'),
@@ -102,6 +103,7 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
     both: k('ladder.both'),
     streak: (n) => k('ladder.streak', { n }),
     fiveStamp: k('ladder.five'),
+    surrender: { act: k('surrender.act'), done: (refund) => k('surrender.done', { refund }), mine: k('surrender.mine'), message: (refund) => k('surrender.message', { refund }) },
     live,
   }
 }

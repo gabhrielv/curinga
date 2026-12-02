@@ -32,7 +32,7 @@ export interface BarProps {
  * The bar of brass and lacquer plates at the foot (spec §5.5, §5.6). Bets open: Repetir while my
  * circle is empty (unlit with no bet before), Limpar in bordeaux once it holds chips, Apostar N lit
  * from the minimum. My decision: Pedir, Parar, Dobrar on two cards only (unlit when not legal),
- * Dividir and Seguro only when legal. A bust waiting: Usar seguro and Deixar. Every plate follows
+ * Dividir, Seguro and the ivory Render (Bandeira branca) only when legal. A bust waiting: Usar seguro and Deixar. Every plate follows
  * `you.legal`; the table never decides a rule.
  */
 export const Bar = forwardRef<HTMLDivElement, BarProps>(function Bar(p, ref) {
@@ -54,6 +54,7 @@ export const Bar = forwardRef<HTMLDivElement, BarProps>(function Bar(p, ref) {
     if (has('split')) plate('split', k('split'), act('split'))
     if (p.twoCards) plate('double', k('double'), act('double'), { disabled: !has('double') })
     if (has('use_insurance')) plate('insure', k('table.hud.insure'), act('use_insurance'), { tone: 'chaos' })
+    if (has('surrender')) plate('surrender', k('surrender'), act('surrender'), { tone: 'ivory' })
     plate('stand', k('stand'), act('stand'), { disabled: !has('stand') })
     plate('hit', k('hit'), act('hit'), { tone: 'primary', disabled: !has('hit') })
   } else if (p.mode === 'over') {
@@ -100,19 +101,21 @@ export function MeLine({ balance, gain, lines, format }: {
 
 /** The pill of whose turn it is, right over my cards (spec §5.6): its words and the server's seconds
  * left (the last five in red, with a tick on my decision), whose turn it is, or a moment the table stages. */
-export function TurnPill({ label, strong, deadline, bottom, warn }: {
+export function TurnPill({ label, strong, deadline, bottom, right, warn }: {
   label: string
   /** The words that stand out after the label ("Vez de <b>Bia</b>"), instead of the seconds. */
   strong?: string
   deadline?: number
   bottom: number
+  /** Its right edge, in px, when something on the felt stands under its place (the white flag). */
+  right?: number
   warn: boolean
 }) {
   const left = useSecondsLeft(deadline)
   const late = left !== null && left <= 5
   useEffect(() => { if (warn && left !== null && left > 0 && left <= 5) sound('warn') }, [warn, left])
   return (
-    <div className="bj-turn" role="timer" data-late={late ? '' : undefined} style={{ bottom }}>
+    <div className="bj-turn" role="timer" data-late={late ? '' : undefined} style={right === undefined ? { bottom } : { bottom, right }}>
       {label} <b>{strong ?? (deadline === undefined ? '' : left ?? '')}</b>
     </div>
   )

@@ -290,3 +290,98 @@ describe('only on my turn, and only what is legal', () => {
     expect(g.acts).toEqual([])
   })
 })
+
+describe('Bandeira branca: a tap on the flag, or the casino line drawn behind my bet', () => {
+  // flag_me at my decision: two cards, the white flag standing by my circle
+  const FLAG = ['hit', 'stand', 'double', 'surrender'], NO_FLAG = ['hit', 'stand', 'double']
+  const flagMe = () => signals('flag_me', 8, FLAG)
+
+  it('a tap within 30 px of the flag surrenders, only while it is legal, and starts no pair of taps', async () => {
+    const g = await flagMe()
+    const at = g.t.scene.flagPoint()!
+    expect(at).not.toBeNull()
+    g.tap([at[0] + 20, at[1] + 10])
+    expect(g.acts).toEqual(['surrender'])
+    // 40 px off it is the felt; with surrender not legal the flag is only felt
+    const near: [number, number] = [at[0] - 40, at[1] - 10]
+    expect(g.t.scene.overCircle(...near) || g.t.scene.overMyHand(...near)).toBe(false)
+    now += 2000
+    g.tap(near)
+    g.allow(NO_FLAG)
+    now += 2000
+    g.tap(at)
+    expect(g.acts).toEqual(['surrender'])
+    // a tap on the flag, then one on the felt beside it: no Pedir
+    g.allow(FLAG)
+    now += 2000
+    const beside: [number, number] = [at[0] - 35, at[1]]
+    expect(g.t.scene.overFlag(...beside) || g.t.scene.overCircle(...beside) || g.t.scene.overMyHand(...beside)).toBe(false)
+    g.tap(at)
+    now += 100
+    g.tap(beside)
+    expect(g.acts).toEqual(['surrender', 'surrender'])
+    // two such taps on the felt are a Pedir
+    now += 2000
+    g.tap(g.felt)
+    now += 100
+    g.tap([g.felt[0] - 35, g.felt[1]])
+    expect(g.acts).toEqual(['surrender', 'surrender', 'hit'])
+  })
+
+  it('no flag on the table, no flag to tap', async () => {
+    const g = await signals('hit_stand_win', 8, FLAG)
+    expect(g.t.scene.flagPoint()).toBeNull()
+    expect(g.t.scene.overFlag(...g.felt)).toBe(false)
+  })
+
+  it('my pile drawn sideways from my circle, past 50 px and under 18 px up or down, surrenders: the label says Render and no chip rides', async () => {
+    const g = await flagMe()
+    g.down(g.ring)
+    expect(g.labels.at(-1)).toBe('Dobrar')
+    g.move([g.ring[0] - 60, g.ring[1] + 6])
+    expect(g.labels.at(-1)).toBe('Render')
+    expect(g.lifted()).toBe(0)
+    g.up([g.ring[0] - 62, g.ring[1] + 6])
+    expect(g.acts).toEqual(['surrender'])
+    expect(sound).toHaveBeenCalledWith('whoosh', 0.25, 700, 2000, 0.1)
+  })
+
+  it('a line too steep or too short is the double it was; a line begun before surrender was legal does not count', async () => {
+    const g = await flagMe()
+    g.down(g.ring); g.move([g.ring[0] - 60, g.ring[1] - 30]); g.up([g.ring[0] - 60, g.ring[1] - 30])
+    g.down(g.ring); g.move([g.ring[0] - 45, g.ring[1]]); g.up([g.ring[0] - 45, g.ring[1]])
+    expect(g.acts).toEqual(['double', 'double'])
+    g.allow(NO_FLAG)
+    g.down(g.ring)
+    g.allow(FLAG)
+    g.move([g.ring[0] - 60, g.ring[1]])
+    expect(g.labels.at(-1)).toBe('Dobrar')
+    expect(g.lifted()).toBeGreaterThan(0)
+    g.up([g.ring[0] - 60, g.ring[1]])
+    expect(g.acts).toEqual(['double', 'double', 'double'])
+  })
+
+  it('with only surrender legal my pile still answers the line, and nothing else', async () => {
+    const g = await flagMe()
+    g.allow(['hit', 'stand', 'surrender'])
+    g.down(g.ring)
+    expect(g.labels.at(-1)).toBe('Render')
+    // a steep drag first, then the line: the drag stays, and the line counts
+    g.move([g.ring[0] - 10, g.ring[1] - 30])
+    expect(g.labels.at(-1)).toBe('Render')
+    g.move([g.ring[0] - 70, g.ring[1] + 4])
+    g.up([g.ring[0] - 70, g.ring[1] + 4])
+    expect(g.acts).toEqual(['surrender'])
+    // a drag that ends steep asks for nothing
+    g.down(g.ring); g.move([g.ring[0] - 60, g.ring[1] - 40]); g.up([g.ring[0] - 60, g.ring[1] - 40])
+    expect(g.acts).toEqual(['surrender'])
+  })
+
+  it('off my turn neither the flag nor the line fires', async () => {
+    const g = await flagMe()
+    g.allow([])
+    g.tap(g.t.scene.flagPoint()!)
+    g.down(g.ring); g.move([g.ring[0] - 60, g.ring[1]]); g.up([g.ring[0] - 60, g.ring[1]])
+    expect(g.acts).toEqual([])
+  })
+})

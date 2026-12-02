@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Q } from '../../kit/render/math'
 import { touching } from '../../kit/scene/fit'
 import { footprints } from './fit'
-import { REFERENCE_SIZES } from './layout'
+import { CARD_W, REFERENCE_SIZES } from './layout'
 import { expected, makeTable, NAMES, SCENARIOS, type ScenarioName, tableOf, type Table, WORDS } from './harness'
-import { dealerKey, dealerPose, faceDown, handKey, STAKE_KEY, stakePose } from './place'
+import { dealerKey, dealerPose, faceDown, handKey, STAKE_KEY, stagePose, stakePose } from './place'
+import { myLines } from './labels'
 import { HOUSE_RULES, printLines } from './print'
 
 beforeEach(() => { vi.useFakeTimers(); gsap.ticker.remove(gsap.updateRoot) })
@@ -520,6 +521,17 @@ describe('chaos as objects', () => {
     expect(Math.abs(yawOf(five.t.scene.world.cards.get(handKey(2, 0, 0))!.q))).toBeCloseTo(0.32, 6)
   })
 
+  it('reduced motion: my surrender lifts and waves no flag, and still ends equal to the view', async () => {
+    const { t, sc, views } = table('flag_me', { reduced: true })
+    const i = views.findIndex((v) => v.seats[2]!.hands[0]?.surrendered)
+    for (const v of views.slice(0, i + 1)) { t.ctl.apply(v, {}); await idle(t) }
+    expect(steps(t, 'surrender')).toHaveLength(1)
+    const O = t.scene.table!.objects
+    expect(O.flag).toBe(1)
+    expect([O.flagUp, O.flagWave, O.flagLift]).toEqual([0, 0, 0])
+    expect(tableOf(t.scene)).toEqual(expected(views[i]!, sc.seat))
+  })
+
   it('the deal lights a dot of the five-card rule as each of my cards lands', async () => {
     const { t, views } = table('five_cards')
     const deal = views.findIndex((v) => v.phase === 'playing')
@@ -529,6 +541,110 @@ describe('chaos as objects', () => {
     // one repaint per card of mine (the reconcile then finds nothing new to paint)
     expect(t.scene.renderer.prints.slice(prints).map((p) => p.burn)).toEqual([false, false])
     expect(t.scene.model!.marks.fiveLit).toBe(2)
+  })
+
+  it('the white flag comes in by my circle waving, stands still, and goes when the event ends', async () => {
+    const { t, views } = table('flag_activation')
+    const on = (v: (typeof views)[number]) => v.events.active.some((e) => e.id === 'blackjack.white_flag')
+    const enter = views.findIndex(on), leave = views.findIndex((v, i) => i > enter && !on(v))
+    await t.feed(views.slice(0, enter))
+    t.beats.length = 0
+    await t.feed([views[enter]!])
+    expect(steps(t, 'flag')).toHaveLength(1)
+    const O = t.scene.table!.objects
+    expect(O.flag).toBe(1)
+    // at rest it waves no more: the wave runs down with the clock
+    expect(O.flagWave).toBe(0)
+    O.flagWave = 1
+    t.scene.step(0.4)
+    expect(O.flagWave).toBeCloseTo(0.6, 6)
+    await t.feed(views.slice(enter + 1, leave + 1))
+    expect(O.flag).toBe(0)
+  })
+
+  it('my surrender: the flag lifts and waves, my cards go to the crupiê, half my bet comes back to my balance', async () => {
+    const { t, sc, views } = table('flag_me')
+    const i = views.findIndex((v) => v.seats[2]!.hands[0]?.surrendered)
+    await t.feed(views.slice(0, i))
+    t.beats.length = 0
+    t.balances.length = 0
+    t.gains.length = 0
+    t.ctl.apply(views[i]!, {})
+    await t.tick(0.25)
+    expect(t.scene.table!.objects.flagLift).toBeGreaterThan(0.5)
+    expect(t.scene.table!.objects.flagWave).toBeGreaterThan(1)
+    await t.playAll()
+    expect(steps(t, 'surrender').map((b) => b.text)).toEqual(['s2'])
+    // 25 to the bank, 25 back: my balance runs from my chips less my bet up by the refund
+    expect(t.balances).toEqual([[950, 975]])
+    expect(t.gains).toEqual([-25])
+    expect(t.cartouches.some((c) => c.message === 'msg rendeu 25')).toBe(true)
+    // my cards and my chips are off the table; my lines say so
+    const snap = tableOf(t.scene)
+    expect(snap.seats[2]!.hands).toEqual([])
+    expect(snap.piles).toEqual([0, 0])
+    expect(snap).toEqual(expected(views[i]!, sc.seat))
+    expect(myLines(t.scene.model!, 10, WORDS)).toEqual(['Aposta 50', 'Rendeu'])
+    // the flag settles back down
+    expect(t.scene.table!.objects.flagLift).toBe(0)
+    // the round's end: no rung for my hand, and my balance does not run again
+    t.balances.length = 0
+    await t.feed(views.slice(i + 1))
+    expect(t.ladderLog.filter((b) => b.step === 'rung')).toEqual([])
+    expect(t.balances).toEqual([])
+    expect(tableOf(t.scene)).toEqual(expected(views.at(-1)!, sc.seat))
+  })
+
+  it("a bot's surrender: Rende on its tag, its cards on the middle stage, then to the crupiê, and what came back on its tag", async () => {
+    const { t, sc, views } = table('flag_bot')
+    const i = views.findIndex((v) => v.seats[0]!.hands[0]?.surrendered)
+    await t.feed(views.slice(0, i))
+    t.beats.length = 0
+    await t.feed([views[i]!])
+    expect(steps(t, 'surrender').map((b) => b.text)).toEqual(['s0'])
+    expect(steps(t, 'say').map((b) => b.text)).toEqual(['s0:rende', 's0:rendeu 25'])
+    expect(steps(t, 'onStage').map((b) => b.text)).toEqual(['s0 surrender'])
+    const order = t.beats.map((b) => b.step)
+    expect(order.indexOf('onStage')).toBeLessThan(order.indexOf('surrender'))
+    expect(tableOf(t.scene).seats[0]!.hands).toEqual([])
+    expect(tableOf(t.scene)).toEqual(expected(views[i]!, sc.seat))
+  })
+
+  it("a bot's two cards lie side by side on the stage, and turn down there before they slide off", async () => {
+    const { t, views } = table('flag_bot')
+    const i = views.findIndex((v) => v.seats[0]!.hands[0]?.surrendered)
+    await t.feed(views.slice(0, i))
+    const w = t.scene.world, c = t.scene.layout!
+    const [a, b] = [0, 1].map((k) => w.cards.get(handKey(0, 0, k))!)
+    t.ctl.apply(views[i]!, {})
+    // on the stage: apart, face up, at the stage's line
+    await t.tick(0.55)
+    const sp = stagePose(c)
+    expect(Math.abs(a!.p[0] - b!.p[0])).toBeGreaterThan(CARD_W * a!.s)
+    for (const o of [a!, b!]) { expect(o.p[2]).toBeCloseTo(sp.p[2], 2); expect(faceDown(o.q)).toBe(false) }
+    // they stay face up 0.45 s after the second lands, then turn down there, not back at the seat
+    await t.tick(0.3)
+    for (const o of [a!, b!]) expect(faceDown(o.q)).toBe(false)
+    await t.tick(0.4)
+    for (const o of [a!, b!]) { expect(faceDown(o.q)).toBe(true); expect(o.p[2]).toBeCloseTo(sp.p[2], 2); expect(Math.abs(o.p[0])).toBeLessThan(1) }
+    await t.playAll()
+  })
+
+  it('stages my surrender and the settlement from one view', async () => {
+    const { t, sc, views } = table('flag_ends_round')
+    await t.feed(views.slice(0, -1))
+    t.beats.length = 0
+    t.ladderLog.length = 0
+    t.balances.length = 0
+    const end = views.at(-1)!
+    await t.feed([end])
+    const order = t.beats.map((b) => b.step)
+    expect(steps(t, 'surrender').map((b) => b.text)).toEqual(['s5'])
+    expect(order.indexOf('surrender')).toBeLessThan(order.indexOf('hole'))
+    // a surrendered hand plays no rung at the settlement, and my balance runs once, to the view's chips
+    expect(t.ladderLog.filter((b) => b.step === 'rung')).toEqual([])
+    expect(t.balances).toEqual([[950, end.seats[5]!.chips]])
+    expect(tableOf(t.scene)).toEqual(expected(end, sc.seat))
   })
 
   it("a dot of the five-card rule lit by a card repaints my circle without burning", async () => {
@@ -630,8 +746,8 @@ describe('the table\'s whole run', () => {
   }, 60_000)
 
   it('reduced motion: no shake, zoom or flying chips, the print swaps, and the table still ends equal to the view', async () => {
-    for (const name of ['others_hit_double_bust_split', 'moving_19', 'insurance_granted'] as const) {
-      const { t, views } = table(name, { reduced: true })
+    for (const name of ['others_hit_double_bust_split', 'moving_19', 'insurance_granted', 'flag_me', 'flag_bot', 'flag_ends_round'] as const) {
+      const { t, sc, views } = table(name, { reduced: true })
       for (const v of views) {
         t.ctl.apply(v, {})
         await idle(t)
@@ -639,7 +755,7 @@ describe('the table\'s whole run', () => {
         expect(w.fx.trauma).toBe(0)
         expect(w.fx.zoom).toBe(0)
         expect(w.flyers).toEqual([])
-        expect(tableOf(t.scene), name).toEqual(expected(v, 2))
+        expect(tableOf(t.scene), name).toEqual(expected(v, sc.seat))
       }
       expect(t.scene.renderer.prints.every((p) => !p.burn)).toBe(true)
     }

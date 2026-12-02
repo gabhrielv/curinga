@@ -54,8 +54,8 @@ export interface Table21 {
   /** The mint light under a chaos object. */
   lights: { shoe: Mark; glass: Mark; stake: Mark }
   /** The wave's chaos objects, each grown in (1) or gone (0): the champagne bucket, the white flag (it
-   * rises while `flagLift` lasts and waves while `flagWave` runs down), the brass blade (`bladeAt` while
-   * it moves), the peek mirror, the bell (it swings while `bellSwing` lasts). */
+   * waves while `flagWave` runs down, and rises by `flagLift` while `flagUp` runs down), the brass blade
+   * (`bladeAt` while it moves), the peek mirror, the bell (it swings while `bellSwing` lasts). */
   objects: WaveObjects
   /** The label cells whose words changed since they were last engraved. */
   dirty: Set<number>
@@ -66,6 +66,7 @@ export interface WaveObjects {
   flag: number
   flagLift: number
   flagWave: number
+  flagUp: number
   blade: number
   bladeAt: { p: Vec3; yaw: number } | null
   mirror: number
@@ -76,6 +77,15 @@ export interface WaveObjects {
 /** The lamp's colour: the house's, and the gala's warmer gold. */
 export const LAMP_HOUSE: Vec3 = [1.0, 0.86, 0.66]
 export const LAMP_GALA: Vec3 = [1.0, 0.8, 0.5]
+/** How long the white flag stays up when I surrender (the mockup's: up in 0.3 s, down from 1.6 s in 0.5 s). */
+export const FLAG_UP = 2.1
+/** How far the flag has risen with `up` seconds of its lift left. */
+export function flagLiftAt(up: number): number {
+  if (up <= 0) return 0
+  const t = FLAG_UP - up
+  if (t < 0.3) { const v = t / 0.3 - 1; return 1 + 3 * v ** 3 + 2 * v ** 2 } // back.out(2)
+  return up < 0.5 ? (up / 0.5) ** 2 : 1
+}
 /** The faint mint a five-card hand keeps while it lies fanned. */
 export const FIVE_MINT = 0.15
 
@@ -84,7 +94,7 @@ export function createTable(layout: Layout, model: TableModel): Table21 {
   return {
     layout, model, dial: { on: false, text: '', ang: 0 }, glass: 0, curse: false, tokens: [], tokenFly: [], tray: [],
     circle: 0, tosses: [], dragging: false, offer: 0, picked: null, lights: { shoe: light(), glass: light(), stake: light() },
-    objects: { bucket: 0, flag: 0, flagLift: 0, flagWave: 0, blade: 0, bladeAt: null, mirror: 0, bell: 0, bellSwing: 0 }, dirty: new Set(),
+    objects: { bucket: 0, flag: 0, flagLift: 0, flagWave: 0, flagUp: 0, blade: 0, bladeAt: null, mirror: 0, bell: 0, bellSwing: 0 }, dirty: new Set(),
   }
 }
 
@@ -348,7 +358,7 @@ export function myPiles(m: TableModel): [number, number] {
   const [a, b] = me.hands
   if (!a) return [me.bet ?? 0, 0]
   if (b) return [a.busted ? 0 : a.bet, b.busted ? 0 : b.bet]
-  if (a.busted) return [0, 0]
+  if (a.busted || a.surrendered) return [0, 0]
   return a.doubled ? [a.bet / 2, a.bet / 2] : [a.bet, 0]
 }
 /** Where my two stacks stand: one in the middle of my circle, or two side by side. */
@@ -372,6 +382,8 @@ export function allPoses(c: Layout, m: TableModel, balanceChars: number, onStage
     const rest: TableModel = onStage.size ? { ...m, seats: m.seats.map((x, i) => (i !== place ? x : { ...x, hands: x.hands.map((hd, h) => ({ ...hd, cards: hd.cards.filter((_, k) => !staged(h, k)) })) })) } : m
     const poses = place === 0 ? myPoses(c, rest) : onStageSplit(m, place) ? splitStagePoses(c, rest, place) : seatPoses(c, rest, place)
     s.hands.forEach((hd, h) => {
+      // a surrendered hand's cards went to the crupiê
+      if (hd.surrendered) return
       let j = 0
       hd.cards.forEach((code, k) => {
         const key = handKey(s.seat, h, k)
@@ -461,6 +473,8 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   t.dial = dial
   t.glass = m.drunk ? 1 : 0
   t.objects.bucket = m.rules.gala ? 1 : 0
+  t.objects.flag = m.rules.surrender ? 1 : 0
+  if (!m.rules.surrender) Object.assign(t.objects, { flagLift: 0, flagWave: 0, flagUp: 0 })
   t.tokenFly = []
   t.curse = m.cursed
   t.tokens = m.seats.flatMap((s, place) => {

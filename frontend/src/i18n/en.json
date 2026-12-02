@@ -133,6 +133,7 @@
     "stand": "Stand",
     "double": "Double",
     "split": "Split",
+    "surrender": "Surrender",
     "useInsurance": "Use bust insurance",
     "acceptBust": "Accept bust",
     "bust": "Bust",
@@ -175,6 +176,12 @@
       "bust": "Bust · {{total}}",
       "hands": "Hands {{a}} and {{b}}",
       "five": "5 cards · {{total}}",
+      "surrender": {
+        "act": "Surrenders",
+        "done": "Surrendered · {{refund}} back",
+        "mine": "Surrendered",
+        "message": "Surrendered: {{refund}} back"
+      },
       "hand": "Hand {{n}}",
       "out": "Out",
       "myBet": "Bet {{amount}}",
@@ -357,6 +364,7 @@
           "bust": "{{name}} busts with {{total}}",
           "insurance": "{{name}} uses the insurance: {{total}}"
         },
+        "surrender": "{{name}} surrenders: {{refund}} back",
         "dealer": "The croupier stands on {{total}}",
         "dealerBust": "The croupier busts with {{total}}",
         "dealerNatural": "The croupier has blackjack",

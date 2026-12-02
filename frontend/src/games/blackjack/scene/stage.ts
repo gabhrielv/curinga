@@ -15,9 +15,9 @@ import { burst, flyChips, hitstop, rnd, shake, stamp, type StampOptions, updateF
 import type { Beat, CardObj, Sign, World } from '../../kit/scene/world'
 import type { BlackjackScene } from './BlackjackScene'
 import { type ActKind, handLabel, houseLine, LABEL, type LiveEvent, seatLine, type Words } from './labels'
-import type { Layout } from './layout'
+import { CARD_W, type Layout } from './layout'
 import { type HandModel, marksOf, type TableModel } from './model'
-import { allPoses, cardOf, dealerKey, downQ, faceCell, FIVE_MINT, handKey, pileBases, type Pose, secondPile, shoeTop, stackTop, type Table21 } from './place'
+import { allPoses, cardOf, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, pileBases, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
 
 const PI = Math.PI
 type Anim = gsap.core.Animation
@@ -665,6 +665,85 @@ export class Stage {
 
   /* ---------- the settlement ---------- */
   bankTop(): Vec3 { return [this.c.bank[0], 0.25, this.c.bank[1]] }
+
+  /** Bandeira branca: a hand gives up (the mockup's `surrender`). The flag lifts and waves; the cards
+   * turn down and slide to the box's near corner, clear of the crupiê's, and fade. A bot shows its two
+   * cards on the middle stage first ("Rende" on its tag), then says what came back; mine: "Rendeu" in
+   * quiet brass, half my bet to the house and the refund back to my balance. The refund is the view's. */
+  async surrender(place: number, h: number, next: HandModel): Promise<void> {
+    const m = this.model, w = this.w, c = this.c, s = m.seats[place]!, hd = this.hand(place, h)
+    const me = place === 0, refund = next.refund, lose = hd.bet - refund
+    // my balance as the HUD shows it, before: my chips less what my hands have in play
+    const shown = s.chips - s.hands.reduce((t, x) => t + (x.surrendered ? x.bet - x.refund : x.bet), 0)
+    // the flag rises and waves (it stands still in reduced motion)
+    const O = this.t.objects
+    if (!w.reduced) {
+      if (O.flag > 0.1) { O.flagUp = FLAG_UP; O.flagWave = 1.8 }
+      sound('whoosh', 0.4, 500, 1600, 0.16)
+    }
+    // the cards leave the hand: the felt closes over where they lay, they go on their own way
+    const cards = hd.cards.map((_, k) => {
+      const key = handKey(s.seat, h, k), o = w.cards.get(key)
+      if (o) { w.cards.delete(key); o.key = `gone:${key}`; w.cards.set(o.key, o) }
+      return o
+    }).filter((o): o is CardObj => Boolean(o))
+    Object.assign(hd, { ...next, cards: [...next.cards] })
+    const staged = !me && !this.waiting() && !this.fast
+    const to: Vec3 = [c.box[0] + 0.45, 0.05, c.box[1] + 0.32]
+    const tl = gsap.timeline()
+    if (!me) this.plateSay(place, this.words.surrender.act, 0.5)
+    // where each card turns down: on the stage, side by side (a card never rests on another), or where it lies
+    const sp = stagePose(c), gap = CARD_W * sp.s + 0.08
+    const spots: Pose[] = cards.map((o, k) => (staged ? { ...sp, p: [sp.p[0] + (k - (cards.length - 1) / 2) * gap, sp.p[1], sp.p[2]] } : { p: [...o.p], q: [...o.q], s: o.s, light: o.light }))
+    if (staged) {
+      cards.forEach((o, k) => tl.add(this.moveCard(o, spots[k]!, { dur: 0.4, arc: 0.4 }), k * 0.08))
+      tl.call(() => this.beat('onStage', { cards: cards.map((o) => o.code ?? '?'), text: `s${s.seat} surrender` }), undefined, 0.48)
+      tl.to({}, { duration: 0.45 })
+    }
+    // a bot's cards turn down once they have been seen a moment (0.45 s after the second lands)
+    const t0 = staged ? 0.93 : 0.1
+    cards.forEach((o, k) => tl.add(this.moveCard(o, { ...spots[k]!, q: downQ(0.05 * k) }, { dur: 0.32, arc: 0.12, turnEase: 'power2.inOut', onStart: () => { if (!this.fast) sample('card-slide', 0.35) } }), t0 + k * 0.07))
+    cards.forEach((o, k) => {
+      tl.add(this.moveCard(o, { p: to, q: downQ(0.1), s: 0.9, light: -0.2 }, { dur: 0.45, arc: 0.3 }), t0 + 0.5 + k * 0.05)
+      tl.to(o, { alpha: 0, duration: 0.2 }, t0 + 0.85 + k * 0.05)
+    })
+    tl.call(() => { if (!this.fast) sample('card-shove', 0.45) }, undefined, t0 + 0.55)
+    this.relayout(0.3)
+    await this.done(tl)
+    for (const o of cards) { o.vis = false; w.cards.delete(o.key) }
+    if (!me) {
+      this.plateSay(place, this.words.surrender.done(this.words.format(refund)), 0.3)
+      const g = c.places[place]
+      if (g && !this.fast) {
+        const tag: Vec3 = [g.tag[0], 0.1, g.tag[1]]
+        void flyChips(w, null, null, refund, { p0: tag, p1: [g.medal[0], 0.1, g.medal[1]], max: 2, arc: 0.5 })
+        void flyChips(w, null, null, lose, { p0: tag, p1: this.bankTop(), max: 2, arc: 0.8 })
+      }
+      this.beat('surrender', { text: `s${s.seat}` })
+      this.hooks.live({ kind: 'surrender', seat: s.seat, refund })
+      await this.sleep(0.7)
+      this.relayout(0.3)
+      return
+    }
+    this.stamp(this.words.surrender.mine, { at: [c.myStamp[0], 0.4, c.myStamp[1]], size: 0.55, hold: 0.9, quiet: true })
+    this.beat('surrender', { text: `s${s.seat}` })
+    if (!m.spectator) {
+      const pile = s.hands.length > 1 && h ? secondPile(w) : 0
+      const top = () => stackTop(w.piles.bet[pile]!.shown, w.geo[pile]!.bet)
+      const flights = [flyChips(w, { kind: 'bet', place: pile }, null, lose, { p0: top(), p1: this.bankTop(), max: 5, arc: 0.7, stagger: 0.04 })]
+      await this.sleep(0.25)
+      flights.push(flyChips(w, { kind: 'bet', place: pile }, null, refund, { p0: top(), p1: this.balanceTop(), max: 5, arc: 0.6, stagger: 0.04 }))
+      this.hooks.balance(shown, shown + refund, this.fast ? 0 : 600)
+      this.hooks.gain(-lose)
+      await Promise.all(flights)
+      this.hooks.message(this.words.surrender.message(this.words.format(refund)))
+    }
+    this.hooks.live({ kind: 'surrender', seat: s.seat, refund })
+    // the flag settles back by itself; my circle's dots go out with my cards
+    this.marks()
+    this.relayout(0.3)
+  }
+
   balanceTop(): Vec3 { return [this.c.balance[0], 0.15, this.c.balance[1]] }
 
   /** Another seat's result, engraved on its plate: chips from the house for a win, its cards dimmed
@@ -735,6 +814,6 @@ export class Stage {
 
 /** A hand with no cards yet (the deal fills it). */
 function blankHand(bet: number): HandModel {
-  return { cards: [], bet, total: 0, soft: false, doubled: false, stood: false, busted: false, cursedAt: null, five: false }
+  return { cards: [], bet, total: 0, soft: false, doubled: false, stood: false, busted: false, cursedAt: null, five: false, surrendered: false, refund: 0 }
 }
 

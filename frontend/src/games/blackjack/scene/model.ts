@@ -37,6 +37,9 @@ export interface HandModel {
   cursedAt: number | null
   /** Regra dos cinco: it stood on its fifth card at or under the target. */
   five: boolean
+  /** Bandeira branca: it gave up; `refund` is the half of its bet that came back. */
+  surrendered: boolean
+  refund: number
 }
 
 export interface SeatModel {
@@ -107,16 +110,17 @@ export function rulesOf(view: BlackjackView): TableRules {
  * in play under the five-card rule (my turn's hand, else the first not yet done, else the last). */
 export function marksOf(rules: PrintRules, me: SeatModel | undefined, turn: TableModel['turn']): PrintMarks {
   const hands = me?.hands ?? []
-  const open = hands.findIndex((h) => !h.stood && !h.busted)
+  const open = hands.findIndex((h) => !h.stood && !h.busted && !h.surrendered)
   const hand = hands[turn?.place === 0 ? turn.hand : open >= 0 ? open : hands.length - 1]
   return {
     extraHands: rules.freeSplit ? Math.max(0, hands.length - 1) : 0,
-    fiveLit: rules.five ? Math.min(5, hand?.cards.length ?? 0) : 0,
+    // a surrendered hand's cards went to the crupiê: its dots go out with them
+    fiveLit: rules.five && !hand?.surrendered ? Math.min(5, hand?.cards.length ?? 0) : 0,
   }
 }
 
 /** A hand as the table draws it. */
-export const handModel = (h: HandView): HandModel => ({ cards: [...h.cards], bet: h.bet, total: h.total, soft: h.soft, doubled: h.doubled, stood: h.stood, busted: h.busted, cursedAt: h.cursed_at, five: h.five_card })
+export const handModel = (h: HandView): HandModel => ({ cards: [...h.cards], bet: h.bet, total: h.total, soft: h.soft, doubled: h.doubled, stood: h.stood, busted: h.busted, cursedAt: h.cursed_at, five: h.five_card, surrendered: h.surrendered, refund: h.refund })
 
 /** A copy the staging may change as it tells a view, card by card. */
 export const cloneModel = (m: TableModel): TableModel => structuredClone(m)

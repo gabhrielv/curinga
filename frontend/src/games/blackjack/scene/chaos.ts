@@ -39,6 +39,7 @@ export async function boundary(st: Stage, prev: BlackjackView, next: BlackjackVi
     if (e.id === EVENT.drunk) st.track(gsap.to(t, { glass: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' }))
     if (e.id === EVENT.cursed) { t.curse = false; st.track(gsap.to(t.lights.shoe, { k: 0, duration: 0.6 })) }
     if (e.id === EVENT.gala) { st.track(gsap.to(t.objects, { bucket: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })); w.lamp.tcol = [...LAMP_HOUSE] }
+    if (e.id === EVENT.flag) { Object.assign(t.objects, { flagWave: 0, flagUp: 0, flagLift: 0 }); st.track(gsap.to(t.objects, { flag: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })) }
   }
   for (const e of started) {
     st.hooks.fire()
@@ -66,6 +67,13 @@ export async function boundary(st: Stage, prev: BlackjackView, next: BlackjackVi
       if (!w.reduced) { gsap.delayedCall(0.3, () => { sound('snap'); sound('sparkle', 6) }); burst(w, [bx, 0.4, bz], 16, 'mint', { sp0: 0.2, sp1: 1.0 }) }
       w.lamp.tcol = [...LAMP_GALA]
       st.beat('bucket')
+    }
+    if (e.id === EVENT.flag) {
+      // the white flag grows in by my circle, waving a moment, with a whoosh
+      const [fx, fz] = st.c.objects.flag
+      st.track(gsap.fromTo(t.objects, { flag: 0 }, { flag: 1, duration: w.reduced ? 0.001 : 0.6, ease: 'back.out(2)' }))
+      if (!w.reduced) { t.objects.flagWave = 1.4; sound('whoosh', 0.35, 400, 1400, 0.2); burst(w, [fx, 0.2, fz], 12, 'mint', { sp0: 0.2, sp1: 0.9 }) }
+      st.beat('flag')
     }
   }
   // the bust insurance acts at once: a use for every seat that gained one

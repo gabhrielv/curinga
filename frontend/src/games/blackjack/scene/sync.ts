@@ -96,7 +96,7 @@ const outcomeHand = (h: HandOutcomeView): HandView => ({
   surrendered: h.outcome === 'surrender', refund: h.refund, joker_values: [...h.joker_values], five_card: h.outcome === 'five_card',
 })
 const sameHands = (a: readonly HandView[], b: readonly HandView[]) =>
-  a.length === b.length && a.every((h, i) => h.cards.join() === b[i]!.cards.join() && h.stood === b[i]!.stood && h.busted === b[i]!.busted && h.doubled === b[i]!.doubled)
+  a.length === b.length && a.every((h, i) => h.cards.join() === b[i]!.cards.join() && h.stood === b[i]!.stood && h.busted === b[i]!.busted && h.doubled === b[i]!.doubled && h.surrendered === b[i]!.surrendered)
 
 export class TableController {
   readonly stage: Stage
@@ -427,7 +427,8 @@ export class TableController {
       const ph = before[h]
       if (!ph) continue
       const next: HandModel = handModel(nh)
-      if (nh.cards.length > ph.cards.length) {
+      if (nh.surrendered && !ph.surrendered) await st.surrender(place, h, next)
+      else if (nh.cards.length > ph.cards.length) {
         const cursed = nh.cursed_at === nh.cards.length - 1 && ph.cursed_at !== nh.cursed_at
         if (nh.doubled && !ph.doubled) await st.double(place, h, next, cursed)
         else await st.hit(place, h, next, { cursed })
@@ -478,7 +479,8 @@ export class TableController {
     // mine: the ladder (a round with a positive balance adds to the streak, a loss ends it, a push leaves it)
     const mine = me === null ? null : last.seats.find((s) => s.seat === me)
     if (mine?.hands.length && me !== null) {
-      const bets = mine.hands.reduce((t, h) => t + h.bet, 0)
+      // a surrendered hand's refund came back to my balance when it gave up
+      const bets = mine.hands.reduce((t, h) => t + h.bet - h.refund, 0)
       const streak = mine.delta > 0 ? this.wonInARow + 1 : mine.delta < 0 ? 0 : this.wonInARow
       const round = myRound(last, me, { target: prev.target, streak, from: prev.seats[me]!.chips - bets, to: next.seats[me]!.chips })
       if (round) await playMine(st, round)

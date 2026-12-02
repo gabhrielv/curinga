@@ -70,7 +70,7 @@ export const WORDS: Words = {
   marked: (who) => `marked ${who ?? 'me'}`,
   insured: 'insured',
   discarded: (id) => `discarded ${id}`,
-  drag: { double: 'Dobrar', split: 'Dividir', either: 'Dividir ou dobrar' },
+  drag: { double: 'Dobrar', split: 'Dividir', either: 'Dividir ou dobrar', surrender: 'Render' },
   draft: (id) => `draft ${id}`,
   toll: (n) => `toll ${n}`,
   peek: 'peek',
@@ -83,6 +83,7 @@ export const WORDS: Words = {
   both: 'As duas!',
   streak: (n) => `${n} seguidas`,
   fiveStamp: '5 cartas',
+  surrender: { act: 'rende', done: (refund) => `rendeu ${refund}`, mine: 'Rendeu', message: (refund) => `msg rendeu ${refund}` },
   live: (e) => JSON.stringify(e),
 }
 
@@ -186,7 +187,7 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
     const [a, b] = s.hands
     if (!a) return s.bet !== null ? `bet ${format(s.bet)}` : format(s.chips)
     if (b) return `hands ${a.total} ${b.total}`
-    return a.busted ? `bust ${a.total}` : a.five_card ? `five ${a.total}` : `${label(a)} · ${format(s.chips)}`
+    return a.busted ? `bust ${a.total}` : a.surrendered ? `rendeu ${format(a.refund)}` : a.five_card ? `five ${a.total}` : `${label(a)} · ${format(s.chips)}`
   }
   const mine = view.seats[me]!
   const [a, b] = mine.hands
@@ -199,7 +200,8 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
     dealerPlate: !d.cards.length || d.total === null ? '' : d.hidden === 0 && d.total > view.target ? `bust ${d.total}` : String(d.total),
     seats: view.seats.map((s): SeatSnapshot => ({
       seat: s.seat,
-      hands: s.hands.map((h) => [...h.cards]),
+      // a surrendered hand's cards went to the crupiê
+      hands: s.hands.filter((h) => !h.surrendered).map((h) => [...h.cards]),
       scorched: s.hands.flatMap((h, hi) => (h.cursed_at === null ? [] : [`${hi}:${h.cursed_at}`])),
       plate: plate(s),
       token: !s.eliminated && s.insurance_uses > 0,
@@ -213,7 +215,7 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
     stake: view.phase === 'over' || view.phase === 'discarding' ? null : view.draft.stake,
     fan: { open: chaos.length > 0 && open, faces: chaos.length > 0 && view.phase === 'discarding' },
     // a busted hand's chips went to the house at the bust (spec §5.7); once the match is over the last round is settled
-    piles: view.phase === 'over' || view.phase === 'discarding' ? [0, 0] : !a ? [mine.bet ?? 0, 0] : b ? [a.busted ? 0 : a.bet, b.busted ? 0 : b.bet] : a.busted ? [0, 0] : a.doubled ? [a.bet / 2, a.bet / 2] : [a.bet, 0],
+    piles: view.phase === 'over' || view.phase === 'discarding' ? [0, 0] : !a ? [mine.bet ?? 0, 0] : b ? [a.busted ? 0 : a.bet, b.busted ? 0 : b.bet] : a.busted || a.surrendered ? [0, 0] : a.doubled ? [a.bet / 2, a.bet / 2] : [a.bet, 0],
     tray: view.phase === 'betting' && you?.legal.includes('bet') ? TRAY_DENS.filter((den) => mine.chips >= den) : [],
     turn: view.phase === 'playing' && view.turn ? view.turn.seat : null,
   }
