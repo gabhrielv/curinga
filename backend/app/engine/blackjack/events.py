@@ -163,7 +163,7 @@ def _for_whom(value: Any, event: ActiveEvent, info: Mapping[str, Any]) -> Any:
     return value | {ALL_SEATS if event.owner is None else event.owner}
 
 
-# The first wave's cards (wave 1 spec §4): out of the rooms' catalog until the table draws them.
+# The first wave's cards (wave 1 spec §4): in the rooms' catalog since rules_version 8.
 WAVE1_BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
     ChaosCardDef(
         id=GALA_ROUND,

@@ -314,6 +314,18 @@ def _play_card_me(sc: Scenario) -> None:
     assert ids(in_round(sc, 2)[0]["events"]["active"]) == [MOVING_TARGET]
 
 
+def _play_gala_me(sc: Scenario) -> None:
+    # a wave card from my hand in a room (rules_version 8): my win in round 2 pays 2 to 1
+    step = f"2:play_card:{GALA_ROUND}"
+    played = after(sc, step)
+    assert before(sc, step)["you"]["chaos_hand"] == [GALA_ROUND, MOVING_TARGET]
+    assert played["you"]["chaos_hand"] == [MOVING_TARGET]
+    assert [(e["id"], e["owner"]) for e in played["events"]["pending"]] == [(GALA_ROUND, 2)]
+    assert ids(in_round(sc, 2)[0]["events"]["active"]) == [GALA_ROUND]
+    mine = next(s for s in in_round(sc, 3)[0]["last_round"]["seats"] if s["seat"] == 2)
+    assert mine["hands"][0]["outcome"] == "win" and mine["delta"] == 2 * mine["bet"]
+
+
 def _play_card_bot(sc: Scenario) -> None:
     played = after(sc, f"0:play_card:{BUST_INSURANCE}")
     assert [(e["id"], e["owner"]) for e in played["events"]["pending"]] == [(BUST_INSURANCE, 0)]
@@ -543,6 +555,7 @@ POINTS: dict[str, Callable[[Scenario], None]] = {
     "insurance_granted": _insurance_granted,
     "two_active_one_queued": _two_active_one_queued,
     "play_card_me": _play_card_me,
+    "play_gala_me": _play_gala_me,
     "play_card_bot": _play_card_bot,
     "draft_revealed": _draft_revealed,
     "draft_won_fourth_card": _draft_won_fourth_card,

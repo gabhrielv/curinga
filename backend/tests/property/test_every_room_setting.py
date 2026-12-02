@@ -25,7 +25,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.engine.blackjack.events import BLACKJACK_CARDS
+from app.engine.blackjack.events import BLACKJACK_CARDS, WAVE1_BLACKJACK_CARDS
 from app.engine.blackjack.state import Phase as BlackjackPhase
 from app.engine.bots import chess as chess_bot
 from app.engine.chess.board import BLACK, WHITE, kind_of
@@ -83,6 +83,16 @@ def blackjack_rooms() -> Iterator[BlackjackRoomConfig]:
     cards = tuple(c.id for c in BLACKJACK_CARDS)
     for seats, mode, rounds in itertools.product(SEATS, MODES, (10, 15, 20)):
         yield BlackjackRoomConfig(seats=seats, total_rounds=rounds, **_events(mode, cards))
+
+
+WAVE1_21 = tuple(c.id for c in WAVE1_BLACKJACK_CARDS)
+
+
+def wave1_21_rooms() -> Iterator[BlackjackRoomConfig]:
+    """The first wave's 21 cards in the rooms (rules_version 8): each chosen alone, then the six
+    together, at a full table and at two seats."""
+    for seats, chosen in itertools.product((6, 2), (*((card,) for card in WAVE1_21), WAVE1_21)):
+        yield BlackjackRoomConfig(seats=seats, total_rounds=20, **_events("chosen", chosen))
 
 
 def poker_rooms() -> Iterator[PokerRoomConfig]:
@@ -291,12 +301,22 @@ def _next(
 
 
 OVER = {"blackjack": BlackjackPhase.OVER, "poker": PokerPhase.OVER, "chess": ChessPhase.OVER}
-CARDS = {"blackjack": BLACKJACK_CARDS, "poker": POKER_CARDS, "chess": CHESS_CARDS}
+CARDS = {
+    "blackjack": (*BLACKJACK_CARDS, *WAVE1_BLACKJACK_CARDS),
+    "poker": POKER_CARDS,
+    "chess": CHESS_CARDS,
+}
 
 
 def play_room(
-    adapter: GameAdapter, room: Any, seed: bytes, rng: random.Random
+    adapter: GameAdapter,
+    room: Any,
+    seed: bytes,
+    rng: random.Random,
+    active: set[str] | None = None,
 ) -> list[dict[str, Any]]:
+    """Plays a room to its end and returns its log; ``active`` gathers the 21 events that took
+    effect on the way."""
     rules = adapter.rules
     over = OVER[adapter.game_id]
     cards = [c.id for c in CARDS[adapter.game_id]]
@@ -334,6 +354,8 @@ def play_room(
         else:
             check_transition(before, transition)
             check_views(state)
+            if active is not None:
+                active.update(e.card_id for e in state.scheduler.active)
         # 21: at most 3 chaos cards, a 4th only while its owner picks which old one to discard.
         # Chess holds 2 at most, dealt to people only (spec F3 §4.1); poker holds HAND_CAP.
         if adapter is CHESS:
@@ -378,6 +400,27 @@ def _seed(*parts: object) -> bytes:
 @pytest.mark.parametrize("room", list(blackjack_rooms()), ids=_name)
 def test_every_21_room_plays_to_the_end(room: BlackjackRoomConfig) -> None:
     play_room(BLACKJACK, room, _seed("21", room), random.Random(repr(room)))
+
+
+def _wave_name(room: BlackjackRoomConfig) -> str:
+    """``6seats-gala_round`` or ``2seats-all-six``."""
+    which = "all-six" if len(room.chosen_events) > 1 else room.chosen_events[0].split(".")[1]
+    return f"{room.seats}seats-{which}"
+
+
+@pytest.mark.parametrize("room", list(wave1_21_rooms()), ids=_wave_name)
+def test_every_wave1_21_card_plays_to_the_end(room: BlackjackRoomConfig) -> None:
+    """Each card of the first wave, chosen in a room, comes into play and the match ends with the
+    bots and the people answering it. A chosen card comes when the table draws it: a few fixed
+    seeds, until every chosen card has come, each match played to its end."""
+    active: set[str] = set()
+    for k in range(8):
+        play_room(
+            BLACKJACK, room, _seed("21-wave1", room, k), random.Random(f"{room!r}{k}"), active
+        )
+        if set(room.chosen_events) <= active:
+            break
+    assert set(room.chosen_events) <= active, set(room.chosen_events) - active
 
 
 def test_people_in_21_rooms_bet_over_500() -> None:

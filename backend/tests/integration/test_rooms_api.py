@@ -8,7 +8,7 @@ from tests.conftest import MakeApp, MakeClient
 CONFIG = {"config": {"game": "blackjack", "seats": 2}}
 
 
-async def test_events_catalog_lists_the_four_21_cards(client: AsyncClient) -> None:
+async def test_events_catalog_lists_the_ten_21_cards(client: AsyncClient) -> None:
     r = await client.get("/api/events", params={"game": "blackjack"})
     assert r.status_code == 200
     cards = {card["id"]: card for card in r.json() if card["game"] == "blackjack"}
@@ -17,7 +17,20 @@ async def test_events_catalog_lists_the_four_21_cards(client: AsyncClient) -> No
         "blackjack.cursed_card",
         "blackjack.drunk_dealer",
         "blackjack.bust_insurance",
+        # the first wave (rules_version 8)
+        "blackjack.gala_round",
+        "blackjack.five_card_rule",
+        "blackjack.white_flag",
+        "blackjack.free_split",
+        "blackjack.face_up",
+        "blackjack.joker",
     }
+    rarities = [card["rarity"] for card in cards.values()]
+    assert (rarities.count("common"), rarities.count("rare"), rarities.count("legendary")) == (
+        5,
+        4,
+        1,
+    )
     assert cards["blackjack.bust_insurance"]["when_played"] == "owner_benefits"
     assert cards["blackjack.moving_target"]["trigger"] == {"kind": "random", "n": 0, "fact": ""}
 
@@ -32,7 +45,7 @@ async def test_events_catalog_filters_by_game(client: AsyncClient) -> None:
     }
     everything = (await client.get("/api/events")).json()
     games = [card["game"] for card in everything]
-    assert (games.count("blackjack"), games.count("poker"), games.count("chess")) == (4, 4, 3)
+    assert (games.count("blackjack"), games.count("poker"), games.count("chess")) == (10, 4, 3)
     chess = (await client.get("/api/events", params={"game": "chess"})).json()
     assert {card["id"] for card in chess} == {"chess.lava", "chess.ice", "chess.fog"}
     assert (await client.get("/api/events", params={"game": "go"})).status_code == 422

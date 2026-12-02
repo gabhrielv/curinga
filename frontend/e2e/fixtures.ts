@@ -23,8 +23,9 @@ export async function signInAsGuest(page: Page): Promise<string> {
 export async function createRoom(
   page: Page,
   opts: {
-    /** "Escolhidas a dedo" checks every event the game has. */
+    /** "Escolhidas a dedo" checks every event the game has, or only the `cards` named. */
     seats: number; mode: 'Desligadas' | 'Aleatórias' | 'Draft' | 'Escolhidas a dedo'; game?: '21' | 'Poker'
+    cards?: string[]
     /** Poker only: the starting chips and the hand limit (0 = none); left out, the form's defaults. */
     chips?: 1000 | 2000; hands?: 0 | 30 | 50
   },
@@ -35,7 +36,8 @@ export async function createRoom(
   if (opts.chips) await page.getByRole('combobox', { name: 'Fichas iniciais' }).selectOption(String(opts.chips))
   if (opts.hands !== undefined) await page.getByRole('combobox', { name: 'Limite de mãos' }).selectOption(String(opts.hands))
   await page.getByRole('button', { name: opts.mode, exact: true }).click()
-  if (opts.mode === 'Escolhidas a dedo') for (const box of await page.locator('fieldset li input[type="checkbox"]').all()) await box.check()
+  if (opts.mode === 'Escolhidas a dedo' && opts.cards) for (const name of opts.cards) await page.getByRole('checkbox', { name, exact: true }).check()
+  else if (opts.mode === 'Escolhidas a dedo') for (const box of await page.locator('fieldset li input[type="checkbox"]').all()) await box.check()
   await page.getByRole('button', { name: 'Criar sala' }).last().click()
   await expect(page).toHaveURL(/\/r\/[A-Za-z0-9_-]{43}$/)
   return new URL(page.url()).pathname

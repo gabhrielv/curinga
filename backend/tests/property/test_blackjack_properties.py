@@ -5,7 +5,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.engine.blackjack.cards import hand_total, new_shoe
+from app.engine.blackjack.cards import JOKER, hand_total, new_shoe
 from app.engine.blackjack.rules import BlackjackRules
 from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState, EventsMode, Phase
 from app.engine.core.types import EngineError, Transition
@@ -46,11 +46,20 @@ def check_views(state: BlackjackState) -> None:
         assert view["draft"] == {"enabled": state.draft.turn > 0, "stake": state.draft.stake}
         assert all(s["chaos_hand"] is None for s in view["seats"])
         assert view["you"]["chaos_hand"] == list(state.seats[seat].chaos_hand)
-        if not state.dealer_revealed:
-            assert view["dealer"]["cards"] == list(state.dealer[:1])
-            assert view["dealer"]["hidden"] == len(state.dealer) - len(view["dealer"]["cards"])
+        _check_hole(state, view, seat)
     public = RULES.view(state, None)
     assert public["you"] is None and not _keys(public) & SECRET_KEYS
+    _check_hole(state, public, None)
+
+
+def _check_hole(state: BlackjackState, view: dict[str, Any], seat: int | None) -> None:
+    """Before the dealer turns it, the hole card shows only to a seat the Carta virada covers
+    (rules_version 8): everyone when the table drew it, its owner when played from a hand."""
+    if state.dealer_revealed:
+        return
+    shown = state.dealer if RULES.sees_hole(state, seat) else state.dealer[:1]
+    assert view["dealer"]["cards"] == list(shown)
+    assert view["dealer"]["hidden"] == len(state.dealer) - len(shown)
 
 
 def check_transition(before: BlackjackState, transition: Transition[BlackjackState]) -> None:
@@ -76,11 +85,14 @@ def check_transition(before: BlackjackState, transition: Transition[BlackjackSta
         if "play_card" in RULES.legal_actions(after, s.seat):
             assert after.config.events_mode is not EventsMode.OFF
             assert after.round_no < after.config.total_rounds
-    # The shoe is always a full multi-deck shoe; the table never holds more copies than exist.
+    # The shoe is always a full multi-deck shoe; the table never holds more copies than exist. The
+    # Curinga's joker comes from no shoe (rules_version 8): at most one per hand that holds it.
     full = Counter(new_shoe(after.config.decks))
     assert Counter(after.shoe) == full
-    table = Counter([*after.dealer, *(c for s in after.seats for h in s.hands for c in h.cards)])
-    assert not table - full
+    cards = [*after.dealer, *(c for s in after.seats for h in s.hands for c in h.cards)]
+    assert not Counter(c for c in cards if c != JOKER) - full
+    assert JOKER not in after.dealer
+    assert all(h.cards.count(JOKER) <= 1 for s in after.seats for h in s.hands)
 
 
 def drive(
