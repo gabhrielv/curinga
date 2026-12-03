@@ -63,7 +63,7 @@ Das regras da §5.5 do spec principal continuam valendo: mão máxima 3; a 4ª e
 ### 3.3 Recursos
 - **Vida.** Começa em 60. Derrota tira Vida (§3.5). Vida 0 = fim da run (derrota). Cura nunca passa da máxima.
 - **Fichas.** A moeda da run, separada das fichas de mesa de cada luta. Ganha: luta 15–25, elite 30–40, boss 60 (sorteio uniforme no fluxo `rewards`). Gasta na loja e em alguns eventos.
-- **Mão de caos.** Até 3 cartas (a relíquia Bolso fundo leva a 4; a A5 baixa para 2), de qualquer jogo. Uma carta pode estar **melhorada** (§4.4).
+- **Mão de caos.** Até 3 cartas (a relíquia Bolso fundo leva a 4; a A5 baixa para 2), de qualquer jogo. Uma carta pode estar **melhorada** (§4.4). *Revisado em 03/12/2026:* o dono quer **um deck por jogo**, montado ao longo da run com cartas das lojas e das vitórias sobre elites e bosses (spec da onda 1 §11.2). O tamanho do deck, como uma luta tira cartas dele e o que muda na loja e nas recompensas ficam para o grill do plano da F4.
 - **Relíquias.** Passivas, até o fim da run, sem limite de quantidade. Sem repetir a mesma relíquia numa run.
 
 ### 3.4 As lutas
@@ -71,7 +71,7 @@ Das regras da §5.5 do spec principal continuam valendo: mão máxima 3; a 4ª e
 Toda luta é uma partida normal do jogo, com `matches.run_id` apontando para a run, nas mesas que já existem. O que muda em relação à sala:
 
 - **Sem timers de decisão, sem relógio de xadrez, sem bot assumindo, sem abandono.** Só há uma pessoa: se ela sai, a luta fica congelada e volta exatamente onde estava (mesmo outro dia, mesmo depois de o servidor reiniciar). O botão Pausar não aparece na luta da run.
-- **Caos:** eventos ligados no 21 e no xadrez (o relógio de caos sorteia do catálogo inteiro do jogo, como "Aleatórias"). No poker não há eventos sorteados (spec F2), só cartas. **A mão da luta = as cartas da mão da run daquele jogo**; as outras ficam guardadas. As cartas jogadas saem da mão da run; nada entra durante a luta.
+- **Caos:** eventos ligados no 21 e no xadrez (o relógio de caos sorteia do catálogo inteiro do jogo, como "Aleatórias"). *Revisado em 03/12/2026:* o 21 sai do relógio (spec da onda 1 §11.2); só o xadrez sorteia. No poker não há eventos sorteados (spec F2), só cartas. **A mão da luta = as cartas da mão da run daquele jogo**; as outras ficam guardadas. As cartas jogadas saem da mão da run; nada entra durante a luta.
 - **Bots sem mão de caos**, exceto quando o evento de assinatura de um boss diz o contrário (§6).
 
 | Jogo | Luta normal | Elite | Vitória |
@@ -166,7 +166,7 @@ Proposta de partida; o efeito exato e os números se fecham no plano. Raridade: 
 
 ## 6. Bosses (9, três por ato)
 
-Cada boss: um jogo, um **evento de assinatura** (uma regra só dele, fora do pool sorteável) e **1 evento aleatório** do catálogo do jogo, anunciado na 1ª fronteira (no poker, que não tem eventos sorteados, o "evento aleatório" é 1 carta de poker sorteada na mão do boss). O boss do ato é sorteado entre os três do ato pelo fluxo `map` e aparece no mapa desde o início do ato.
+Cada boss: um jogo, um **evento de assinatura** (uma regra só dele, fora do pool sorteável) e **1 evento aleatório** do catálogo do jogo, anunciado na 1ª fronteira (no poker, que não tem eventos sorteados, o "evento aleatório" é 1 carta de poker sorteada na mão do boss). *Revisado em 03/12/2026:* o 21 também deixa de ter eventos sorteados (spec da onda 1 §11.2); o "evento aleatório" do boss de 21 e a meta da elite de 21 ("1 evento aleatório anunciado na abertura") são revistos no grill do plano da F4. O boss do ato é sorteado entre os três do ato pelo fluxo `map` e aparece no mapa desde o início do ato.
 
 | Ato | Jogo | Boss | Evento de assinatura |
 |---|---|---|---|

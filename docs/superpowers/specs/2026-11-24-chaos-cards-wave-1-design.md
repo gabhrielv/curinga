@@ -1,6 +1,6 @@
 # Cartas de caos — onda 1
 
-**Status:** rascunho de 24/11/2026, para a aprovação do Gabhriel.
+**Status:** aprovada em 24/11/2026. **Revisada em 03/12/2026** (§11: cartas coerentes e individuais), no grill da mesa do poker.
 **Base:** o grill da F4 de 24/11/2026 (spec `2026-11-24-f4-run-design.md`, decisão 6); spec principal §5 e §7; spec F2 §4 (poker); spec F3 §4 (xadrez).
 
 ## 1. Intenção
@@ -35,6 +35,8 @@ Junto, esta onda define **a versão melhorada de cada carta** (a run melhora car
 - **Raridade por jogo, com 10 cartas:** 5 comuns, 4 raras e 1 lendária (pesos do sorteio 60/30/10, como hoje). As ondas seguintes mantêm algo perto de metade comum, um terço rara e o resto lendária.
 - **Os bots entendem cada carta** que pode aparecer na mesa (as tabelas do 21, a avaliação do poker, a IA de caos do xadrez) e jogam as suas cartas por uma heurística curta, escrita na lista.
 
+> *Revisado em 03/12/2026 (§11.1):* duas regras novas valem para todas as ondas e passam na frente do primeiro item acima. **Coerência:** uma carta é jogada na decisão que ela afeta, depois de quem joga ver as próprias cartas. **Individual:** no poker e no 21, toda carta é de quem a joga e age por ele; as exceções coletivas são poucas e estão na lista. O 21 deixa de ter eventos da mesa sorteados pelo relógio e anunciados uma rodada antes.
+
 ## 3. A versão melhorada
 
 - Toda carta do catálogo tem uma versão melhorada, validada no boot (`ChaosCardDef` ganha a melhoria: duração, parâmetros ou um efeito a mais).
@@ -42,6 +44,8 @@ Junto, esta onda define **a versão melhorada de cada carta** (a run melhora car
 - Na mão, a carta melhorada mostra um "+" e o texto da melhoria.
 
 ## 4. 21 (de 4 para 10)
+
+> *Revisado em 03/12/2026:* as regras, as melhorias e os bots desta seção foram substituídos pela §11.2. Fica daqui só a lista das cartas e as raridades.
 
 ### 4.1 As que existem: só a melhoria
 | Carta | Raridade | Melhorada (+) |
@@ -65,6 +69,8 @@ Junto, esta onda define **a versão melhorada de cada carta** (a run melhora car
 - **Incompatíveis:** nenhuma.
 
 ## 5. Poker (de 4 para 10)
+
+> *Revisado em 03/12/2026:* a Mordaça, o momento do Coringa e as heurísticas dos bots mudaram (§11.3). O resto desta seção vale como está.
 
 ### 5.1 As que existem: só a melhoria
 | Carta | Raridade | Melhorada (+) |
@@ -116,7 +122,7 @@ As três que voltam usam as regras de 08/10/2026 (F3 §4.6 e §4.8, no históric
 
 ## 7. Como se constrói
 
-- **Motor:** cada carta no `events.py` do seu jogo, com os pontos de regra novos; a melhoria no `ChaosCardDef`; o catálogo cresce (`app/engine/catalog.py`). Muda o que a mesma seed produz, então **`RULES_VERSION` sobe para 8**.
+- **Motor:** cada carta no `events.py` do seu jogo, com os pontos de regra novos; a melhoria no `ChaosCardDef`; o catálogo cresce (`app/engine/catalog.py`). Muda o que a mesma seed produz, então **`RULES_VERSION` sobe para 8**. *Revisado em 03/12:* cada jogo entra no catálogo das salas com a sua versão: o 21 entrou com a 8 (#162), o poker entra com a 9 (já com a §11.3), as regras novas do 21 (§11.2) sobem para a 10.
 - **Bots:** a heurística da lista para jogar cada carta; o 21 gera as tabelas das regras novas (rendição, divisão livre, regra dos cinco, carta virada, curinga); a avaliação do poker entende Degrau e Rede; a IA do xadrez entende as quatro novas.
 - **Mesas:** cada carta ganha o seu efeito na mesa do motor (celular e desktop; no desktop o 21 é a mesa DOM). **Mockups com cara de motor antes do código**, pelo procedimento de UI do dono, carta a carta ou em grupos por jogo.
 - **Salas:** as cartas novas entram no catálogo de todos. No 21, a lista de "Escolhidas a dedo" ganha as 6 novas (10 caixas ainda cabem na tela; acima disso, as ondas futuras redesenham a escolha).
@@ -143,3 +149,53 @@ As três que voltam usam as regras de 08/10/2026 (F3 §4.6 e §4.8, no históric
 - 5 comuns, 4 raras e 1 lendária por jogo.
 - A melhoria só na run.
 - A mudança do Ás na manga.
+
+## 11. Revisão de 03/12/2026: cartas coerentes e individuais
+
+No grill da mesa do poker, o dono pediu que as cartas ajudem a **estratégia** de quem joga, pessoa ou bot, e não a sorte: *"não é só jogar quando ajuda, mas sim ser coerente"*. Ficam decididos:
+
+### 11.1 Princípios (todas as ondas)
+- **Coerência:** uma carta é jogada **na decisão que ela afeta**, depois de quem joga ver as próprias cartas. Exemplo do dono: a Mordaça é escolhida junto com a aposta, e não antes dela.
+- **Individual:** no poker e no 21, **toda carta é de quem a joga e age por ele**, nesta mão. As exceções coletivas são as da lista: Mão invertida (poker), Dealer bêbado e Carta amaldiçoada (21). O xadrez tem as suas, pela natureza do jogo (terrenos e regras simétricas).
+- **Sem sorteio dentro da carta:** quando uma carta tem variantes, quem joga escolhe (Limite móvel, Dealer bêbado). Sortear a variante seria sorte.
+- **Os bots seguem a mesma regra:** jogam pela própria mão e pela mesa que veem, nunca por acaso. A heurística de cada carta diz qual leitura da mão a dispara.
+- **Xadrez:** já é coerente (a carta é jogada na sua vez, antes do lance, com o tabuleiro à vista, e anunciada um lance antes para o adversário poder responder). Nada muda.
+
+### 11.2 21: as dez cartas na sua vez
+**Quando:** toda carta do 21 é jogada **na sua vez** (fase de jogo, a mão que está agindo), depois de ver as suas cartas e a carta aberta do dealer. Nenhuma é jogada entre as rodadas, nenhuma é anunciada, e todas podem ser jogadas na última rodada (agem na hora). Um natural não tem vez.
+
+| Carta | Raridade | Efeito, jogada na sua vez | Melhorada (+) | Bot |
+|---|---|---|---|---|
+| **Limite móvel** | comum | Você escolhe 19 ou 25 para esta mão: estoura acima dele, e contra o dealer a mão conta como se o limite fosse 21 (no 25, o seu 24 vale 20; no 19, o seu 19 vale 21). | Escolhe qualquer limite de 19 a 25. | 25 com 12 a 16 contra carta alta do dealer; 19 com 17 a 19 quando pedir estoura fácil. |
+| **Carta amaldiçoada** | rara | **Coletiva:** uma carta secreta do sapato fica marcada por 3 rodadas; quem a recebe paga 1 aposta extra no acerto daquela mão. Se o dealer a recebe, nada acontece. | Se o dealer a recebe, quem jogou ganha 1 aposta extra. | Joga quando lidera o placar (a marca pesa mais para quem aposta alto). |
+| **Dealer bêbado** | comum | **Coletiva:** você escolhe a regra do dealer nesta rodada, para a mesa toda: "pede até 18" ou "para no 15". | Vale nesta rodada e na seguinte. | "Para no 15" com mão fraca contra carta alta do dealer; "pede até 18" parado em 18 a 20. |
+| **Seguro de estouro** | rara | A carta é o próprio uso: quando uma carta estoura a sua mão, a barra oferece o Seguro, e jogá-lo descarta essa última carta. | Vale duas vezes nesta mão. | Usa sempre que estoura. |
+| **Rodada de gala** | comum | Se esta sua mão vence, paga 2:1. | Paga 3:1. | Joga com 19 ou 20, ou com 11 antes de dobrar, contra carta fraca do dealer. |
+| **Bandeira branca** | comum | Com as 2 primeiras cartas, antes de pedir: você desiste desta mão e recebe metade da aposta. | Também depois de pedir. | Rende pela tabela de rendição da estratégia básica. |
+| **Divisão livre** | comum | Com as 2 primeiras cartas, mesmo diferentes: você as divide em duas mãos, cada uma com a aposta; nesta mão, as novas podem se dividir de novo livremente, até 4 mãos. | O Ás dividido joga normal (pode pedir). | Divide pela tabela gerada para a regra. |
+| **Carta virada** | rara | A carta escondida do dealer aparece só para você, até o dealer virá-la. | Mostra também a próxima carta do sapato, só para você. | Joga quando a decisão da tabela é apertada (12 a 16 contra 7 a Ás) e segue a estratégia de informação completa. |
+| **Regra dos cinco** | rara | A qualquer momento da sua vez: se esta mão chega a 5 cartas sem estourar, vence na hora, 1:1. | Paga 2:1. | Joga com 4 cartas e risco moderado, e pede a 5ª pela tabela. |
+| **Curinga** | lendária | A próxima carta que você receber nesta mão é um curinga: vale de 1 a 11, o que der o melhor total. | As duas próximas. | Joga antes de pedir com total de 10 ou mais. |
+
+**De onde vêm as cartas (salas):** o relógio de caos sai do 21, como saiu do poker em 20/10. Cada jogador, bots inclusive, recebe cartas na mão durante a partida (1 no começo da 2ª rodada e mais 1 a cada 3 rodadas, enquanto a mão tiver menos de 2), sorteadas por raridade entre as cartas da sala: o catálogo inteiro em "Aleatórias" e "Draft", as marcadas em "Escolhidas a dedo", nenhuma em "Desligadas". O Draft continua: o vencedor leva a carta posta em jogo no terço do meio. A mão continua vivendo na série da sala, com no máximo 3 cartas e o descarte da 4ª (spec principal §5.5).
+
+**Na run:** cada jogador terá **um deck por jogo**, montado ao longo da run com cartas das lojas e das vitórias sobre elites (minibosses) e bosses. Isso revisa a F4 (a mão única de até 3 cartas de qualquer jogo). O tamanho do deck e como uma luta tira cartas dele ficam para o grill do plano da F4.
+
+**A mesa do 21** muda junto: as cartas acendem na sua vez em vez de entre as rodadas, saem o anúncio e a contagem de rodadas dos eventos, e os objetos que esperavam "enquanto o evento dura" passam a valer para a mão de quem jogou. O que muda na mesa passa por um grill e um mockup próprios, no plano das regras novas do 21.
+
+### 11.3 Poker
+- **Mordaça:** deixa de ser jogada sozinha e vai **junto com a sua aposta, aumento ou pagamento** ("Apostar 120 e travar", "Pagar 40 e travar"). O valor da mesa depois da sua ação vira o teto até o fim desta rodada de apostas: ninguém aumenta acima dele; os outros pagam ou desistem. **Melhorada:** o teto vale até o fim da mão, e nas rodadas seguintes ninguém aposta nem aumenta acima dele. **Bot:** trava quando aposta ou paga com uma mão boa, mas não a melhor pela leitura de faixas (quer o showdown sem enfrentar um novo aumento).
+- **Coringa:** só pode ser jogado **do flop em diante**, escolhendo a carta da mesa na hora. Sai a escolha adiada do Coringa jogado antes do flop (`choose_wild` e a fase `choosing`, spec F2 §3.5 e §4). **Bot:** joga quando o melhor curinga sobe a sua mão pelo menos uma categoria.
+- **Mão invertida:** continua coletiva, como hoje (já é coerente: quem joga já viu a mão). **Bot:** joga quando a sua mão está abaixo de um par na leitura de faixas.
+- **Carta espiã e Três cartas:** as regras ficam. **Bots:** a Espiã diante de um aumento, com mão marginal; Três cartas no pré-flop com mão fora da sua faixa de jogo. Sai o sorteio de 40% por vez da spec F2: o bot joga quando a leitura da mão manda.
+- **Troca, Queima, Raio-X, Rede, Degrau:** como na §5.2.
+
+### 11.4 Testes a mais
+- **Coerência no motor:** nenhuma carta do 21 é jogável fora da vez de quem joga, nem na fase de apostas; o Coringa nunca é jogável antes do flop; a Mordaça só sai junto com uma aposta, um aumento ou um pagamento.
+- **Individual:** uma carta individual nunca muda o resultado de outra cadeira; as coletivas mudam o da mesa toda, como a lista diz.
+- **Bots:** com cada carta na mão, o bot a joga quando a sua leitura manda e nunca fora dela, sobre muitas seeds.
+
+### 11.5 Chamadas minhas nesta revisão (o dono pode trocar)
+- A melhorada nova da Rodada de gala (3:1), da Carta virada (a próxima carta do sapato), do Seguro (duas vezes na mão), do Limite móvel (qualquer limite de 19 a 25) e do Dealer bêbado (duas rodadas), e as heurísticas dos bots.
+- O ritmo das cartas nas salas do 21 (1 na 2ª rodada e mais 1 a cada 3, enquanto a mão tiver menos de 2), como no poker.
+- As versões: o poker com a 9, o 21 novo com a 10.
