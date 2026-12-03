@@ -1,11 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { createRoom, expectNoSideScroll, newPlayer, playPokerUntilPodium, signInAsGuest, winners } from './fixtures'
+import { createRoom, expectNoSideScroll, GONE, newPlayer, playPokerUntilPodium, signInAsGuest, winners } from './fixtures'
 
 interface ChaosPlay { hand: string; card: string; choice: string | null }
 
 const amount = (text: string) => Number(text.replace(/\D/g, ''))
 const ready = async (locator: Locator) =>
-  (await locator.isVisible().catch(() => false)) && (await locator.isEnabled().catch(() => false))
+  (await locator.isVisible().catch(() => false)) && (await locator.isEnabled(GONE).catch(() => false))
 
 // The poker table is one WebGL canvas: these matches run on this machine's GPU (PW_GPU=1).
 test.skip(!process.env.PW_GPU, 'the poker table draws on the GPU: PW_GPU=1')

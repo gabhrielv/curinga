@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createRoom, type EngineTableLog, expectNoSideScroll, newPlayer, playUntilPodiumOnTheEngineTable, recordIntents, signInAsGuest, winners } from './fixtures'
+import { createRoom, type EngineTableLog, expectNoSideScroll, GONE, newPlayer, playUntilPodiumOnTheEngineTable, recordIntents, signInAsGuest, winners } from './fixtures'
 
 // The 21 on the phone's engine table (spec 2026-11-09): one WebGL canvas, so it runs on this machine's
 // GPU (PW_GPU=1). Without WebGL 2 (CI's --disable-3d-apis) the phone plays today's table, which
@@ -150,16 +150,20 @@ test('turning the phone swaps the table and the round goes on', async ({ page })
   await domBet.click()
   await expect.poll(() => intents).toContain('bet')
 
-  // turned back, the engine table opens on the round as it is: my turn comes and my plates work
+  // turned back, the engine table opens on the round as it is: my turn comes and my plates work (a natural
+  // 21 asks me nothing: the bot plays and the round ends on its own, as the deal sometimes has it)
   await page.setViewportSize({ width: 360, height: 740 })
   await expect(table(page)).toBeVisible()
-  await expect(page.getByText('Rodada 1 de 10')).toBeVisible()
+  await expect(page.getByText(/^Rodada [12] de 10$/)).toBeVisible()
   const stand = bar(page).getByRole('button', { name: 'Parar' })
-  await expect(stand).toBeEnabled({ timeout: 30_000 })
-  await stand.click()
-  await expect.poll(() => intents).toContain('stand')
+  const nextRound = page.getByText('Rodada 2 de 10')
+  await expect.poll(async () => (await stand.isEnabled(GONE)) || (await nextRound.isVisible()), { timeout: 30_000 }).toBe(true)
+  if (await stand.isEnabled(GONE)) {
+    await stand.click()
+    await expect.poll(() => intents).toContain('stand')
+  }
   // the round ends and the next bets open on the same table
-  await expect(page.getByText('Rodada 2 de 10')).toBeVisible({ timeout: 30_000 })
+  await expect(nextRound).toBeVisible({ timeout: 30_000 })
   await expect(bar(page).getByRole('button', { name: /^Apostar/ })).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expectNoSideScroll(page)
