@@ -173,8 +173,6 @@ export interface PokerSeatView {
   wild: string | null
   /** A Coringa+'s second board card, public (null without one). */
   wild2: string | null
-  /** This seat chooses its preflop Coringa's card now (phase `choosing`); public, true for one seat at most. */
-  choosing: boolean
   /** How many face-down cards the seat holds (3 with Três cartas); the cards themselves only reach their owner. */
   cards: number
   stats: PokerStats
@@ -230,16 +228,14 @@ export interface LastHand {
   eliminated: number[]
 }
 
-/** `choose_wild` picks a flop card for the Coringa I played before the flop (phase `choosing`);
- * `pick_card` keeps one of a Três cartas+'s two cards (`index` 0 or 1). */
+/** `pick_card` keeps one of a Três cartas+'s two cards (`index` 0 or 1). */
 export type PokerActionKind =
-  | 'fold' | 'check' | 'call' | 'raise' | 'all_in' | 'play_card' | 'choose_wild' | 'pick_card'
+  | 'fold' | 'check' | 'call' | 'raise' | 'all_in' | 'play_card' | 'pick_card'
 export type Street = 'preflop' | 'flop' | 'turn' | 'river'
 
 export interface PokerView {
   game: 'poker'
-  /** `choosing`: the flop is out and a preflop Coringa waits for its card; nobody bets (`to_act` is null). */
-  phase: 'betting' | 'choosing' | 'over'
+  phase: 'betting' | 'over'
   hand: number
   hand_limit: number
   blinds: { small: number; big: number; level: number; next_level_in: number }
@@ -282,8 +278,6 @@ export interface PokerView {
     /** `index`: which of the target's face-down cards I saw (2, or 3 with Três cartas); `cards`: all I
      * saw (both with an Espiã+, `both`). */
     spied: { seat: number; card: string; index: number; both: boolean; cards: string[] } | null
-    /** The flop's three cards while I choose my preflop Coringa's card; null otherwise. */
-    wild_choices: string[] | null
     /** A Três cartas+'s two cards, to keep one of (`pick_card`); empty otherwise. */
     pick: string[]
     /** The cards a Raio-X showed me this hand; `coming` is false once dealt, burned or drawn. */
@@ -438,7 +432,7 @@ export type ActionPayload = {
   kind: BlackjackActionKind | PokerActionKind | ChessActionKind
   amount?: number
   index?: number
-  /** A poker Coringa's board card (`play_card`), or the flop card chosen for it (`choose_wild`). */
+  /** A poker Coringa's board card (`play_card`, from the flop on). */
   card?: string
   /** A poker Espiã's seat. */
   target?: number

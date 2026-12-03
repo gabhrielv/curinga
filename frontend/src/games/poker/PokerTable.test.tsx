@@ -40,7 +40,7 @@ vi.mock('../kit/render/Renderer', () => ({
   },
 }))
 vi.mock('../kit/render/art', () => ({ paintArt: () => Promise.resolve({}) }))
-vi.mock('./faces', () => ({ cardFaces: () => ({}) }))
+vi.mock('./faces', async (real) => ({ ...(await real<typeof import('./faces')>()), cardFaces: () => ({}) }))
 vi.mock('./scene/stage', () => ({ Stage: class {} }))
 vi.mock('./scene/PokerScene', () => ({
   PokerScene: class {
@@ -69,7 +69,7 @@ vi.mock('./scene/sync', () => ({
     get myDecision() {
       const v = this.view
       const me = v?.you?.seat
-      return !this.busy && v !== null && me !== undefined && v.phase !== 'over' && (v.to_act === me || v.seats[me]?.choosing === true)
+      return !this.busy && v !== null && me !== undefined && v.phase !== 'over' && v.to_act === me
     }
   },
 }))
@@ -158,7 +158,7 @@ describe('PokerTable', () => {
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0 })
   })
 
-  it('one choice panel serves the Coringa, the preflop Coringa and the Espiã, counting down the server\'s deadline', async () => {
+  it('one choice panel serves the Coringa and the Espiã, counting down the server\'s deadline', async () => {
     const now = Date.now()
     // the Coringa on my turn (seat 2): which board card
     const wild = at('wild_on_the_flop', 3)
@@ -178,12 +178,6 @@ describe('PokerTable', () => {
     const target = await screen.findByTestId('key-target-board-0')
     await userEvent.click(target)
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, card: wild.board[0] })
-
-    // the preflop Coringa (seat 1 chooses among the flop's cards): the panel opens by itself
-    rerender(<PokerTable view={at('wild_preflop_mine', 6)} names={NAMES} onAction={onAction} deadlines={{ 1: now + 15_000 }} />)
-    const flop = await screen.findByRole('dialog', { name: 'Escolha a carta que vira o seu curinga' })
-    await userEvent.click(within(flop).getByRole('button', { name: 'dama de paus vira o seu curinga' }))
-    expect(onAction).toHaveBeenLastCalledWith({ kind: 'choose_wild', card: 'QC' })
 
     // the Espiã facing two opponents (seat 1): whom to spy
     rerender(<PokerTable view={at('spy_multiway', 0)} names={NAMES} onAction={onAction} deadlines={{ 1: now + 25_000 }} />)
@@ -206,12 +200,28 @@ describe('PokerTable', () => {
     expect(h.ctl!.glow).toHaveBeenLastCalledWith([])
   })
 
-  it('an all-in player choosing a preflop Coringa\'s card still sees the time left', async () => {
-    const view = at('wild_preflop_mine', 6) // seat 1 chooses among the flop's cards
-    const allIn = { ...view, seats: view.seats.map((s) => (s.seat === 1 ? { ...s, all_in: true, chips: 0 } : s)) }
-    await table(allIn, { deadlines: { 1: Date.now() + 15_000 } })
-    expect(await screen.findByRole('dialog', { name: 'Escolha a carta que vira o seu curinga' })).toBeInTheDocument()
-    expect(screen.getByRole('timer')).toHaveTextContent(/^Sua vez (14|15)$/)
+  it('a Coringa before the flop is dim and says it needs the board', async () => {
+    const onAction = vi.fn()
+    h.rects.set(JSON.stringify({ kind: 'chaos', j: 0 }), new DOMRect(100, 300, 40, 60))
+    await table(at('wild_preflop', 0), { onAction }) // preflop, my turn, a Coringa in my hand
+    const plate = within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Coringa' })
+    expect(plate).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(plate)
+    expect(await screen.findByText('O Coringa só vale com cartas na mesa', { selector: '.pk-toast' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Coringa' })).toBeNull()
+    // the card on the felt says the same
+    await userEvent.click(screen.getByTestId('key-target-chaos-0'))
+    expect(screen.queryByRole('dialog', { name: 'Coringa' })).toBeNull()
+    expect(onAction).not.toHaveBeenCalled()
+  })
+
+  it('the Coringa lights once the flop is out', async () => {
+    const view = at('wild_preflop', SCENARIOS.wild_preflop!.views.length - 2) // the flop, my turn, before I play it
+    await table(view)
+    expect(view.board).toHaveLength(3)
+    const plate = within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Coringa' })
+    expect(plate).not.toHaveAttribute('aria-disabled')
+    expect(plate).toBeEnabled()
   })
 
   it('says the table cannot be drawn without WebGL 2, with a reload button', async () => {

@@ -6,8 +6,9 @@ export interface KeyTarget {
   rect: DOMRect
   label: string
   /** What the tap does: an option of the open choice (it pulses in mint), opens one of my chaos cards,
-   * or nothing (my hand: it marks where my cards lie and lets the touch through to the canvas's gestures). */
-  does: { kind: 'send'; action: ActionPayload } | { kind: 'card'; index: number } | { kind: 'passive' }
+   * says why one of them waits (my Coringa before the flop), or nothing (my hand: it marks where my
+   * cards lie and lets the touch through to the canvas's gestures). */
+  does: { kind: 'send'; action: ActionPayload } | { kind: 'card'; index: number } | { kind: 'say'; text: string } | { kind: 'passive' }
 }
 
 /**

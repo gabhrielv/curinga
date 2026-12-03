@@ -26,7 +26,7 @@ const typed = pokerView({
   events: { active: [play] }, spies: [{ spy: 1, target: 2, both: false }], last_hand: last, recent_hands: [last],
   you: {
     ...pokerView().you!, chaos_hand: ['poker.spy_card'], needs: [{ card: ['AC'], target: [0] }],
-    spied: { seat: 2, card: '9D', index: 1, both: false, cards: ['9D'] }, wild_choices: ['QC'],
+    spied: { seat: 2, card: '9D', index: 1, both: false, cards: ['9D'] },
   },
 })
 
