@@ -32,7 +32,7 @@ Jogar poker com os amigos numa sala por link, com bots que dão trabalho e carta
 | 14 | Cartas (19/10, substitui a 2) | **Três cartas** entra no lugar de *Blinds dobram*: quem joga recebe uma 3ª carta e joga com as 3 até o fim. |
 | 15 | Caos (20/10, substitui a 7) | **Sem anúncio e pessoal:** a mesa não sorteia evento no poker; toda carta vem da mão de alguém, vale na hora, nesta mão, e só para quem jogou (Mão invertida vale para a mesa). |
 | 16 | Mão de caos (20/10) | **Como no mockup:** cada jogador recebe 1 carta na 3ª mão e mais 1 a cada 4 mãos, segura no máximo 2. **Sem Draft no poker.** Eventos só ligados ou desligados. |
-| 17 | Coringa (20/10) | **Escolhível:** quem joga escolhe qual carta da mesa vira o seu curinga; antes do flop, escolhe entre as cartas do flop quando ele sai. |
+| 17 | Coringa (20/10) | **Escolhível:** quem joga escolhe qual carta da mesa vira o seu curinga; antes do flop, escolhe entre as cartas do flop quando ele sai. *Revisado em 03/12/2026:* só do flop em diante, escolhendo na hora (spec da onda 1 §11.3). |
 | 18 | Espiã (20/10) | **Escolhível:** quem joga escolhe quem espiar; com um adversário só na mão, vai direto nele. |
 | 19 | Fichas (20/10) | **Só fichas de argila**, a de 500 amarela; sem placas de madrepérola. |
 | 20 | Leitura da mão (20/10) | O nome da minha mão só aparece **no resultado**, depois do showdown; durante a mão, nada. |
@@ -82,7 +82,7 @@ Níveis: 10/20 → 15/30 → 25/50 → 50/100 → 75/150 → 100/200 → 150/300
   - **Mão invertida** vale uma vez por mão (é da mesa). **Coringa × Mão invertida** não valem juntos: com qualquer Coringa jogado na mão (escolhido, pendente ou de quem já desistiu) não se joga Mão invertida, e vice-versa.
   - Com limite de mãos, joga-se carta também na última mão (ela vale na hora).
   - Fora dessas regras: `CARD_NOT_PLAYABLE`.
-- **Escolhas.** O Coringa e a Espiã pedem uma escolha a quem jogou (§4). A escolha vai **junto com a carta** (`play_card`), dentro dos 30 s da vez; se a vez acaba antes, vale o timeout da vez e a carta não sai da mão. A única escolha separada é a do **Coringa jogado antes do flop** (`choose_wild`, quando o flop sai), com 30 s próprios e, no timeout, o motor escolhe por ele (§4). Os bots escolhem na hora.
+- **Escolhas.** O Coringa e a Espiã pedem uma escolha a quem jogou (§4). A escolha vai **junto com a carta** (`play_card`), dentro dos 30 s da vez; se a vez acaba antes, vale o timeout da vez e a carta não sai da mão. A única escolha separada é a do **Coringa jogado antes do flop** (`choose_wild`, quando o flop sai), com 30 s próprios e, no timeout, o motor escolhe por ele (§4). *Revisado em 03/12/2026:* o Coringa passa a ser jogável só do flop em diante, e essa escolha separada sai (spec da onda 1 §11.3). Os bots escolhem na hora.
 
 ## 4. Eventos do poker
 
@@ -153,6 +153,7 @@ As cadeiras de bot recebem as personalidades em rodízio (Rocha, Maníaco, Pesca
 - **Mão invertida ativa:** a equidade sai invertida e eles jogam mãos fracas; o Maníaco aproveita mais.
 - **Carta espiã:** o bot espião trata a carta vista como conhecida na simulação.
 - **O Coringa e a 3ª carta** de um bot entram na equidade dele; os de outro jogador entram na simulação dele (aquela carta da mesa vale qualquer carta para aquele jogador; quem jogou Três cartas recebe 3 cartas sorteadas).
+- *Revisado em 03/12/2026:* os bots jogam cada carta pela leitura da própria mão, sem o sorteio de 40% (spec da onda 1 §11.3).
 - **Quando jogam uma carta**, na própria vez, antes de agir, **no máximo uma por vez**: Espiã e Três cartas **no pré-flop ou no flop**; Coringa e Mão invertida **quando estão atrás em fichas** (pilha abaixo de 60% da maior). Cumprida a condição, jogam com 40% de chance por vez (fluxo `bots`).
 - **Escolhas:** o Coringa vai para a carta que dá a melhor mão ao bot; a Espiã, para o adversário que pôs mais fichas na mão (§4).
 
