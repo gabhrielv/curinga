@@ -50,7 +50,7 @@ test('a 21 room choosing only the six new cards plays to the podium with bots, w
   const phone = testInfo.project.name === 'phone'
   const engine = phone && Boolean(process.env.PW_GPU)
   const intents = recordIntents(page)
-  await signInAsGuest(page)
+  const me = await signInAsGuest(page)
   // from here on (before it, the sign-in page's "who am I?" answers 401, as it should)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -61,7 +61,7 @@ test('a 21 room choosing only the six new cards plays to the podium with bots, w
   if (engine) {
     await expect(page.getByRole('region', { name: 'Mesa de 21' })).toBeVisible()
     await expect(page.getByText('Preparando a mesa')).toHaveCount(0)
-    const log = await playUntilPodiumOnTheEngineTable(page, intents)
+    const log = await playUntilPodiumOnTheEngineTable(page, intents, me)
     expect(log.sideScrollChecks).toBeGreaterThan(0)
   } else {
     await expect(page.getByText('Rodada 1/10')).toBeVisible()
