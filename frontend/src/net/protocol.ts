@@ -213,6 +213,10 @@ export interface ShownHand {
   wild2_as: string | null
   /** Degrau: the hand counted one category above `rank` (which stays the real one). */
   stepped: boolean
+  /** Degrau: the category it counted as (null when not stepped, or above five of a kind). */
+  stepped_rank: HandRank | null
+  /** Degrau, not upgraded: another shown hand held `stepped_rank` for real, so it ranked below it. */
+  step_sank: boolean
 }
 /** A finished pot; `shares` is what each winner took, aligned with `winners` (odd chips included). */
 export interface PotResultView { amount: number; winners: number[]; eligible: number[]; shares: number[] }
@@ -226,6 +230,8 @@ export interface LastHand {
   pots: PotResultView[]
   deltas: number[]
   eliminated: number[]
+  /** Rede: the chips each seat got back after losing the showdown, as the `net_refund` facts say. */
+  refunds: { seat: number; amount: number }[]
 }
 
 /** `pick_card` keeps one of a Três cartas+'s two cards (`index` 0 or 1). */
@@ -284,6 +290,8 @@ export interface PokerView {
     xray: { card: string; coming: boolean }[]
     /** The index of a Mordaça of mine that may go with my call, raise or all-in now; null otherwise. */
     gag: number | null
+    /** Rede: what it would give back if I lost the showdown now (0 without one played). */
+    net: number
   } | null
 }
 

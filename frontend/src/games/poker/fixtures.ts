@@ -22,7 +22,7 @@ export function pokerView(over: Partial<PokerView> = {}): PokerView {
     last_hand: null, recent_hands: [],
     you: {
       seat: 0, hole: ['AS', 'KH'], hand_rank: 'pair', chaos_hand: [], needs: [], legal: ['fold', 'call', 'raise', 'all_in'],
-      playable_cards: [], to_call: 80, raise: { min: 160, max: 1020 }, spied: null, pick: [], xray: [], gag: null,
+      playable_cards: [], to_call: 80, raise: { min: 160, max: 1020 }, spied: null, pick: [], xray: [], gag: null, net: 0,
     },
     ...over,
   }

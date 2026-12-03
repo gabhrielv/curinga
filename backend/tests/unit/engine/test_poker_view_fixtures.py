@@ -57,8 +57,55 @@ def test_every_card_path_the_table_tells_has_a_scenario(scenarios: dict[str, Sce
         "inverted_hand",
         "showdown_two_wilds",
         "chaos_hands",
+        *WAVE1_NAMES,
     ):
         assert wanted in scenarios
+
+
+# Plan 2026-12-03-poker-wave1-table, Task 4: a server view for every path of the wave 1 cards.
+WAVE1_NAMES = (
+    "swap_mine",
+    "swap_bot",
+    "burn_mine",
+    "burn_then_turn",
+    "xray_mine",
+    "xray_other",
+    "xray_then_burn",
+    "xray_dealt",
+    "gag_armable",
+    "gag_mine",
+    "gag_bot",
+    "gag_round_over",
+    "net_mine",
+    "net_lost",
+    "step_mine",
+    "step_held_win",
+    "step_sank",
+    "step_bot",
+)
+
+
+def test_the_wave1_scenarios_show_what_their_line_says(scenarios: dict[str, Scenario]) -> None:
+    last = {name: scenarios[name]["views"][-1] for name in WAVE1_NAMES}
+    assert last["gag_armable"]["you"]["gag"] == 0 and last["gag_armable"]["you"]["to_call"] == 40
+    assert last["gag_bot"]["cap"] == {"owner": 1, "amount": 60, "hand": False}
+    assert set(last["gag_bot"]["you"]["legal"]) == {"fold", "call"}
+    assert last["gag_round_over"]["cap"] is None and last["gag_round_over"]["street"] == "flop"
+    assert last["xray_mine"]["you"]["xray"] == [{"card": "JH", "coming": True}]
+    assert last["xray_dealt"]["board"][3] == "JH"
+    assert last["xray_then_burn"]["you"]["xray"] == [{"card": "JH", "coming": False}]
+    assert "JH" not in last["xray_then_burn"]["board"]
+    assert last["xray_other"]["you"]["xray"] == []
+    assert last["net_mine"]["you"]["net"] == 30
+    assert last["net_lost"]["last_hand"]["refunds"] == [{"seat": 1, "amount": 30}]
+    shown = {
+        name: {s["seat"]: s for s in last[name]["last_hand"]["shown"]}
+        for name in ("step_held_win", "step_sank", "step_bot")
+    }
+    assert shown["step_held_win"][1]["stepped_rank"] == "two_pair"
+    assert not shown["step_held_win"][1]["step_sank"]
+    assert shown["step_sank"][1]["step_sank"] is True
+    assert shown["step_bot"][1]["stepped_rank"] == "two_pair"
 
 
 def test_each_view_is_what_the_scenario_seat_receives(scenarios: dict[str, Scenario]) -> None:
