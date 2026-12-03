@@ -10,13 +10,26 @@ from typing import Any
 
 import pytest
 
-from app.engine.bots.poker import ROTATION, decide, samples_for
+from app.engine.bots import poker as poker_bot
+from app.engine.bots.poker import ROTATION, Reading, decide, samples_for, wants_card
 from app.engine.bots.poker_equity import Opponent, equity
 from app.engine.bots.poker_ranges import percentile, push_range
 from app.engine.core.rng import Rng
+from app.engine.events.catalog import upgraded
 from app.engine.events.modes import EventsMode
 from app.engine.poker.choices import best_wild, spy_target
-from app.engine.poker.events import INVERTED_HAND, SPY_CARD, THREE_CARDS, WILD_CARD
+from app.engine.poker.events import (
+    BURN,
+    GAG,
+    INVERTED_HAND,
+    SAFETY_NET,
+    SPY_CARD,
+    STEP_UP,
+    SWAP,
+    THREE_CARDS,
+    WILD_CARD,
+    XRAY,
+)
 from app.engine.poker.hands import Category
 from app.engine.poker.state import Phase, PokerConfig, PokerState
 from tests.unit.engine.poker_helpers import R, act, rig, table
@@ -34,8 +47,8 @@ def view_for(state: PokerState, seat: int, **you: Any) -> dict[str, Any]:
     return view
 
 
-# A card that may go goes 4 times in 10 (spec F2 §6.3): over 40 streams all of them miss with a
-# chance of 0.6 ** 40, about 1e-9.
+# A bot's random streams: its card decisions never depend on them (wave 1 spec §11.3), only its
+# equity's deals do.
 STREAMS = 40
 
 
@@ -212,93 +225,149 @@ def test_equity_respects_the_wild_card_and_the_inverted_order() -> None:
     assert wild > plain + 0.3  # the wild deuce completes the straight
 
 
-@pytest.mark.parametrize(
-    ("street", "may"), [("preflop", True), ("flop", True), ("turn", False), ("river", False)]
-)
-def test_a_bot_plays_spy_or_three_cards_preflop_or_on_the_flop_only(street: str, may: bool) -> None:
-    """Spec F2 §6.3: the Espiã and Três cartas go before the turn card, behind in chips or not."""
-    for chips in ((1000, 1000, 1000), (300, 1000, 1000)):
-        for card in (SPY_CARD, THREE_CARDS):
-            view = R.view(seat_0_to_act_on(street, chips, (card,)), 0)
-            assert view["you"]["playable_cards"] == [0]
-            if not may:
-                assert card_plays(view) == []
-                continue
-            payload: dict[str, Any] = {"kind": "play_card", "index": 0}
-            if card == SPY_CARD:  # both opponents are in the hand: the one with the most chips in
-                payload["target"] = spy_target(view["seats"], 0)
-            assert plays_only(view, payload)
-
-
-def test_a_bot_plays_the_inverted_hand_only_below_60_percent_of_the_biggest_stack() -> None:
-    """A stack is the chips behind plus those put in this hand. The small blind of (599, 1000,
-    1000) has 990 behind: the stack, not the chips behind, is what counts. (The Coringa waits for
-    the board, wave 1 spec §11.3, so only the Mão invertida is played preflop.)"""
-
-    def view_with(chips: tuple[int, ...]) -> dict[str, Any]:
-        view = R.view(seat_0_to_act_on("preflop", chips, (INVERTED_HAND,)), 0)
-        assert view["you"]["playable_cards"] == [0]
-        return view
-
-    def plays(chips: tuple[int, ...]) -> bool:
-        return plays_only(view_with(chips), {"kind": "play_card", "index": 0})
-
-    assert plays((599, 1000, 1000))
-    for not_behind in (
-        (600, 1000, 1000),  # exactly 60% is not below
-        (500, 830, 700),  # below the average, not below 60% of 830 (498)
-        (1000, 400, 400),  # the biggest stack is never behind
-    ):
-        assert card_plays(view_with(not_behind)) == []
-    assert plays((497, 830, 700))
-
-
-@pytest.mark.parametrize("street", ["preflop", "flop", "turn", "river"])
-def test_a_bot_behind_plays_its_coringa_and_the_inverted_hand_on_any_street(street: str) -> None:
-    for card in (WILD_CARD, INVERTED_HAND):
-        if card == WILD_CARD and street == "preflop":
-            continue  # the Coringa waits for the board (wave 1 spec §11.3)
-        view = R.view(seat_0_to_act_on(street, (300, 1000, 1000), (card,)), 0)
-        payload: dict[str, Any] = {"kind": "play_card", "index": 0}
-        if card == WILD_CARD:
-            payload["card"] = best_wild(view["you"]["hole"], view["board"], view["board"])
-        assert plays_only(view, payload)
+def reading(**changes: Any) -> Reading:
+    """A reading on the flop with nothing made, no raise to face and no equity worked out."""
+    base: dict[str, Any] = {
+        "street": "flop",
+        "category": Category.HIGH_CARD,
+        "wild_up": False,
+        "facing_raise": False,
+        "facing_all_in": False,
+        "below_range": False,
+        "equity": None,
+    }
+    return Reading(**{**base, **changes})
 
 
 @pytest.mark.parametrize(
-    ("chips", "held"),
+    ("card", "changes", "wants"),
     [
-        ((1000, 1000, 1000), (SPY_CARD,)),
-        ((1000, 1000, 1000), (THREE_CARDS,)),
-        ((300, 1000, 1000), (INVERTED_HAND,)),
-        ((1000, 1000, 1000), (SPY_CARD, THREE_CARDS)),  # one roll per turn, not one per card
+        # Espiã: facing a raise, with a hand on the edge
+        (SPY_CARD, {"facing_raise": True, "equity": 0.3}, True),
+        (SPY_CARD, {"facing_raise": True, "equity": 0.55}, True),
+        (SPY_CARD, {"facing_raise": True, "equity": 0.29}, False),
+        (SPY_CARD, {"facing_raise": True, "equity": 0.56}, False),
+        (SPY_CARD, {"facing_raise": False, "equity": 0.4}, False),
+        (SPY_CARD, {"facing_raise": True, "equity": None}, False),
+        # Três cartas and Troca: before the flop, below my range
+        (THREE_CARDS, {"street": "preflop", "below_range": True}, True),
+        (THREE_CARDS, {"street": "preflop", "below_range": False}, False),
+        (THREE_CARDS, {"street": "flop", "below_range": True}, False),
+        (SWAP, {"street": "preflop", "below_range": True}, True),
+        (SWAP, {"street": "preflop", "below_range": False}, False),
+        (SWAP, {"street": "turn", "below_range": True}, False),
+        # Coringa: from the flop, when the best wild raises my hand
+        (WILD_CARD, {"wild_up": True}, True),
+        (WILD_CARD, {"street": "river", "wild_up": True}, True),
+        (WILD_CARD, {"wild_up": False}, False),
+        (WILD_CARD, {"street": "preflop", "wild_up": True}, False),
+        # Mão invertida: from the flop, with nothing made
+        (INVERTED_HAND, {"category": Category.HIGH_CARD}, True),
+        (INVERTED_HAND, {"category": Category.PAIR}, False),
+        (INVERTED_HAND, {"street": "preflop", "category": Category.HIGH_CARD}, False),
+        # the cards that read the equity (equity_card), and never without it
+        (BURN, {"equity": 0.3}, True),
+        (BURN, {"equity": 0.45}, False),
+        (XRAY, {"street": "turn", "equity": 0.45}, True),
+        (XRAY, {"street": "river", "equity": 0.45}, False),
+        (SAFETY_NET, {"facing_all_in": True, "equity": 0.4}, True),
+        (SAFETY_NET, {"facing_all_in": False, "equity": 0.4}, False),
+        (STEP_UP, {"street": "river", "equity": 0.4}, True),
+        (STEP_UP, {"street": "river", "equity": None}, False),
+        # the Mordaça goes with a bet, never alone
+        (GAG, {"facing_raise": True, "equity": 0.5, "wild_up": True}, False),
     ],
 )
-def test_a_bot_plays_about_four_times_in_ten_when_it_may(
-    chips: tuple[int, ...], held: tuple[str, ...]
+def test_wants_card_reads_each_card_on_both_sides_of_its_line(
+    card: str, changes: dict[str, Any], wants: bool
 ) -> None:
-    view = R.view(seat_0_to_act_on("preflop", chips, held), 0)
-    rate = len(card_plays(view, streams=2000)) / 2000
-    assert 0.37 <= rate <= 0.43
+    r = reading(**changes)
+    assert wants_card(card, r) is wants
+    assert wants_card(upgraded(card), r) is wants  # an upgraded card reads like its base
 
 
-def test_a_bot_plays_at_most_one_card_per_turn() -> None:
-    """Behind, with an Espiã and a Mão invertida: once the Espiã is played the turn is still the
-    bot's, and the Mão invertida waits for its next turn (spec F2 §6.3)."""
-    s = seat_0_to_act_on("preflop", (300, 1000, 1000), (SPY_CARD, INVERTED_HAND))
-    s = play_card(s, 0, index=0, target=spy_target(R.view(s, 0)["seats"], 0))
-    view = R.view(s, 0)
-    assert s.to_act == 0 and view["you"]["playable_cards"] == [0]  # the Mão invertida could go
-    [spy] = view["events"]["active"]
-    assert (spy["owner"], spy["at"]) == (0, len(view["history"]))
+def plays_always(view: dict[str, Any], payload: dict[str, Any], style: str = "rock") -> bool:
+    """Every stream plays ``payload``: no draw decides it (wave 1 spec §11.3)."""
+    return card_plays(view, style) == [payload] * STREAMS
+
+
+def flop_for_seat_0(held: tuple[str, ...], hole: str, flop: str) -> dict[str, Any]:
+    """Three-handed, button 2: everyone calls and checks to seat 0 on the flop."""
+    s = table([1000, 1000, 1000], button=2, chaos={0: held}, events_mode=EventsMode.RANDOM)
+    s = rig(s, {0: hole, 1: "QC JD", 2: "5S 6S"}, board=flop)
+    s = act(act(act(s, 2, "call"), 0, "call"), 1, "check")
+    assert s.street.value == "flop" and s.to_act == 0
+    return R.view(s, 0)
+
+
+def test_bot_plays_a_card_whenever_its_reading_says_so() -> None:
+    # Coringa: the 2S as my wild makes four aces of three
+    view = flop_for_seat_0((WILD_CARD,), "AS AH", "7D AC 2S")
+    for style in ROTATION:
+        assert plays_always(view, {"kind": "play_card", "index": 0, "card": "2S"}, style)
+    # Mão invertida: nothing made on the flop
+    view = flop_for_seat_0((INVERTED_HAND,), "8C 3D", "AS KH QD")
+    assert plays_always(view, {"kind": "play_card", "index": 0})
+    # Três cartas: seven-deuce is below the rock's range
+    s = table(
+        [1000, 1000, 1000], button=0, chaos={0: (THREE_CARDS,)}, events_mode=EventsMode.RANDOM
+    )
+    view = R.view(rig(s, {0: "7C 2D"}), 0)
+    assert plays_always(view, {"kind": "play_card", "index": 0})
+
+
+def test_bot_never_plays_a_card_its_reading_refuses() -> None:
+    # Coringa: a made straight stays a straight whatever the wild
+    assert card_plays(flop_for_seat_0((WILD_CARD,), "9S 8D", "7C 6H 5D")) == []
+    # Mão invertida: a pair is made
+    assert card_plays(flop_for_seat_0((INVERTED_HAND,), "AC 3D", "AS KH QD")) == []
+    # Três cartas: aces are in every range; and after the flop it waits for another hand
+    s = table(
+        [1000, 1000, 1000], button=0, chaos={0: (THREE_CARDS,)}, events_mode=EventsMode.RANDOM
+    )
+    assert card_plays(R.view(rig(s, {0: "AS AD"}), 0)) == []
+    assert card_plays(flop_for_seat_0((THREE_CARDS,), "7C 2D", "AS KH QD")) == []
+    # Espiã: nobody raised
+    assert card_plays(flop_for_seat_0((SPY_CARD,), "7C 2D", "AS KH QD")) == []
+
+
+def spy_facing_a_raise() -> dict[str, Any]:
+    """Three-handed, seat 0 opens and calls; the big blind raises to 80 and seat 0 faces it."""
+    s = table([1000, 1000, 1000], button=0, chaos={0: (SPY_CARD,)}, events_mode=EventsMode.RANDOM)
+    s = act(act(act(s, 0, "call"), 1, "call"), 2, "raise", 80)
+    assert s.to_act == 0
+    return R.view(s, 0)
+
+
+def test_bot_spies_facing_a_raise_with_a_hand_on_the_edge(monkeypatch: pytest.MonkeyPatch) -> None:
+    view = spy_facing_a_raise()
+    target = spy_target(view["seats"], 0)
+    for eq, plays in ((0.42, True), (0.2, False), (0.7, False)):
+        monkeypatch.setattr(poker_bot, "_equity", lambda *_a, _eq=eq, **_k: _eq)
+        expected = [{"kind": "play_card", "index": 0, "target": target}] * STREAMS if plays else []
+        assert card_plays(view) == expected
+
+
+def test_a_bot_plays_at_most_one_card_per_turn(monkeypatch: pytest.MonkeyPatch) -> None:
+    """With two cards its reading wants (spec F2 §6.3): once the first is played the turn is still
+    the bot's, and the second waits for its next turn."""
+    monkeypatch.setattr(poker_bot, "_equity", lambda *_a, **_k: 0.3)  # the board helps the others
+    holes = {0: "8C 3D", 1: "9H 8H", 2: "6C 5C"}
+    state = wave_table([1000, 1000, 1000], (BURN, INVERTED_HAND), holes, "AS KH QD JC TS 2H")
+    state = wave_to_seat_0_on(state, "flop")
+    view = RW.view(state, 0)
+    assert view["you"]["playable_cards"] == [0, 1]
+    assert plays_always(view, {"kind": "play_card", "index": 0})
+    state = wave_act(state, 0, "play_card", index=0)
+    view = RW.view(state, 0)
+    assert state.to_act == 0 and view["you"]["playable_cards"] == [0]  # the Mão invertida could go
+    [burn] = view["events"]["active"]
+    assert (burn["owner"], burn["at"]) == (0, len(view["history"]))
     assert card_plays(view) == []
     # Only my own card counts (a view as if another seat's card were played at this point).
     theirs = copy.deepcopy(view)
     theirs["events"]["active"][0]["owner"] = 1
-    assert plays_only(theirs, {"kind": "play_card", "index": 0})
-    # On its next turn, the flop, the Mão invertida may go.
-    later = R.view(to_seat_0_on(act(s, 0, "call"), "flop"), 0)
-    assert plays_only(later, {"kind": "play_card", "index": 0})
+    assert plays_always(theirs, {"kind": "play_card", "index": 0})
 
 
 def flop_with_wild_behind(hole: str = "AS AH", flop: str = "7D AC 2S") -> PokerState:
@@ -310,23 +379,26 @@ def flop_with_wild_behind(hole: str = "AS AH", flop: str = "7D AC 2S") -> PokerS
     return s
 
 
-def test_a_bot_sends_the_choice_its_card_needs() -> None:
-    # Three-handed, seat 0 opens: the small blind put in 10, the big blind 20.
-    s = table([1000, 1000, 1000], button=0, chaos={0: (SPY_CARD,)}, events_mode=EventsMode.RANDOM)
-    view = R.view(s, 0)
+def test_a_bot_sends_the_choice_its_card_needs(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(poker_bot, "_equity", lambda *_a, **_k: 0.42)  # a hand on the edge
+    view = spy_facing_a_raise()
     assert view["you"]["needs"] == [{"target": [1, 2]}] and spy_target(view["seats"], 0) == 2
-    assert plays_only(view, {"kind": "play_card", "index": 0, "target": 2})
+    assert plays_always(view, {"kind": "play_card", "index": 0, "target": 2})
     view = R.view(flop_with_wild_behind(), 0)
     assert best_wild(["AS", "AH"], ["7D", "AC", "2S"], view["you"]["needs"][0]["card"]) == "2S"
-    assert plays_only(view, {"kind": "play_card", "index": 0, "card": "2S"})
+    assert plays_always(view, {"kind": "play_card", "index": 0, "card": "2S"})
 
 
-def test_a_bot_plays_the_spy_card_heads_up_without_a_target() -> None:
+def test_a_bot_plays_the_spy_card_heads_up_without_a_target(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """With one opponent there is nothing to choose: the card goes with no ``target``."""
+    monkeypatch.setattr(poker_bot, "_equity", lambda *_a, **_k: 0.42)
     s = table([1000, 1000], button=0, chaos={0: (SPY_CARD,)}, events_mode=EventsMode.RANDOM)
+    s = act(act(s, 0, "call"), 1, "raise", 60)
     view = R.view(s, 0)
-    assert view["you"]["playable_cards"] == [0]
-    assert plays_only(view, {"kind": "play_card", "index": 0})
+    assert s.to_act == 0 and view["you"]["playable_cards"] == [0]
+    assert plays_always(view, {"kind": "play_card", "index": 0})
 
 
 def test_a_bot_keeps_its_wild_for_the_board() -> None:
@@ -479,8 +551,6 @@ def test_every_personality_beats_the_naive_bot(style: str) -> None:
 # ---------------------------------------------------------------- the wave 1 cards (Task 10)
 from app.engine.bots.poker import MANIAC, ROCK, equity_card, known_next  # noqa: E402
 from app.engine.catalog import WAVE1_CATALOG  # noqa: E402
-from app.engine.events.catalog import upgraded  # noqa: E402
-from app.engine.poker.events import BURN, SAFETY_NET, STEP_UP, SWAP, XRAY  # noqa: E402
 from app.engine.poker.hands import hand_key  # noqa: E402
 from app.engine.poker.rules import PokerRules  # noqa: E402
 from app.engine.poker.state import Action  # noqa: E402
@@ -632,8 +702,6 @@ def test_the_styles_used_by_the_wave_cards_exist() -> None:
 
 
 # ------------------------------------------------------------- Mordaça (wave 1 spec §11.3)
-from app.engine.bots import poker as poker_bot  # noqa: E402
-from app.engine.poker.events import GAG  # noqa: E402
 
 
 def gag_view(to_call: bool = True) -> dict[str, Any]:
