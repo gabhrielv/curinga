@@ -389,6 +389,8 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
 > **Status:** shipped on 03/11/2026 (plan `2026-10-27-poker-engine-table`, PRs #103 to #110):
 > every poker room plays on this table, and the oval table and its motion layer are gone. Where
 > the build differs from the mockup, the text below says what shipped.
+> **The wave 1 cards** (03/12/2026): the block "The wave 1 cards" under "Chaos as objects" is
+> the target of plan `2026-12-03-poker-wave1-table`, until its flip ships them.
 
 Approved on 20/10/2026 from the mockup `poker-motor`, played by the owner in three rounds (spec
 F2 §7 and decisions 9 to 20, contract `.impeccable/surfaces/frontend-src-games-poker.md`,
@@ -535,10 +537,57 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
     in the hand), while the options on the table breathe in mint, each casting a soft mint light on
     the felt under it, and take a direct tap (the Coringa's board cards, the cards of the seats the
     Espiã may target). The time left is the bar's
-    "Sua vez"; one opened from my hand has "Voltar". A Coringa
-    played before the flop opens the chooser when the flop lands, among its three cards (no way
-    back: the server waits for the choice); an Espiã with a single opponent in the hand goes
-    straight to them, with no chooser.
+    "Sua vez"; one opened from my hand has "Voltar". **The Coringa waits for the board**
+    (wave 1 spec §11.3): before the flop it sits in my hand at 55% with no mint, its plate in the
+    bar is disabled, and a tap says "O Coringa só vale com cartas na mesa"; an Espiã with a single
+    opponent in the hand goes straight to them, with no chooser.
+- **The wave 1 cards** (spec `2026-11-24-chaos-cards-wave-1-design.md` §5.2 and §11.3; mockup
+  `poker-motor`, `wave1.js`, scenes `N-swap` to `N-wild-pre`; the owner chose each effect in a
+  grill on 03/12/2026 and pre-approved the mockup the same day; built by plan
+  `2026-12-03-poker-wave1-table`). Each card is revealed like the first four (the flight, the
+  slam, the fan), then its effect runs. The faces carry line figures like the first four: two
+  cards with arrows (Troca), a card with a UV flame (Queima), a chip stack tied with a bow
+  (Mordaça), a back with an eye (Raio-X), posts with a net over chips (Rede), deco treads with a
+  card and an arrow (Degrau). The poker's card atlas grows to 9 × 8 cells. The upgraded look
+  (gold filet, "+", the upgrade's line) is in the mockup's "Melhoradas" group and ships with the
+  run (F4): rooms never deal upgrades.
+  - **Troca:** mine opens the mint chooser "Escolha a carta que sai" over my two cards (each takes
+    a direct tap). The card that goes turns face down and slides to the burn pile (0.42 s, arc
+    0.25; on the phone it tucks under the card box and fades in 0.25 s); the deck's next card
+    leaves the box face down (from 0.35 s), lifts 0.25 over my place, turns up and lands (0.3 s)
+    with a small slam. Another's swaps face down in its place and its plate says "Trocou".
+  - **Queima:** the next board card leaves the box face down for the burn pile (0.45 s, arc 0.3,
+    askew 0.42 rad), its edges singe in from 0.3 s (0.7 s) and keep a thin mint line (0.45) until
+    the hand ends, so the burns stay countable.
+  - **Raio-X:** the next board card slides half out of the box (0.55 s, `power2.out`): on the
+    desktop to the box's left (−0.5, a 0.1 rad tilt), on the phone downward (+0.12, −0.5) clear of
+    the board. For me its back turns to **dark frosted glass** with the face's ink in mint behind
+    it (0.6 s); for the others it stays a back with a mint rim (0.6). When the street deals it,
+    it is the same card: the glass fades as it lands. Queima after Raio-X burns the seen card.
+  - **Mordaça** goes with my bet: tapping it **arms** it (the card lifts 0.05, mint 0.85; its bar
+    button is pressed). Armed, the call and raise plates turn mint and gain a second line, "Pagar
+    40 / e travar", "Aumentar 120 / e travar"; a second tap disarms. As the action lands, a
+    **ribbon of mint silk with a bow** drops onto the pot (from 0.25 above, 1.35 × on the desktop,
+    1.45 × on the phone, scaling in from 1.35 × with `back.out(1.6)`, a chip clack at 0.42 s).
+    While the cap holds, everyone's **Aumentar goes dim gold with an engraved padlock** ("Aumentar:
+    travado pela Mordaça em 120" for screen readers) and the cartouche says "Teto 120: ninguém
+    aumenta nesta rodada". When the betting round ends the ribbon lifts 0.3 and fades (0.45 s).
+    A bot's plate says "Travou".
+  - **Rede:** a net of ivory silk (a diamond mesh with a faint mint light, folded over a brass
+    bar) stands by its owner's cards (rising from under the felt, 0.45 s, `back.out(2.2)`): mine
+    at 1.35 × to the right of my cards on the desktop and on the felt above them on the phone;
+    another's small beside its cards (0.8 ×, 0.62 × on the phone) at a spot set per seat. A
+    **mint pill by my balance** says what it would give back now ("Rede · 90"), popping as it
+    grows. On a lost showdown, before the pots: the chips fly from the pot to the owner, my pill
+    turns solid mint with what came back, a bot's plate says "Rede +120".
+  - **Degrau:** three brass treads stand by the owner's cards (1.7 × mine, 0.95 × another's, as the
+    net). At the showdown, mine: my hand's name in brass ("Par") lands on the free felt beside my
+    cards, **a mint line strikes it** (0.32 s), the stepped name ("Dois pares") rises above it in
+    mint brass (0.55 s, `back.out(1.8)`), and my five cards rise to the step's top tread (0.35 s,
+    50 ms apart). Against a real hand of that category **the step sinks** into the felt (0.7 s),
+    the stepped name falls back and fades, the strike clears and the cards settle. Another's
+    plate says "Par › Dois pares" (then "Par" if it sank).
+  - Every object leaves with its card at the end of the hand (0.5 s fade); none moves at rest.
 - **My win: the hand gives the signature, the pot gives the volume.** The five cards of the
   winning hand (the server's `shown[].best`, a wild counting as the card it stands for) **light up
   where they are** (they rise a little and gild one by one, 70 ms apart; the rest step back into
