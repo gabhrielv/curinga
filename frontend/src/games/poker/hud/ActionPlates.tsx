@@ -60,7 +60,8 @@ export const ActionPlates = forwardRef<HTMLDivElement, {
   const send = (action: ActionPayload) => { play('click'); onAction?.(action) }
   const setAmount = (amount: number) => setChosen({ moment, amount })
   const spent = me.all_in && !me.eliminated
-  const allInTarget = target >= you.raise.max
+  // the top of the range is all-in only when it is my whole stack (a Mordaça+ cap may stop it lower)
+  const allInTarget = target >= you.raise.max && you.raise.max >= me.bet + me.chips
   const raiseLabel = allInTarget
     ? t('poker.allInAction', { amount: format(target) })
     : view.current_bet === 0 ? t('poker.table.hud.bet', { amount: format(target) }) : t('poker.raise', { amount: format(target) })

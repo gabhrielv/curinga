@@ -309,11 +309,15 @@ describe('PokerTable', () => {
         ...view, cap: { owner: 1, amount: 200, hand: true },
         you: { ...view.you!, legal: ['fold', 'call', 'raise'], raise: { min: 100, max: 200 } },
       }
-      await table(capped)
+      const { onAction } = await table(capped)
       const raise = screen.getByRole('button', { name: 'Aumentar para 100' })
       expect(raise).toBeEnabled()
       expect(raise).toHaveTextContent('teto 200')
       expect(screen.getByRole('slider')).toHaveAttribute('max', '200')
+      // the cap is the top of the range, not my stack: at the top the plate still raises, it is no all-in
+      fireEvent.change(screen.getByRole('slider'), { target: { value: '200' } })
+      await userEvent.click(screen.getByRole('button', { name: 'Aumentar para 200' }))
+      expect(onAction).toHaveBeenLastCalledWith({ kind: 'raise', amount: 200 })
     })
 
     it('the Troca opens "Escolha a carta que sai" and sends the card', async () => {
