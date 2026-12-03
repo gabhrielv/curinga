@@ -6,7 +6,7 @@ import pytest
 
 from app.engine.catalog import WAVE1_CATALOG
 from app.engine.core.types import EngineError
-from app.engine.events.catalog import upgraded
+from app.engine.events.catalog import base_id, upgraded
 from app.engine.events.modes import EventsMode
 from app.engine.poker.events import BURN, GAG, INVERTED_HAND, SAFETY_NET, STEP_UP, SWAP, XRAY
 from app.engine.poker.hands import Category, showdown_key, stepped_key
@@ -175,41 +175,6 @@ def test_chips_are_conserved_with_the_three(card: str) -> None:
     assert state.hand_no == 2 and chips(state) == total
 
 
-# ------------------------------------------------------------------------------------- Mordaça
-def test_gag_stops_every_raise_this_street() -> None:
-    state = heads_up({0: (GAG,)})
-    assert "raise" in RW.legal_actions(state, 0)
-    state = act(state, 0, "play_card")
-    assert set(RW.legal_actions(state, 0)) == {"fold", "call"}  # the owner included
-    state = act(state, 0, "call")
-    assert set(RW.legal_actions(state, 1)) == {"fold", "check"}
-    state = act(state, 1, "check")
-    assert state.street is Street.FLOP and "raise" in RW.legal_actions(state, 1)
-
-
-def test_gag_plus_holds_the_whole_hand() -> None:
-    state = act(act(act(heads_up({0: (upgraded(GAG),)}), 0, "play_card"), 0, "call"), 1, "check")
-    for _ in range(3):  # flop, turn, river: nobody may raise
-        assert state.to_act == 1 and "raise" not in RW.legal_actions(state, 1)
-        state = act(state, 1, "check")
-        assert "raise" not in RW.legal_actions(state, 0) and "all_in" not in RW.legal_actions(
-            state, 0
-        )
-        state = act(state, 0, "check")
-    assert state.hand_no == 2 and state.gag == ""
-
-
-def test_gag_still_allows_a_short_all_in_call() -> None:
-    state = table([200, 1000], button=1, chaos={0: (GAG,)}, rules=RW, events_mode=ON)
-    state = act(state, 1, "raise", amount=600)  # the button opens; seat 0 has 180 behind its 20
-    state = act(state, 0, "play_card")
-    assert set(RW.legal_actions(state, 0)) == {"fold", "call"}
-    state = act(state, 0, "call")  # all of its 200: the board runs out at once
-    assert state.last_hand is not None
-    assert sum(p.amount for p in state.last_hand.pots) == 400  # the uncalled 400 came back
-    assert chips(state) == 1200
-
-
 # ---------------------------------------------------------------------------------------- Rede
 def showdown(
     chaos: dict[int, tuple[str, ...]], holes: dict[int, str], board: str, bet: int = 400
@@ -313,6 +278,9 @@ def test_step_up_under_the_inverted_hand_makes_it_worse() -> None:
 def test_chips_are_conserved_with_the_last_three(card: str) -> None:
     state = rig(heads_up({0: (card,)}), {0: "2C 7D", 1: "AS AD"}, BOARD)
     total = chips(state)
-    state = act(act(state, 0, "play_card"), 0, "call")
+    if base_id(card) == GAG:  # the Mordaça goes with the call (spec §11.3)
+        state = act(state, 0, "call", gag=0)
+    else:
+        state = act(act(state, 0, "play_card"), 0, "call")
     state = check_down(state)
     assert state.hand_no == 2 and chips(state) == total

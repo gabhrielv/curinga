@@ -488,7 +488,7 @@ def test_every_personality_beats_the_naive_bot(style: str) -> None:
 from app.engine.bots.poker import MANIAC, ROCK, equity_card, known_next  # noqa: E402
 from app.engine.catalog import WAVE1_CATALOG  # noqa: E402
 from app.engine.events.catalog import upgraded  # noqa: E402
-from app.engine.poker.events import BURN, GAG, SAFETY_NET, STEP_UP, SWAP, XRAY  # noqa: E402
+from app.engine.poker.events import BURN, SAFETY_NET, STEP_UP, SWAP, XRAY  # noqa: E402
 from app.engine.poker.hands import hand_key  # noqa: E402
 from app.engine.poker.rules import PokerRules  # noqa: E402
 from app.engine.poker.state import Action  # noqa: E402
@@ -570,19 +570,6 @@ def test_bot_burns_a_board_that_helps_the_others() -> None:
     assert wave_plays(view) and all(
         p == {"kind": "play_card", "index": 0} for p in wave_plays(view)
     )
-
-
-def test_the_maniac_gags_a_big_raise_and_the_rock_only_when_behind() -> None:
-    state = wave_table([1000, 1000, 1000], (GAG,))
-    state = wave_act(state, 0, "call")
-    state = wave_act(state, 1, "raise", amount=120)  # the small blind raises to 6 big blinds
-    state = wave_act(state, 2, "call")
-    view = RW.view(state, 0)
-    assert view["to_act"] == 0 and view["you"]["to_call"] >= 3 * view["blinds"]["big"]
-    assert wave_plays(view, "maniac")
-    assert wave_plays(view, "rock") == []  # even stacks: the rock keeps it
-    short = wave_table([300, 1000, 1000], (GAG,))
-    assert wave_plays(RW.view(short, 0), "rock")  # behind: it plays it
 
 
 def test_bot_picks_the_better_of_the_two() -> None:
@@ -669,3 +656,60 @@ def test_a_decision_takes_less_than_100_ms_against_two_wilds() -> None:
 
 def test_the_styles_used_by_the_wave_cards_exist() -> None:
     assert ROCK.name == "rock" and MANIAC.name == "maniac"
+
+
+# ------------------------------------------------------------- Mordaça (wave 1 spec §11.3)
+from app.engine.bots import poker as poker_bot  # noqa: E402
+from app.engine.poker.events import GAG  # noqa: E402
+
+
+def gag_view(to_call: bool = True) -> dict[str, Any]:
+    """Seat 0 opens a three-handed table with a Mordaça: 20 to call, or the flop checked to it."""
+    state = wave_table([1000, 1000, 1000], (GAG,), {0: "9C 9D", 1: "KH 2S", 2: "7C 3D"})
+    if not to_call:
+        state = wave_act(wave_act(wave_act(state, 0, "call"), 1, "call"), 2, "check")
+        while state.to_act != 0:
+            state = wave_act(state, state.to_act or 0, "check")
+    view = RW.view(state, 0)
+    assert view["you"]["gag"] == (0 if to_call or "raise" in view["you"]["legal"] else None)
+    return view
+
+
+def test_bot_gags_a_call_with_a_good_hand_that_is_not_the_best(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(poker_bot, "_equity", lambda *_a, **_k: 0.55)
+    view = gag_view()
+    seen = 0
+    for style in ROTATION:
+        for n in range(6):
+            payload = decide(view, style, rng(n))
+            assert payload is not None
+            if payload["kind"] in ("call", "raise", "all_in"):
+                assert payload["gag"] == 0, payload
+                seen += 1
+            else:
+                assert "gag" not in payload
+    assert seen
+
+
+def test_bot_keeps_the_gag_with_the_best_hand_and_with_a_weak_one(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    view = gag_view()
+    for eq in (0.9, 0.2):
+        monkeypatch.setattr(poker_bot, "_equity", lambda *_a, _eq=eq, **_k: _eq)
+        for style in ROTATION:
+            payload = decide(view, style, rng(1))
+            assert payload is not None and "gag" not in payload
+
+
+def test_bot_never_gags_a_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(poker_bot, "_equity", lambda *_a, **_k: 0.55)
+    view = gag_view(to_call=False)
+    for style in ROTATION:
+        for n in range(6):
+            payload = decide(view, style, rng(n))
+            assert payload is not None
+            if payload["kind"] in ("check", "fold"):
+                assert "gag" not in payload

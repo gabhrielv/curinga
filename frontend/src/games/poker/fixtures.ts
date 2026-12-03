@@ -18,11 +18,11 @@ export function pokerView(over: Partial<PokerView> = {}): PokerView {
       pokerSeat(0, { bet: 0, chips: 1020, invested: 80 }), pokerSeat(1, { bet: 80, invested: 160 }),
       pokerSeat(2, { folded: true, in_hand: false, cards: 0 }),
     ],
-    history: [], events: { active: [] }, spies: [],
+    history: [], events: { active: [] }, spies: [], cap: null,
     last_hand: null, recent_hands: [],
     you: {
       seat: 0, hole: ['AS', 'KH'], hand_rank: 'pair', chaos_hand: [], needs: [], legal: ['fold', 'call', 'raise', 'all_in'],
-      playable_cards: [], to_call: 80, raise: { min: 160, max: 1020 }, spied: null, wild_choices: null, pick: [], xray: [],
+      playable_cards: [], to_call: 80, raise: { min: 160, max: 1020 }, spied: null, wild_choices: null, pick: [], xray: [], gag: null,
     },
     ...over,
   }

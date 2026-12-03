@@ -197,6 +197,18 @@ class ChaosPlay:
 
 
 @dataclass(frozen=True, slots=True)
+class Cap:
+    """Mordaça (wave 1 spec §11.3): the table's bet after the action it went with. It holds until
+    ``street`` ends, or until the hand ends for a Mordaça+ (``hand``), which lets later streets bet
+    and raise up to it."""
+
+    owner: SeatId
+    amount: int
+    street: Street
+    hand: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class PokerState:
     config: PokerConfig
     phase: Phase
@@ -223,8 +235,7 @@ class PokerState:
     spies: tuple[SpyMark, ...] = ()
     inverted: bool = False  # this hand's pots go to the weakest hand
     inverted_next: bool = False  # Mão invertida+: the next hand starts inverted too
-    gag: str = ""  # Mordaça: "" none, "street" until this street ends (``gag_street``), "hand"
-    gag_street: Street = Street.PREFLOP
+    cap: Cap | None = None  # Mordaça: the most anyone may bet while it holds
     nets: tuple[tuple[SeatId, int], ...] = ()  # Rede: (seat, quarters back on a lost showdown)
     steps: tuple[tuple[SeatId, bool], ...] = ()  # Degrau: (seat, upgraded)
     last_hand: HandResult | None = None
@@ -245,4 +256,5 @@ class Action:
     card: str = ""  # play_card: the board card a Coringa makes wild; choose_wild: a flop card
     card2: str = ""  # play_card: a Coringa+'s second board card
     target: int = -1  # play_card: the seat an Espiã looks at
+    gag: int = -1  # call, raise, all_in: the chaos-hand index of the Mordaça that goes with it
     timed_out: bool = False  # set by the server's timeout only; parse_action never reads it

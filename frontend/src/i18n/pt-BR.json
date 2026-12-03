@@ -518,8 +518,8 @@
       },
       "gag": {
         "name": "Mordaça",
-        "desc": "Até o fim desta rodada de apostas, ninguém (nem você) pode aumentar: só passar, pagar ou desistir.",
-        "up": "Vale até o fim da mão."
+        "desc": "Vai junto com a sua aposta, aumento ou pagamento: o valor da mesa vira o teto até o fim desta rodada, e ninguém aumenta acima dele.",
+        "up": "O teto vale até o fim da mão: nas rodadas seguintes, ninguém aposta nem aumenta acima dele."
       },
       "xray": {
         "name": "Raio-X",

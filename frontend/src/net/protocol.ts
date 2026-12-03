@@ -263,6 +263,8 @@ export interface PokerView {
   events: { active: PokerChaosPlay[] }
   /** Who spied whom this hand (one Espiã per seat); the spied card only reaches the spy, in `you.spied`. */
   spies: { spy: number; target: number; both: boolean }[]
+  /** The Mordaça's cap while it holds: nobody bets above `amount` (`hand`: until the hand ends, a Mordaça+). */
+  cap: { owner: number; amount: number; hand: boolean } | null
   last_hand: LastHand | null
   /** The last finished hands, oldest first (last_hand is the newest): a client stages each one. */
   recent_hands: LastHand[]
@@ -286,6 +288,8 @@ export interface PokerView {
     pick: string[]
     /** The cards a Raio-X showed me this hand; `coming` is false once dealt, burned or drawn. */
     xray: { card: string; coming: boolean }[]
+    /** The index of a Mordaça of mine that may go with my call, raise or all-in now; null otherwise. */
+    gag: number | null
   } | null
 }
 
@@ -438,6 +442,8 @@ export type ActionPayload = {
   card?: string
   /** A poker Espiã's seat. */
   target?: number
+  /** Poker: the chaos-hand index of the Mordaça that goes with this call, raise or all-in. */
+  gag?: number
   from?: Square
   to?: Square
   promotion?: string

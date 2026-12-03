@@ -23,7 +23,6 @@ from app.engine.events.catalog import base_id
 from app.engine.poker.choices import best_wild, spy_target
 from app.engine.poker.events import (
     BURN,
-    GAG,
     INVERTED_HAND,
     SAFETY_NET,
     SPY_CARD,
@@ -44,7 +43,9 @@ BEHIND_CARDS = (WILD_CARD, INVERTED_HAND)  # when my stack is below 60% of the b
 PLAY_CHANCE = 40  # percent, once per turn, when a card may go
 # Wave 1 (spec §5.2, the "Bot" column): the cards played by the equity on this street.
 EQUITY_CARDS = (BURN, XRAY, SAFETY_NET, STEP_UP)
-GAG_RAISE_BB = 3  # the Maníaco gags a raise of this many big blinds or more
+# Wave 1 spec §11.3: the Mordaça goes with a call or a bet from a good hand that is not the best,
+# by the equity against the ranges: it wants the showdown without facing a new raise.
+GAG_EQUITY = (0.45, 0.7)
 WILD2_SAMPLES = 40  # deals with one Coringa+ hand (two wilds, ~1.5 ms to evaluate)
 
 
@@ -144,8 +145,20 @@ def decide(view: dict[str, Any], style_name: str | None, rng: Rng) -> Payload | 
         return None  # not this seat's turn
     table = Table.read(view)
     if view["street"] == "preflop":
-        return _preflop(table, style, rng)
-    return _postflop(table, style, rng)
+        return _gag_with(table, _preflop(table, style, rng), rng)
+    return _gag_with(table, _postflop(table, style, rng), rng)
+
+
+def _gag_with(t: Table, payload: Payload, rng: Rng) -> Payload:
+    """Wave 1 spec §11.3: my Mordaça goes with my call, raise or all-in when my hand is good but
+    not the best (``GAG_EQUITY``)."""
+    index = t.view["you"].get("gag")
+    if index is None or payload["kind"] not in ("call", "raise", "all_in"):
+        return payload
+    low, high = GAG_EQUITY
+    if low <= _equity(t, rng, share=3) < high:
+        return {**payload, "gag": index}
+    return payload
 
 
 # --------------------------------------------------------------------------- reading the table
@@ -440,10 +453,10 @@ def _card_to_play(
 ) -> Payload | None:
     """Spec F2 §6.3: on my own turn, before acting, at most one card per turn. The Espiã and Três
     cartas may go pre-flop or on the flop; the Coringa and the inverted hand when I am behind in
-    chips. Wave 1 (spec §5.2): Troca before the flop with a hand below my style's range, Mordaça
-    for the Maníaco facing a big raise and for the others when behind, and the cards that read
-    the equity (``equity_card``). An upgraded card plays like its base. When one may go, I play
-    with a 40% chance per turn, the first such card of my hand. The payload carries the choice
+    chips. Wave 1 (spec §5.2): Troca before the flop with a hand below my style's range and the
+    cards that read the equity (``equity_card``); the Mordaça never alone (``_gag_with``). An
+    upgraded card plays like its base. When one may go, I play with a 40% chance per turn, the
+    first such card of my hand. The payload carries the choice
     the card needs (spec F2 §4): the board card that makes my best hand (two for a Coringa+),
     the opponent who put the most chips in the hand, or my weakest hole card."""
     seat: int = me["seat"]
@@ -460,7 +473,6 @@ def _card_to_play(
         if (hand[index] in EARLY_CARDS and early)
         or (hand[index] in BEHIND_CARDS and behind)
         or (hand[index] == SWAP and street == "preflop" and _below_range(view, style))
-        or (hand[index] == GAG and _wants_gag(view, style, behind))
     ]
     reading = [i for i in me["playable_cards"] if hand[i] in EQUITY_CARDS and i not in may]
     if reading:  # only these cost a simulation (never in the rooms' catalog)
@@ -489,13 +501,6 @@ def _below_range(view: dict[str, Any], style: Style) -> bool:
     """Troca: my hand is weaker than what my style plays from this table."""
     t = Table.read(view)
     return percentile(t.hole) > _widen(style.play, t.players)
-
-
-def _wants_gag(view: dict[str, Any], style: Style, behind: bool) -> bool:
-    """Mordaça: the Maníaco stops a raise of 3 big blinds or more; the others gag when behind."""
-    if style is MANIAC:
-        return bool(view["you"]["to_call"] >= GAG_RAISE_BB * view["blinds"]["big"])
-    return behind
 
 
 def _better_pick(view: dict[str, Any], me: dict[str, Any]) -> int:

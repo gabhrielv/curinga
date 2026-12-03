@@ -518,8 +518,8 @@
       },
       "gag": {
         "name": "Gag",
-        "desc": "Until this betting round ends, nobody (you included) may raise: only check, call or fold.",
-        "up": "Lasts until the hand ends."
+        "desc": "Goes with your bet, raise or call: the table's bet becomes the cap until this betting round ends, and nobody raises above it.",
+        "up": "The cap holds until the hand ends: in later rounds nobody bets or raises above it."
       },
       "xray": {
         "name": "X-ray",
