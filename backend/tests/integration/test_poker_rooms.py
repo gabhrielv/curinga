@@ -27,7 +27,7 @@ from app.engine.poker.events import WILD_CARD
 from app.engine.poker.state import HAND_CAP, Phase
 from app.engine.poker.state import Action as PokerAction
 from app.services.games import BLACKJACK, CHESS, GAMES, POKER, LogDecodeError, poker_takeover_view
-from app.services.matches import MatchService
+from app.services.matches import MatchService, spends_a_card
 from app.services.recovery import recover
 from app.services.room_config import BlackjackRoomConfig, PokerRoomConfig, parse_room_config
 from app.services.rooms import RoomService
@@ -650,6 +650,7 @@ def test_the_poker_takeover_view_hides_only_the_persons_cards() -> None:
             **original["you"],
             "chaos_hand": [],
             "needs": [],
+            "gag": None,  # a Mordaça never goes with the takeover's bets either
             "legal": ["fold", "call", "raise", "all_in"],
             "playable_cards": [],
         },
@@ -741,3 +742,44 @@ async def test_a_bot_move_the_engine_cannot_even_read_never_freezes_the_table(
     async with app.state.db.session() as session:
         logged = await repo.actions(session, match.id)
     assert logged[-1].actor == "system" and logged[-1].action["kind"] == "timeout"
+
+
+def test_a_gagged_call_round_trips_through_the_store() -> None:
+    """Wave 1 spec §11.3: a Mordaça goes with a call, a raise or an all-in; the log keeps it only
+    when it does, so older rows and new ones of the same action match."""
+    for action in (
+        PokerAction("call", 1, gag=0),
+        PokerAction("raise", 2, amount=120, gag=1),
+        PokerAction("all_in", 0, gag=0),
+    ):
+        stored = json.loads(json.dumps(POKER.action_to_json(action)))
+        assert stored["gag"] == action.gag
+        assert POKER.action_from_json(stored) == action
+    plain = POKER.action_to_json(PokerAction("call", 1))
+    assert plain == {"kind": "call", "seat": 1}
+    assert POKER.action_from_json(plain) == PokerAction("call", 1)
+
+
+def test_takeover_view_hides_the_gag() -> None:
+    view = {
+        "you": {
+            "chaos_hand": ["poker.gag"],
+            "playable_cards": [],
+            "needs": [{}],
+            "gag": 0,
+            "legal": ["fold", "call", "raise"],
+        }
+    }
+    hidden = poker_takeover_view(view)["you"]
+    assert (
+        hidden["gag"] is None
+        and hidden["chaos_hand"] == []
+        and hidden["legal"] == view["you"]["legal"]
+    )
+
+
+def test_a_gag_spends_a_card() -> None:
+    assert spends_a_card(PokerAction("call", 0, gag=0))
+    assert spends_a_card(PokerAction("play_card", 0, index=0))
+    assert not spends_a_card(PokerAction("call", 0))
+    assert not spends_a_card(BlackjackAction("hit", 0))

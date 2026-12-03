@@ -24,6 +24,13 @@ from app.services.runtime import LiveMatch, Pause, RoomRuntime, SeatSlot
 
 log = logging.getLogger("curinga.matches")
 
+
+def spends_a_card(action: Any) -> bool:
+    """A chaos card leaves the actor's hand with this action: a card played, or a poker Mordaça
+    that goes with a call, a raise or an all-in (wave 1 spec §11.3)."""
+    return bool(action.kind == "play_card" or getattr(action, "gag", -1) != -1)
+
+
 SERVER_ONLY_OUTCOME = frozenset({"hands"})
 
 
@@ -418,7 +425,7 @@ class MatchService:
             seat, payload = move
             try:
                 action = match.adapter.rules.parse_action(seat, payload)
-                if action.kind == "play_card" and self._keeps_the_cards(match, seat):
+                if spends_a_card(action) and self._keeps_the_cards(match, seat):
                     raise AppError("CARD_NOT_PLAYABLE", 409)
                 await self.apply(room, action, actor="bot")
             except (AppError, EngineError) as exc:  # a buggy bot must never freeze the table
