@@ -230,15 +230,13 @@ def test_a_bot_plays_spy_or_three_cards_preflop_or_on_the_flop_only(street: str,
             assert plays_only(view, payload)
 
 
-@pytest.mark.parametrize("card", [WILD_CARD, INVERTED_HAND])
-def test_a_bot_plays_wild_or_inverted_only_below_60_percent_of_the_biggest_stack(
-    card: str,
-) -> None:
+def test_a_bot_plays_the_inverted_hand_only_below_60_percent_of_the_biggest_stack() -> None:
     """A stack is the chips behind plus those put in this hand. The small blind of (599, 1000,
-    1000) has 990 behind: the stack, not the chips behind, is what counts."""
+    1000) has 990 behind: the stack, not the chips behind, is what counts. (The Coringa waits for
+    the board, wave 1 spec §11.3, so only the Mão invertida is played preflop.)"""
 
     def view_with(chips: tuple[int, ...]) -> dict[str, Any]:
-        view = R.view(seat_0_to_act_on("preflop", chips, (card,)), 0)
+        view = R.view(seat_0_to_act_on("preflop", chips, (INVERTED_HAND,)), 0)
         assert view["you"]["playable_cards"] == [0]
         return view
 
@@ -258,9 +256,11 @@ def test_a_bot_plays_wild_or_inverted_only_below_60_percent_of_the_biggest_stack
 @pytest.mark.parametrize("street", ["preflop", "flop", "turn", "river"])
 def test_a_bot_behind_plays_its_coringa_and_the_inverted_hand_on_any_street(street: str) -> None:
     for card in (WILD_CARD, INVERTED_HAND):
+        if card == WILD_CARD and street == "preflop":
+            continue  # the Coringa waits for the board (wave 1 spec §11.3)
         view = R.view(seat_0_to_act_on(street, (300, 1000, 1000), (card,)), 0)
         payload: dict[str, Any] = {"kind": "play_card", "index": 0}
-        if card == WILD_CARD and street != "preflop":
+        if card == WILD_CARD:
             payload["card"] = best_wild(view["you"]["hole"], view["board"], view["board"])
         assert plays_only(view, payload)
 
@@ -270,7 +270,6 @@ def test_a_bot_behind_plays_its_coringa_and_the_inverted_hand_on_any_street(stre
     [
         ((1000, 1000, 1000), (SPY_CARD,)),
         ((1000, 1000, 1000), (THREE_CARDS,)),
-        ((300, 1000, 1000), (WILD_CARD,)),
         ((300, 1000, 1000), (INVERTED_HAND,)),
         ((1000, 1000, 1000), (SPY_CARD, THREE_CARDS)),  # one roll per turn, not one per card
     ],
@@ -284,12 +283,12 @@ def test_a_bot_plays_about_four_times_in_ten_when_it_may(
 
 
 def test_a_bot_plays_at_most_one_card_per_turn() -> None:
-    """Behind, with an Espiã and a Coringa: once the Espiã is played the turn is still the bot's,
-    and the Coringa waits for its next turn (spec F2 §6.3)."""
-    s = seat_0_to_act_on("preflop", (300, 1000, 1000), (SPY_CARD, WILD_CARD))
+    """Behind, with an Espiã and a Mão invertida: once the Espiã is played the turn is still the
+    bot's, and the Mão invertida waits for its next turn (spec F2 §6.3)."""
+    s = seat_0_to_act_on("preflop", (300, 1000, 1000), (SPY_CARD, INVERTED_HAND))
     s = play_card(s, 0, index=0, target=spy_target(R.view(s, 0)["seats"], 0))
     view = R.view(s, 0)
-    assert s.to_act == 0 and view["you"]["playable_cards"] == [0]  # the Coringa could go
+    assert s.to_act == 0 and view["you"]["playable_cards"] == [0]  # the Mão invertida could go
     [spy] = view["events"]["active"]
     assert (spy["owner"], spy["at"]) == (0, len(view["history"]))
     assert card_plays(view) == []
@@ -297,10 +296,9 @@ def test_a_bot_plays_at_most_one_card_per_turn() -> None:
     theirs = copy.deepcopy(view)
     theirs["events"]["active"][0]["owner"] = 1
     assert plays_only(theirs, {"kind": "play_card", "index": 0})
-    # On its next turn, the flop, the Coringa may go.
+    # On its next turn, the flop, the Mão invertida may go.
     later = R.view(to_seat_0_on(act(s, 0, "call"), "flop"), 0)
-    card = best_wild(later["you"]["hole"], later["board"], later["board"])
-    assert plays_only(later, {"kind": "play_card", "index": 0, "card": card})
+    assert plays_only(later, {"kind": "play_card", "index": 0})
 
 
 def flop_with_wild_behind(hole: str = "AS AH", flop: str = "7D AC 2S") -> PokerState:
@@ -331,23 +329,17 @@ def test_a_bot_plays_the_spy_card_heads_up_without_a_target() -> None:
     assert plays_only(view, {"kind": "play_card", "index": 0})
 
 
-def test_a_bot_answers_its_wild_choice() -> None:
-    """A Coringa it played before the flop: when the flop comes, the bot keeps the flop card that
-    makes its best hand (spec F2 §4), whatever its personality."""
+def test_a_bot_keeps_its_wild_for_the_board() -> None:
+    """Wave 1 spec §11.3: before the flop a Coringa is not playable, so the bot only bets; on the
+    flop it makes the board card of its best hand wild."""
     s = table([300, 1000, 1000], button=2, chaos={0: (WILD_CARD,)}, events_mode=EventsMode.RANDOM)
     s = rig(s, {0: "AS AH", 1: "QC JD", 2: "5S 6S"}, board="7D AC 2S")
     s = act(s, 2, "call")
-    assert plays_only(R.view(s, 0), {"kind": "play_card", "index": 0})
-    s = act(act(play_card(s, 0), 0, "call"), 1, "check")
-    assert s.phase is Phase.CHOOSING
     view = R.view(s, 0)
-    assert view["you"]["legal"] == ["choose_wild"]
-    assert view["you"]["wild_choices"] == ["7D", "AC", "2S"]
-    assert best_wild(["AS", "AH"], view["board"], view["you"]["wild_choices"]) == "2S"
+    assert view["you"]["playable_cards"] == []
     for style in ROTATION:
-        assert decide(view, style, rng()) == {"kind": "choose_wild", "card": "2S"}
-    for seat in (1, 2):  # nobody else has anything to decide meanwhile
-        assert decide(R.view(s, seat), "rock", rng()) is None
+        payload = decide(view, style, rng())
+        assert payload is not None and payload["kind"] != "play_card"
 
 
 def test_the_bot_reads_its_own_wild() -> None:
@@ -605,25 +597,6 @@ def test_bot_gives_a_coringa_plus_its_two_best_cards() -> None:
     )
     state = wave_act(state, 0, "play_card", card=first, card2=second)
     assert hand_key(["AS", "AH", *view["board"]], first, second)[0] == Category.FIVE_OF_A_KIND
-
-
-def test_bot_answers_both_choices_of_a_preflop_coringa_plus() -> None:
-    state = table(
-        [1000, 1000],
-        button=0,
-        chaos={0: (upgraded(WILD_CARD),)},
-        rules=RW,
-        events_mode=EventsMode.RANDOM,
-    )
-    state = rig(state, {0: "AS AH", 1: "QC JD", 2: "5S 6S"}, board="7D AC 2S")
-    state = wave_act(wave_act(wave_act(state, 0, "play_card"), 0, "call"), 1, "check")
-    for _ in range(2):
-        view = RW.view(state, 0)
-        assert view["you"]["legal"] == ["choose_wild"]
-        payload = decide(view, "rock", rng())
-        assert payload is not None and payload["card"] in view["you"]["wild_choices"]
-        state = RW.apply(state, RW.parse_action(0, payload)).state
-    assert state.players[0].wild and state.players[0].wild2
 
 
 def test_bot_uses_the_xray_card_in_its_equity() -> None:

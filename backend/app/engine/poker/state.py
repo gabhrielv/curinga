@@ -47,9 +47,6 @@ def blinds_at(level: int) -> tuple[int, int]:
 
 class Phase(StrEnum):
     BETTING = "betting"
-    # The flop is out and a Coringa played before it waits for its card: one owner at a time,
-    # from the button's left, chooses among the flop's three; nobody bets meanwhile.
-    CHOOSING = "choosing"
     HAND_END = "hand_end"  # transient inside apply(); never visible outside
     OVER = "over"
 
@@ -111,8 +108,6 @@ class Player:
     stats: Stats = field(default_factory=Stats)
     chaos_hand: tuple[str, ...] = ()  # secret: only the seat itself sees which cards
     wild: str | None = None  # this hand: the board card that is this seat's own wild (public)
-    # this hand: the cards a Coringa played before the flop still owes (1, or 2 for a Coringa+)
-    wild_pending: int = 0
     wild2: str | None = None  # this hand: a Coringa+'s second board card (public)
     pick: tuple[str, ...] = ()  # secret: a Três cartas+'s two cards, until the owner keeps one
     # secret, this hand: the deck index and code of each card a Raio-X showed this seat
@@ -243,7 +238,7 @@ class PokerState:
 
 
 ActionKind = Literal[
-    "fold", "check", "call", "raise", "all_in", "play_card", "choose_wild", "pick_card", "timeout"
+    "fold", "check", "call", "raise", "all_in", "play_card", "pick_card", "timeout"
 ]
 
 
@@ -253,7 +248,7 @@ class Action:
     seat: SeatId
     amount: int = 0  # raise: the seat's total bet for the street
     index: int = 0  # play_card: which card of the seat's chaos hand
-    card: str = ""  # play_card: the board card a Coringa makes wild; choose_wild: a flop card
+    card: str = ""  # play_card: the board card a Coringa makes wild, or the hole card a Troca drops
     card2: str = ""  # play_card: a Coringa+'s second board card
     target: int = -1  # play_card: the seat an Espiã looks at
     gag: int = -1  # call, raise, all_in: the chaos-hand index of the Mordaça that goes with it
