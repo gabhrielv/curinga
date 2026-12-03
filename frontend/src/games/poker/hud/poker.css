@@ -77,7 +77,7 @@
 .pk-spent { font-family: var(--font-display); font-weight: 400; font-size: 1.3rem; color: var(--color-gold-light); padding: 0 8px; }
 
 /* ---------- the Mordaça: the padlock on Aumentar under its cap, "e travar" while mine is armed ---------- */
-.pk-btn .lock { width: 13px; height: 15px; margin-right: 7px; vertical-align: -2px; }
+.pk-btn .lock { display: inline-block; width: 13px; height: 15px; margin-right: 7px; vertical-align: -2px; }
 .pk-btn.primary.locked, .pk-btn.primary.locked:disabled { opacity: .62; color: #4a3810; background: linear-gradient(180deg, #b9a066 0%, #9b8040 40%, #7b6330 100%); text-shadow: none; }
 .pk-btn.locked .lock { color: #3a2a0a; filter: drop-shadow(0 1px 0 rgb(255 236 180 / .55)); }
 .pk-btn .cap { margin-left: 9px; font-size: .78rem; font-weight: 700; letter-spacing: .02em; opacity: .85; }
