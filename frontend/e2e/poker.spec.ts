@@ -12,25 +12,27 @@ test.skip(!process.env.PW_GPU, 'the poker table draws on the GPU: PW_GPU=1')
 
 /**
  * Plays my poker seat to the podium. On my turn I first play every chaos card I may play, at its first
- * chance, taking the first choice offered (an Espiã's first opponent; a Coringa's first board card,
- * should one ever be played after the flop), then check, call no more than the big blind, or fold to
- * any raise. A card's first chance is my first turn of the hand, before the flop, so a Coringa waits
- * for the flop's chooser; to get there I call raises of up to 10 big blinds in that hand only (the
- * bots raise most hands), and the chooser takes the first flop card. Each card played must show in
- * the cartouche as mine.
+ * chance, taking the first choice offered (an Espiã's first opponent, a Coringa's first board card),
+ * then check, call no more than the big blind, or fold to any raise. A Coringa waits for the board
+ * (dim in my hand before the flop, wave 1 spec §11.3); in a hand where it waits I call raises of up to
+ * 10 big blinds (the bots raise most hands) so the flop comes and it can go. Each card played must
+ * show in the cartouche as mine.
  */
 async function playChaosUntilPodium(page: Page): Promise<ChaosPlay[]> {
   const podium = page.getByRole('heading', { name: 'Pódio' })
   const plates = page.getByRole('group', { name: 'Suas ações' })
   const cartouche = page.getByRole('status', { name: 'Caos' })
   const mine = (card: string) => expect(cartouche).toHaveText(new RegExp(`${card} \\([^)]*você`))
-  const chooser = page.getByRole('dialog', { name: 'Escolha a carta que vira o seu curinga' })
   const choice = page.getByRole('dialog', { name: /^(Quem você quer espiar\?|Qual carta da mesa vira o seu curinga\?)$/ })
   // my chaos cards: the plates' buttons on the desktop; on the phone they stand on the felt, and a tap there opens them
   const phone = page.viewportSize()!.width <= 500
+  // (a Coringa before the flop is in my hand too, but a tap on it only says it waits for the board)
   const playable = phone
-    ? page.locator('[data-testid^="key-target-chaos-"]').first()
-    : page.getByRole('group', { name: 'Suas cartas de caos' }).locator('button:not([disabled])').first()
+    ? page.locator('[data-testid^="key-target-chaos-"]:not([data-says])').first()
+    : page.getByRole('group', { name: 'Suas cartas de caos' }).locator('button:not([disabled]):not([aria-disabled="true"])').first()
+  const waiting = phone
+    ? page.locator('[data-testid^="key-target-chaos-"][data-says]').first()
+    : page.getByRole('group', { name: 'Suas cartas de caos' }).locator('button[aria-disabled="true"]').first()
   const fold = plates.getByRole('button', { name: 'Desistir', exact: true })
   const check = plates.getByRole('button', { name: 'Passar', exact: true })
   const call = plates.getByRole('button', { name: /^Pagar [\d.]+$/ })
@@ -38,28 +40,16 @@ async function playChaosUntilPodium(page: Page): Promise<ChaosPlay[]> {
   // RF-5: an open choice must fit a 360 px phone too.
   const noSideScroll = async () => { if (page.viewportSize()!.width <= 400) await expectNoSideScroll(page) }
   const plays: ChaosPlay[] = []
-  let wildWaits: string | null = null // the hand in which my preflop Coringa waits for the flop
+  let wildWaits: string | null = null // the hand in which my Coringa waits for the flop
 
   while (!(await podium.isVisible().catch(() => false))) {
     await expect(page.getByRole('alert')).toHaveCount(0)
-    if (await chooser.isVisible().catch(() => false)) {
-      // My preflop Coringa: the flop is out and the hand waits for me to pick my wild among its cards.
-      const now = await hand()
-      await mine('Coringa')
-      await noSideScroll()
-      const first = chooser.getByRole('button').first()
-      const picked = await first.getAttribute('aria-label')
-      await first.click()
-      await expect(chooser).toBeHidden()
-      plays.push({ hand: now, card: 'Coringa (escolha no flop)', choice: picked })
-      wildWaits = null
-      continue
-    }
     if (!(await ready(fold))) {
       await page.waitForTimeout(200)
       continue
     }
     const now = await hand()
+    if (await waiting.isVisible().catch(() => false)) wildWaits = now
     if (await ready(playable)) {
       const card = phone ? (await playable.getAttribute('title'))! : (await playable.textContent())!.trim()
       await playable.click()
@@ -72,7 +62,6 @@ async function playChaosUntilPodium(page: Page): Promise<ChaosPlay[]> {
         await first.click()
       }
       await mine(card)
-      if (card === 'Coringa' && !picked) wildWaits = now
       plays.push({ hand: now, card, choice: picked })
       continue
     }
