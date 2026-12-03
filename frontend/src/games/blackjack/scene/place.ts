@@ -180,6 +180,44 @@ export function dealerPose(c: Layout, k: number, n: number, up: boolean, stake: 
   return { p: [cx + (k - (n - 1) / 2) * st + sx, 0.004 + k * 0.003, c.dealer.cards[1] + sz], q: up ? yawQ(0.015 + sy) : downQ(-0.02 + sy), s: ds, light: bust ? -0.4 : 0.1 }
 }
 
+/** The peek's tilt: the hole card's edge on the crupiê's side rises by this much (radians). */
+export const PEEK_TILT = 0.32
+/** The peek's curl: the hole card's sides curl up off the felt, as under a thumb (`cardItem`). */
+export const PEEK_BEND = 0.95
+
+/** The peeked hole card: tilted up on the crupiê's side and lifted just enough that the edge on my side
+ * stays on the felt (it pivots on it, as a card the house lifts by its far edge does). Measured on the
+ * card's corners as its pose turns them, the drunk dealer's skew included, with room for its thickness
+ * and for the size it grows by over the felt. */
+export function peekPose(base: Pose): Pose {
+  const q = Q.mul(Q.axis(1, 0, 0, -PEEK_TILT), base.q)
+  const corners = [-1, 1].flatMap((i) => [-1, 1].map((j) => Q.rot(q, [(i * CARD_W) / 2, 0, (j * CARD_L) / 2])[1]))
+  const sink = -Math.min(...corners) * base.s
+  return { ...base, p: [base.p[0] + 0.04, base.p[1] + sink * 1.1 + 0.01, base.p[2] + 0.07], q }
+}
+
+/** A card grows with its height over the felt (seen from above, height reads as size): by `grow` a unit
+ * above `from` (`cardItem`). */
+export const LIFT = { from: 0.03, grow: 0.32 } as const
+/** How far over the felt a moving card's lowest corner stays: its thickness, and a little air. */
+const CLEAR = 0.012
+const CORNERS: Vec2[] = [[-CARD_W / 2, -CARD_L / 2], [CARD_W / 2, -CARD_L / 2], [-CARD_W / 2, CARD_L / 2], [CARD_W / 2, CARD_L / 2]]
+
+/** The least arc that keeps a card's every corner over the felt on its way between two poses (the
+ * arc is a half sine over the way, the turn a slerp by `turn` of the same progress): a card turning
+ * over stands on an edge midway and must rise by about half its width, more as it grows with height. */
+export function clearArc(from: Pose, to: Pose, turn: (u: number) => number = (u) => u): number {
+  let need = 0
+  for (let i = 1; i < 24; i++) {
+    const u = i / 24, q = Q.slerp(from.q, to.q, turn(u)), s = from.s + (to.s - from.s) * u
+    // how far under its middle the lowest corner lies, and the least height for it at that size
+    const d = -Math.min(...CORNERS.map(([x, z]) => Q.rot(q, [x, 0, z])[1])) * s
+    const y = (CLEAR + d * (1 - LIFT.from * LIFT.grow)) / (1 - d * LIFT.grow)
+    need = Math.max(need, (y - (from.p[1] + (to.p[1] - from.p[1]) * u)) / Math.sin(u * PI))
+  }
+  return need
+}
+
 /** How the drunk dealer's k-th card lies askew in a round: the same every time the round is drawn. */
 export function dealerSkew(round: number, k: number): [number, number, number] {
   const r = mulberry32(round * 131 + k * 17 + 7)

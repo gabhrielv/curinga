@@ -3,8 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Q } from '../../kit/render/math'
 import { touching } from '../../kit/scene/fit'
 import { footprints } from './fit'
-import { CARD_W, REFERENCE_SIZES } from './layout'
-import { buildDraws } from './build'
+import { CARD_L, CARD_W, REFERENCE_SIZES } from './layout'
+import { buildDraws, cardItem } from './build'
+import type { BlackjackView } from '../../../net/protocol'
+import type { CardObj } from '../../kit/scene/world'
 import { expected, makeScene, makeTable, NAMES, SCENARIOS, type ScenarioName, tableOf, type Table, WORDS } from './harness'
 import { dealerKey, dealerPose, faceCell, faceDown, handKey, jokerValueOf, STAKE_KEY, stagePose, stakePose } from './place'
 import { myLines } from './labels'
@@ -244,6 +246,75 @@ describe('the controller stages each view on the table', () => {
     await c.t.feed(c.views)
     expect(steps(c.t, 'peek').map((x) => x.text)).toEqual(['natural'])
     expect(steps(c.t, 'hole')[0]!.text).toBe('fast')
+  })
+})
+
+describe('the hole card and the felt', () => {
+  /** A card's lowest and highest points as the renderer draws them: the shader's curl along its width
+   * (`shaders.ts`: y += bend · (x / 0.31)² · 0.07, before the size), its size grown over the felt. */
+  const extent = (c: CardObj): [number, number] => {
+    const it = cardItem(c), s = it.s!, bend = it.a![2]
+    let lo = Infinity, hi = -Infinity
+    for (let i = 0; i <= 8; i++) for (let j = 0; j <= 10; j++) for (const side of [1, -1]) {
+      const x = (i / 8 - 0.5) * CARD_W, z = (0.5 - j / 10) * CARD_L, hx = x / 0.31
+      const y = it.p[1] + Q.rot(it.q!, [x * s, (side * 0.0035 + bend * hx * hx * 0.07) * s, z * s])[1]
+      lo = Math.min(lo, y); hi = Math.max(hi, y)
+    }
+    return [lo, hi]
+  }
+  /** The hole card's extremes over every frame from view `from` on, until `beat` and `text` have played. */
+  const watch = async (t: Table, views: BlackjackView[], from: number, beat: string, text: string) => {
+    let lo = Infinity, hi = -Infinity
+    for (let i = from, f = 0; f < 60 * 30; f++) {
+      if (i < views.length && !t.ctl.busy) t.ctl.apply(views[i++]!, {})
+      await t.tick(1 / 60)
+      const c = t.scene.world.cards.get(dealerKey(1))
+      if (c?.vis) { const [a, b] = extent(c); lo = Math.min(lo, a); hi = Math.max(hi, b) }
+      if (steps(t, beat).some((b) => b.text === text)) break
+    }
+    expect(steps(t, beat).map((b) => b.text)).toContain(text)
+    return { lo, hi }
+  }
+  // a lying card's underside touches the felt within its own thickness (0.0035 × its size)
+  const FELT = -0.006
+
+  for (const size of REFERENCE_SIZES) {
+    it(`the peek lifts the hole card's edge on the crupiê's side and sinks no part of it into the felt (${size.join(' × ')})`, async () => {
+      const { t, views } = table('peek_no_natural', { size })
+      const at = views.findIndex((v) => v.dealer.peeked)
+      await t.feed(views.slice(0, at))
+      const { lo, hi } = await watch(t, views, at, 'peek', 'none')
+      expect(lo).toBeGreaterThanOrEqual(FELT)
+      expect(hi).toBeGreaterThan(0.25) // the house does look under it
+    })
+  }
+
+  // every card seen through whole rounds: the deal, the turns, a surrender (mine and a bot's), a split,
+  // the five-card fan, the joker, the settlement and the sweep
+  for (const name of ['hit_stand_win', 'split_both_win', 'flag_me', 'flag_bot', 'free_split_four', 'five_cards', 'joker_dealt'] as const) {
+    it(`no card sinks into the felt through ${name}, the sweep and the surrender included`, async () => {
+      const { t, views } = table(name)
+      let lo = Infinity, worst = '', i = 0, idle = 0
+      for (let f = 0; f < 60 * 120 && idle < 30; f++) {
+        if (i < views.length && !t.ctl.busy) t.ctl.apply(views[i++]!, {})
+        await t.tick(1 / 60)
+        for (const c of t.scene.world.cards.values()) {
+          if (!c.vis || c.alpha < 0.05) continue
+          const [a] = extent(c)
+          if (a < lo) { lo = a; worst = `${c.key} after ${t.beats.at(-1)?.step ?? 'nothing'}` }
+        }
+        idle = i >= views.length && !t.ctl.busy ? idle + 1 : 0
+      }
+      expect(i).toBe(views.length)
+      expect(lo, worst).toBeGreaterThanOrEqual(FELT)
+    })
+  }
+
+  it('the hole card turns on the crupiê\'s natural and on its turn without sinking into the felt', async () => {
+    const a = table('dealer_natural')
+    expect((await watch(a.t, a.views, 0, 'hole', 'fast')).lo).toBeGreaterThanOrEqual(FELT)
+    const b = table('peek_no_natural')
+    expect((await watch(b.t, b.views, 0, 'hole', 'slow')).lo).toBeGreaterThanOrEqual(FELT)
   })
 })
 

@@ -18,7 +18,7 @@ import type { BlackjackScene } from './BlackjackScene'
 import { type ActKind, handLabel, houseLine, LABEL, type LiveEvent, seatLine, type Words } from './labels'
 import { CARD_W, type Layout } from './layout'
 import { EVENT, type HandModel, type HoleLook, marksOf, type TableModel } from './model'
-import { allPoses, BLADE_YAW, cardOf, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, handPile, handPiles, holeLooks, JOKER, JOKER_MINT, jokerValueOf, myPlateSign, myPlateSpots, pileBases, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
+import { allPoses, BLADE_YAW, cardOf, clearArc, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, handPile, handPiles, holeLooks, JOKER, JOKER_MINT, jokerValueOf, myPlateSign, myPlateSpots, PEEK_BEND, peekPose, pileBases, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
 
 const PI = Math.PI
 type Anim = gsap.core.Animation
@@ -158,15 +158,22 @@ export class Stage {
     return new Map(allPoses(this.c, m, chars, this.onStage, this.t.picked).map((sp) => [sp.key, sp.pose]))
   }
 
-  /** A card along an arc, turning from its pose to another; seen from above, height reads as size. */
+  /** A card along an arc, turning from its pose to another; seen from above, height reads as size. The
+   * arc rises as much as the turn needs for no corner to pass through the felt (`clearArc`). */
   moveCard(c: CardObj, to: Pose, o: MoveOptions = {}): gsap.core.Tween {
     let from = { p: [...c.p] as Vec3, q: [...c.q] as typeof c.q, s: c.s, light: c.light }
     const st = { u: 0 }
-    const arc = o.arc ?? 0.3, spin = o.spin ?? 0
+    const spin = o.spin ?? 0
+    let arc = o.arc ?? 0.3
     const turnEase = o.turnEase ? gsap.parseEase(o.turnEase) : null
     const tw = gsap.to(st, {
       u: 1, duration: this.fast ? 0.001 : (o.dur ?? 0.32), ease: o.ease ?? 'power2.out', delay: o.delay ?? 0,
-      onStart: () => { from = { p: [...c.p] as Vec3, q: [...c.q] as typeof c.q, s: c.s, light: c.light }; c.vis = true; o.onStart?.() },
+      onStart: () => {
+        from = { p: [...c.p] as Vec3, q: [...c.q] as typeof c.q, s: c.s, light: c.light }
+        arc = Math.max(o.arc ?? 0.3, clearArc(from, to, turnEase ?? undefined))
+        c.vis = true
+        o.onStart?.()
+      },
       onUpdate: () => {
         const u = st.u
         c.p = [lerp(from.p[0], to.p[0], u), lerp(from.p[1], to.p[1], u) + Math.sin(u * PI) * arc, lerp(from.p[2], to.p[2], u)]
@@ -463,8 +470,8 @@ export class Stage {
     this.hooks.pill(this.words.peek)
     const base = this.spots().get(dealerKey(1))!
     const tl = gsap.timeline()
-    tl.to(c, { bend: 0.95, duration: 0.32, ease: 'power2.out' }, 0.15)
-    tl.add(this.moveCard(c, { ...base, p: [base.p[0] + 0.04, 0.09, base.p[2] + 0.07], q: Q.mul(Q.axis(1, 0, 0, -0.32), base.q) }, { dur: 0.34, arc: 0 }), 0.15)
+    tl.to(c, { bend: PEEK_BEND, duration: 0.32, ease: 'power2.out' }, 0.15)
+    tl.add(this.moveCard(c, peekPose(base), { dur: 0.34, arc: 0 }), 0.15)
     tl.call(() => sample('card-slide', 0.22), undefined, 0.16)
     tl.to({}, { duration: 0.6 })
     await this.done(tl)
@@ -953,7 +960,8 @@ export class Stage {
     await this.sleep(0.14)
   }
 
-  /** The round's cards slide back toward the crupiê and fade; what is left of the bets goes home. */
+  /** The round's cards slide back toward the crupiê as they lie, face up, and fade (as a dealer gathers
+   * a hand); what is left of the bets goes home. */
   async sweep(): Promise<void> {
     const w = this.w, c = this.c, m = this.model
     const to: Vec3 = [c.dealer.cards[0] - 0.6, 0.2, c.dealer.cards[1] + 0.2]
@@ -963,7 +971,7 @@ export class Stage {
     for (const o of w.cards.values()) {
       if (!o.vis || o.key.startsWith('x') || o.key === 'stake') continue
       gone.push(o)
-      tl.add(this.moveCard(o, { p: to, q: downQ(0.1), s: 0.9, light: 0 }, { dur: 0.34, arc: 0.25 }), 0.08 + k * 0.02)
+      tl.add(this.moveCard(o, { p: to, q: [...o.q], s: 0.9, light: 0 }, { dur: 0.34, arc: 0.25 }), 0.08 + k * 0.02)
       tl.to(o, { alpha: 0, duration: 0.18 }, 0.3 + k * 0.02)
       k++
     }
