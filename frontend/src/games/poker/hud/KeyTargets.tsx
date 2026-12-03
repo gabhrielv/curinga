@@ -22,7 +22,7 @@ export function KeyTargets({ targets, onTap }: { targets: KeyTarget[]; onTap: (t
     <>
       {targets.map((k) => (
         <button key={k.id} type="button" className="pk-key" data-testid={`key-target-${k.id}`}
-          data-passive={k.does.kind === 'passive' ? '' : undefined}
+          data-passive={k.does.kind === 'passive' ? '' : undefined} data-says={k.does.kind === 'say' ? '' : undefined}
           aria-hidden tabIndex={-1} title={k.label}
           style={{ left: k.rect.x, top: k.rect.y, width: k.rect.width, height: k.rect.height }} onClick={() => onTap(k)} />
       ))}

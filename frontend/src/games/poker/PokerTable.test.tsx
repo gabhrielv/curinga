@@ -209,7 +209,8 @@ describe('PokerTable', () => {
     await userEvent.click(plate)
     expect(await screen.findByText('O Coringa só vale com cartas na mesa', { selector: '.pk-toast' })).toBeInTheDocument()
     expect(screen.queryByRole('dialog', { name: 'Coringa' })).toBeNull()
-    // the card on the felt says the same
+    // the card on the felt says the same (its target is marked as one that only says something)
+    expect(screen.getByTestId('key-target-chaos-0')).toHaveAttribute('data-says')
     await userEvent.click(screen.getByTestId('key-target-chaos-0'))
     expect(screen.queryByRole('dialog', { name: 'Coringa' })).toBeNull()
     expect(onAction).not.toHaveBeenCalled()
