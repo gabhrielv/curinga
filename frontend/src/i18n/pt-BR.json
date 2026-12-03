@@ -509,31 +509,37 @@
       "swap": {
         "name": "Troca",
         "desc": "Troca uma das suas cartas pela próxima do baralho; a outra fica.",
+        "rule": "Quem jogou trocou uma carta da mão pela do baralho",
         "up": "Troca as duas."
       },
       "burn": {
         "name": "Queima",
         "desc": "A próxima carta que iria para a mesa é descartada fechada, e sai a seguinte.",
+        "rule": "A próxima carta da mesa foi queimada fechada",
         "up": "Queima as 2 próximas."
       },
       "gag": {
         "name": "Mordaça",
         "desc": "Vai junto com a sua aposta, aumento ou pagamento: o valor da mesa vira o teto até o fim desta rodada, e ninguém aumenta acima dele.",
+        "rule": "O valor da mesa é o teto desta rodada: só pagar ou desistir",
         "up": "O teto vale até o fim da mão: nas rodadas seguintes, ninguém aposta nem aumenta acima dele."
       },
       "xray": {
         "name": "Raio-X",
         "desc": "Você vê a próxima carta que vai sair na mesa.",
+        "rule": "Quem jogou viu a próxima carta da mesa",
         "up": "Vê as 2 próximas."
       },
       "safety_net": {
         "name": "Rede",
         "desc": "Se você perder o showdown desta mão, metade do que você pôs no pote volta para você, antes da divisão. Desistir não ativa.",
+        "rule": "Se perder o showdown, metade do que pôs volta",
         "up": "Volta 3/4."
       },
       "step_up": {
         "name": "Degrau",
         "desc": "No showdown, a sua combinação conta uma categoria acima (par vira dois pares, sequência vira flush…). Contra uma mão de verdade dessa categoria, a de verdade vence.",
+        "rule": "No showdown, a mão de quem jogou sobe uma categoria",
         "up": "Ganha também os empates na categoria nova."
       }
     },
@@ -691,7 +697,12 @@
       "spyOn": "Espiar {{name}}",
       "wildWhich": "Qual carta da mesa vira o seu curinga?",
       "wildOn": "{{card}} vira o seu curinga",
-      "wildNeedsBoard": "O Coringa só vale com cartas na mesa"
+      "wildNeedsBoard": "O Coringa só vale com cartas na mesa",
+      "gagWhen": "A Mordaça vai junto com a sua aposta, na sua vez",
+      "swapWhich": "Escolha a carta que sai",
+      "swapOut": "{{card}} sai",
+      "gagArmed": "Mordaça pronta: o seu pagamento ou aumento trava a mesa",
+      "gagKept": "Mordaça guardada"
     },
     "markers": {
       "D": "Botão",
@@ -849,7 +860,11 @@
         "srSpied_ordinal_two": "A {{count}}ª carta de {{name}} é {{card}}",
         "srSpied_ordinal_few": "A {{count}}ª carta de {{name}} é {{card}}",
         "srSpied_ordinal_other": "A {{count}}ª carta de {{name}} é {{card}}",
-        "srMine": "Suas cartas: {{cards}}"
+        "srMine": "Suas cartas: {{cards}}",
+        "andLock": "e travar",
+        "lockedBy": "Aumentar: travado pela Mordaça em {{amount}}",
+        "capAt": "teto {{amount}}",
+        "net": "Rede · <b>{{amount}}</b>"
       },
       "gestures": {
         "drag": "Arraste para a mesa",
@@ -893,6 +908,10 @@
         "H": "♥",
         "D": "♦",
         "C": "♣"
+      },
+      "chaos": {
+        "capRound": "Teto {{amount}}: ninguém aumenta nesta rodada",
+        "capHand": "Teto {{amount}} até o fim da mão: ninguém aposta acima dele"
       }
     }
   },

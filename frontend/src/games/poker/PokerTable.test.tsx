@@ -225,6 +225,150 @@ describe('PokerTable', () => {
     expect(plate).toBeEnabled()
   })
 
+  describe('the wave 1 cards on the bar', () => {
+    const last = (name: string) => at(name, SCENARIOS[name]!.views.length - 1)
+    const chaosRow = () => within(screen.getByRole('group', { name: 'Suas cartas de caos' }))
+
+    it('arming the Mordaça turns Pagar into "Pagar 40 e travar" and sends gag', async () => {
+      const { onAction } = await table(last('gag_armable')) // my turn (seat 0), a Mordaça, 40 to call
+      const gag = chaosRow().getByRole('button', { name: 'Mordaça' })
+      expect(gag).toHaveAttribute('aria-pressed', 'false')
+      expect(gag).toBeEnabled()
+      await userEvent.click(gag)
+      expect(gag).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.queryByRole('dialog')).toBeNull() // no "Jogar a carta": it goes with the bet
+      const call = screen.getByRole('button', { name: 'Pagar 40 e travar' })
+      expect(call).toHaveClass('armed')
+      expect(call).toHaveTextContent(/^Pagar 40 e travar$/)
+      const raise = screen.getByRole('button', { name: 'Aumentar para 100 e travar' })
+      expect(raise).toHaveClass('armed')
+      await userEvent.click(call)
+      expect(onAction).toHaveBeenLastCalledWith({ kind: 'call', gag: 0 })
+    })
+
+    it('armed, a raise and an all-in carry the Mordaça too', async () => {
+      const { onAction } = await table(last('gag_armable'))
+      await userEvent.click(chaosRow().getByRole('button', { name: 'Mordaça' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Aumentar para 100 e travar' }))
+      expect(onAction).toHaveBeenLastCalledWith({ kind: 'raise', amount: 100, gag: 0 })
+    })
+
+    it('a second tap disarms it', async () => {
+      const { onAction } = await table(last('gag_armable'))
+      const gag = chaosRow().getByRole('button', { name: 'Mordaça' })
+      await userEvent.click(gag)
+      await userEvent.click(gag)
+      expect(gag).toHaveAttribute('aria-pressed', 'false')
+      const call = screen.getByRole('button', { name: 'Pagar 40' })
+      expect(call).not.toHaveClass('armed')
+      await userEvent.click(call)
+      expect(onAction).toHaveBeenLastCalledWith({ kind: 'call' })
+    })
+
+    it('the arm resets on a new decision', async () => {
+      const view = last('gag_armable')
+      const { rerender, onAction } = await table(view)
+      await userEvent.click(chaosRow().getByRole('button', { name: 'Mordaça' }))
+      expect(screen.getByRole('button', { name: 'Pagar 40 e travar' })).toBeInTheDocument()
+      const next: PokerView = { ...view, history: [...view.history, { ...view.history.at(-1)! }] }
+      rerender(<PokerTable view={next} names={NAMES} onAction={onAction} />)
+      await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Pagar 40' })).toBeInTheDocument())
+      expect(chaosRow().getByRole('button', { name: 'Mordaça' })).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    it('a Mordaça that cannot go now says when it goes, and the felt toggles it too', async () => {
+      const view = last('gag_armable')
+      h.rects.set(JSON.stringify({ kind: 'chaos', j: 0 }), new DOMRect(100, 300, 40, 60))
+      const { rerender, onAction } = await table({ ...view, you: { ...view.you!, gag: null } })
+      await userEvent.click(chaosRow().getByRole('button', { name: 'Mordaça' }))
+      expect(await screen.findByText('A Mordaça vai junto com a sua aposta, na sua vez', { selector: '.pk-toast' })).toBeInTheDocument()
+      expect(screen.getByTestId('key-target-chaos-0')).toHaveAttribute('data-says')
+      // with the Mordaça armable, its card on the felt arms it and lights it in mint
+      rerender(<PokerTable view={view} names={NAMES} onAction={onAction} />)
+      await vi.waitFor(() => expect(screen.getByTestId('key-target-chaos-0')).not.toHaveAttribute('data-says'))
+      await userEvent.click(screen.getByTestId('key-target-chaos-0'))
+      expect(chaosRow().getByRole('button', { name: 'Mordaça' })).toHaveAttribute('aria-pressed', 'true')
+      expect(h.ctl!.glow).toHaveBeenLastCalledWith(['h0'])
+      expect(onAction).not.toHaveBeenCalled()
+    })
+
+    it('under a cap Aumentar is locked with its label', async () => {
+      await table(last('gag_bot')) // A Rocha (seat 1) raised to 60 with a Mordaça; my turn under its cap
+      const raise = screen.getByRole('button', { name: 'Aumentar: travado pela Mordaça em 60' })
+      expect(raise).toBeDisabled()
+      expect(raise).toHaveClass('locked')
+      expect(raise.querySelector('svg.lock')).not.toBeNull()
+      for (const name of ['½ pote', 'Pote', 'All-in']) expect(screen.getByRole('button', { name })).toBeDisabled()
+      expect(screen.getByRole('slider')).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Pagar 40' })).toBeEnabled()
+    })
+
+    it('a Mordaça+ cap above the bet lets a raise reach it, and says so', async () => {
+      const view = last('gag_bot')
+      const capped: PokerView = {
+        ...view, cap: { owner: 1, amount: 200, hand: true },
+        you: { ...view.you!, legal: ['fold', 'call', 'raise'], raise: { min: 100, max: 200 } },
+      }
+      await table(capped)
+      const raise = screen.getByRole('button', { name: 'Aumentar para 100' })
+      expect(raise).toBeEnabled()
+      expect(raise).toHaveTextContent('teto 200')
+      expect(screen.getByRole('slider')).toHaveAttribute('max', '200')
+    })
+
+    it('the Troca opens "Escolha a carta que sai" and sends the card', async () => {
+      const { onAction } = await table(at('swap_mine', 0)) // my turn (seat 1) before the flop, a Troca, 7♠ 2♦
+      await userEvent.click(chaosRow().getByRole('button', { name: 'Troca' }))
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Troca' })).getByRole('button', { name: 'Jogar a carta' }))
+      const panel = screen.getByRole('dialog', { name: 'Escolha a carta que sai' })
+      // my two cards light in mint on the table
+      expect(h.ctl!.glow).toHaveBeenLastCalledWith(['s1:0', 's1:1'])
+      await userEvent.click(within(panel).getByRole('button', { name: '2 de ouros sai' }))
+      expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, card: '2D' })
+    })
+
+    it('my cards on the table take the Troca\'s tap', async () => {
+      h.rects.set(JSON.stringify({ kind: 'hole', i: 0 }), new DOMRect(100, 400, 40, 60))
+      const { onAction } = await table(at('swap_mine', 0))
+      await userEvent.click(chaosRow().getByRole('button', { name: 'Troca' }))
+      await userEvent.click(within(screen.getByRole('dialog', { name: 'Troca' })).getByRole('button', { name: 'Jogar a carta' }))
+      await userEvent.click(await screen.findByTestId('key-target-hole-0'))
+      expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, card: '7S' })
+    })
+
+    it('the net pill shows what comes back', async () => {
+      const { rerender } = await table(at('net_mine', 1)) // my Rede is played, nothing put in yet
+      expect(screen.queryByTestId('net-pill')).toBeNull()
+      rerender(<PokerTable view={at('net_mine', 2)} names={NAMES} onAction={() => {}} />) // I raised to 60
+      expect(await screen.findByTestId('net-pill')).toHaveTextContent('Rede · 30')
+    })
+
+    it('the cartouche says the cap', async () => {
+      const view = last('gag_bot')
+      const { rerender } = await table(view)
+      const cartouche = screen.getByRole('status', { name: 'Caos' })
+      expect(cartouche).toHaveTextContent('Mordaça (A Rocha)')
+      expect(cartouche).toHaveTextContent('Teto 60: ninguém aumenta nesta rodada')
+      rerender(<PokerTable view={{ ...view, cap: { owner: 1, amount: 60, hand: true } }} names={NAMES} onAction={() => {}} />)
+      await vi.waitFor(() => expect(cartouche).toHaveTextContent('Teto 60 até o fim da mão: ninguém aposta acima dele'))
+    })
+
+    it('the cartouche has a line for each of the six cards', async () => {
+      for (const [name, line] of [
+        ['swap_bot', 'Quem jogou trocou uma carta da mão pela do baralho'],
+        ['burn_then_turn', 'A próxima carta da mesa foi queimada fechada'],
+        ['xray_other', 'Quem jogou viu a próxima carta da mesa'],
+        ['net_mine', 'Se perder o showdown, metade do que pôs volta'],
+        ['step_mine', 'No showdown, a mão de quem jogou sobe uma categoria'],
+      ] as const) {
+        const view = SCENARIOS[name]!.views.find((v) => v.events.active.length > 0)!
+        const r = await table(view)
+        expect(screen.getByRole('status', { name: 'Caos' }), name).toHaveTextContent(line)
+        r.unmount()
+      }
+    })
+  })
+
   it('says the table cannot be drawn without WebGL 2, with a reload button', async () => {
     h.noGL = true
     render(<PokerTable view={at('six_seats', 0)} names={NAMES} onAction={() => {}} />)

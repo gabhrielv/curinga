@@ -290,7 +290,7 @@ export async function playPokerUntilPodium(page: Page): Promise<{ actions: numbe
 export interface RoutedMatch<V = PokerFixtureView> {
   /** The room's link to open. */
   path: string
-  sent: { kind: string; index?: number; card?: string; target?: number; amount?: number }[]
+  sent: { kind: string; index?: number; card?: string; target?: number; amount?: number; gag?: number }[]
   scenario: { seat: number; steps: string[]; views: V[] }
   /** The index of the last view sent. */
   at: () => number
@@ -299,7 +299,7 @@ export interface PokerFixtureView {
   to_act: number | null
   board: string[]
   seats: { seat: number; wild: string | null }[]
-  you: { seat: number; spied: { seat: number; card: string; index: number } | null; needs: { card?: string[]; target?: number[] }[] } | null
+  you: { seat: number; hole: string[]; spied: { seat: number; card: string; index: number } | null; needs: { card?: string[]; target?: number[]; hole?: string[] }[] } | null
 }
 /** What the 21's routed tests read of a view (the rest goes to the page as it is). */
 export interface BlackjackFixtureView {

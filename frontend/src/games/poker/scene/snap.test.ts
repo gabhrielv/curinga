@@ -32,3 +32,20 @@ describe('the scenarios the table paints', () => {
     expect(paintedScenarios().map(([name]) => name)).toEqual(Object.keys(SCENARIOS))
   })
 })
+
+describe('where a tap lands', () => {
+  it('my own cards take the Troca\'s tap, over where they lie', () => {
+    const view = SCENARIOS.swap_mine.views[0]! // I am seat 1, holding 7♠ 2♦
+    const scene = makeScene({ phone: true })
+    scene.snap(view, NAMES)
+    for (const i of [0, 1]) {
+      const card = scene.world.cards.get(`s1:${i}`)!
+      const [x, y] = scene.renderer.toScreen(card.p[0], card.p[1], card.p[2])
+      const rect = scene.screenRect({ kind: 'hole', i })!
+      expect(rect.x + rect.width / 2).toBeCloseTo(x)
+      expect(rect.y + rect.height / 2).toBeCloseTo(y)
+      expect(rect.width).toBeGreaterThan(20)
+    }
+    expect(scene.screenRect({ kind: 'hole', i: 2 })).toBeNull()
+  })
+})

@@ -76,6 +76,34 @@
 .pk-my-chaos { display: flex; gap: 6px; }
 .pk-spent { font-family: var(--font-display); font-weight: 400; font-size: 1.3rem; color: var(--color-gold-light); padding: 0 8px; }
 
+/* ---------- the Mordaça: the padlock on Aumentar under its cap, "e travar" while mine is armed ---------- */
+.pk-btn .lock { width: 13px; height: 15px; margin-right: 7px; vertical-align: -2px; }
+.pk-btn.primary.locked, .pk-btn.primary.locked:disabled { opacity: .62; color: #4a3810; background: linear-gradient(180deg, #b9a066 0%, #9b8040 40%, #7b6330 100%); text-shadow: none; }
+.pk-btn.locked .lock { color: #3a2a0a; filter: drop-shadow(0 1px 0 rgb(255 236 180 / .55)); }
+.pk-btn .cap { margin-left: 9px; font-size: .78rem; font-weight: 700; letter-spacing: .02em; opacity: .85; }
+.pk-btn .cap .lock { width: 10px; height: 12px; margin-right: 4px; }
+.pk-btn.armed { border-color: var(--color-chaos-mint); line-height: 1.05; padding-top: 3px; }
+.pk-btn.armed .lk { display: block; font-size: .68rem; letter-spacing: .02em; color: var(--color-chaos-mint); font-weight: 700; }
+.pk-btn.primary.armed { color: var(--color-chaos-ink); background: linear-gradient(180deg, #c9fff0 0%, #6fffd9 30%, #3cffd0 62%, #22b892 100%); border-color: var(--color-chaos-mint); text-shadow: none; }
+.pk-btn.primary.armed .lk { color: var(--color-chaos-ink); }
+.pk-btn.chaos.armed { background: var(--color-chaos-mint); color: var(--color-chaos-ink); line-height: normal; padding-top: 0; }
+
+/* ---------- my Rede: what would come back, by my balance ---------- */
+.pk-net { font-size: .8rem; letter-spacing: .03em; color: var(--color-chaos-mint); border: 1px solid rgb(60 255 208 / .6); border-radius: 999px; padding: .12rem .6rem; background: rgb(18 6 58 / .7);
+  display: inline-block; white-space: nowrap; animation: pk-pop .45s cubic-bezier(.3, 2.2, .6, 1); }
+.pk-net b { font-family: var(--font-display); font-weight: 400; font-size: 1rem; margin-left: .1rem; font-variant-numeric: tabular-nums; }
+.pk-net.paid { color: var(--color-chaos-ink); background: var(--color-chaos-mint); }
+@keyframes pk-pop { from { transform: scale(1.18); } to { transform: scale(1); } }
+
+/* a desktop narrower than the bar's long words: the short ones (the mockup's fix) */
+@media (max-width: 1360px) {
+  .poker-table:not([data-phone]) .pk-btn .short { display: inline; }
+  .poker-table:not([data-phone]) .pk-btn .long { display: none; }
+  .poker-table:not([data-phone]) .pk-range { width: 90px; }
+  .poker-table:not([data-phone]) .pk-acts { gap: 7px; }
+  .poker-table:not([data-phone]) .pk-bar { gap: 12px; }
+}
+
 /* the word under my finger while I drag my chips or my cards (the gestures) */
 .pk-drag-label { position: absolute; z-index: 5; pointer-events: none; font-family: var(--font-display); font-weight: 400; font-size: 1.2rem; color: var(--color-gold-light);
   background: rgb(8 6 3 / .85); border: 1px solid rgb(243 221 146 / .6); border-radius: 999px; padding: 4px 14px 2px; white-space: nowrap; translate: -50% -100%; }
@@ -134,5 +162,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pk-btn { transition: none; }
-  .pk-chaos.fire, .pk-gain { animation: none; }
+  .pk-chaos.fire, .pk-gain, .pk-net { animation: none; }
 }
