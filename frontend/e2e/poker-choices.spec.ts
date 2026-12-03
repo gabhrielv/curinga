@@ -42,7 +42,13 @@ test('my Coringa waits for the board', async ({ page }, testInfo) => {
   const match = await openTable(page, 'wild_preflop', 0) // preflop, my turn: the Coringa in my hand is not playable yet
   await expect(page.getByRole('group', { name: 'Suas ações' }).getByRole('button', { name: 'Desistir' })).toBeEnabled()
   if (phone) await page.getByTestId('key-target-chaos-0').click()
-  else await page.getByRole('group', { name: 'Suas cartas de caos' }).getByRole('button', { name: 'Coringa' }).click()
+  else {
+    // aria-disabled, not disabled: the plate stays focusable and a tap says why it waits (Playwright counts it as
+    // not enabled, so the click is forced)
+    const plate = page.getByRole('group', { name: 'Suas cartas de caos' }).getByRole('button', { name: 'Coringa' })
+    await expect(plate).toHaveAttribute('aria-disabled', 'true')
+    await plate.click({ force: true })
+  }
   await expect(page.locator('.pk-toast')).toHaveText('O Coringa só vale com cartas na mesa')
   await expect(page.getByRole('dialog', { name: 'Coringa' })).toHaveCount(0)
   expect(match.sent).toEqual([])
