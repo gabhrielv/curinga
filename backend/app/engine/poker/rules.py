@@ -58,6 +58,7 @@ from app.engine.poker.state import (
     RECENT_HANDS,
     Action,
     ActionKind,
+    Cap,
     ChaosPlay,
     HandResult,
     Phase,
@@ -81,6 +82,8 @@ _CLIENT_KINDS = frozenset(
 # the 52 codes, and no seat (-1) or a seat a table can have.
 _CARD_CHOICES = frozenset({"", *new_deck()})
 _TARGET_CHOICES = range(-1, MAX_SEATS)
+# The Mordaça goes with these (wave 1 spec §11.3), never with a check or a fold, never alone.
+_GAG_KINDS = frozenset({"call", "raise", "all_in"})
 Needs = dict[str, list[str] | list[int]]
 
 
@@ -145,9 +148,14 @@ class PokerRules:
         amount = data.get("amount", 0)
         index = data.get("index", 0)
         target = data.get("target", -1)
-        for value in (amount, index, target):
+        gag = data.get("gag", -1)
+        for value in (amount, index, target, gag):
             if isinstance(value, bool) or not isinstance(value, int):
-                raise EngineError("ILLEGAL_ACTION", "amount, index and target must be integers")
+                raise EngineError(
+                    "ILLEGAL_ACTION", "amount, index, target and gag must be integers"
+                )
+        if gag != -1 and kind not in _GAG_KINDS:
+            raise EngineError("ILLEGAL_ACTION", "the Mordaça goes with a call, a raise or all-in")
         if target not in _TARGET_CHOICES:
             raise EngineError("ILLEGAL_ACTION", "target must be a seat")
         card = data.get("card", "")
@@ -163,6 +171,7 @@ class PokerRules:
             card=card,
             card2=card2,
             target=target,
+            gag=gag,
         )
 
     def legal_actions(self, state: PokerState, seat: SeatId) -> tuple[str, ...]:
@@ -179,9 +188,12 @@ class PokerRules:
         if state.to_act == seat:
             kinds += ["fold", "call" if state.current_bet > me.bet else "check"]
             if self._can_raise(state, me):
-                if me.bet + me.chips >= self.min_raise_to(state):
+                cap = self.cap_amount(state)
+                top = me.bet + me.chips
+                if (top if cap is None else min(top, cap)) >= self.min_raise_to(state):
                     kinds.append("raise")
-                kinds.append("all_in")
+                if cap is None or top <= cap:
+                    kinds.append("all_in")
         if self.playable_indices(state, seat):
             kinds.append("play_card")
         return tuple(kinds)
@@ -228,16 +240,37 @@ class PokerRules:
         short all-in does not reopen the action but several that add up to a full raise do."""
         others = any(p.seat != me.seat and p.in_hand and p.chips > 0 for p in state.players)
         open_action = not me.acted or state.current_bet - me.bet >= state.min_raise
+        cap = self.cap_amount(state)
         return (
             open_action
             and others
             and me.bet + me.chips > state.current_bet
-            and not self._gagged(state)
+            and (cap is None or state.current_bet < cap)
         )
 
-    def _gagged(self, state: PokerState) -> bool:
-        """Mordaça: nobody raises (its owner neither) until this street ends, or this hand."""
-        return state.gag == "hand" or (state.gag == "street" and state.street is state.gag_street)
+    def cap_amount(self, state: PokerState) -> int | None:
+        """Mordaça: the most anyone (its owner too) may bet while its cap holds: until the street
+        it went with ends, or the hand for a Mordaça+."""
+        cap = state.cap
+        if cap is None or not (cap.hand or cap.street is state.street):
+            return None
+        return cap.amount
+
+    def gag_index(self, state: PokerState, seat: SeatId) -> int | None:
+        """The first Mordaça of the seat's chaos hand that may go with its call, raise or all-in
+        now: its cards are playable now, it played no Mordaça this hand, no cap holds, and one of
+        those actions is legal."""
+        if not self._cards_playable_now(state, seat) or self.cap_amount(state) is not None:
+            return None
+        if any(p.card_id == GAG and p.owner == seat for p in state.plays):
+            return None
+        if not _GAG_KINDS & set(self.legal_actions(state, seat)):
+            return None
+        hand = state.players[seat].chaos_hand
+        return next(
+            (i for i, card in enumerate(hand) if base_id(card) == GAG and self.catalog.has(card)),
+            None,
+        )
 
     # ------------------------------------------------------------ chaos cards
     def _cards_playable_now(self, state: PokerState, seat: SeatId) -> bool:
@@ -273,7 +306,7 @@ class PokerRules:
             return not state.inverted
         if card_id in (BURN, XRAY):  # they act on the next board card: none comes after the river
             return state.street is not Street.RIVER
-        return card_id in (SPY_CARD, THREE_CARDS, SWAP, GAG, SAFETY_NET, STEP_UP)
+        return card_id in (SPY_CARD, THREE_CARDS, SWAP, SAFETY_NET, STEP_UP)  # never a Mordaça
 
     def playable_indices(self, state: PokerState, seat: SeatId) -> tuple[int, ...]:
         if not self._cards_playable_now(state, seat):
@@ -374,27 +407,34 @@ class PokerRules:
         if state.current_bet <= me.bet:
             raise EngineError("ILLEGAL_ACTION", "there is nothing to call")
         total = min(state.current_bet, me.bet + me.chips)
+        gag = self._gag_card(state, action)
         state = self._put(state, me.seat, total, voluntary=True)
         state = self._log(state, me.seat, "call")
         fact = Fact("poker_action", {"seat": me.seat, "kind": "call", "amount": total})
-        return self._advance(state, me.seat, fact)
+        state, gagged = self._gag(state, me.seat, gag)
+        return self._advance(state, me.seat, fact, *gagged)
 
     def _raise(self, state: PokerState, action: Action) -> tuple[PokerState, list[Fact]]:
         me = self._actor(state, action.seat)
         if "raise" not in self.legal_actions(state, me.seat):
             raise EngineError("ILLEGAL_ACTION", "you cannot raise now")
         low, high = self.min_raise_to(state), me.bet + me.chips
+        cap = self.cap_amount(state)
+        if cap is not None:
+            high = min(high, cap)
         if not low <= action.amount <= high:
             raise EngineError("ILLEGAL_ACTION", f"raise to between {low} and {high}")
-        return self._raise_to(state, me, action.amount)
+        return self._raise_to(state, me, action.amount, self._gag_card(state, action))
 
     def _all_in(self, state: PokerState, action: Action) -> tuple[PokerState, list[Fact]]:
         me = self._actor(state, action.seat)
         if "all_in" not in self.legal_actions(state, me.seat):
             raise EngineError("ILLEGAL_ACTION", "going all-in would not raise: call instead")
-        return self._raise_to(state, me, me.bet + me.chips)
+        return self._raise_to(state, me, me.bet + me.chips, self._gag_card(state, action))
 
-    def _raise_to(self, state: PokerState, me: Player, total: int) -> tuple[PokerState, list[Fact]]:
+    def _raise_to(
+        self, state: PokerState, me: Player, total: int, gag: int = -1
+    ) -> tuple[PokerState, list[Fact]]:
         """A bet or raise to ``total``. Only a full raise reopens the action for everyone else."""
         size = total - state.current_bet
         full = size >= state.min_raise
@@ -411,7 +451,34 @@ class PokerRules:
         kind = "all_in" if state.players[me.seat].chips == 0 else "raise"
         state = self._log(state, me.seat, kind)
         fact = Fact("poker_action", {"seat": me.seat, "kind": kind, "amount": total})
-        return self._advance(state, me.seat, fact)
+        state, gagged = self._gag(state, me.seat, gag)
+        return self._advance(state, me.seat, fact, *gagged)
+
+    def _gag_card(self, state: PokerState, action: Action) -> int:
+        """The Mordaça the action carries (-1: none), checked before anything moves: a Mordaça at
+        that index that may go now, else CARD_NOT_PLAYABLE."""
+        if action.gag == -1:
+            return -1
+        hand = state.players[action.seat].chaos_hand
+        allowed = self.gag_index(state, action.seat) is not None
+        if not (allowed and 0 <= action.gag < len(hand) and base_id(hand[action.gag]) == GAG):
+            raise EngineError("CARD_NOT_PLAYABLE", "the Mordaça cannot go with this now")
+        return action.gag
+
+    def _gag(self, state: PokerState, seat: SeatId, index: int) -> tuple[PokerState, list[Fact]]:
+        """Mordaça: after the chips went in and the action was logged, and before the action
+        moves on, the table's bet becomes the cap; the card is played with the action."""
+        if index == -1:
+            return state, []
+        me = state.players[seat]
+        played_id = me.chaos_hand[index]
+        plus = is_upgraded(played_id)
+        me = replace(me, chaos_hand=me.chaos_hand[:index] + me.chaos_hand[index + 1 :])
+        play = ChaosPlay(GAG, seat, state.street, len(state.history), upgraded=plus)
+        cap = Cap(seat, state.current_bet, state.street, hand=plus)
+        state = replace(self._set(state, me), plays=(*state.plays, play), cap=cap)
+        public = {"seat": seat, "card_id": GAG, "upgraded": plus, "cap": cap.amount}
+        return state, [Fact("card_played", public)]
 
     def _put(
         self,
@@ -731,9 +798,6 @@ class PokerRules:
             public["count"] = len(out)
         elif card_id == BURN:  # Queima: the next board card (two upgraded) is burned, face down
             changes["deck_pos"] = state.deck_pos + (2 if plus else 1)
-        elif card_id == GAG:
-            whole = plus or state.gag == "hand"
-            changes |= {"gag": "hand" if whole else "street", "gag_street": state.street}
         elif card_id == SAFETY_NET:  # Rede: settled at the showdown, if it loses
             changes["nets"] = (*state.nets, (seat, 3 if plus else 2))
         elif card_id == STEP_UP:  # Degrau: counted at the showdown
@@ -859,7 +923,7 @@ class PokerRules:
             spies=(),
             inverted=state.inverted_next,  # Mão invertida+ turns this hand too
             inverted_next=False,
-            gag="",
+            cap=None,
             nets=(),
             steps=(),
             hand_start_chips=tuple(p.chips for p in players),
@@ -965,6 +1029,10 @@ class PokerRules:
                 for a in state.history
             ],
             "events": {"active": [self._render_play(play) for play in state.plays]},
+            # Mordaça: the cap while it holds (the table ties its ribbon and locks the raises)
+            "cap": None
+            if (cap_amount := self.cap_amount(state)) is None or state.cap is None
+            else {"owner": state.cap.owner, "amount": cap_amount, "hand": state.cap.hand},
             "spies": [
                 {"spy": mark.spy, "target": mark.target, "both": mark.both} for mark in state.spies
             ],
@@ -1003,8 +1071,12 @@ class PokerRules:
             "to_call": max(0, min(state.current_bet - me.bet, me.chips)),
             "raise": {
                 "min": min(self.min_raise_to(state), me.bet + me.chips),
-                "max": me.bet + me.chips,
+                "max": me.bet + me.chips
+                if (cap := self.cap_amount(state)) is None
+                else min(cap, me.bet + me.chips),
             },
+            # a Mordaça that may go with my call, raise or all-in now
+            "gag": self.gag_index(state, me.seat),
             "spied": spied,
             # The flop's cards, while it is my turn to choose my preflop Coringa's card.
             "wild_choices": self._wild_options(state, me) if chooser == me.seat else None,
