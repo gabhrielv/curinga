@@ -5,9 +5,8 @@ stream. Before the flop it reads a starting-hand table adjusted by position; aft
 simulates the hand against the ranges the opponents' public actions suggest, then weighs the
 equity against the pot odds. Short stacks play push-or-fold. Every personality reads the public
 table stats and the chaos cards played this hand: its own wild and third card, and each
-opponent's. It plays its own chaos cards as spec F2 §6.3 says (``_card_to_play``). A Coringa it
-played before the flop gets the flop card that makes its best hand, as the takeover's and the
-timeout's.
+opponent's. It plays its own chaos cards by its reading of the hand, never by a draw (wave 1 spec
+§11.3, ``read_hand`` and ``wants_card``).
 """
 
 from __future__ import annotations
@@ -36,13 +35,12 @@ from app.engine.poker.hands import RANKS, Category, hand_key
 
 Payload = dict[str, Any]
 MIN_HANDS_FOR_STATS = 8  # trust a player's stats only after this many hands
-# Spec F2 §6.3: the chaos cards a bot plays, and when.
-EARLY_CARDS = (SPY_CARD, THREE_CARDS)  # pre-flop or on the flop
-EARLY_STREETS = ("preflop", "flop")
-BEHIND_CARDS = (WILD_CARD, INVERTED_HAND)  # when my stack is below 60% of the biggest
-PLAY_CHANCE = 40  # percent, once per turn, when a card may go
+# Wave 1 spec §11.3: the Espiã goes facing a raise with a hand on the edge, where seeing a card
+# decides the call.
+SPY_EQUITY = (0.3, 0.55)
 # Wave 1 (spec §5.2, the "Bot" column): the cards played by the equity on this street.
 EQUITY_CARDS = (BURN, XRAY, SAFETY_NET, STEP_UP)
+NEEDS_EQUITY = frozenset({SPY_CARD, *EQUITY_CARDS})
 # Wave 1 spec §11.3: the Mordaça goes with a call or a bet from a good hand that is not the best,
 # by the equity against the ranges: it wants the showdown without facing a new raise.
 GAG_EQUITY = (0.45, 0.7)
@@ -122,6 +120,69 @@ def equity_card(card: str, street: str, eq: float, facing_all_in: bool) -> bool:
     return False
 
 
+@dataclass(frozen=True, slots=True)
+class Reading:
+    """What a bot reads of its hand when it weighs a chaos card (wave 1 spec §11.3)."""
+
+    street: str
+    category: int  # my made hand's category with no wild (hole cards alone before the flop)
+    wild_up: bool  # the best board card as my wild raises that category (only with a Coringa)
+    facing_raise: bool  # chips to call, and someone raised on this street
+    facing_all_in: bool
+    below_range: bool  # before the flop: my hand is weaker than what my style plays here
+    equity: float | None  # against the ranges, only when a playable card reads it
+
+
+def wants_card(card_id: str, r: Reading) -> bool:
+    """Whether my reading says this card goes now: the Espiã facing a raise with a hand on the
+    edge; Três cartas and Troca before the flop with a hand below my range; the Coringa from the
+    flop when its best card raises my hand; the Mão invertida from the flop with nothing made; the
+    cards that read the equity in their windows (``equity_card``). Never the Mordaça: it goes
+    with a bet (``_gag_with``). An upgraded card reads like its base."""
+    card = base_id(card_id)
+    if card == SPY_CARD:
+        low, high = SPY_EQUITY
+        return r.facing_raise and r.equity is not None and low <= r.equity <= high
+    if card in (THREE_CARDS, SWAP):
+        return r.street == "preflop" and r.below_range
+    if card == WILD_CARD:
+        return r.street != "preflop" and r.wild_up
+    if card == INVERTED_HAND:
+        return r.street != "preflop" and r.category == Category.HIGH_CARD
+    if card in EQUITY_CARDS:
+        return r.equity is not None and equity_card(card, r.street, r.equity, r.facing_all_in)
+    return False
+
+
+def read_hand(view: dict[str, Any], style_name: str | None, rng: Rng) -> Reading:
+    """My reading of the hand on this view. The costly parts only when a playable card needs
+    them: the best wild with a Coringa, the equity (a share of the usual deals) with an Espiã or
+    a card of ``EQUITY_CARDS``."""
+    style = STYLES.get(style_name or "rock", ROCK)
+    t = Table.read(view)
+    me = view["you"]
+    hand = {base_id(me["chaos_hand"][i]) for i in me["playable_cards"]}
+    board: list[str] = view["board"]
+    cards = [*t.hole, *board]
+    category = hand_key(cards)[0]
+    wild_up = (
+        bool(board)
+        and WILD_CARD in hand
+        and (hand_key(cards, best_wild(t.hole, board, board))[0] > category)
+    )
+    preflop = view["street"] == "preflop"
+    return Reading(
+        street=view["street"],
+        category=category,
+        wild_up=wild_up,
+        facing_raise=t.to_call > 0 and bool(t.raises()),
+        facing_all_in=t.to_call > 0
+        and (t.to_call >= t.stack or any(s["all_in"] for s in t.opponents)),
+        below_range=preflop and percentile(t.hole) > _widen(style.play, t.players),
+        equity=_equity(t, rng, share=3) if hand & NEEDS_EQUITY else None,
+    )
+
+
 def decide(view: dict[str, Any], style_name: str | None, rng: Rng) -> Payload | None:
     """An action payload (as a client would send it) or None when the seat has nothing to do."""
     me = view.get("you")
@@ -132,7 +193,7 @@ def decide(view: dict[str, Any], style_name: str | None, rng: Rng) -> Payload | 
     if "pick_card" in legal:  # Três cartas+: the card that makes my better hand
         return {"kind": "pick_card", "index": _better_pick(view, me)}
     if "play_card" in legal:
-        card = _card_to_play(view, me, rng, style)
+        card = _card_to_play(view, me, rng, style.name)
         if card is not None:
             return card
     if "fold" not in legal:
@@ -443,40 +504,25 @@ def _continuation(t: Table, style: Style, rng: Rng) -> bool:
 
 # ------------------------------------------------------------------------------- chaos cards
 def _card_to_play(
-    view: dict[str, Any], me: dict[str, Any], rng: Rng, style: Style = ROCK
+    view: dict[str, Any], me: dict[str, Any], rng: Rng, style_name: str = "rock"
 ) -> Payload | None:
-    """Spec F2 §6.3: on my own turn, before acting, at most one card per turn. The Espiã and Três
-    cartas may go pre-flop or on the flop; the Coringa and the inverted hand when I am behind in
-    chips. Wave 1 (spec §5.2): Troca before the flop with a hand below my style's range and the
-    cards that read the equity (``equity_card``); the Mordaça never alone (``_gag_with``). An
-    upgraded card plays like its base. When one may go, I play with a 40% chance per turn, the
-    first such card of my hand. The payload carries the choice
-    the card needs (spec F2 §4): the board card that makes my best hand (two for a Coringa+),
-    the opponent who put the most chips in the hand, or my weakest hole card."""
+    """Spec F2 §6.3 and wave 1 spec §11.3: on my own turn, before acting, at most one card per
+    turn: the first card of my hand, in its order, that my reading wants (``wants_card``); no
+    draw. The payload carries the choice the card needs (spec F2 §4): the board card that makes
+    my best hand (two for a Coringa+), the opponent who put the most chips in the hand, or my
+    weakest hole card."""
     seat: int = me["seat"]
     now = len(view["history"])
     if any(p["owner"] == seat and p["at"] == now for p in view["events"]["active"]):
         return None  # I already played one this turn
-    hand = [base_id(card) for card in me["chaos_hand"]]
-    street: str = view["street"]
-    early = street in EARLY_STREETS
-    behind = _behind(view, seat)
-    may = [
-        index
-        for index in me["playable_cards"]
-        if (hand[index] in EARLY_CARDS and early)
-        or (hand[index] in BEHIND_CARDS and behind)
-        or (hand[index] == SWAP and street == "preflop" and _below_range(view, style))
-    ]
-    reading = [i for i in me["playable_cards"] if hand[i] in EQUITY_CARDS and i not in may]
-    if reading:  # only these cost a simulation (never in the rooms' catalog)
-        t = Table.read(view)
-        eq = _equity(t, rng, share=3)
-        facing = t.to_call > 0 and (t.to_call >= t.stack or any(s["all_in"] for s in t.opponents))
-        may = sorted([*may, *(i for i in reading if equity_card(hand[i], street, eq, facing))])
-    if not may or rng.randbelow(100) >= PLAY_CHANCE:
+    if not me["playable_cards"]:
         return None
-    index = may[0]
+    r = read_hand(view, style_name, rng)
+    index = next(
+        (i for i in sorted(me["playable_cards"]) if wants_card(me["chaos_hand"][i], r)), None
+    )
+    if index is None:
+        return None
     payload: Payload = {"kind": "play_card", "index": index}
     needs = me["needs"][index]
     if "card" in needs:
@@ -491,12 +537,6 @@ def _card_to_play(
     return payload
 
 
-def _below_range(view: dict[str, Any], style: Style) -> bool:
-    """Troca: my hand is weaker than what my style plays from this table."""
-    t = Table.read(view)
-    return percentile(t.hole) > _widen(style.play, t.players)
-
-
 def _better_pick(view: dict[str, Any], me: dict[str, Any]) -> int:
     """Três cartas+: the card of the two that gives the better hand with mine and the board."""
     mine = view["seats"][me["seat"]]
@@ -505,12 +545,3 @@ def _better_pick(view: dict[str, Any], me: dict[str, Any]) -> int:
         for card in me["pick"]
     ]
     return 1 if keys[1] > keys[0] else 0
-
-
-def _behind(view: dict[str, Any], seat: int) -> bool:
-    """My stack is below 60% of the biggest one still in the match. A stack is the chips behind
-    plus those put in this hand, so it does not shrink as I bet."""
-    stacks: dict[int, int] = {
-        s["seat"]: s["chips"] + s["invested"] for s in view["seats"] if not s["eliminated"]
-    }
-    return 5 * stacks[seat] < 3 * max(stacks.values())

@@ -15,7 +15,7 @@ from app.engine.core.types import EngineError
 from app.engine.events.modes import EventsMode
 from app.engine.poker.events import SPY_CARD, THREE_CARDS
 from app.engine.poker.rules import PokerRules
-from app.engine.poker.state import Action, Phase, Player, PokerConfig, PokerState, Street
+from app.engine.poker.state import Action, Phase, PokerConfig, PokerState, Street
 
 R = PokerRules()
 MAX_ACTIONS = 30_000
@@ -194,16 +194,13 @@ def test_chaos_cards_never_make_or_lose_chips_or_cards(
     event(f"wilds on the board: {min(wilds, 3)}{'+' if wilds > 3 else ''}")
 
 
-def stack(p: Player) -> int:
-    return p.chips + p.invested
-
-
 @settings(max_examples=15, deadline=None)
 @given(seats=st.integers(2, 6), seed=st.binary(min_size=16, max_size=16))
 def test_bots_play_their_chaos_cards_only_as_the_spec_says(seats: int, seed: bytes) -> None:
-    """Spec F2 §6.3, over whole bot matches with chaos on: a bot plays at most one card per turn,
-    the Espiã and Três cartas only before the turn card, the Coringa and the inverted hand only
-    with a stack below 60% of the biggest; chips and cards stay whole (three hole cards too)."""
+    """Spec F2 §6.3 and wave 1 spec §11.3, over whole bot matches with chaos on: a bot plays at
+    most one card per turn, the Espiã only facing a raise, Três cartas only before the flop, the
+    Coringa and the inverted hand only from the flop on (the reading itself is
+    test_poker_bot_cards.py); chips and cards stay whole (three hole cards too)."""
     config = PokerConfig(
         seats=seats, hand_limit=30, hands_per_level=5, events_mode=EventsMode.RANDOM
     )
@@ -213,7 +210,8 @@ def test_bots_play_their_chaos_cards_only_as_the_spec_says(seats: int, seed: byt
     while state.phase is not Phase.OVER:
         seat = R.pending_seats(state)[0]
         rng = Rng.from_seed(seed, f"bots:{step}:{seat}")
-        payload = decide(R.view(state, seat), ROTATION[seat % len(ROTATION)], rng)
+        view = R.view(state, seat)
+        payload = decide(view, ROTATION[seat % len(ROTATION)], rng)
         assert payload is not None, "a pending bot always answers"
         action = R.parse_action(seat, payload)
         if action.kind == "play_card":
@@ -221,13 +219,16 @@ def test_bots_play_their_chaos_cards_only_as_the_spec_says(seats: int, seed: byt
             card = me.chaos_hand[action.index]
             now = len(state.history)
             assert not any(p.owner == seat and p.at == now for p in state.plays), "two in a turn"
-            if card in (SPY_CARD, THREE_CARDS):
-                assert state.street in (Street.PREFLOP, Street.FLOP), (
-                    f"{card} on the {state.street}"
+            if card == SPY_CARD:
+                raised = any(
+                    a["street"] == view["street"] and a["kind"] in ("raise", "all_in")
+                    for a in view["history"]
                 )
+                assert raised and view["you"]["to_call"] > 0, "an Espiã with no raise to face"
+            elif card == THREE_CARDS:
+                assert state.street is Street.PREFLOP, f"{card} on the {state.street}"
             else:
-                biggest = max(stack(p) for p in state.players if not p.eliminated)
-                assert 5 * stack(me) < 3 * biggest, f"{card} played while not behind"
+                assert state.street is not Street.PREFLOP, f"{card} before the flop"
             event(f"bots played {card}")
         state = R.apply(state, action).state
         step += 1
