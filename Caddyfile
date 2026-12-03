@@ -1,6 +1,9 @@
 {
 	# Inside a container there is no system trust store to install the local CA into.
 	skip_install_trust
+	# A browser sends no SNI to an IP address (SITE_ADDRESS=192.168.x.y, to play from a phone on
+	# the same network): without a default, Caddy finds no certificate and fails the handshake.
+	default_sni {$SITE_ADDRESS:localhost}
 	# Room links carry their secret token in the path (/r/<token>, /api/rooms/<token>), and
 	# requests carry the session cookie: neither may reach a log.
 	log default {

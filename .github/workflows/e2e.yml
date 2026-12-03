@@ -32,6 +32,12 @@ jobs:
           } > .env
       - name: Start the full stack (db + api + Caddy/web on https://localhost)
         run: docker compose up -d --build --wait
+      # A phone on the same network reaches the stack by IP address (SITE_ADDRESS=192.168.x.y), and a
+      # browser sends no SNI to an IP: Caddy must answer a handshake without one (default_sni).
+      - name: Caddy answers a TLS handshake without SNI
+        run: |
+          out=$(echo | openssl s_client -connect localhost:443 -noservername 2>&1 || true)
+          grep -q "Caddy Local Authority" <<<"$out" || { echo "$out"; exit 1; }
       - name: Run Playwright (desktop 1280x800 + phone 360x740)
         working-directory: frontend
         env:
