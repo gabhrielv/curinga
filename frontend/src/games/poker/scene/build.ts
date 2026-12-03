@@ -151,7 +151,7 @@ export function buildDraws(w: World, cam: CameraLike, size: ViewSize, lampPos: V
     const q = Q.mul(Q.axis(1, 0, 0, (((w.elev - 90) * Math.PI) / 180) * (1 - st.tilt)), Q.axis(0, 1, 0, st.rot))
     draws.push({
       mesh: 'stamp',
-      items: [{ p: st.p, s: st.size * (1 - 0.4 * st.sq), q, a: [0, 0, (st.aspect * (1 + 0.9 * st.sq)) / (1 - 0.4 * st.sq), 0], b: [st.alpha, st.danger, st.cere, st.flat ? 1 : 0] }],
+      items: [{ p: st.p, s: st.size * (1 - 0.4 * st.sq), q, a: [st.mint, st.strike, (st.aspect * (1 + 0.9 * st.sq)) / (1 - 0.4 * st.sq), 0], b: [st.alpha, st.danger, st.cere, st.flat ? 1 : 0] }],
       stamp: st.stamp, stampK: st.k, depthWrite: false, noShadow: true, noDepth: !st.flat,
     })
   }

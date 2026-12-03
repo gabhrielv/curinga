@@ -319,7 +319,7 @@ function suitBurn(st: Stage, suit: string): void {
   const tex = st.scene.renderer.stampTexture(SUIT[suit] ?? '♠')
   const [, bz] = w.fixed.board(2)
   const x = w.phone ? 0 : -1.75, z = w.phone ? -1.4 : bz - 1.1
-  const s: StampObj = { text: 'suit', stamp: tex, p: [x, 0.012, z], y0: 0.012, size: w.phone ? 1.5 : 2.2, aspect: tex.aspect, alpha: 1, k: 0, rot: 0, tilt: 1, danger: 0, cere: 0, sq: 0, flat: true }
+  const s: StampObj = { text: 'suit', stamp: tex, p: [x, 0.012, z], y0: 0.012, size: w.phone ? 1.5 : 2.2, aspect: tex.aspect, alpha: 1, k: 0, rot: 0, tilt: 1, danger: 0, cere: 0, sq: 0, flat: true, mint: 0, strike: 0 }
   w.stamps.push(s)
   burst(w, [x, 0.05, z], 28, 'ember', { sp1: 1.4, up1: 1.2, s0: 0.012, s1: 0.026 })
   st.track(gsap.timeline()

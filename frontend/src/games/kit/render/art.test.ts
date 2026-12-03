@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ATLAS, cardCell, CHIP_ATLAS, CHIP_CELL, type ChaosFace, JOKER_CELL, jokerCell, MAX_CHAOS, paintArt, TOKEN_CELL } from './art'
+import { ATLAS, cardCell, CHIP_ATLAS, CHIP_CELL, type ChaosFace, type ChaosFigure, JOKER_CELL, jokerCell, MAX_CHAOS, paintArt, TOKEN_CELL } from './art'
 
 const GAME = ['game.first', 'game.second', 'game.third', 'game.fourth']
 
@@ -179,6 +179,20 @@ describe('what the art paints', () => {
     vi.restoreAllMocks()
     const { sheet, cardCols } = await painted(POKER)
     expect([sheet.width, sheet.height, cardCols]).toEqual([ATLAS.cols * ATLAS.cw, ATLAS.rows * ATLAS.ch, 8])
+  })
+
+  it("the poker's ten chaos cards in its 9-wide atlas, each figure its own drawing", async () => {
+    const figures: ChaosFigure[] = ['spy', 'wild', 'inv', 'three', 'swap', 'burn', 'gag', 'xray', 'net', 'step']
+    const faces: ChaosFace[] = figures.map((figure, i) => ({ id: `poker.c${i}`, figure, name: `Card ${i}`, desc: ['one', 'two'] }))
+    const ids = faces.map((c) => c.id)
+    expect(ids.map((id) => cardCell(id, ids))).toEqual([55, 56, 57, 58, 59, 60, 61, 62, 63, 64])
+    const { cards, sheet, cardCols } = await painted(faces, { cols: 9 })
+    expect([sheet.width, sheet.height, cardCols]).toEqual([9 * ATLAS.cw, ATLAS.rows * ATLAS.ch, 9])
+    const at = (cell: number) => cellCalls(cards, `${(cell % 9) * ATLAS.cw},${Math.floor(cell / 9) * ATLAS.ch}`, true)
+    faces.forEach((c, i) => expect(at(55 + i).some((call) => call.startsWith(`fillText(${c.name},`)), c.figure).toBe(true))
+    // the drawing only: not the move to its cell (each cell's own) nor its words
+    const drawn = faces.map((_, i) => digest(at(55 + i).slice(1).filter((c) => !c.startsWith('fillText'))))
+    expect(new Set(drawn).size).toBe(10)
   })
 
   it('a long chaos card name shrinks to fit its card', async () => {

@@ -765,6 +765,36 @@
           "name": "Three cards",
           "line1": "One more card",
           "line2": "to the end of the hand"
+        },
+        "swap": {
+          "name": "Swap",
+          "line1": "One of yours goes,",
+          "line2": "the deck's comes in"
+        },
+        "burn": {
+          "name": "Burn",
+          "line1": "The board's next card",
+          "line2": "burns face down"
+        },
+        "gag": {
+          "name": "Gag",
+          "line1": "Cap the bets",
+          "line2": "with your own"
+        },
+        "xray": {
+          "name": "X-ray",
+          "line1": "You see the board's",
+          "line2": "next card"
+        },
+        "safety_net": {
+          "name": "Safety net",
+          "line1": "Lost the showdown?",
+          "line2": "Half comes back"
+        },
+        "step_up": {
+          "name": "Step up",
+          "line1": "Your hand climbs",
+          "line2": "one category"
         }
       },
       "plate": {

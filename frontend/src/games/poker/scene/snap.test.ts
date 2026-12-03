@@ -27,14 +27,8 @@ describe('a table that matches a view', () => {
   })
 })
 
-describe('the scenarios the table cannot paint yet', () => {
-  it('are exactly the wave 1 cards, waiting for the kit to paint their faces', () => {
-    const painted = new Set(paintedScenarios().map(([name]) => name))
-    const left = Object.keys(SCENARIOS).filter((name) => !painted.has(name as keyof typeof SCENARIOS)).sort()
-    expect(left).toEqual([
-      'burn_mine', 'burn_then_turn', 'gag_armable', 'gag_bot', 'gag_mine', 'gag_round_over', 'net_lost', 'net_mine',
-      'step_bot', 'step_held_win', 'step_mine', 'step_sank', 'swap_bot', 'swap_mine', 'xray_dealt', 'xray_mine',
-      'xray_other', 'xray_then_burn',
-    ])
+describe('the scenarios the table paints', () => {
+  it('are every scenario: the table paints every chaos card the server views hold', () => {
+    expect(paintedScenarios().map(([name]) => name)).toEqual(Object.keys(SCENARIOS))
   })
 })

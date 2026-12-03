@@ -177,6 +177,10 @@ export interface StampObj {
   /** Burned into the felt (a flush's suit). */
   flat: boolean
   y0: number
+  /** The brass turned chaos mint (0 to 1): the Degrau's stepped hand. */
+  mint: number
+  /** A mint line across the word, its drawn length (0 to 1): the Degrau's struck hand. */
+  strike: number
 }
 
 export interface Mark {

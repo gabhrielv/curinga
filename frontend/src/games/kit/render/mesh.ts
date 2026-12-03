@@ -4,8 +4,8 @@
  * 0 felt · 1 brass · 2 leather · 3 rosewood · 4 card face · 5 card back · 6 chip face · 7 chip edge
  * 9 gold edge · 10 ivory · 11 black lacquer · 12 bordeaux lacquer · 13 medallion portrait
  * 14 engraved plate · 15 onyx · 17 ember · 18 carpet · 20 chaos card back · 21 sand · 22 ebony
- * 23 gold leaf · 24 stamp · 25 paper · 26 lit tip · 27 ash; transparent: 30 glass · 31 whisky
- * 32 ice · 33 lens. */
+ * 23 gold leaf · 24 stamp · 25 paper · 26 lit tip · 27 ash · 28 white silk · 35 the net's silk · 36 mint silk;
+ * transparent: 30 glass · 31 whisky · 32 ice · 33 lens. */
 
 import { norm2, Q, type Quat, TAU, type Vec2, type Vec3 } from './math'
 
@@ -13,7 +13,7 @@ export const MAT = {
   felt: 0, brass: 1, leather: 2, wood: 3, face: 4, back: 5, chipFace: 6, chipEdge: 7, goldEdge: 9, ivory: 10,
   lacquer: 11, bordeaux: 12, portrait: 13, plate: 14, onyx: 15, ember: 17, carpet: 18, chaosBack: 20, sand: 21,
   ebony: 22, leaf: 23, stamp: 24, paper: 25, emberTip: 26, ash: 27, silk: 28, mirror: 29, glass: 30, whisky: 31, ice: 32, lens: 33,
-  crushed: 34,
+  crushed: 34, netSilk: 35, mintSilk: 36,
 } as const
 
 export interface MeshData {
@@ -564,5 +564,90 @@ export function bellMesh(): MB {
   lathe([{ mat: MAT.brass, pts: [[0, 0.17], [0.05, 0.165], [0.085, 0.13], [0.1, 0.085], [0.09, 0.04], [0.06, 0.012], [0.03, 0.004], [0, 0]] }], 32, mb)
   const loop = lathe([{ mat: MAT.brass, pts: [[0.028, -0.008], [0.036, 0], [0.028, 0.008], [0.02, 0], [0.028, -0.008]] }], 16)
   mb.add(loop, Q.axis(1, 0, 0, Math.PI / 2), [0, 0.185, 0])
+  return mb
+}
+
+/* ---------- the poker's wave 1: the Degrau's brass step, the Rede's folded net, the Mordaça's ribbon ---------- */
+/** An art deco step: three brass treads rising to the right, each with a bevelled cap catching the
+ * lamp and two ebony inlay lines along its riser. */
+export function stepMesh(): MB {
+  const mb = new MB()
+  const D = 0.2, H = 0.045, run = 0.11
+  for (let k = 0; k < 3; k++) {
+    const w = run * (3 - k)
+    const x0 = -run * 1.5 + run * k + w / 2   // each tread starts one run further right and reaches the top's right edge
+    box(w, H, D, MAT.brass, mb, [x0, k * H, 0])
+    box(w + 0.008, 0.007, D + 0.008, MAT.brass, mb, [x0, (k + 1) * H - 0.0035, 0])
+    for (const y of [0.32, 0.68]) box(run + 0.002, 0.005, 0.004, MAT.ebony, mb, [-run * 1.5 + run * k + run / 2, k * H + H * y, -D / 2 - 0.001])
+  }
+  return mb
+}
+
+/** The net: a diamond mesh of fine silk thread, folded once (the fold's upper layer smaller), a brass
+ * bar along its edge and brass rings at the bar's ends. */
+export function netMesh(): MB {
+  const mb = new MB()
+  const t = 0.0042
+  const layer = (W: number, D: number, y: number, off: Vec2) => {
+    // threads at +-45 degrees, clipped to the W x D rectangle (Liang-Barsky)
+    const step = 0.052
+    for (const [dx, dz] of [[Math.SQRT1_2, Math.SQRT1_2], [Math.SQRT1_2, -Math.SQRT1_2]] as Vec2[]) {
+      for (let c = -(W + D); c <= W + D; c += step) {
+        const p0: Vec2 = [-dz * c, dx * c]   // a point on the line, offset along its normal
+        let t0 = -10, t1 = 10
+        for (const [pp, dd, lo, hi] of [[p0[0], dx, -W / 2, W / 2], [p0[1], dz, -D / 2, D / 2]] as [number, number, number, number][]) {
+          if (Math.abs(dd) < 1e-6) { if (pp < lo || pp > hi) { t0 = 1; t1 = 0 } continue }
+          let a = (lo - pp) / dd, b = (hi - pp) / dd
+          if (a > b) [a, b] = [b, a]
+          t0 = Math.max(t0, a); t1 = Math.min(t1, b)
+        }
+        if (t1 - t0 < 0.02) continue
+        const len = t1 - t0, mid: Vec2 = [p0[0] + (dx * (t0 + t1)) / 2, p0[1] + (dz * (t0 + t1)) / 2]
+        mb.add(box(len, t, t, MAT.netSilk), Q.axis(0, 1, 0, Math.atan2(-dz, dx)), [mid[0] + off[0], y + Math.sin(c * 31) * 0.0015, mid[1] + off[1]])
+      }
+    }
+  }
+  layer(0.4, 0.27, 0.002, [0, 0])
+  layer(0.4, 0.13, 0.009, [0, -0.07])   // the folded-over half, toward the bar
+  // the fold's rounded edge: a thicker silk cord
+  box(0.41, 0.008, 0.008, MAT.netSilk, mb, [0, 0.004, -0.005])
+  // the brass bar and its two rings
+  box(0.46, 0.02, 0.02, MAT.brass, mb, [0, 0, -0.145])
+  for (const x of [-0.245, 0.245]) mb.add(lathe([{ mat: MAT.brass, pts: [[0.018, 0], [0.024, 0.008], [0.018, 0.016], [0.011, 0.008], [0.018, 0]] }], 20), Q.id(), [x, 0, -0.145])
+  return mb
+}
+
+/** The ribbon round the pot: a band of mint silk standing round the chips (radius `R`), and a bow
+ * with two tails on the near side. */
+export function ribbonMesh(R = 0.42): MB {
+  const mb = new MB()
+  const H = 0.05, y0 = 0.035, seg = 72
+  const ring: [number, number][] = []
+  for (let i = 0; i <= seg; i++) {
+    const a = (i / seg) * TAU, c = Math.cos(a), s = Math.sin(a), wob = 1 + Math.sin(a * 5) * 0.015
+    const lo = mb.v([c * R * wob, y0, s * R * wob], [c, 0, s], [i / seg, 0], MAT.mintSilk)
+    const hi = mb.v([c * R * wob, y0 + H, s * R * wob], [c, 0, s], [i / seg, 1], MAT.mintSilk)
+    ring.push([lo, hi])
+  }
+  for (let i = 0; i < seg; i++) mb.q(ring[i]![0], ring[i + 1]![0], ring[i + 1]![1], ring[i]![1])
+  // the bow: two loops (strips bent in a vertical ellipse) and two tails, at the band's near side (-z)
+  const loop = (dir: number) => {
+    const pts: Vec2[] = []
+    for (let i = 0; i <= 16; i++) { const a = (i / 16) * TAU; pts.push([dir * (0.06 + Math.cos(a - Math.PI) * 0.06 + 0.06), y0 + H * 0.5 + Math.sin(a) * 0.045 + 0.03]) }
+    for (let i = 0; i < 16; i++) {
+      const [x0, yA] = pts[i]!, [x1, yB] = pts[i + 1]!
+      const a = mb.v([x0, yA, -R - 0.012], [0, 0, -1], [0, 0], MAT.mintSilk), b = mb.v([x1, yB, -R - 0.012], [0, 0, -1], [1, 0], MAT.mintSilk)
+      const c = mb.v([x1, yB, -R - 0.05], [0, 0, -1], [1, 1], MAT.mintSilk), d = mb.v([x0, yA, -R - 0.05], [0, 0, -1], [0, 1], MAT.mintSilk)
+      mb.q(a, b, c, d)
+    }
+  }
+  loop(1); loop(-1)
+  for (const dir of [1, -1]) {
+    const a = mb.v([0, y0 + H * 0.5, -R - 0.02], [0, 1, 0], [0, 0], MAT.mintSilk), b = mb.v([dir * 0.03, y0 + H * 0.5, -R - 0.02], [0, 1, 0], [1, 0], MAT.mintSilk)
+    const c = mb.v([dir * 0.1, 0.004, -R - 0.17], [0, 1, 0], [1, 1], MAT.mintSilk), d = mb.v([dir * 0.05, 0.004, -R - 0.18], [0, 1, 0], [0, 1], MAT.mintSilk)
+    mb.q(a, b, c, d)
+  }
+  // the knot
+  box(0.045, 0.045, 0.03, MAT.mintSilk, mb, [0, y0 + H * 0.5 + 0.005, -R - 0.03])
   return mb
 }

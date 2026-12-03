@@ -267,7 +267,13 @@ export function hitstop(w: World, ms = 70): void {
 }
 
 /* ---------- brass letters ---------- */
-export interface StampOptions { at: Vec3; size?: number; rot?: number; tilt?: number; hold?: number; drop?: number; danger?: boolean; cere?: boolean; quiet?: boolean; wave?: boolean; flat?: boolean }
+export interface StampOptions {
+  at: Vec3; size?: number; rot?: number; tilt?: number; hold?: number; drop?: number; danger?: boolean; cere?: boolean; quiet?: boolean; wave?: boolean; flat?: boolean
+  /** The brass turns chaos mint (0 to 1). */
+  mint?: number
+  /** A mint line across the word, its drawn length (0 to 1). */
+  strike?: number
+}
 
 /** A word in cast brass drops onto the table, slams with dust and a light run on its bevel, holds, and leaves. */
 export function stamp(w: World, make: (text: string) => { aspect: number; dispose(): void }, toScreen: (x: number, y: number, z: number) => Vec2, text: string, o: StampOptions): gsap.core.Timeline {
@@ -276,6 +282,7 @@ export function stamp(w: World, make: (text: string) => { aspect: number; dispos
   const s: StampObj = {
     text, stamp: st, y0: at[1], aspect: st.aspect, p: [at[0], at[1] + (w.reduced ? 0 : 1.6), at[2]], size: o.size ?? 0.55, alpha: 0, k: 0,
     rot: o.rot ?? 0, tilt: o.tilt ?? 0.32, danger: o.danger ? 1 : 0, cere: o.cere ? 1 : 0, sq: 0, flat: o.flat ?? false,
+    mint: o.mint ?? 0, strike: o.strike ?? 0,
   }
   w.stamps.push(s)
   const tl = gsap.timeline()

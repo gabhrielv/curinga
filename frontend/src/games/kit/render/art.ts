@@ -11,6 +11,7 @@ type Suit = 's' | 'h' | 'd' | 'c'
 /** The figures a chaos card's face can carry. */
 export type ChaosFigure = 'spy' | 'wild' | 'inv' | 'three' | 'moving' | 'cursed' | 'drunk' | 'insure'
   | 'coupe' | 'flag' | 'blade' | 'mirror' | 'fan' | 'jester'
+  | 'swap' | 'burn' | 'gag' | 'xray' | 'net' | 'step'
 /** The deck's faces: the poker's small index and centred art, or the 21's jumbo index (the rank and suit
  * large in two corners, so a card read small or half hidden still reads at a glance). */
 export type CardStyle = 'classic' | 'jumbo'
@@ -465,6 +466,47 @@ function chaosFace(ctx: Ctx, key: ChaosFigure, c: ChaosFace): void {
     [-0.5, -0.25, 0, 0.25, 0.5].forEach((a, i) => { ctx.save(); ctx.translate(0, 82); ctx.rotate(a); ctx.translate(0, -82)
       roundRectPath(ctx, -28, -50, 56, 84, 7); ctx.fillStyle = i === 4 ? 'rgba(60,255,208,.30)' : CHAOS; ctx.fill(); ctx.lineWidth = 4.5; ctx.strokeStyle = MINT; ctx.stroke()
       ctx.font = `400 30px ${DISP}`; ctx.fillStyle = MINT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), 0, -24); ctx.restore() }) }
+  else if (key === 'swap') {
+    // two cards trading places: one goes down to the pile, the other comes up from the deck
+    for (const [x, r, fill] of [[-38, -0.18, CHAOS], [38, 0.18, 'rgba(60,255,208,.30)']] as [number, number, string][]) {
+      ctx.save(); ctx.translate(x, 6); ctx.rotate(r)
+      roundRectPath(ctx, -34, -50, 68, 96, 8); ctx.fillStyle = fill; ctx.fill(); ctx.lineWidth = 5; ctx.stroke(); ctx.restore() }
+    ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-60, -74); ctx.quadraticCurveTo(0, -104, 60, -74); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(60, -74); ctx.lineTo(42, -90); ctx.moveTo(60, -74); ctx.lineTo(38, -66); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(60, 84); ctx.quadraticCurveTo(0, 114, -60, 84); ctx.stroke()
+    ctx.beginPath(); ctx.moveTo(-60, 84); ctx.lineTo(-42, 100); ctx.moveTo(-60, 84); ctx.lineTo(-38, 76); ctx.stroke() }
+  else if (key === 'burn') {
+    // a card face down, its edge burning in a thin flame
+    ctx.save(); ctx.rotate(-0.12); roundRectPath(ctx, -46, -60, 92, 128, 9); ctx.fillStyle = CHAOS; ctx.fill(); ctx.lineWidth = 5; ctx.stroke()
+    ctx.lineWidth = 2; for (let k = -40; k < 50; k += 14) { ctx.beginPath(); ctx.moveTo(k, -54); ctx.lineTo(k + 24, 60); ctx.stroke() }
+    ctx.restore()
+    ctx.globalAlpha = 0.45; ctx.fillStyle = UV; ctx.beginPath(); ctx.moveTo(-58, 70); ctx.quadraticCurveTo(-44, 20, -20, 40); ctx.quadraticCurveTo(-6, -10, 14, 30); ctx.quadraticCurveTo(34, -2, 52, 62); ctx.closePath(); ctx.fill()
+    ctx.globalAlpha = 1; ctx.lineWidth = 5; ctx.stroke() }
+  else if (key === 'gag') {
+    // a stack of chips tied round with a silk ribbon and its bow
+    for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.ellipse(0, 46 - k * 24, 58, 16, 0, 0, Math.PI * 2); ctx.fillStyle = CHAOS; ctx.fill(); ctx.lineWidth = 4; ctx.stroke() }
+    ctx.globalAlpha = 0.45; ctx.fillStyle = UV; ctx.fillRect(-60, -6, 120, 22); ctx.globalAlpha = 1; ctx.lineWidth = 5; ctx.strokeRect(-60, -6, 120, 22)
+    ctx.beginPath(); ctx.ellipse(-26, -26, 26, 14, -0.5, 0, Math.PI * 2); ctx.stroke(); ctx.beginPath(); ctx.ellipse(26, -26, 26, 14, 0.5, 0, Math.PI * 2); ctx.stroke()
+    ctx.beginPath(); ctx.arc(0, -14, 9, 0, Math.PI * 2); ctx.fill() }
+  else if (key === 'xray') {
+    // a card back with the face showing through it: an eye in the middle of the lattice
+    roundRectPath(ctx, -50, -70, 100, 140, 9); ctx.fillStyle = CHAOS; ctx.fill(); ctx.lineWidth = 5; ctx.stroke()
+    ctx.lineWidth = 2; ctx.globalAlpha = 0.55; for (let k = -44; k <= 44; k += 16) { ctx.beginPath(); ctx.moveTo(k, -64); ctx.lineTo(k, 64); ctx.stroke() } ctx.globalAlpha = 1
+    ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-58, 0); ctx.quadraticCurveTo(0, -46, 58, 0); ctx.quadraticCurveTo(0, 46, -58, 0); ctx.closePath()
+    ctx.fillStyle = 'rgba(60,255,208,.25)'; ctx.fill(); ctx.stroke(); ctx.fillStyle = MINT; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill() }
+  else if (key === 'net') {
+    // a net hanging between two posts, sagging under three chips
+    ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-78, -60); ctx.lineTo(-78, 60); ctx.moveTo(78, -60); ctx.lineTo(78, 60); ctx.stroke()
+    ctx.lineWidth = 2.5; for (let k = 0; k <= 6; k++) { const x = -78 + k * 26; ctx.beginPath(); ctx.moveTo(x, -50); ctx.quadraticCurveTo(x, 40, x * 0.7, 52); ctx.stroke() }
+    for (let r = 0; r <= 4; r++) { const y = -50 + r * 22; ctx.beginPath(); ctx.moveTo(-78, y); ctx.quadraticCurveTo(0, y + 18 + r * 4, 78, y); ctx.stroke() }
+    for (const [x, y] of [[-20, 34], [10, 40], [28, 26]] as [number, number][]) { ctx.beginPath(); ctx.ellipse(x, y, 16, 7, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(60,255,208,.35)'; ctx.fill(); ctx.lineWidth = 3; ctx.stroke() } }
+  else if (key === 'step') {
+    // an art deco step: two blocks, a card rising onto the upper one
+    ctx.lineWidth = 5; ctx.fillStyle = CHAOS
+    ctx.beginPath(); ctx.rect(-80, 20, 160, 46); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.rect(-10, -26, 90, 46); ctx.fill(); ctx.stroke()
+    ctx.lineWidth = 2; for (const y of [30, 56]) { ctx.beginPath(); ctx.moveTo(-72, y); ctx.lineTo(72, y); ctx.stroke() }
+    ctx.save(); ctx.translate(-44, -30); ctx.rotate(-0.15); roundRectPath(ctx, -22, -32, 44, 62, 6); ctx.fillStyle = 'rgba(60,255,208,.30)'; ctx.fill(); ctx.lineWidth = 4; ctx.stroke(); ctx.restore()
+    ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-14, -60); ctx.lineTo(20, -60); ctx.moveTo(20, -60); ctx.lineTo(8, -72); ctx.moveTo(20, -60); ctx.lineTo(8, -48); ctx.stroke() }
   else if (key === 'jester') {
     // the jester's cap and its three bells over the house's C
     ctx.beginPath(); ctx.moveTo(-56, 6); ctx.lineTo(-92, -64); ctx.lineTo(-24, -22); ctx.lineTo(0, -98); ctx.lineTo(24, -22); ctx.lineTo(92, -64); ctx.lineTo(56, 6); ctx.closePath()
