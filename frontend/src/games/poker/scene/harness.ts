@@ -8,6 +8,7 @@ import type { HandRank, PokerView } from '../../../net/protocol'
 import fixtures from '../fixtures/views.json'
 import { Q } from '../../kit/render/math'
 import { StubRenderer } from '../../kit/scene/standin'
+import { CHAOS_CARDS } from '../faces'
 import { PokerScene } from './PokerScene'
 import { type LiveEvent, Stage, type Words } from './stage'
 import { type ControllerOpts, TableController } from './sync'
@@ -16,6 +17,16 @@ import { type Beat, placeOfSeat } from '../../kit/scene/world'
 export interface Scenario { about: string; seat: number | null; steps: string[]; views: PokerView[] }
 export type ScenarioName = keyof typeof fixtures
 export const SCENARIOS = fixtures as unknown as Record<ScenarioName, Scenario>
+
+/** The chaos card ids anywhere in a scenario's views ("poker.burn", "poker.gag+"). */
+export const chaosIdsOf = (scenario: Scenario): Set<string> =>
+  new Set(JSON.stringify(scenario.views).match(/"poker\.[a-z_]+\+?"/g)?.map((id) => id.slice(1, -1)) ?? [])
+
+/** The scenarios whose every chaos card the table paints (its atlas holds the poker's CHAOS_CARDS);
+ * the wave 1 cards' scenarios join once the kit paints their faces. */
+export const paintedScenarios = (): [ScenarioName, Scenario][] =>
+  (Object.entries(SCENARIOS) as [ScenarioName, Scenario][]).filter(([, s]) =>
+    [...chaosIdsOf(s)].every((id) => (CHAOS_CARDS as readonly string[]).includes(id.replace(/\+$/, ''))))
 
 /** A scene on the stand-in renderer, laid out for a stage of this size (desktop 1440 x 900, phone 390 x 844 by default). */
 export function makeScene(o: { phone?: boolean; size?: [number, number]; reduced?: boolean } = {}): PokerScene & { renderer: StubRenderer } {

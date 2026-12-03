@@ -144,6 +144,9 @@ class ShownHand:
     wild2: str | None = None  # a Coringa+'s second wild
     wild2_as: str | None = None
     stepped: bool = False  # Degrau: it counted one category up (``category`` stays the real one)
+    stepped_rank: str | None = None  # Degrau: the category it counted as (none above five)
+    # Degrau, not upgraded: another shown hand held that category for real, so it ranked below it
+    step_sank: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -165,6 +168,7 @@ class HandResult:
     pots: tuple[PotResult, ...]
     deltas: tuple[int, ...]
     eliminated: tuple[SeatId, ...]
+    refunds: tuple[tuple[SeatId, int], ...] = ()  # Rede: (seat, chips back), as the facts say
 
 
 @dataclass(frozen=True, slots=True)

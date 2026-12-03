@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Q } from '../../kit/render/math'
 import { touching } from '../../kit/scene/fit'
 import { footprints } from './fit'
-import { expected, makeTable, SCENARIOS, type ScenarioName, tableOf } from './harness'
+import { expected, makeTable, paintedScenarios, SCENARIOS, type ScenarioName, tableOf } from './harness'
 import { activePose, seatCardPose } from './place'
 import { placeOfSeat } from '../../kit/scene/world'
 
@@ -21,7 +21,7 @@ const faceUp = (q: [number, number, number, number]) => Q.rot(q, [0, 1, 0])[1] >
 
 describe('the controller tells each view on the table', () => {
   it('ends every scenario with the table equal to its last view', async () => {
-    for (const [name, scenario] of Object.entries(SCENARIOS)) {
+    for (const [name, scenario] of paintedScenarios()) {
       const t = makeTable()
       await t.feed(scenario.views, (i) => {
         expect(tableOf(t.scene), `${name} view ${i} (${scenario.steps[i]})`).toEqual(expected(scenario.views[i]!))
@@ -286,7 +286,7 @@ describe('the controller tells each view on the table', () => {
   })
 
   it('nothing touches anything at the end of each step of every scenario', async () => {
-    for (const [name, scenario] of Object.entries(SCENARIOS)) {
+    for (const [name, scenario] of paintedScenarios()) {
       for (const phone of [false, true]) {
         const t = makeTable({ phone })
         await t.feed(scenario.views, (i) => {

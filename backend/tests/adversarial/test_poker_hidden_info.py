@@ -9,12 +9,15 @@ import re
 from collections.abc import Iterator
 from typing import Any
 
+from app.engine.catalog import WAVE1_CATALOG
 from app.engine.core.types import Fact
+from app.engine.events.catalog import upgraded
 from app.engine.events.modes import EventsMode
-from app.engine.poker.events import INVERTED_HAND, SPY_CARD, THREE_CARDS, WILD_CARD
+from app.engine.poker.events import INVERTED_HAND, SPY_CARD, THREE_CARDS, WILD_CARD, XRAY
 from app.engine.poker.hands import best_five
 from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action, Phase, PokerConfig, PokerState
+from tests.unit.engine.poker_helpers import rig, table
 
 R = PokerRules()
 SECRET = ("deck", "rng", "secret", "hole_cards")
@@ -243,3 +246,39 @@ def test_the_match_result_never_lists_chaos_hands_in_public_data() -> None:
         outcome = R.outcome(last)
         assert outcome is not None and outcome.data == {}
         # No chaos hand is carried to the next match.
+
+
+def test_xray_face_never_reaches_another_seat_until_dealt() -> None:
+    """Wave 1 spec §5.2: the cards a Raio-X shows (one, two upgraded) are for its owner alone. For
+    every other seat and a spectator no view holds those codes until the board does, and their
+    ``you.xray`` stays empty."""
+    rw = PokerRules(WAVE1_CATALOG)
+    for card in (XRAY, upgraded(XRAY)):
+        state = table(
+            [1000, 1000, 1000],
+            button=0,
+            chaos={1: (card,)},
+            rules=rw,
+            events_mode=EventsMode.RANDOM,
+        )
+        state = rig(state, {0: "2C 3D", 1: "7H 8H", 2: "KS QS"}, board="AS 9D 4C JH 6S")
+        state = rw.apply(state, Action("call", 0)).state  # seat 0 opens; seat 1, the small blind
+        state = rw.apply(state, Action("play_card", 1, index=0)).state
+        seen = {code for _, code in state.players[1].xray}
+        assert len(seen) == (2 if card != XRAY else 1)
+        assert {x["card"] for x in rw.view(state, 1)["you"]["xray"]} == seen
+        hand = state.hand_no
+        while state.phase is Phase.BETTING and state.hand_no == hand:
+            for viewer in (0, 2, None):
+                view = rw.view(state, viewer)
+                hidden = seen - set(state.board)
+                assert not hidden & _cards(view), f"seat {viewer} sees a Raio-X card"
+                if viewer is not None:
+                    assert view["you"]["xray"] == []
+            seat = state.to_act
+            assert seat is not None
+            kind = "check" if "check" in rw.legal_actions(state, seat) else "call"
+            state = rw.apply(state, Action(kind, seat)).state
+            if seen <= set(state.board):
+                break
+        assert seen <= set(state.board), "the seen cards reach the board in this checked-down hand"

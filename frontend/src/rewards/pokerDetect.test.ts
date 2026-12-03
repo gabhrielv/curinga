@@ -5,13 +5,13 @@ import { detectPoker, matchingCards, rungForHand } from './pokerDetect'
 
 const hand = (over: Partial<LastHand> = {}): LastHand => ({
   hand: 12, board: ['KS', '7D', 'QH', '2C', '9S'], inverted: false,
-  shown: [{ seat: 0, cards: ['AS', 'KH'], rank: 'pair', best: ['KS', 'KH', 'AS', 'QH', '9S'], wild: null, wild_as: null, wild2: null, wild2_as: null, stepped: false }],
-  pots: [{ amount: 400, winners: [0], eligible: [0, 1], shares: [400] }], deltas: [200, -200, 0], eliminated: [],
+  shown: [{ seat: 0, cards: ['AS', 'KH'], rank: 'pair', best: ['KS', 'KH', 'AS', 'QH', '9S'], wild: null, wild_as: null, wild2: null, wild2_as: null, stepped: false, stepped_rank: null, step_sank: false }],
+  pots: [{ amount: 400, winners: [0], eligible: [0, 1], shares: [400] }], deltas: [200, -200, 0], eliminated: [], refunds: [],
   ...over,
 })
 
 describe('rungForHand', () => {
-  const shown = (rank: LastHand['shown'][number]['rank']) => hand({ shown: [{ seat: 0, cards: ['AS', 'KH'], rank, best: [], wild: null, wild_as: null, wild2: null, wild2_as: null, stepped: false }] })
+  const shown = (rank: LastHand['shown'][number]['rank']) => hand({ shown: [{ seat: 0, cards: ['AS', 'KH'], rank, best: [], wild: null, wild_as: null, wild2: null, wild2_as: null, stepped: false, stepped_rank: null, step_sank: false }] })
   it.each([
     [hand({ shown: [] }), 1000, 1, null], // everyone folded: the most common win
     [shown('high_card'), 1000, 2, null],
@@ -106,7 +106,7 @@ describe('matchingCards', () => {
   })
 
   it('joins my wild to the biggest group, making trips of a pair', () => {
-    const trips = { seat: 0, cards: ['KH', '4D'], rank: 'three_of_a_kind' as const, best: ['KH', 'KS', '9C', 'QD', '4D'], wild: '9C', wild_as: 'KC', wild2: null, wild2_as: null, stepped: false }
+    const trips = { seat: 0, cards: ['KH', '4D'], rank: 'three_of_a_kind' as const, best: ['KH', 'KS', '9C', 'QD', '4D'], wild: '9C', wild_as: 'KC', wild2: null, wild2_as: null, stepped: false, stepped_rank: null, step_sank: false }
     expect(matchingCards(trips)).toEqual(['KH', 'KS', '9C'])
   })
 })

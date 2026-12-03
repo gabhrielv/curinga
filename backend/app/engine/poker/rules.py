@@ -38,6 +38,7 @@ from app.engine.poker.events import (
 )
 from app.engine.poker.hands import (
     Category,
+    HandValue,
     Key,
     best_five,
     hand_key,
@@ -625,11 +626,27 @@ class PokerRules:
                 p.wild2,
                 values[p.seat].wild2_as,
                 p.seat in steps,
+                *self._step(p.seat, steps, values),
             )
             for p in live
         )
-        state, more = self._end_hand(state, tuple(results), shown)
+        state, more = self._end_hand(state, tuple(results), shown, tuple(refunds.items()))
         return state, facts + more
+
+    @staticmethod
+    def _step(
+        seat: SeatId, steps: Mapping[SeatId, bool], values: Mapping[SeatId, HandValue]
+    ) -> tuple[str | None, bool]:
+        """Degrau: the category a stepped hand counted as (none above five of a kind), and whether
+        it sank: not upgraded, and another shown hand holds that category for real."""
+        real = values[seat].category
+        if seat not in steps or real >= Category.FIVE_OF_A_KIND:
+            return None, False
+        up = Category(real + 1)
+        sank = not steps[seat] and any(
+            v.category == up for other, v in values.items() if other != seat
+        )
+        return up.label, sank
 
     def _pay(
         self, state: PokerState, invested: Mapping[SeatId, int], keys: Mapping[SeatId, Key]
@@ -651,7 +668,11 @@ class PokerRules:
         return awards, results, facts
 
     def _end_hand(
-        self, state: PokerState, pots: tuple[PotResult, ...], shown: tuple[ShownHand, ...]
+        self,
+        state: PokerState,
+        pots: tuple[PotResult, ...],
+        shown: tuple[ShownHand, ...],
+        refunds: tuple[tuple[SeatId, int], ...] = (),
     ) -> tuple[PokerState, list[Fact]]:
         facts: list[Fact] = []
         out: list[SeatId] = []
@@ -674,6 +695,7 @@ class PokerRules:
             pots=pots,
             deltas=deltas,
             eliminated=tuple(out),
+            refunds=refunds,
         )
         state = replace(
             state,
@@ -1013,6 +1035,8 @@ class PokerRules:
             # a Mordaça that may go with my call, raise or all-in now
             "gag": self.gag_index(state, me.seat),
             "spied": spied,
+            # Rede: what it gives back if I lose the showdown now (0 without one)
+            "net": sum(me.invested * q // 4 for seat, q in state.nets if seat == me.seat),
             "pick": list(me.pick),  # Três cartas+: the two cards to keep one of
             # Raio-X: each card seen, and whether it is still to come (not dealt, burned or drawn)
             "xray": [{"card": code, "coming": i >= state.deck_pos} for i, code in me.xray],
@@ -1062,6 +1086,8 @@ class PokerRules:
                     "wild2": s.wild2,
                     "wild2_as": s.wild2_as,
                     "stepped": s.stepped,
+                    "stepped_rank": s.stepped_rank,
+                    "step_sank": s.step_sank,
                 }
                 for s in last.shown
             ],
@@ -1076,6 +1102,7 @@ class PokerRules:
             ],
             "deltas": list(last.deltas),
             "eliminated": list(last.eliminated),
+            "refunds": [{"seat": seat, "amount": amount} for seat, amount in last.refunds],
         }
 
     def _render_play(self, play: ChaosPlay) -> dict[str, Any]:
