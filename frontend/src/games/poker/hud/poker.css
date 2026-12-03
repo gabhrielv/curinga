@@ -68,6 +68,7 @@
 .pk-btn.danger { border-color: var(--color-bordeaux-light); color: var(--color-bordeaux-light); background: linear-gradient(180deg, #2a0811, #12040a); }
 .pk-btn.small { min-height: 40px; padding: 0 14px; font-size: .88rem; }
 .pk-btn.chaos { border-color: var(--color-chaos-mint); color: var(--color-chaos-mint); background: var(--color-chaos-ink); }
+.pk-btn.chaos.waiting { opacity: .42; cursor: default; }
 .pk-btn.mint { background: var(--color-chaos-mint); color: var(--color-chaos-ink); border-color: var(--color-chaos-mint); box-shadow: 0 3px 0 rgb(0 0 0 / .5); }
 .pk-btn .short { display: none; }
 .pk-sizing { display: flex; align-items: center; gap: 8px; }

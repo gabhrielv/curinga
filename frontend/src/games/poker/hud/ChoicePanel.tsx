@@ -4,16 +4,16 @@ import type { ActionPayload } from '../../../net/protocol'
 import { type Choice, optionsOf } from './choice'
 
 /**
- * One mint panel for the three choices (spec F2 §7.4): the Coringa on my turn (which board card),
- * the Coringa played before the flop (which of the flop's cards) and the Espiã (whom). The time left
+ * One mint panel for the choices (spec F2 §7.4): the Coringa (which board card, from the flop on)
+ * and the Espiã (whom). The time left
  * is the bar's "Sua vez"; the matching objects on the table light in mint and take a tap too.
  */
 export function ChoicePanel({ choice, name, onPick, onBack }: {
   choice: Choice
   name: (seat: number) => string
   onPick: (action: ActionPayload) => void
-  /** A choice opened from my hand may be put back; the preflop one must be made. */
-  onBack?: () => void
+  /** A choice opened from my hand may be put back. */
+  onBack: () => void
 }) {
   const { t } = useTranslation()
   const { title, options } = optionsOf(t, choice, name)
@@ -28,7 +28,7 @@ export function ChoicePanel({ choice, name, onPick, onBack }: {
             {o.text}
           </button>
         ))}
-        {onBack && <button type="button" className="pk-btn small" onClick={onBack}>{t('poker.table.hud.back')}</button>}
+        <button type="button" className="pk-btn small" onClick={onBack}>{t('poker.table.hud.back')}</button>
       </div>
     </div>
   )

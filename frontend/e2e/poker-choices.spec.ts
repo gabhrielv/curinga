@@ -37,16 +37,21 @@ test('I choose my Coringa\'s card on the table', async ({ page }, testInfo) => {
   await expect(page.getByRole('status', { name: 'Caos' })).toHaveText(/Coringa \([^)]*você/)
 })
 
-test('I choose my preflop Coringa\'s card when the flop comes', async ({ page }) => {
-  const match = await openTable(page, 'wild_preflop_mine', 6) // the flop is out: my preflop Coringa waits for its card
-  const panel = page.getByRole('dialog', { name: 'Escolha a carta que vira o seu curinga' })
-  await expect(panel).toBeVisible()
-  const step = match.scenario.steps[7]! // "1:choose_wild:QC"
-  const card = step.split(':')[2]!
-  const k = match.scenario.views[6]!.board.indexOf(card)
-  await page.getByTestId(`key-target-board-${k}`).click()
-  await expect.poll(() => match.sent).toEqual([{ kind: 'choose_wild', card }])
-  await expect(panel).toBeHidden()
+test('my Coringa waits for the board', async ({ page }, testInfo) => {
+  const phone = testInfo.project.name === 'phone'
+  const match = await openTable(page, 'wild_preflop', 0) // preflop, my turn: the Coringa in my hand is not playable yet
+  await expect(page.getByRole('group', { name: 'Suas ações' }).getByRole('button', { name: 'Desistir' })).toBeEnabled()
+  if (phone) await page.getByTestId('key-target-chaos-0').click()
+  else {
+    // aria-disabled, not disabled: the plate stays focusable and a tap says why it waits (Playwright counts it as
+    // not enabled, so the click is forced)
+    const plate = page.getByRole('group', { name: 'Suas cartas de caos' }).getByRole('button', { name: 'Coringa' })
+    await expect(plate).toHaveAttribute('aria-disabled', 'true')
+    await plate.click({ force: true })
+  }
+  await expect(page.locator('.pk-toast')).toHaveText('O Coringa só vale com cartas na mesa')
+  await expect(page.getByRole('dialog', { name: 'Coringa' })).toHaveCount(0)
+  expect(match.sent).toEqual([])
 })
 
 test('I choose whom to spy', async ({ page }, testInfo) => {

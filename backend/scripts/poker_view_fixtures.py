@@ -11,8 +11,7 @@ fixtures honest).
 
 The file maps each scenario's name to ``{"about", "seat", "steps", "views"}``: ``views[i]`` is what
 ``seat`` receives after ``steps[i]`` (``"start"``, then ``"<seat>:<kind>"``, with the card for a
-``play_card`` or a ``choose_wild``, e.g. ``"1:play_card:poker.spy_card"`` or
-``"2:choose_wild:5H"``), so a test can pick a view by its step.
+``play_card``, e.g. ``"1:play_card:poker.spy_card"``), so a test can pick a view by its step.
 
 The states are pinned: a real match is folded to hand 3 (the first chaos hand), then its hole
 cards, the next cards of the deck and the chaos hands are set, so no seed has to be searched.
@@ -53,8 +52,6 @@ class Game:
         step = f"{seat}:{kind}"
         if kind == "play_card":  # always the first card of the seat's chaos hand
             step += f":{self.state.players[seat].chaos_hand[0]}"
-        elif kind == "choose_wild":
-            step += f":{card}"
         elif kind == "raise":
             step += f":{amount}"
         action = Action(kind, seat, card=card, target=target, amount=amount)
@@ -74,9 +71,6 @@ class Game:
     def play(self, seat: int, *, card: str = "", target: int = -1) -> Game:
         """``seat`` plays the first card of its chaos hand with this choice."""
         return self.act(seat, "play_card", card=card, target=target)
-
-    def choose(self, seat: int, card: str) -> Game:
-        return self.act(seat, "choose_wild", card=card)
 
     def check_down(self) -> Game:
         """Whoever is to act checks until the hand is over and the next one starts."""
@@ -299,14 +293,12 @@ def _wild_on_the_flop() -> Game:
     return game.play(2, card="2D").bet("2:check").play(0, card="7S").bet("0:check 1:check")
 
 
-def _wild_preflop(seat: int) -> Game:
-    """Seats 1 and 2 play a Coringa before the flop; at the flop seat 2 chooses first (the first
-    owner from the button's left), then seat 1, and the betting goes on."""
-    game = hand_three(
-        seat, ("8C 8D", "AH QH", "KS JS"), "QC 5H 2S 9D 4D", {1: WILD_CARD, 2: WILD_CARD}
-    )
-    game.play(1).bet("1:call").play(2).bet("2:call 0:check")
-    return game.choose(2, "5H").choose(1, "QC")
+def _wild_preflop() -> Game:
+    """I (seat 1) hold a Coringa before the flop: it waits for the board (wave 1 spec §11.3, not
+    playable); on the flop I play it on the QC, choosing at once."""
+    game = hand_three(1, ("8C 8D", "AH QH", "KS JS"), "QC 5H 2S 9D 4D", {1: WILD_CARD})
+    game.bet("1:call 2:call 0:check 2:check 0:check")
+    return game.play(1, card="QC")
 
 
 def _three_cards(seat: int) -> Game:
@@ -322,10 +314,10 @@ def _inverted_hand() -> Game:
 
 
 def _showdown_two_wilds() -> Game:
-    """Heads-up: seat 0 (me) plays a Coringa before the flop and chooses the 7H; seat 1 makes the
-    2S its wild on the flop; checked down to the showdown."""
+    """Heads-up: on the flop seat 1 makes the 2S its wild, then seat 0 (me) the 7H; checked down
+    to the showdown."""
     game = hand_three(0, ("AS KD", "QH QC"), "7H 7C 2S 9D 4C", {0: WILD_CARD, 1: WILD_CARD})
-    game.play(0).bet("0:call 1:check").choose(0, "7H").play(1, card="2S")
+    game.bet("0:call 1:check").play(1, card="2S").bet("1:check").play(0, card="7H")
     return game.check_down()
 
 
@@ -364,13 +356,9 @@ SCENARIOS: dict[str, tuple[str, Callable[[], Game]]] = {
         "On the flop I (seat 2) make the 2D my wild, then seat 0 makes the 7S its own",
         _wild_on_the_flop,
     ),
-    "wild_preflop_mine": (
-        "Seats 1 (me) and 2 play a Coringa before the flop: seat 2 chooses first, then I do",
-        lambda: _wild_preflop(1),
-    ),
-    "wild_preflop_bot": (
-        "Seats 1 and 2 play a Coringa before the flop and choose at the flop while I (seat 0) wait",
-        lambda: _wild_preflop(0),
+    "wild_preflop": (
+        "My (seat 1) Coringa waits for the board before the flop; on the flop I play it on the QC",
+        _wild_preflop,
     ),
     "three_cards": (
         "Seat 1 plays Três cartas and holds three cards while I (seat 0) watch",
@@ -385,7 +373,7 @@ SCENARIOS: dict[str, tuple[str, Callable[[], Game]]] = {
         _inverted_hand,
     ),
     "showdown_two_wilds": (
-        "Heads-up showdown where each seat is shown with its own wild (mine chosen at the flop)",
+        "Heads-up showdown where each seat is shown with its own wild, both chosen on the flop",
         _showdown_two_wilds,
     ),
     "chaos_hands": (

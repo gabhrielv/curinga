@@ -51,8 +51,7 @@ def test_every_card_path_the_table_tells_has_a_scenario(scenarios: dict[str, Sce
         "spy_heads_up",
         "spy_on_three_cards",
         "wild_on_the_flop",
-        "wild_preflop_mine",
-        "wild_preflop_bot",
+        "wild_preflop",
         "three_cards",
         "three_cards_mine",
         "inverted_hand",
@@ -159,39 +158,18 @@ def test_a_coringa_on_the_flop_asks_for_a_board_card_and_two_owners_mark_theirs(
     assert sorted(_played(both, WILD_CARD)) == sorted(wilds)
 
 
-def test_a_preflop_coringa_waits_for_the_flop_and_i_choose_my_card(
+def test_a_preflop_coringa_waits_for_the_board_and_plays_on_the_flop(
     scenarios: dict[str, Scenario],
 ) -> None:
-    scenario = scenarios["wild_preflop_mine"]
+    scenario = scenarios["wild_preflop"]
     me, views = scenario["seat"], scenario["views"]
-    assert views[0]["board"] == []
-    mine = _last_with(views, lambda v: v["you"]["wild_choices"] is not None)
-    assert mine["phase"] == "choosing"
-    assert mine["you"]["wild_choices"] == mine["board"] and len(mine["board"]) == 3
-    assert mine["you"]["legal"] == ["choose_wild"]
-    assert [s["seat"] for s in mine["seats"] if s["choosing"]] == [me]
-    # Another owner chooses first, while mine waits.
-    waiting = _last_with(
-        views, lambda v: v["phase"] == "choosing" and v["you"]["wild_choices"] is None
-    )
-    assert any(s["choosing"] and s["seat"] != me for s in waiting["seats"])
+    first = views[0]
+    assert first["board"] == [] and first["to_act"] == me
+    assert first["you"]["chaos_hand"] == [WILD_CARD] and first["you"]["playable_cards"] == []
+    assert all(v["phase"] == "betting" for v in views)
     last = views[-1]
-    assert last["phase"] == "betting" and last["seats"][me]["wild"] in last["board"]
-
-
-def test_a_preflop_coringa_of_another_seat_shows_it_choosing(
-    scenarios: dict[str, Scenario],
-) -> None:
-    scenario = scenarios["wild_preflop_bot"]
-    me, views = scenario["seat"], scenario["views"]
-    choosing = [v for v in views if v["phase"] == "choosing"]
-    assert choosing
-    for view in choosing:
-        assert view["you"]["wild_choices"] is None and view["you"]["legal"] == []
-        assert [s["seat"] for s in view["seats"] if s["choosing"]] not in ([], [me])
-    last = views[-1]
-    assert last["phase"] == "betting"
-    assert sum(s["wild"] is not None for s in last["seats"]) == 2
+    assert len(last["board"]) == 3 and last["seats"][me]["wild"] == "QC"
+    assert _played(last, WILD_CARD) == [me]
 
 
 def test_tres_cartas_gives_another_seat_three_cards(scenarios: dict[str, Scenario]) -> None:

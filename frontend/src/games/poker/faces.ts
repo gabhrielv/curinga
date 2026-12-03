@@ -15,3 +15,8 @@ export function cardFaces(t: TFunction): ChaosFace[] {
     return { id, figure: FIGURES[i]!, name: t(`${key}.name`), desc: [t(`${key}.line1`), t(`${key}.line2`)] }
   })
 }
+
+/** The Coringa waits for the board (wave 1 spec §11.3): before the flop it is in my hand but not
+ * playable, dim, and a tap says why. An upgraded Coringa ("poker.wild_card+") waits too. */
+export const waitsForBoard = (id: string, boardCards: number): boolean =>
+  boardCards === 0 && id.replace(/\+$/, '') === 'poker.wild_card'

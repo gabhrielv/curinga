@@ -35,8 +35,9 @@ from app.engine.chess.rules import HALF
 from app.engine.chess.state import Phase as ChessPhase
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
+from app.engine.events.catalog import base_id
 from app.engine.events.modes import EventsMode
-from app.engine.poker.events import POKER_CARDS
+from app.engine.poker.events import POKER_CARDS, WILD_CARD
 from app.engine.poker.state import HAND_CAP
 from app.engine.poker.state import Phase as PokerPhase
 from app.services.games import BLACKJACK, CHESS, POKER, GameAdapter, MatchSeats
@@ -195,26 +196,22 @@ def _check_poker(before: Any, after: Any, seats: int) -> None:
         assert len(view["you"]["needs"]) == len(after.players[seat].chaos_hand)
         if "play_card" in view["you"]["legal"]:
             assert after.config.events_mode is not EventsMode.OFF and after.to_act == seat
-    # A preflop Coringa holds the hand at the flop: one owner at a time chooses among the flop's
-    # cards, and nobody bets meanwhile.
-    pending = POKER.rules.pending_seats(after)
-    chooser = pending[0] if after.phase is PokerPhase.CHOOSING else None
-    if chooser is not None:
-        assert len(pending) == 1 and after.to_act is None and len(after.board) == 3
-        assert after.players[chooser].wild_pending and after.players[chooser].in_hand
-    for seat in range(seats):
-        view = POKER.rules.view(after, seat)
-        assert [s["choosing"] for s in view["seats"]] == [s == chooser for s in range(seats)]
-        mine = seat == chooser
-        assert view["you"]["wild_choices"] == (list(after.board) if mine else None)
-        assert ("choose_wild" in view["you"]["legal"]) == mine
+    # The Coringa waits for the board (wave 1 spec §11.3): no hand waits for a choice, and no
+    # Coringa is playable before the flop.
+    if after.phase is PokerPhase.BETTING:
+        assert POKER.rules.pending_seats(after) == (after.to_act,)
+    if not after.board and after.to_act is not None:
+        me = after.players[after.to_act]
+        assert not any(
+            base_id(me.chaos_hand[i]) == WILD_CARD
+            for i in POKER.rules.playable_indices(after, after.to_act)
+        )
 
 
 def _person(adapter: GameAdapter, state: Any, seat: int, rng: random.Random, keeps: bool) -> Any:
     """Any legal action, as a person could send it. A chaos card goes now and then (never, for a
     keeper), so hands also reach the end of a match full and (21) a won draft forces a discard.
-    A poker card goes with a choice for what it needs: a board card or a seat to spy; a Coringa
-    played before the flop gets any of the flop's cards when the flop comes."""
+    A poker card goes with a choice for what it needs: a board card or a seat to spy."""
     rules = adapter.rules
     legal = rules.legal_actions(state, seat)
     moves = [k for k in legal if k != "play_card"]
@@ -228,8 +225,6 @@ def _person(adapter: GameAdapter, state: Any, seat: int, rng: random.Random, kee
             for name in ("card", "target"):
                 if name in needs:
                     data[name] = rng.choice(needs[name])
-    elif kind == "choose_wild":
-        data["card"] = rng.choice(rules.view(state, seat)["you"]["wild_choices"])
     elif kind == "discard_card":
         data["index"] = rng.randrange(3)  # one of the three old cards
     elif kind == "raise":
@@ -277,11 +272,8 @@ def _next(
     elif rng.random() < 0.03:  # the turn clock runs out, whoever holds the seat
         return adapter.timeout_action(seat)
     kind = kinds[seat]
-    # Poker: the person a takeover plays for comes and goes. Back for half of the bets, they may
-    # play a Coringa before the flop; away when the flop comes, the takeover chooses its card
-    # (spec F2 §8).
-    choosing = adapter is POKER and state.phase is PokerPhase.CHOOSING
-    if kind == "takeover" and adapter is POKER and not choosing and rng.random() < 0.5:
+    # Poker: the person a takeover plays for comes and goes, back for half of the bets.
+    if kind == "takeover" and adapter is POKER and rng.random() < 0.5:
         kind = "person"
     if kind in ("person", "keeper"):
         return _person(adapter, state, seat, rng, keeps=kind == "keeper")

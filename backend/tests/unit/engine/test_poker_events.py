@@ -199,18 +199,13 @@ def test_the_same_type_twice_and_two_inverted_hands_are_refused() -> None:
     assert refused(s, Action("play_card", 1, card=s.board[0])) == "CARD_NOT_PLAYABLE"
 
 
-def test_the_preflop_wild_goes_with_no_card() -> None:
-    """Spec F2 §4: before the flop the Coringa asks for nothing; its card is chosen among the
-    flop's when the flop comes (test_poker_wild.py)."""
+def test_the_preflop_wild_waits_for_the_board() -> None:
+    """Wave 1 spec §11.3: before the flop the Coringa is not playable (it chooses a board card
+    at once, from the flop on); the other cards are."""
     s = table([1000, 1000, 1000], button=2, chaos={2: (WILD_CARD, SPY_CARD)}, events_mode=ON)
-    assert s.to_act == 2 and R.playable_indices(s, 2) == (0, 1)
-    assert R.view(s, 2)["you"]["playable_cards"] == [0, 1]
-    assert R.card_needs(s, 2, 0) == {} and R.view(s, 2)["you"]["needs"][0] == {}
-    # There is no board to choose from yet: a card sent with it is refused.
-    assert refused(s, Action("play_card", 2, card="AS")) == "ILLEGAL_ACTION"
-    played = play(s, 2)
-    assert played.players[2].wild_pending and played.players[2].wild is None
-    assert played.players[2].chaos_hand == (SPY_CARD,) and played.to_act == 2
+    assert s.to_act == 2 and R.playable_indices(s, 2) == (1,)
+    assert R.view(s, 2)["you"]["playable_cards"] == [1]
+    assert refused(s, Action("play_card", 2, index=0)) == "CARD_NOT_PLAYABLE"
 
 
 def test_playing_a_card_restarts_the_turn_key() -> None:

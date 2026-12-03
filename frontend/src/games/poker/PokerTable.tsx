@@ -7,10 +7,10 @@ import type { ErrorInfo } from '../../net/errors'
 import type { ActionPayload, HandRank, PokerView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
 import { sound } from '../kit/audio'
-import { cardFaces } from './faces'
+import { cardFaces, waitsForBoard } from './faces'
 import { ActionPlates } from './hud/ActionPlates'
 import { ChaosCardSheet } from './hud/ChaosCardSheet'
-import { type Choice, forcedChoice, optionsOf } from './hud/choice'
+import { type Choice, optionsOf } from './hud/choice'
 import { ChoicePanel } from './hud/ChoicePanel'
 import { Cartouche, MeLine, TurnPill } from './hud/Hud'
 import { type KeyTarget, KeyTargets } from './hud/KeyTargets'
@@ -281,8 +281,7 @@ export function PokerTable(props: PokerTableProps) {
   const mySeat = me === null ? undefined : view.seats[me]
   const myDeadline = me === null ? undefined : deadlines[String(me)]
   const paused = pausedAt !== null
-  const forced = decision && !paused ? forcedChoice(view) : null
-  const choice: Choice | null = forced ?? (picking && picking.moment === moment && decision ? picking : null)
+  const choice: Choice | null = picking && picking.moment === moment && decision ? picking : null
   const openSheet = sheet && sheet.moment === moment && decision ? sheet.index : null
   // the choice's options light in mint on the table itself (the Coringa's board cards, the cards of the seats an Espiã may target)
   const glowKeys = !choice ? '' : (choice.kind === 'spy'
@@ -293,6 +292,8 @@ export function PokerTable(props: PokerTableProps) {
   useLayoutEffect(() => { enabledRef.current = enabled })
   const send = (action: ActionPayload) => { setPicking(null); setSheet(null); sendRef.current?.(action) }
   const playable = (index: number) => decision && !paused && onAction !== undefined && you !== null && you.legal.includes('play_card') && you.playable_cards.includes(index)
+  // my Coringa before the flop: in my hand, dim, and a tap says it waits for the board
+  const waits = (index: number) => you !== null && waitsForBoard(you.chaos_hand[index] ?? '', view.board.length)
   const playCard = (index: number) => {
     setSheet(null)
     const needs = you?.needs[index] ?? {}
@@ -321,7 +322,9 @@ export function PokerTable(props: PokerTableProps) {
     } else if (decision && you) {
       for (let j = 0; j < you.chaos_hand.length; j++) {
         const rect = scene.screenRect({ kind: 'chaos', j })
-        if (rect && playable(j)) targets.push({ id: `chaos-${j}`, rect, label: t(`events.${you.chaos_hand[j]}.name`), does: { kind: 'card', index: j } })
+        const label = t(`events.${you.chaos_hand[j]}.name`)
+        if (rect && playable(j)) targets.push({ id: `chaos-${j}`, rect, label, does: { kind: 'card', index: j } })
+        else if (rect && waits(j)) targets.push({ id: `chaos-${j}`, rect, label, does: { kind: 'say', text: t('poker.chaos.wildNeedsBoard') } })
       }
     }
   }
@@ -330,7 +333,12 @@ export function PokerTable(props: PokerTableProps) {
   const hudMe = me === null ? undefined : hud.seats[me]
   const myChaos = you && you.chaos_hand.length > 0 && !mySeat?.eliminated ? (
     <div className="pk-my-chaos" role="group" aria-label={t('poker.table.hud.myChaos')}>
-      {you.chaos_hand.map((card, i) => (
+      {you.chaos_hand.map((card, i) => waits(i) ? (
+        <button key={`${card}-${i}`} type="button" className="pk-btn chaos waiting" aria-disabled="true"
+          title={t('poker.chaos.wildNeedsBoard')} onClick={() => say(t('poker.chaos.wildNeedsBoard'))}>
+          {t(`events.${card}.name`)}
+        </button>
+      ) : (
         <button key={`${card}-${i}`} type="button" className="pk-btn chaos" disabled={!playable(i) || openSheet !== null || choice !== null}
           onClick={() => setSheet({ index: i, moment })}>
           {t(`events.${card}.name`)}
@@ -345,7 +353,7 @@ export function PokerTable(props: PokerTableProps) {
       <div ref={stage} className="pk-stage" onPointerDown={(e) => { if (!decision && e.target === canvas.current) ctlRef.current?.skip() }}>
         <canvas ref={canvas} aria-hidden />
         <div inert={paused || openSheet !== null}>
-          <KeyTargets targets={targets} onTap={(k) => { if (k.does.kind === 'send') send(k.does.action); else if (k.does.kind === 'card') setSheet({ index: k.does.index, moment }) }} />
+          <KeyTargets targets={targets} onTap={(k) => { if (k.does.kind === 'send') send(k.does.action); else if (k.does.kind === 'card') setSheet({ index: k.does.index, moment }); else if (k.does.kind === 'say') say(k.does.text) }} />
           <Cartouche ref={cartouche} view={told} names={display} chaos={chaos} fire={fire} note={reconnecting ? t('room.reconnecting') : note} />
           <div ref={corner} className="pk-corner">
             <span className="pk-hand-of">{hud.hand_limit ? t('poker.handOf', { hand: hud.hand, total: hud.hand_limit }) : t('poker.hand', { hand: hud.hand })}</span>
@@ -364,8 +372,7 @@ export function PokerTable(props: PokerTableProps) {
             {decision && <TurnPill deadline={myDeadline} />}
           </ActionPlates>
           {choice && (
-            <ChoicePanel choice={choice} name={name} onPick={send}
-              {...(choice.kind === 'preflop' ? {} : { onBack: () => setPicking(null) })} />
+            <ChoicePanel choice={choice} name={name} onPick={send} onBack={() => setPicking(null)} />
           )}
         </div>
         {openSheet !== null && you && (

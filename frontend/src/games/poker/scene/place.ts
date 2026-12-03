@@ -2,7 +2,7 @@
  * snap after a backlog, reduced motion). From the mockup's `seatCardPose`, `boardPose`, `sync`,
  * `turn` and `leanLamp`. */
 
-import { cellOf } from '../faces'
+import { cellOf, waitsForBoard } from '../faces'
 import { Q, type Quat, type Vec2, type Vec3 } from '../../kit/render/math'
 import type { SeatModel, TableModel } from './model'
 import { type CardObj, faceQ, type World } from '../../kit/scene/world'
@@ -187,7 +187,9 @@ export function placeModel(w: World, m: TableModel): void {
     const c = claim(cardObj(w, `h${j}`))
     setFace(c, id, true)
     const pose = chaosHandPose(w, j)
-    Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, vis: true, mint: 0.25, light: 0.4 })
+    // the Coringa waits for the board (wave 1 spec §11.3): dim, with no mint, until the flop lands
+    const waits = waitsForBoard(id, m.board.length)
+    Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, vis: true, alpha: waits ? 0.55 : 1, mint: waits ? 0 : 0.25, light: 0.4 })
   })
   // chips: my stack is the balance (no pile); the pot holds what this street's bets have not
   m.seats.forEach((s) => {

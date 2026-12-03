@@ -690,11 +690,8 @@
       "spyWhom": "Who do you want to spy on?",
       "spyOn": "Spy on {{name}}",
       "wildWhich": "Which board card becomes your wild?",
-      "wildOn": "{{card}} becomes your wild"
-    },
-    "choice": {
-      "title": "Choose the card that becomes your wild",
-      "choosing": "{{name}} is choosing the wild"
+      "wildOn": "{{card}} becomes your wild",
+      "wildNeedsBoard": "The Coringa needs cards on the board"
     },
     "markers": {
       "D": "Dealer button",

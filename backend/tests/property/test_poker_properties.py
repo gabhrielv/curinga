@@ -47,12 +47,10 @@ def chips(state: PokerState) -> int:
 
 
 def pick(state: PokerState, rng: random.Random) -> Action:
-    """Any legal bet; a Coringa played before the flop gets any of the flop's cards."""
+    """Any legal bet."""
     seat = R.pending_seats(state)[0]
     kinds = [k for k in R.legal_actions(state, seat) if k != "play_card"]
     kind = rng.choice(kinds)
-    if kind == "choose_wild":
-        return Action("choose_wild", seat, card=rng.choice(state.board))
     if kind == "raise":
         me = state.players[seat]
         return Action("raise", seat, amount=rng.randint(R.min_raise_to(state), me.bet + me.chips))
@@ -174,16 +172,16 @@ def test_chaos_cards_never_make_or_lose_chips_or_cards(
     state = R.setup(config, seed)
     total = chips(state)
     log: list[Action] = []
-    played = chosen = 0
+    played = wilds = 0
     held = False  # some seat held a chaos card at some point
     while state.phase is not Phase.OVER:
         action = pick_with_cards(state, rng)
         state = R.apply(state, action).state
         log.append(action)
         played += action.kind == "play_card"
-        chosen += action.kind == "choose_wild"
-        if state.phase is Phase.CHOOSING:  # a preflop Coringa holds the hand at the flop
-            assert state.to_act is None and len(R.pending_seats(state)) == 1
+        wilds += bool(action.kind == "play_card" and action.card)
+        if state.phase is Phase.BETTING:  # no hand ever waits for a choice
+            assert R.pending_seats(state) == (state.to_act,)
         held = held or any(p.chaos_hand for p in state.players)
         assert chips(state) == total
         assert all(p.chips >= 0 for p in state.players)
@@ -193,7 +191,7 @@ def test_chaos_cards_never_make_or_lose_chips_or_cards(
     assert held or state.hand_no < 3, "every seat still in gets a card at hand 3"
     assert R.apply_all(R.setup(config, seed), log) == state
     event(f"cards played: {min(played, 10)}{'+' if played > 10 else ''}")
-    event(f"preflop wilds chosen: {min(chosen, 3)}{'+' if chosen > 3 else ''}")
+    event(f"wilds on the board: {min(wilds, 3)}{'+' if wilds > 3 else ''}")
 
 
 def stack(p: Player) -> int:

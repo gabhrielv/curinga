@@ -131,12 +131,6 @@ def decide(view: dict[str, Any], style_name: str | None, rng: Rng) -> Payload | 
     legal: list[str] = me["legal"]
     if "pick_card" in legal:  # Três cartas+: the card that makes my better hand
         return {"kind": "pick_card", "index": _better_pick(view, me)}
-    if "choose_wild" in legal:  # my preflop Coringa: the flop card that makes my best hand
-        mine = view["seats"][me["seat"]]["wild"]  # a Coringa+'s first, when it chooses its second
-        return {
-            "kind": "choose_wild",
-            "card": best_wild(me["hole"], view["board"], me["wild_choices"], mine),
-        }
     if "play_card" in legal:
         card = _card_to_play(view, me, rng, style)
         if card is not None:

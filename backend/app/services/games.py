@@ -205,17 +205,16 @@ def _poker_config(cfg: Any, seats: MatchSeats) -> PokerConfig:
     )
 
 
-# A card goes with the choice it needs (spec F2 §8): the Coringa's board card, the Espiã's seat;
-# a Coringa played before the flop gets its flop card later, with choose_wild. A Coringa+'s
-# second card is stored only when there is one, so older rows and new ones of a play match. A
-# Mordaça goes with a call, a raise or an all-in (wave 1 spec §11.3): stored only when it does.
+# A card goes with the choice it needs (spec F2 §8): the Coringa's board card, the Espiã's seat,
+# the Troca's hole card. A Coringa+'s second card is stored only when there is one, so older rows
+# and new ones of a play match. A Mordaça goes with a call, a raise or an all-in (wave 1 spec
+# §11.3): stored only when it does.
 _pk_to_json, _pk_from_json = _codec(
     {
         "call": ("gag",),
         "raise": ("amount", "gag"),
         "all_in": ("gag",),
         "play_card": ("index", "card", "card2", "target"),
-        "choose_wild": ("card",),
         "pick_card": ("index",),
     },
     PokerAction,

@@ -82,32 +82,10 @@ def test_the_base_coringa_takes_no_second_card() -> None:
     assert refused(state, Action("play_card", 1, card="7C", card2="9D")) == "ILLEGAL_ACTION"
 
 
-def test_coringa_plus_before_the_flop_chooses_twice() -> None:
+def test_coringa_plus_waits_for_the_board_too() -> None:
     state = rig(heads_up({0: (WILD_PLUS,)}), {0: "AS AD", 1: "2C 3D"}, "AH 7C 9D 4S 2H")
-    state = R.apply(state, Action("play_card", 0)).state
-    assert state.players[0].wild_pending == 2
-    state = act(act(state, 0, "call"), 1, "check")
-    assert state.phase is Phase.CHOOSING and R.legal_actions(state, 0) == ("choose_wild",)
-    state = R.apply(state, Action("choose_wild", 0, card="7C")).state
-    assert state.players[0].wild == "7C" and state.players[0].wild_pending == 1
-    assert state.phase is Phase.CHOOSING and R.legal_actions(state, 0) == ("choose_wild",)
-    assert R.view(state, 0)["you"]["wild_choices"] == ["AH", "9D"]
-    assert R.view(state, 0)["seats"][0]["choosing"] is True
-    assert refused(state, Action("choose_wild", 0, card="7C")) == "ILLEGAL_ACTION"
-    state = R.apply(state, Action("choose_wild", 0, card="9D")).state
-    assert (state.players[0].wild, state.players[0].wild2) == ("7C", "9D")
-    assert state.phase is Phase.BETTING and state.players[0].wild_pending == 0
-
-
-def test_the_second_wild_times_out_to_the_best_card() -> None:
-    state = rig(heads_up({0: (WILD_PLUS,)}), {0: "AS AD", 1: "2C 3D"}, "AH 7C 9D 4S 2H")
-    state = R.apply(state, Action("play_card", 0)).state
-    state = act(act(state, 0, "call"), 1, "check")
-    state = R.apply(state, Action("timeout", 0)).state
-    state = R.apply(state, Action("timeout", 0)).state
-    me = state.players[0]
-    assert me.wild is not None and me.wild2 is not None and me.wild != me.wild2
-    assert state.phase is Phase.BETTING
+    assert R.playable_indices(state, 0) == ()
+    assert refused(state, Action("play_card", 0)) == "CARD_NOT_PLAYABLE"
 
 
 # --------------------------------------------------------------------------- Mão invertida+

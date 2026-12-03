@@ -6,8 +6,9 @@ export interface KeyTarget {
   rect: DOMRect
   label: string
   /** What the tap does: an option of the open choice (it pulses in mint), opens one of my chaos cards,
-   * or nothing (my hand: it marks where my cards lie and lets the touch through to the canvas's gestures). */
-  does: { kind: 'send'; action: ActionPayload } | { kind: 'card'; index: number } | { kind: 'passive' }
+   * says why one of them waits (my Coringa before the flop), or nothing (my hand: it marks where my
+   * cards lie and lets the touch through to the canvas's gestures). */
+  does: { kind: 'send'; action: ActionPayload } | { kind: 'card'; index: number } | { kind: 'say'; text: string } | { kind: 'passive' }
 }
 
 /**
@@ -21,7 +22,7 @@ export function KeyTargets({ targets, onTap }: { targets: KeyTarget[]; onTap: (t
     <>
       {targets.map((k) => (
         <button key={k.id} type="button" className="pk-key" data-testid={`key-target-${k.id}`}
-          data-passive={k.does.kind === 'passive' ? '' : undefined}
+          data-passive={k.does.kind === 'passive' ? '' : undefined} data-says={k.does.kind === 'say' ? '' : undefined}
           aria-hidden tabIndex={-1} title={k.label}
           style={{ left: k.rect.x, top: k.rect.y, width: k.rect.width, height: k.rect.height }} onClick={() => onTap(k)} />
       ))}

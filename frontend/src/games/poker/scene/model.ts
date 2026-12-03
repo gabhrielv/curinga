@@ -68,8 +68,7 @@ export function modelOf(view: PokerView, names: string[]): TableModel {
       chaos: s.eliminated ? 0 : mine ? (view.you?.chaos_hand.length ?? 0) : s.chaos_hand_size,
     }
   })
-  const chooser = view.seats.find((s) => s.choosing)?.seat ?? null
-  const deciding = view.to_act ?? chooser
+  const deciding = view.to_act
   const bets = view.seats.reduce((t, s) => t + s.bet, 0)
   return {
     n, me, seats, board: [...view.board], inverted: view.inverted, pot: Math.max(0, view.pot - bets),

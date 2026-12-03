@@ -115,7 +115,7 @@ export class TableController {
   private asksMe(v: PokerView): boolean {
     const me = v.you?.seat
     if (me === undefined || v.phase === 'over') return false
-    return v.to_act === me || v.seats[me]?.choosing === true
+    return v.to_act === me
   }
 
   private hurry(backlog: boolean): void {
@@ -226,8 +226,7 @@ export class TableController {
   private turn(): void {
     const v = this.prev
     if (!v) return
-    const chooser = v.seats.find((x) => x.choosing)?.seat ?? null
-    const decider = v.phase === 'over' ? null : (v.to_act ?? chooser)
+    const decider = v.phase === 'over' ? null : v.to_act
     const deadline = decider === null ? null : this.deadlines[String(decider)] ?? null
     const key = `${v.hand}|${decider}|${deadline}`
     if (key === this.turnKey) return
@@ -269,7 +268,6 @@ export class TableController {
   /** Within one hand: the actions and the chaos cards in the order they came, the streets dealt. */
   private async tellHand(prev: PokerView, next: PokerView): Promise<void> {
     const w = this.s.world
-    const me = next.you?.seat ?? null
     const fresh = next.history.slice(prev.history.length)
     const plays = next.events.active.slice(prev.events.active.length)
     const bets = prev.seats.map((x) => x.bet)
@@ -309,13 +307,6 @@ export class TableController {
     if (next.board.length > dealt) {
       await this.st.street(next.board.slice(dealt), dealt, next.inverted, false)
       dealt = next.board.length
-    }
-    // a Coringa chosen later (at the flop, or played before it): the card is marked when its owner chooses
-    for (const s of next.seats) {
-      const before = prev.seats[s.seat]?.wild ?? null
-      if (s.wild && s.wild !== before && !plays.some((p) => p.owner === s.seat && p.id === 'poker.wild_card' && next.board.includes(s.wild!))) {
-        await wildReveal(this.st, next.board.indexOf(s.wild), s.seat === me, this.place(s.seat), s.wild)
-      }
     }
   }
 
