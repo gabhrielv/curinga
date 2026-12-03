@@ -59,7 +59,7 @@ for (const mode of ['Draft', 'Aleatórias', 'Desligadas'] as const) {
     expect(await page.locator('.bj-table canvas').boundingBox()).toEqual({ x: 0, y: 0, width, height })
     await expectNoSideScroll(page)
 
-    expectPlayed(await playUntilPodiumOnTheEngineTable(page, intents))
+    expectPlayed(await playUntilPodiumOnTheEngineTable(page, intents, me))
     const crowned = await winners(page)
     expect(crowned.length).toBeGreaterThan(0)
     await expect(page.getByText('✓ Partida verificada')).toBeVisible()
@@ -79,7 +79,7 @@ for (const mode of ['Draft', 'Aleatórias', 'Desligadas'] as const) {
 test('two friends on their phones and a bot, every event chosen, play to the podium on the engine table', async ({ page, browser }, testInfo) => {
   test.setTimeout(600_000)
   const hostIntents = recordIntents(page)
-  await signInAsGuest(page)
+  const hostName = await signInAsGuest(page)
   const roomPath = await createRoom(page, { game: '21', seats: 3, mode: 'Escolhidas a dedo' })
   await page.getByRole('button', { name: 'Sentar' }).first().click()
   const friendContext = await newPlayer(browser, testInfo)
@@ -92,7 +92,7 @@ test('two friends on their phones and a bot, every event chosen, play to the pod
   await page.getByRole('button', { name: 'Começar', exact: true }).click()
   for (const p of [page, friend]) await expect(table(p)).toBeVisible()
 
-  const logs = await Promise.all([playUntilPodiumOnTheEngineTable(page, hostIntents), playUntilPodiumOnTheEngineTable(friend, friendIntents)])
+  const logs = await Promise.all([playUntilPodiumOnTheEngineTable(page, hostIntents, hostName), playUntilPodiumOnTheEngineTable(friend, friendIntents, friendName)])
   logs.forEach(expectPlayed)
   expect((await winners(page)).length).toBeGreaterThan(0)
   await expect(page.getByText('✓ Partida verificada')).toBeVisible()

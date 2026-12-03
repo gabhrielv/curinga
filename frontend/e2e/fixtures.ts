@@ -177,8 +177,9 @@ export interface EngineTableLog {
  * to click: the bar's plates and the key targets are the way in. It bets with the tray's chips (600 once,
  * after Limpar takes a first chip back, then 25), hits with two taps on the felt and stands with a swipe
  * over my hand (each until it has worked once, the plates after: Pedir under 12, else Parar), and takes
- * the Seguro whenever the table offers it. `intents` is the page's record (recordIntents). */
-export async function playUntilPodiumOnTheEngineTable(page: Page, intents: string[]): Promise<EngineTableLog> {
+ * the Seguro whenever the table offers it. `intents` is the page's record (recordIntents), `me` my name
+ * on the podium. */
+export async function playUntilPodiumOnTheEngineTable(page: Page, intents: string[], me: string): Promise<EngineTableLog> {
   const log: EngineTableLog = { bets: 0, bigBet: false, tapHits: 0, swipeStands: 0, insured: 0, sideScrollChecks: 0 }
   const podium = page.getByRole('heading', { name: 'Pódio' })
   const bar = page.getByRole('group', { name: 'Suas ações' })
@@ -236,10 +237,14 @@ export async function playUntilPodiumOnTheEngineTable(page: Page, intents: strin
     }
     await page.waitForTimeout(200)
   }
-  // A winner's victory screen opens once the last round has staged; close it like a player would.
-  await page.locator('[data-reward="reveal"]').waitFor({ state: 'detached', timeout: 15_000 }).catch(() => {})
-  await page.getByRole('dialog', { name: 'Vitória' }).getByRole('button', { name: 'Continuar' })
-    .click({ timeout: 8_000 }).catch(() => {})
+  // A winner's victory screen opens once the last round has staged on the table (the room holds it while
+  // the scene is busy, which can outlast the podium by more than a few seconds): wait for it and close it
+  // like a player would. No one else gets it.
+  if ((await winners(page)).includes(me)) {
+    const victory = page.getByRole('dialog', { name: 'Vitória' })
+    await victory.getByRole('button', { name: 'Continuar' }).click({ timeout: 60_000 })
+    await expect(victory).toHaveCount(0)
+  }
   return log
 }
 
