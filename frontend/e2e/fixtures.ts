@@ -298,7 +298,7 @@ export interface RoutedMatch<V = PokerFixtureView> {
 export interface PokerFixtureView {
   to_act: number | null
   board: string[]
-  seats: { seat: number; wild: string | null; choosing?: boolean }[]
+  seats: { seat: number; wild: string | null }[]
   you: { seat: number; spied: { seat: number; card: string; index: number } | null; needs: { card?: string[]; target?: number[] }[] } | null
 }
 /** What the 21's routed tests read of a view (the rest goes to the page as it is). */
@@ -390,7 +390,7 @@ export async function routeMatch(page: Page, name: string, opts: RouteOptions<Po
     game: 'poker', opts,
     config: { events_mode: 'random', chosen_events: [], fill_with_bots: true, blind_speed: 'normal', hand_limit: 30, starting_chips: 1000 },
     recorded: fixtureViews<PokerFixtureView>('../src/games/poker/fixtures/views.json', name),
-    asksMe: (s, k) => { const v = s.views[k]!; return v.to_act === s.seat || v.seats[s.seat]?.choosing === true },
+    asksMe: (s, k) => s.views[k]!.to_act === s.seat,
   })
 }
 
