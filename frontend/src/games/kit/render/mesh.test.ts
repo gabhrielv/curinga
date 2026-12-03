@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bellMesh, bladeMesh, bucketMesh, CARD_H, CARD_W, CHIP_H, CHIP_R, cardMesh, chipMesh, flagClothMesh, flagStaffMesh, MAT, mirrorMesh, tableMesh, type MeshData } from './mesh'
+import { bellMesh, bladeMesh, bucketMesh, CARD_H, CARD_W, CHIP_H, CHIP_R, cardMesh, chipMesh, flagClothMesh, flagStaffMesh, MAT, mirrorMesh, netMesh, ribbonMesh, stepMesh, tableMesh, type MeshData } from './mesh'
 
 const STRIDE = 9 // position, normal, uv, material
 // spread-free max: a table has too many vertices for Math.max(...list)
@@ -66,6 +66,36 @@ describe('meshes', () => {
       expect(span(m, 0), name).toBeGreaterThan(w * 0.9)
       expect(span(m, 0), name).toBeLessThan(w * 1.1)
     }
+  })
+
+  it("the poker's wave objects are whole, of the mockup's size (± 5%), and in their materials", () => {
+    const mats = (m: MeshData) => { const out = new Set<number>(); for (let k = 8; k < m.data.length; k += STRIDE) out.add(m.data[k]!); return out }
+    const span = (m: MeshData, axis: number) => { const vs = vertices(m).map((v) => v.p[axis]!); return Math.max(...vs) - Math.min(...vs) }
+    // name, mesh, materials, its box across x, up y and along z (the mockup's mesh.js, measured)
+    const objects: [string, MeshData, number[], [number, number, number]][] = [
+      ['step', stepMesh().out(), [MAT.brass, MAT.ebony], [0.338, 0.1385, 0.208]],
+      ['net', netMesh().out(), [MAT.netSilk, MAT.brass], [0.538, 0.02, 0.3055]],
+      ['ribbon', ribbonMesh().out(), [MAT.mintSilk], [0.8421, 0.131, 1.0263]],
+    ]
+    for (const [name, m, want, box] of objects) {
+      const vs = vertices(m)
+      for (const { p, n } of vs) {
+        expect(p.every(Number.isFinite), name).toBe(true)
+        expect(Math.hypot(n[0]!, n[1]!, n[2]!), name).toBeCloseTo(1, 1)
+      }
+      expect(max(m.idx), name).toBeLessThan(vs.length)
+      expect([...mats(m)].sort(), name).toEqual([...want].sort())
+      box.forEach((size, axis) => {
+        expect(span(m, axis), `${name} ${'xyz'[axis]}`).toBeGreaterThan(size * 0.95)
+        expect(span(m, axis), `${name} ${'xyz'[axis]}`).toBeLessThan(size * 1.05)
+      })
+    }
+    // a wider ribbon for a bigger pot
+    expect(span(ribbonMesh(0.6).out(), 0)).toBeGreaterThan(span(ribbonMesh().out(), 0) + 0.3)
+  })
+
+  it("the wave's silks have their own materials; the flag's white silk is untouched", () => {
+    expect([MAT.silk, MAT.netSilk, MAT.mintSilk]).toEqual([28, 35, 36])
   })
 
   it('the flag is one silk sheet whose six phases share their vertices and face up', () => {

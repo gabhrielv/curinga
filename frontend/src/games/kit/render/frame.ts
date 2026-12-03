@@ -8,12 +8,17 @@ export type MeshName =
   | 'hgFrame' | 'hgGlass' | 'sandPile' | 'sandFunnel' | 'tumbler' | 'whisky' | 'ice' | 'ashtray' | 'cigarette'
   | 'sidetable' | 'loupe' | 'lens' | 'leaf' | 'stamp'
   | 'bucket' | 'flagStaff' | 'flagCloth0' | 'flagCloth1' | 'flagCloth2' | 'flagCloth3' | 'flagCloth4' | 'flagCloth5' | 'blade' | 'mirror' | 'bell'
+  | 'step' | 'net' | 'ribbon'
 
 /** One instance of a mesh: position, uniform scale, rotation and two free vec4s the shader reads by
  * material.
- * - A card: a = [face cell, back cell, bend, light], b = [alpha, gold, mint, burn]. burn above 0 is the
- *   wild card's mint fire (to 1, the joker under it); burn below 0 is the cursed card's scorch, its
- *   rim charred with a mint ember, as deep as -burn (to -1).
+ * - A card: a = [face cell, back cell, bend, light], b = [alpha, gold, mint, burn]. On a face-up card,
+ *   burn above 0 is the wild card's mint fire (to 1, the joker under it) and burn below 0 the cursed
+ *   card's scorch, its rim charred with a mint ember, as deep as -burn (to -1). On a face-down card,
+ *   burn in (1, 2] is the Raio-X's frosted glass at burn - 1 (from any camera; from above, burn in
+ *   (0, 1] is the 21's Carta virada), and burn below 0 the Queima's singe (never from above).
+ * - A brass word (stamp): a = [mint 0 to 1, strike 0 to 1 (the mint line's drawn length), aspect, 0],
+ *   b = [alpha, danger, ceremony, flat].
  * - A disc, a blind or a token: a = [chip-atlas cell, 1 for a bordeaux lacquer body (0 ivory), 0, 0],
  *   b = [alpha, 0, 0, 0]. A token's cell is `TOKEN_CELL[kind]` (art.ts). */
 export interface Instance {

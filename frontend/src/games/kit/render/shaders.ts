@@ -253,7 +253,17 @@ void main(){
     bool front = m == 4.;
     vec4 t = cell(uCards, uv, front ? vA.x : vA.y, uCardGrid);
     vec3 alb = srgb(t.rgb);
-    if (topDown && !front && vB.w > 0.) {
+    float burn = vB.w;
+    if (!front && burn > 1.) {
+      // the Raio-X's glass, for its owner's eyes only, from any camera: burn in (1, 2] frosts the back at
+      // burn - 1 (so a face-up Coringa's burn never frosts its back), the face behind it in mint
+      vec2 fc = vec2(mod(vA.x, uCardGrid.x), floor(vA.x / uCardGrid.x));
+      vec3 face = srgb(texture(uCards, (fc + clamp(uv, 0.01, 0.99)) / uCardGrid, 0.6).rgb);
+      float frost = vnoise(uv * vec2(62., 86.)) * 0.55 + vnoise(uv * vec2(19., 27.) + 4.) * 0.45;
+      float inkK = 1. - smoothstep(0.3, 0.8, dot(face, vec3(0.33)));
+      vec3 glass = vec3(0.035, 0.13, 0.115) + vec3(0.05, 0.11, 0.1) * frost + alb * 0.12;
+      alb = mix(alb, mix(glass, vec3(0.42, 1.0, 0.84), inkK * 0.9), burn - 1.);
+    } else if (topDown && !front && vB.w > 0.) {
       // Carta virada for my eyes only: the back turns to frosted glass, the face behind it in mint (blurred by the frost)
       vec2 fc = vec2(mod(vA.x, uCardGrid.x), floor(vA.x / uCardGrid.x));
       vec3 face = srgb(texture(uCards, (fc + clamp(uv, 0.01, 0.99)) / uCardGrid, 0.6).rgb);
@@ -264,7 +274,6 @@ void main(){
       alb = mix(alb, mix(glass, vec3(0.42, 1.0, 0.84), inkK * 0.9), vB.w);
     }
     // the wild card burns from its edges in mint fire and shows the joker under it
-    float burn = vB.w;
     if (front && burn > 0.) {
       float n = fbm(uv * 5. + vA.x) * 0.6 + length(uv - 0.5) * 0.7;
       float front_ = burn * 1.5 - 0.1;
@@ -279,6 +288,16 @@ void main(){
     if (front && burn < 0.) {
       float sk = -burn;
       float n = fbm(uv * 4. + vA.x * 0.37) * 0.45 + max(abs(uv.x - 0.5) * 1.25, abs(uv.y - 0.5) * 1.1);
+      float fr = 0.9 - sk * 0.12;
+      alb = mix(alb, vec3(0.025, 0.018, 0.02), smoothstep(fr - 0.03, fr + 0.05, n));
+      alb = mix(alb, alb * vec3(0.62, 0.5, 0.4), smoothstep(fr - 0.14, fr, n) * 0.6);
+      col += vec3(0.2, 2.6, 1.9) * smoothstep(0.035, 0.0, abs(n - fr)) * sk;
+    }
+    // a negative burn on a face-down card is the Queima's singe: the back's rim chars inward with a mint
+    // ember, as the cursed card's front does (the 21's face-down cards, seen from above, never singe)
+    if (!front && !topDown && burn < 0.) {
+      float sk = -burn;
+      float n = fbm(uv * 4. + vA.y * 0.37) * 0.45 + max(abs(uv.x - 0.5) * 1.25, abs(uv.y - 0.5) * 1.1);
       float fr = 0.9 - sk * 0.12;
       alb = mix(alb, vec3(0.025, 0.018, 0.02), smoothstep(fr - 0.03, fr + 0.05, n));
       alb = mix(alb, alb * vec3(0.62, 0.5, 0.4), smoothstep(fr - 0.14, fr, n) * 0.6);
@@ -420,6 +439,15 @@ void main(){
     float nl = max(dot(Ns, L), 0.) * 0.85 + 0.25;
     col = alb * (lit * nl + amb.g * 5. + 0.015) + specGGX(Ns, L, V, 0.38, vec3(0.05)) * lit * uLampC * 0.5 + envSalon(reflect(-V, Ns), 0.5) * 0.05;
     col += up * alb * upK * 0.6;
+  } else if (m == 35. || m == 36.) {
+    // ---- the wave's silks: the Rede's ivory thread with a faint mint light (35), the Mordaça's mint ribbon (36)
+    vec3 Ns = N.y < 0. ? -N : N;
+    vec3 alb = m == 36. ? vec3(0.10, 0.62, 0.48) : vec3(0.92, 0.91, 0.86);
+    float nl = max(dot(Ns, L), 0.) * 0.85 + 0.25;
+    col = alb * (lit * nl + amb.g * 5. + 0.015) + specGGX(Ns, L, V, 0.38, vec3(0.05)) * lit * uLampC * 0.5 + envSalon(reflect(-V, Ns), 0.5) * 0.05;
+    if (m == 36.) col += vec3(0.04, 0.30, 0.22) * 0.35;   // the chaos's own mint light, no halo
+    else { alb *= 0.82; col = col * 0.8 + vec3(0.03, 0.24, 0.18) * (nl * 0.5 + 0.2); }
+    col += up * alb * upK * 0.6;
   } else if (m == 34.) {
     // ---- crushed ice in the champagne bucket: pale, broken into bright facets
     float n = vnoise(vW.xz * 70.) * 0.6 + vnoise(vW.xz * 23. + 3.) * 0.4;
@@ -457,6 +485,8 @@ void main(){
   } else if (m == 24.) {
     // ---- cast brass letters from the stamp's distance field: a bevel, a light that runs along it
     float d = texture(uStamp, vUv).a;            // 0.5 at the letter's edge, above it inside
+    // the Degrau's strike: a mint line runs across the word (vA.y = how far it has run)
+    if (vA.y > 0. && abs(vUv.y - 0.5) < 0.03 && vUv.x > 0.02 && vUv.x < 0.02 + vA.y * 0.96) { o = vec4(0.30, 1.25, 1.0, vB.x); return; }
     if (d < 0.5) {
       // outside the letters: a soft dark drop under them, so brass reads over ivory cards and chips alike
       float ds = texture(uStamp, vUv + vec2(-0.005, -0.03)).a;
@@ -472,7 +502,7 @@ void main(){
     vec2 sl = vec2(texture(uStamp, vUv + vec2(0.004, 0.)).a - texture(uStamp, vUv - vec2(0.004, 0.)).a, texture(uStamp, vUv + vec2(0., 0.004)).a - texture(uStamp, vUv - vec2(0., 0.004)).a);
     float bev = 1. - h;
     Nb = normalize(N + (T * -sl.x + B * sl.y) * 9. * bev);
-    vec3 F0 = mix(vec3(0.92, 0.66, 0.28), vec3(1.0, 0.80, 0.30), vB.z);
+    vec3 F0 = mix(mix(vec3(0.92, 0.66, 0.28), vec3(1.0, 0.80, 0.30), vB.z), vec3(0.24, 1.0, 0.80), vA.x);   // vA.x: a word in chaos mint
     vec3 R = reflect(-V, Nb);
     vec3 Ls = normalize(V + vec3(-0.45, 0.6, 0.1));                 // a key light from the upper left, for the bevel
     float key = max(dot(Nb, Ls), 0.);

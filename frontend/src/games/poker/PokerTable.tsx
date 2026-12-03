@@ -7,7 +7,7 @@ import type { ErrorInfo } from '../../net/errors'
 import type { ActionPayload, HandRank, PokerView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
 import { sound } from '../kit/audio'
-import { cardFaces, waitsForBoard } from './faces'
+import { pokerArt, waitsForBoard } from './faces'
 import { ActionPlates } from './hud/ActionPlates'
 import { ChaosCardSheet } from './hud/ChaosCardSheet'
 import { type Choice, optionsOf } from './hud/choice'
@@ -16,7 +16,6 @@ import { Cartouche, MeLine, TurnPill } from './hud/Hud'
 import { type KeyTarget, KeyTargets } from './hud/KeyTargets'
 import './hud/poker.css'
 import { SrTable } from './hud/SrTable'
-import { paintArt } from '../kit/render/art'
 import { attachGestures, type GestureWords } from './scene/gestures'
 import { TableRenderer } from '../kit/render/Renderer'
 import { type Insets, PokerScene } from './scene/PokerScene'
@@ -172,7 +171,7 @@ export function PokerTable(props: PokerTableProps) {
     }
     let renderer: TableRenderer
     try {
-      renderer = new TableRenderer(cv, { art: () => paintArt(cardFaces(tRef.current)) })
+      renderer = new TableRenderer(cv, { art: () => pokerArt(tRef.current) })
     } catch {
       // no WebGL 2 at all: said once the effect has run, as a failed start
       void Promise.resolve().then(fail)

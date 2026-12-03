@@ -108,6 +108,15 @@ describe('TableRenderer', () => {
     expect(fake.draws() - base).toBeGreaterThanOrEqual(base + names.length)
   })
 
+  it("draws the poker's wave objects: the Degrau's step, the Rede's net, the Mordaça's ribbon", async () => {
+    const { r, fake } = await ready()
+    r.frame(frame())
+    const base = fake.draws()
+    const names = ['step', 'net', 'ribbon'] as const
+    r.frame({ ...frame(), draws: [...frame().draws, ...names.map((mesh) => ({ mesh, items: [{ p: [0, 0, 0] as [number, number, number] }] }))] })
+    expect(fake.draws() - base).toBeGreaterThanOrEqual(base + names.length)
+  })
+
   it('maps a world point to the screen and back', async () => {
     const { r } = await ready()
     for (const elev of [45, 62]) {
@@ -257,5 +266,18 @@ describe('TableRenderer', () => {
   it("the card shader reads the atlas's grid, and frosts a face-down card's back only from above", () => {
     expect(FS_MESH).not.toMatch(/cell\(uCards[^)]*vec2\(8\./)   // no grid written in
     expect(FS_MESH).toContain('if (topDown && !front && vB.w > 0.) {')
+  })
+
+  it("the card shader frosts a face-down card's back for any camera with a burn above 1, and singes it off top-down", () => {
+    // the Raio-X's glass: burn in (1, 2] mixes the glass in at burn - 1, so a face-up Coringa's burn never frosts its back
+    expect(FS_MESH).toContain('if (!front && burn > 1.) {')
+    expect(FS_MESH).toMatch(/burn - 1\.\)/)
+    // the Queima's singed back: the 21's face-down cards (top-down) never singe
+    expect(FS_MESH).toContain('if (!front && !topDown && burn < 0.) {')
+  })
+
+  it('the brass word turns mint with its first float and is struck through by its second', () => {
+    expect(FS_MESH).toMatch(/vA\.y > 0\. && abs\(vUv\.y - 0\.5\) < 0\.03/)
+    expect(FS_MESH).toMatch(/vec3\(0\.24, 1\.0, 0\.80\), vA\.x\)/)
   })
 })

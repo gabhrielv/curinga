@@ -765,6 +765,36 @@
           "name": "Três cartas",
           "line1": "Uma carta a mais",
           "line2": "até o fim da mão"
+        },
+        "swap": {
+          "name": "Troca",
+          "line1": "Uma carta sua sai,",
+          "line2": "vem a do baralho"
+        },
+        "burn": {
+          "name": "Queima",
+          "line1": "A próxima da mesa",
+          "line2": "é queimada fechada"
+        },
+        "gag": {
+          "name": "Mordaça",
+          "line1": "Trave o valor",
+          "line2": "junto com a aposta"
+        },
+        "xray": {
+          "name": "Raio-X",
+          "line1": "Você vê a próxima",
+          "line2": "carta da mesa"
+        },
+        "safety_net": {
+          "name": "Rede",
+          "line1": "Perdeu o showdown?",
+          "line2": "Metade volta"
+        },
+        "step_up": {
+          "name": "Degrau",
+          "line1": "Sua mão sobe",
+          "line2": "uma categoria"
         }
       },
       "plate": {
