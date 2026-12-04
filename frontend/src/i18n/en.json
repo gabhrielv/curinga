@@ -509,31 +509,37 @@
       "swap": {
         "name": "Swap",
         "desc": "Swap one of your cards for the next one in the deck; the other stays.",
+        "rule": "Whoever played it swapped a card of their hand for the deck's",
         "up": "Swap both."
       },
       "burn": {
         "name": "Burn",
         "desc": "The next card that would go to the board is burned face down, and the one after comes out.",
+        "rule": "The board's next card was burned face down",
         "up": "Burn the next 2."
       },
       "gag": {
         "name": "Gag",
         "desc": "Goes with your bet, raise or call: the table's bet becomes the cap until this betting round ends, and nobody raises above it.",
+        "rule": "The table's bet is this round's cap: call or fold",
         "up": "The cap holds until the hand ends: in later rounds nobody bets or raises above it."
       },
       "xray": {
         "name": "X-ray",
         "desc": "You see the next card that will come out on the board.",
+        "rule": "Whoever played it saw the board's next card",
         "up": "See the next 2."
       },
       "safety_net": {
         "name": "Safety net",
         "desc": "If you lose this hand's showdown, half of what you put in the pot comes back to you, before the split. Folding does not trigger it.",
+        "rule": "If they lose the showdown, half of what they put in comes back",
         "up": "3/4 comes back."
       },
       "step_up": {
         "name": "Step up",
         "desc": "At the showdown your hand counts one category higher (a pair becomes two pair, a straight a flush…). Against a real hand of that category, the real one wins.",
+        "rule": "At the showdown, the hand of whoever played it climbs one category",
         "up": "Also wins the ties in the new category."
       }
     },
@@ -691,7 +697,12 @@
       "spyOn": "Spy on {{name}}",
       "wildWhich": "Which board card becomes your wild?",
       "wildOn": "{{card}} becomes your wild",
-      "wildNeedsBoard": "The Coringa needs cards on the board"
+      "wildNeedsBoard": "The Coringa needs cards on the board",
+      "gagWhen": "The Gag goes with your bet, on your turn",
+      "swapWhich": "Choose the card that goes",
+      "swapOut": "{{card}} goes",
+      "gagArmed": "Gag ready: your call or raise locks the table",
+      "gagKept": "Gag kept"
     },
     "markers": {
       "D": "Dealer button",
@@ -849,7 +860,11 @@
         "srSpied_ordinal_two": "{{name}}'s {{count}}nd card is {{card}}",
         "srSpied_ordinal_few": "{{name}}'s {{count}}rd card is {{card}}",
         "srSpied_ordinal_other": "{{name}}'s {{count}}th card is {{card}}",
-        "srMine": "Your cards: {{cards}}"
+        "srMine": "Your cards: {{cards}}",
+        "andLock": "and lock",
+        "lockedBy": "Raise: locked by the Gag at {{amount}}",
+        "capAt": "cap {{amount}}",
+        "net": "Safety net · <b>{{amount}}</b>"
       },
       "gestures": {
         "drag": "Drag onto the felt",
@@ -893,6 +908,10 @@
         "H": "♥",
         "D": "♦",
         "C": "♣"
+      },
+      "chaos": {
+        "capRound": "Cap {{amount}}: no one raises this round",
+        "capHand": "Cap {{amount}} to the end of the hand: no one bets above it"
       }
     }
   },

@@ -4,8 +4,8 @@ import type { ActionPayload } from '../../../net/protocol'
 import { type Choice, optionsOf } from './choice'
 
 /**
- * One mint panel for the choices (spec F2 §7.4): the Coringa (which board card, from the flop on)
- * and the Espiã (whom). The time left
+ * One mint panel for the choices (spec F2 §7.4): the Coringa (which board card, from the flop on),
+ * the Espiã (whom) and the Troca (which of my cards goes). The time left
  * is the bar's "Sua vez"; the matching objects on the table light in mint and take a tap too.
  */
 export function ChoicePanel({ choice, name, onPick, onBack }: {

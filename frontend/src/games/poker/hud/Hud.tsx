@@ -6,10 +6,11 @@ import type { HandRank, PokerView } from '../../../net/protocol'
 /**
  * The chaos cartouche (spec F2 §7.11): with chaos on and nothing active it says how the cards work;
  * with cards active, their names and whose they are ("Coringa (você, A Rocha)"); with chaos off,
- * "Caos desligado · Poker clássico". It follows the view the table shows.
+ * "Caos desligado · Poker clássico". It follows the view the table shows. While a Mordaça's cap
+ * holds, its line says the cap: for the round, or to the end of the hand (Mordaça+).
  */
-export const Cartouche = forwardRef<HTMLDivElement, { view: PokerView | null; names: string[]; chaos: boolean; fire: boolean; note: string | null }>(
-  function Cartouche({ view, names, chaos, fire, note }, ref) {
+export const Cartouche = forwardRef<HTMLDivElement, { view: PokerView | null; names: string[]; chaos: boolean; fire: boolean; note: string | null; format: (n: number) => string }>(
+  function Cartouche({ view, names, chaos, fire, note, format }, ref) {
     const { t } = useTranslation()
     const active = view?.events.active ?? []
     const me = view?.you?.seat ?? null
@@ -18,7 +19,10 @@ export const Cartouche = forwardRef<HTMLDivElement, { view: PokerView | null; na
       const ids = [...new Set(active.map((a) => a.id))]
       const owners = (id: string) => active.filter((a) => a.id === id).map((a) => (a.owner === me ? t('poker.table.hud.youShort') : names[a.owner ?? -1] ?? '…')).join(', ')
       name = ids.map((id) => t('poker.table.hud.whose', { card: t(`events.${id}.name`), owners: owners(id) })).join('  ·  ')
-      desc = ids.map((id) => t(`events.${id}.rule`)).join('. ')
+      const cap = view?.cap
+      desc = ids.map((id) => id === 'poker.gag' && cap
+        ? t(cap.hand ? 'poker.table.chaos.capHand' : 'poker.table.chaos.capRound', { amount: format(cap.amount) })
+        : t(`events.${id}.rule`)).join('. ')
     } else if (chaos) {
       name = t('poker.table.hud.chaosNone')
       desc = t('poker.table.hud.chaosNoneDesc')
@@ -40,15 +44,17 @@ export const Cartouche = forwardRef<HTMLDivElement, { view: PokerView | null; na
 
 /**
  * My balance (counting up while a pot comes to me), my hand's name only at the result, the streak,
- * the "+N" of a win on the phone, and the pot and the blinds.
+ * the "+N" of a win on the phone, my Rede's pill, and the pot and the blinds.
  */
-export function MeLine({ view, balance, result, streak, gain, format }: {
+export function MeLine({ view, balance, result, streak, gain, netPaid = null, format }: {
   view: PokerView
   /** The balance shown now (a count in progress, or my chips). */
   balance: number
   result: HandRank | null
   streak: number
   gain: { text: string; key: number } | null
+  /** What my Rede gave back at the showdown (solid mint), until the next deal. */
+  netPaid?: number | null
   format: (n: number) => string
 }) {
   const { t } = useTranslation()
@@ -61,11 +67,26 @@ export function MeLine({ view, balance, result, streak, gain, format }: {
         {word && <span className={`pk-hand-name${result && view.inverted ? ' inv' : ''}`} data-testid="hand-name">{word}</span>}
         {streak >= 2 && <span className="pk-streak"><Trans i18nKey="poker.table.hud.streak" count={streak} components={{ b: <b /> }} /></span>}
         {gain && <span key={gain.key} className="pk-gain" aria-hidden>{gain.text}</span>}
+        <NetPill net={view.you?.net ?? 0} paid={netPaid} format={format} />
       </div>
       <div className="pk-pot-line">
         {t('poker.table.hud.potLine', { pot: format(view.pot), small: format(view.blinds.small), big: format(view.blinds.big) })}
       </div>
     </div>
+  )
+}
+
+/**
+ * My Rede, by my balance: what would come back if I lost the showdown now ("Rede · 30"), popping as
+ * it grows; solid mint with what came back. Hidden while nothing would.
+ */
+export function NetPill({ net, paid, format }: { net: number; paid: number | null; format: (n: number) => string }) {
+  const amount = paid ?? net
+  if (amount <= 0) return null
+  return (
+    <span key={amount} id="pk-net" className={`pk-net${paid !== null ? ' paid' : ''}`} data-testid="net-pill">
+      <Trans i18nKey="poker.table.hud.net" values={{ amount: format(amount) }} components={{ b: <b /> }} />
+    </span>
   )
 }
 
