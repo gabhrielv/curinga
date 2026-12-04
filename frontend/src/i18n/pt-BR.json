@@ -817,6 +817,7 @@
         "check": "Passa",
         "allIn": "All-in",
         "wildOn": "Curinga {{card}}",
+        "swapped": "Trocou",
         "plus": "+{{amount}}"
       },
       "hud": {

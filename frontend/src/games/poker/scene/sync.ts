@@ -9,7 +9,7 @@
 import type { HandRank, LastHand, PokerView } from '../../../net/protocol'
 import { detectPoker, type PokerRewardEvent } from '../../../rewards/pokerDetect'
 import { defeat, victory } from './ceremony'
-import { chaosEnd, dealExtra, invertBoard, pickGlow, reveal, spyOn, wildReveal } from './chaos'
+import { burnNext, chaosEnd, dealExtra, invertBoard, pickGlow, reveal, spyOn, swapCards, wildReveal, xrayPeek } from './chaos'
 import { ladder } from './ladder'
 import { modelOf } from './model'
 import type { PokerScene } from './PokerScene'
@@ -317,6 +317,7 @@ export class TableController {
     await reveal(this.st, id, place, slot)
     this.o.onLive(this.st.words.live({ kind: 'chaos', card: id, by: owner ?? -1 }))
     if (owner === null) return
+    const base = id.replace(/\+$/, '')
     if (id === 'poker.inverted_hand') await invertBoard(this.st, dealt)
     else if (id === 'poker.wild_card') {
       const wild = next.seats[owner]?.wild
@@ -335,6 +336,27 @@ export class TableController {
         await spyOn(this.st, this.place(mark.target), mark.target, spied?.index ?? 0, next.seats[mark.target]?.cards ?? 2, spied?.card ?? null)
         this.o.onLive(this.st.words.live({ kind: 'spy', spy: owner, target: mark.target }))
       }
+    } else if (base === 'poker.swap') {
+      const seat = next.seats[owner]
+      if (!seat?.in_hand) return
+      let out: number[]
+      let fresh: (string | null)[]
+      if (owner === me) {
+        // mine: the cards the server changed in my hand
+        const before = prev.you?.hole ?? [], after = next.you?.hole ?? []
+        out = after.flatMap((code, k) => (code !== before[k] ? [k] : []))
+        fresh = out.map((k) => after[k] ?? null)
+      } else {
+        // another's: which of its cards went is its secret (an upgraded Troca, both, is F4's)
+        out = [Math.floor(this.s.world.rng() * seat.cards)]
+        fresh = out.map(() => null)
+      }
+      if (out.length) await swapCards(this.st, place!, owner, out, fresh, owner === me)
+    } else if (base === 'poker.burn') await burnNext(this.st)
+    else if (base === 'poker.xray') {
+      // mine: the cards the server showed me, while they are still to come; another's: a back
+      const faces = owner === me ? (next.you?.xray ?? []).filter((x) => x.coming).map((x) => x.card) : [null]
+      if (faces.length) await xrayPeek(this.st, faces, owner === me)
     }
   }
 

@@ -817,6 +817,7 @@
         "check": "Checks",
         "allIn": "All-in",
         "wildOn": "Wild {{card}}",
+        "swapped": "Swapped",
         "plus": "+{{amount}}"
       },
       "hud": {

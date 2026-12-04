@@ -33,6 +33,8 @@ export interface Words {
   allIn: string
   /** Another seat's wild, on its plate ("Curinga 7♦"). */
   wildOn(card: string): string
+  /** Another seat's Troca, on its plate ("Trocou"). */
+  swapped: string
   hand(rank: HandRank): string
   /** A chaos card's short name. */
   card(id: string): string
@@ -446,6 +448,24 @@ export class Stage {
     await this.done(this.moveCard(c, { p: [b[0] + rnd(w, -0.04, 0.04), 0.006 + this.burnN++ * 0.003, b[1] + rnd(w, -0.04, 0.04)], q: downQ(rnd(w, -0.15, 0.15)), s: 0.92 }, { dur: 0.28, arc: 0.2, onStart: () => sample('card-slide', 0.4) }))
   }
 
+  /** The street's next card leaves the deck at `at`: off the box, or, while the Raio-X has cards half out
+   * of it, the first of them, the very card seen, its glass or its mint rim fading as it goes (so no
+   * second card comes). */
+  private offDeck(c: CardObj, tl: gsap.core.Timeline, at: number): void {
+    const ray = [...this.w.cards.values()].filter((x) => x.vis && x.key.startsWith('ray')).sort((a, b) => a.key.localeCompare(b.key, 'en', { numeric: true }))[0]
+    if (!ray) {
+      c.p = this.boxTop(); c.q = downQ(0); c.vis = false
+      tl.call(() => { c.vis = true }, undefined, at)
+      return
+    }
+    claim(ray)
+    Object.assign(c, { p: [...ray.p], q: [...ray.q], s: ray.s, vis: true, alpha: 1, burn: ray.burn, mint: ray.mint })
+    ray.vis = false
+    // the frost thins to a plain back (a burn in (0, 1] would be another card's light), then the face shows as it turns
+    if (c.burn > 1) { tl.to(c, { burn: 1.001, duration: 0.3 }, at); tl.set(c, { burn: 0 }, at + 0.3) }
+    tl.to(c, { mint: 0, duration: 0.4 }, at)
+  }
+
   /** The board's new cards: the flop lands as a stack, fans out and turns in place card by card,
    * each slamming onto the felt; the turn and the river turn with weight (the river with my hand
    * alive: a lean, two heartbeats, a peek). */
@@ -460,8 +480,7 @@ export class Stage {
       codes.forEach((code, k) => {
         const c = claim(this.card(`b${start + k}`))
         setFace(c, code)
-        c.p = this.boxTop(); c.q = downQ(0); c.vis = false
-        tl.call(() => { c.vis = true }, undefined, k * 0.06)
+        this.offDeck(c, tl, k * 0.06)
         tl.add(this.moveCard(c, { p: [p0.p[0], 0.006 + k * 0.004, p0.p[2]], q: down, s: p0.s }, { dur: 0.3, arc: 0.3, onStart: () => sample('card-slide', 0.5) }), k * 0.06)
       })
       codes.forEach((_, k) => { const c = this.card(`b${start + k}`), p = boardPose(w, start + k, inverted); tl.add(this.moveCard(c, { p: p.p, q: down, s: p.s }, { dur: 0.28, arc: 0.02, ease: 'power3.out' }), 0.5 + k * 0.03) })
@@ -475,8 +494,7 @@ export class Stage {
       for (const [k, code] of codes.entries()) {
         const c = claim(this.card(`b${start + k}`)), p = boardPose(w, start + k, inverted)
         setFace(c, code)
-        c.p = this.boxTop(); c.q = downQ(0); c.vis = false
-        tl.call(() => { c.vis = true }, undefined, k * 0.4)
+        this.offDeck(c, tl, k * 0.4)
         tl.add(this.moveCard(c, { p: p.p, q: down, s: p.s }, { dur: 0.32, arc: 0.3, onStart: () => sample('card-slide', 0.5) }), k * 0.4)
         if (drama && !w.reduced && codes.length === 1) {
           tl.to(w.fx, { zoom: 0.07, duration: 0.6, ease: 'power2.inOut' }, 0.3)

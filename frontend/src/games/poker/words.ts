@@ -41,6 +41,7 @@ export function makeWords(t: TFunction, names: string[], me: number | null, form
     check: t('poker.table.plate.check'),
     allIn: t('poker.table.plate.allIn'),
     wildOn: (card) => t('poker.table.plate.wildOn', { card: cardText(t, card) }),
+    swapped: t('poker.table.plate.swapped'),
     hand: (rank) => t(`poker.hands.${rank}`),
     card: (id) => t(`events.poker.${id.replace('poker.', '')}.name`),
     plus: (amount) => t('poker.table.plate.plus', { amount }),
