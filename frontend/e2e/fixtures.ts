@@ -59,9 +59,13 @@ export async function expectNoSideScroll(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
 }
 
+/** How long a readiness check waits for a button that went away between its two looks (a table that
+ * closed for the podium): without it, isEnabled waits for the button with no end. */
+export const GONE = { timeout: 1_000 }
+
 const clickable = async (page: Page, name: string | RegExp) => {
   const button = page.getByRole('button', { name, exact: typeof name === 'string' }).first()
-  return (await button.isVisible().catch(() => false)) && (await button.isEnabled().catch(() => false)) ? button : null
+  return (await button.isVisible().catch(() => false)) && (await button.isEnabled(GONE).catch(() => false)) ? button : null
 }
 
 export interface PlayLog {
@@ -186,7 +190,7 @@ export async function playUntilPodiumOnTheEngineTable(page: Page, intents: strin
   const plate = (name: string | RegExp) => bar.getByRole('button', { name, exact: typeof name === 'string' })
   const ready = async (name: string | RegExp) => {
     const b = plate(name).first()
-    return (await b.isVisible().catch(() => false)) && (await b.isEnabled().catch(() => false)) ? b : null
+    return (await b.isVisible().catch(() => false)) && (await b.isEnabled(GONE).catch(() => false)) ? b : null
   }
   const chip = (den: number) => page.getByTestId(`key-target-tray-${den}`)
   /** Whether the server got `kind` after the `n`th intent within a few seconds. */
