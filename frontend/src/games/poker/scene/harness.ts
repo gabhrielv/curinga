@@ -40,7 +40,9 @@ export function makeScene(o: { phone?: boolean; size?: [number, number]; reduced
 
 /** What a seat shows on the table. */
 export interface SeatSnapshot { seat: number; cards: (string | null)[]; bet: number; discs: ('D' | 'SB' | 'BB')[]; wild: string | null; chaosBacks: number }
-export interface TableSnapshot { seats: SeatSnapshot[]; board: string[]; inverted: boolean; pot: number; fan: number }
+/** `burned`: the Queima's singed cards in the pile; `halfOut`: the Raio-X's card still half out of the
+ * box (its face for the one who played it, a back for the others). */
+export interface TableSnapshot { seats: SeatSnapshot[]; board: string[]; inverted: boolean; pot: number; fan: number; burned: number; halfOut: (string | null)[] }
 
 const turned = (q: [number, number, number, number]) => Q.rot(q, [1, 0, 0])[0] < 0
 
@@ -71,6 +73,8 @@ export function tableOf(scene: PokerScene): TableSnapshot {
     inverted: board.length ? turned(board[0]!.q) : w.fx.up > 0,
     pot: w.piles.pot.shown,
     fan: visible('x').length,
+    burned: visible('pile').filter((c) => c.burn < 0).length,
+    halfOut: visible('ray').map((c) => c.code),
   }
 }
 
@@ -98,14 +102,29 @@ export function expected(view: PokerView): TableSnapshot {
     inverted: view.inverted,
     pot: view.pot - view.seats.reduce((t, s) => t + s.bet, 0),
     fan: view.events.active.length,
+    ...cardsMoved(view),
   }
+}
+
+/** The Queima's burns this hand, and the Raio-X's card still to come: mine as the server showed it to me;
+ * another's while its street lasts and no Queima came after it (the burn takes that very card). */
+function cardsMoved(view: PokerView): Pick<TableSnapshot, 'burned' | 'halfOut'> {
+  const base = (id: string) => id.replace(/\+$/, '')
+  const plays = view.events.active
+  const me = view.you?.seat ?? null
+  const burned = plays.filter((p) => base(p.id) === 'poker.burn').length
+  if (view.phase === 'over') return { burned, halfOut: [] }
+  const mine = (view.you?.xray ?? []).filter((x) => x.coming).map((x) => x.card)
+  const theirs = plays.some((p, i) => base(p.id) === 'poker.xray' && p.owner !== me && p.street === view.street
+    && !plays.slice(i + 1).some((b) => base(b.id) === 'poker.burn' && b.street === p.street))
+  return { burned, halfOut: mine.length ? mine : theirs ? [null] : [] }
 }
 
 /** Plain words for the tests: what each says is checkable. */
 export const WORDS: Words = {
   act: (kind, amount) => `${kind} ${amount}`,
   fold: 'fold', timeOut: 'time out', check: 'check', allIn: 'All-in',
-  wildOn: (card) => `wild ${card}`,
+  wildOn: (card) => `wild ${card}`, swapped: 'swapped',
   hand: (rank: HandRank) => rank,
   card: (id) => id,
   plus: (amount) => `+${amount}`,

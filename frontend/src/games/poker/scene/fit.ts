@@ -21,11 +21,13 @@ export function footprints(w: World, camScale: number): Footprint[] {
   for (const c of w.cards.values()) {
     // cards held up (my phone hand, my phone chaos cards) stand in the HUD's band, not on the felt
     if (!c.vis || c.alpha < 0.4 || c.p[1] > 0.3) continue
-    if (Math.hypot(c.p[0] - w.fixed.box[0], c.p[2] - w.fixed.box[1]) < 0.7 && c.p[1] > 0.05) continue // just leaving the box
+    // the Raio-X's card stands half out of the box and the phone's pile lies under it: both are the box's
+    const boxs = c.key.startsWith('ray') || (w.phone && c.key.startsWith('pile'))
+    if (!boxs && Math.hypot(c.p[0] - w.fixed.box[0], c.p[2] - w.fixed.box[1]) < 0.7 && c.p[1] > 0.05) continue // just leaving the box
     const up = Q.rot(c.q, [0, 1, 0])[1] > 0
     const seat = c.key.startsWith('s') ? c.key.slice(1).split(':')[0] : null
     // face-up cards must not touch even their own pair; face-down hands may overlap as dealt
-    const id = c.key.startsWith('b') ? `board:${c.key}` : seat !== null ? (up ? `up:${c.key}` : `seat${seat}`) : c.key.startsWith('x') ? 'chaos' : c.key.startsWith('h') ? 'myChaos' : c.key
+    const id = boxs ? 'box' : c.key.startsWith('pile') ? 'pile' : c.key.startsWith('b') ? `board:${c.key}` : seat !== null ? (up ? `up:${c.key}` : `seat${seat}`) : c.key.startsWith('x') ? 'chaos' : c.key.startsWith('h') ? 'myChaos' : c.key
     items.push(rect(id, `card ${c.key}`, c.p[0], c.p[2] + liftZ(w, Math.max(0, c.p[1])), 0.31 * c.s, 0.44 * c.s, yawOf(c.q)))
   }
   // the box stands 0.3 tall: on screen it hides the felt behind it up to its lid's back edge

@@ -47,6 +47,10 @@ export interface TableModel {
   /** The seats someone spied this hand (their cards lie apart, under the loupe). */
   spiedSeats: number[]
   hand: number
+  /** The discard pile this hand, in play order: each Troca's card, each Queima's burn (singed). */
+  pile: { singed: boolean }[]
+  /** The Raio-X's card still to come, half out of the box: its face for whoever played it, a back for the others. */
+  halfOut: (string | null)[]
 }
 
 export function modelOf(view: PokerView, names: string[]): TableModel {
@@ -80,5 +84,22 @@ export function modelOf(view: PokerView, names: string[]): TableModel {
     deciding: deciding === null || view.phase === 'over' ? null : placeOf(n, me, deciding),
     spied: spied ? { seat: spied.seat, index: spied.index, card: spied.card } : null,
     spiedSeats: [...new Set(view.spies.map((x) => x.target))], hand: view.hand,
+    ...cardsMoved(view, me),
   }
+}
+
+const baseId = (id: string) => id.replace(/\+$/, '')
+
+/** What the Troca, the Queima and the Raio-X left this hand. Another's Raio-X card is out while its
+ * street lasts and no Queima came after it (the burn takes that very card); mine, while the server says
+ * it is coming. */
+function cardsMoved(view: PokerView, me: number | null): Pick<TableModel, 'pile' | 'halfOut'> {
+  const plays = view.events.active
+  // one card each (the upgraded plays' second cards are F4's)
+  const pile = plays.filter((p) => ['poker.swap', 'poker.burn'].includes(baseId(p.id))).map((p) => ({ singed: baseId(p.id) === 'poker.burn' }))
+  if (view.phase === 'over') return { pile, halfOut: [] }
+  const mine = (view.you?.xray ?? []).filter((x) => x.coming).map((x) => x.card)
+  const theirs = plays.some((p, i) => baseId(p.id) === 'poker.xray' && p.owner !== me && p.street === view.street
+    && !plays.slice(i + 1).some((b) => baseId(b.id) === 'poker.burn' && b.street === p.street))
+  return { pile, halfOut: mine.length ? mine : theirs ? [null] : [] }
 }

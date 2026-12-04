@@ -558,12 +558,16 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
     with a small slam. Another's swaps face down in its place and its plate says "Trocou".
   - **Queima:** the next board card leaves the box face down for the burn pile (0.45 s, arc 0.3,
     askew 0.42 rad), its edges singe in from 0.3 s (0.7 s) and keep a thin mint line (0.45) until
-    the hand ends, so the burns stay countable.
+    the hand ends, so the burns stay countable. On the desktop the pile lies 0.18 toward the felt's
+    edge from the street's burns (a large bet of the seat beside them reaches that far), each card
+    0.003 higher; on the phone it lies under the card box, a corner showing below its front
+    (−0.25, −0.38 from the box). Both are set where nothing touches them at any size (`fit.test`).
   - **Raio-X:** the next board card slides half out of the box (0.55 s, `power2.out`): on the
-    desktop to the box's left (−0.5, a 0.1 rad tilt), on the phone downward (+0.12, −0.5) clear of
-    the board. For me its back turns to **dark frosted glass** with the face's ink in mint behind
-    it (0.6 s); for the others it stays a back with a mint rim (0.6). When the street deals it,
-    it is the same card: the glass fades as it lands. Queima after Raio-X burns the seen card.
+    desktop to the box's left (−0.5, a 0.1 rad tilt), on the phone out of its front (0, −0.3),
+    clear of the board and of the plates of a short phone. For me its back turns to **dark frosted
+    glass** with the face's ink in mint behind it (0.6 s); for the others it stays a back with a
+    mint rim (0.6). When the street deals it, it is the same card: the frost thins to a plain back
+    (0.3 s) as it lands and turns. Queima after Raio-X burns the seen card from where it stands.
   - **Mordaça** goes with my bet: tapping it **arms** it (the card lifts 0.05, mint 0.85; its bar
     button is pressed). Armed, the call and raise plates turn mint and gain a second line, "Pagar
     40 / e travar", "Aumentar 120 / e travar"; a second tap disarms. As the action lands, a

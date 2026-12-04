@@ -9,9 +9,9 @@ import { sample, sound } from '../../kit/audio'
 import { lerp, Q, type Vec3 } from '../../kit/render/math'
 import { burst, rnd } from '../../kit/scene/effects'
 import { freeSpot } from './fit'
-import { activePose, boardPose, claim, downQ, seatCardPose, setFace, yawQ } from './place'
+import { activePose, boardPose, boxTop, claim, downQ, halfOutPose, PILE_ASKEW, pilePose, seatCardPose, setFace, yawQ } from './place'
 import type { Stage } from './stage'
-import type { Mark } from '../../kit/scene/world'
+import type { CardObj, Mark } from '../../kit/scene/world'
 
 const PI = Math.PI
 
@@ -154,6 +154,97 @@ export function pickGlow(st: Stage, keys: string[], on: boolean): void {
     gsap.to(c, { mint: 0.75, light: c.light + 0.2, duration: 0.55, yoyo: true, repeat: -1, ease: 'sine.inOut' })
     gsap.fromTo(m, { k: 0.3 }, { k: 0.7, duration: 0.55, yoyo: true, repeat: -1, ease: 'sine.inOut' })
   }
+}
+
+/* ---------- the wave 1 cards that move real cards (DESIGN.md §10), from the mockup's swapFx, burnFx, xrayFx ---------- */
+
+/** The discard pile's cards on the table now: the next one lies on them. */
+const pileTop = (st: Stage) => [...st.w.cards.values()].filter((c) => c.vis && c.key.startsWith('pile')).length
+
+/** The Raio-X's cards half out of the box, in order. */
+const halfOut = (st: Stage) => [...st.w.cards.values()].filter((c) => c.vis && c.key.startsWith('ray')).sort((a, b) => a.key.localeCompare(b.key, 'en', { numeric: true }))
+
+/** A pile card takes the place of the card it shows going (a hole card, a card half out of the box). */
+function takeOver(c: CardObj, from: CardObj): void {
+  claim(from)
+  Object.assign(c, { p: [...from.p], q: [...from.q], s: from.s, vis: true, alpha: 1, burn: from.burn, mint: from.mint, light: 0 })
+  setFace(c, from.code)
+  from.vis = false
+}
+
+/** Troca: each card of `out` (the seat's hole indexes) turns down where it lies and slides to the pile
+ * (the phone has no felt for it: it goes under the box); the next card of the deck comes off the box
+ * into its place, mine (`fresh` its faces) turned up with a slam; another's stays face down. */
+export async function swapCards(st: Stage, place: number, seat: number, out: number[], fresh: (string | null)[], mine: boolean): Promise<void> {
+  const w = st.w
+  const n = [...w.cards.values()].filter((c) => c.vis && c.key.startsWith(`s${seat}:`)).length
+  const tl = gsap.timeline()
+  let k = pileTop(st)
+  out.forEach((index, j) => {
+    const hole = st.card(`s${seat}:${index}`)
+    const gone = claim(st.card(`pile${k}`))
+    takeOver(gone, hole)
+    const at = j * 0.2
+    tl.add(st.moveCard(gone, pilePose(w, k, PILE_ASKEW.swap), { dur: 0.42, arc: 0.25, onStart: () => sample('card-slide', 0.5), onComplete: () => setFace(gone, null) }), at)
+    if (w.phone) tl.to(gone, { alpha: 0, duration: 0.25, onComplete: () => { gone.vis = false; gone.alpha = 1 } }, at + 0.5)
+    else k++
+    // the new one comes off the deck face down where the old one lay
+    const c = claim(hole)
+    setFace(c, fresh[j] ?? null)
+    Object.assign(c, { p: boxTop(w), q: downQ(0), s: 1, vis: false, burn: 0, mint: 0 })
+    const pose = seatCardPose(w, place, index, n, false, mine)
+    tl.call(() => { c.vis = true }, undefined, at + 0.35)
+    if (mine) {
+      // mine comes face down over its place, then turns up as it lands, with a slam
+      tl.add(st.moveCard(c, { p: [pose.p[0], pose.p[1] + 0.25, pose.p[2]], q: Q.mul(pose.q, Q.axis(0, 0, 1, PI)), s: pose.s }, { dur: 0.42, arc: 0.35, onStart: () => sample('card-slide', 0.5) }), at + 0.35)
+      tl.add(st.moveCard(c, pose, { dur: 0.3, arc: 0.1, onStart: () => sample('card-place', 0.5) }), at + 0.8)
+      tl.call(() => st.slamCard(c, 0.5), undefined, at + 1.1)
+    } else tl.add(st.moveCard(c, pose, { dur: 0.45, arc: 0.3, onStart: () => sample('card-slide', 0.5) }), at + 0.35)
+  })
+  await st.done(tl)
+  if (!mine) st.plateSay(place, st.words.swapped, true)
+}
+
+/** Queima: the next card of the board leaves the box face down for the pile (a card already half out of
+ * the box, a Raio-X's, goes from there), its edge singes and keeps a thin mint line: the burns stay
+ * countable until the hand ends. */
+export async function burnNext(st: Stage, count = 1): Promise<void> {
+  const w = st.w
+  const out = halfOut(st)
+  const tl = gsap.timeline()
+  let k = pileTop(st)
+  for (let n = 0; n < count; n++, k++) {
+    const c = claim(st.card(`pile${k}`))
+    const ray = out[n]
+    if (ray) takeOver(c, ray)
+    else { setFace(c, null); Object.assign(c, { p: boxTop(w), q: downQ(0), s: 1, vis: true, alpha: 1, burn: 0, mint: 0 }) }
+    const at = n * 0.32
+    tl.add(st.moveCard(c, pilePose(w, k, PILE_ASKEW.burn + n * 0.16), { dur: 0.45, arc: 0.3, onStart: () => sample('card-slide', 0.5) }), at)
+    // the glass thins to a plain back as it leaves (a burn in (0, 1] would be another card's light): nobody sees it again
+    if (c.burn > 1) { tl.to(c, { burn: 1.001, duration: 0.25 }, at); tl.set(c, { burn: 0 }, at + 0.25) }
+    if (c.mint > 0) tl.to(c, { mint: 0, duration: 0.25 }, at)
+    tl.call(() => setFace(c, null), undefined, at + 0.3)
+    tl.to(c, { burn: -1, duration: 0.7, ease: 'power2.out' }, at + 0.3)
+    tl.to(c, { mint: 0.45, duration: 0.5 }, at + 0.5)
+  }
+  await st.done(tl)
+}
+
+/** Raio-X: the next cards of the board slide half out of the box; for whoever played it the back
+ * turns to frosted glass with the face in mint behind it (`faces`), for the others a back with a mint rim. */
+export async function xrayPeek(st: Stage, faces: (string | null)[], mine: boolean): Promise<void> {
+  const w = st.w
+  const tl = gsap.timeline()
+  faces.forEach((face, k) => {
+    const c = claim(st.card(`ray${k}`))
+    setFace(c, mine ? face : null)
+    Object.assign(c, { p: boxTop(w), q: downQ(0), s: 1, vis: true, alpha: 1, burn: 0, mint: 0 })
+    const at = k * 0.25
+    tl.add(st.moveCard(c, halfOutPose(w, k), { dur: 0.55, arc: 0.03, ease: 'power2.out', onStart: () => sample('card-slide', 0.35) }), at)
+    if (mine) { tl.set(c, { burn: 1.001 }, at + 0.5); tl.to(c, { burn: 2, duration: 0.6, ease: 'power1.inOut' }, at + 0.5) }
+    else tl.to(c, { mint: 0.6, duration: 0.4 }, at + 0.5)
+  })
+  await st.done(tl)
 }
 
 /** The hand is over: the inverted light ends, the loupe leaves, the fan's cards leave as a fold does. */

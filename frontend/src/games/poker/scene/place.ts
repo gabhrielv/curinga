@@ -42,6 +42,35 @@ export function setFace(c: CardObj, code: string | null, chaos = false): void {
   c.back = chaos ? cellOf('chaosBack') : 52
 }
 
+/** Where a card leaves the box from: on its lid. */
+export const boxTop = (w: World): Vec3 => [w.fixed.box[0], 0.24 + w.fixed.boxY, w.fixed.box[1]]
+
+/** The k-th card of the discard pile (the Troca's cards, the Queima's burns), face down, each a little
+ * higher and askew. On the desktop, the burn pile, a step to the felt's edge from the street's burns (a
+ * large bet of the seat beside it reaches that far); the phone has no felt to spare, so the card lies
+ * under the box with a corner showing below its front. From the mockup's `pilePose`, set where nothing
+ * touches it at any size (fit.test), its jitter fixed per card. */
+export function pilePose(w: World, k: number, askew: number): Pose {
+  if (w.phone) {
+    const b = w.fixed.box
+    return { p: [b[0] - 0.25 - k * 0.03, 0.012 + k * 0.004, b[1] - 0.38 - k * 0.03], q: downQ(0.2 + askew * 0.5 + k * 0.1), s: 0.86 }
+  }
+  const b = w.fixed.burn
+  const jitter = (((k * 7) % 5) / 4 - 0.5) * 0.3
+  return { p: [b[0] - 0.18 - k * 0.015, 0.01 + k * 0.003, b[1] - 0.02 - k * 0.01], q: downQ(jitter + askew), s: 0.92 }
+}
+
+/** The Raio-X's k-th card, slid half out of the box toward the camera, raised on its lid (the mockup's
+ * `halfOutPose`; on the phone it shows past the box's front, a Raio-X+'s second card a step on). */
+export function halfOutPose(w: World, k: number): Pose {
+  const t = boxTop(w)
+  if (w.phone) return { p: [t[0] + k * 0.1, t[1] + 0.01 + k * 0.006, t[2] - 0.3 - k * 0.06], q: Q.mul(Q.axis(1, 0, 0, 0.1), downQ(0.06 * k)), s: 1 }
+  return { p: [t[0] - 0.5, t[1] + 0.01 + k * 0.006, t[2] - 0.1 - k * 0.12], q: Q.mul(Q.axis(0, 0, 1, -0.1), downQ(-0.06 * k)), s: 1 }
+}
+
+/** How askew a pile card lies: a swapped card a little, a burned one more (the mockup's). */
+export const PILE_ASKEW = { swap: 0.2, burn: 0.42 } as const
+
 /** The k-th of a seat's n hole cards: mine large and face up; another seat's face down, side by
  * side; a shown hand turned up toward me. */
 export function seatCardPose(w: World, place: number, k: number, n: number, faceUp: boolean, mine: boolean): Pose {
@@ -166,6 +195,23 @@ export function placeModel(w: World, m: TableModel): void {
     const pose = boardPose(w, k, m.inverted)
     setFace(c, code)
     Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, vis: true })
+  })
+  // the discard pile: the Queima's singed cards, with a thin mint line; the desktop keeps the Troca's too
+  let k = 0
+  for (const p of m.pile) {
+    if (w.phone && !p.singed) continue
+    const c = claim(cardObj(w, `pile${k}`))
+    const pose = pilePose(w, k, p.singed ? PILE_ASKEW.burn : PILE_ASKEW.swap)
+    setFace(c, null)
+    Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, vis: true, burn: p.singed ? -1 : 0, mint: p.singed ? 0.45 : 0 })
+    k++
+  }
+  // the Raio-X's card half out of the box: frosted glass with its face for whoever played it, a back in mint for the others
+  m.halfOut.forEach((code, n) => {
+    const c = claim(cardObj(w, `ray${n}`))
+    const pose = halfOutPose(w, n)
+    setFace(c, code)
+    Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, vis: true, burn: code ? 2 : 0, mint: code ? 0 : 0.6 })
   })
   // my wild burns into the joker; another seat's wild is named on its plate
   w.wildOf = []

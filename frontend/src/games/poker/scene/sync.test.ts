@@ -350,3 +350,162 @@ describe('the controller tells each view on the table', () => {
     expect(kinds).toEqual(['back', 'win'])
   })
 })
+
+describe('the wave 1 cards that move real cards: Troca, Queima, Raio-X (DESIGN.md §10)', () => {
+  /** Where each card stood when it was first sent moving (a card taken from where it lay starts there). */
+  const startsOf = (t: ReturnType<typeof makeTable>) => {
+    const starts = new Map<string, number[]>()
+    const real = t.stage.moveCard.bind(t.stage)
+    vi.spyOn(t.stage, 'moveCard').mockImplementation((c, to, o) => { if (!starts.has(c.key)) starts.set(c.key, [...c.p]); return real(c, to, o) })
+    return starts
+  }
+  const near = (a: number[] | undefined, b: number[]) => { expect(a).toBeDefined(); a!.forEach((v, i) => expect(v).toBeCloseTo(b[i]!, 5)) }
+
+  it('stages my swap and ends with my new hole', async () => {
+    for (const phone of [false, true]) {
+      const t = makeTable({ phone })
+      const views = SCENARIOS.swap_mine.views // I am seat 1, holding 7♠ 2♦: the 2♦ goes, the Q♥ comes
+      await t.feed(views.slice(0, 1))
+      const starts = startsOf(t)
+      await t.feed(views.slice(1, 2))
+      // my 2♦ turns down where it lay and slides to the pile; the Q♥ comes off the deck into its place
+      expect(starts.has('pile0')).toBe(true)
+      expect(starts.has('s1:1')).toBe(true)
+      expect(starts.has('s1:0')).toBe(false)
+      expect(t.stage.card('s1:0').code).toBe('7S')
+      expect(t.stage.card('s1:1').code).toBe('QH')
+      // the desktop keeps the swapped card in the pile, face down and not singed; the phone lets it go
+      const pile = t.stage.card('pile0')
+      expect(pile.vis).toBe(!phone)
+      if (!phone) { expect(faceUp(pile.q)).toBe(false); expect(pile.burn).toBe(0) }
+    }
+  })
+
+  it('another\'s swap stays face down and its plate says Trocou', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.swap_bot.views // I am seat 0; seat 1 swaps a card
+    await t.feed(views.slice(0, 1))
+    const starts = startsOf(t)
+    await t.feed(views.slice(1, 2))
+    expect(starts.has('pile0')).toBe(true)
+    expect([...starts.keys()].some((k) => k.startsWith('s1:'))).toBe(true)
+    for (const k of [0, 1]) {
+      expect(t.stage.card(`s1:${k}`).code).toBeNull()
+      expect(faceUp(t.stage.card(`s1:${k}`).q)).toBe(false)
+    }
+    expect(t.stage.card('pile0').code).toBeNull()
+    expect(t.scene.world.signs[placeOfSeat(t.scene.world, 1)]!.say).toBe('swapped')
+  })
+
+  it('a burn before the turn leaves one singed card in the pile until the hand ends', async () => {
+    for (const phone of [false, true]) {
+      const t = makeTable({ phone })
+      const views = SCENARIOS.burn_then_turn.views // seat 2 burns on the flop; the turn comes after
+      await t.feed(views.slice(0, 4))
+      const starts = startsOf(t)
+      await t.feed(views.slice(4, 5))
+      expect(starts.has('pile0')).toBe(true)
+      const pile = t.stage.card('pile0')
+      expect(pile.vis).toBe(true)
+      expect(pile.code).toBeNull()
+      expect(pile.burn).toBeLessThan(0) // singed
+      expect(pile.mint).toBeGreaterThan(0) // its thin mint line keeps the burns countable
+      await t.feed(views.slice(5))
+      expect(t.stage.card('b3').code).toBe('6S')
+      expect(t.stage.card('pile0').burn).toBeLessThan(0)
+      // the next hand starts without it
+      const next = structuredClone(views.at(-1)!)
+      Object.assign(next, { hand: next.hand + 1, board: [], street: 'preflop', events: { active: [] } })
+      await t.feed([next])
+      expect(t.stage.card('pile0').vis).toBe(false)
+    }
+  })
+
+  it('my x-ray card becomes the turn without a second card', async () => {
+    for (const phone of [false, true]) {
+      const t = makeTable({ phone })
+      const views = SCENARIOS.xray_dealt.views // I am seat 2: the Raio-X shows me the J♥, the turn to come
+      await t.feed(views.slice(0, 5))
+      const ray = t.stage.card('ray0')
+      expect(ray.vis).toBe(true)
+      expect(ray.code).toBe('JH')
+      expect(ray.burn).toBeGreaterThan(1) // frosted glass with its face in mint through it
+      const at = [...ray.p]
+      const starts = startsOf(t)
+      await t.feed(views.slice(5))
+      // the turn is that very card, taken from where it stood half out of the box
+      near(starts.get('b3'), at)
+      expect(t.stage.card('b3').code).toBe('JH')
+      expect(t.stage.card('b3').burn).toBe(0)
+      expect(t.stage.card('ray0').vis).toBe(false)
+      expect([...t.scene.world.cards.values()].filter((c) => c.vis && c.code === 'JH')).toHaveLength(1)
+    }
+  })
+
+  it('two cards seen before the flop (a Raio-X+\'s) are the flop\'s first two; the third comes off the deck', async () => {
+    const t = makeTable()
+    const views = structuredClone(SCENARIOS.xray_dealt.views.slice(0, 1)) // preflop, I am seat 2
+    const seen = structuredClone(views[0]!)
+    seen.events.active = [{ id: 'poker.xray', owner: 2, params: {}, remaining: null, street: 'preflop', at: seen.history.length }] as typeof seen.events.active
+    seen.you!.xray = [{ card: 'AS', coming: true }, { card: '9D', coming: true }]
+    await t.feed([views[0]!, seen])
+    const rays = [0, 1].map((k) => [...t.stage.card(`ray${k}`).p])
+    expect(t.stage.card('ray1').code).toBe('9D')
+    const starts = startsOf(t)
+    const flop = structuredClone(seen)
+    Object.assign(flop, { street: 'flop', board: ['AS', '9D', '4C'] })
+    flop.you!.xray = [{ card: 'AS', coming: false }, { card: '9D', coming: false }]
+    await t.feed([flop])
+    near(starts.get('b0'), rays[0]!)
+    near(starts.get('b1'), rays[1]!)
+    expect(Math.hypot(starts.get('b2')![0]! - rays[0]![0]!, starts.get('b2')![2]! - rays[0]![2]!)).toBeGreaterThan(0.1)
+    expect([0, 1].map((k) => t.stage.card(`ray${k}`).vis)).toEqual([false, false])
+  })
+
+  it('another\'s x-ray card is drawn as a back', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.xray_other.views // I am seat 1; seat 2 plays a Raio-X on the flop
+    await t.feed(views.slice(0, 5))
+    const ray = t.stage.card('ray0')
+    expect(ray.vis).toBe(true)
+    expect(ray.code).toBeNull()
+    expect(faceUp(ray.q)).toBe(false)
+    expect(ray.burn).toBe(0)
+    expect(ray.mint).toBeGreaterThan(0.5)
+    await t.feed(views.slice(5))
+    expect(t.stage.card('ray0').vis).toBe(false)
+    expect(t.stage.card('b3').code).toBe('JH')
+  })
+
+  it('a burn after my x-ray sends the seen card to the pile', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.xray_then_burn.views // I see the J♥; then seat 0 burns it
+    await t.feed(views.slice(0, 5))
+    const at = [...t.stage.card('ray0').p]
+    const starts = startsOf(t)
+    await t.feed(views.slice(5, 7))
+    near(starts.get('pile0'), at)
+    expect(t.stage.card('ray0').vis).toBe(false)
+    expect(t.stage.card('pile0').burn).toBeLessThan(0)
+    await t.feed(views.slice(7))
+    // the turn is the next card, off the deck
+    expect(t.stage.card('b3').code).toBe('6S')
+    expect(Math.hypot(starts.get('b3')![0]! - at[0]!, starts.get('b3')![2]! - at[2]!)).toBeGreaterThan(0.1)
+  })
+
+  it('under reduced motion each lands at once, as the view draws it', async () => {
+    for (const name of ['swap_mine', 'swap_bot', 'burn_mine', 'burn_then_turn', 'xray_mine', 'xray_other', 'xray_dealt', 'xray_then_burn'] as const) {
+      for (const phone of [false, true]) {
+        const t = makeTable({ reduced: true, phone })
+        for (const [i, v] of SCENARIOS[name].views.entries()) {
+          t.ctl.apply(v, {})
+          await idle(t)
+          expect(tableOf(t.scene), `${name} view ${i}${phone ? ' phone' : ''}`).toEqual(expected(v))
+          const moving = [...t.scene.world.cards.values()].filter((c) => /^(pile|ray|b\d|s\d)/.test(c.key) && gsap.isTweening(c))
+          expect(moving.map((c) => c.key), `${name} view ${i}`).toEqual([])
+        }
+        t.ctl.dispose()
+      }
+    }
+  })
+})

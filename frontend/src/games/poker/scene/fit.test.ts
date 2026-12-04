@@ -12,7 +12,7 @@ const BOARD = ['QD', '9H', '4C', '2S', 'KH']
 
 /** Every seat in the hand with cards, a bet and chaos backs; the board, the pot, the discs, the fan
  * full, two chaos cards in my hand. `large`: the most chips a room holds (6 x 2000) on one seat and the pot. */
-function full(n: number, large: boolean, shown: boolean, deciding: number, threeMine = false): TableModel {
+function full(n: number, large: boolean, shown: boolean, deciding: number, threeMine = false, moved = false): TableModel {
   const total = 2000 * n
   const bets = Array.from({ length: n }, (_, k) => [120, 480, 1200, 60, 2000, 300][k]! * (large ? 1 : 0.25))
   const pot = large ? Math.round(total * 0.3) : 900
@@ -25,8 +25,11 @@ function full(n: number, large: boolean, shown: boolean, deciding: number, three
   const rest = total - seats.reduce((s, x) => s + x.chips + x.bet, 0) - pot
   seats[Math.min(2, n - 1)]!.chips += Math.max(0, rest)
   return {
-    n, me: 0, seats, board: BOARD, inverted: false, pot, button: 0, sb: 1 % n, bb: 2 % n,
+    n, me: 0, seats, board: moved ? BOARD.slice(0, 3) : BOARD, inverted: false, pot, button: 0, sb: 1 % n, bb: 2 % n,
     active: FAN, myChaos: threeMine ? ['poker.spy_card'] : ['poker.spy_card', 'poker.three_cards'], deciding, spied: null, spiedSeats: [], hand: 7,
+    // `moved`: on the flop, two Trocas and three Queimas in the pile and a Raio-X+'s two cards half out of the box
+    pile: moved ? [{ singed: false }, { singed: true }, { singed: false }, { singed: true }, { singed: true }] : [],
+    halfOut: moved ? ['JH', 'QS'] : [],
   }
 }
 
@@ -39,12 +42,12 @@ describe('the fit (spec F2 §7.3)', () => {
         const found: string[] = []
         for (let n = 2; n <= 6; n++) {
           for (const large of [false, true]) {
-            for (const [shown, threeMine] of [[false, false], [true, false], [false, true]] as const) {
+            for (const [shown, threeMine, moved] of [[false, false, false], [true, false, false], [false, true, false], [false, false, true]] as const) {
               for (let deciding = 0; deciding < n; deciding++) {
                 const scene = makeScene({ phone: layout === 'phone', size: [w, h] })
-                scene.placeModel(full(n, large, shown, deciding, threeMine))
+                scene.placeModel(full(n, large, shown, deciding, threeMine, moved))
                 for (const hit of touching(footprints(scene.world, scene.renderer.camera.scale))) {
-                  found.push(`n=${n}${large ? ' large' : ''}${shown ? ' shown' : ''}${threeMine ? ' three-mine' : ''} hourglass@${deciding}: ${hit}`)
+                  found.push(`n=${n}${large ? ' large' : ''}${shown ? ' shown' : ''}${threeMine ? ' three-mine' : ''}${moved ? ' moved' : ''} hourglass@${deciding}: ${hit}`)
                 }
               }
             }
