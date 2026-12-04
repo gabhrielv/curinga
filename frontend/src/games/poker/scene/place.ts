@@ -60,8 +60,9 @@ export function pilePose(w: World, k: number, askew: number): Pose {
   return { p: [b[0] - 0.18 - k * 0.015, 0.01 + k * 0.003, b[1] - 0.02 - k * 0.01], q: downQ(jitter + askew), s: 0.92 }
 }
 
-/** The Raio-X's k-th card, slid half out of the box toward the camera, raised on its lid (the mockup's
- * `halfOutPose`; on the phone it shows past the box's front, a Raio-X+'s second card a step on). */
+/** The Raio-X's k-th card, slid half out of the box, raised on its lid: on the desktop out of its left
+ * side (the mockup's `halfOutPose`), on the phone out of its front, clear of the board and the plates;
+ * a second seen card a step on. */
 export function halfOutPose(w: World, k: number): Pose {
   const t = boxTop(w)
   if (w.phone) return { p: [t[0] + k * 0.1, t[1] + 0.01 + k * 0.006, t[2] - 0.3 - k * 0.06], q: Q.mul(Q.axis(1, 0, 0, 0.1), downQ(0.06 * k)), s: 1 }
