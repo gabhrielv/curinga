@@ -1,4 +1,4 @@
-/** New chaos cards under the own-turn rules (wave 1 spec §11.2; DESIGN.md §12 "The cards on my own turn"):
+/** New chaos cards (wave 1 spec §11.2; DESIGN.md §12 "The cards on my own turn"):
  * before the bets of rounds 2, 5 and 8 the shoe sends one to each seat with room, one after the other.
  * Another's goes face down to its tag; mine stops on the stage to be read, then lies with the others. */
 
@@ -18,7 +18,6 @@ export function dealtTo(prev: BlackjackView, next: BlackjackView, plays: readonl
 }
 
 export async function newCards(st: Stage, prev: BlackjackView, next: BlackjackView, plays: readonly BlackjackPlayView[]): Promise<void> {
-  if (next.plays === undefined) return
   const seats = dealtTo(prev, next, plays), mine = seats.find((seat) => st.c.placeOf(seat) === 0)
   const flights: Promise<void>[] = []
   for (const seat of seats) {

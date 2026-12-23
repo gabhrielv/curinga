@@ -16,7 +16,7 @@ from pydantic import ValidationError
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.db.repositories import rooms as repo
-from app.engine.blackjack.events import BUST_INSURANCE, MOVING_TARGET
+from app.engine.blackjack.events import DRUNK_DEALER, GALA_ROUND, WHITE_FLAG
 from app.engine.blackjack.state import Action as BlackjackAction
 from app.engine.bots.poker import decide as poker_decide
 from app.engine.events.modes import EventsMode
@@ -432,21 +432,20 @@ async def test_the_21_takeover_still_plays_its_cards(app: FastAPI, steady: RoomS
     assert POKER.takeover_view is poker_takeover_view
     rooms = steady
     host = await make_user(app, "bj_absent")
-    # Chaos on, but the table never draws a Seguro: a drawn one (about 1 seed in 70 announces it
-    # at the start) would grant the whole table and leave the held copy unplayable all match.
-    config = BlackjackRoomConfig(seats=2, events_mode="chosen", chosen_events=(MOVING_TARGET,))
+    config = BlackjackRoomConfig(seats=2, events_mode="random")
     room, token = await rooms.create(host, config)
     conn = FakeConnection()
     await rooms.join(conn, host, token)
     await rooms.take_seat(conn, host, 0)
-    room.hands[f"user:{host.id}"] = (BUST_INSURANCE,)  # carried from the room's last match
+    # carried from the room's last match: one of the three fits some hand of ten rounds
+    room.hands[f"user:{host.id}"] = (GALA_ROUND, WHITE_FLAG, DRUNK_DEALER)
     await rooms.start_match(conn, host)
     await play_out(rooms, room, (conn, host))
     assert room.match is not None
     async with app.state.db.session() as session:
         logged = await repo.actions(session, room.match.id)
-    played = {"kind": "play_card", "seat": 0, "index": 0}
-    assert any(row.actor == "bot" and row.action == played for row in logged)
+    plays = [r.action for r in logged if r.actor == "bot" and r.action["kind"] == "play_card"]
+    assert any(action["seat"] == 0 for action in plays)
 
 
 def test_the_poker_takeover_view_hides_only_the_persons_cards() -> None:

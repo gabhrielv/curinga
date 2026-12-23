@@ -8,7 +8,7 @@ import { cardKey, makeWords } from './words'
 export function RoundPlays({ view, names }: { view: BlackjackView; names: string[] }) {
   const { t } = useTranslation()
   const words = useMemo(() => makeWords(t, String), [t])
-  const plays = view.plays?.filter((p) => !view.events.active.some((e) => e.id === p.id && e.owner === p.owner)) ?? []
+  const plays = view.plays.filter((p) => !view.events.active.some((e) => e.id === p.id && e.owner === p.owner))
   if (!plays.length) return null
   return (
     <ul aria-label={t('blackjack.plays')} className="flex flex-col items-center gap-1 text-center text-xs text-chaos-text">

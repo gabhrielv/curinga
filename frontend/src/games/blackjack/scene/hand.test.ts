@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { makeTable, OWN_SCENARIOS, type OwnScenarioName, type Table } from './harness'
+import { makeTable, SCENARIOS, type ScenarioName, type Table } from './harness'
 import { askHands, openHand } from './hand'
 import * as bets from './bets'
 import { chaosKey, faceDown, handKey } from './place'
@@ -8,8 +8,8 @@ import { PX, REFERENCE_SIZES } from './layout'
 
 let t: Table | null = null
 afterEach(() => { t?.ctl.dispose(); t = null })
-const place = (name: OwnScenarioName, i: number, size: readonly [number, number] = [390, 844]) => {
-  const s = OWN_SCENARIOS[name]
+const place = (name: ScenarioName, i: number, size: readonly [number, number] = [390, 844]) => {
+  const s = SCENARIOS[name]
   t = makeTable({ seat: s.seat, size })
   t.scene.snap(s.views[i]!, s.seat, [])
   t.stage.skip()
@@ -22,7 +22,7 @@ const boxOf = (table: Table, key: string) => {
   return { l: x - w / 2, r: x + w / 2, t: y - h / 2, b: y + h / 2, w, up: !faceDown(o.q), mint: o.mint, light: o.light }
 }
 
-describe('my chaos cards on the felt under the own-turn rules', () => {
+describe('my chaos cards on the felt', () => {
   it.each(REFERENCE_SIZES)('lie face up beside my cards, each figure in sight, at %i x %i', (w, h) => {
     const table = place('play_two_types', 8, [w, h])
     const [a, b] = [boxOf(table, chaosKey(0)), boxOf(table, chaosKey(1))]
@@ -75,7 +75,7 @@ describe('my chaos cards on the felt under the own-turn rules', () => {
   })
 
   it('stay open from a round to the next, and close when the hand changes', () => {
-    const table = place('gala_win', 6), s = OWN_SCENARIOS.gala_win
+    const table = place('gala_win', 6), s = SCENARIOS.gala_win
     openHand(table.stage, true)
     table.scene.snap(s.views[8]!, s.seat, [])
     expect(table.scene.table!.open).toBe(true)

@@ -4,7 +4,7 @@ import type { BlackjackPlayView, BlackjackView } from '../../../net/protocol'
 import { touching } from '../../kit/scene/fit'
 import type { CardObj } from '../../kit/scene/world'
 import { footprints } from './fit'
-import { expected, hand, makeTable, NAMES, OWN_SCENARIOS, type OwnScenarioName, type Table, tableOf, tableView } from './harness'
+import { expected, hand, makeTable, NAMES, SCENARIOS, type ScenarioName, type Table, tableOf, tableView } from './harness'
 import { STAGE_W } from './hand'
 import { CARD_W, PX, REFERENCE_SIZES } from './layout'
 import { EVENT } from './model'
@@ -19,21 +19,21 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const names = Object.keys(OWN_SCENARIOS) as OwnScenarioName[]
+const names = Object.keys(SCENARIOS) as ScenarioName[]
 const idle = async (t: Table) => { for (let i = 0; i < 2000 && t.ctl.busy; i++) await Promise.resolve() }
-const own = (name: OwnScenarioName, o: Parameters<typeof makeTable>[0] = {}) => {
-  const sc = OWN_SCENARIOS[name]
+const own = (name: ScenarioName, o: Parameters<typeof makeTable>[0] = {}) => {
+  const sc = SCENARIOS[name]
   return { sc, views: sc.views, t: makeTable({ seat: sc.seat, ...o }) }
 }
 /** A scenario told up to the view before `i`, its trace cleared: view `i` is the one under test. */
-const before = async (name: OwnScenarioName, i: number, o: Parameters<typeof makeTable>[0] = {}) => {
+const before = async (name: ScenarioName, i: number, o: Parameters<typeof makeTable>[0] = {}) => {
   const s = own(name, o)
   await s.t.feed(s.views.slice(0, i))
   s.t.beats.length = 0
   return s
 }
 /** The view a play_card step gives. */
-const playAt = (name: OwnScenarioName) => OWN_SCENARIOS[name].steps.findIndex((s) => s.includes('play_card'))
+const playAt = (name: ScenarioName) => SCENARIOS[name].steps.findIndex((s) => s.includes('play_card'))
 const steps = (t: Table) => t.beats.map((b) => (b.text ? `${b.step}:${b.text}` : b.step))
 const flying = (t: Table): CardObj | undefined => [...t.scene.world.cards.values()].find((c) => c.key.startsWith('fly:'))
 
@@ -226,7 +226,7 @@ describe('a card of mine', () => {
     const at = playAt('faceup_mine'), { t, views } = await before('faceup_mine', at)
     await t.feed([views[at]!])
     const shown = tableOf(t.scene)
-    expect(shown.hole).toBe('frost')
+    expect(shown.frost).toBe(true)
     expect(shown.dealer).toEqual(['TC', null])
     expect(shown.objects.mirror).toBe(true)
     // it turns for everyone at the settlement
@@ -275,7 +275,7 @@ describe('a card of mine', () => {
     const { t, views } = own('play_two_types'), at = playAt('play_two_types')
     await t.feed(views.slice(0, at + 2))
     const shown = tableOf(t.scene)
-    expect([shown.hole, shown.objects.mirror, shown.objects.coupe]).toEqual(['frost', true, true])
+    expect([shown.frost, shown.objects.mirror, shown.objects.coupe]).toEqual([true, true, true])
   })
 })
 
@@ -303,7 +303,7 @@ describe('a collective card', () => {
   })
 
   it('played as the last move, it rules the settlement and is gone with the round', async () => {
-    const at = OWN_SCENARIOS.curse_three_rounds.steps.lastIndexOf('5:play_card:blackjack.moving_target:choice=19')
+    const at = SCENARIOS.curse_three_rounds.steps.lastIndexOf('5:play_card:blackjack.moving_target:choice=19')
     const { t, views } = await before('curse_three_rounds', at)
     await t.feed([views[at]!])
     const order = steps(t), dial = order.filter((s) => s.startsWith('dial:'))
@@ -321,7 +321,7 @@ describe('the Limite móvel hits every hand on the felt', () => {
     expect(said).toEqual(['say:s0:falls 11', 'say:s1:bust 20'])
     const order = steps(t)
     expect(order.indexOf('dial:19')).toBeLessThan(order.indexOf('say:s0:falls 11'))
-    expect(t.scene.print!.lines.map((l) => l.text)).toEqual(['LIMITE 19 · SEM BLACKJACK', 'O DEALER PARA EM 15', ''])
+    expect(t.scene.print!.lines.map((l) => l.text)).toEqual(['LIMITE 19 · SEM BLACKJACK', 'O DEALER PARA EM 15'])
     // each is told once: the bust is not said again as a stand
     expect(order.filter((s) => s.startsWith('stand') || s.startsWith('bust'))).toEqual(['bust:s1'])
     expect(tableOf(t.scene)).toEqual(expected(views[at]!, 2))
@@ -359,13 +359,14 @@ describe('the Limite móvel hits every hand on the felt', () => {
   })
 })
 
-describe('the cartouche under the own-turn rules', () => {
+describe('the cartouche', () => {
   const last = (t: Table) => t.cartouches.at(-1)!
 
   it('says the round while no rule of the table is on, and nothing of what comes next', async () => {
     const { t, views } = own('gala_win')
     await t.feed(views.slice(0, 9))
-    expect(last(t)).toMatchObject({ on: false, round: true, name: 'round 3/10', desc: 'house rules', next: null })
+    expect(last(t)).toMatchObject({ on: false, round: true, name: 'round 3/10', desc: 'house rules' })
+    expect(last(t)).not.toHaveProperty('next')
   })
 
   it('names the rule and who played it', async () => {

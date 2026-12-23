@@ -34,11 +34,11 @@ async def _finished(app: FastAPI, rooms: RoomService, name: str) -> RoomRuntime:
 
 
 async def _age(app: FastAPI, room: RoomRuntime) -> None:
-    """Pretend the match was played before F2 (rules version 1)."""
+    """Pretend the match was played under the version before this one."""
     assert room.match is not None
     async with app.state.db.session() as session:
         await session.execute(
-            update(Match).where(Match.id == room.match.id).values(rules_version=1)
+            update(Match).where(Match.id == room.match.id).values(rules_version=RULES_VERSION - 1)
         )
         await session.commit()
 
@@ -49,7 +49,7 @@ async def test_a_new_match_records_the_current_rules(app: FastAPI, services: Any
     assert room.match is not None
     async with app.state.db.session() as session:
         row = await repo.get_match(session, room.match.id)
-    assert row is not None and row.rules_version == RULES_VERSION == 9
+    assert row is not None and row.rules_version == RULES_VERSION == 10
     assert (await verify_match(app.state.db, room.match.id)).message == "verificado"
 
 

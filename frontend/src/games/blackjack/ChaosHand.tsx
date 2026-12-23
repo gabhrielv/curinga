@@ -7,7 +7,7 @@ import { baseId, whyNot } from './scene/why'
 import { cardKey } from './words'
 
 /**
- * The desktop's chaos hand under the own-turn rules (DESIGN.md §12): each card with its whole rule, and
+ * The desktop's chaos hand (DESIGN.md §12): each card with its whole rule, and
  * how to play it, or why not now. A card that takes a number has a button for each; one that may go to
  * more than one of my hands asks which. The Seguro sits with the actions, once a card busts my hand.
  */
@@ -26,7 +26,7 @@ export function ChaosHand({ view, send }: { view: BlackjackView; send: (action: 
       <h3 className="text-sm font-bold">{t(discarding ? 'blackjack.discardTitle' : 'blackjack.chaosHand')}</h3>
       <ul className="mt-1 grid gap-2 sm:grid-cols-2">
         {you.chaos_hand.map((id, index) => {
-          const name = t(`${cardKey('face', id)}.name`), why = whyNot(view, index), needs = you.needs?.[index]
+          const name = t(`${cardKey('face', id)}.name`), why = whyNot(view, index), needs = you.needs[index]
           const inBar = baseId(id) === EVENT.insurance
           const which = asking?.index === index && asking.held === held && why === null ? needs?.hand : undefined
           return (

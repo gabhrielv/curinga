@@ -10,7 +10,7 @@ import type { CardObj } from '../../kit/scene/world'
 import { expected, makeScene, makeTable, NAMES, SCENARIOS, type ScenarioName, tableOf, type Table, WORDS } from './harness'
 import { dealerKey, dealerPose, faceCell, faceDown, handKey, jokerValueOf, STAKE_KEY, stagePose, stakePose } from './place'
 import { myLines } from './labels'
-import { HOUSE_RULES, printLines } from './print'
+import { printLines } from './print'
 
 beforeEach(() => { vi.useFakeTimers(); gsap.ticker.remove(gsap.updateRoot) })
 afterEach(() => {
@@ -169,11 +169,11 @@ describe('the controller stages each view on the table', () => {
     expect(t.beats.filter((b) => ['hole', 'mine', 'sweep'].includes(b.step)).map((b) => b.sig)).toEqual([true, true, true])
     expect(tableOf(t.scene)).toEqual(expected(views[5]!, 1))
 
-    // the round's end of moving_19 with three bets queued behind it: the bets are snapped
-    const b = table('moving_19')
-    await b.t.feed(b.views.slice(0, 12))
+    // the round's end of curse_three_rounds with three bets queued behind it: the bets are snapped
+    const b = table('curse_three_rounds')
+    await b.t.feed(b.views.slice(0, 13))
     b.t.beats.length = 0
-    for (const v of b.views.slice(12, 16)) b.t.ctl.apply(v, {})
+    for (const v of b.views.slice(13, 17)) b.t.ctl.apply(v, {})
     await b.t.playAll()
     expect(steps(b.t, 'snap')).toHaveLength(1)
   })
@@ -290,8 +290,8 @@ describe('the hole card and the felt', () => {
   }
 
   // every card seen through whole rounds: the deal, the turns, a surrender (mine and a bot's), a split,
-  // the five-card fan, the joker, the settlement and the sweep
-  for (const name of ['hit_stand_win', 'split_both_win', 'flag_me', 'flag_bot', 'free_split_four', 'five_cards', 'joker_dealt'] as const) {
+  // the five-card fan, the joker, the Seguro, the new chaos cards, the settlement and the sweep
+  for (const name of ['hit_stand_win', 'split_both_win', 'flag_mine_last', 'flag_bot', 'free_split_4', 'five_win', 'joker_hit', 'insurance_bust', 'deal_round_2'] as const) {
     it(`no card sinks into the felt through ${name}, the sweep and the surrender included`, async () => {
       const { t, views } = table(name)
       let lo = Infinity, worst = '', i = 0, idle = 0
@@ -387,44 +387,33 @@ describe('the others\' turns on the middle stage', () => {
     expect(steps(o.t, 'onStage').map((b) => b.text)).toEqual(['s1 sideways'])
   })
 
-  it('the insurance sends the last card back to the shoe and the token goes', async () => {
-    const { t, views } = table('insurance_on_bust')
+  it('the Seguro sends the last card back to the shoe', async () => {
+    const { t, views } = table('insurance_bust')
     await t.feed(views.slice(0, 10))
-    expect(tableOf(t.scene).seats[2]!.token).toBe(true)
     t.beats.length = 0
-    await t.feed([views[10]!]) // I use it: the 9 goes back
-    expect(steps(t, 'insurance').map((b) => [b.text, b.cards])).toEqual([['s2', ['9S']]])
+    await t.feed([views[10]!]) // I play it on the bust: the king goes back
+    expect(steps(t, 'insurance').map((b) => [b.text, b.cards])).toEqual([['s2', ['KS']]])
     expect(t.scene.world.cards.get(handKey(2, 0, 2))).toBeUndefined()
-    expect(tableOf(t.scene).seats[2]!.token).toBe(false)
     expect(t.cartouches.some((c) => c.message === 'insured')).toBe(true)
-  })
-
-  it('the SEGURO tokens fly from the shoe to every seat that gained a use', async () => {
-    const { t, views } = table('insurance_granted')
-    await t.feed(views.slice(0, 12))
-    t.beats.length = 0
-    await t.feed([views[12]!]) // the round ends: Seguro de estouro gives everyone a use
-    expect(steps(t, 'token').map((b) => b.text).sort()).toEqual(['s0', 's1', 's2', 's3', 's4', 's5'])
-    expect(tableOf(t.scene).seats.every((s) => s.token)).toBe(true)
   })
 })
 
 describe('chaos as objects', () => {
-  it('the cursed card scorches when dealt to a seat, the shoe smokes while the event lasts, and a cursed card dealt to the crupiê shows nothing', async () => {
-    const { t, views } = table('cursed_to_me')
-    await t.feed(views.slice(0, 9))
+  it('the cursed card scorches when dealt to a seat, the shoe smokes while the curse lasts, and a cursed card dealt to the crupiê shows nothing', async () => {
+    const { t, views } = table('cursed_split')
+    await t.feed(views.slice(0, 6))
     // the shoe smokes, in mint
     t.scene.world.parts.length = 0
     t.scene.step(0.5)
     expect(t.scene.world.parts.some((p) => p.kind === 5 && (p.mintK ?? 0) > 0)).toBe(true)
     t.beats.length = 0
-    await t.feed([views[9]!]) // I hit the cursed 7
-    expect(steps(t, 'curse').map((b) => [b.text, b.cards])).toEqual([['s2', ['7S']]])
-    expect(t.scene.world.cards.get(handKey(2, 0, 2))!.burn).toBe(-1)
+    await t.feed([views[6]!]) // I am dealt the cursed 8
+    expect(steps(t, 'curse').map((b) => [b.text, b.cards])).toEqual([['s2', ['8S']]])
+    expect(t.scene.world.cards.get(handKey(2, 0, 0))!.burn).toBe(-1)
     expect(t.cartouches.some((c) => c.message === 'marked me')).toBe(true)
-    // the event ends: no smoke
-    const off = table('two_active_one_queued')
-    await off.t.feed(off.views.slice(0, 2))
+    // the curse over: no smoke
+    const off = table('curse_three_rounds')
+    await off.t.feed(off.views.slice(0, 40))
     off.t.scene.world.parts.length = 0
     off.t.scene.step(0.5)
     expect(off.t.scene.world.parts.some((p) => p.kind === 5)).toBe(false)
@@ -443,111 +432,38 @@ describe('chaos as objects', () => {
     expect(t.scene.world.cards.get(handKey(2, 1, 0))!.burn).toBe(0)
   })
 
-  it('the moving target turns the dial a number at a time and reprints both lines', async () => {
-    const { t, views } = table('moving_19')
-    await t.feed(views.slice(0, 12))
+  it('the Limite móvel turns the dial a number at a time and reprints both lines, and both go back with the round', async () => {
+    const { t, views } = table('limit_19_table')
+    await t.feed(views.slice(0, 8))
     t.beats.length = 0
     const prints = t.scene.renderer.prints.length
-    await t.feed([views[12]!]) // the round ends: Limite móvel 19 enters
+    await t.feed([views[8]!]) // I play it: 19
     expect(steps(t, 'dial').map((b) => b.text)).toEqual(['20', '19'])
     expect(steps(t, 'reprint').map((b) => b.text)).toEqual(['first+second'])
-    expect(t.scene.renderer.prints.slice(prints).map((p) => p.burn)).toEqual([true])
-    expect(tableOf(t.scene).print).toEqual(printLines(19, 15, null, HOUSE_RULES, WORDS.print))
+    expect(t.scene.renderer.prints.slice(prints)[0]!.burn).toBe(true)
+    expect(tableOf(t.scene).print).toEqual(printLines(19, 15, null, WORDS.print))
     t.beats.length = 0
-    await t.feed(views.slice(13, 34)) // round 2, then the event expires at the end of it
+    await t.feed(views.slice(9)) // the round ends
     expect(steps(t, 'dial').map((b) => b.text)).toEqual(['20', '21'])
     expect(tableOf(t.scene).dial).toBeNull()
+    expect(tableOf(t.scene).print).toEqual(printLines(21, 17, null, WORDS.print))
   })
 
-  it('the drunk dealer\'s cards land askew and the glass stands by the shoe', async () => {
+  it('the drunk dealer\'s cards lie askew and the glass stands by the shoe', async () => {
     const { t, views } = table('drunk_18')
-    await t.feed(views.slice(0, 12))
+    await t.feed(views.slice(0, 9))
     t.beats.length = 0
-    await t.feed([views[12]!]) // Dealer bêbado enters
+    await t.feed([views[9]!]) // I play it
     expect(steps(t, 'glass')).toHaveLength(1)
     expect(steps(t, 'reprint').map((b) => b.text)).toEqual(['second'])
     expect(t.scene.table!.glass).toBe(1)
-    const deal = views.findIndex((v, i) => i > 12 && v.phase === 'playing')
-    await t.feed(views.slice(13, deal + 1))
     const c = t.scene.layout!, up = t.scene.world.cards.get(dealerKey(0))!
     const straight = dealerPose(c, 0, 2, true, false, false)
     expect(Math.hypot(up.p[0] - straight.p[0], up.p[2] - straight.p[2]) + Math.abs(yawOf(up.q) - yawOf(straight.q))).toBeGreaterThan(0.01)
   })
 
-  it('the gala reprints the first arc in mint and fills the third, and both burn back when it ends', async () => {
-    const { t, views } = table('gala_activation')
-    const gala = (v: (typeof views)[number]) => v.events.active.some((e) => e.id === 'blackjack.gala_round')
-    const enter = views.findIndex(gala), leave = views.findIndex((v, i) => i > enter && !gala(v))
-    await t.feed(views.slice(0, enter))
-    t.beats.length = 0
-    let prints = t.scene.renderer.prints.length
-    await t.feed([views[enter]!])
-    expect(steps(t, 'reprint').map((b) => b.text)).toEqual(['first+third'])
-    expect(t.scene.renderer.prints.slice(prints).map((p) => p.burn)).toEqual([true])
-    expect(tableOf(t.scene).print).toEqual([{ text: 'BLACKJACK PAGA 3 PARA 1', ink: 'mint' }, { text: 'O DEALER PARA EM 17', ink: 'gold' }, { text: 'VITÓRIA PAGA 2 PARA 1', ink: 'mint' }])
-    expect(t.scene.model!.rules.gala).toBe(true)
-    await t.feed(views.slice(enter + 1, leave))
-    t.beats.length = 0
-    prints = t.scene.renderer.prints.length
-    await t.feed([views[leave]!])
-    expect(steps(t, 'reprint').map((b) => b.text)).toEqual(['first+third'])
-    expect(t.scene.renderer.prints.slice(prints).map((p) => p.burn)).toEqual([true])
-    expect(tableOf(t.scene).print).toEqual(printLines(21, 17, null, HOUSE_RULES, WORDS.print))
-  })
-
-  it('two events share the third arc', async () => {
-    const { t, views } = table('flag_and_five')
-    const both = views.findIndex((v) => v.events.active.length === 2)
-    await t.feed(views.slice(0, both + 1))
-    expect(tableOf(t.scene).print[2]).toEqual({ text: 'RENDIÇÃO · 5 CARTAS VENCEM', ink: 'mint' })
-    expect(t.scene.model!.rules).toMatchObject({ surrender: true, five: true })
-  })
-
-  it("the gala brings the champagne bucket and warms the lamp, and the next boundary takes them away", async () => {
-    const { t, views } = table('gala_activation')
-    const gala = (v: (typeof views)[number]) => v.events.active.some((e) => e.id === 'blackjack.gala_round')
-    const enter = views.findIndex(gala), leave = views.findIndex((v, i) => i > enter && !gala(v))
-    await t.feed(views.slice(0, enter))
-    const L = t.scene.world.lamp, frame = () => { t.scene.renderer.keepFrames = true; t.scene.frame(1 / 60); return t.scene.renderer.frames.at(-1)! }
-    expect(t.scene.table!.objects.bucket).toBe(0)
-    expect(frame().draws.some((d) => d.mesh === 'bucket')).toBe(false)
-    t.beats.length = 0
-    await t.feed([views[enter]!])
-    expect(steps(t, 'bucket')).toHaveLength(1)
-    expect(t.scene.table!.objects.bucket).toBe(1)
-    expect(L.tcol).toEqual([1.0, 0.8, 0.5])
-    // the bucket stands under the shoe with the crushed ice in it, a soft mint light under it
-    const f = frame(), [bx, bz] = t.scene.layout!.objects.bucket
-    expect(f.draws.find((d) => d.mesh === 'bucket')!.items[0]!.p).toEqual([bx, 0, bz])
-    expect(f.draws.some((d) => d.mesh === 'ice' && d.glass)).toBe(true)
-    expect(f.marks!.some(([x, z, , k]) => x === bx && z === bz && Math.abs(k! - 2.26) < 1e-9)).toBe(true)
-    // the lamp's colour has eased toward the gala's gold over the staging; it eases, it never jumps
-    expect(L.col[2]).toBeLessThan(0.6)
-    L.col = [1.0, 0.86, 0.66]
-    t.scene.step(0.1)
-    expect(L.col[2]).toBeLessThan(0.66)
-    expect(L.col[2]).toBeGreaterThan(0.6)
-    await t.feed(views.slice(enter + 1, leave))
-    expect(t.scene.table!.objects.bucket).toBe(1)
-    t.beats.length = 0
-    await t.feed([views[leave]!])
-    expect(t.scene.table!.objects.bucket).toBe(0)
-    expect(L.tcol).toEqual([1.0, 0.86, 0.66])
-    expect(frame().draws.some((d) => d.mesh === 'bucket')).toBe(false)
-  })
-
-  it('a view that opens on the gala places the bucket and the lamp\'s tint at once', () => {
-    const t = makeTable({ seat: 2 })
-    t.scene.snap(SCENARIOS.gala_win.views[0]!, 2, NAMES)
-    expect(t.scene.table!.objects.bucket).toBe(1)
-    expect(t.scene.world.lamp.tcol).toEqual([1.0, 0.8, 0.5])
-    t.scene.snap(SCENARIOS.hit_stand_win.views[0]!, 2, NAMES)
-    expect(t.scene.table!.objects.bucket).toBe(0)
-    expect(t.scene.world.lamp.tcol).toEqual([1.0, 0.86, 0.66])
-  })
-
   it('my fifth card under the five-card rule opens my hand into a fan, shines it and stamps "5 cartas"', async () => {
-    const { t, views } = table('five_cards')
+    const { t, views } = table('five_win')
     const fifth = views.findIndex((v) => v.seats[2]!.hands[0]?.five_card)
     await t.feed(views.slice(0, fifth))
     expect(steps(t, 'five')).toEqual([])
@@ -568,7 +484,7 @@ describe('chaos as objects', () => {
   })
 
   it('a five-card hand that ends the round still fans and stamps, then settles', async () => {
-    const { t, sc, views } = table('five_cards_ends_round')
+    const { t, sc, views } = table('five_ends_round')
     await t.feed(views.slice(0, -1))
     t.beats.length = 0
     await t.feed(views.slice(-1))
@@ -579,14 +495,13 @@ describe('chaos as objects', () => {
     expect(tableOf(t.scene)).toEqual(expected(views.at(-1)!, sc.seat))
   })
 
-  it('reduced motion lands the bucket and the fan at once', async () => {
-    const gala = table('gala_activation', { reduced: true })
-    const enter = gala.views.findIndex((v) => v.events.active.some((e) => e.id === 'blackjack.gala_round'))
+  it('reduced motion lands the coupe and the fan at once', async () => {
     // no time passes: each view is applied and the table is idle
-    const at = async (t: Table, vs: (typeof gala.views)) => { for (const v of vs) { t.ctl.apply(v, {}); await idle(t) } }
-    await at(gala.t, gala.views.slice(0, enter + 1))
-    expect(gala.t.scene.table!.objects.bucket).toBe(1)
-    const five = table('five_cards', { reduced: true })
+    const at = async (t: Table, vs: (typeof SCENARIOS)[ScenarioName]['views']) => { for (const v of vs) { t.ctl.apply(v, {}); await idle(t) } }
+    const gala = table('gala_win', { reduced: true })
+    await at(gala.t, gala.views.slice(0, 10))
+    expect(gala.t.scene.table!.objects.coupe).toBe(1)
+    const five = table('five_win', { reduced: true })
     const fifth = five.views.findIndex((v) => v.seats[2]!.hands[0]?.five_card)
     await at(five.t, five.views.slice(0, fifth + 1))
     expect(steps(five.t, 'five')).toHaveLength(1)
@@ -594,77 +509,56 @@ describe('chaos as objects', () => {
   })
 
   it('reduced motion: my surrender lifts and waves no flag, and still ends equal to the view', async () => {
-    const { t, sc, views } = table('flag_me', { reduced: true })
-    const i = views.findIndex((v) => v.seats[2]!.hands[0]?.surrendered)
-    for (const v of views.slice(0, i + 1)) { t.ctl.apply(v, {}); await idle(t) }
+    const { t, sc, views } = table('flag_mine_last', { reduced: true })
+    for (const v of views) { t.ctl.apply(v, {}); await idle(t) }
     expect(steps(t, 'surrender')).toHaveLength(1)
     const O = t.scene.table!.objects
-    expect(O.flag).toBe(1)
-    expect([O.flagUp, O.flagWave, O.flagLift]).toEqual([0, 0, 0])
-    expect(tableOf(t.scene)).toEqual(expected(views[i]!, sc.seat))
+    expect([O.flag, O.flagUp, O.flagWave, O.flagLift]).toEqual([0, 0, 0, 0])
+    expect(tableOf(t.scene)).toEqual(expected(views.at(-1)!, sc.seat))
   })
 
-  it('the deal lights a dot of the five-card rule as each of my cards lands', async () => {
-    const { t, views } = table('five_cards')
-    const deal = views.findIndex((v) => v.phase === 'playing')
-    await t.feed(views.slice(0, deal))
-    const prints = t.scene.renderer.prints.length
-    await t.feed([views[deal]!])
-    // one repaint per card of mine (the reconcile then finds nothing new to paint)
-    expect(t.scene.renderer.prints.slice(prints).map((p) => p.burn)).toEqual([false, false])
+  it('my five-card rule lights a dot for each card my hand already holds, and one more as each lands', async () => {
+    const { t, views } = table('five_win')
+    await t.feed(views.slice(0, 9))
+    expect(t.scene.model!.marks.fiveLit).toBe(0)
+    await t.feed([views[9]!])
     expect(t.scene.model!.marks.fiveLit).toBe(2)
+    const prints = t.scene.renderer.prints.length
+    await t.feed([views[10]!])
+    // one repaint for the card (the reconcile then finds nothing new to paint)
+    expect(t.scene.renderer.prints.slice(prints).map((p) => p.burn)).toEqual([false])
+    expect(t.scene.model!.marks.fiveLit).toBe(3)
   })
 
-  it('the white flag comes in by my circle waving, stands still, and goes when the event ends', async () => {
-    const { t, views } = table('flag_activation')
-    const on = (v: (typeof views)[number]) => v.events.active.some((e) => e.id === 'blackjack.white_flag')
-    const enter = views.findIndex(on), leave = views.findIndex((v, i) => i > enter && !on(v))
-    await t.feed(views.slice(0, enter))
+  it('my surrender: the flag comes in and waves, my cards go to the crupiê, half my bet comes back, and the round settles after it', async () => {
+    const { t, sc, views } = table('flag_mine_last')
+    await t.feed(views.slice(0, -1))
     t.beats.length = 0
-    await t.feed([views[enter]!])
-    expect(steps(t, 'flag')).toHaveLength(1)
-    const O = t.scene.table!.objects
-    expect(O.flag).toBe(1)
-    // at rest it waves no more: the wave runs down with the clock
-    expect(O.flagWave).toBe(0)
-    O.flagWave = 1
-    t.scene.step(0.4)
-    expect(O.flagWave).toBeCloseTo(0.6, 6)
-    await t.feed(views.slice(enter + 1, leave + 1))
-    expect(O.flag).toBe(0)
-  })
-
-  it('my surrender: the flag lifts and waves, my cards go to the crupiê, half my bet comes back to my balance', async () => {
-    const { t, sc, views } = table('flag_me')
-    const i = views.findIndex((v) => v.seats[2]!.hands[0]?.surrendered)
-    await t.feed(views.slice(0, i))
-    t.beats.length = 0
+    t.ladderLog.length = 0
     t.balances.length = 0
     t.gains.length = 0
-    t.ctl.apply(views[i]!, {})
-    await t.tick(0.25)
-    expect(t.scene.table!.objects.flagLift).toBeGreaterThan(0.5)
-    expect(t.scene.table!.objects.flagWave).toBeGreaterThan(1)
+    const end = views.at(-1)!
+    let lift = 0, wave = 0
+    t.ctl.apply(end, {})
+    for (let i = 0; i < 400 && t.ctl.busy; i++) {
+      await t.tick(0.05)
+      const O = t.scene.table!.objects
+      lift = Math.max(lift, O.flagLift); wave = Math.max(wave, O.flagWave)
+    }
     await t.playAll()
-    expect(steps(t, 'surrender').map((b) => b.text)).toEqual(['s2'])
-    // 25 to the bank, 25 back: my balance runs from my chips less my bet up by the refund
-    expect(t.balances).toEqual([[950, 975]])
-    expect(t.gains).toEqual([-25])
+    expect([lift > 0.5, wave > 1]).toEqual([true, true])
+    const order = t.beats.map((b) => b.step)
+    expect(steps(t, 'surrender').map((b) => b.text)).toEqual(['s5'])
+    expect(order.indexOf('surrender')).toBeLessThan(order.indexOf('hole'))
     expect(t.cartouches.some((c) => c.message === 'msg rendeu 25')).toBe(true)
-    // my cards and my chips are off the table; my lines say so
-    const snap = tableOf(t.scene)
-    expect(snap.seats[2]!.hands).toEqual([])
-    expect(snap.piles).toEqual([0, 0, 0, 0, 0])
-    expect(snap).toEqual(expected(views[i]!, sc.seat))
-    expect(myLines(t.scene.model!, 10, WORDS)).toEqual(['Aposta 50', 'Rendeu'])
-    // the flag settles back down
-    expect(t.scene.table!.objects.flagLift).toBe(0)
-    // the round's end: no rung for my hand, and my balance does not run again
-    t.balances.length = 0
-    await t.feed(views.slice(i + 1))
+    // no rung for a hand given up, and my balance runs once: up by the refund, to the view's chips
     expect(t.ladderLog.filter((b) => b.step === 'rung')).toEqual([])
-    expect(t.balances).toEqual([])
-    expect(tableOf(t.scene)).toEqual(expected(views.at(-1)!, sc.seat))
+    expect(t.balances).toEqual([[950, 975]])
+    expect(end.seats[5]!.chips).toBe(975)
+    expect(t.gains).toEqual([-25])
+    // the flag goes with the hand
+    expect([t.scene.table!.objects.flag, t.scene.table!.objects.flagLift]).toEqual([0, 0])
+    expect(tableOf(t.scene)).toEqual(expected(end, sc.seat))
   })
 
   it("a bot's surrender: Rende on its tag, its cards on the middle stage, then to the crupiê, and what came back on its tag", async () => {
@@ -674,7 +568,7 @@ describe('chaos as objects', () => {
     t.beats.length = 0
     await t.feed([views[i]!])
     expect(steps(t, 'surrender').map((b) => b.text)).toEqual(['s0'])
-    expect(steps(t, 'say').map((b) => b.text)).toEqual(['s0:rende', 's0:rendeu 25'])
+    expect(steps(t, 'say').map((b) => b.text)).toEqual(['s0:plays blackjack.white_flag', 's0:rende', 's0:rendeu 25'])
     expect(steps(t, 'onStage').map((b) => b.text)).toEqual(['s0 surrender'])
     const order = t.beats.map((b) => b.step)
     expect(order.indexOf('onStage')).toBeLessThan(order.indexOf('surrender'))
@@ -689,6 +583,8 @@ describe('chaos as objects', () => {
     const w = t.scene.world, c = t.scene.layout!
     const [a, b] = [0, 1].map((k) => w.cards.get(handKey(0, 0, k))!)
     t.ctl.apply(views[i]!, {})
+    // its Bandeira branca is shown first; then it gives the hand up
+    for (let n = 0; n < 200 && !steps(t, 'say').some((b) => b.text === 's0:rende'); n++) await t.tick(0.02)
     // on the stage: apart, face up, at the stage's line
     await t.tick(0.55)
     const sp = stagePose(c)
@@ -702,26 +598,9 @@ describe('chaos as objects', () => {
     await t.playAll()
   })
 
-  it('stages my surrender and the settlement from one view', async () => {
-    const { t, sc, views } = table('flag_ends_round')
-    await t.feed(views.slice(0, -1))
-    t.beats.length = 0
-    t.ladderLog.length = 0
-    t.balances.length = 0
-    const end = views.at(-1)!
-    await t.feed([end])
-    const order = t.beats.map((b) => b.step)
-    expect(steps(t, 'surrender').map((b) => b.text)).toEqual(['s5'])
-    expect(order.indexOf('surrender')).toBeLessThan(order.indexOf('hole'))
-    // a surrendered hand plays no rung at the settlement, and my balance runs once, to the view's chips
-    expect(t.ladderLog.filter((b) => b.step === 'rung')).toEqual([])
-    expect(t.balances).toEqual([[950, end.seats[5]!.chips]])
-    expect(tableOf(t.scene)).toEqual(expected(end, sc.seat))
-  })
-
   it("a dot of the five-card rule lit by a card repaints my circle without burning", async () => {
-    const { t, views } = table('five_cards')
-    const five = (v: (typeof views)[number]) => v.events.active.some((e) => e.id === 'blackjack.five_card_rule')
+    const { t, views } = table('five_win')
+    const five = (v: (typeof views)[number]) => v.plays.some((e) => e.id === 'blackjack.five_card_rule')
     const dealt = views.findIndex((v) => five(v) && (v.seats[2]!.hands[0]?.cards.length ?? 0) === 2)
     const fifth = views.findIndex((v) => five(v) && v.seats[2]!.hands[0]?.cards.length === 5)
     await t.feed(views.slice(0, dealt + 1))
@@ -734,53 +613,12 @@ describe('chaos as objects', () => {
     expect(after.every((p) => !p.burn)).toBe(true)
   })
 
-  it('Carta virada and Curinga say in the cartouche whom a played card serves', async () => {
-    const mine = table('face_up_mine'), other = table('face_up_other')
-    for (const { t, views } of [mine, other]) await t.feed(views.slice(0, views.findIndex((v) => v.events.active.some((e) => e.id === 'blackjack.face_up')) + 1))
-    expect(mine.t.cartouches.at(-1)).toMatchObject({ name: 'blackjack.face_up', desc: 'short blackjack.face_up me' })
-    expect(other.t.cartouches.at(-1)).toMatchObject({ name: 'blackjack.face_up', desc: 'short blackjack.face_up other' })
-  })
-
-  it('two active events read as one cartouche, and the pill names who played and how many wait', async () => {
-    const { t, views } = table('two_active_one_queued')
-    await t.feed(views.slice(0, 1))
-    const c = t.cartouches.at(-1)!
-    expect(c.name).toBe('tiny blackjack.drunk_dealer18 + tiny blackjack.moving_target19')
-    expect(c.desc).toBe('Line blackjack.drunk_dealer · line blackjack.moving_target')
-    expect(c.next).toBe(`next blackjack.cursed_card · ${NAMES[4]!.name} · 0`)
-    // one active: its name and short line
-    const one = table('cursed_to_me')
-    await one.t.feed(one.views.slice(0, 1))
-    expect(one.t.cartouches.at(-1)).toMatchObject({ name: 'blackjack.cursed_card', desc: 'short blackjack.cursed_card', next: null })
-  })
-
-  it('a card played by a bot shows on the stage with its plate, then flies to the cartouche', async () => {
-    const { t, views } = table('play_card_bot')
-    await t.feed(views.slice(0, 1))
-    t.beats.length = 0
-    const fires = t.cartouches.at(-1)!.fire
-    await t.feed([views[1]!])
-    expect(steps(t, 'played').map((b) => [b.text, b.cards, b.sig])).toEqual([['s0', ['blackjack.bust_insurance'], false]])
-    expect(steps(t, 'say').map((b) => b.text)).toContain('s0:plays blackjack.bust_insurance')
-    const order = t.beats.map((b) => b.step)
-    expect(order.indexOf('played')).toBeLessThan(order.indexOf('cartouche'))
-    expect(t.cartouches.at(-1)!.fire).toBeGreaterThan(fires)
-    expect(t.cartouches.at(-1)!.next).toBe(`next blackjack.bust_insurance · ${NAMES[0]!.name} · 0`)
-    // mine leaves my fan for the cartouche
-    const me = table('play_card_me')
-    await me.t.feed(me.views.slice(0, 1))
-    me.t.beats.length = 0
-    await me.t.feed([me.views[1]!])
-    expect(steps(me.t, 'played').map((b) => [b.text, b.cards, b.sig])).toEqual([['s2', ['blackjack.moving_target'], true]])
-    expect(me.t.cartouches.at(-1)!.next).toBe('next blackjack.moving_target · you · 0')
-  })
-
   it('the Draft\'s card stands in the crupiê\'s box', async () => {
     const { t, views } = table('draft_revealed')
     await t.feed(views.slice(0, 12))
     t.beats.length = 0
     await t.feed([views[12]!])
-    // whichever card the Draft drew (from the rooms' ten 21 cards since rules_version 8)
+    // whichever card the Draft drew (from the rooms' ten 21 cards)
     const drawn = views[12]!.draft.stake!
     expect(steps(t, 'stake').map((b) => b.cards)).toEqual([[drawn]])
     const card = t.scene.world.cards.get(STAKE_KEY)!, pose = stakePose(t.scene.layout!)
@@ -820,7 +658,7 @@ describe('the table\'s whole run', () => {
   }, 60_000)
 
   it('reduced motion: no shake, zoom or flying chips, the print swaps, and the table still ends equal to the view', async () => {
-    for (const name of ['others_hit_double_bust_split', 'moving_19', 'insurance_granted', 'flag_me', 'flag_bot', 'flag_ends_round'] as const) {
+    for (const name of ['others_hit_double_bust_split', 'limit_19_table', 'insurance_bust', 'flag_bot', 'flag_mine_last'] as const) {
       const { t, sc, views } = table(name, { reduced: true })
       for (const v of views) {
         t.ctl.apply(v, {})
@@ -859,14 +697,14 @@ describe('the table\'s whole run', () => {
 })
 
 describe('my discard and the pause', () => {
-  it('my discard scorches the card where it stands, and the fan closes up without it', async () => {
+  it('my discard scorches the card where it stands, and the others close up without it', async () => {
     const { t, views } = table('draft_won_fourth_card', { reduced: true })
-    await t.feed(views.slice(0, 25)) // the match ends: my hand holds four
+    await t.feed(views.slice(0, 26)) // the match ends: my hand holds four
     expect(t.scene.model!.myChaos).toHaveLength(4)
-    await t.feed([views[25]!]) // I discarded the first
+    await t.feed([views[26]!]) // I discarded the first
     expect(steps(t, 'discarded').map((b) => [b.text, b.cards])).toEqual([['0', ['blackjack.moving_target']]])
     expect([...t.scene.world.cards.keys()].filter((k) => k.startsWith('burn:'))).toEqual([])
-    expect(t.scene.model!.myChaos).toEqual(views[25]!.you!.chaos_hand)
+    expect(t.scene.model!.myChaos).toEqual(views[26]!.you!.chaos_hand)
     expect(t.cartouches.some((c) => c.message === 'discarded blackjack.moving_target')).toBe(true)
   })
 
@@ -887,7 +725,6 @@ describe('my discard and the pause', () => {
 })
 
 describe('Divisão livre: the blade, the small circles, up to four hands of mine', () => {
-  const FREE = 'blackjack.free_split'
   /** The pile of my hand h under the Divisão livre: my circle, then the small circles in order. */
   const pileOf = (t: Table, h: number) => (h === 0 ? 0 : t.scene.world.N + h)
   const shown = (t: Table) => t.scene.world.piles.bet.map((p) => p.shown)
@@ -898,29 +735,8 @@ describe('Divisão livre: the blade, the small circles, up to four hands of mine
     await t.playAll()
   }
 
-  it('the blade slides out of the shoe and lies down by my circle, and goes when the event ends', async () => {
-    const { t, views } = table('free_activation')
-    const on = (v: (typeof views)[number]) => v.events.active.some((e) => e.id === FREE)
-    const enter = views.findIndex(on), leave = views.findIndex((v, i) => i > enter && !on(v))
-    await t.feed(views.slice(0, enter))
-    t.beats.length = 0
-    const O = t.scene.table!.objects, c = t.scene.layout!
-    const flight: [number, number][] = []
-    await watch(t, views[enter]!, () => { if (O.bladeAt) flight.push([O.bladeAt.p[0], O.bladeAt.p[2]]) })
-    // in flight from the shoe to its place by my circle
-    expect(flight.length).toBeGreaterThan(3)
-    const near = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!)
-    expect(near(flight[0]!, [c.shoe[0], c.shoe[1]])).toBeLessThan(near(flight[0]!, c.objects.blade))
-    expect(near(flight.at(-1)!, c.objects.blade)).toBeLessThan(0.3)
-    expect(O.blade).toBe(1)
-    expect(steps(t, 'blade').map((b) => b.text)).toEqual(['in'])
-    expect(O.bladeAt).toBeNull()
-    await t.feed(views.slice(enter + 1, leave + 1))
-    expect(O.blade).toBe(0)
-  })
-
-  it('my free split of two different cards: the blade parts them with a mint spark, the small circle burns in, my second stack goes into it', async () => {
-    const { t, sc, views } = table('free_split_differ')
+  it('the blade comes in by my circle, parts my two different cards with a mint spark, the small circle burns in and my second stack goes into it', async () => {
+    const { t, sc, views } = table('free_split_4')
     await t.feed(views.slice(0, 9))
     t.beats.length = 0
     const prints = t.scene.renderer.prints.length
@@ -929,25 +745,20 @@ describe('Divisão livre: the blade, the small circles, up to four hands of mine
     await watch(t, views[9]!, () => { if (O.bladeAt) closest = Math.min(closest, Math.abs(O.bladeAt.p[0] - mid[0])) })
     // it went to my cards, between the two
     expect(closest).toBeLessThan(0.5)
-    expect(steps(t, 'blade').map((b) => b.text)).toEqual(['spark'])
-    expect(t.scene.table!.objects.bladeAt).toBeNull()
+    expect(steps(t, 'blade').map((b) => b.text)).toEqual(['in', 'spark'])
+    expect([O.blade, O.bladeAt]).toEqual([1, null])
     // the new small circle burns into the felt
     expect(t.scene.renderer.prints.slice(prints).some((p) => p.burn)).toBe(true)
     expect(shown(t)[pileOf(t, 1)]).toBe(50)
     expect(shown(t)[t.scene.world.N]).toBe(0)
     expect(tableOf(t.scene)).toEqual(expected(views[9]!, sc.seat))
-  })
-
-  it("a bot's free split of two different cards says Divide livre on its tag", async () => {
-    const { t, views } = table('free_split_differ')
-    await t.feed(views.slice(0, 12))
-    t.beats.length = 0
-    await t.feed([views[12]!])
-    expect(steps(t, 'say').map((b) => b.text)).toContain('s3:freeSplit 17')
+    // the blade goes with the round
+    await t.feed(views.slice(10))
+    expect(O.blade).toBe(0)
   })
 
   it('four hands of mine: the one in play large in my band, the others small on a row above with their plates, each stack in its own circle', async () => {
-    const { t, sc, views } = table('free_split_four')
+    const { t, sc, views } = table('free_split_4')
     await t.feed(views.slice(0, 13))
     const c = t.scene.layout!, w = t.scene.world
     const at = (h: number, k = 0) => w.cards.get(handKey(2, h, k))!
@@ -957,8 +768,8 @@ describe('Divisão livre: the blade, the small circles, up to four hands of mine
     for (const h of [0, 2, 3]) { expect(at(h).p[2]).toBeCloseTo(c.row.z, 3); expect(at(h).s).toBeCloseTo(c.row.sc, 6) }
     expect(at(0).p[0]).toBeLessThan(at(2).p[0])
     expect(at(2).p[0]).toBeLessThan(at(3).p[0])
-    expect(tableOf(t.scene).myPlates).toEqual(['Mão 1 · 18', null, 'Mão 3 · 17', 'Mão 4 · 18'])
-    expect(myLines(t.scene.model!, 10, WORDS)).toEqual(['Mão 2 de 4 · 18'])
+    expect(tableOf(t.scene).myPlates).toEqual(['Mão 1 · 15', null, 'Mão 3 · 9', 'Mão 4 · 14'])
+    expect(myLines(t.scene.model!, 10, WORDS)).toEqual(['Mão 2 de 4 · 14'])
     expect([0, 1, 2, 3].map((h) => shown(t)[pileOf(t, h)])).toEqual([50, 50, 50, 50])
     // the next hand comes down large, the finished one goes up small: they slide, not jump
     let between = false
@@ -992,7 +803,7 @@ describe('Divisão livre: the blade, the small circles, up to four hands of mine
   })
 
   it('my small circles burn away when the round is swept', async () => {
-    const { t, views } = table('free_split_differ')
+    const { t, views } = table('free_split_4')
     await t.feed(views.slice(0, -1))
     const prints = t.scene.renderer.prints.length
     await t.feed([views.at(-1)!])
@@ -1001,7 +812,7 @@ describe('Divisão livre: the blade, the small circles, up to four hands of mine
   })
 
   it('my four hands settle one by one, each large in my band while its rung plays', async () => {
-    const { t, sc, views } = table('free_split_four')
+    const { t, sc, views } = table('free_split_4')
     await t.feed(views.slice(0, -1))
     t.ladderLog.length = 0
     await t.feed([views.at(-1)!])
@@ -1009,8 +820,8 @@ describe('Divisão livre: the blade, the small circles, up to four hands of mine
     expect(tableOf(t.scene)).toEqual(expected(views.at(-1)!, sc.seat))
   })
 
-  it('reduced motion: the blade, the split and four hands land at once and end equal to the view', async () => {
-    for (const name of ['free_activation', 'free_split_four', 'free_split_middle'] as const) {
+  it('reduced motion: the split and four hands land at once and end equal to the view', async () => {
+    for (const name of ['free_split_4', 'free_split_middle'] as const) {
       const { t, sc, views } = table(name, { reduced: true })
       for (const v of views) {
         t.ctl.apply(v, {})
@@ -1031,141 +842,57 @@ describe('Carta virada and the Curinga', () => {
   }
   const jokerValue = jokerValueOf
 
-  it("Carta virada for everyone: the hole card comes face up with a mint edge and no peek; on the crupiê's turn it only lights", async () => {
-    const { t, views } = table('face_up_all')
-    await t.feed(views.slice(0, 6))
-    t.beats.length = 0
-    await t.feed([views[6]!])
-    const o = hole(t)
-    expect([faceDown(o.q), o.code, o.mint]).toEqual([false, '7H', 1])
-    expect(steps(t, 'peek')).toEqual([])
-    expect(steps(t, 'deal')[0]!.cards).toContain('7H')
-    expect(steps(t, 'mirror').map((b) => b.text)).toEqual(['glint'])
-    await t.feed(views.slice(7, 12))
-    t.beats.length = 0
-    // until it has lit (the sweep then takes every card face down)
-    let down = false
-    await watch(t, views[12]!, () => { const c = t.scene.world.cards.get(dealerKey(1)); if (!steps(t, 'hole').length && c?.vis && faceDown(c.q)) down = true })
-    expect(down).toBe(false)
-    expect(steps(t, 'hole').map((b) => b.text)).toEqual(['lit'])
-  })
-
-  it("my Carta virada: the hole card lies face down as frosted glass with its face behind it, the cartouche says only I see it; on the crupiê's turn the glass clears, then it turns", async () => {
-    const { t, views } = table('face_up_mine')
-    await t.feed(views.slice(0, 6))
-    t.beats.length = 0
-    await t.feed([views[6]!])
-    const o = hole(t)
-    expect([faceDown(o.q), o.cell, o.burn, o.mint]).toEqual([true, faceCell('7H'), 1, 0.8])
-    expect(t.cartouches.some((c) => c.message === 'short blackjack.face_up me')).toBe(true)
-    // the house still peeks under its ten
-    expect(steps(t, 'peek')).toHaveLength(1)
-    await t.feed(views.slice(7, 12))
+  it("my Carta virada: the hole card lies face down as frosted glass with its face behind it; on the crupiê's turn the glass clears, then it turns", async () => {
+    const { t, views } = table('faceup_mine')
+    await t.feed(views.slice(0, 9))
+    expect([faceDown(hole(t).q), hole(t).burn, hole(t).mint]).toEqual([true, 0, 0])
+    await t.feed([views[9]!])
+    const o = hole(t), code = views[9]!.dealer.cards[1]!
+    expect([faceDown(o.q), o.cell, o.burn, o.mint]).toEqual([true, faceCell(code), 1, 0.8])
+    await t.feed(views.slice(10, 13))
     let clearFirst: boolean | null = null
-    await watch(t, views[12]!, () => { const c = t.scene.world.cards.get(dealerKey(1)); if (clearFirst === null && c?.vis && !faceDown(c.q)) clearFirst = c.burn === 0 })
+    await watch(t, views[13]!, () => { const c = t.scene.world.cards.get(dealerKey(1)); if (clearFirst === null && c?.vis && !faceDown(c.q)) clearFirst = c.burn === 0 })
     expect(clearFirst).toBe(true)
   })
 
-  it("the crupiê's natural under the Carta virada: open, it shows at once with no peek; frosted, the glass clears before it turns", async () => {
-    for (const [shown, bends] of [['all', false], ['you', true]] as const) {
-      const sc = SCENARIOS.dealer_natural
-      const views = sc.views.map((v) => (v.phase === 'betting' && !v.last_round ? { ...v, dealer: { ...v.dealer, hole_shown: shown } } : v))
-      const t = makeTable({ seat: sc.seat })
-      await t.feed(views.slice(0, 6))
-      t.beats.length = 0
-      let bent = false, turnedFrosted = false
-      await watch(t, views[6]!, () => {
-        const c = t.scene.world.cards.get(dealerKey(1))
-        if (!c?.vis || steps(t, 'sweep').length) return
-        if (c.bend > 0.5) bent = true
-        if (!faceDown(c.q) && c.burn > 0) turnedFrosted = true
-      })
-      expect(steps(t, 'peek').map((b) => b.text), shown).toEqual(['natural'])
-      expect(bent, shown).toBe(bends)
-      expect(steps(t, 'hole').map((b) => b.text), shown).toEqual(shown === 'all' ? [] : ['fast'])
-      expect(turnedFrosted, shown).toBe(false)
-    }
-  })
-
-  it("another seat's Carta virada: an ordinary back for me, and the mirror by the crupiê's box", async () => {
-    const { t, views } = table('face_up_other')
-    await t.feed(views.slice(0, 7))
+  it("another seat's Carta virada: an ordinary back for me, and no mirror of mine", async () => {
+    const { t, views } = table('faceup_bot')
+    await t.feed(views.slice(0, views.findIndex((v) => v.plays.length) + 1))
     const o = hole(t)
     expect([faceDown(o.q), o.cell === o.back, o.burn, o.mint]).toEqual([true, true, 0, 0])
-    expect(t.cartouches.some((c) => c.message?.includes('face_up'))).toBe(false)
-    expect(t.scene.table!.objects.mirror).toBe(1)
+    expect(t.scene.table!.objects.mirror).toBe(0)
   })
 
   it("the frosted hole card keeps its face out of other seats' frames", () => {
-    const v = SCENARIOS.face_up_mine.views[6]!
+    const v = SCENARIOS.faceup_mine.views[9]!, face = faceCell(v.dealer.cards[1]!)
     const frame = (seat: number, view: typeof v) => {
       const scene = makeScene()
       scene.snap(view, seat, NAMES)
       return buildDraws(scene.world, scene.table!, scene.layout!.scale).filter((d) => d.mesh === 'card').flatMap((d) => d.items)
     }
     // mine: face down, its face's cell behind the frost
-    expect(frame(2, v).some((it) => it.a?.[0] === faceCell('7H') && it.b?.[3] === 1)).toBe(true)
+    expect(frame(2, v).some((it) => it.a?.[0] === face && it.b?.[3] === 1)).toBe(true)
     // seat 3's view of the same table: the hole card hidden, nothing of its face anywhere
-    const theirs: typeof v = { ...v, you: { ...v.you!, seat: 3 }, dealer: { ...v.dealer, cards: ['TC'], hidden: 1, hole_shown: null, total: 10 } }
-    expect(frame(3, theirs).some((it) => it.a?.[0] === faceCell('7H'))).toBe(false)
+    const theirs: typeof v = { ...v, you: { ...v.you!, seat: 3 }, dealer: { ...v.dealer, cards: [v.dealer.cards[0]!], hidden: 1, hole_shown: null, total: 10 } }
+    expect(frame(3, theirs).some((it) => it.a?.[0] === face)).toBe(false)
   })
 
-  it('the Curinga: my joker leaves the shoe with the bell, shows 11 at the deal, then clicks down to 7 a step at a time after the 9', async () => {
-    const { t, views } = table('joker_dealt')
-    await t.feed(views.slice(0, 6))
-    const O = t.scene.table!.objects, joker = () => t.scene.world.cards.get(handKey(2, 0, 0))!
-    let swung = false
-    await watch(t, views[6]!, () => { if (O.bellSwing > 0) swung = true })
-    expect(swung).toBe(true)
-    expect(jokerValue(joker().cell)).toBe(11)
-    await t.feed(views.slice(7, 9))
+  it('the Curinga: my hand draws the joker, and it shows the value it counts', async () => {
+    const { t, views } = table('joker_hit')
+    await t.feed(views.slice(0, 10))
     t.beats.length = 0
-    const seen: number[] = []
-    await watch(t, views[9]!, () => { const v = jokerValue(joker().cell); if (seen.at(-1) !== v) seen.push(v) })
-    expect(seen).toEqual([11, 10, 9, 8, 7])
-    expect(steps(t, 'joker').map((b) => b.text)).toEqual(['s2:7'])
+    await t.feed([views[10]!]) // TS 6C and the joker: 21
+    const joker = () => t.scene.world.cards.get(handKey(2, 0, 2))!
+    expect(steps(t, 'joker').map((b) => b.text)).toEqual(['s2:5'])
+    expect(jokerValue(joker().cell)).toBe(5)
     // a snap shows the value at once
     const snap = makeScene()
-    snap.snap(views[9]!, 2, NAMES)
-    expect(jokerValue(snap.world.cards.get(handKey(2, 0, 0))!.cell)).toBe(7)
+    snap.snap(views[10]!, 2, NAMES)
+    expect(jokerValue(snap.world.cards.get(handKey(2, 0, 2))!.cell)).toBe(5)
   })
 
-  it("the bots' jokers click too, each in its own column", async () => {
-    const { t, sc, views } = table('joker_bot')
-    await t.feed(views.slice(0, 8))
-    t.beats.length = 0
-    await t.feed([views[8]!])
-    expect(steps(t, 'joker').map((b) => b.text)).toEqual(['s0:3'])
-    expect(tableOf(t.scene)).toEqual(expected(views[8]!, sc.seat))
-  })
-
-  it('the Curinga and a king sign as a blackjack', async () => {
-    const { t, views } = table('joker_natural')
-    await t.feed(views.slice(0, -1))
-    t.ladderLog.length = 0
-    await t.feed([views.at(-1)!])
-    expect(t.ladderLog.filter((b) => b.step === 'rung').map((b) => b.text)).toEqual(['blackjack'])
-  })
-
-  it('the bell comes in with the Curinga and goes when it ends; the mirror with the Carta virada', async () => {
-    for (const [id, obj, beat] of [['blackjack.joker', 'bell', 'bell'], ['blackjack.face_up', 'mirror', 'mirror']] as const) {
-      // joker_activation's event, renamed for the mirror
-      const views = SCENARIOS.joker_activation.views.map((v) => ({ ...v, events: { ...v.events, active: v.events.active.map((e) => ({ ...e, id })) } }))
-      const t = makeTable({ seat: 2 })
-      const on = (v: (typeof views)[number]) => v.events.active.length > 0
-      const enter = views.findIndex(on), leave = views.findIndex((v, i) => i > enter && !on(v))
-      await t.feed(views.slice(0, enter))
-      t.beats.length = 0
-      await t.feed([views[enter]!])
-      expect(steps(t, beat).map((b) => b.text), id).toEqual(['in'])
-      expect(t.scene.table!.objects[obj], id).toBe(1)
-      await t.feed(views.slice(enter + 1, leave + 1))
-      expect(t.scene.table!.objects[obj], id).toBe(0)
-    }
-  })
-
-  it('reduced motion: the open hole card, the frost and the jokers land at once and end equal to the view', async () => {
-    for (const name of ['face_up_all', 'face_up_mine', 'joker_dealt', 'joker_bot'] as const) {
+  it('reduced motion: the frost and the joker land at once and end equal to the view', async () => {
+    for (const name of ['faceup_mine', 'faceup_bot', 'joker_hit'] as const) {
       const { t, sc, views } = table(name, { reduced: true })
       for (const v of views) {
         t.ctl.apply(v, {})

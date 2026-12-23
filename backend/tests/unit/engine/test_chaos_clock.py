@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 import pytest
 
 from app.engine.blackjack.rules import BlackjackRules
@@ -154,17 +152,9 @@ def test_the_defaults_keep_the_21_and_poker_clock() -> None:
     assert (state.clock_steps, state.grace) == (10, 0)
 
 
-def test_every_21_card_now_uses_the_random_trigger() -> None:
-    assert {c.trigger.kind for c in CATALOG.for_game("blackjack")} == {"random"}
-
-
-def test_the_21_never_announces_at_the_start_of_its_last_round() -> None:
-    rules = BlackjackRules()
-    one = BlackjackConfig(seats=2, total_rounds=1, events_mode=EventsMode.RANDOM)
-    for n in range(200):
-        state = rules.setup(one, seed(n))
-        assert state.scheduler.pending == () and state.scheduler.quiet == 0
-    two = replace(one, total_rounds=2)
-    rolled = [rules.setup(two, seed(n)).scheduler for n in range(400)]
-    assert all(s.quiet == (0 if s.pending else 1) for s in rolled)
-    assert 0.05 < sum(1 for s in rolled if s.pending) / len(rolled) < 0.16
+def test_the_21_has_no_clock() -> None:
+    """Its cards are dealt into hands and played on a turn (rules version 10): nothing is drawn."""
+    assert {c.trigger.kind for c in CATALOG.for_game("blackjack")} == {"never"}
+    for mode in EventsMode:
+        state = BlackjackRules().setup(BlackjackConfig(seats=2, events_mode=mode), seed(1))
+        assert state.scheduler.pool == () and state.scheduler.pending == ()

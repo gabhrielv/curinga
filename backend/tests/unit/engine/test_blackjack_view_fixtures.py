@@ -18,10 +18,8 @@ from app.engine.blackjack.events import (
     CURSED_CARD,
     DRUNK_DEALER,
     FACE_UP,
-    FIVE_CARD_RULE,
     FREE_SPLIT,
     GALA_ROUND,
-    JOKER_CARD,
     MOVING_TARGET,
     WHITE_FLAG,
 )
@@ -202,81 +200,11 @@ def _others(sc: Scenario) -> None:
     assert [len(h["cards"]) for h in my_hands(sc)] == [2]
 
 
-def _insurance_on_bust(sc: Scenario) -> None:
-    busted = after(sc, "2:hit")
-    hand = my_seat(sc, busted)["hands"][0]
-    assert hand["bust_pending"] and not hand["busted"]
-    assert busted["you"]["legal"] == ["use_insurance", "accept_bust"]
-    used = after(sc, "2:use_insurance")
-    assert len(my_seat(sc, used)["hands"][0]["cards"]) == 2
-    assert my_seat(sc, used)["insurance_uses"] == 0
-    assert not {"double", "split"} & set(used["you"]["legal"])
-    assert outcomes(sc) != ["bust"]
-
-
-def _insurance_voluntary(sc: Scenario) -> None:
-    three = my_seat(sc, after(sc, "2:hit"))["hands"][0]
-    assert len(three["cards"]) == 3 and not three["bust_pending"] and not three["busted"]
-    used = after(sc, "2:use_insurance")
-    assert len(my_seat(sc, used)["hands"][0]["cards"]) == 2
-    assert not {"double", "split"} & set(used["you"]["legal"])
-    assert len(my_hands(sc)[0]["cards"]) == 3
-
-
-def _activation(
-    card_id: str, check: Callable[[Scenario, View], None]
-) -> Callable[[Scenario], None]:
-    """Announced in round 1, active in round 2, gone in round 3."""
-
-    def run(sc: Scenario) -> None:
-        one, two, three = (in_round(sc, r)[0] for r in (1, 2, 3))
-        assert ids(one["events"]["pending"]) == [card_id] and not one["events"]["active"]
-        assert ids(two["events"]["active"]) == [card_id] and not two["events"]["pending"]
-        assert not three["events"]["active"] and three["target"] == 21
-        assert three["dealer_threshold"] == 17
-        check(sc, two)
-
-    return run
-
-
-def _moving_19(sc: Scenario, two: View) -> None:
-    assert two["target"] == 19 and two["dealer_threshold"] == 15
-    assert two["events"]["active"][0]["params"] == {"target": 19}
-    assert outcomes(sc, 2) == ["blackjack"]  # a two-card 19 is the natural
-
-
-def _moving_25(sc: Scenario, two: View) -> None:
-    assert two["target"] == 25 and two["dealer_threshold"] == 21
-    assert not results(sc)[2]["dealer"]["peeked"]  # no natural at 25
-
-
-def _drunk_18(sc: Scenario, two: View) -> None:
-    assert two["dealer_threshold"] == 18
-    assert two["events"]["active"][0]["params"]["variant"] == "hit_to_18"
-    dealer = results(sc)[2]["dealer"]
-    assert len(dealer["cards"]) == 3  # it drew on its 17
-
-
-def _drunk_15(sc: Scenario, two: View) -> None:
-    assert two["dealer_threshold"] == 15
-    assert two["events"]["active"][0]["params"]["variant"] == "stand_on_15"
-    dealer = results(sc)[2]["dealer"]
-    assert len(dealer["cards"]) == 2 and dealer["total"] == 15  # it stood on 15
-
-
-def _cursed_to_me(sc: Scenario) -> None:
-    assert ids(sc["views"][0]["events"]["active"]) == [CURSED_CARD]
-    assert my_seat(sc, after(sc, "2:hit"))["hands"][0]["cursed_at"] == 2
-    (hand,) = my_hands(sc)
-    assert hand["cursed_at"] == 2 and hand["toll"] == hand["bet"] == 50
-    assert hand["outcome"] == "win" and hand["delta"] == 0  # +50 less the toll
-
-
 def _cursed_to_dealer(sc: Scenario) -> None:
     assert ids(sc["views"][0]["events"]["active"]) == [CURSED_CARD]
     for view in sc["views"]:
         assert all(h["cursed_at"] is None for s in view["seats"] for h in s["hands"])
-    assert all(h["toll"] == 0 for s in mine_all(sc) for h in s["hands"])
+    assert all(h["toll"] == 0 for s in results(sc)[3]["seats"] for h in s["hands"])
 
 
 def _cursed_split(sc: Scenario) -> None:
@@ -284,55 +212,7 @@ def _cursed_split(sc: Scenario) -> None:
     assert dealt["cursed_at"] == 0
     split = my_seat(sc, after(sc, "2:split"))["hands"]
     assert [h["cursed_at"] for h in split] == [0, None]
-    assert [(h["cursed_at"], h["toll"]) for h in my_hands(sc)] == [(0, 50), (None, 0)]
-
-
-def _insurance_granted(sc: Scenario) -> None:
-    one, two = in_round(sc, 1)[0], in_round(sc, 2)[0]
-    assert ids(one["events"]["pending"]) == [BUST_INSURANCE]
-    assert all(s["insurance_uses"] == 0 for s in one["seats"])
-    assert all(s["insurance_uses"] == 1 for s in two["seats"])
-    assert my_seat(sc, after(sc, "2:hit"))["hands"][0]["bust_pending"]
-
-
-def _two_active_one_queued(sc: Scenario) -> None:
-    first = sc["views"][0]
-    assert ids(first["events"]["active"]) == [DRUNK_DEALER, MOVING_TARGET]
-    assert ids(first["events"]["pending"]) == [CURSED_CARD]
-    assert first["target"] == 19 and first["dealer_threshold"] == 18
-    assert [e["owner"] for e in first["events"]["active"]] == [None, 1]
-    two = in_round(sc, 2)[0]
-    assert ids(two["events"]["active"]) == [CURSED_CARD] and not two["events"]["pending"]
-
-
-def _play_card_me(sc: Scenario) -> None:
-    step = f"2:play_card:{MOVING_TARGET}"
-    played = after(sc, step)
-    assert before(sc, step)["you"]["chaos_hand"] == [MOVING_TARGET, DRUNK_DEALER]
-    assert played["you"]["chaos_hand"] == [DRUNK_DEALER]
-    assert [(e["id"], e["owner"]) for e in played["events"]["pending"]] == [(MOVING_TARGET, 2)]
-    assert ids(in_round(sc, 2)[0]["events"]["active"]) == [MOVING_TARGET]
-
-
-def _play_gala_me(sc: Scenario) -> None:
-    # a wave card from my hand in a room (rules_version 8): my win in round 2 pays 2 to 1
-    step = f"2:play_card:{GALA_ROUND}"
-    played = after(sc, step)
-    assert before(sc, step)["you"]["chaos_hand"] == [GALA_ROUND, MOVING_TARGET]
-    assert played["you"]["chaos_hand"] == [MOVING_TARGET]
-    assert [(e["id"], e["owner"]) for e in played["events"]["pending"]] == [(GALA_ROUND, 2)]
-    assert ids(in_round(sc, 2)[0]["events"]["active"]) == [GALA_ROUND]
-    mine = next(s for s in in_round(sc, 3)[0]["last_round"]["seats"] if s["seat"] == 2)
-    assert mine["hands"][0]["outcome"] == "win" and mine["delta"] == 2 * mine["bet"]
-
-
-def _play_card_bot(sc: Scenario) -> None:
-    played = after(sc, f"0:play_card:{BUST_INSURANCE}")
-    assert [(e["id"], e["owner"]) for e in played["events"]["pending"]] == [(BUST_INSURANCE, 0)]
-    assert played["seats"][0]["chaos_hand_size"] == 0
-    assert all(s["chaos_hand"] is None for v in sc["views"] for s in v["seats"])
-    two = in_round(sc, 2)[0]
-    assert [s["insurance_uses"] for s in two["seats"]] == [1, 0, 0, 0, 0, 0]
+    assert [(h["cursed_at"], h["toll"]) for h in my_hands(sc, 3)] == [(0, 50), (None, 0)]
 
 
 def _draft_revealed(sc: Scenario) -> None:
@@ -391,139 +271,125 @@ def _events_off(sc: Scenario) -> None:
     assert betting["you"]["chaos_hand"] == [MOVING_TARGET, BUST_INSURANCE]
     assert betting["you"]["playable_cards"] == [] and "play_card" not in betting["you"]["legal"]
     assert betting["draft"]["enabled"] is False
-    assert all(not v["events"]["active"] and not v["events"]["pending"] for v in sc["views"])
+    assert all(not v["events"]["active"] and not v["plays"] for v in sc["views"])
 
 
-# ------------------------------------------------------------------ the wave 1 cards
-def _gala(sc: Scenario, two: View) -> None:
-    assert results(sc)[2]["win_multiplier"] == 2 and results(sc)[1]["win_multiplier"] == 1
+# ------------------------------------------------------------------ the chaos cards, on a turn
+def last(sc: Scenario) -> dict[str, Any]:
+    settled: dict[str, Any] = sc["views"][-1]["last_round"]
+    return settled
 
 
-def _gala_win(sc: Scenario) -> None:
-    assert results(sc)[1]["win_multiplier"] == 2
-    (hand,) = my_hands(sc)
-    assert hand["outcome"] == "win" and hand["delta"] == 2 * hand["bet"]
+def _settles(*expected: tuple[str, int]) -> Callable[[Scenario], None]:
+    """My hands of the last settled round: outcome and chips."""
+
+    def check(sc: Scenario) -> None:
+        hands = last(sc)["seats"][sc["seat"]]["hands"]
+        assert [(h["outcome"], h["delta"]) for h in hands] == list(expected)
+        assert any(step.startswith(f"{sc['seat']}:play_card") for step in sc["steps"])
+
+    return check
 
 
-def _gala_blackjack(sc: Scenario) -> None:
-    (hand,) = my_hands(sc)
-    assert hand["outcome"] == "blackjack" and hand["delta"] == 3 * hand["bet"]
+def _bot_plays(card_id: str, seat: int) -> Callable[[Scenario], None]:
+    def check(sc: Scenario) -> None:
+        step = next(s for s in sc["steps"] if "play_card" in s)
+        assert step.split(":")[:3] == [str(seat), "play_card", card_id]
+        assert all(s["chaos_hand"] is None for v in sc["views"] for s in v["seats"])
+
+    return check
 
 
-def _flag(sc: Scenario, two: View) -> None:
-    assert "surrender" not in sc["views"][0]["you"]["legal"]
+def _deal_round_2(sc: Scenario) -> None:
+    sizes = [[s["chaos_hand_size"] for s in sc["views"][i]["seats"]] for i in (0, -1)]
+    assert sizes == [[2, 0, 1, 0, 0, 0], [2, 1, 2, 1, 1, 1]]
 
 
-def _flag_me(sc: Scenario) -> None:
-    asked = before(sc, "2:surrender")
-    assert "surrender" in asked["you"]["legal"]
-    hand = my_seat(sc, after(sc, "2:surrender"))["hands"][0]
-    assert hand["surrendered"] and hand["stood"] and hand["refund"] == 25
-    (out,) = my_hands(sc)
-    assert out["outcome"] == "surrender" and out["refund"] == 25 and out["delta"] == -25
+def _limit_19(sc: Scenario) -> None:
+    step = f"2:play_card:{MOVING_TARGET}:choice=19"
+    one, two = before(sc, step), after(sc, step)
+    totals = [[s["hands"][0]["total"] for s in v["seats"]][:3] for v in (one, two)]
+    assert totals == [[21, 20, 17], [11, 20, 17]] and two["seats"][1]["hands"][0]["busted"]
+    assert (one["target"], two["target"], two["dealer_threshold"]) == (21, 19, 15)
 
 
-def _flag_bot(sc: Scenario) -> None:
-    assert "0:surrender" in sc["steps"]
-    bot = results(sc)[1]["seats"][0]["hands"][0]
-    assert bot["outcome"] == "surrender" and bot["refund"] == 25
+def _limit_25(sc: Scenario) -> None:
+    two = after(sc, f"2:play_card:{MOVING_TARGET}:choice=25")
+    assert (two["target"], two["dealer_threshold"]) == (25, 21)
+    assert last(sc)["seats"][0]["hands"][0]["outcome"] != "blackjack"
 
 
-def _flag_ends_round(sc: Scenario) -> None:
-    # my surrender is the round's last action: its view already settled the round
-    i = sc["steps"].index("5:surrender")
-    assert "surrender" in sc["views"][i - 1]["you"]["legal"]
-    view = sc["views"][i]
-    assert view["phase"] == "betting" and view["last_round"]["round"] == 1
-    (out,) = my_hands(sc)
-    assert out["outcome"] == "surrender" and out["refund"] == 25 and out["delta"] == -25
+def _curse_three_rounds(sc: Scenario) -> None:
+    left = {v["round"]: [e["remaining"] for e in v["events"]["active"]] for v in sc["views"]}
+    assert left == {3: [3], 4: [2], 5: [1], 6: [], 7: []}
+    (hand,) = my_hands(sc, 4)
+    assert hand["cursed_at"] == 2 and hand["toll"] == hand["bet"] == 50
 
 
-def _flag_and_five(sc: Scenario) -> None:
-    assert ids(sc["views"][0]["events"]["active"]) == [WHITE_FLAG, FIVE_CARD_RULE]
+def _face_up_mine(sc: Scenario) -> None:
+    dealer = after(sc, f"2:play_card:{FACE_UP}")["dealer"]
+    assert dealer["hole_shown"] == "you" and dealer["hidden"] == 0
 
 
-def _free(sc: Scenario, two: View) -> None:
-    assert ids(two["events"]["active"]) == [FREE_SPLIT]
+def _face_up_bot(sc: Scenario) -> None:
+    _bot_plays(FACE_UP, 0)(sc)
+    assert all(v["dealer"]["hole_shown"] is None for v in sc["views"])
 
 
-def _free_split_differ(sc: Scenario) -> None:
-    split = before(sc, "2:split")
-    assert [c[0] for c in my_seat(sc, split)["hands"][0]["cards"]] == ["K", "7"]
-    assert [h["cards"] for h in my_hands(sc)] == [["KS", "9S"], ["7D", "TD"]]
+def _flag_mine_last(sc: Scenario) -> None:
+    """My flag is the round's last action: its view already settled the round."""
+    view = after(sc, f"5:play_card:{WHITE_FLAG}")
+    assert view["phase"] == "betting" and view["last_round"]["round"] == 3 and view["plays"] == []
+    assert [p["owner"] for p in view["last_round"]["plays"]] == [5]
+    (hand,) = view["last_round"]["seats"][5]["hands"]
+    assert (hand["outcome"], hand["refund"], hand["delta"]) == ("surrender", 25, -25)
 
 
-def _free_split_four(sc: Scenario) -> None:
-    assert sc["steps"].count("2:split") == 3 and len(my_hands(sc)) == 4
+def _free_split_4(sc: Scenario) -> None:
+    dealt = my_seat(sc, before(sc, f"2:play_card:{FREE_SPLIT}"))["hands"][0]["cards"]
+    assert [c[0] for c in dealt] == ["8", "T"]
     four = next(v for v in sc["views"] if len(my_seat(sc, v)["hands"]) == 4)
     assert "split" not in four["you"]["legal"]  # four hands is the most
 
 
 def _free_split_middle(sc: Scenario) -> None:
-    splits = [i for i, step in enumerate(sc["steps"]) if step == "2:split"]
-    third = sc["views"][splits[2] - 1]
-    assert (
-        third["turn"] == {"seat": sc["seat"], "hand": 1} and len(my_seat(sc, third)["hands"]) == 3
-    )
-    assert [h["cards"] for h in my_hands(sc)] == [
-        ["8S", "TD"],
-        ["8D", "9S"],
-        ["8C", "TH"],
-        ["8H", "TS"],
-    ]
+    at = [i for i, step in enumerate(sc["steps"]) if step == "2:split"][-1]
+    third = sc["views"][at - 1]
+    assert third["turn"] == {"seat": 2, "hand": 1} and len(my_seat(sc, third)["hands"]) == 3
+    hands = [h["cards"] for h in my_hands(sc, 3)]
+    assert hands == [["8S", "TD"], ["8D", "9S"], ["8C", "TH"], ["8H", "TS"]]
 
 
-def _face_up(shown: str | None) -> Callable[[Scenario], None]:
-    def run(sc: Scenario) -> None:
-        playing = next(v for v in sc["views"] if v["phase"] == "playing")
-        assert ids(playing["events"]["active"]) == [FACE_UP]
-        dealer = playing["dealer"]
-        assert dealer["hole_shown"] == shown
-        assert dealer["hidden"] == (1 if shown is None else 0)
-
-    return run
-
-
-def _five(sc: Scenario, two: View) -> None:
-    assert ids(two["events"]["active"]) == [FIVE_CARD_RULE]
-
-
-def _five_cards(sc: Scenario) -> None:
-    fifth = [i for i, step in enumerate(sc["steps"]) if step.endswith(":hit")][-1]
-    hand = my_seat(sc, sc["views"][fifth])["hands"][0]
-    assert len(hand["cards"]) == 5 and hand["five_card"] and hand["stood"]
-    assert outcomes(sc) == ["five_card"]
-
-
-def _five_cards_ends_round(sc: Scenario) -> None:
-    fifth = [i for i, step in enumerate(sc["steps"]) if step.endswith(":hit")][-1]
+def _five_ends_round(sc: Scenario) -> None:
+    fifth = [i for i, step in enumerate(sc["steps"]) if step == "5:hit"][-1]
     view = sc["views"][fifth]
-    assert view["phase"] == "betting" and view["last_round"]["round"] == 1
-    assert outcomes(sc) == ["five_card"]
+    assert view["phase"] == "betting" and view["last_round"]["round"] == 3
+    assert outcomes(sc, 3) == ["five_card"]
 
 
-def _joker(sc: Scenario, two: View) -> None:
-    playing = next(v for v in in_round(sc, 2) if v["phase"] == "playing")
-    assert all(s["hands"][0]["cards"][0] == "**" for s in playing["seats"])
-    assert playing["dealer"]["cards"][0] != "**"
+def _insurance_bust(sc: Scenario) -> None:
+    busted = after(sc, "2:hit")
+    hand = my_seat(sc, busted)["hands"][0]
+    assert hand["bust_pending"] and not hand["busted"]
+    assert busted["you"]["legal"] == ["play_card", "accept_bust"]
+    used = after(sc, f"2:play_card:{BUST_INSURANCE}")
+    assert len(my_seat(sc, used)["hands"][0]["cards"]) == 2
+    assert not {"double", "split"} & set(used["you"]["legal"])
+    assert outcomes(sc, 3) != ["bust"]
 
 
-def _joker_dealt(sc: Scenario) -> None:
-    dealt = before(sc, "2:hit")
-    assert my_seat(sc, dealt)["hands"][0]["joker_values"] == [11]
-    assert all(not s["hands"][0]["joker_values"] for s in dealt["seats"] if s["seat"] != sc["seat"])
-    (hand,) = my_hands(sc)
-    assert hand["cards"] == ["**", "5H", "9S"] and hand["total"] == 21
-    assert hand["joker_values"] == [7]
+def _insurance_skipped(sc: Scenario) -> None:
+    assert outcomes(sc, 3) == ["bust"] and sc["views"][-1]["you"]["chaos_hand"] == [BUST_INSURANCE]
 
 
-def _joker_bot(sc: Scenario) -> None:
-    hands = [s["hands"][0] for s in results(sc)[1]["seats"]]
-    assert all(h["cards"][0] == "**" and len(h["joker_values"]) == 1 for h in hands)
+def _two_collective(sc: Scenario) -> None:
+    most = max((ids(v["events"]["active"]) for v in sc["views"]), key=len)
+    assert set(most) == {DRUNK_DEALER, MOVING_TARGET}
 
 
-def _joker_natural(sc: Scenario) -> None:
-    assert outcomes(sc) == ["blackjack"]
+def _last_round(sc: Scenario) -> None:
+    _settles(("win", 100))(sc)
+    assert sc["views"][-1]["phase"] == "over"
 
 
 POINTS: dict[str, Callable[[Scenario], None]] = {
@@ -543,20 +409,8 @@ POINTS: dict[str, Callable[[Scenario], None]] = {
     "streak_3": _streak(3),
     "streak_5": _streak(5),
     "others_hit_double_bust_split": _others,
-    "insurance_on_bust": _insurance_on_bust,
-    "insurance_voluntary": _insurance_voluntary,
-    "moving_19": _activation(MOVING_TARGET, _moving_19),
-    "moving_25": _activation(MOVING_TARGET, _moving_25),
-    "drunk_18": _activation(DRUNK_DEALER, _drunk_18),
-    "drunk_15": _activation(DRUNK_DEALER, _drunk_15),
-    "cursed_to_me": _cursed_to_me,
     "cursed_to_dealer": _cursed_to_dealer,
     "cursed_split": _cursed_split,
-    "insurance_granted": _insurance_granted,
-    "two_active_one_queued": _two_active_one_queued,
-    "play_card_me": _play_card_me,
-    "play_gala_me": _play_gala_me,
-    "play_card_bot": _play_card_bot,
     "draft_revealed": _draft_revealed,
     "draft_won_fourth_card": _draft_won_fourth_card,
     "match_won": _match_won,
@@ -566,28 +420,30 @@ POINTS: dict[str, Callable[[Scenario], None]] = {
     "four_seats": _four_seats,
     "bet_over_500": _bet_over_500,
     "events_off": _events_off,
-    "gala_activation": _activation(GALA_ROUND, _gala),
-    "gala_win": _gala_win,
-    "gala_blackjack": _gala_blackjack,
-    "flag_activation": _activation(WHITE_FLAG, _flag),
-    "flag_me": _flag_me,
-    "flag_bot": _flag_bot,
-    "flag_ends_round": _flag_ends_round,
-    "flag_and_five": _flag_and_five,
-    "free_activation": _activation(FREE_SPLIT, _free),
-    "free_split_differ": _free_split_differ,
-    "free_split_four": _free_split_four,
+    "deal_round_2": _deal_round_2,
+    "limit_19_table": _limit_19,
+    "limit_25": _limit_25,
+    "drunk_18": _settles(("win", 50)),
+    "drunk_15": _settles(("win", 50)),
+    "drunk_bot": _bot_plays(DRUNK_DEALER, 0),
+    "curse_three_rounds": _curse_three_rounds,
+    "gala_split_choice": _settles(("win", 100), ("win", 50)),
+    "gala_win": _settles(("win", 100)),
+    "gala_bot": _bot_plays(GALA_ROUND, 1),
+    "five_win": _settles(("five_card", 50)),
+    "five_ends_round": _five_ends_round,
+    "joker_hit": _settles(("win", 50)),
+    "faceup_mine": _face_up_mine,
+    "faceup_bot": _face_up_bot,
+    "flag_mine_last": _flag_mine_last,
+    "flag_bot": _bot_plays(WHITE_FLAG, 0),
+    "free_split_4": _free_split_4,
     "free_split_middle": _free_split_middle,
-    "face_up_all": _face_up("all"),
-    "face_up_mine": _face_up("you"),
-    "face_up_other": _face_up(None),
-    "five_activation": _activation(FIVE_CARD_RULE, _five),
-    "five_cards": _five_cards,
-    "five_cards_ends_round": _five_cards_ends_round,
-    "joker_activation": _activation(JOKER_CARD, _joker),
-    "joker_dealt": _joker_dealt,
-    "joker_bot": _joker_bot,
-    "joker_natural": _joker_natural,
+    "insurance_bust": _insurance_bust,
+    "insurance_skipped": _insurance_skipped,
+    "two_collective": _two_collective,
+    "play_two_types": _settles(("win", 100)),
+    "last_round": _last_round,
 }
 
 

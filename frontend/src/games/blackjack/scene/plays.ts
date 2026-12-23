@@ -14,7 +14,7 @@ import type { CardObj } from '../../kit/scene/world'
 import { drunkIn, eventOf, eventStarts, leftHand, linesNow, reprint, sameEvent, takeFromHand } from './chaos'
 import { handLabel } from './labels'
 import { COLLECTIVE, EVENT, handModel, marksLeft } from './model'
-import { dealerKey, downQ, handKey, holeLooks, pickPose, shoeTop, yawQ } from './place'
+import { dealerKey, downQ, frosted, handKey, pickPose, shoeTop, yawQ } from './place'
 import type { Stage } from './stage'
 import { baseId } from './why'
 
@@ -24,17 +24,16 @@ const settled = (prev: BlackjackView, next: BlackjackView): boolean => next.last
 /** The cards played since the view before, in order. A round only adds to its plays, and the one that
  * ended keeps them in `last_round`: its view already opens the next. */
 export function newPlays(prev: BlackjackView, next: BlackjackView): BlackjackPlayView[] {
-  const now = (settled(prev, next) ? next.last_round!.plays : next.plays) ?? []
-  return now.slice(prev.plays?.length ?? 0)
+  return (settled(prev, next) ? next.last_round!.plays : next.plays).slice(prev.plays.length)
 }
 
 /** A hand of the round's outcome, as a hand in play reads (it is over: stood). `was` is the hand before
- * it: what its own-turn cards left on it holds to the settlement. */
+ * it: what its player's cards left on it holds to the settlement. */
 export const outcomeHand = (h: HandOutcomeView, was?: HandView): HandView => ({
   cards: [...h.cards], bet: h.bet, total: h.total, soft: false, doubled: h.doubled, stood: true, busted: h.outcome === 'bust',
   cursed: h.cursed, cursed_at: h.cursed_at, bust_pending: false,
   surrendered: h.outcome === 'surrender', refund: h.refund, joker_values: [...h.joker_values], five_card: h.outcome === 'five_card',
-  gala: Math.max(h.multiplier ?? 1, was?.gala ?? 1), five_pays: was?.five_pays ?? 0, jokers_due: 0,
+  gala: Math.max(h.multiplier, was?.gala ?? 1), five_pays: was?.five_pays ?? 0, jokers_due: 0,
 })
 
 /** Every seat's hands as the next view has them: a round that ended keeps them in its outcome. */
@@ -135,7 +134,7 @@ async function overTheBust(st: Stage, o: CardObj, play: BlackjackPlayView, place
  * object, the limit and the stand it sets, the arcs that say them, and what a new limit does to the hands. */
 async function collective(st: Stage, play: BlackjackPlayView, prev: BlackjackView, next: BlackjackView): Promise<void> {
   const m = st.model, last = settled(prev, next) ? next.last_round! : null
-  const rule = { target: last?.target ?? next.target, threshold: last?.dealer_threshold ?? next.dealer_threshold }
+  const rule = last ? { target: last.target, threshold: last.dealer_threshold } : { target: next.target, threshold: next.dealer_threshold }
   const old = linesNow(st), mine = eventOf(play)
   const e = next.events.active.find((x) => sameEvent(x, mine)) ?? mine
   st.hooks.rule(e)
@@ -190,7 +189,7 @@ async function individual(st: Stage, play: BlackjackPlayView, place: number, nex
   const h = play.hand ?? 0, hd = s.hands[h]
   // the hand as the view gives it (a card that ends the round leaves nothing on it)
   const now = next.seats[play.owner]?.hands[h]
-  if (hd && now) Object.assign(hd, { gala: now.gala ?? 1, fiveOn: (now.five_pays ?? 0) > 0, jokersDue: now.jokers_due ?? 0 })
+  if (hd && now) Object.assign(hd, { gala: now.gala, fiveOn: now.five_pays > 0, jokersDue: now.jokers_due })
   st.markSeat(place, marksLeft([...s.marks, play.id], s.hands))
   // not lazy: the split reads whether the blade stands, in the same frame a skip finishes this
   const grow = (k: 'coupe' | 'mirror' | 'flag' | 'blade', dur: number) =>
@@ -238,10 +237,10 @@ async function faceUp(st: Stage, foot: boolean, next: BlackjackView, mirror: () 
   const m = st.model, w = st.w, o = w.cards.get(dealerKey(1)), code = next.dealer.cards[1]
   if (o && foot && next.dealer.hole_shown === 'you' && code) {
     m.dealer.cards[1] = code
-    m.dealer.hole = 'frost'
+    m.dealer.frost = true
     m.dealer.total = next.dealer.total
     st.setFace(o, code)
-    if (st.fast) holeLooks(o, 'frost')
+    if (st.fast) frosted(o)
     else {
       st.track(gsap.to(o, { burn: 1, mint: 0.8, duration: 0.6 }))
       burst(w, [o.p[0], o.p[1] + 0.04, o.p[2]], 10, 'mint', { sp0: 0.15, sp1: 0.7 })

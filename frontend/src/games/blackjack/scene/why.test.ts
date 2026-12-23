@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { BlackjackView, ChaosEventView } from '../../../net/protocol'
-import { OWN_SCENARIOS, type OwnScenarioName } from './harness'
+import { SCENARIOS, type ScenarioName } from './harness'
 import { EVENT } from './model'
 import { whyNot } from './why'
 
-const at = (name: OwnScenarioName, i: number): BlackjackView => structuredClone(OWN_SCENARIOS[name].views[i]!)
+const at = (name: ScenarioName, i: number): BlackjackView => structuredClone(SCENARIOS[name].views[i]!)
 const EVENT_ON: Omit<ChaosEventView, 'id'> = { params: {}, remaining: 1, owner: 0 }
 /** The view with one more card in my hand, none of them playable: what the server says of it is the test's. */
 const holding = (v: BlackjackView, id: string): BlackjackView => ({ ...v, you: { ...v.you!, chaos_hand: [id], playable_cards: [], needs: [{}] } })

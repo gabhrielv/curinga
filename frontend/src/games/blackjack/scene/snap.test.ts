@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { REFERENCE_SIZES } from './layout'
 import { expected, hand, makeScene, NAMES, SCENARIOS, type ScenarioName, tableOf, tableView, WORDS } from './harness'
 import { HOUSE_RULES, NO_MARKS, printLines } from './print'
-import { rulesOf } from './model'
 
 const names = Object.keys(SCENARIOS) as ScenarioName[]
 
@@ -69,7 +68,7 @@ describe('a table that matches a view', () => {
   })
 
   it('the cursed card is scorched at cursed_at', () => {
-    const sc = SCENARIOS.cursed_to_me
+    const sc = SCENARIOS.cursed_split
     const view = sc.views.find((v) => v.seats.some((s) => s.hands.some((h) => h.cursed_at !== null)))!
     const scene = makeScene()
     scene.snap(view, sc.seat, NAMES)
@@ -81,13 +80,13 @@ describe('a table that matches a view', () => {
 
   it('the print matches printLines of the view', () => {
     const scene = makeScene()
-    for (const name of ['moving_19', 'moving_25', 'drunk_18', 'drunk_15', 'two_active_one_queued', 'events_off'] as const) {
+    for (const name of ['limit_19_table', 'limit_25', 'drunk_18', 'drunk_15', 'two_collective', 'events_off'] as const) {
       const sc = SCENARIOS[name]
       let changed = 0
       for (const view of sc.views) {
         scene.snap(view, sc.seat, NAMES)
         const drunk = view.events.active.find((e) => e.id === 'blackjack.drunk_dealer')?.params.variant as 'hit_to_18' | 'stand_on_15' | undefined
-        const lines = printLines(view.target, view.dealer_threshold, drunk ?? null, rulesOf(view, 0), WORDS.print)
+        const lines = printLines(view.target, view.dealer_threshold, drunk ?? null, WORDS.print)
         expect(tableOf(scene).print).toEqual(lines)
         if (lines.some((l) => l.text && l.ink === 'mint')) changed++
       }

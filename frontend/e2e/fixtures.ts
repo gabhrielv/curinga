@@ -71,12 +71,17 @@ const clickable = async (page: Page, name: string | RegExp) => {
 export interface PlayLog {
   bets: number
   stands: number
+  /** Chaos cards of mine played on my turn. */
+  plays: number
   sideScrollChecks: number
 }
 
-/** Plays the seat it is given (bet, stand, take insurance, discard an older card) until the podium, on
- * today's 21 table (the DOM one): with a GPU the phone plays the engine table instead, which Task 9 drives. */
-export async function playUntilPodium(page: Page, log: PlayLog = { bets: 0, stands: 0, sideScrollChecks: 0 }): Promise<PlayLog> {
+/** What plays a chaos card of the 21, or answers what it asks: its number, or which of my hands. */
+const PLAY = /^(Jogar|Limite \d+|Pede até \d+|Para no \d+|Mão \d · .*)$/
+
+/** Plays the seat it is given (bet, play each chaos card once it may, stand, take the Seguro, discard an
+ * older card) until the podium, on the 21's DOM table: with a GPU the phone plays the engine table instead. */
+export async function playUntilPodium(page: Page, log: PlayLog = { bets: 0, stands: 0, plays: 0, sideScrollChecks: 0 }): Promise<PlayLog> {
   const podium = page.getByRole('heading', { name: 'Pódio' })
   const phone = page.viewportSize()!.width <= 400
   while (!(await podium.isVisible().catch(() => false))) {
@@ -84,6 +89,8 @@ export async function playUntilPodium(page: Page, log: PlayLog = { bets: 0, stan
     const discard = await clickable(page, 'Descartar')
     const insurance = await clickable(page, 'Usar seguro de estouro')
     const stand = await clickable(page, 'Parar')
+    const card = page.getByRole('listitem').getByRole('button', { name: PLAY }).first()
+    const play = (await card.isVisible().catch(() => false)) && (await card.isEnabled(GONE).catch(() => false)) ? card : null
     if (phone && (bet || stand || discard)) {
       await expectNoSideScroll(page)
       log.sideScrollChecks++
@@ -93,6 +100,7 @@ export async function playUntilPodium(page: Page, log: PlayLog = { bets: 0, stan
       log.bets++
     } else if (discard) await discard.click().catch(() => {})
     else if (insurance) await insurance.click().catch(() => {})
+    else if (play) await play.click(GONE).then(() => { log.plays++ }, () => {})
     else if (stand) {
       await stand.click().catch(() => {})
       log.stands++
@@ -173,18 +181,19 @@ export interface EngineTableLog {
   /** Pedir by two taps on the felt, Parar by a swipe over my hand, the Seguro used. */
   tapHits: number
   swipeStands: number
-  insured: number
+  /** Chaos cards of mine played: read on the table, then played (the Seguro, from the bar). */
+  plays: number
   sideScrollChecks: number
 }
 
 /** Plays my seat on the 21's engine table (the phone with a GPU) until the podium. The canvas has no DOM
  * to click: the bar's plates and the key targets are the way in. It bets with the tray's chips (600 once,
  * after Limpar takes a first chip back, then 25), hits with two taps on the felt and stands with a swipe
- * over my hand (each until it has worked once, the plates after: Pedir under 12, else Parar), and takes
- * the Seguro whenever the table offers it. `intents` is the page's record (recordIntents), `me` my name
+ * over my hand (each until it has worked once, the plates after: Pedir under 12, else Parar), plays the
+ * first of my chaos cards that it may each round, and takes the Seguro whenever the table offers it. `intents` is the page's record (recordIntents), `me` my name
  * on the podium. */
 export async function playUntilPodiumOnTheEngineTable(page: Page, intents: string[], me: string): Promise<EngineTableLog> {
-  const log: EngineTableLog = { bets: 0, bigBet: false, tapHits: 0, swipeStands: 0, insured: 0, sideScrollChecks: 0 }
+  const log: EngineTableLog = { bets: 0, bigBet: false, tapHits: 0, swipeStands: 0, plays: 0, sideScrollChecks: 0 }
   const podium = page.getByRole('heading', { name: 'Pódio' })
   const bar = page.getByRole('group', { name: 'Suas ações' })
   const plate = (name: string | RegExp) => bar.getByRole('button', { name, exact: typeof name === 'string' })
@@ -195,10 +204,33 @@ export async function playUntilPodiumOnTheEngineTable(page: Page, intents: strin
   const chip = (den: number) => page.getByTestId(`key-target-tray-${den}`)
   /** Whether the server got `kind` after the `n`th intent within a few seconds. */
   const sent = (kind: string, n: number) => expect.poll(() => intents.slice(n), { timeout: 4_000 }).toContain(kind).then(() => true, () => false)
+  /** Opens my chaos cards and plays the first one that I may: whether the server got it. */
+  const playCard = async (n: number): Promise<boolean> => {
+    const cards = page.locator('[data-testid^="key-target-chaos-"]:not([data-testid="key-target-chaos-hand"])')
+    await page.getByTestId('key-target-chaos-hand').click(GONE)
+    await expect(cards.first()).toBeVisible()
+    for (let k = 0, held = await cards.count(); k < held; k++) {
+      await page.getByTestId(`key-target-chaos-${k}`).click(GONE)
+      const panel = page.getByRole('dialog'), play = panel.getByRole('button', { name: PLAY }).first()
+      await expect(panel).toBeVisible()
+      if (await play.isVisible()) {
+        await play.click(GONE)
+        // with my hand split it may ask which: the first
+        const which = page.getByRole('dialog', { name: 'Para qual mão?' })
+        if (await which.isVisible()) await which.getByRole('button', { name: PLAY }).first().click(GONE)
+        return sent('play_card', n)
+      }
+      await panel.getByRole('button', { name: /^(Guardar|Voltar)$/ }).click(GONE)
+      await expect(cards.first()).toBeVisible()
+    }
+    await page.keyboard.press('Escape')
+    return false
+  }
+  let tried = -1 // the bets made when I last looked at my cards
   const total = async () => Number((await page.locator('.bj-pot').textContent().catch(() => ''))?.match(/Você tem (\d+)/)?.[1] ?? 0)
   while (!(await podium.isVisible().catch(() => false))) {
     const bet = await ready(/^Apostar/) ?? (await plate(/^Apostar/).isVisible().catch(() => false) ? plate(/^Apostar/) : null)
-    const use = await ready('Usar seguro') ?? await ready('Seguro')
+    const use = await ready('Usar seguro')
     const hit = await ready('Pedir')
     if (bet || hit) {
       await expectNoSideScroll(page)
@@ -222,8 +254,15 @@ export async function playUntilPodiumOnTheEngineTable(page: Page, intents: strin
       if (await sent('bet', n)) log.bets++
     } else if (use) {
       await use.click().catch(() => {})
-      if (await sent('use_insurance', n)) log.insured++
+      if (await sent('play_card', n)) log.plays++
     } else if (hit) {
+      if (log.bets !== tried && await page.getByTestId('key-target-chaos-hand').isVisible().catch(() => false)) {
+        // once a round (a clock that runs out meanwhile closes what I was reading)
+        tried = log.bets
+        if (await playCard(n).catch(() => false)) log.plays++
+        await page.waitForTimeout(200)
+        continue
+      }
       const hands = await page.locator('[data-testid^="key-target-hand-"]').count()
       const felt = await freeFelt(page)
       if (!log.tapHits && felt) {

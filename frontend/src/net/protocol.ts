@@ -44,7 +44,7 @@ export interface ChaosEventView {
   remaining: number
 }
 
-/** A chaos card played on its owner's turn (the 21's own-turn rules): public, in the order played.
+/** A chaos card of the 21, played on its owner's turn: public, in the order played.
  * `hand` is which hand of its owner it is for; null for a card of the table's or of the seat's. */
 export interface BlackjackPlayView {
   id: string
@@ -73,11 +73,11 @@ export interface HandView {
   joker_values: number[]
   /** Regra dos cinco: the hand stood on its 5th card at or under the target. */
   five_card: boolean
-  /** Own-turn rules, what this hand's cards left on it: its win pays `gala` times over (1 without
+  /** What the chaos cards played on this hand left on it: its win pays `gala` times over (1 without
    * it), five cards win `five_pays` per chip (0 off), its next `jokers_due` cards are jokers. */
-  gala?: number
-  five_pays?: number
-  jokers_due?: number
+  gala: number
+  five_pays: number
+  jokers_due: number
 }
 
 export interface SeatView {
@@ -86,7 +86,6 @@ export interface SeatView {
   eliminated: boolean
   bet: number | null
   hands: HandView[]
-  insurance_uses: number
   chaos_hand_size: number
   chaos_hand: string[] | null
   pending_discard: boolean
@@ -109,8 +108,8 @@ export interface HandOutcomeView {
   joker_values: number[]
   /** A surrender's half of the bet that came back (0 for any other outcome). */
   refund: number
-  /** Own-turn Rodada de gala: this hand's win was paid this many times over (1 without it). */
-  multiplier?: number
+  /** Rodada de gala: this hand's win was paid this many times over (1 without it). */
+  multiplier: number
 }
 
 /** `bet` is the initial bet (before a double or a split); null for an eliminated seat. */
@@ -129,18 +128,16 @@ export interface LastRound {
   dealer_busted: boolean
   dealer: { cards: string[]; total: number; busted: boolean; natural: boolean; peeked: boolean }
   seats: SeatOutcomeView[]
-  /** Rodada de gala: every win of the round was paid this many times over (1 without it). */
-  win_multiplier: number
-  /** Own-turn rules: every card played in the round, also the one that ended it. */
-  plays?: BlackjackPlayView[]
-  /** Own-turn rules: the limit the round was settled by, and what the dealer stood on (a Limite
-   * móvel may be the round's last move, and be gone from the view that brings it). */
-  target?: number
-  dealer_threshold?: number
+  /** Every chaos card played in the round, also the one that ended it. */
+  plays: BlackjackPlayView[]
+  /** The limit the round was settled by, and what the dealer stood on (a Limite móvel may be the
+   * round's last move, and be gone from the view that brings it). */
+  target: number
+  dealer_threshold: number
 }
 
 export type BlackjackActionKind =
-  | 'bet' | 'hit' | 'stand' | 'double' | 'split' | 'surrender' | 'use_insurance' | 'accept_bust' | 'play_card' | 'discard_card'
+  | 'bet' | 'hit' | 'stand' | 'double' | 'split' | 'use_insurance' | 'accept_bust' | 'play_card' | 'discard_card'
 
 export interface BlackjackView {
   game: 'blackjack'
@@ -151,14 +148,14 @@ export interface BlackjackView {
   dealer_threshold: number
   min_bet: number
   /** `peeked`: the upcard can make a natural with the round's target, so the dealer looked.
-   * `hole_shown` (Carta virada): "all" when everyone sees the hole card, "you" when only I do. */
-  dealer: { cards: string[]; hidden: number; total: number | null; peeked: boolean; hole_shown: 'all' | 'you' | null }
+   * `hole_shown`: "you" while a Carta virada of mine shows me the hole card, and only me. */
+  dealer: { cards: string[]; hidden: number; total: number | null; peeked: boolean; hole_shown: 'you' | null }
   seats: SeatView[]
   turn: { seat: number; hand: number } | null
-  events: { active: ChaosEventView[]; pending: ChaosEventView[] }
-  /** The cards played this round. Only a match of the own-turn rules (version 10) sends it: the
-   * table tells the two rule sets apart by it. `events.active` then holds the collective ones. */
-  plays?: BlackjackPlayView[]
+  /** The collective cards in play, which change the table's rules for everyone. */
+  events: { active: ChaosEventView[] }
+  /** The chaos cards played this round, in order. */
+  plays: BlackjackPlayView[]
   draft: { enabled: boolean; stake: string | null }
   shoe_remaining: number
   last_round: LastRound | null
@@ -169,12 +166,10 @@ export interface BlackjackView {
     playable_cards: number[]
     /** `max` is the seat's chips: a bet has no ceiling but the stack. */
     bet_limits: { min: number; max: number }
-    /** Per chaos card in hand, the choices its play takes (an upgraded card's; empty otherwise). */
-    card_choices?: number[][]
-    /** Own-turn rules: what each of my cards asks for when played now ({} for nothing). */
-    needs?: { choice?: number[]; hand?: number[] }[]
+    /** What each of my chaos cards asks for when played now ({} for nothing). */
+    needs: { choice?: number[]; hand?: number[] }[]
     /** Carta virada+: the shoe's next card, only for me. */
-    next_card?: string | null
+    next_card: string | null
   } | null
 }
 
@@ -474,7 +469,7 @@ export type ActionPayload = {
   card?: string
   /** A poker Espiã's seat. */
   target?: number
-  /** The 21's own-turn cards: the number a Limite or a Dealer bêbado takes, and which of my hands
+  /** The 21's cards: the number a Limite or a Dealer bêbado takes, and which of my hands
    * a card is for (`play_card`). */
   choice?: number
   hand?: number

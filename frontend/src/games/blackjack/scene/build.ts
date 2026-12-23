@@ -1,5 +1,5 @@
 /** The 21's table as one frame for the renderer (the mockup's `buildFrame`): the felt, the plates and
- * medallions lying flat, the cards, my chips, the tray, the tokens, the shoe, the glass. Seen from
+ * medallions lying flat, the cards, my chips, the tray, the shoe, the glass. Seen from
  * straight above an orthographic camera cannot see height, so a card in the air reads larger. */
 
 import { TOKEN_CELL } from '../../kit/render/art'
@@ -9,7 +9,7 @@ import { CHIP_H } from '../../kit/render/mesh'
 import type { CardObj, Mark, World } from '../../kit/scene/world'
 import { LABEL } from './labels'
 import { plateK, TRAY_DENS } from './layout'
-import { BLADE_YAW, LIFT, myPileSlots, myPlateSpots, objectSpot, stackItems, type Table21, yawQ } from './place'
+import { BLADE_YAW, LIFT, myPileSlots, myPlateSpots, stackItems, type Table21, yawQ } from './place'
 
 /** A card's instance: its size grows with its height over the felt, and its bend always curls its sides
  * up, off the felt: the shader curls a card toward its face, so a face-down card's bend turns over with
@@ -93,11 +93,8 @@ export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
   // chips tossed from the tray, arcing into my circle and hopping on the stack
   for (const f of t.tosses) if (f.t >= 0) flying.push({ p: f.pos, q: f.q, s: 1 + Math.max(0, f.pos[1]) * 0.25, a: [f.den, 0, 0, 0] })
   D('chip', flying.map(lit), { noShadow: true })
-  // the bust insurance: a brass token by each seat that holds one, mine beside my cards; the ones in flight
-  D('token', [
-    ...t.tokens.map((tk): Instance => ({ p: tk.p, q: tk.q, s: tk.s * (1 + Math.max(0, tk.p[1]) * 0.3), a: [TOKEN_CELL.seguro, 1, 0, 0], b: [tk.alpha, 0, 0, 0] })),
-    ...t.tokenFly.map((f): Instance => ({ p: f.p, q: Q.mul(yawQ(f.spin), Q.axis(1, 0, 0, f.flip)), s: f.s * (1 + Math.max(0, f.p[1]) * 0.3), a: [TOKEN_CELL.seguro, 1, 0, 0], b: [f.a, 0, 0, 0] })),
-  ])
+  // the brass a Seguro struck, on its way to the shoe
+  D('token', t.tokenFly.map((f): Instance => ({ p: f.p, q: Q.mul(yawQ(f.spin), Q.axis(1, 0, 0, f.flip)), s: f.s * (1 + Math.max(0, f.p[1]) * 0.3), a: [TOKEN_CELL.seguro, 1, 0, 0], b: [f.a, 0, 0, 0] })))
   // the shoe, and the drunk dealer's whisky by it (glass last)
   D('cardbox', [{ p: [w.fixed.box[0], w.fixed.boxY, w.fixed.box[1]], q: yawQ(w.fixed.boxYaw), a: [0, 52, 0, 0] }])
   if (t.glass > 0.01) {
@@ -132,20 +129,11 @@ export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
   return draws
 }
 
-/** The bucket's crushed ice: where each piece sits off its middle, and its turn. */
-const BUCKET_ICE: readonly (readonly [number, number, number])[] = [[-0.13, 0.09, 0.4], [0.1, -0.1, 1.2], [0.13, 0.12, 2.1], [-0.1, -0.14, 0.8], [0.0, 0.16, 2.7]]
-
-/** The wave's chaos objects (the mockup's `waveObjects`): each grows in when its event starts and
- * shrinks away when it ends. The flag is still at rest; it waves only while `flagWave` runs down. */
+/** What my own chaos cards stand by my circle (the mockup's `waveObjects`): each grows in when I play
+ * its card and shrinks away with the round. The flag waves only while `flagWave` runs down. */
 function waveObjects(D: (mesh: Draw['mesh'], items: Instance[], extra?: Partial<Draw>) => void, t: Table21, time: number): void {
   const c = t.layout.objects, O = t.objects
   const at = (spot: Vec2, y = 0): Vec3 => [spot[0], y, spot[1]]
-  if (O.bucket > 0.01) {
-    // the champagne bucket: brass, ice to the rim
-    const s = O.bucket, [bx, bz] = c.bucket
-    D('bucket', [{ p: at(c.bucket), q: yawQ(0.4), s: s * 1.2 }])
-    D('ice', BUCKET_ICE.map(([dx, dz, r]) => ({ p: [bx + dx * s, 0.52 * s, bz + dz * s] as Vec3, q: Q.euler(0.3, r, 0.2), s: s * 0.7 })), { glass: true })
-  }
   if (O.coupe > 0.01) {
     // my gala's brass coupe, the wine in it (the whisky's mesh)
     D('coupe', [{ p: at(c.coupe), s: O.coupe * 0.95 }])
@@ -161,21 +149,17 @@ function waveObjects(D: (mesh: Draw['mesh'], items: Instance[], extra?: Partial<
     const b = O.bladeAt ?? { p: at(c.blade, 0.004), yaw: BLADE_YAW }
     D('blade', [{ p: b.p, q: yawQ(b.yaw), s: O.blade * 0.85 }])
   }
-  if (O.mirror > 0.01) D('mirror', [{ p: at(objectSpot(t, 'mirror'), 0.01), q: Q.mul(yawQ(2.4), Q.axis(1, 0, 0, 0.18)), s: O.mirror * 0.7 }])
-  if (O.bell > 0.01) {
-    const sw = O.bellSwing * Math.sin(time * 18)
-    D('bell', [{ p: at(c.bell, 0.02), q: Q.mul(Q.axis(1, 0, 0, sw * 0.5), Q.axis(0, 0, 1, sw * 0.3)), s: O.bell * 1.9 }])
-  }
+  if (O.mirror > 0.01) D('mirror', [{ p: at(c.mirror, 0.01), q: Q.mul(yawQ(2.4), Q.axis(1, 0, 0, 0.18)), s: O.mirror * 0.7 }])
 }
 
-/** The light each object of the wave casts on the felt, as large as the object and as strong as it has grown. */
-const OBJECT_LIGHT = { bucket: 0.7, coupe: 0.5, flag: 0.55, blade: 0.55, mirror: 0.5, bell: 0.5 } as const
+/** The light each of those objects casts on the felt, as large as the object and as strong as it has grown. */
+const OBJECT_LIGHT = { coupe: 0.5, flag: 0.55, blade: 0.55, mirror: 0.5 } as const
 function objectLights(t: Table21): Mark[] {
   const out: Mark[] = []
   for (const k of Object.keys(OBJECT_LIGHT) as (keyof typeof OBJECT_LIGHT)[]) {
     const g = t.objects[k]
     if (g <= 0.01) continue
-    const [x, z] = objectSpot(t, k)
+    const [x, z] = t.layout.objects[k]
     out.push({ x, z, r: OBJECT_LIGHT[k], kind: 2, k: g * 0.26, keep: true })
   }
   return out

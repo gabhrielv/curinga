@@ -107,25 +107,25 @@ describe('the ladder of my wins (spec §5.8)', () => {
     // a win of 50 on 50 paid twice over: 100, in two flights of 50 (the sum in brass lands between them, as in the mockup)
     expect(log.filter((x) => /^(pay|galaPay|stamp|collect):/.test(x))).toEqual(['pay:50', 'stamp:+100', 'galaPay:50', 'collect:150'])
     expect(t.balances.at(-1)).toEqual([end.seats[me]!.chips - 150, end.seats[me]!.chips])
-    // the round's multiplier reaches the ladder
-    expect(end.last_round!.win_multiplier).toBe(2)
+    // the hand's multiplier reaches the ladder
+    expect(end.last_round!.seats.find((x) => x.seat === me)!.hands.map((h) => h.multiplier)).toEqual([2])
   })
 
   it('an odd gala pay splits with the larger half first', async () => {
     const tb = makeTable({ seat: 2 })
     await tb.feed(SCENARIOS.hit_stand_win.views.slice(0, -1))
-    const win: MyHand = { outcome: 'win', cards: ['TS', '9H'], total: 19, bet: 75, doubled: false, cursedAt: null, delta: 150, toll: 0 }
+    const win: MyHand = { outcome: 'win', cards: ['TS', '9H'], total: 19, bet: 75, doubled: false, cursedAt: null, delta: 150, toll: 0, mult: 2 }
     tb.ladderLog.length = 0
-    await played(tb, playMine(tb.stage, { hands: [win], target: 21, dealerBust: false, delta: 150, streak: 1, from: 925, to: 1150, mult: 2 }))
+    await played(tb, playMine(tb.stage, { hands: [win], target: 21, dealerBust: false, delta: 150, streak: 1, from: 925, to: 1150 }))
     expect(said(tb.ladderLog).filter((x) => /^(pay|galaPay):/.test(x))).toEqual(['pay:75', 'galaPay:75'])
     const odd: MyHand = { ...win, bet: 25, delta: 75 }
     tb.ladderLog.length = 0
-    await played(tb, playMine(tb.stage, { hands: [odd], target: 21, dealerBust: false, delta: 75, streak: 1, from: 925, to: 1025, mult: 3 }))
+    await played(tb, playMine(tb.stage, { hands: [odd], target: 21, dealerBust: false, delta: 75, streak: 1, from: 925, to: 1025 }))
     expect(said(tb.ladderLog).filter((x) => /^(pay|galaPay):/.test(x))).toEqual(['pay:38', 'galaPay:37'])
   })
 
   it('the first rung that fits wins, in the mockup\'s order: blackjack, the double, 21 in three or more, the common win', () => {
-    const h = (o: Partial<MyHand>): MyHand => ({ outcome: 'win', cards: ['TS', '9H'], total: 19, bet: 50, doubled: false, cursedAt: null, delta: 50, toll: 0, ...o })
+    const h = (o: Partial<MyHand>): MyHand => ({ outcome: 'win', cards: ['TS', '9H'], total: 19, bet: 50, doubled: false, cursedAt: null, delta: 50, toll: 0, mult: 1, ...o })
     expect(rungOf(h({ outcome: 'blackjack', cards: ['AS', 'KH'], total: 21, delta: 75 }), 21, true)).toBe('blackjack')
     // a doubled 21 in three cards plays the double
     expect(rungOf(h({ cards: ['5S', '6H', 'TC'], total: 21, doubled: true, bet: 100, delta: 100 }), 21, false)).toBe('double')
@@ -168,32 +168,37 @@ describe('the ladder of my wins (spec §5.8)', () => {
     // a cursed loss can cost more than my stack: 80 chips, a bet of 50, the toll of 50 (the server clamps to −80)
     const lost = makeTable({ seat: 2 })
     await lost.feed(SCENARIOS.lose.views.slice(0, -1))
-    const hand: MyHand = { outcome: 'lose', cards: ['TS', '6H'], total: 16, bet: 50, doubled: false, cursedAt: 0, delta: -100, toll: 50 }
-    await played(lost, playMine(lost.stage, { hands: [hand], target: 21, dealerBust: false, delta: -80, streak: 0, from: 30, to: 0, mult: 1 }))
+    const hand: MyHand = { outcome: 'lose', cards: ['TS', '6H'], total: 16, bet: 50, doubled: false, cursedAt: 0, delta: -100, toll: 50, mult: 1 }
+    await played(lost, playMine(lost.stage, { hands: [hand], target: 21, dealerBust: false, delta: -80, streak: 0, from: 30, to: 0 }))
     expect(lost.balances.flat().every((v) => v >= 0)).toBe(true)
     expect(lost.balances.at(-1)![1]).toBe(0)
     // whatever the parts add up to, the last word is the server's
     const won = makeTable({ seat: 2 })
     await won.feed(SCENARIOS.hit_stand_win.views.slice(0, -1))
-    const win: MyHand = { outcome: 'win', cards: ['TS', '2H', '7C'], total: 19, bet: 50, doubled: false, cursedAt: null, delta: 50, toll: 0 }
-    await played(won, playMine(won.stage, { hands: [win], target: 21, dealerBust: false, delta: 50, streak: 1, from: 950, to: 1080, mult: 1 }))
+    const win: MyHand = { outcome: 'win', cards: ['TS', '2H', '7C'], total: 19, bet: 50, doubled: false, cursedAt: null, delta: 50, toll: 0, mult: 1 }
+    await played(won, playMine(won.stage, { hands: [win], target: 21, dealerBust: false, delta: 50, streak: 1, from: 950, to: 1080 }))
     expect(won.balances).toEqual([[950, 1050], [1050, 1080]])
   })
 
   it('the curse toll floats one chip to the bank and the cartouche says it', async () => {
-    const { t, end, me } = await lastEnd('cursed_to_me')
+    const { t, end, me } = await lastEnd('cursed_split')
     const toll = end.last_round!.seats.find((s) => s.seat === me)!.hands[0]!.toll
     expect(toll).toBe(50)
-    expect(said(t.ladderLog)).toEqual(['rung:win', 'light', 'light', 'light', ...collect(50, 50), `toll:${toll}`, 'chip', 'balance', `gain:-${toll}`])
+    // the cursed hand wins and pays its toll, then the other ties
+    expect(said(t.ladderLog).filter((x) => /^(rung|toll|chip|gain)/.test(x))).toEqual(['rung:win', `toll:${toll}`, 'chip', `gain:-${toll}`, 'rung:push'])
     expect(t.cartouches.some((c) => c.message === `toll ${toll}`)).toBe(true)
     // my balance: up by the win, then down by the toll, to the view's chips
     const after = end.seats[me]!.chips
-    expect(t.balances).toEqual([[after - 50, after + 50], [after + 50, after]])
+    expect(t.balances.at(-1)![1]).toBe(after)
   })
 
   it('a push neither adds to the streak nor resets it', async () => {
-    // drunk_18: a win, a push, a win
-    const sc = SCENARIOS.drunk_18
+    // streak_3 with its second round a push: a win, a push, a win
+    const sc = structuredClone(SCENARIOS.streak_3)
+    for (const v of sc.views) {
+      const mine = v.last_round?.round === 2 ? v.last_round.seats.find((x) => x.seat === sc.seat)! : null
+      if (mine) { mine.delta = 0; for (const h of mine.hands) Object.assign(h, { outcome: 'push', delta: 0 }) }
+    }
     const t = makeTable({ seat: sc.seat })
     const streaks: number[] = []
     await t.feed(sc.views, (i) => {
@@ -243,7 +248,7 @@ describe('the end of the match (spec §5.11)', () => {
 
 describe('reduced motion', () => {
   it('reduced motion: no leaf, rain or zoom, and the balance lands at once', async () => {
-    for (const name of ['blackjack', 'double_win', 'streak_5', 'split_both_win', 'match_won', 'cursed_to_me', 'gala_win'] as const) {
+    for (const name of ['blackjack', 'double_win', 'streak_5', 'split_both_win', 'match_won', 'cursed_split', 'gala_win'] as const) {
       const { t, end, me } = await lastEnd(name, { reduced: true })
       const log = said(t.ladderLog)
       for (const step of ['leaf', 'rain', 'zoom', 'shake', 'wave', 'hitstop', 'sparks']) expect(log.filter((x) => x.split(':')[0] === step), `${name} ${step}`).toEqual([])
@@ -301,16 +306,16 @@ describe('the frame', () => {
     expect([w.lamp.x, w.lamp.z, w.lamp.i]).toEqual([lamp.x, lamp.z, lamp.i])
   })
 
-  it("the wave's chaos objects draw where the layout puts them, each with a soft mint light under it", () => {
+  it("what my cards stand by my circle draws where the layout puts it, each with a soft mint light under it", () => {
     const t = makeTable({ seat: 2 })
     t.scene.snap(SCENARIOS.hit_stand_win.views[0]!, 2, [])
     const w = t.scene.world, tb = t.scene.table!, c = t.scene.layout!
     const meshes = () => frameOf(w, tb, t.scene.renderer.camera).draws.map((d) => d.mesh)
-    for (const m of ['bucket', 'flagStaff', 'flagCloth0', 'blade', 'mirror', 'bell'] as const) expect(meshes()).not.toContain(m)
-    Object.assign(tb.objects, { bucket: 1, flag: 1, blade: 1, mirror: 1, bell: 1 })
+    for (const m of ['coupe', 'flagStaff', 'flagCloth0', 'blade', 'mirror'] as const) expect(meshes()).not.toContain(m)
+    Object.assign(tb.objects, { coupe: 1, flag: 1, blade: 1, mirror: 1 })
     const f = frameOf(w, tb, t.scene.renderer.camera)
-    for (const m of ['bucket', 'flagStaff', 'flagCloth0', 'blade', 'mirror', 'bell'] as const) expect(f.draws.map((d) => d.mesh)).toContain(m)
-    for (const k of ['bucket', 'flag', 'blade', 'mirror', 'bell'] as const) {
+    for (const m of ['coupe', 'flagStaff', 'flagCloth0', 'blade', 'mirror'] as const) expect(f.draws.map((d) => d.mesh)).toContain(m)
+    for (const k of ['coupe', 'flag', 'blade', 'mirror'] as const) {
       const [x, z] = c.objects[k]
       expect(f.marks!.some(([mx, mz, , kk]) => mx === x && mz === z && Math.abs(kk! - 2.26) < 1e-9), k).toBe(true)
     }
@@ -319,10 +324,10 @@ describe('the frame', () => {
     w.time = 0.25
     expect(frameOf(w, tb, t.scene.renderer.camera).draws.map((d) => d.mesh)).toContain('flagCloth2')
     // half grown, half the light
-    Object.assign(tb.objects, { bucket: 0.5, flag: 0, blade: 0, mirror: 0, bell: 0 })
+    Object.assign(tb.objects, { coupe: 0, flag: 0, blade: 0.5, mirror: 0 })
     const half = frameOf(w, tb, t.scene.renderer.camera)
-    const [bx, bz] = c.objects.bucket
+    const [bx, bz] = c.objects.blade
     expect(half.marks!.some(([mx, mz, , kk]) => mx === bx && mz === bz && Math.abs(kk! - 2.13) < 1e-9)).toBe(true)
-    expect(half.draws.map((d) => d.mesh)).not.toContain('blade')
+    expect(half.draws.map((d) => d.mesh)).not.toContain('mirror')
   })
 })

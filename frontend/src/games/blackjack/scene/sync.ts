@@ -1,6 +1,6 @@
 /** The server's views, told on the 21's table (plan decision 6). Each new view is compared with the
- * last one: a seat's bet or a played card while bets are open; the deal and the peek when the round
- * starts; a seat's action in a round (a hit, a double, a split, a bust, the insurance, a stand); and
+ * last one: a seat's bet while bets are open; the deal and the peek when the round starts; a card
+ * played and a seat's action in a round (a hit, a double, a split, a bust, the insurance, a stand); and
  * when a round ends (a new `last_round`), the last action, the hole card, the crupiê's draws, the
  * others' results, mine, the sweep and the boundary. After each view the table is made to match it
  * exactly. Views that arrive during a staging wait their turn; a backlog is snapped; my turn never
@@ -9,13 +9,12 @@
 
 import gsap from 'gsap'
 import type { BlackjackPlayView, BlackjackView, HandView } from '../../../net/protocol'
-import type { Vec3 } from '../../kit/render/math'
 import type { BlackjackScene } from './BlackjackScene'
 import { endMatch } from './ceremony'
-import { boundary, discarded, played } from './chaos'
+import { boundary, discarded } from './chaos'
 import { myRound, playMine } from './ladder'
 import type { Words } from './labels'
-import { cloneModel, EVENT, handModel, type HandModel, holeLook, type HoleLook, modelOf, type SeatInfo } from './model'
+import { cloneModel, EVENT, handModel, type HandModel, modelOf, type SeatInfo } from './model'
 import { handKey } from './place'
 import { newCards } from './newcards'
 import { handsAfter, newPlays, outcomeHand, stagePlay } from './plays'
@@ -28,51 +27,30 @@ export const MESSAGE_MS = 2800
 
 /** What the cartouche on top says (spec §5.9, §5.12). */
 export interface CartoucheState {
-  /** An event is active (the cartouche is lit). */
+  /** A collective card is in play (the cartouche is lit). */
   on: boolean
-  /** The active event's name, or two joined ("Bêbado 18 + Alvo 19"); the calm words with none. */
+  /** Its name, or two joined ("Bêbado 18 + Limite 19"); the round with none. */
   name: string
-  /** One line of what changes. */
+  /** One line of what changes, and who played it. */
   desc: string
-  /** The "Na próxima" pill: the event announced for the next round, who played it, how many wait. */
-  next: string | null
   /** A short message that takes the second line for a while. */
   message: string | null
-  /** Own-turn rules, with no rule of the table on: it says the round, and the corner hides its own. */
-  round?: boolean
-  /** Counts each time the cartouche lights: an event enters, a card lands in it. */
+  /** With no rule of the table on it says the round, and the corner hides its own. */
+  round: boolean
+  /** Counts each time the cartouche lights: a collective card enters. */
   fire: number
 }
 
-const upper = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s)
-
-/** The cartouche of a view: what is active, and what is announced for the next round. */
+/** The cartouche of a view: the collective cards in play and who played them, else the round. */
 export function cartoucheOf(v: BlackjackView, words: Words, names: readonly SeatInfo[], me: number | null): Omit<CartoucheState, 'message' | 'fire'> {
   const a = v.events.active
-  const by = (owner: number | null) => (owner === null ? null : owner === me ? (v.plays ? words.me : words.you) : names[owner]?.name ?? `#${owner + 1}`)
-  if (v.plays) {
-    // the own-turn rules: the collective cards in play and who played them, else the round
-    const who = [...new Set(a.map((e) => by(e.owner) ?? ''))]
-    const [e] = a
-    const [name, desc] = !e ? [words.round(v.round, v.total_rounds), words.calm[1]]
-      : a.length === 1 ? words.ruling(e.id, e.params, e.remaining, who[0]!)
-      : [a.map((x) => words.rulingShort(x.id, x.params)).join(' + '), words.rulings(who)]
-    return { on: a.length > 0, round: a.length === 0, name, desc, next: null }
-  }
-  let name: string, desc: string
-  if (!a.length) [name, desc] = words.calm
-  else if (a.length === 1) {
-    const e = a[0]!
-    name = words.card(e.id, e.params)
-    desc = words.short(e.id, e.params, e.owner === null ? null : e.owner === me ? 'me' : 'other')
-  }
-  else {
-    const tiny = a.map((e) => words.tiny(e.id, e.params))
-    name = tiny.map((x) => x[0]).join(' + ')
-    desc = upper(tiny.map((x) => x[1]).join(' · '))
-  }
-  const p = v.events.pending[0]
-  return { on: a.length > 0, name, desc, next: p ? words.next(p.id, p.params, by(p.owner), v.events.pending.length - 1) : null }
+  const by = (owner: number | null) => (owner === null ? '' : owner === me ? words.me : names[owner]?.name ?? `#${owner + 1}`)
+  const who = [...new Set(a.map((e) => by(e.owner)))]
+  const [e] = a
+  const [name, desc] = !e ? [words.round(v.round, v.total_rounds), words.calm]
+    : a.length === 1 ? words.ruling(e.id, e.params, e.remaining, who[0]!)
+    : [a.map((x) => words.rulingShort(x.id, x.params)).join(' + '), words.rulings(who)]
+  return { on: a.length > 0, round: a.length === 0, name, desc }
 }
 
 export interface ControllerOpts {
@@ -94,8 +72,6 @@ export interface ControllerOpts {
   onCartouche(state: CartoucheState): void
   /** The turn pill's words for a moment the table stages, or whose turn it is (null: the HUD's own). */
   onPill?(text: string | null): void
-  /** Where the cartouche is on the screen, in CSS px: a played card flies to it. */
-  cartoucheRect(): DOMRect | null
   /** The view the table now shows. */
   told?(view: BlackjackView): void
 }
@@ -108,12 +84,6 @@ const sameHands = (a: readonly HandView[], b: readonly HandView[]) =>
  * hand on the felt. */
 const toldBy = (plays: readonly BlackjackPlayView[], before: HandView[], after: readonly HandView[]): HandView[] =>
   (plays.some((p) => p.id === EVENT.moving) ? before.map((h, i) => (after[i] && h.cards.join() === after[i].cards.join() ? after[i] : h)) : before)
-
-/** The hole card a Carta virada shows at the deal: open for the table, or frosted for my eyes only. */
-const holeOf = (shown: BlackjackView['dealer']['hole_shown'], code: string | undefined): { code: string; look: HoleLook } | null => {
-  const look = holeLook(shown)
-  return look && code ? { code, look } : null
-}
 
 export class TableController {
   readonly stage: Stage
@@ -154,7 +124,6 @@ export class TableController {
       live: (e) => this.o.onLive(this.words.live(e)),
       balance: (from, to, ms) => this.o.onBalance(from, to, ms),
       gain: (amount) => this.o.onGain?.(amount),
-      cartouche: () => this.cartoucheAt(),
       fire: () => { this.fires++; this.emitCartouche() },
       rule: (e) => {
         const v = this.cartView
@@ -367,12 +336,6 @@ export class TableController {
     this.o.onPill?.(out)
   }
 
-  private cartoucheAt(): Vec3 | null {
-    const r = this.o.cartoucheRect()
-    if (!r) return null
-    return this.s.renderer.toWorld(r.x + r.width / 2, r.y + r.height / 2, 0.6)
-  }
-
   /* ---------- telling a view ---------- */
   private async tell(prev: BlackjackView, next: BlackjackView): Promise<void> {
     const pr = prev.last_round?.round ?? 0, nr = next.last_round?.round ?? 0
@@ -385,9 +348,9 @@ export class TableController {
     }
     this.st.m = cloneModel(this.s.model!)
     if (ended) { await this.hold(() => this.tellEnd(prev, next)); return }
-    if (prev.phase === 'betting' && next.phase === 'betting') { await this.tellBets(prev, next); return }
+    if (prev.phase === 'betting' && next.phase === 'betting') { this.tellBets(prev, next); return }
     if (prev.phase === 'betting' && next.phase === 'playing') {
-      await this.tellBets(prev, next)
+      this.tellBets(prev, next)
       await this.hold(() => this.tellDeal(next))
       return
     }
@@ -400,21 +363,20 @@ export class TableController {
     if (prev.phase === 'discarding') await discarded(this.st, prev, next)
   }
 
-  /** While bets are open: the others' bets knock on their plates; played cards fly to the cartouche. */
-  private async tellBets(prev: BlackjackView, next: BlackjackView): Promise<void> {
+  /** While bets are open: the others' bets knock on their plates. */
+  private tellBets(prev: BlackjackView, next: BlackjackView): void {
     const c = this.s.layout!
     for (const s of next.seats) {
       if (s.bet === null || prev.seats[s.seat]?.bet !== null) continue
       if (s.seat === this.me) this.st.myBet(s.bet)
       else this.st.bet(c.placeOf(s.seat))
     }
-    await played(this.st, prev, next, this.me)
   }
 
   /** The round starts: the deal in play order, the cursed card if it came out, the naturals, the peek. */
   private async tellDeal(next: BlackjackView): Promise<void> {
     const hands = next.seats.filter((s) => s.hands.length).map((s) => ({ seat: s.seat, cards: s.hands[0]!.cards.slice(0, 2), final: handModel(s.hands[0]!) }))
-    await this.st.deal(hands, next.dealer.cards[0] ?? '?', next.dealer.total, holeOf(next.dealer.hole_shown, next.dealer.cards[1]))
+    await this.st.deal(hands, next.dealer.cards[0] ?? '?', next.dealer.total)
     await this.cursedAtDeal(next.seats.map((s) => ({ seat: s.seat, hands: s.hands })))
     this.st.naturals()
     if (next.dealer.peeked) await this.st.peek(false, null)
@@ -495,9 +457,9 @@ export class TableController {
       }
     } else {
       // it ended at the deal: the last bet, then the deal from last_round
-      await this.tellBets(prev, next)
+      this.tellBets(prev, next)
       const dealt = last.seats.filter((s) => s.hands.length)
-      await st.deal(dealt.map((s) => ({ seat: s.seat, cards: s.hands[0]!.cards.slice(0, 2), final: handModel(outcomeHand(s.hands[0]!)) })), last.dealer.cards[0] ?? '?', null, holeOf(prev.dealer.hole_shown, last.dealer.cards[1]))
+      await st.deal(dealt.map((s) => ({ seat: s.seat, cards: s.hands[0]!.cards.slice(0, 2), final: handModel(outcomeHand(s.hands[0]!)) })), last.dealer.cards[0] ?? '?', null)
       await this.cursedAtDeal(dealt.map((s) => ({ seat: s.seat, hands: s.hands.map((h) => outcomeHand(h)) })))
       if (last.dealer.peeked) { await st.peek(last.dealer.natural, last.dealer.cards[1] ?? null); peekedNatural = last.dealer.natural }
     }
@@ -519,7 +481,7 @@ export class TableController {
       // a surrendered hand's refund came back to my balance when it gave up
       const bets = mine.hands.reduce((t, h) => t + h.bet - h.refund, 0)
       const streak = mine.delta > 0 ? this.wonInARow + 1 : mine.delta < 0 ? 0 : this.wonInARow
-      const round = myRound(last, me, { target: last.target ?? prev.target, streak, from: prev.seats[me]!.chips - bets, to: next.seats[me]!.chips })
+      const round = myRound(last, me, { target: last.target, streak, from: prev.seats[me]!.chips - bets, to: next.seats[me]!.chips })
       if (round) await playMine(st, round)
       this.st.hooks.live({ kind: 'result', seat: me, delta: mine.delta, blackjack: mine.hands.some((h) => h.outcome === 'blackjack') })
       this.wonInARow = streak

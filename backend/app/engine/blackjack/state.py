@@ -55,7 +55,7 @@ class BlackjackConfig:
 
 @dataclass(frozen=True, slots=True)
 class ChaosPlay:
-    """A chaos card played this round (own-turn rules). Public: what it showed its owner is not
+    """A chaos card played this round. Public: what it showed its owner is not
     here."""
 
     card_id: str  # the base id, also for an upgraded card
@@ -77,8 +77,8 @@ class PlayerHand:
     bust_pending: bool = False  # busted with insurance available: waiting for a decision
     drew: bool = False  # took a card after the deal; the bust insurance keeps it
     surrendered: bool = False  # Bandeira branca: gave the hand up for half its bet
-    busted: bool = False  # own-turn rules: out for good, whatever the limit becomes later
-    # What the own-turn cards left on this hand (a split leaves them on its first half):
+    busted: bool = False  # out for good, whatever the limit becomes later
+    # What chaos cards left on this hand (a split leaves them on its first half):
     gala: int = 1  # Rodada de gala: what its win is multiplied by
     five_pays: int = 0  # Regra dos cinco: what five cards win per chip (0 = off)
     jokers_due: int = 0  # Curinga: how many of its next cards are jokers
@@ -96,14 +96,12 @@ class Seat:
     eliminated: bool = False
     bet: int | None = None
     hands: tuple[PlayerHand, ...] = ()
-    insurance_uses: int = 0
-    insurance_granted: bool = False
     chaos_hand: tuple[str, ...] = ()
     pending_discard: bool = False
     # Carta amaldiçoada+: the extra bet the dealer's cursed card owes this seat this round.
     # Secret until the round settles: it says the dealer's hole card may be the cursed one.
     curse_bonus: int = 0
-    # Own-turn rules, this round only:
+    # This round only:
     sees_hole: bool = False  # Carta virada
     next_seen: int | None = None  # Carta virada+: the shoe position this seat was shown; secret
     free_split: bool = False  # Divisão livre: any two cards split, up to 4 hands
@@ -122,7 +120,7 @@ class HandOutcome:
     cursed_at: int | None = None
     toll: int = 0  # the extra bet the cursed card took, before the seat's delta is clamped
     jokers: tuple[int, ...] = ()  # what each Curinga joker in ``cards`` counted
-    multiplier: int = 1  # own-turn Rodada de gala: this hand's win paid this many times over
+    multiplier: int = 1  # Rodada de gala: this hand's win paid this many times over
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,9 +143,8 @@ class RoundResult:
     dealer_busted: bool
     dealer_natural: bool
     seats: tuple[SeatOutcome, ...]
-    dealer_peeked: bool = False  # the upcard could make a natural with the round's target
-    win_multiplier: int = 1  # Rodada de gala: every win of the round paid this many times over
-    plays: tuple[ChaosPlay, ...] = ()  # own-turn rules: the cards played in the round
+    dealer_peeked: bool = False  # the upcard could make a natural
+    plays: tuple[ChaosPlay, ...] = ()  # the chaos cards played in the round
     target: int = 21  # the limit it was settled by, and what the dealer stood on
     dealer_threshold: int = 17
 
@@ -170,10 +167,9 @@ class BlackjackState:
     draft_rng: RngState
     secret_rng: RngState  # hidden event values (e.g. where the cursed card sits)
     curse_index: int | None = None  # shoe position of the cursed card; secret
-    round_facts: tuple[str, ...] = ()  # fact names since the last boundary (for on_fact triggers)
     last_round: RoundResult | None = None
     draft_awards: tuple[tuple[SeatId, str], ...] = field(default_factory=tuple)
-    plays: tuple[ChaosPlay, ...] = ()  # own-turn rules: the cards played this round, in order
+    plays: tuple[ChaosPlay, ...] = ()  # the chaos cards played this round, in order
 
 
 ActionKind = Literal[
@@ -182,7 +178,6 @@ ActionKind = Literal[
     "stand",
     "double",
     "split",
-    "surrender",
     "use_insurance",
     "accept_bust",
     "play_card",

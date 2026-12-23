@@ -11,9 +11,9 @@ import { handPoses, lookAfter, panelAt } from './hand'
 import { frameOf, TRAY_CHIP } from './build'
 import { LABEL, monogram, paintDial, paintMark, paintPlate, toneOf, TONES, type Words } from './labels'
 import { CARD_L, CARD_W, compose, type Layout, plateK, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
-import { arcRules, modelOf, type SeatInfo, type TableModel } from './model'
-import { chaosKey, createTable, flagLiftAt, handKey, layoutWorld, pickPose, placeModel, STAKE_KEY, type Table21 } from './place'
-import { EXTRA_RULES, paintPrint, type PrintLines, printLines, type PrintMarks, type PrintRules } from './print'
+import { modelOf, type SeatInfo, type TableModel } from './model'
+import { chaosKey, createTable, flagLiftAt, handKey, layoutWorld, placeModel, STAKE_KEY, type Table21 } from './place'
+import { CIRCLE_RULES, paintPrint, type PrintLines, printLines, type PrintMarks, type PrintRules } from './print'
 import { CHIP_R, PLATE_W } from '../../kit/render/mesh'
 
 export interface SceneOptions {
@@ -43,7 +43,7 @@ export class BlackjackScene {
   private state: Table21 | null = null
   /** The lines and marks printed on the felt now, and the size they were painted for (`base`: all of
    * it but the marks that follow my hands). */
-  private printed: { key: string; base: string; extra: number; lines: PrintLines; spans: [number, number, number] } | null = null
+  private printed: { key: string; base: string; extra: number; lines: PrintLines; spans: [number, number] } | null = null
 
   constructor(o: SceneOptions) {
     this.o = o
@@ -58,8 +58,8 @@ export class BlackjackScene {
   get layout(): Layout | null { return this.state?.layout ?? null }
   get model(): TableModel | null { return this.state?.model ?? null }
   get words(): Words { return this.o.words }
-  /** The three lines printed on the felt, and the angle each spans along its arc. */
-  get print(): { lines: PrintLines; spans: [number, number, number] } | null { return this.printed }
+  /** The two lines printed on the felt, and the angle each spans along its arc. */
+  get print(): { lines: PrintLines; spans: [number, number] } | null { return this.printed }
 
   resize(w: number, h: number, dpr: number): void {
     this.stage = { w, h, dpr }
@@ -90,7 +90,7 @@ export class BlackjackScene {
       for (let i = 0; i < LABEL.myHand + 4; i++) t.dirty.add(i)
     }
     placeModel(w, t, this.o.words)
-    this.setPrint(printLines(m.target, m.threshold, m.drunk, arcRules(m), this.o.words.print, m.ownTurn), false, m.rules, m.marks)
+    this.setPrint(printLines(m.target, m.threshold, m.drunk, this.o.words.print), false, m.rules, m.marks)
     this.drawLabels()
   }
 
@@ -102,7 +102,7 @@ export class BlackjackScene {
   setPrint(lines: PrintLines, burn: boolean, rules: PrintRules, marks: PrintMarks): boolean {
     const c = this.state?.layout
     if (!c) return false
-    const ruled = EXTRA_RULES.filter((r) => rules[r]).join(',')
+    const ruled = CIRCLE_RULES.filter((r) => rules[r]).join(',')
     const base = `${c.size.w}x${c.size.h}|${c.seats}|${c.besideBox}|${lines.map((l) => `${l.ink}:${l.text}`).join('|')}|${ruled}`
     const key = `${base}|${marks.extraHands}:${marks.fiveLit}:${marks.gala === null ? '' : `${marks.gala}/${marks.hands}`}`
     const was = this.printed
@@ -173,7 +173,7 @@ export class BlackjackScene {
       : target.kind === 'chaosHand' ? t.model.myChaos.map((_, k) => chaosKey(k)).filter((_, k) => k !== t.picked)
         : target.index < t.model.myChaos.length ? [chaosKey(target.index)] : []
     // my chaos cards take a tap where they come to lie: they are asked for as they start to slide
-    const lies = new Map(t.model.ownTurn ? handPoses(c, t.model, t).map((pose, k) => [chaosKey(k), pose]) : [])
+    const lies = new Map(handPoses(c, t.model, t).map((pose, k) => [chaosKey(k), pose]))
     const cards = keys.filter((key) => w.cards.get(key)?.vis).map((key) => lies.get(key) ?? w.cards.get(key)!)
     if (!cards.length) return null
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
@@ -182,20 +182,6 @@ export class BlackjackScene {
       x0 = Math.min(x0, p[0] - hw); x1 = Math.max(x1, p[0] + hw); z0 = Math.min(z0, p[2] - hl); z1 = Math.max(z1, p[2] + hl)
     }
     return around(x0, z0, x1, z1)
-  }
-
-  /** Where a finger taps the white flag on the screen (its cloth), in CSS px of the stage; null while it does not stand. */
-  flagPoint(): [number, number] | null {
-    const t = this.state
-    if (!t || t.objects.flag <= 0.5) return null
-    const [x, z] = t.layout.objects.flag
-    return this.renderer.toScreen(x - 0.2, 0, z - 0.12)
-  }
-
-  /** Whether a point of the screen is on the white flag (within 30 px of its cloth). */
-  overFlag(x: number, y: number): boolean {
-    const p = this.flagPoint()
-    return p !== null && Math.hypot(x - p[0], y - p[1]) < 30
   }
 
   /** Whether a point of the screen (CSS px of the stage) is over my circle (a finger's reach). */
@@ -212,14 +198,6 @@ export class BlackjackScene {
     const turn = this.state?.model.turn
     const r = this.screenRect({ kind: 'myCards', hand: turn?.place === 0 ? turn.hand : 0 })
     return r !== null && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom
-  }
-
-  /** Where the lifted chaos card's lower edge shows on the screen, in CSS px (its panel sits under it). */
-  pickBottom(): number | null {
-    const c = this.state?.layout
-    if (!c) return null
-    const pose = pickPose(c)
-    return this.renderer.toScreen(0, 0, pose.p[2] - (CARD_L * pose.s) / 2)[1]
   }
 
   /** Where the panel beside the chaos card I read stands, in CSS px of the stage. */

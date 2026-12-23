@@ -8,13 +8,13 @@ from collections.abc import Iterator
 from dataclasses import replace
 from typing import Any
 
+import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
 
-from app.engine.blackjack.events import CURSED_CARD, FACE_UP, MOVING_TARGET
+from app.engine.blackjack.events import CURSED_CARD, FACE_UP
 from app.engine.blackjack.rules import BlackjackRules
 from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState, EventsMode, Phase
-from app.engine.catalog import WAVE1_CATALOG
 from app.engine.events.catalog import ActiveEvent
 from app.services.room_config import BlackjackRoomConfig
 from tests.integration.test_realtime import FakeConnection, eventually, make_user
@@ -34,8 +34,13 @@ def _random_match(seed: bytes, rng: random.Random) -> Iterator[BlackjackState]:
         movers = [s.seat for s in state.seats if R.legal_actions(state, s.seat)]
         seat = rng.choice(movers)
         kind = rng.choice(R.legal_actions(state, seat))
-        index = R.playable_indices(state, seat)[0] if kind == "play_card" else 0
-        state = R.apply(state, Action(kind, seat, amount=10, index=index)).state  # type: ignore[arg-type]
+        action = Action(kind, seat, amount=10)
+        if kind == "play_card":
+            index = rng.choice(R.playable_indices(state, seat))
+            asked = R.view(state, seat)["you"]["needs"][index]
+            answers = {name: rng.choice(offered) for name, offered in asked.items()}
+            action = Action(kind, seat, index=index, **answers)
+        state = R.apply(state, action).state
     yield state
 
 
@@ -51,9 +56,9 @@ def test_views_never_leak_the_hole_card_other_hands_the_shoe_or_secrets() -> Non
                 for hidden in ("rng", "shoe_pos", "curse_index", "secret", '"shoe"'):
                     assert hidden not in text
                 if not state.dealer_revealed and hole is not None:
-                    # the hole card shows only to a seat the Carta virada covers (rules_version 8:
-                    # the Draft draws it now): to everyone else it stays hidden
-                    if R.sees_hole(state, seat):
+                    # the hole card shows only to the seat that played a Carta virada this round:
+                    # to everyone else it stays hidden
+                    if seat is not None and state.seats[seat].sees_hole:
                         assert view["dealer"]["hidden"] == 0 and view["dealer"]["cards"] == list(
                             state.dealer
                         )
@@ -79,31 +84,29 @@ def test_views_never_leak_the_hole_card_other_hands_the_shoe_or_secrets() -> Non
 
 
 def test_face_up_played_shows_it_to_its_owner_only() -> None:
-    """Carta virada from a hand: its owner sees the dealer's hole card; no other seat, nor a
-    spectator, sees it, nor its value in the dealer's total."""
-    rules = BlackjackRules(WAVE1_CATALOG)
+    """Carta virada on its owner's turn: they see the dealer's hole card until the round ends; no
+    other seat, nor a spectator, sees it, nor its value in the dealer's total."""
     cfg = BlackjackConfig(
-        seats=3, total_rounds=3, events_mode=EventsMode.CHOSEN, initial_hands=((FACE_UP,), (), ())
+        seats=3, total_rounds=3, events_mode=EventsMode.RANDOM, initial_hands=((FACE_UP,), (), ())
     )
-    state = rules.apply(rules.setup(cfg, bytes(16)), Action("play_card", 0)).state
-    for round_no in (1, 2):
-        cards = ("TS", "TH", "TD", "9D", "9S", "8H", "7C", "8C")
-        state = replace(state, shoe=cards + ("2C",) * 40, shoe_pos=0, curse_index=None)
-        for seat in (0, 1, 2):
-            state = rules.apply(state, Action("bet", seat, amount=10)).state
-        assert state.round_no == round_no and state.phase is Phase.PLAYING
-        owner = rules.view(state, 0)["dealer"]
-        assert (owner["hidden"], owner["cards"]) == (
-            (0, ["9D", "8C"]) if round_no == 2 else (1, ["9D"])
-        )
-        assert owner["hole_shown"] == ("you" if round_no == 2 else None)
-        for seat in (1, 2, None):
-            dealer = rules.view(state, seat)["dealer"]
+    state = R.setup(cfg, bytes(16))
+    cards = ("TS", "TH", "TD", "9D", "9S", "8H", "7C", "8C")
+    state = replace(state, shoe=cards + ("2C",) * 40, shoe_pos=0, curse_index=None)
+    for seat in (0, 1, 2):
+        state = R.apply(state, Action("bet", seat, amount=10)).state
+    assert R.view(state, 0)["dealer"]["cards"] == ["9D"]
+    transition = R.apply(state, Action("play_card", 0))
+    assert "8C" not in json.dumps([f.data for f in transition.facts if f.public])
+    state = transition.state
+    while state.round_no == 1 and state.phase is Phase.PLAYING:
+        owner = R.view(state, 0)["dealer"]
+        assert (owner["hidden"], owner["cards"], owner["hole_shown"]) == (0, ["9D", "8C"], "you")
+        for viewer in (1, 2, None):
+            dealer = R.view(state, viewer)["dealer"]
             assert dealer["cards"] == ["9D"] and dealer["hidden"] == 1 and dealer["total"] == 9
             assert dealer["hole_shown"] is None  # nor that someone else sees it
-        while state.phase is Phase.PLAYING:
-            assert state.turn is not None
-            state = rules.apply(state, Action("stand", state.turn[0])).state
+        assert state.turn is not None
+        state = R.apply(state, Action("stand", state.turn[0])).state
 
 
 def test_the_cursed_card_position_stays_secret_until_dealt() -> None:
@@ -173,9 +176,6 @@ def test_cursed_at_appears_only_once_the_card_is_dealt() -> None:
     assert dealt  # some rounds did deal it
 
 
-PEEKS = {21: "ATJQK", 19: "89TJQKA", 25: ""}
-
-
 def _dealt(upcard: str, hole: str) -> BlackjackState:
     """Two seats on 5+6 (they never stand at the deal) and the dealer's two cards."""
     state = R.setup(BlackjackConfig(seats=2), bytes(16))
@@ -186,7 +186,7 @@ def _dealt(upcard: str, hole: str) -> BlackjackState:
     return state
 
 
-def test_peeked_depends_only_on_the_upcard_and_the_target() -> None:
+def test_peeked_depends_only_on_the_upcard() -> None:
     # The same upcard over different hole cards (no natural) gives every seat the same dealer.
     for upcard, holes in (
         ("AD", ("7C", "5C", "2H")),
@@ -196,24 +196,19 @@ def test_peeked_depends_only_on_the_upcard_and_the_target() -> None:
         for seat in (0, 1, None):
             seen = [R.view(_dealt(upcard, hole), seat)["dealer"] for hole in holes]
             assert all(view == seen[0] for view in seen)
-    # Over random seeds and targets, peeked follows the upcard and the target alone.
-    rng = random.Random(11)
+    # Over random seeds, peeked follows the upcard alone.
     for match in range(200):
-        target = rng.choice((19, 21, 25))
         state = R.setup(BlackjackConfig(seats=2), match.to_bytes(16, "big"))
-        if target != 21:
-            event = ActiveEvent(MOVING_TARGET, {"target": target}, None, 1)
-            state = replace(state, scheduler=replace(state.scheduler, active=(event,)))
         for seat in (0, 1):
             state = R.apply(state, Action("bet", seat, amount=10)).state
         view = R.view(state, 0)
         upcard = view["last_round"]["dealer"] if state.phase is Phase.BETTING else view["dealer"]
-        peeks = upcard["cards"][0][0] in PEEKS[target]
-        assert upcard["peeked"] is peeks
+        assert upcard["peeked"] is (upcard["cards"][0][0] in "ATJQK")
 
 
+@pytest.mark.parametrize("leaves", [False, True])
 async def test_a_player_never_receives_another_player_s_chaos_hand(
-    app: FastAPI, services: Any
+    app: FastAPI, services: Any, leaves: bool
 ) -> None:
     rooms, _ = services
     host, friend = await make_user(app, "spy_host"), await make_user(app, "spy_friend")
@@ -233,14 +228,24 @@ async def test_a_player_never_receives_another_player_s_chaos_hand(
     friend_view = c_friend.last("match_view")
     assert friend_view is not None and friend_view["view"]["you"]["chaos_hand"] == [CURSED_CARD]
 
-    # The friend leaves (a bot takes the seat); the host stays and plays by timeouts to the end.
-    await rooms.leave(c_friend, friend)
+    # The host plays by timeouts to the end; so does the friend, who never plays the card, unless
+    # they leave: then a bot takes the seat, and playing the card on its turn makes it public.
+    if leaves:
+        await rooms.leave(c_friend, friend)
     await eventually(lambda: room.match is not None and room.match.finished, timeout=60)
     before_over = c_host.sent[
         : next(i for i, m in enumerate(c_host.sent) if m["type"] == "match_over")
     ]
     text = json.dumps(before_over)
-    assert CURSED_CARD not in json.dumps(c_host.sent)  # not even after the end
+    shown = [m for m in c_host.sent if CURSED_CARD in json.dumps(m)]
+    if leaves and shown:
+        assert shown[0]["type"] == "match_view"
+        plays = shown[0]["view"]["plays"]
+        assert [(p["id"], p["owner"]) for p in plays if p["id"] == CURSED_CARD] == [
+            (CURSED_CARD, 1)
+        ]
+    else:
+        assert not shown  # not even after the end
     assert seed_hex not in text
     over = c_host.last("match_over")
     assert over is not None and over["seed"] == seed_hex  # revealed only at the end

@@ -20,7 +20,7 @@ export function whyNot(view: BlackjackView, index: number): Why | null {
   const hand = view.phase === 'playing' && view.turn?.seat === you?.seat ? seat?.hands[view.turn!.hand] : undefined
   if (!seat || !hand) return 'turn'
   if (hand.bust_pending) return 'bust'
-  if (view.plays?.some((p) => p.owner === seat.seat && baseId(p.id) === id)) return 'once'
+  if (view.plays.some((p) => p.owner === seat.seat && baseId(p.id) === id)) return 'once'
   const table = COLLECTIVE[id]
   if (table) return table
   if (id === EVENT.flag) return 'firstTwo'

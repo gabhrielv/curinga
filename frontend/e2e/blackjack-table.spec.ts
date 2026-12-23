@@ -41,11 +41,14 @@ async function feltGreen(page: Page, points: [number, number][]): Promise<number
 const FELT: [number, number][] = [[0.5, 0.36], [0.38, 0.44], [0.62, 0.44], [0.5, 0.52]]
 
 /** What every whole match on the engine table must have shown: my chips and plates, my signals, no side scroll. */
-function expectPlayed(log: EngineTableLog): void {
+function expectPlayed(log: EngineTableLog, chaos = true): void {
   expect(log.bigBet).toBe(true)
   expect(log.bets).toBeGreaterThan(0)
   expect(log.tapHits).toBeGreaterThan(0)
   expect(log.swipeStands).toBeGreaterThan(0)
+  // rounds 2, 5 and 8 deal everyone a chaos card, to be played on their turn; none with the chaos off
+  if (chaos) expect(log.plays).toBeGreaterThan(0)
+  else expect(log.plays).toBe(0)
   expect(log.sideScrollChecks).toBeGreaterThan(0)
 }
 
@@ -59,19 +62,18 @@ for (const mode of ['Draft', 'Aleatórias', 'Desligadas'] as const) {
     expect(await page.locator('.bj-table canvas').boundingBox()).toEqual({ x: 0, y: 0, width, height })
     await expectNoSideScroll(page)
 
-    expectPlayed(await playUntilPodiumOnTheEngineTable(page, intents, me))
+    expectPlayed(await playUntilPodiumOnTheEngineTable(page, intents, me), mode !== 'Desligadas')
     const crowned = await winners(page)
     expect(crowned.length).toBeGreaterThan(0)
     await expect(page.getByText('✓ Partida verificada')).toBeVisible()
     if (mode !== 'Draft') return
 
     // the rematch from the table's bar (the table holds the room's podium under it): a winner keeps the
-    // Draft's card, which waits in the fan while bets are open
+    // Draft's card, which waits among my chaos cards
     await bar(page).getByRole('button', { name: 'Revanche' }).click()
     await expect(page.getByText('Rodada 1 de 10')).toBeVisible()
     await expect(bar(page).getByRole('button', { name: /^Apostar/ })).toBeVisible()
-    if (crowned.includes(me)) await expect(page.getByTestId('key-target-chaos-0')).toBeVisible()
-    else await expect(page.getByTestId('key-target-chaos-0')).toHaveCount(0)
+    if (crowned.includes(me)) await expect(page.getByTestId('key-target-chaos-hand')).toBeVisible()
     await expectNoSideScroll(page)
   })
 }
@@ -93,7 +95,7 @@ test('two friends on their phones and a bot, every event chosen, play to the pod
   for (const p of [page, friend]) await expect(table(p)).toBeVisible()
 
   const logs = await Promise.all([playUntilPodiumOnTheEngineTable(page, hostIntents, hostName), playUntilPodiumOnTheEngineTable(friend, friendIntents, friendName)])
-  logs.forEach(expectPlayed)
+  logs.forEach((log) => expectPlayed(log))
   expect((await winners(page)).length).toBeGreaterThan(0)
   await expect(page.getByText('✓ Partida verificada')).toBeVisible()
   await friendContext.close()

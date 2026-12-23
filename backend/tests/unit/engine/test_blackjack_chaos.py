@@ -1,4 +1,4 @@
-"""The 21's chaos cards on their owner's own turn (wave 1 spec §11.2, rules version 10)."""
+"""The 21's chaos cards on their owner's own turn (wave 1 spec §11.2)."""
 
 from collections import Counter
 from dataclasses import replace
@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from app.engine.blackjack.cards import JOKER
+from app.engine.blackjack.cards import JOKER, hand_total, joker_values, new_shoe, points
 from app.engine.blackjack.events import (
     BUST_INSURANCE,
     CURSE_WINDOW,
@@ -28,10 +28,10 @@ from app.engine.blackjack.state import (
     EventsMode,
     Phase,
 )
-from app.engine.catalog import OWN_TURN_CATALOG
+from app.engine.catalog import CATALOG
 from app.engine.core.types import EngineError
 
-R = BlackjackRules(OWN_TURN_CATALOG, own_turn=True)
+R = BlackjackRules()
 FILLER = ("2C",) * 60
 
 
@@ -119,7 +119,7 @@ def test_the_deal_draws_by_rarity_from_the_rooms_cards() -> None:
         return out
 
     every = second_round_cards()
-    assert set(every) == {c.id for c in OWN_TURN_CATALOG.for_game("blackjack")}
+    assert set(every) == {c.id for c in CATALOG.for_game("blackjack")}
     assert 60 <= every[CURSED_CARD] <= 110  # 14% of 600: it is common now
     assert 25 <= every[MOVING_TARGET] <= 62  # 7%: rare now
     chosen = second_round_cards(
@@ -153,7 +153,7 @@ def test_the_last_round_plays_cards_too_and_no_card_is_announced() -> None:
     state = dealt("TS 9D 6S 8D", (DRUNK_DEALER,), rounds=1)
     state = play(state, choice=15)
     view = R.view(state, 0)
-    assert view["dealer_threshold"] == 15 and view["events"]["pending"] == []
+    assert view["dealer_threshold"] == 15 and "pending" not in view["events"]
 
 
 def test_with_chaos_off_a_kept_card_is_not_playable() -> None:
@@ -349,12 +349,6 @@ def test_the_collective_upgrades() -> None:
     state = act(act(state, "stand"), "stand", 1)
     assert state.round_no == 2
     assert (R.target(state), R.dealer_threshold(state)) == (21, 18)  # the drunk dealer stays
-
-
-def test_version_9_rules_are_untouched_without_the_flag() -> None:
-    old = BlackjackRules()
-    state = old.setup(BlackjackConfig(seats=1, events_mode=EventsMode.RANDOM), bytes(16))
-    assert state.scheduler.pool and "plays" not in old.view(state, 0)
 
 
 # -------------------------------------------------------------------------- Rodada de gala
@@ -612,3 +606,97 @@ def test_the_marks_end_with_the_round() -> None:
     state = bets(state)
     assert R.view(state, 0)["dealer"]["hidden"] == 1
     assert R.view(state, 0)["seats"][0]["hands"][0]["gala"] == 1
+
+
+def test_no_gala_reaches_a_blackjack() -> None:
+    """A blackjack has no turn, so no gala reaches it: it pays 3:2 whatever is played."""
+    state = dealt("AS 9H 9D KS 8C 8D", (GALA_ROUND,), ())
+    assert state.turn == (1, 0) and R.playable_indices(state, 0) == ()
+    assert results(act(state, "stand", 1))[0] == ("blackjack", 21, 75)
+
+
+# ----------------------------------------------------------------------- what the table reads
+def test_the_rooms_deal_the_ten_cards() -> None:
+    cards = CATALOG.for_game("blackjack")
+    assert Counter(c.rarity.value for c in cards) == {"common": 5, "rare": 4, "legendary": 1}
+    config = BlackjackConfig(seats=2, events_mode=EventsMode.RANDOM)
+    assert set(R.room_cards(config)) == {c.id for c in cards}
+
+
+def test_joker_takes_the_best_value() -> None:
+    assert hand_total(["**", "9H"], 21) == (20, True)
+    assert hand_total(["**", "KH"], 21) == (21, True)
+    assert hand_total(["**", "KH", "QH"], 21) == (21, False)
+    assert hand_total(["**", "KH"], 25) == (21, True)
+    assert hand_total(["**", "AH", "9C"], 21) == (21, True)
+    assert hand_total(["**", "KH", "QH", "5C"], 21) == (26, False)  # the smallest bust
+    assert hand_total(["**", "**", "9C"], 21) == (21, True)
+    assert points(JOKER) == 0 and JOKER not in new_shoe(6)
+
+
+def test_joker_values_and_the_rest_make_the_total() -> None:
+    assert joker_values(["**", "5C", "9H"], 21) == [7]
+    assert joker_values(["**", "KH", "QH", "5C"], 21) == [1]  # bust even at 1
+    assert joker_values(["KH", "5C"], 21) == []
+    hands = (["**", "2C"], ["**", "AS"], ["**", "AS", "AD"], ["**", "7C", "7D"], ["**", "AS", "KD"])
+    for cards in hands:
+        for target in (19, 21, 25):
+            total = hand_total(cards, target)[0]
+            values = joker_values(cards, target)
+            assert all(1 <= v <= 11 for v in values)
+            rest = hand_total([c for c in cards if c != JOKER], target - sum(values))[0]
+            assert rest + sum(values) == total, (cards, target)
+
+
+def test_the_view_says_what_a_joker_counts_now_and_after_the_round() -> None:
+    state = play(dealt("TS TH 9D 5H 7H 9C 3S", (JOKER_CARD,), ()))
+    state = act(state, "hit")  # T 5 and a joker for 6: 21 stands
+    assert R.view(state, 1)["seats"][0]["hands"][0]["joker_values"] == [6]
+    assert R.view(state, 1)["seats"][1]["hands"][0]["joker_values"] == []
+    last = R.view(act(state, "stand", 1), 0)["last_round"]
+    assert last["seats"][0]["hands"][0]["joker_values"] == [6]
+
+
+def test_the_view_marks_a_five_card_stand_before_the_round_ends() -> None:
+    state = play(dealt("2S TH 9D 3H 8H TC 4D 2C 5H", (FIVE_CARD_RULE,), ()))
+    for _ in range(3):
+        assert R.view(state, 0)["seats"][0]["hands"][0]["five_card"] is False
+        state = act(state, "hit")
+    hand = R.view(state, 1)["seats"][0]["hands"][0]
+    assert len(hand["cards"]) == 5 and hand["five_card"] is True and hand["stood"] is True
+    assert R.view(state, 1)["seats"][1]["hands"][0]["five_card"] is False
+
+
+@pytest.mark.parametrize(("bet", "refund"), [(100, 50), (15, 7)])
+def test_the_view_says_what_the_flag_gives_back(bet: int, refund: int) -> None:
+    state = bets(rig(table((WHITE_FLAG,), ()), "TS 7H 9D 6H TC 5C"), bet)
+    assert R.view(state, 1)["seats"][0]["hands"][0]["refund"] == 0
+    state = play(state)
+    hand = R.view(state, 1)["seats"][0]["hands"][0]
+    assert (hand["refund"], hand["surrendered"], hand["stood"]) == (refund, True, True)
+    last = R.view(act(state, "stand", 1), 1)["last_round"]["seats"][0]["hands"][0]
+    assert (last["refund"], last["delta"]) == (refund, refund - bet)
+
+
+def test_without_a_free_split_only_a_pair_splits_and_only_once() -> None:
+    assert "split" not in R.legal_actions(dealt("KS 9D QH 9C", ()), 0)
+    state = act(dealt("8S 9D 8H 9C 8D 3S", ()), "split")
+    assert [h.cards for h in state.seats[0].hands] == [("8S", "8D"), ("8H", "3S")]
+    assert "split" not in R.legal_actions(state, 0)
+
+
+def test_the_answers_a_card_takes_are_integers() -> None:
+    sent = {"kind": "play_card", "index": 1, "choice": 25, "hand": 2}
+    assert R.parse_action(0, sent) == Action("play_card", 0, index=1, choice=25, hand=2)
+    plain = R.parse_action(0, {"kind": "play_card", "index": 1})
+    assert (plain.choice, plain.hand) == (0, -1)
+    for field in ("choice", "hand"):
+        for bad in (True, "25", 2.5):
+            with pytest.raises(EngineError) as error:
+                R.parse_action(0, {"kind": "play_card", "index": 0, field: bad})
+            assert error.value.code == "ILLEGAL_ACTION"
+
+
+def test_there_is_no_surrender_action_any_more() -> None:
+    with pytest.raises(EngineError):
+        R.parse_action(0, {"kind": "surrender"})

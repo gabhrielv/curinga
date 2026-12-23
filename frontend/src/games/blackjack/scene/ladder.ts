@@ -26,8 +26,9 @@ export interface MyHand {
   delta: number
   /** The extra bet the cursed card takes (0 or the hand's bet). */
   toll: number
-  /** An own-turn gala: this hand's win was paid this many times over (1 without it). */
-  mult?: number
+  /** Rodada de gala: this hand's win was paid this many times over (1 without it); the pay then comes
+   * in two stacks. */
+  mult: number
 }
 
 /** My round, settled: what the ladder plays. */
@@ -43,8 +44,6 @@ export interface MyRound {
   /** My balance before the settlement (my chips less my bets in play), and after it (the view's chips). */
   from: number
   to: number
-  /** Rodada de gala: every win paid this many times over (1 without it); the pay then comes in two stacks. */
-  mult: number
 }
 
 /** My round from the server's `last_round`. */
@@ -52,8 +51,8 @@ export function myRound(last: LastRound, seat: number, o: { target: number; stre
   const s = last.seats.find((x) => x.seat === seat)
   if (!s?.hands.length) return null
   return {
-    hands: s.hands.map((h) => ({ outcome: h.outcome, cards: [...h.cards], total: h.total, bet: h.bet, doubled: h.doubled, cursedAt: h.cursed_at, delta: h.delta, toll: h.toll, mult: h.multiplier ?? 1 })),
-    target: o.target, dealerBust: last.dealer.busted, delta: s.delta, streak: o.streak, from: o.from, to: o.to, mult: last.win_multiplier,
+    hands: s.hands.map((h) => ({ outcome: h.outcome, cards: [...h.cards], total: h.total, bet: h.bet, doubled: h.doubled, cursedAt: h.cursed_at, delta: h.delta, toll: h.toll, mult: h.multiplier })),
+    target: o.target, dealerBust: last.dealer.busted, delta: s.delta, streak: o.streak, from: o.from, to: o.to,
   }
 }
 
@@ -180,7 +179,7 @@ class Ladder {
   private payAndCollect(tl: gsap.core.Timeline, t: number, h: number, pay: number, o: PayOptions = {}): number {
     const w = this.w, bet = this.r.hands[h]!.bet
     const piles = this.piles(h)
-    const second = Math.max(this.r.mult, this.r.hands[h]!.mult ?? 1) > 1 ? Math.floor(pay / 2) : 0, first = pay - second
+    const second = this.r.hands[h]!.mult > 1 ? Math.floor(pay / 2) : 0, first = pay - second
     let paid: Promise<void> = Promise.resolve(), paid2: Promise<void> = Promise.resolve()
     tl.call(() => {
       this.sfx(() => sample('chips-handle', 0.55))

@@ -19,9 +19,9 @@ import { baseId } from './scene/why'
 
 const ACTION_KEYS: Partial<Record<BlackjackActionKind, string>> = {
   hit: 'blackjack.hit', stand: 'blackjack.stand', double: 'blackjack.double', split: 'blackjack.split',
-  surrender: 'blackjack.surrender', use_insurance: 'blackjack.useInsurance', accept_bust: 'blackjack.acceptBust',
+  use_insurance: 'blackjack.useInsurance', accept_bust: 'blackjack.acceptBust',
 }
-const ACTION_ORDER: BlackjackActionKind[] = ['hit', 'stand', 'double', 'split', 'surrender', 'use_insurance', 'accept_bust']
+const ACTION_ORDER: BlackjackActionKind[] = ['hit', 'stand', 'double', 'split', 'use_insurance', 'accept_bust']
 
 /** What each card of a hand shows: the Curinga's joker with what it counts (`joker_values`, in order). */
 function handCards(hand: HandView): { card: string; joker: number | undefined }[] {
@@ -73,7 +73,6 @@ function SeatBox({ seat, name, isTurn, isYou, natural }: {
           </div>
         ))}
       </div>
-      {seat.insurance_uses > 0 && <p className="text-xs text-chaos-mint">{t('blackjack.insurance', { count: seat.insurance_uses })}</p>}
       {/* Only the size of someone else's chaos hand is public (decision 3). */}
       {!isYou && seat.chaos_hand_size > 0 && (
         <p className="text-xs text-chaos-mint">{t('blackjack.chaosCards', { count: seat.chaos_hand_size })}</p>
@@ -108,8 +107,8 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
   const legal = new Set(you?.legal ?? [])
   const heldByRewards = useRewardStore((s) => s.held)
 
-  // the own-turn rules: a card busted my hand, and the Seguro I hold may take it back
-  const saver = view.plays && legal.has('accept_bust') ? you!.playable_cards.find((i) => baseId(you!.chaos_hand[i] ?? '') === EVENT.insurance) : undefined
+  // a card busted my hand, and the Seguro I hold may take it back
+  const saver = legal.has('accept_bust') ? you!.playable_cards.find((i) => baseId(you!.chaos_hand[i] ?? '') === EVENT.insurance) : undefined
 
   const turnName = view.turn ? names[view.turn.seat] ?? '?' : null
   const dealerCards = [...view.dealer.cards, ...Array<null>(view.dealer.hidden).fill(null)]
@@ -130,7 +129,7 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
           {toolbar && <span className="col-span-2 justify-self-end sm:col-span-1">{toolbar}</span>}
         </div>
 
-        <ChaosCartouche active={view.events.active} pending={view.events.pending} names={names} me={view.plays ? you?.seat ?? null : undefined} />
+        <ChaosCartouche active={view.events.active} names={names} me={you?.seat ?? null} />
         <RoundPlays view={view} names={names} />
         {view.draft.stake && (
           <p className="self-center rounded-full border border-chaos-mint bg-chaos-ink px-4 py-1 text-center text-xs font-semibold text-chaos-text">
@@ -157,7 +156,7 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
 
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {view.seats.map((seat) => (
-            <SeatBox key={seat.seat} seat={seat} name={names[seat.seat] ?? `#${seat.seat + 1}`} natural={view.plays && view.target !== 21 ? null : view.target}
+            <SeatBox key={seat.seat} seat={seat} name={names[seat.seat] ?? `#${seat.seat + 1}`} natural={view.target === 21 ? 21 : null}
               isTurn={view.turn?.seat === seat.seat} isYou={you?.seat === seat.seat} />
           ))}
         </div>
@@ -186,26 +185,7 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
                 </BevelButton>
               ))}
             </div>
-            {you.chaos_hand.length > 0 && (view.plays ? <ChaosHand view={view} send={send} /> : (
-              <div>
-                <h3 className="text-sm font-bold">
-                  {legal.has('discard_card') ? t('blackjack.discardTitle') : t('blackjack.chaosHand')}
-                </h3>
-                <ul className="mt-1 flex flex-wrap gap-2">
-                  {you.chaos_hand.map((card, index) => {
-                    const canPlay = legal.has('play_card') && you.playable_cards.includes(index)
-                    const canDiscard = legal.has('discard_card') && index < you.chaos_hand.length - 1
-                    return (
-                      <li key={`${card}-${index}`} className="flex items-center gap-2 rounded-lg border border-chaos-mint bg-chaos-ink px-2 py-1">
-                        <span className="text-sm font-semibold text-chaos-text">{t(`events.${card}.name`)}</span>
-                        {canPlay && <BevelButton size="sm" onClick={() => send({ kind: 'play_card', index })}>{t('blackjack.playCard')}</BevelButton>}
-                        {canDiscard && <BevelButton size="sm" variant="danger" onClick={() => send({ kind: 'discard_card', index })}>{t('blackjack.discard')}</BevelButton>}
-                      </li>
-                    )
-                  })}
-                </ul>
-              </div>
-            ))}
+            {you.chaos_hand.length > 0 && <ChaosHand view={view} send={send} />}
           </div>
         </div>
       )}

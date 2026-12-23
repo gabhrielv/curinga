@@ -9,7 +9,8 @@ import type { Vec3 } from '../../kit/render/math'
 import { burst, leafBurst, leafRain } from '../../kit/scene/effects'
 import type { Beat } from '../../kit/scene/world'
 import type { TableModel } from './model'
-import { chaosKey, chaosPoses, downQ, type Pose, STAKE_KEY } from './place'
+import { handPoses } from './hand'
+import { chaosKey, downQ, type Pose, STAKE_KEY } from './place'
 import type { Stage } from './stage'
 
 const log = (st: Stage, step: string, o: Omit<Beat, 'step'> = {}) => { st.ladderLog?.push({ step, ...o }) }
@@ -52,15 +53,14 @@ export async function awardStake(st: Stage, to: number[], next: TableModel): Pro
   const w = st.w, c = st.c, m = st.model
   const stake = w.cards.get(STAKE_KEY)
   if (!stake || !to.length || !m.stake) return
-  const chars = st.words.format(next.seats[0]?.chips ?? 0).length
-  const mine = chaosPoses(c, next, chars)
+  const mine = handPoses(c, next, { open: false, picked: null, ask: null })
   const flights = to.map(async (place, k) => {
     const o = k === 0 ? stake : st.temp(m.stake!)
     if (k > 0) { o.p = [...stake.p]; o.q = [...stake.q]; o.s = stake.s; o.vis = true }
     const g = c.places[place]
     const dest: Pose = place === 0 && mine.length
       ? mine[mine.length - 1]!
-      : { p: g ? [g.tag[0], 0.05, g.tag[1]] : [c.stake[0], 0.05, c.stake[1]], q: downQ(0), s: 0.6, light: 0.3 }
+      : { p: g ? [g.tag[0], 0.05, g.tag[1]] : [c.stake.at[0], 0.05, c.stake.at[1]], q: downQ(0), s: 0.6, light: 0.3 }
     await st.done(st.moveCard(o, dest, { dur: 0.7, arc: 1.0 }))
     const at: Vec3 = [...dest.p]
     if (!w.reduced) { burst(w, at, 14, 'mint', { sp0: 0.2, sp1: 1.0 }); sound('sparkle', 6) }

@@ -150,29 +150,16 @@
     "plays": "Cards played this round",
     "chaosHand": "Your chaos cards",
     "draftStake": "At stake in the draft",
-    "insurance": "Insurance: {{count}}",
     "chaosCards_one": "{{count}} chaos card",
     "chaosCards_other": "{{count}} chaos cards",
     "table": {
       "print": {
         "natural": "BLACKJACK PAYS 3 TO 2",
-        "twoCards": "{{target}} IN TWO PAYS 3 TO 2",
-        "noNatural": "TARGET {{target}} · NO BLACKJACK",
         "limit": "LIMIT {{target}} · NO BLACKJACK",
         "stands": "THE DEALER STANDS ON {{n}}",
         "drunkHits": "THE DEALER HITS TO {{n}}",
         "drunkStands": "THE DEALER STOPS AT {{n}}",
-        "box": "CROUPIER",
-        "naturalGala": "BLACKJACK PAYS 3 TO 1",
-        "twoCardsGala": "{{target}} IN TWO PAYS 3 TO 1",
-        "gala": "EVERY WIN PAYS 2 TO 1",
-        "galaShort": "WINS PAY 2 TO 1",
-        "surrender": "SURRENDER: HALF BACK",
-        "surrenderShort": "SURRENDER",
-        "freeSplit": "SPLIT ANY TWO · UP TO 4 HANDS",
-        "freeSplitShort": "FREE SPLIT",
-        "five": "5 CARDS WITHOUT BUSTING WIN",
-        "fiveShort": "5 CARDS WIN"
+        "box": "CROUPIER"
       },
       "house": "Croupier",
       "bet": "Bet {{amount}}",
@@ -196,8 +183,8 @@
       "face": {
         "moving_target": {
           "name": "Moving target",
-          "line1": "The target turns",
-          "line2": "19 or 25"
+          "line1": "The table's limit",
+          "line2": "turns 19 or 25"
         },
         "cursed_card": {
           "name": "Cursed",
@@ -211,18 +198,18 @@
         },
         "bust_insurance": {
           "name": "Insurance",
-          "line1": "Takes back the last",
-          "line2": "card, once"
+          "line1": "Busted? The card",
+          "line2": "goes back"
         },
         "gala_round": {
           "name": "Gala round",
-          "line1": "Every win",
-          "line2": "pays 2 to 1"
+          "line1": "If the hand wins,",
+          "line2": "it pays 2 to 1"
         },
         "white_flag": {
           "name": "White flag",
-          "line1": "Giving up returns",
-          "line2": "half the bet"
+          "line1": "Give up the hand:",
+          "line2": "half the bet back"
         },
         "free_split": {
           "name": "Free split",
@@ -231,8 +218,8 @@
         },
         "face_up": {
           "name": "Face up",
-          "line1": "The hole card",
-          "line2": "comes face up"
+          "line1": "You see the",
+          "line2": "hole card"
         },
         "five_card_rule": {
           "name": "Five-card rule",
@@ -241,7 +228,7 @@
         },
         "joker": {
           "name": "Joker",
-          "line1": "The 1st card is",
+          "line1": "The next card is",
           "line2": "worth 1 to 11"
         }
       },
@@ -265,82 +252,38 @@
       "plays": "Plays {{name}}",
       "event": {
         "moving_target": {
-          "name": "Moving target {{target}}",
-          "shortLow": "Target {{target}} · the dealer stands on {{stand}}",
-          "shortHigh": "Target {{target}} · no blackjack",
-          "tiny": "Target {{target}}",
-          "lineLow": "target {{target}}",
-          "lineHigh": "target {{target}}, no blackjack"
+          "name": "Moving target {{target}}"
         },
         "drunk_dealer": {
-          "name": "Drunk dealer {{threshold}}",
-          "shortHits": "He hits to {{threshold}} this round",
-          "shortStands": "He stops at {{threshold}} this round",
-          "tiny": "Drunk {{threshold}}",
-          "lineHits": "the dealer hits to {{threshold}}",
-          "lineStands": "the dealer stops at {{threshold}}"
+          "name": "Drunk dealer {{threshold}}"
         },
         "cursed_card": {
-          "name": "Cursed card",
-          "short": "Whoever gets the marked card pays +1",
-          "tiny": "Marked card",
-          "line": "a marked card in the shoe"
+          "name": "Cursed card"
         },
         "bust_insurance": {
-          "name": "Bust insurance",
-          "short": "One use: sends the last card back",
-          "tiny": "Insurance",
-          "line": "one insurance use"
+          "name": "Bust insurance"
         },
         "gala_round": {
-          "name": "Gala round",
-          "short": "Every win pays 2 to 1",
-          "tiny": "Gala",
-          "line": "wins pay 2 to 1"
+          "name": "Gala round"
         },
         "white_flag": {
-          "name": "White flag",
-          "short": "Giving up returns half the bet",
-          "tiny": "Surrender",
-          "line": "half the bet back"
+          "name": "White flag"
         },
         "free_split": {
-          "name": "Free split",
-          "short": "Split any two, up to 4 hands",
-          "tiny": "Free split",
-          "line": "split any two"
+          "name": "Free split"
         },
         "face_up": {
           "name": "Face up",
-          "short": "The hole card comes face up",
-          "shortMine": "Only you see the hole card",
-          "shortOther": "A player sees the hole card",
-          "tiny": "Face up",
-          "line": "the dealer's card open"
+          "shortMine": "Only you see the hole card"
         },
         "five_card_rule": {
-          "name": "Five-card rule",
-          "short": "5 cards without busting win",
-          "tiny": "5 cards",
-          "line": "5 cards win"
+          "name": "Five-card rule"
         },
         "joker": {
-          "name": "Joker",
-          "short": "Everyone's 1st card is a joker",
-          "shortMine": "The player's 1st card is a joker",
-          "shortOther": "The player's 1st card is a joker",
-          "tiny": "Joker",
-          "line": "the 1st card is a joker"
+          "name": "Joker"
         }
       },
-      "next": "Next round: {{name}}",
-      "nextBy": "Next round: {{name}} · {{by}}",
-      "nextQueued": " · +{{n}}",
-      "you": "yours",
-      "calm": {
-        "name": "No event",
-        "desc": "The table plays the house rules"
-      },
+      "calm": "The table plays the house rules",
       "marked": "Marked card for {{name}}",
       "markedMe": "Marked card for you",
       "insured": "Insurance: the card went back to the shoe",
@@ -393,7 +336,6 @@
         "repeat": "Repeat",
         "clear": "Clear",
         "bet": "Bet",
-        "insure": "Insurance",
         "useInsurance": "Use insurance",
         "skip": "Let it go",
         "yourTurn": "Your turn",
@@ -403,15 +345,11 @@
         "fullHand": "Tap an old card to discard it",
         "short": "Not enough chips for that one",
         "newStays": "The new one stays; discard an old one",
-        "pickDesc": "{{rule}}. It counts from the next round.",
         "discardAsk": "Discard this card to keep the new one?",
         "keep": "Keep",
         "play": "Play",
         "back": "Back",
         "discard": "Discard",
-        "lastRound": "In the last round a card has no round left to count",
-        "cardsStay": "Chaos off: the cards stay in hand",
-        "notNow": "It can't be played now",
         "chip": "{{amount}} chip",
         "circle": "Your circle",
         "takeBack": "Take the bet back",
@@ -496,59 +434,57 @@
     }
   },
   "events": {
-    "nextLabel": "Next turn:",
-    "by": "played by {{name}}",
     "remaining": "{{count}} turn(s)",
     "blackjack": {
       "moving_target": {
         "name": "Moving target",
-        "desc": "The target becomes {{target}} this round. The dealer stands on {{stand}}.",
-        "up": "You choose the target: 19 or 25."
+        "desc": "The table's limit becomes 19 or 25 this round, as you choose, for the dealer too. Whoever already stood above it busts.",
+        "up": "Chooses any limit from 19 to 25."
       },
       "cursed_card": {
         "name": "Cursed card",
-        "desc": "A card in the shoe is marked. Whoever gets it pays one extra bet.",
+        "desc": "Marks one of the next 15 cards in the shoe for 3 rounds. Whoever gets it pays 1 more bet.",
         "up": "If the dealer is dealt the cursed card, whoever played it wins one extra bet."
       },
       "drunk_dealer": {
         "name": "Drunk dealer",
-        "desc": "The dealer stands on {{threshold}} this round.",
-        "up": "You choose: the dealer hits to 18 or stands on 15."
+        "desc": "The dealer hits to 18 or stops at 15 this round, as you choose, for the whole table.",
+        "up": "Lasts this round and the next."
       },
       "bust_insurance": {
         "name": "Bust insurance",
-        "desc": "Discard your last card once this match.",
-        "up": "Two uses."
+        "desc": "When a card busts your hand, it goes back to the shoe and you play on.",
+        "up": "Works twice on this hand."
       },
       "gala_round": {
         "name": "Gala round",
-        "desc": "This round every win pays double (2:1; a natural 3:1).",
-        "up": "Lasts 2 rounds."
+        "desc": "If the chosen hand wins, it pays 2 to 1.",
+        "up": "Pays 3 to 1."
       },
       "white_flag": {
         "name": "White flag",
-        "desc": "Surrender: with your first 2 cards, before hitting, you give up the hand and get half your bet back.",
+        "desc": "With your first 2 cards, before hitting, you give up the hand and get half your bet back.",
         "up": "Also after hitting."
       },
       "free_split": {
         "name": "Free split",
-        "desc": "Split any first 2 cards (even different ones) and split again, up to 4 hands.",
+        "desc": "Splits your first 2 cards, even different ones, and splits again, up to 4 hands.",
         "up": "A split ace plays on (it may hit)."
       },
       "face_up": {
         "name": "Face up",
-        "desc": "The dealer's hole card is dealt face up.",
-        "up": "Lasts 2 rounds."
+        "desc": "Only you see the dealer's hole card this round.",
+        "up": "Also shows the shoe's next card, only to you."
       },
       "five_card_rule": {
         "name": "Five-card rule",
-        "desc": "A hand of 5 cards that does not bust wins at once, 1:1.",
-        "up": "Pays 2:1."
+        "desc": "If the chosen hand reaches 5 cards without busting, it wins at once, 1 to 1.",
+        "up": "Pays 2 to 1."
       },
       "joker": {
         "name": "Joker",
-        "desc": "Each player's 1st card is a joker: worth 1 to 11, whatever makes the best total, under any target. The dealer gets none.",
-        "up": "Lasts 2 rounds."
+        "desc": "The chosen hand's next card is a joker: worth 1 to 11, whatever makes the best total.",
+        "up": "The next two cards."
       }
     },
     "title": "Chaos events",
