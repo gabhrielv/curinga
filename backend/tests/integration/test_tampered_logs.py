@@ -58,6 +58,10 @@ def test_an_old_21_play_card_without_choice_decodes() -> None:
     chosen = {"kind": "play_card", "seat": 0, "index": 0, "choice": 25}
     assert BLACKJACK.action_from_json(chosen) == BlackjackAction("play_card", 0, choice=25)
     assert BLACKJACK.action_to_json(BLACKJACK.action_from_json(chosen)) == chosen
+    # a card for one of my hands stores which; the first hand is 0, not "none named"
+    aimed = {"kind": "play_card", "seat": 0, "index": 1, "hand": 0}
+    assert BLACKJACK.action_from_json(aimed).hand == 0
+    assert BLACKJACK.action_to_json(BLACKJACK.action_from_json(aimed)) == aimed
     for tampered in (True, "25", 25.0):
         with pytest.raises(LogDecodeError):
             BLACKJACK.action_from_json({**chosen, "choice": tampered})

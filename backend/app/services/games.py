@@ -109,6 +109,7 @@ _FIELD_TYPES: dict[str, type] = {
     "card": str,
     "target": int,
     "choice": int,
+    "hand": int,
     "card2": str,
     "gag": int,
 }
@@ -166,11 +167,12 @@ def _blackjack_bot(view: dict[str, Any], style: str | None, rng: Rng) -> dict[st
     return blackjack_decide(view)  # the 21 bot has one style and no randomness
 
 
-# An upgraded card's play holds its choice (wave 1 spec §4.1); a play without one stores none.
+# A play holds the choice and the hand its card asked for (wave 1 spec §4.1, §11.2); a play
+# without them stores none.
 _bj_to_json, _bj_from_json = _codec(
-    {"bet": ("amount",), "play_card": ("index", "choice"), "discard_card": ("index",)},
+    {"bet": ("amount",), "play_card": ("index", "choice", "hand"), "discard_card": ("index",)},
     Action,
-    unset={"choice": 0},
+    unset={"choice": 0, "hand": -1},
 )
 
 BLACKJACK = GameAdapter(
