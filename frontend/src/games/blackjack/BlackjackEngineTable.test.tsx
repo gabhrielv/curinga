@@ -462,6 +462,24 @@ describe('BlackjackEngineTable: my chaos cards on my own turn', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('a tap finds my cards where they come to lie, not where they left from', async () => {
+    await table(own('play_two_types', 8))
+    const s = sceneOf()!
+    /** How far the target's middle is from the middle of what it stands for, in CSS px. */
+    const off = (id: string, k: number) => {
+      const { left, top, width, height } = targetNow(id).style, p = s.world.cards.get(chaosKey(k))!.p
+      const [x, y] = s.renderer.toScreen(p[0], 0, p[2])
+      return Math.hypot(Number.parseFloat(left) + Number.parseFloat(width) / 2 - x, Number.parseFloat(top) + Number.parseFloat(height) / 2 - y)
+    }
+    await userEvent.click(await target('chaos-hand'))
+    await target('chaos-1')
+    await vi.waitFor(() => { for (const k of [0, 1]) expect(off(`chaos-${k}`, k)).toBeLessThan(4) })
+    // and back on the felt, the two under one target
+    fireEvent.pointerDown(document.querySelector('canvas')!)
+    await target('chaos-hand')
+    await vi.waitFor(() => expect(off('chaos-hand', 0) + off('chaos-hand', 1)).toBeLessThan(40))
+  })
+
   it('Guardar puts the card back among the open ones, a tap on the felt closes them', async () => {
     await table(own('play_two_types', 8))
     const panel = await read(1, 'Rodada de gala')
