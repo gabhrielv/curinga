@@ -6,13 +6,14 @@
  * tells from the hands, as any other action. */
 
 import gsap from 'gsap'
-import type { BlackjackPlayView, BlackjackView } from '../../../net/protocol'
+import type { BlackjackPlayView, BlackjackView, HandOutcomeView, HandView } from '../../../net/protocol'
 import { sample, sound } from '../../kit/audio'
 import type { Vec2 } from '../../kit/render/math'
-import { burst } from '../../kit/scene/effects'
+import { burst, shake } from '../../kit/scene/effects'
 import type { CardObj } from '../../kit/scene/world'
-import { drunkIn, eventOf, eventStarts, leftHand, linesNow, reprint, takeFromHand } from './chaos'
-import { COLLECTIVE, EVENT, marksLeft } from './model'
+import { drunkIn, eventOf, eventStarts, leftHand, linesNow, reprint, sameEvent, takeFromHand } from './chaos'
+import { handLabel } from './labels'
+import { COLLECTIVE, EVENT, handModel, marksLeft } from './model'
 import { dealerKey, downQ, handKey, holeLooks, pickPose, shoeTop, yawQ } from './place'
 import type { Stage } from './stage'
 import { baseId } from './why'
@@ -27,12 +28,30 @@ export function newPlays(prev: BlackjackView, next: BlackjackView): BlackjackPla
   return now.slice(prev.plays?.length ?? 0)
 }
 
+/** A hand of the round's outcome, as a hand in play reads (it is over: stood). `was` is the hand before
+ * it: what its own-turn cards left on it holds to the settlement. */
+export const outcomeHand = (h: HandOutcomeView, was?: HandView): HandView => ({
+  cards: [...h.cards], bet: h.bet, total: h.total, soft: false, doubled: h.doubled, stood: true, busted: h.outcome === 'bust',
+  cursed: h.cursed, cursed_at: h.cursed_at, bust_pending: false,
+  surrendered: h.outcome === 'surrender', refund: h.refund, joker_values: [...h.joker_values], five_card: h.outcome === 'five_card',
+  gala: Math.max(h.multiplier ?? 1, was?.gala ?? 1), five_pays: was?.five_pays ?? 0, jokers_due: 0,
+})
+
+/** Every seat's hands as the next view has them: a round that ended keeps them in its outcome. */
+export const handsAfter = (prev: BlackjackView, next: BlackjackView): HandView[][] => {
+  if (!settled(prev, next)) return next.seats.map((s) => s.hands)
+  const out: HandView[][] = next.seats.map(() => [])
+  for (const o of next.last_round!.seats) out[o.seat] = o.hands.map((h, i) => outcomeHand(h, prev.seats[o.seat]?.hands[i]))
+  return out
+}
+
 /** A card played: it shows, flies to what it changes and acts. */
 export async function stagePlay(st: Stage, play: BlackjackPlayView, prev: BlackjackView, next: BlackjackView): Promise<void> {
   const place = st.c.placeOf(play.owner), mine = place === 0 && !st.model.spectator
   st.hooks.live({ kind: 'played', id: play.id, seat: play.owner })
   const o = mine ? fromMyCards(st, play, prev, next) : await fromSeat(st, play, place)
   st.beat('played', { text: `s${play.owner}`, cards: [play.id], sig: mine })
+  st.hooks.message(st.words.does(play.id, play.params))
   if (o) {
     if (!st.fast) sound('lens')
     if (play.id === EVENT.insurance) await overTheBust(st, o, play, place)
@@ -70,6 +89,7 @@ async function fromSeat(st: Stage, play: BlackjackPlayView, place: number): Prom
   s.chaos = Math.max(0, s.chaos - 1)
   if (sg) sg.chaos = s.chaos
   st.plateSay(place, st.words.plays(play.id), 0.5)
+  st.hooks.message(st.words.playedBy(s.name, play.id))
   if (play.id === EVENT.insurance) return o
   const pose = pickPose(c)
   await st.done(st.moveCard(o, { ...pose, s: pose.s * 0.85 }, { dur: 0.5, arc: 0.6, onStart: () => { if (!st.fast) sample('card-slide', 0.5) } }))
@@ -111,17 +131,57 @@ async function overTheBust(st: Stage, o: CardObj, play: BlackjackPlayView, place
 }
 
 /* ---------- what it does ---------- */
-/** A collective card enters the table's rules in the middle of the round: its object, the limit and the
- * stand it sets, and the arcs that say them. */
+/** A collective card enters the table's rules in the middle of the round: the cartouche names it, its
+ * object, the limit and the stand it sets, the arcs that say them, and what a new limit does to the hands. */
 async function collective(st: Stage, play: BlackjackPlayView, prev: BlackjackView, next: BlackjackView): Promise<void> {
   const m = st.model, last = settled(prev, next) ? next.last_round! : null
   const rule = { target: last?.target ?? next.target, threshold: last?.dealer_threshold ?? next.dealer_threshold }
-  const old = linesNow(st), e = eventOf(play)
+  const old = linesNow(st), mine = eventOf(play)
+  const e = next.events.active.find((x) => sameEvent(x, mine)) ?? mine
+  st.hooks.rule(e)
   await eventStarts(st, e, rule.target)
   Object.assign(m, rule, {
     drunk: drunkIn([e]) ?? m.drunk, moving: m.moving || play.id === EVENT.moving, cursed: m.cursed || play.id === EVENT.cursed,
   })
-  await reprint(st, old, linesNow(st))
+  const burns = reprint(st, old, linesNow(st))
+  if (play.id === EVENT.moving) { await st.sleep(0.35); await limitFalls(st, handsAfter(prev, next)) }
+  await burns
+}
+
+/** The new limit counts for every hand on the felt at once, one after the other in the order of play:
+ * one over it busts, a made blackjack cools to what it is worth now. */
+async function limitFalls(st: Stage, after: HandView[][]): Promise<void> {
+  const m = st.model, w = st.w
+  for (const [seat, hands] of after.entries()) {
+    const place = st.c.placeOf(seat), s = m.seats[place]
+    for (const [h, nh] of hands.entries()) {
+      const hd = s?.hands[h]
+      if (!s || !hd || hd.busted || hd.surrendered || hd.cards.length !== nh.cards.length) continue
+      const natural = s.hands.length === 1 && hd.cards.length === 2 && hd.stood && hd.total === 21, was = hd.total
+      Object.assign(hd, handModel(nh), { cards: [...hd.cards] })
+      const cards = hd.cards.flatMap((_, k) => w.cards.get(handKey(seat, h, k)) ?? [])
+      if (nh.busted) {
+        if (place === 0) { await st.myBust(h); continue }
+        st.plateSay(place, st.words.bust(nh.total), 0.8)
+        st.hooks.live({ kind: 'act', seat, act: 'bust', total: String(nh.total) })
+        st.beat('bust', { text: `s${seat}` })
+        if (!st.fast) {
+          for (const o of cards) {
+            st.track(gsap.to(o, { light: -0.4, duration: 0.3 }))
+            burst(w, [o.p[0], o.p[1] + 0.02, o.p[2]], 5, 'dust', { sp0: 0.2, sp1: 0.9, l0: 0.4, l1: 0.8, s0: 0.03, s1: 0.07 })
+          }
+          sound('thud', 0.9); shake(w, 0.12)
+        }
+        await st.sleep(0.45)
+      } else if (natural) {
+        const worth = String(nh.total)
+        if (!st.fast) { for (const o of cards) st.track(gsap.fromTo(o, { light: 0.8 }, { light: -0.1, duration: 0.6 })); sound('cool') }
+        if (place === 0) st.hooks.message(st.words.myFalls(worth))
+        else st.plateSay(place, st.words.falls(worth), 0.6)
+        await st.sleep(0.6)
+      } else if (place !== 0 && nh.total !== was && hd.stood) st.plateSay(place, st.words.act('stand', handLabel(hd, m.target)), 0.25)
+    }
+  }
 }
 
 /** An individual card acts on its player's hand alone. */

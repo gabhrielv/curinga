@@ -59,6 +59,10 @@ describe("the 21 table's words", () => {
         w.print.naturalGala, w.print.twoCardsGala(19), ...Object.values(w.print.extra).flat(),
         ...['gala_round', 'white_flag', 'free_split', 'face_up', 'five_card_rule', 'joker'].map((id) => `blackjack.${id}`)
           .flatMap((e) => [w.card(e, {}), w.short(e, {}), w.short(e, {}, 'me'), w.short(e, {}, 'other'), ...w.tiny(e, {})]),
+        // the own-turn rules' cartouche, plates and messages
+        w.print.limit(19), w.round(3, 10), w.rulings(['Bia']), w.falls('11'), w.myFalls('11'),
+        ...(['moving_target', 'cursed_card', 'drunk_dealer'] as const).flatMap((id) => [1, 2].flatMap((left) => w.ruling(`blackjack.${id}`, { target: 19, threshold: 18, variant: 'hit_to_18' }, left, 'Bia')).concat(w.rulingShort(`blackjack.${id}`, { target: 19, threshold: 18 }))),
+        ...cardFaces(i18n.t.bind(i18n)).flatMap((f) => [w.playedBy('Bia', f.id), w.does(f.id, { target: 19, threshold: 18, variant: 'hit_to_18' }), w.newCard(f.id)]),
         w.house, w.bet('1'), w.bust(22), w.hands(['1', '2']), w.hand(2), w.out, w.myBet('1', '10'), w.myBet('1', null), w.myTotal('1'), w.myOut,
         w.push, w.doubled, w.plus('50'), w.both, w.streak(3), w.fiveStamp, w.five(19), w.discarded('blackjack.cursed_card'), w.drag.double, w.drag.split, w.drag.either,
         w.handOf(2, 3, '15'), w.act('freeSplit', ''), w.live({ kind: 'act', seat: 0, act: 'freeSplit', total: '' }),
@@ -74,5 +78,19 @@ describe("the 21 table's words", () => {
       ['blackjack.free_split', 'blade', 'Divisão livre'], ['blackjack.face_up', 'mirror', 'Carta virada'],
       ['blackjack.five_card_rule', 'fan', 'Regra dos cinco'], ['blackjack.joker', 'jester', 'Curinga'],
     ])
+  })
+
+  it('says the own-turn cards as the design does', async () => {
+    await i18n.changeLanguage('pt-BR')
+    const w = makeWords(i18n.t.bind(i18n), format)
+    expect(printLines(19, 15, null, HOUSE_RULES, w.print, true).map((l) => l.text)).toEqual(['LIMITE 19 · SEM BLACKJACK', 'O DEALER PARA EM 15', ''])
+    expect(w.ruling('blackjack.moving_target', { target: 19 }, 1, 'O Maníaco')).toEqual(['Limite 19', 'Para a mesa toda · O Maníaco'])
+    expect(w.ruling('blackjack.drunk_dealer', { threshold: 15, variant: 'stand_on_15' }, 1, 'você')).toEqual(['Dealer bêbado', 'O dealer para no 15 · você'])
+    expect(w.ruling('blackjack.cursed_card', {}, 2, 'Bia')).toEqual(['Carta amaldiçoada', 'Maldição · 2 rodadas · Bia'])
+    expect(w.ruling('blackjack.cursed_card', {}, 1, 'Bia')[1]).toBe('Maldição · última rodada · Bia')
+    expect([w.rulingShort('blackjack.drunk_dealer', { threshold: 18 }), w.rulingShort('blackjack.moving_target', { target: 25 })].join(' + ')).toBe('Bêbado 18 + Limite 25')
+    expect(w.falls('11')).toBe('Blackjack cai · 11')
+    expect(w.playedBy('Bia', 'blackjack.gala_round')).toBe('Bia joga Rodada de gala')
+    expect(w.newCard('blackjack.joker')).toBe('Curinga: jogue na sua vez')
   })
 })

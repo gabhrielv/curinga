@@ -8,6 +8,7 @@ const W: PrintWords = {
   twoCards: (target) => `${target} EM DUAS PAGA 3 PARA 2`,
   twoCardsGala: (target) => `${target} EM DUAS PAGA 3 PARA 1`,
   noNatural: (target) => `ALVO ${target} · SEM BLACKJACK`,
+  limit: (target) => `LIMITE ${target} · SEM BLACKJACK`,
   stands: (n) => `O DEALER PARA EM ${n}`,
   drunkHits: (n) => `O DEALER PEDE ATÉ ${n}`,
   drunkStands: (n) => `O DEALER PARA NO ${n}`,

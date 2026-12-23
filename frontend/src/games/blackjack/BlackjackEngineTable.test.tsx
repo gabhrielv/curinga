@@ -6,7 +6,7 @@ import { useRewardStore } from '../../rewards/store'
 import { BlackjackEngineTable } from './BlackjackEngineTable'
 import { BlackjackScene } from './scene/BlackjackScene'
 import { hand, OWN_SCENARIOS, type OwnScenarioName, SCENARIOS, type ScenarioName, tableView } from './scene/harness'
-import { chaosKey, pickPose } from './scene/place'
+import { chaosKey, pickPose, READ_KEY } from './scene/place'
 import { TableController } from './scene/sync'
 
 // The table on the kit's stand-in renderer: the real scene and controller, nothing drawn. These tests
@@ -602,5 +602,110 @@ describe('BlackjackEngineTable: keys and staging', () => {
       again.rerender(at('match_won', 12))
       expect(useRewardStore.getState().busy).toBe(true)
     } finally { apply.mockRestore() }
+  })
+})
+
+describe('BlackjackEngineTable: the cards in play under the own-turn rules', () => {
+  const panel = () => screen.queryByRole('dialog')
+
+  it('with no rule of the table on, the cartouche says the round and the corner hides it', async () => {
+    const { rerender } = await table(own('gala_win', 8))
+    await vi.waitFor(() => expect(cartouche()).toHaveTextContent(/^Rodada 3 de 10A mesa joga as regras da casa$/))
+    expect(document.querySelector('.bj-round')).toHaveAttribute('hidden')
+    // a rule takes the cartouche: the corner says the round
+    rerender(own('drunk_bot', 7))
+    await vi.waitFor(() => expect(cartouche()).toHaveTextContent(/^Dealer bêbado/))
+    expect(document.querySelector('.bj-round')).not.toHaveAttribute('hidden')
+    expect(document.querySelector('.bj-round')).toHaveTextContent('Rodada 3 de 10')
+  })
+
+  it('says "você" for a rule I played, and fits three rules of the table on its line', async () => {
+    const { rerender } = await table(own('two_collective', 11))
+    await vi.waitFor(() => expect(cartouche()).toHaveTextContent('Bêbado 15 + Limite 25Quem jogou: A Rocha, você'))
+    expect(cartouche()).not.toHaveAttribute('data-long')
+    const all = own('two_collective', 11)
+    all.events.active.push({ ...all.events.active[0]!, id: 'blackjack.cursed_card', params: {}, remaining: 2, owner: 3 })
+    rerender(all)
+    await vi.waitFor(() => expect(cartouche()).toHaveTextContent('Bêbado 15 + Limite 25 + Maldição'))
+    expect(cartouche()).toHaveAttribute('data-long')
+  })
+
+  it('names the rule in play and who played it', async () => {
+    await table(own('drunk_bot', 9))
+    await vi.waitFor(() => expect(cartouche()).toHaveTextContent('Dealer bêbadoO dealer para no 15 · Davi'))
+  })
+
+  it('a tap on the cartouche reads its rules in turn, with who played each; Voltar closes', async () => {
+    await table(own('two_collective', 11))
+    const read = await screen.findByRole('button', { name: 'Ler a regra em jogo' })
+    await userEvent.click(read)
+    expect(panel()).toHaveAccessibleName('Dealer bêbado')
+    expect(panel()).toHaveTextContent('Quem jogou: A Rocha')
+    expect(within(panel()!).queryByRole('button', { name: 'Jogar' })).toBeNull()
+    expect(sceneOf()!.world.cards.get(READ_KEY)?.code).toBe('blackjack.drunk_dealer')
+    await userEvent.click(read)
+    expect(panel()).toHaveAccessibleName('Limite móvel')
+    expect(panel()).toHaveTextContent('Você jogou')
+    await userEvent.click(within(panel()!).getByRole('button', { name: 'Voltar' }))
+    expect(panel()).toBeNull()
+    expect(sceneOf()!.world.cards.has(READ_KEY)).toBe(false)
+  })
+
+  it('with none on, there is no rule to read', async () => {
+    await table(own('gala_win', 8))
+    expect(screen.queryByRole('button', { name: 'Ler a regra em jogo' })).toBeNull()
+  })
+
+  it("a tap on a marked player's tag reads the card that left the mark", async () => {
+    await table(own('gala_bot', 9))
+    await userEvent.click(await target('seat-1'))
+    expect(panel()).toHaveAccessibleName('Rodada de gala')
+    expect(panel()).toHaveTextContent('Quem jogou: A Rocha')
+    // no other seat has one to read
+    expect(screen.queryByTestId('key-target-seat-3')).toBeNull()
+  })
+
+  it("a tap on the Draft's stake reads it", async () => {
+    const view = own('gala_win', 8)
+    view.draft = { enabled: true, stake: 'blackjack.joker' }
+    await table(view)
+    await userEvent.click(await target('stake'))
+    expect(panel()).toHaveAccessibleName('Curinga')
+    expect(panel()).toHaveTextContent('Prêmio do Draft: vai para quem vencer a partida')
+  })
+
+  it('stays up through a view, and gives way to my own cards', async () => {
+    const { rerender } = await table(own('two_collective', 9))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ler a regra em jogo' }))
+    expect(panel()).toHaveAccessibleName('Dealer bêbado')
+    const next = own('two_collective', 9)
+    next.seats[4]!.chips -= 1
+    rerender(next)
+    await new Promise((r) => setTimeout(r, 60))
+    expect(panel()).toHaveAccessibleName('Dealer bêbado')
+    await userEvent.click(await target('chaos-hand'))
+    expect(panel()).toBeNull()
+    expect(sceneOf()!.table!.open).toBe(true)
+  })
+
+  it('Escape or a tap on the felt closes it, and a finger on the felt asks for nothing meanwhile', async () => {
+    const { onAction } = await table(own('two_collective', 9))
+    const read = await screen.findByRole('button', { name: 'Ler a regra em jogo' })
+    await userEvent.click(read)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(panel()).toBeNull()
+    await userEvent.click(read)
+    fireEvent.pointerDown(document.querySelector('canvas')!, { pointerId: 1, clientX: 60, clientY: 400 })
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: 60, clientY: 400 })
+    expect(panel()).toBeNull()
+    expect(onAction).not.toHaveBeenCalled()
+  })
+
+  it('a card dealt to me while my cards are open closes them', async () => {
+    const { rerender } = await table(own('deal_round_2', 11))
+    await userEvent.click(await target('chaos-hand'))
+    expect(await target('chaos-0')).toBeInTheDocument()
+    rerender(own('deal_round_2', 12))
+    await vi.waitFor(() => expect(screen.getByTestId('key-target-chaos-hand')).toBeInTheDocument())
   })
 })

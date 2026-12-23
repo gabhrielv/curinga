@@ -4,8 +4,9 @@ import type { BlackjackPlayView, BlackjackView } from '../../../net/protocol'
 import { touching } from '../../kit/scene/fit'
 import type { CardObj } from '../../kit/scene/world'
 import { footprints } from './fit'
-import { expected, hand, makeTable, OWN_SCENARIOS, type OwnScenarioName, type Table, tableOf, tableView } from './harness'
-import { REFERENCE_SIZES } from './layout'
+import { expected, hand, makeTable, NAMES, OWN_SCENARIOS, type OwnScenarioName, type Table, tableOf, tableView } from './harness'
+import { STAGE_W } from './hand'
+import { CARD_W, PX, REFERENCE_SIZES } from './layout'
 import { EVENT } from './model'
 import { chaosKey, dealerKey, faceDown, handKey, pickPose } from './place'
 import { newPlays } from './plays'
@@ -309,5 +310,146 @@ describe('a collective card', () => {
     expect(dial).toEqual(['dial:20', 'dial:19', 'dial:20', 'dial:21'])
     expect(order.indexOf('dial:19')).toBeLessThan(order.findIndex((s) => s.startsWith('hole')))
     expect(tableOf(t.scene)).toEqual(expected(views[at]!, 2))
+  })
+})
+
+describe('the Limite móvel hits every hand on the felt', () => {
+  it('19: the arcs burn to it, a hand that stood on 20 busts and a made blackjack cools to 11, one after the other', async () => {
+    const at = playAt('limit_19_table'), { t, views } = await before('limit_19_table', at)
+    await t.feed([views[at]!])
+    const said = steps(t).filter((s) => s.startsWith('say:'))
+    expect(said).toEqual(['say:s0:falls 11', 'say:s1:bust 20'])
+    const order = steps(t)
+    expect(order.indexOf('dial:19')).toBeLessThan(order.indexOf('say:s0:falls 11'))
+    expect(t.scene.print!.lines.map((l) => l.text)).toEqual(['LIMITE 19 · SEM BLACKJACK', 'O DEALER PARA EM 15', ''])
+    // each is told once: the bust is not said again as a stand
+    expect(order.filter((s) => s.startsWith('stand') || s.startsWith('bust'))).toEqual(['bust:s1'])
+    expect(tableOf(t.scene)).toEqual(expected(views[at]!, 2))
+  })
+
+  it('each takes its own moment: 0.6 s for the blackjack, 0.45 s for the bust', async () => {
+    const at = playAt('limit_19_table'), { t, views } = await before('limit_19_table', at)
+    t.ctl.apply(views[at]!, {})
+    const when: Record<string, number> = {}
+    for (let k = 0; k < 80 && !when.bust; k++) {
+      await t.tick(0.05)
+      const said = steps(t)
+      if (!when.falls && said.includes('say:s0:falls 11')) when.falls = k * 0.05
+      if (!when.bust && said.includes('say:s1:bust 20')) when.bust = k * 0.05
+    }
+    expect(when.bust! - when.falls!).toBeGreaterThan(0.54)
+    expect(when.bust! - when.falls!).toBeLessThan(0.76)
+  })
+
+  it('a blackjack of mine falls too, and the cartouche says so', async () => {
+    const at = playAt('limit_19_table')
+    // the seat whose blackjack falls is mine
+    const mine = (v: BlackjackView): BlackjackView => ({ ...v, you: null })
+    const { views } = own('limit_19_table'), t = makeTable({ seat: 0 })
+    await t.feed(views.slice(0, at).map(mine))
+    await t.feed([mine(views[at]!)])
+    expect(t.cartouches.some((c) => c.message === 'my falls 11')).toBe(true)
+  })
+
+  it('25 busts no one, but a made blackjack is now a plain 21', async () => {
+    const at = playAt('limit_25'), { t, views } = await before('limit_25', at)
+    await t.feed([views[at]!])
+    expect(steps(t).filter((s) => s.startsWith('say:') || s.startsWith('bust'))).toEqual(['say:s0:falls 21'])
+    expect(t.scene.print!.lines[0]!.text).toBe('LIMITE 25 · SEM BLACKJACK')
+  })
+})
+
+describe('the cartouche under the own-turn rules', () => {
+  const last = (t: Table) => t.cartouches.at(-1)!
+
+  it('says the round while no rule of the table is on, and nothing of what comes next', async () => {
+    const { t, views } = own('gala_win')
+    await t.feed(views.slice(0, 9))
+    expect(last(t)).toMatchObject({ on: false, round: true, name: 'round 3/10', desc: 'house rules', next: null })
+  })
+
+  it('names the rule and who played it', async () => {
+    const bot = await before('drunk_bot', playAt('drunk_bot'))
+    await bot.t.feed([bot.views[playAt('drunk_bot')]!])
+    expect(last(bot.t)).toMatchObject({ on: true, round: false, name: 'rule blackjack.drunk_dealer15', desc: `for all, ${NAMES[0]!.name}` })
+    const mine = await before('limit_25', playAt('limit_25'))
+    await mine.t.feed([mine.views[playAt('limit_25')]!])
+    expect(last(mine.t)).toMatchObject({ name: 'rule blackjack.moving_target25', desc: 'for all, me' })
+  })
+
+  it('joins two, with who played them', async () => {
+    const { t, views } = own('two_collective')
+    await t.feed(views.slice(0, 11))
+    expect(last(t)).toMatchObject({ name: 'tiny blackjack.drunk_dealer15 + tiny blackjack.moving_target25', desc: `by ${NAMES[1]!.name}, me` })
+  })
+
+  it('counts the rounds the curse has left', async () => {
+    const { t, views } = own('curse_three_rounds')
+    await t.feed(views.slice(0, 14))
+    expect(last(t).desc).toBe('for all, me, 2 left')
+  })
+
+  it('the rule shows as its card lands, not after all it does', async () => {
+    const at = playAt('limit_19_table'), { t, views } = await before('limit_19_table', at)
+    t.ctl.apply(views[at]!, {})
+    for (let k = 0; k < 40 && !steps(t).some((s) => s.startsWith('dial:')); k++) await t.tick(0.05)
+    expect(last(t)).toMatchObject({ on: true, name: 'rule blackjack.moving_target19' })
+    expect(t.ctl.busy).toBe(true)
+  })
+
+  it("any play speaks there: who plays what, then what it does", async () => {
+    const at = playAt('gala_bot'), { t, views } = await before('gala_bot', at)
+    await t.feed([views[at]!])
+    const said = t.cartouches.map((c) => c.message).filter((m, i, all) => m !== null && m !== all[i - 1])
+    expect(said).toEqual([`${NAMES[1]!.name} plays blackjack.gala_round`, 'does blackjack.gala_round'])
+    // mine goes straight to what it does
+    const me = await before('gala_win', playAt('gala_win'))
+    await me.t.feed([me.views[playAt('gala_win')]!])
+    expect(me.t.cartouches.some((c) => c.message === 'does blackjack.gala_round')).toBe(true)
+    expect(me.t.cartouches.some((c) => c.message?.includes('plays'))).toBe(false)
+  })
+})
+
+describe('new chaos cards, before the bets of rounds 2, 5 and 8', () => {
+  it('leave the shoe one after the other, a seat with two gets none, and mine stops to be read', async () => {
+    const { t, views } = await before('deal_round_2', 12)
+    t.ctl.apply(views[12]!, {})
+    const when: Record<string, number> = {}
+    const first = () => steps(t).filter((s) => s.startsWith('newCard:'))
+    for (let k = 0; k < 400 && t.ctl.busy; k++) {
+      await t.tick(0.05)
+      for (const s of first()) when[s] ??= k * 0.05
+      const mine = t.scene.world.cards.get(chaosKey(1))
+      if (when['newCard:s2'] !== undefined && !when.rest && mine && mine.p[1] < 0.1) when.rest = k * 0.05
+    }
+    expect(first()).toEqual(['newCard:s1', 'newCard:s3', 'newCard:s4', 'newCard:s5', 'newCard:s2'])
+    const gap = when['newCard:s5']! - when['newCard:s1']!
+    expect(gap).toBeGreaterThan(0.28)
+    expect(gap).toBeLessThan(0.45)
+    // 0.6 s to the stage, 1.6 s there, then down beside the others
+    expect(when.rest! - when['newCard:s2']!).toBeGreaterThan(0.6 + 1.6)
+    expect(when.rest! - when['newCard:s2']!).toBeLessThan(0.6 + 1.6 + 0.5)
+    expect(t.cartouches.some((c) => c.message === 'new blackjack.white_flag')).toBe(true)
+    expect(tableOf(t.scene)).toEqual(expected(views[12]!, 2))
+  })
+
+  it('mine stands face up, 112 px wide', async () => {
+    const { t, views } = await before('deal_round_2', 12)
+    t.ctl.apply(views[12]!, {})
+    for (let k = 0; k < 400 && !steps(t).includes('newCard:s2'); k++) await t.tick(0.05)
+    await t.tick(0.5)
+    const card = t.scene.world.cards.get(chaosKey(1))!
+    expect(faceDown(card.q)).toBe(false)
+    expect(card.s * CARD_W * PX).toBeCloseTo(STAGE_W, 0)
+  })
+
+  it('a skip leaves the cards where the view has them', async () => {
+    const { t, views } = await before('deal_round_2', 12)
+    t.ctl.apply(views[12]!, {})
+    for (let k = 0; k < 400 && !steps(t).includes('newCard:s1'); k++) await t.tick(0.05)
+    t.stage.skip()
+    await t.playAll()
+    expect(tableOf(t.scene)).toEqual(expected(views[12]!, 2))
+    expect(t.beats.filter((b) => b.step === 'error')).toEqual([])
   })
 })

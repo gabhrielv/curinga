@@ -6,7 +6,7 @@ import gsap from 'gsap'
 import { sample } from '../../kit/audio'
 import { CARD_L, CARD_W, type Layout, PX } from './layout'
 import type { TableModel } from './model'
-import { handKey, type Pose, yawQ } from './place'
+import { cardOf, handKey, type Pose, READ_KEY, yawQ } from './place'
 import type { Stage } from './stage'
 
 /** How my chaos cards lie: open to read, one of them picked, and the hands of mine a card asks about. */
@@ -14,6 +14,8 @@ export interface HandLook {
   open: boolean
   picked: number | null
   ask: number[] | null
+  /** A card in play that I read instead of one of mine: its id. */
+  read?: string | null
 }
 
 /** A card open among the others, the one I read, and one held up on the stage, in design px wide. */
@@ -78,8 +80,11 @@ export function panelAt(c: Layout, hands: number, asking: boolean): { left?: num
 export function lookAfter(look: HandLook, was: TableModel, now: TableModel): HandLook {
   const same = was.myChaos.join() === now.myChaos.join()
   const ended = was.turn?.place === 0 && now.turn?.place !== 0
-  return same && !ended ? look : { open: false, picked: null, ask: null }
+  // a card in play stays up to be read until the match is over
+  const read = now.phase === 'over' || now.phase === 'discarding' ? null : (look.read ?? null)
+  return same && !ended ? { ...pickLook(look), read } : { open: false, picked: null, ask: null, read }
 }
+const pickLook = ({ open, picked, ask }: HandLook): HandLook => ({ open, picked, ask })
 
 /** My cards open to read, or go back to the felt (the one I was reading with them). */
 export function openHand(st: Stage, on: boolean): void {
@@ -91,6 +96,20 @@ export function openHand(st: Stage, on: boolean): void {
   st.relayout(0.32)
   if (on) { if (st.fast) t.lights.hand.k = 0; else st.track(gsap.to(t.lights.hand, { k: 0, duration: 0.3 })) }
   if (asked) glow(st, null)
+}
+
+/** A card in play comes up to be read where one of mine would (null: it goes). */
+export function readInPlay(st: Stage, id: string | null): void {
+  const t = st.t, w = st.w, old = w.cards.get(READ_KEY)
+  if (id !== null && (t.open || t.picked !== null)) openHand(st, false)
+  if (old) { gsap.killTweensOf(old); w.cards.delete(READ_KEY) }
+  t.read = id
+  if (id === null) return
+  const o = cardOf(w, READ_KEY, id, true), pose = readPose(st.c)
+  Object.assign(o, { p: [...pose.p], q: [...pose.q], s: pose.s, light: pose.light, vis: true })
+  if (st.fast) return
+  sample('card-slide', 0.4)
+  gsap.fromTo(o, { alpha: 0, s: pose.s * 0.85 }, { alpha: 1, s: pose.s, duration: 0.22, ease: 'power2.out' })
 }
 
 /** Which of my hands is the picked card for: the ones that can take it light in mint and the others
