@@ -197,7 +197,7 @@ No grill da mesa do poker, o dono pediu que as cartas ajudem a **estratégia** d
 
 **A mesa do 21** muda junto (celular primeiro; o desktop segue com a mesa DOM, só na função). Fechado no mesmo grill, a mostrar no mockup:
 - **Minha mão de caos:** as cartas ficam **viradas para cima no feltro**, ao lado do saldo, uma sob a outra com as figuras à vista (cerca de 45 px de largura no celular), e acendem em menta na minha vez. Um toque as abre **a qualquer momento da partida**, também na vez dos outros: ficam lado a lado (cerca de 100 px cada), sem cobrir a minha mão. Um toque numa carta a põe à esquerda, do mesmo tamanho, e, ao lado, a regra inteira em texto de leitura (17 px no celular), com Guardar / Jogar na minha vez ou só Voltar, e o motivo quando ela não pode ser jogada.
-- **Fichas da aposta:** enquanto as apostas estão abertas, as fichas da bandeja têm luz própria e um aro dourado; elas ficam no couro, fora do cone da luz.
+- **Fichas da aposta:** enquanto as apostas estão abertas, as fichas da bandeja ficam claras, com os números nítidos: têm luz própria (estão no couro, fora do cone da luz) e a vinheta da imagem some da faixa de baixo da tela. Sem aro nem borda em volta delas.
 - **Ler as cartas em jogo:** um toque no cartucho lê a regra coletiva ativa; na etiqueta de um jogador com marca, a carta que ele jogou; na carta do Draft, o prêmio.
 - **Escolha da mão:** as mãos que podem receber a carta acendem e as outras escurecem; o painel pergunta "Para qual mão?" com uma placa por mão, e vale tocar na mão ou na placa.
 - **Onde o efeito aparece:** carta individual marca só a mão e o círculo de quem jogou. O feltro reimpresso, o mostrador do limite e os objetos junto ao sapato ficam para as coletivas.
