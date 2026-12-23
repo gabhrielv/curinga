@@ -16,3 +16,25 @@ describe('the brass words in the frame', () => {
     expect(words.map((d) => d.items[0]!.a!.slice(0, 2))).toEqual([[0, 0.5], [1, 0], [0, 0]])
   })
 })
+
+describe('the wave 1 objects in the frame (DESIGN.md §10)', () => {
+  it('the ribbon, the nets and the steps are drawn where they stand, growing with how far they are in', () => {
+    t = makeTable()
+    const w = t.scene.world
+    const draw = () => frameOf(w, t!.scene.renderer.camera, { w: 1440, h: 900 }).draws
+    // nothing on the felt: none of the three is drawn
+    expect(draw().filter((d) => ['ribbon', 'net', 'step'].includes(d.mesh))).toEqual([])
+    Object.assign(w.ribbon, { p: [0, 0, -0.8], s: 1.35, vis: 0.5 })
+    w.objects = [
+      { kind: 'net', place: 0, p: [-1, 0.004, -1.6], q: [0, 0, 0, 1], s: 1.15, vis: 1 },
+      { kind: 'step', place: 0, p: [1.6, 0.004, -2], q: [0, 0, 0, 1], s: 1.45, vis: 1 },
+      { kind: 'step', place: 1, p: [2, 0.004, 0], q: [0, 0, 0, 1], s: 0.95, vis: 0 },
+    ]
+    const d = draw()
+    const of = (mesh: string) => d.filter((x) => x.mesh === mesh).flatMap((x) => x.items)
+    expect(of('ribbon').map((i) => [i.p, i.s])).toEqual([[[0, 0, -0.8], 0.675]])
+    expect(of('net').map((i) => [i.p, i.s])).toEqual([[[-1, 0.004, -1.6], 1.15]])
+    // a step that has left (vis 0) is not drawn
+    expect(of('step').map((i) => [i.p, i.s])).toEqual([[[1.6, 0.004, -2], 1.45]])
+  })
+})

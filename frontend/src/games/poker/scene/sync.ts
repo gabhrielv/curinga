@@ -9,8 +9,8 @@
 import type { HandRank, LastHand, PokerView } from '../../../net/protocol'
 import { detectPoker, type PokerRewardEvent } from '../../../rewards/pokerDetect'
 import { defeat, victory } from './ceremony'
-import { burnNext, chaosEnd, dealExtra, invertBoard, pickGlow, reveal, spyOn, swapCards, wildReveal, xrayPeek } from './chaos'
-import { ladder } from './ladder'
+import { burnNext, chaosEnd, dealExtra, gagOff, gagTie, invertBoard, netPay, pickGlow, reveal, spyOn, standObject, stepUp, swapCards, wildReveal, xrayPeek } from './chaos'
+import { handName, ladder } from './ladder'
 import { modelOf } from './model'
 import type { PokerScene } from './PokerScene'
 import type { Stage } from './stage'
@@ -34,6 +34,8 @@ export interface ControllerOpts {
   told?(view: PokerView): void
   /** My hand's name at the result (spec §7.11: only then), and null when the next hand is dealt. */
   onResult?(rank: HandRank | null): void
+  /** What my Rede gave back at the showdown, and null once the table shows the next hand. */
+  onRefund?(amount: number | null): void
   /** Says a moment once for screen readers. */
   onLive(text: string): void
   /** Epoch ms now (the deadlines are epoch ms). */
@@ -62,6 +64,8 @@ export class TableController {
   private holding = false
   private hurryLater = false
   private resultShown = false
+  /** The hand whose Rede paid me (the pill stays solid mint until the table shows another hand). */
+  private refundHand: number | null = null
   private glowing: string[] = []
 
   constructor(o: ControllerOpts) {
@@ -181,6 +185,7 @@ export class TableController {
     this.turnKey = ''
     this.turn()
     if (this.resultShown) { this.resultShown = false; this.o.onResult?.(null) }
+    this.refundDone(v)
     this.o.told?.(v)
   }
 
@@ -202,7 +207,14 @@ export class TableController {
     this.prev = step.view
     this.deadlines = step.deadlines
     this.turn()
+    this.refundDone(step.view)
     this.o.told?.(step.view)
+  }
+
+  /** My Rede's pill leaves once the table shows another hand (said with that hand's view, so it never
+   * flashes what the net would have given). */
+  private refundDone(v: PokerView): void {
+    if (this.refundHand !== null && v.hand !== this.refundHand) { this.refundHand = null; this.o.onRefund?.(null) }
   }
 
   /** Each other seat's Coringa stays on its plate for the hand ("Curinga 7♦"), under the moments' words. */
@@ -244,7 +256,7 @@ export class TableController {
     const winners = [...new Set(last.pots.flatMap((p) => p.winners))]
     const amount = last.pots.reduce((t, p) => t + p.amount, 0)
     const mine = last.shown.find((s) => winners.includes(s.seat))
-    this.o.onLive(this.st.words.live({ kind: 'won', seats: winners, amount, rank: mine?.rank ?? null }))
+    this.o.onLive(this.st.words.live({ kind: 'won', seats: winners, amount, rank: mine ? handName(mine) : null }))
   }
 
   /* ---------------------------------------------------------------- telling a view */
@@ -286,7 +298,8 @@ export class TableController {
     for (const [i, h] of fresh.entries()) {
       await playAt(prev.history.length + i)
       if (h.street !== street) {
-        // the round closed: the next street's cards come first
+        // the round closed: the Mordaça's ribbon slips off (a Mordaça+'s holds the hand), the next street's cards come
+        if (!next.cap?.hand) await gagOff(this.st)
         const n = STREET_SIZE[h.street] ?? dealt
         if (n > dealt) await this.st.street(next.board.slice(dealt, n), dealt, next.inverted, false)
         dealt = Math.max(dealt, n)
@@ -304,6 +317,7 @@ export class TableController {
     }
     await playAt(next.history.length)
     for (const [i, play] of plays.entries()) if (!revealed.has(i)) await this.tellPlay(prev, next, play.id, play.owner ?? null, prev.events.active.length + i, dealt)
+    if (!next.cap) await gagOff(this.st)
     if (next.board.length > dealt) {
       await this.st.street(next.board.slice(dealt), dealt, next.inverted, false)
       dealt = next.board.length
@@ -353,6 +367,9 @@ export class TableController {
       }
       if (out.length) await swapCards(this.st, place!, owner, out, fresh, owner === me)
     } else if (base === 'poker.burn') await burnNext(this.st)
+    else if (base === 'poker.gag') await gagTie(this.st, place, owner === me)
+    else if (base === 'poker.safety_net') await standObject(this.st, 'net', place!)
+    else if (base === 'poker.step_up') await standObject(this.st, 'step', place!)
     else if (base === 'poker.xray') {
       // mine: the cards the server showed me, while they are still to come; another's: a back
       const faces = owner === me ? (next.you?.xray ?? []).filter((x) => x.coming).map((x) => x.card) : [null]
@@ -393,6 +410,8 @@ export class TableController {
         await this.st.act(place, { kind: owe > 0 ? (allIn ? 'all_in' : 'call') : 'check', put: owe, to: s.bet + owe, allIn, timedOut: false, potNow: prev.pot, bb: prev.blinds.big, cards, opening: false })
       }
     }
+    // the betting is over: the Mordaça's ribbon slips off the pot
+    await gagOff(this.st)
     // the rest of the board runs out card by card (an all-in)
     if (last.board.length > dealt) {
       const groups: { codes: string[]; start: number }[] = []
@@ -404,13 +423,16 @@ export class TableController {
     const mineNow = me === null ? null : next.seats[me]!
     // my stack once the hand is over (the next hand's blind sits in `bet`)
     const after = mineNow ? mineNow.chips + (next.hand === last.hand ? 0 : mineNow.bet) : 0
-    // an uncalled bet goes back to its owner: what the pot held beyond the pots it pays
+    // what the Rede gave back came out of the pot before the division (and is no uncalled bet)
+    const refunds = last.refunds ?? []
+    const myRefund = refunds.find((r) => r.seat === me)?.amount ?? 0
+    // an uncalled bet goes back to its owner: what the pot held beyond the pots it pays and the refunds
     if (sameHand) {
-      const back = prev.pot + actorPut - last.pots.reduce((t, p) => t + p.amount, 0)
+      const back = prev.pot + actorPut - last.pots.reduce((t, p) => t + p.amount, 0) - refunds.reduce((t, r) => t + r.amount, 0)
       if (back > 0) {
         const bets = prev.seats.map((s) => s.bet + (s.seat === actor ? actorPut : 0))
         const owner = bets.indexOf(Math.max(...bets))
-        if (owner === me) this.o.onBalance(after - take - back, after - take, 600, 'back')
+        if (owner === me) this.o.onBalance(after - take - myRefund - back, after - take - myRefund, 600, 'back')
         await this.st.giveBack(this.place(owner), back)
       }
     }
@@ -419,11 +441,24 @@ export class TableController {
       const hands = last.shown.map((h) => ({ place: this.place(h.seat), seat: h.seat, cards: h.cards }))
       await this.st.showdown(hands, me !== null && last.shown.some((h) => h.seat === me))
       for (const h of last.shown) if (h.seat !== me) this.st.handLabel(this.place(h.seat), this.st.words.hand(h.rank))
+      // the Degrau's steps, before the division: each hand counts one up, or sinks under a real one
+      for (const h of last.shown) {
+        if (h.stepped_rank) await stepUp(this.st, this.place(h.seat), h.rank, h.stepped_rank, h.step_sank, h.best, h.seat === me)
+      }
       const mine = last.shown.find((h) => h.seat === me)
-      if (mine) { this.resultShown = true; this.o.onResult?.(mine.rank) }
+      if (mine) { this.resultShown = true; this.o.onResult?.(handName(mine)) }
       // the result is read; then the camera eases back
       await this.st.sleep(0.9)
       this.st.zoomTo(0, 0.8)
+    }
+    // the Rede pays whoever lost the showdown with one: half of what it put in, out of the pot, before the pots
+    for (const r of refunds) {
+      if (r.seat === me) {
+        this.refundHand = last.hand
+        this.o.onRefund?.(r.amount)
+        this.o.onBalance(after - take - myRefund, after - take, 600, 'back')
+      }
+      await netPay(this.st, this.place(r.seat), r.amount, r.seat === me)
     }
     // the others' pots first, each to its winners
     for (const pot of last.pots) {

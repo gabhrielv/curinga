@@ -25,11 +25,15 @@ function full(n: number, large: boolean, shown: boolean, deciding: number, three
   const rest = total - seats.reduce((s, x) => s + x.chips + x.bet, 0) - pot
   seats[Math.min(2, n - 1)]!.chips += Math.max(0, rest)
   return {
-    n, me: 0, seats, board: moved ? BOARD.slice(0, 3) : BOARD, inverted: false, pot, button: 0, sb: 1 % n, bb: 2 % n,
+    n, me: 0, seats, board: moved && !shown ? BOARD.slice(0, 3) : BOARD, inverted: false, pot, button: 0, sb: 1 % n, bb: 2 % n,
     active: FAN, myChaos: threeMine ? ['poker.spy_card'] : ['poker.spy_card', 'poker.three_cards'], deciding, spied: null, spiedSeats: [], hand: 7,
-    // `moved`: on the flop, two Trocas and three Queimas in the pile and a Raio-X+'s two cards half out of the box
+    // `moved`: on the flop, two Trocas and three Queimas in the pile and a Raio-X+'s two cards half out of the box,
+    // the Mordaça's ribbon on the pot, and a Rede and a Degrau by every seat; at a showdown (`shown`) the board
+    // is out and the ribbon gone (the Raio-X's card was dealt, the cap ended with the betting), the rest stays
     pile: moved ? [{ singed: false }, { singed: true }, { singed: false }, { singed: true }, { singed: true }] : [],
-    halfOut: moved ? ['JH', 'QS'] : [],
+    halfOut: moved && !shown ? ['JH', 'QS'] : [],
+    ribbon: moved && !shown,
+    objects: moved ? seats.flatMap((s) => [{ kind: 'net' as const, place: s.place }, { kind: 'step' as const, place: s.place }]) : [],
   }
 }
 
@@ -42,7 +46,7 @@ describe('the fit (spec F2 §7.3)', () => {
         const found: string[] = []
         for (let n = 2; n <= 6; n++) {
           for (const large of [false, true]) {
-            for (const [shown, threeMine, moved] of [[false, false, false], [true, false, false], [false, true, false], [false, false, true]] as const) {
+            for (const [shown, threeMine, moved] of [[false, false, false], [true, false, false], [false, true, false], [false, false, true], [true, false, true], [false, true, true]] as const) {
               for (let deciding = 0; deciding < n; deciding++) {
                 const scene = makeScene({ phone: layout === 'phone', size: [w, h] })
                 scene.placeModel(full(n, large, shown, deciding, threeMine, moved))
@@ -57,6 +61,26 @@ describe('the fit (spec F2 §7.3)', () => {
       })
     }
   }
+
+  // the shortest phone the table is drawn for (a 390 × 844 under Safari's bars): the wave 1 objects stand clear of
+  // everything on it too (the table itself is not yet clear there with six hands open: its own follow-up)
+  it('two objects per seat at 390 × 633 touch nothing', () => {
+    const found: string[] = []
+    for (let n = 2; n <= 6; n++) {
+      for (const large of [false, true]) {
+        for (const [shown, threeMine] of [[false, false], [true, false], [false, true]] as const) {
+          for (let deciding = 0; deciding < n; deciding++) {
+            const scene = makeScene({ phone: true, size: [390, 633] })
+            scene.placeModel(full(n, large, shown, deciding, threeMine, true))
+            for (const hit of touching(footprints(scene.world, scene.renderer.camera.scale))) {
+              if (/\b(net|step|ribbon) \[/.test(hit)) found.push(`n=${n}${large ? ' large' : ''}${shown ? ' shown' : ''}${threeMine ? ' three-mine' : ''} hourglass@${deciding}: ${hit}`)
+            }
+          }
+        }
+      }
+    }
+    expect([...new Set(found)]).toEqual([])
+  })
 
   it('a medallion stands turned to the camera: its footprint covers all the felt it hides on screen', () => {
     for (const [w, h] of SIZES.phone) {

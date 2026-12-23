@@ -101,6 +101,10 @@ export interface Sign {
 
 export interface Hourglass { p: Vec3; c: Vec3 | null; q: Quat; level: number; vis: number; place: number | null; warn: number }
 export interface Loupe { p: Vec3; q: Quat; vis: number; lens: number }
+/** A wave 1 object on the felt: the Mordaça's ribbon round the pot, a Rede's net or a Degrau's step. */
+export interface FeltObj { p: Vec3; q: Quat; s: number; vis: number }
+/** A Rede's net or a Degrau's step by its owner's cards (a seat holds at most one of each). */
+export interface StoodObj extends FeltObj { kind: 'net' | 'step'; place: number }
 
 /** A chip in flight from one pile to another: it takes its value off the source when it leaves and
  * adds it to the target when it lands. */
@@ -181,6 +185,8 @@ export interface StampObj {
   mint: number
   /** A mint line across the word, its drawn length (0 to 1): the Degrau's struck hand. */
   strike: number
+  /** A chaos card's word that stays until the hand ends (the Degrau's names). */
+  chaos?: boolean
 }
 
 export interface Mark {
@@ -243,6 +249,10 @@ export interface World {
   discs: { dealer: Disc; sb: Disc; bb: Disc }
   hg: Hourglass
   loupe: Loupe
+  /** The Mordaça's ribbon round the pot (poker). */
+  ribbon: FeltObj
+  /** The Rede's nets and the Degrau's steps by their owners' cards (poker). */
+  objects: StoodObj[]
   signs: (Sign | null)[]
   flyers: Flyer[]
   leaves: Leaf[]
@@ -291,6 +301,8 @@ export function createWorld(o: { phone: boolean; reduced: boolean }): World {
     },
     hg: { p: [0, 0, 0], c: null, q: Q.id(), level: 1, vis: 0, place: null, warn: 0 },
     loupe: { p: [0, 0, 0], q: Q.id(), vis: 0, lens: 1 },
+    ribbon: { p: [0, 0, 0], q: Q.id(), s: 1, vis: 0 },
+    objects: [],
     signs: [],
     flyers: [], leaves: [], parts: [], stamps: [], marks: [], waves: [], rng: mulberry32(1),
     lamp: { x: 0, z: 0.3, tx: 0, tz: 0.3, i: 1, ti: 1, col: [1.0, 0.86, 0.66], tcol: [1.0, 0.86, 0.66] },

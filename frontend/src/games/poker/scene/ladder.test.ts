@@ -343,3 +343,19 @@ describe('the ladder of my wins', () => {
     expect(t.live.some((l) => l.includes('"kind":"won"'))).toBe(true)
   })
 })
+
+describe('the Degrau on my ladder', () => {
+  it('my win\'s brass name is the stepped hand while the step holds, the real one once it sank', async () => {
+    const { t, win } = await atShowdown('step_held_win')
+    const mine = win.last.shown.find((h) => h.seat === win.seat)!
+    expect([mine.rank, mine.stepped_rank, mine.step_sank]).toEqual(['pair', 'two_pair', false])
+    ladder(t.stage, win).progress(1)
+    expect(lastWin(t.ladderLog).find((b) => b.step === 'name')?.text).toBe('two_pair')
+    // the same hand with its step sunk names the pair (its cards light as a pair either way)
+    const sunk = { ...win, last: { ...win.last, shown: win.last.shown.map((h) => (h.seat === win.seat ? { ...h, step_sank: true } : h)) } }
+    ladder(t.stage, sunk).progress(1)
+    const again = lastWin(t.ladderLog)
+    expect(again.find((b) => b.step === 'name')?.text).toBe('pair')
+    expect(signature(again)).toContain('arc')
+  })
+})

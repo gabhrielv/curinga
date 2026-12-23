@@ -79,7 +79,7 @@ const at = (name: string, i: number) => SCENARIOS[name]!.views[i]!
 const NAMES = ['ana', 'A Rocha', 'bia', 'O Pescador', 'Bia', 'Caio']
 
 beforeEach(() => { h.ctl = null; h.noGL = false; h.rects.clear() })
-afterEach(() => { useRewardStore.getState().setBusy(false) })
+afterEach(() => { useRewardStore.getState().setBusy(false); vi.unstubAllGlobals() })
 
 /** The table with its engine ready and the view on it. */
 async function table(view: PokerView, props: Partial<Parameters<typeof PokerTable>[0]> = {}) {
@@ -422,6 +422,38 @@ describe('PokerTable', () => {
     move('pointerup', 400)
     expect(screen.queryByTestId('drag-label')).toBeNull()
     expect(onAction.mock.calls.at(-1)![0]).toMatchObject({ kind: 'raise' })
+  })
+
+  /** Frames on the clock `performance.now` reads, as a browser's are (jsdom's run on another origin). */
+  const frames = () => {
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => setTimeout(() => cb(performance.now()), 8) as unknown as number)
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => clearTimeout(id))
+  }
+
+  it('my balance holds what the table counted until the table tells its view', async () => {
+    frames()
+    const deadlines = {} // the room's, the same object until it changes (each new one tells the view again)
+    const { rerender } = await table(at('net_lost', 12), { deadlines }) // the river: 940; my Rede gives 30 back at the showdown
+    const balance = screen.getByLabelText('Seu saldo')
+    expect(balance).toHaveTextContent('940')
+    act(() => { h.ctl!.o.onBalance!(940 as never, 970 as never, 30 as never, 'back' as never) })
+    // the count is over, the staging not yet: it stays at what the table counted
+    await new Promise((r) => setTimeout(r, 150))
+    expect(balance).toHaveTextContent('970')
+    // the next hand's view: its own number (the 20 of its big blind is out)
+    rerender(<PokerTable view={at('net_lost', 13)} names={NAMES} onAction={() => {}} deadlines={deadlines} />)
+    expect(balance).toHaveTextContent('950')
+  })
+
+  it('a view told while my balance counts takes over once the count ends', async () => {
+    frames()
+    const deadlines = {}
+    const { rerender } = await table(at('net_lost', 12), { deadlines })
+    const balance = screen.getByLabelText('Seu saldo')
+    act(() => { h.ctl!.o.onBalance!(940 as never, 970 as never, 80 as never, 'back' as never) })
+    rerender(<PokerTable view={at('net_lost', 13)} names={NAMES} onAction={() => {}} deadlines={deadlines} />)
+    await new Promise((r) => setTimeout(r, 200))
+    expect(balance).toHaveTextContent('950')
   })
 
   it('marks where my hand lies on the canvas, letting the touch through to it', async () => {

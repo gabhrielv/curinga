@@ -4,7 +4,7 @@ import { Q } from '../../kit/render/math'
 import { touching } from '../../kit/scene/fit'
 import { footprints } from './fit'
 import { expected, makeTable, paintedScenarios, SCENARIOS, type ScenarioName, tableOf } from './harness'
-import { activePose, seatCardPose } from './place'
+import { activePose, objectPose, seatCardPose } from './place'
 import { placeOfSeat } from '../../kit/scene/world'
 
 beforeEach(() => { vi.useFakeTimers() })
@@ -503,6 +503,193 @@ describe('the wave 1 cards that move real cards: Troca, Queima, Raio-X (DESIGN.m
           expect(tableOf(t.scene), `${name} view ${i}${phone ? ' phone' : ''}`).toEqual(expected(v))
           const moving = [...t.scene.world.cards.values()].filter((c) => /^(pile|ray|b\d|s\d)/.test(c.key) && gsap.isTweening(c))
           expect(moving.map((c) => c.key), `${name} view ${i}`).toEqual([])
+        }
+        t.ctl.dispose()
+      }
+    }
+  })
+})
+
+describe('the wave 1 objects: the Mordaça\'s ribbon, the Rede and the Degrau (DESIGN.md §10)', () => {
+  const near = (a: number[] | undefined, b: number[]) => { expect(a).toBeDefined(); a!.forEach((v, i) => expect(v).toBeCloseTo(b[i]!, 5)) }
+  /** Every value the ribbon's visibility takes, in order. */
+  const ribbonTrace = (t: ReturnType<typeof makeTable>) => {
+    const r = t.scene.world.ribbon
+    const seen: number[] = []
+    let v = r.vis
+    Object.defineProperty(r, 'vis', { get: () => v, set: (x: number) => { v = x; seen.push(x) }, configurable: true })
+    return seen
+  }
+  /** The ribbon's visibility when the board's first card starts to fly. */
+  const atFlop = (t: ReturnType<typeof makeTable>) => {
+    const at: number[] = []
+    const real = t.stage.moveCard.bind(t.stage)
+    vi.spyOn(t.stage, 'moveCard').mockImplementation((c, to, o) => { if (c.key === 'b0') at.push(t.scene.world.ribbon.vis); return real(c, to, o) })
+    return at
+  }
+
+  it('the ribbon ties when a gag is played and lifts when its round ends', async () => {
+    for (const phone of [false, true]) {
+      const t = makeTable({ phone })
+      const views = SCENARIOS.gag_round_over.views // I am seat 2; seat 1 raises to 60 with its Mordaça; the flop lifts it
+      await t.feed(views.slice(0, 1))
+      const w = t.scene.world
+      expect(w.ribbon.vis).toBe(0)
+      await t.feed(views.slice(1, 2))
+      expect(w.ribbon.vis).toBe(1)
+      expect(w.ribbon.p[0]).toBeCloseTo(w.fixed.pot[0], 5)
+      expect(w.ribbon.p[2]).toBeCloseTo(w.fixed.pot[1], 5)
+      expect(w.ribbon.p[1]).toBeCloseTo(0, 5)
+      expect(w.signs[placeOfSeat(w, 1)]!.say).toBe('locked')
+      await t.feed(views.slice(2, 3))
+      expect(w.ribbon.vis).toBe(1)
+      const flop = atFlop(t)
+      await t.feed(views.slice(3))
+      // it slips off as the round ends, before the flop comes
+      expect(flop[0]).toBe(0)
+      expect(w.ribbon.vis).toBe(0)
+    }
+  })
+
+  it('a gag that closes the round ties and lifts the ribbon in one staging', async () => {
+    const t = makeTable()
+    const views = SCENARIOS.gag_mine.views // I am seat 1: my raise with the Mordaça, both calls and the flop in one view
+    await t.feed(views.slice(0, 1))
+    const seen = ribbonTrace(t)
+    const flop = atFlop(t)
+    await t.feed(views.slice(3))
+    expect(seen).toContain(1)
+    expect(seen.at(-1)).toBe(0)
+    expect(flop[0]).toBe(0)
+    // mine says nothing on a plate: I have none
+    expect(t.scene.world.signs[0]).toBeNull()
+  })
+
+  it('a net and a step stand by their owner and leave at the next deal', async () => {
+    for (const phone of [false, true]) {
+      // my net: by my cards
+      const t = makeTable({ phone })
+      const net = SCENARIOS.net_mine.views // I am seat 1 and play a Rede
+      await t.feed(net.slice(0, 2))
+      const w = t.scene.world
+      expect(w.objects.map((o) => [o.kind, o.place, o.vis])).toEqual([['net', 0, 1]])
+      const pose = objectPose(w, 'net', 0)
+      near(w.objects[0]!.p, pose.p)
+      expect(w.objects[0]!.s).toBeCloseTo(pose.s, 5)
+      // another's step: small, by its cards, until the hand ends
+      const u = makeTable({ phone })
+      const step = SCENARIOS.step_bot.views // I am seat 2; seat 1 steps on the river and wins
+      const played = step.findIndex((v) => v.events.active.some((p) => p.id === 'poker.step_up'))
+      await u.feed(step.slice(0, played + 1))
+      const wu = u.scene.world
+      const place = placeOfSeat(wu, 1)
+      expect(wu.objects.map((o) => [o.kind, o.place, o.vis])).toEqual([['step', place, 1]])
+      expect(wu.objects[0]!.s).toBeLessThan(objectPose(wu, 'step', 0).s)
+      await u.feed(step.slice(played + 1))
+      expect(wu.objects.filter((o) => o.vis > 0)).toEqual([])
+    }
+  })
+
+  it('a lost showdown pays the net before the pots', async () => {
+    const order: string[] = []
+    const t = makeTable({ onRefund: (amount) => order.push(`refund ${amount}`) })
+    const views = SCENARIOS.net_lost.views // I am seat 1: my Rede, 60 in, a lost showdown: 30 comes back
+    await t.feed(views.slice(0, -1))
+    const others = vi.spyOn(t.stage, 'otherWins')
+    const back = vi.spyOn(t.stage, 'giveBack')
+    others.mockImplementation(async () => { order.push('pot') })
+    const before = t.balances.length
+    await t.feed(views.slice(-1))
+    // what came back is no uncalled bet: no chips go back but the net's
+    expect(back).not.toHaveBeenCalled()
+    expect(order.slice(0, 2)).toEqual(['refund 30', 'pot'])
+    // my balance counts the 30 up; the next deal clears the pill
+    const [from, to] = t.balances[before]!
+    expect(to - from).toBe(30)
+    expect(order.at(-1)).toBe('refund null')
+  })
+
+  it('another\'s net speaks on its plate when it pays', async () => {
+    const t = makeTable()
+    // a spectator's table: seat 1's net pays on its plate
+    const views = SCENARIOS.net_lost.views.map((v) => ({ ...structuredClone(v), you: null }))
+    const say = vi.spyOn(t.stage, 'plateSay')
+    await t.feed(views)
+    const place = placeOfSeat(t.scene.world, 1)
+    expect(say.mock.calls.some(([p, text]) => p === place && text === 'net +30')).toBe(true)
+  })
+
+  it('my step strikes Par and raises Dois pares', async () => {
+    const results: (string | null)[] = []
+    const t = makeTable({ onResult: (r) => results.push(r) })
+    await t.feed(SCENARIOS.step_held_win.views) // I am seat 1: my pair of threes steps up and wins
+    const beats = t.ladderLog.filter((b) => ['struck', 'stepped', 'lift', 'sank'].includes(b.step))
+    expect(beats.map((b) => [b.step, b.text ?? null])).toEqual([['struck', 'pair'], ['stepped', 'two_pair'], ['lift', null]])
+    // my five cards rise to the step's height: the five the server names
+    const last = SCENARIOS.step_held_win.views.at(-1)!.last_hand!
+    expect(beats[2]!.cards).toEqual(last.shown.find((h) => h.seat === 1)!.best)
+    // my result reads the stepped hand, and so does my ladder's brass name
+    expect(results).toContain('two_pair')
+    expect(t.ladderLog.find((b) => b.step === 'name')?.text).toBe('two_pair')
+    // the words leave with the hand
+    expect(t.scene.world.stamps.filter((s) => s.chaos)).toEqual([])
+  })
+
+  it('my step\'s brass words land on free felt', async () => {
+    for (const phone of [false, true]) {
+      for (const name of ['step_held_win', 'step_sank'] as const) {
+        const t = makeTable({ phone })
+        const views = SCENARIOS[name].views
+        await t.feed(views.slice(0, -1))
+        // what touches what once the stepped name has risen (the step's own staging waits 0.5 s there)
+        const hits: string[][] = []
+        const real = t.stage.sleep.bind(t.stage)
+        vi.spyOn(t.stage, 'sleep').mockImplementation((sec) => {
+          if (!hits.length && t.ladderLog.some((b) => b.step === 'lift')) hits.push(touching(footprints(t.scene.world, t.scene.renderer.camera.scale)))
+          return real(sec)
+        })
+        await t.feed(views.slice(-1))
+        expect(hits.length, `${name}${phone ? ' phone' : ''}`).toBe(1)
+        expect(hits[0], `${name}${phone ? ' phone' : ''}`).toEqual([])
+      }
+    }
+  })
+
+  it('a sunk step leaves the real name and the step goes under', async () => {
+    const results: (string | null)[] = []
+    const t = makeTable({ onResult: (r) => results.push(r) })
+    const views = SCENARIOS.step_sank.views // I am seat 1: my stepped threes meet seat 0's real two pair
+    await t.feed(views.slice(0, -1))
+    const w = t.scene.world
+    const step = w.objects.find((o) => o.kind === 'step')!
+    await t.feed(views.slice(-1))
+    expect(t.ladderLog.filter((b) => ['struck', 'stepped', 'sank'].includes(b.step)).map((b) => b.step)).toEqual(['struck', 'stepped', 'sank'])
+    // it went into the felt (leaving with the hand only fades it)
+    expect(step.p[1]).toBeLessThan(-0.1)
+    expect(step.vis).toBe(0)
+    expect(results.filter((r) => r !== null)).toEqual(['pair'])
+  })
+
+  it('another\'s step speaks on its plate', async () => {
+    const t = makeTable()
+    const say = vi.spyOn(t.stage, 'plateSay')
+    await t.feed(SCENARIOS.step_bot.views) // I am seat 2; seat 1 steps its threes and wins
+    const place = placeOfSeat(t.scene.world, 1)
+    expect(say.mock.calls.some(([p, text]) => p === place && text === 'pair > two_pair')).toBe(true)
+    // no brass words of mine
+    expect(t.ladderLog.some((b) => b.step === 'struck')).toBe(false)
+  })
+
+  it('under reduced motion each lands at once, as the view draws it', async () => {
+    for (const name of ['gag_bot', 'gag_mine', 'gag_round_over', 'net_mine', 'net_lost', 'step_mine', 'step_bot', 'step_held_win', 'step_sank'] as const) {
+      for (const phone of [false, true]) {
+        const t = makeTable({ reduced: true, phone })
+        for (const [i, v] of SCENARIOS[name].views.entries()) {
+          t.ctl.apply(v, {})
+          await idle(t)
+          expect(tableOf(t.scene), `${name} view ${i}${phone ? ' phone' : ''}`).toEqual(expected(v))
+          const w = t.scene.world
+          expect(gsap.isTweening(w.ribbon) || w.objects.some((o) => gsap.isTweening(o) || gsap.isTweening(o.p)), `${name} view ${i}`).toBe(false)
         }
         t.ctl.dispose()
       }

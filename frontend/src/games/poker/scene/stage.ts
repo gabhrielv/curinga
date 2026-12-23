@@ -35,6 +35,12 @@ export interface Words {
   wildOn(card: string): string
   /** Another seat's Troca, on its plate ("Trocou"). */
   swapped: string
+  /** Another seat's Mordaça, on its plate ("Travou"). */
+  locked: string
+  /** What another seat's Rede gave back, on its plate ("Rede +30"). */
+  netBack(amount: string): string
+  /** Another seat's Degrau at the showdown, on its plate ("Par › Dois pares"). */
+  stepped(real: HandRank, up: HandRank): string
   hand(rank: HandRank): string
   /** A chaos card's short name. */
   card(id: string): string

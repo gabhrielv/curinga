@@ -41,8 +41,9 @@ export function makeScene(o: { phone?: boolean; size?: [number, number]; reduced
 /** What a seat shows on the table. */
 export interface SeatSnapshot { seat: number; cards: (string | null)[]; bet: number; discs: ('D' | 'SB' | 'BB')[]; wild: string | null; chaosBacks: number }
 /** `burned`: the Queima's singed cards in the pile; `halfOut`: the Raio-X's card still half out of the
- * box (its face for the one who played it, a back for the others). */
-export interface TableSnapshot { seats: SeatSnapshot[]; board: string[]; inverted: boolean; pot: number; fan: number; burned: number; halfOut: (string | null)[] }
+ * box (its face for the one who played it, a back for the others); `ribbon`: the Mordaça's ribbon on the
+ * pot; `objects`: the Rede's nets and the Degrau's steps on the felt, as "net@<seat>". */
+export interface TableSnapshot { seats: SeatSnapshot[]; board: string[]; inverted: boolean; pot: number; fan: number; burned: number; halfOut: (string | null)[]; ribbon: boolean; objects: string[] }
 
 const turned = (q: [number, number, number, number]) => Q.rot(q, [1, 0, 0])[0] < 0
 
@@ -75,6 +76,8 @@ export function tableOf(scene: PokerScene): TableSnapshot {
     fan: visible('x').length,
     burned: visible('pile').filter((c) => c.burn < 0).length,
     halfOut: visible('ray').map((c) => c.code),
+    ribbon: w.ribbon.vis > 0.5,
+    objects: w.objects.filter((o) => o.vis > 0.5).map((o) => `${o.kind}@${Array.from({ length: w.N }, (_, s) => s).find((s) => placeOfSeat(w, s) === o.place)}`),
   }
 }
 
@@ -103,6 +106,12 @@ export function expected(view: PokerView): TableSnapshot {
     pot: view.pot - view.seats.reduce((t, s) => t + s.bet, 0),
     fan: view.events.active.length,
     ...cardsMoved(view),
+    // the ribbon holds while the cap does; the objects stand through the hand, in play order
+    ribbon: view.cap !== null && !over,
+    objects: over ? [] : view.events.active.flatMap((p) => {
+      const kind = { 'poker.safety_net': 'net', 'poker.step_up': 'step' }[p.id.replace(/\+$/, '')]
+      return kind ? [`${kind}@${p.owner}`] : []
+    }),
   }
 }
 
@@ -124,7 +133,8 @@ function cardsMoved(view: PokerView): Pick<TableSnapshot, 'burned' | 'halfOut'> 
 export const WORDS: Words = {
   act: (kind, amount) => `${kind} ${amount}`,
   fold: 'fold', timeOut: 'time out', check: 'check', allIn: 'All-in',
-  wildOn: (card) => `wild ${card}`, swapped: 'swapped',
+  wildOn: (card) => `wild ${card}`, swapped: 'swapped', locked: 'locked',
+  netBack: (amount) => `net +${amount}`, stepped: (real, up) => `${real} > ${up}`,
   hand: (rank: HandRank) => rank,
   card: (id) => id,
   plus: (amount) => `+${amount}`,
@@ -154,7 +164,7 @@ export interface Table {
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve() }
 
 /** A whole table on the stand-in renderer: scene, stage and controller, with a fixed clock. */
-export function makeTable(o: { phone?: boolean; reduced?: boolean; names?: string[]; words?: Partial<Words> } & Partial<Pick<ControllerOpts, 'told' | 'onResult' | 'onBalance'>> = {}): Table {
+export function makeTable(o: { phone?: boolean; reduced?: boolean; names?: string[]; words?: Partial<Words> } & Partial<Pick<ControllerOpts, 'told' | 'onResult' | 'onBalance' | 'onRefund'>> = {}): Table {
   const scene = makeScene({ phone: o.phone ?? false, reduced: o.reduced ?? false })
   const format = (n: number) => new Intl.NumberFormat('pt-BR').format(n)
   const stage = new Stage(scene, { ...WORDS, ...o.words }, format)
@@ -169,6 +179,7 @@ export function makeTable(o: { phone?: boolean; reduced?: boolean; names?: strin
     now: () => 0,
     ...(o.told ? { told: o.told } : {}),
     ...(o.onResult ? { onResult: o.onResult } : {}),
+    ...(o.onRefund ? { onRefund: o.onRefund } : {}),
   })
   const settle = async () => {
     for (let i = 0; i < 300; i++) {

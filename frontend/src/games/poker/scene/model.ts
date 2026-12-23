@@ -51,6 +51,10 @@ export interface TableModel {
   pile: { singed: boolean }[]
   /** The Raio-X's card still to come, half out of the box: its face for whoever played it, a back for the others. */
   halfOut: (string | null)[]
+  /** The Mordaça's ribbon is tied round the pot: a cap holds. */
+  ribbon: boolean
+  /** The Rede's nets and the Degrau's steps on the felt, by their owners' places, in play order. */
+  objects: { kind: 'net' | 'step'; place: number }[]
 }
 
 export function modelOf(view: PokerView, names: string[]): TableModel {
@@ -85,8 +89,16 @@ export function modelOf(view: PokerView, names: string[]): TableModel {
     spied: spied ? { seat: spied.seat, index: spied.index, card: spied.card } : null,
     spiedSeats: [...new Set(view.spies.map((x) => x.target))], hand: view.hand,
     ...cardsMoved(view, me),
+    ribbon: view.cap !== null && view.phase !== 'over',
+    objects: view.phase === 'over' ? [] : view.events.active.flatMap((p) => {
+      const kind = OBJECT[baseId(p.id)]
+      return kind && p.owner !== null ? [{ kind, place: placeOf(n, me, p.owner) }] : []
+    }),
   }
 }
+
+/** The cards whose object stands by its owner's cards through the hand. */
+const OBJECT: Record<string, 'net' | 'step'> = { 'poker.safety_net': 'net', 'poker.step_up': 'step' }
 
 const baseId = (id: string) => id.replace(/\+$/, '')
 

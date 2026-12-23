@@ -5,13 +5,14 @@
  * its card turns up for the spy only; Três cartas deals a third card while the two make room. */
 
 import gsap from 'gsap'
+import type { HandRank } from '../../../net/protocol'
 import { sample, sound } from '../../kit/audio'
 import { lerp, Q, type Vec3 } from '../../kit/render/math'
-import { burst, rnd } from '../../kit/scene/effects'
+import { burst, flyChips, rnd, shake } from '../../kit/scene/effects'
 import { freeSpot } from './fit'
-import { activePose, boardPose, boxTop, claim, downQ, halfOutPose, PILE_ASKEW, pilePose, seatCardPose, setFace, yawQ } from './place'
+import { activePose, boardPose, boxTop, claim, downQ, dropChaosWords, halfOutPose, objectPose, PILE_ASKEW, pilePose, ribbonPose, seatCardPose, setFace, yawQ } from './place'
 import type { Stage } from './stage'
-import type { CardObj, Mark } from '../../kit/scene/world'
+import { type Beat, type CardObj, liftZ, type Mark, type StampObj, type StoodObj } from '../../kit/scene/world'
 
 const PI = Math.PI
 
@@ -247,6 +248,138 @@ export async function xrayPeek(st: Stage, faces: (string | null)[], mine: boolea
   await st.done(tl)
 }
 
+/* ---------- the Mordaça, the Rede and the Degrau: objects on the felt ---------- */
+
+/** The Mordaça: a ribbon of mint silk drops round the pot and ties; another's plate says "Travou". */
+export async function gagTie(st: Stage, place: number | null, mine: boolean): Promise<void> {
+  const w = st.w, r = w.ribbon, pose = ribbonPose(w)
+  gsap.killTweensOf(r); gsap.killTweensOf(r.p)
+  Object.assign(r, { p: [pose.p[0], 0.25, pose.p[2]], q: pose.q, s: pose.s, vis: 0 })
+  const tl = gsap.timeline()
+  tl.to(r, { vis: 1, duration: 0.25 }, 0)
+  tl.fromTo(r, { s: pose.s * 1.35 }, { s: pose.s, duration: 0.55, ease: 'back.out(1.6)' }, 0)
+  tl.to(r.p, { 1: 0, duration: 0.45, ease: 'power3.in' }, 0)
+  tl.call(() => sample('chips-handle', 0.35), undefined, 0.42)
+  await st.done(st.track(tl))
+  if (!mine && place !== null) st.plateSay(place, st.words.locked, true)
+}
+
+/** The cap is over: the ribbon slips off the pot. */
+export async function gagOff(st: Stage): Promise<void> {
+  const r = st.w.ribbon
+  if (r.vis < 0.01) return
+  gsap.killTweensOf(r); gsap.killTweensOf(r.p)
+  const tl = gsap.timeline()
+  tl.to(r.p, { 1: 0.3, duration: 0.45, ease: 'power2.in' }, 0)
+  tl.to(r, { vis: 0, duration: 0.45, ease: 'power2.in' }, 0)
+  await st.done(st.track(tl))
+}
+
+/** A Rede's net or a Degrau's step rises out of the felt by its owner's cards, at its kind's spot. */
+export async function standObject(st: Stage, kind: 'net' | 'step', place: number): Promise<void> {
+  const w = st.w
+  const pose = objectPose(w, kind, place)
+  const o: StoodObj = { kind, place, p: [pose.p[0], -0.12, pose.p[2]], q: pose.q, s: pose.s, vis: 0 }
+  w.objects.push(o)
+  const tl = gsap.timeline()
+  tl.to(o, { vis: 1, duration: 0.3, ease: 'power2.out' }, 0)
+  tl.to(o.p, { 1: pose.p[1], duration: 0.45, ease: 'back.out(2.2)' }, 0)
+  tl.call(() => sample('card-place', 0.45), undefined, 0.3)
+  await st.done(st.track(tl))
+}
+
+/** A Rede pays: what came back flies from the pot to its owner's stack; another's plate says "Rede +30". */
+export async function netPay(st: Stage, place: number, amount: number, mine: boolean): Promise<void> {
+  if (!mine) st.plateSay(place, st.words.netBack(st.format(amount)), true)
+  sample('chips-handle', 0.45)
+  await flyChips(st.w, { kind: 'pot', place: 0 }, { kind: 'stack', place }, amount, { max: 6, arc: 0.3, stagger: 0.03, spread: 1.2 })
+  await st.sleep(0.35)
+}
+
+/** A brass word of the Degrau's that stays on the felt until the hand ends: it starts at `from` and rests
+ * `rest` high (what the fit measures). */
+function brassWord(st: Stage, text: string, from: Vec3, rest: number, size: number, mint: number): StampObj {
+  const tex = st.scene.renderer.stampTexture(text)
+  const s: StampObj = { text, stamp: tex, p: [...from], y0: rest, size, aspect: tex.aspect, alpha: 0, k: 0, rot: 0, tilt: 0.32, danger: 0, cere: 0, sq: 0, flat: false, mint, strike: 0, chaos: true }
+  st.w.stamps.push(s)
+  return s
+}
+
+/** The Degrau at the showdown. Mine: my hand's name engraves in brass, a mint line strikes it, the stepped
+ * name rises above in mint brass and my five cards rise to the step's height; against a real hand of that
+ * category the step sinks into the felt, the name goes back down and the cards with it. Another's: its plate
+ * says "Par › Dois pares", and the real name again if the step sank. */
+export async function stepUp(st: Stage, place: number, real: HandRank, up: HandRank, sank: boolean, best: string[], mine: boolean): Promise<void> {
+  const w = st.w
+  const log = (b: Beat) => { w.trace?.push(b) }
+  const step = w.objects.find((o) => o.kind === 'step' && o.place === place && o.vis > 0.5)
+  const sink = () => {
+    const tl = gsap.timeline()
+    if (step) tl.to(step.p, { 1: -0.22, duration: 0.7, ease: 'power2.in' }, 0).to(step, { vis: 0, duration: 0.7 }, 0)
+    tl.call(() => sample('card-shove', 0.3), undefined, 0.1)
+    return tl
+  }
+  if (!mine) {
+    st.plateSay(place, st.words.stepped(real, up), true)
+    await st.sleep(0.9)
+    if (sank) {
+      log({ step: 'sank' })
+      st.plateSay(place, st.words.hand(real), true)
+      await st.done(st.track(sink()))
+    }
+    return
+  }
+  // the two names as one block on the free felt by my cards: the real one, the stepped one risen above it
+  const n1 = st.words.hand(real), n2 = st.words.hand(up)
+  const size0 = w.phone ? 0.5 : 0.46
+  const h1 = st.wordHalf(n1, size0), h2 = st.wordHalf(n2, size0 * 1.12)
+  const rise: Vec3 = w.phone ? [0, 0.42, 0.26] : [0, 0.3, 0.26]
+  const y = w.phone ? 0.4 : 0.3
+  const dz = rise[2] + liftZ(w, rise[1])
+  const S = Math.sin((w.elev * PI) / 180)
+  const spots: [number, number][] = w.phone ? [[0, -1.62], [-1.1, -1.62], [1.1, -1.62]] : [[-1.52, -1.9], [-1.6, -1.45], [1.95, -1.45], [0.5, -1.55]]
+  const cands = spots.map(([x, z]): [number, number] => [x, z + dz / 2])
+  const sp = freeSpot(w, st.scene.renderer.camera.scale, cands, Math.max(h1.hw, h2.hw), Math.max(h1.hh, h2.hh) + (dz * S) / 2, y, null, true)
+  const at: Vec3 = [sp.at[0], y, sp.at[1] - dz / 2]
+  const size = size0 * sp.scale
+  const upAt: Vec3 = [at[0] + rise[0], at[1] + rise[1], at[2] + rise[2]]
+  const w1 = brassWord(st, n1, [at[0], at[1] + (w.reduced ? 0 : 0.9), at[2]], at[1], size, 0)
+  const w2 = brassWord(st, n2, [...at], upAt[1], size * 1.12, 1)
+  const lift = 0.04 + 0.135 * (step?.s ?? 1.7)
+  const five = best.map((code) => [...w.cards.values()].find((c) => c.vis && c.code === code && (c.key.startsWith('b') || c.key.startsWith('s')))).filter((c): c is CardObj => c !== undefined)
+  const rest = five.map((c) => ({ y: c.p[1], light: c.light }))
+  const tl = gsap.timeline()
+  // my hand's name engraves first
+  tl.call(() => log({ step: 'struck', text: real }), undefined, 0)
+  tl.to(w1, { alpha: 1, duration: 0.06 }, 0).to(w1.p, { 1: at[1], duration: 0.2, ease: 'power3.in' }, 0)
+  tl.call(() => { sound('stamp', 0.8); shake(w, 0.08) }, undefined, 0.2)
+  tl.fromTo(w1, { sq: 0.2 }, { sq: 0, duration: 0.35, ease: 'elastic.out(1.1, 0.35)' }, 0.2)
+  tl.to(w1, { k: 1, duration: 0.6 }, 0.25)
+  // a mint line strikes it
+  tl.to(w1, { strike: 1, duration: 0.32, ease: 'power2.inOut' }, 0.9)
+  // the stepped name rises above, in mint brass
+  tl.call(() => log({ step: 'stepped', text: up }), undefined, 1.3)
+  tl.to(w2, { alpha: 1, duration: 0.25 }, 1.3).to(w2.p, { 0: upAt[0], 1: upAt[1], 2: upAt[2], duration: 0.55, ease: 'back.out(1.8)' }, 1.3)
+  tl.call(() => sound('stamp', 1.0), undefined, 1.6)
+  tl.to(w2, { k: 1, duration: 0.7 }, 1.6)
+  // my five cards rise to the step's top tread
+  tl.call(() => log({ step: 'lift', cards: five.map((c) => c.code!) }), undefined, 1.55)
+  five.forEach((c, n) => {
+    tl.to(c.p, { 1: rest[n]!.y + lift, duration: 0.35, ease: 'power2.out' }, 1.55 + n * 0.05)
+    tl.to(c, { light: rest[n]!.light + 0.25, duration: 0.35 }, 1.55 + n * 0.05)
+  })
+  await st.done(st.track(tl))
+  await st.sleep(0.5)
+  if (!sank) return
+  // against a real hand of that category: the step sinks, the name goes back down, the cards with it
+  log({ step: 'sank' })
+  const t2 = sink()
+  t2.to(w2.p, { 0: at[0], 1: at[1], 2: at[2], duration: 0.5, ease: 'power2.in' }, 0.15).to(w2, { alpha: 0, duration: 0.3 }, 0.4)
+  t2.to(w1, { strike: 0, duration: 0.35 }, 0.55)
+  five.forEach((c, n) => { t2.to(c.p, { 1: rest[n]!.y, duration: 0.4, ease: 'power2.in' }, 0.1); t2.to(c, { light: rest[n]!.light, duration: 0.4 }, 0.1) })
+  await st.done(st.track(t2))
+}
+
 /** The hand is over: the inverted light ends, the loupe leaves, the fan's cards leave as a fold does. */
 export function chaosEnd(st: Stage): void {
   const w = st.w
@@ -255,4 +388,9 @@ export function chaosEnd(st: Stage): void {
   const fan = [...w.cards.values()].filter((c) => c.key.startsWith('x') && c.vis)
   if (fan.length) st.tossAway(fan)
   w.marks = w.marks.filter((m) => !m.chaos)
+  // the wave's objects leave with the cards: the ribbon slips off, the nets and steps fade, the Degrau's words go
+  void gagOff(st)
+  for (const o of w.objects) if (o.vis > 0) st.track(gsap.to(o, { vis: 0, duration: 0.5 }))
+  const words = w.stamps.filter((s) => s.chaos && s.alpha > 0)
+  if (words.length) st.track(gsap.to(words, { alpha: 0, duration: 0.4, onComplete: () => dropChaosWords(w) }))
 }
