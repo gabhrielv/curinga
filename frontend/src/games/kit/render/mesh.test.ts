@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bellMesh, bladeMesh, bucketMesh, CARD_H, CARD_W, CHIP_H, CHIP_R, cardMesh, chipMesh, flagClothMesh, flagStaffMesh, MAT, mirrorMesh, netMesh, ribbonMesh, stepMesh, tableMesh, type MeshData } from './mesh'
+import { bellMesh, bladeMesh, bucketMesh, CARD_H, CARD_W, CHIP_H, CHIP_R, cardMesh, chipMesh, coupeMesh, flagClothMesh, flagStaffMesh, MAT, mirrorMesh, netMesh, ribbonMesh, stepMesh, tableMesh, type MeshData } from './mesh'
 
 const STRIDE = 9 // position, normal, uv, material
 // spread-free max: a table has too many vertices for Math.max(...list)
@@ -48,6 +48,7 @@ describe('meshes', () => {
       // name, mesh, materials, height, width across x (the mockup's mesh.js: the bottle leans out of the
       // bucket, the staff leans over, the blade's grip sits behind it, the mirror's handle beside it)
       ['bucket', bucketMesh().out(), [MAT.brass, MAT.crushed, MAT.lacquer, MAT.goldEdge], 0.71, 0.69],
+      ['coupe', coupeMesh().out(), [MAT.brass], 0.372, 0.45],
       ['flag staff', flagStaffMesh().out(), [MAT.brass], 0.57, 0.81],
       ['blade', bladeMesh().out(), [MAT.brass, MAT.ebony], 0.035, 1.12],
       ['mirror', mirrorMesh().out(), [MAT.brass, MAT.mirror], 0.072, 0.85],

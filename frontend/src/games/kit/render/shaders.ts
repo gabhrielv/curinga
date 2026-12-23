@@ -335,6 +335,7 @@ void main(){
     float nl = max(dot(Nb, L), 0.);
     col = alb * (lit * nl * (0.94 + clay) + amb.g * 5.) + specGGX(Nb, L, V, 0.42, vec3(0.04)) * lit * uLampC * 0.8 + envSalon(reflect(-V, Nb), 0.6) * 0.04;
     col += up * alb * upK;
+    col += alb * vA.z;                              // its own light: the 21's tray lies out of the lamp's cone
     alpha = vB.x;
   } else if (m == 7.) {
     // ---- the chip's edge: body colour with the six inserts, a fine ribbing
@@ -714,7 +715,7 @@ export const FS_POST = `#version 300 es
 precision highp float; out vec4 o;
 uniform sampler2D uS, uB1, uB2, uHz; uniform vec2 uRes;
 uniform vec4 uWave[4]; uniform int uWaveN;
-uniform vec4 uFlash; uniform float uBloom, uSat, uExpo, uBars, uVig, uHazeOn, uSharp;
+uniform vec4 uFlash; uniform float uBloom, uSat, uExpo, uBars, uVig, uVigLow, uHazeOn, uSharp;
 uniform vec4 uSpotPx;                 // the ceremony's spotlight in screen px (x, y, radius, k)
 ${NOISE}
 void main(){
@@ -742,7 +743,7 @@ void main(){
   c = c*(2.51*c + 0.03)/(c*(2.43*c + 0.59) + 0.14);         // filmic shoulder
   c = pow(clamp(c, 0., 1.), vec3(1./2.2));
   c += uFlash.rgb*uFlash.a;
-  vec2 q = tc - 0.5; c *= 1. - dot(q*vec2(1., 1.15), q*vec2(1., 1.15))*uVig;
+  vec2 q = tc - 0.5; c *= 1. - dot(q*vec2(1., 1.15), q*vec2(1., 1.15))*uVig*(1. - uVigLow*(1. - smoothstep(0.10, 0.17, tc.y)));   // uVigLow: the bottom strip keeps its light
   c += (hash12(fc) - 0.5)/255.;
   float bars = uBars * 0.10;
   if (tc.y < bars || tc.y > 1. - bars) c = vec3(0.);

@@ -209,7 +209,8 @@ export class BlackjackScene {
   /** Moves the world on by dt seconds: the lamp eases to whoever acts and to its colour, the shake decays. */
   step(dt: number): void {
     const w = this.world
-    const d = dt * w.timeScale
+    // the first frame's stamp can come before the loop's start: time never runs backwards
+    const d = Math.max(0, dt) * w.timeScale
     w.time += d
     const L = w.lamp, k = 1 - Math.exp(-d * 7)
     L.x += (L.tx - L.x) * k
@@ -217,6 +218,8 @@ export class BlackjackScene {
     L.i += (L.ti - L.i) * (1 - Math.exp(-d * 3))
     const kc = 1 - Math.exp(-d * 2)
     for (let i = 0; i < 3; i++) L.col[i] = L.col[i]! + (L.tcol[i]! - L.col[i]!) * kc
+    // while my bet is open its chips lie on the bottom strip: the vignette leaves it alone
+    w.fx.vigLow += ((this.state?.model.betting ? 1 : 0) - w.fx.vigLow) * (w.reduced ? 1 : 1 - Math.exp(-d * 6))
     // the white flag waves, and stands up, as long as it was told to
     const O = this.state?.objects
     if (O) {

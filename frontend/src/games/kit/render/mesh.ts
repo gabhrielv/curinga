@@ -480,6 +480,12 @@ export function leafMesh(): MB {
 
 /* ---------- the 21's wave 1 chaos objects: a champagne bucket, a white flag, a brass blade, a peek mirror, a bell ---------- */
 
+/** Rodada de gala: a small brass champagne coupe by the hand it pays (the wine in it is the whisky's
+ * mesh, scaled). */
+export function coupeMesh(): MB {
+  return lathe([{ mat: MAT.brass, pts: [[0, 0], [0.12, 0], [0.13, 0.012], [0.06, 0.03], [0.022, 0.05], [0.02, 0.2], [0.05, 0.23], [0.16, 0.27], [0.215, 0.33], [0.225, 0.37], [0.212, 0.372], [0.2, 0.34], [0.14, 0.29], [0, 0.26]] }], 44)
+}
+
 /** Rodada de gala: a brass bucket with a rolled rim and two ring handles, crushed ice to just under the
  * rim, the bottle leaning out of it (black lacquer, gold foil). */
 export function bucketMesh(): MB {

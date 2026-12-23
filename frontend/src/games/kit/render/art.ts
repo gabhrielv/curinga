@@ -406,10 +406,27 @@ function chaosBack(ctx: Ctx): void {
   ctx.fillStyle = MINT; ctx.font = `400 84px ${DISP}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('C', 2, 6);
   ctx.restore();
 }
-function chaosFace(ctx: Ctx, key: ChaosFigure, c: ChaosFace): void {
+/** The face's words as the 21 reads them from a phone: the name on up to two lines, then the rule as
+ * large as its two lines fit. */
+function readableText(ctx: Ctx, c: ChaosFace): void {
+  const fit = (lines: readonly string[], max: number, face: (f: number) => string): void => {
+    let f = max; ctx.font = face(f)
+    while (Math.max(...lines.map((l) => ctx.measureText(l).width)) > CW - 48 && f > 24) { f--; ctx.font = face(f) }
+  }
+  const [first, ...rest] = c.name.split(' ')
+  const names = c.name.length > 11 && rest.length ? [first!, rest.join(' ')] : [c.name]
+  fit(names, names.length > 1 ? 48 : 54, (f) => `400 ${f}px ${DISP}`)
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = MINT
+  names.forEach((l, i) => ctx.fillText(l, CW / 2, (names.length > 1 ? 262 : 285) + i * 48))
+  ctx.fillStyle = '#eafff7'
+  fit(c.desc, 38, (f) => `700 ${f}px ${BODY}`)
+  c.desc.forEach((l, i) => ctx.fillText(l, CW / 2, 364 + i * 42))
+}
+/** `readable`: the 21's look (the jumbo deck): a smaller figure higher up leaves room for larger words. */
+function chaosFace(ctx: Ctx, key: ChaosFigure, c: ChaosFace, readable: boolean): void {
   ctx.fillStyle = CHAOS; ctx.fillRect(0, 0, CW, CH);
   ctx.strokeStyle = MINT; ctx.lineWidth = 3; roundRectPath(ctx, 12, 12, CW - 24, CH - 24, 13); ctx.stroke(); ctx.lineWidth = 1; roundRectPath(ctx, 20, 20, CW - 40, CH - 40, 9); ctx.stroke();
-  ctx.save(); ctx.translate(CW / 2, 170); ctx.strokeStyle = MINT; ctx.fillStyle = MINT; ctx.lineWidth = 6;
+  ctx.save(); ctx.translate(CW / 2, readable ? 122 : 170); if (readable) ctx.scale(0.82, 0.82); ctx.strokeStyle = MINT; ctx.fillStyle = MINT; ctx.lineWidth = readable ? 7 : 6;
   if (key === 'spy') { ctx.beginPath(); ctx.arc(-14, -14, 58, 0, Math.PI * 2); ctx.stroke(); ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(28, 28); ctx.lineTo(78, 78); ctx.stroke(); ctx.globalAlpha = 0.35; ctx.fillStyle = UV; ctx.beginPath(); ctx.arc(-14, -14, 54, 0, Math.PI * 2); ctx.fill(); }
   else if (key === 'wild') {
     ctx.beginPath(); ctx.moveTo(-62, 52); ctx.quadraticCurveTo(-70, 0, -96, -26); ctx.quadraticCurveTo(-40, -14, -22, 8); ctx.quadraticCurveTo(-14, -50, 0, -80);
@@ -521,6 +538,7 @@ function chaosFace(ctx: Ctx, key: ChaosFigure, c: ChaosFace): void {
       roundRectPath(ctx, -34, -56, 68, 96, 8); ctx.fillStyle = i === 2 ? 'rgba(60,255,208,.30)' : CHAOS; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = MINT; ctx.stroke();
       ctx.font = `400 40px ${DISP}`; ctx.fillStyle = MINT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), 0, -8); ctx.restore(); }); }
   ctx.restore();
+  if (readable) { readableText(ctx, c); return }
   // a long name shrinks until it fits between the card's rules
   ctx.fillStyle = MINT; let nf = c.name.length > 10 ? 40 : c.name.length > 8 ? 46 : 54; ctx.font = `400 ${nf}px ${DISP}`;
   while (ctx.measureText(c.name).width > CW - 44 && nf > 28) { nf -= 2; ctx.font = `400 ${nf}px ${DISP}`; }
@@ -588,7 +606,7 @@ function cardAtlas(chaos: readonly ChaosFace[], style: CardStyle, cols: number, 
   }
   RANKS.forEach((r, ri) => SUITS.forEach((s, si) => at(ri * 4 + si, (x) => cardFace(x, r, s, style))))
   at(52, cardBack); at(53, jokerFace); at(54, chaosBack)
-  chaos.forEach((c, i) => at(CHAOS_CELL + i, (x) => chaosFace(x, c.figure, c)))
+  chaos.forEach((c, i) => at(CHAOS_CELL + i, (x) => chaosFace(x, c.figure, c, style === 'jumbo')))
   if (jokers) for (let v = 1; v <= 11; v++) at(jokerCell(v), (x) => jokerValueFace(x, v))
   return c
 }

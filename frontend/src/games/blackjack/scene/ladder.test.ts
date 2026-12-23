@@ -1,7 +1,7 @@
 import gsap from 'gsap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Beat, CardObj } from '../../kit/scene/world'
-import { frameOf } from './build'
+import { frameOf, TRAY_CHIP } from './build'
 import { expected, makeTable, SCENARIOS, type ScenarioName, tableOf, type Table } from './harness'
 import { type MyHand, playMine, rungOf } from './ladder'
 import { chaosKey, STAKE_KEY } from './place'
@@ -268,6 +268,37 @@ describe('the frame', () => {
     const f = frameOf(w, tb, t.scene.renderer.camera)
     expect(f.spotW).toEqual([0.2, -3.1, 2.2, 0.7])
     expect(f.post.spotPx?.[3]).toBe(0.7)
+  })
+
+  it('the chips of the bet are bright by their own light, and the picture keeps its edges dark once bets close', () => {
+    const t = makeTable({ seat: 2 })
+    const views = SCENARIOS.hit_stand_win.views
+    const chips = () => frameOf(t.scene.world, t.scene.table!, t.scene.renderer.camera).draws.filter((d) => d.mesh === 'chip').flatMap((d) => d.items)
+    const settle = () => { for (let i = 0; i < 80; i++) t.scene.step(0.05) }
+    t.scene.snap(views.find((v) => v.phase === 'betting' && v.you!.legal.includes('bet'))!, 2, [])
+    settle()
+    const tray = chips().filter((i) => Math.abs(i.s! - TRAY_CHIP) < 1e-6)
+    expect(tray).toHaveLength(20)
+    expect(new Set(tray.map((i) => i.a![2]))).toEqual(new Set([0.55]))
+    expect(t.scene.world.fx.vigLow).toBeCloseTo(1, 2)
+    expect(frameOf(t.scene.world, t.scene.table!, t.scene.renderer.camera).post.vigLow).toBeCloseTo(1, 2)
+    // my bet in the circle reads too, and no strip stays lit under a round in play
+    t.scene.snap(views.find((v) => v.phase === 'playing')!, 2, [])
+    settle()
+    expect(chips().length).toBeGreaterThan(0)
+    expect(new Set(chips().map((i) => i.a![2]))).toEqual(new Set([0.3]))
+    expect(t.scene.world.fx.vigLow).toBeCloseTo(0, 2)
+  })
+
+  it('a first frame stamped before the loop began does not run the clock backwards', () => {
+    // the browser stamps a frame with its start, which a long load leaves seconds behind performance.now()
+    const t = makeTable({ seat: 2 })
+    t.scene.snap(SCENARIOS.hit_stand_win.views[0]!, 2, [])
+    const w = t.scene.world, lamp = { ...w.lamp }, time = w.time
+    t.scene.step(-1.7)
+    expect(w.time).toBe(time)
+    expect(w.fx.vigLow).toBe(0)
+    expect([w.lamp.x, w.lamp.z, w.lamp.i]).toEqual([lamp.x, lamp.z, lamp.i])
   })
 
   it("the wave's chaos objects draw where the layout puts them, each with a soft mint light under it", () => {
