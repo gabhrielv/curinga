@@ -42,6 +42,7 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
       twoCards: (target) => k('print.twoCards', { target }),
       twoCardsGala: (target) => k('print.twoCardsGala', { target }),
       noNatural: (target) => k('print.noNatural', { target }),
+      limit: (target) => k('print.limit', { target }),
       stands: (n) => k('print.stands', { n }),
       drunkHits: (n) => k('print.drunkHits', { n }),
       drunkStands: (n) => k('print.drunkStands', { n }),
@@ -87,7 +88,24 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
     },
     next: (id, p, by, queued) => k(by === null ? 'next' : 'nextBy', { name: card(id, p), by }) + (queued > 0 ? k('nextQueued', { n: queued }) : ''),
     you: k('you'),
+    me: k('own.you'),
     calm: [k('calm.name'), k('calm.desc')],
+    round: (n, total) => k('own.round', { n, total }),
+    ruling: (id, p, left, by) => {
+      if (id === 'blackjack.moving_target') return [k('own.limit', { n: p.target }), k('own.limitFor', { by })]
+      if (id === 'blackjack.drunk_dealer') return [k('own.drunk'), k(hits(p) ? 'own.hits' : 'own.stands', { n: p.threshold, by })]
+      return [k('own.cursed'), left > 1 ? k('own.cursedLeft', { n: left, by }) : k('own.cursedLast', { by })]
+    },
+    rulingShort: (id, p) => (id === 'blackjack.moving_target' ? k('own.limit', { n: p.target }) : id === 'blackjack.drunk_dealer' ? k('own.drunkShort', { n: p.threshold }) : k('own.cursedShort')),
+    rulings: (by) => k('own.by', { names: by.join(', ') }),
+    playedBy: (name, id) => k('live.played', { name, card: t(`blackjack.table.face.${short(id)}.name`) }),
+    does: (id, p) => {
+      if (id === 'blackjack.drunk_dealer') return k(hits(p) ? 'own.does.drunk_hits' : 'own.does.drunk_stands', { n: p.threshold })
+      return k(`own.does.${short(id)}`, { n: p.target })
+    },
+    falls: (total) => k('own.falls', { total }),
+    myFalls: (total) => k('own.myFalls', { total }),
+    newCard: (id) => k('own.newCard', { name: t(`blackjack.table.face.${short(id)}.name`) }),
     marked: (who) => (who === null ? k('markedMe') : k('marked', { name: who })),
     insured: k('insured'),
     discarded: (id) => k('discarded', { name: t(`blackjack.table.face.${short(id)}.name`) }),

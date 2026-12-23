@@ -9,7 +9,7 @@ import type { Instance } from '../../kit/render/frame'
 import { mulberry32, Q, type Quat, type Vec2, type Vec3 } from '../../kit/render/math'
 import { breakdown, type Den } from '../../kit/scene/piles'
 import type { CardObj, Mark, SeatGeo, Sign, World } from '../../kit/scene/world'
-import { askLook, type HandLook, handOpen, handPoses, PLAYABLE_MINT } from './hand'
+import { askLook, type HandLook, handOpen, handPoses, PLAYABLE_MINT, readPose } from './hand'
 import { handLabel, houseLine, LABEL, seatLine, type Words } from './labels'
 import { CARD_L, CARD_W, type Layout, pileBases, plateK, PX, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
 import { CHAOS_IDS, type HoleLook, myHandInPlay, type TableModel } from './model'
@@ -100,7 +100,7 @@ export function createTable(layout: Layout, model: TableModel): Table21 {
   const light = (): Mark => ({ x: 0, z: 0, r: 0.9, kind: 2, k: 0, keep: true })
   return {
     layout, model, dial: { on: false, text: '', ang: 0 }, glass: 0, curse: false, tokens: [], tokenFly: [], tray: [],
-    circle: 0, tosses: [], dragging: false, offer: 0, open: false, picked: null, ask: null, lights: { shoe: light(), glass: light(), stake: light(), hand: light() },
+    circle: 0, tosses: [], dragging: false, offer: 0, open: false, picked: null, ask: null, read: null, lights: { shoe: light(), glass: light(), stake: light(), hand: light() },
     marks: [],
     objects: { bucket: 0, coupe: 0, flag: 0, flagLift: 0, flagWave: 0, flagUp: 0, blade: 0, bladeAt: null, mirror: 0, bell: 0, bellSwing: 0 }, dirty: new Set(),
   }
@@ -139,6 +139,8 @@ export const dealerKey = (k: number) => `d:${k}`
 export const handKey = (seat: number, hand: number, k: number) => `s${seat}:${hand}:${k}`
 export const chaosKey = (j: number) => `x${j}`
 export const STAKE_KEY = 'stake'
+/** A card in play that I read (another player's, a rule of the table's, the Draft's). */
+export const READ_KEY = 'read'
 
 /** The Curinga's joker as the server sends it. */
 export const JOKER = '**'
@@ -534,6 +536,7 @@ export function allPoses(c: Layout, m: TableModel, balanceChars: number, onStage
   })
   chaosPoses(c, m, balanceChars, look).forEach((pose, j) => out.push({ key: chaosKey(j), code: m.myChaos[j]!, chaos: true, cursed: false, pose }))
   if (m.stake) out.push({ key: STAKE_KEY, code: m.stake, chaos: true, cursed: false, pose: stakePose(c, m.ownTurn) })
+  if (look.read) out.push({ key: READ_KEY, code: look.read, chaos: true, cursed: false, pose: readPose(c) })
   return out
 }
 

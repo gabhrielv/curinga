@@ -23,6 +23,8 @@ export interface PrintWords {
   twoCardsGala(target: number): string
   /** A higher target has no natural: "ALVO 25 · SEM BLACKJACK". */
   noNatural(target: number): string
+  /** The same under the own-turn rules, where no limit leaves a blackjack. */
+  limit(target: number): string
   /** "O DEALER PARA EM 17" */
   stands(threshold: number): string
   /** The drunk dealer: "O DEALER PEDE ATÉ 18", "O DEALER PARA NO 15". */
@@ -49,10 +51,12 @@ export const NO_MARKS: PrintMarks = { extraHands: 0, fiveLit: 0, gala: null, han
 export type PrintLines = [PrintLine, PrintLine, PrintLine]
 
 /** The three printed lines of a round: the natural's, the dealer's, then the rules an event added
- * (one takes its line, two share their short ones; the engine never has more than two active). */
-export function printLines(target: number, threshold: number, drunk: DrunkVariant | null, rules: PrintRules, words: PrintWords): PrintLines {
+ * (one takes its line, two share their short ones; the engine never has more than two active). Under
+ * the own-turn rules a limit played in the middle of the round leaves no blackjack to pay. */
+export function printLines(target: number, threshold: number, drunk: DrunkVariant | null, rules: PrintRules, words: PrintWords, ownTurn = false): PrintLines {
   const first: PrintLine = target === 21
     ? { text: rules.gala ? words.naturalGala : words.natural, ink: rules.gala ? 'mint' : 'gold' }
+    : ownTurn ? { text: words.limit(target), ink: 'mint' }
     : { text: target < 21 ? (rules.gala ? words.twoCardsGala(target) : words.twoCards(target)) : words.noNatural(target), ink: 'mint' }
   const second: PrintLine = drunk === 'hit_to_18' ? { text: words.drunkHits(threshold), ink: 'mint' }
     : drunk === 'stand_on_15' ? { text: words.drunkStands(threshold), ink: 'mint' }

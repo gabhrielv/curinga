@@ -157,6 +157,7 @@
         "natural": "BLACKJACK PAYS 3 TO 2",
         "twoCards": "{{target}} IN TWO PAYS 3 TO 2",
         "noNatural": "TARGET {{target}} · NO BLACKJACK",
+        "limit": "LIMIT {{target}} · NO BLACKJACK",
         "stands": "THE DEALER STANDS ON {{n}}",
         "drunkHits": "THE DEALER HITS TO {{n}}",
         "drunkStands": "THE DEALER STOPS AT {{n}}",
@@ -422,7 +423,12 @@
         "rematch": "Rematch",
         "lobby": "Back to the room",
         "chaosHand": "Your chaos cards",
-        "whichHand": "For which hand?"
+        "whichHand": "For which hand?",
+        "readRule": "Read the rule in play",
+        "playedBy": "Played by {{name}}",
+        "youPlayed": "You played it",
+        "stake": "The Draft's prize: it goes to whoever wins the match",
+        "readSeat": "{{name}}: read {{card}}"
       },
       "rule": {
         "moving_target": "The table’s limit becomes 19 or 25 this round, for everyone and for the dealer. Whoever already stood above it busts.",
@@ -454,6 +460,37 @@
         "hits": "Draws to {{n}}",
         "stands": "Stands on {{n}}",
         "hand": "Hand {{n}} · {{total}}"
+      },
+      "own": {
+        "you": "you",
+        "round": "Round {{n}} of {{total}}",
+        "limit": "Limit {{n}}",
+        "limitFor": "For the whole table · {{by}}",
+        "drunk": "Drunk dealer",
+        "drunkShort": "Drunk {{n}}",
+        "hits": "The dealer hits to {{n}} · {{by}}",
+        "stands": "The dealer stands on {{n}} · {{by}}",
+        "cursed": "Cursed card",
+        "cursedShort": "Curse",
+        "cursedLeft": "Curse · {{n}} rounds · {{by}}",
+        "cursedLast": "Curse · last round · {{by}}",
+        "by": "Played by {{names}}",
+        "falls": "Blackjack falls · {{total}}",
+        "myFalls": "Your blackjack is now worth {{total}}",
+        "newCard": "{{name}}: play it on your turn",
+        "does": {
+          "moving_target": "The limit is now {{n}} for everyone",
+          "cursed_card": "Whoever draws the marked card pays 1 more bet",
+          "drunk_hits": "The dealer hits to {{n}}",
+          "drunk_stands": "The dealer stands on {{n}}",
+          "bust_insurance": "The card that busted goes back to the shoe",
+          "gala_round": "If this hand wins, it pays 2 to 1",
+          "white_flag": "Gives the hand up: half the bet comes back",
+          "free_split": "Splits any two cards, up to 4 hands",
+          "face_up": "Whoever played it sees the hole card",
+          "five_card_rule": "5 cards without busting win at once",
+          "joker": "This hand's next card is a joker"
+        }
       }
     }
   },

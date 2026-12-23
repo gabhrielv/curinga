@@ -17,7 +17,7 @@ import { type Answer, ReadPanel } from './hud/ReadPanel'
 import * as bets from './scene/bets'
 import { BlackjackScene } from './scene/BlackjackScene'
 import { attachGestures } from './scene/gestures'
-import { askHands, type HandLook, handOpen, openHand } from './scene/hand'
+import { askHands, type HandLook, handOpen, openHand, readInPlay } from './scene/hand'
 import { handLabel, myLines, type Words } from './scene/labels'
 import { TRAY_DENS, type TrayDen } from './scene/layout'
 import { EVENT, modelOf, type SeatInfo } from './scene/model'
@@ -101,6 +101,8 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   /** Own-turn rules: my chaos cards open, the one I read, the hands it asks about (the scene's, but
    * for a card I just played, which stays up until its view). */
   const [look, setLook] = useState<HandLook>(SHUT)
+  /** Own-turn rules: a card in play that I read, who played it, and which rule of the cartouche it is. */
+  const [shared, setShared] = useState<{ id: string; by: string; rule?: number } | null>(null)
   const [drag, setDrag] = useState<{ text: string; x: number; y: number } | null>(null)
   const dragLabel = useRef<HTMLDivElement>(null)
   const [, setLayout] = useState(0)
@@ -193,6 +195,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
         refresh()
         const lies = sc.table
         if (lies) setLook({ open: lies.open, picked: lies.picked, ask: lies.ask })
+        if (!lies?.read) setShared(null)
         // a view that carries my bet (or a round in play) takes my circle's chips over; any new view ends a count
         const mine = meRef.current === null ? undefined : v.seats[meRef.current]
         if (v.phase !== 'betting' || (mine?.bet ?? null) !== null) { setCircle(0); setBetSent(false) }
@@ -388,7 +391,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   const flagAt = ownTurn ? you?.playable_cards.find((i) => baseId(chaosHand[i] ?? '') === EVENT.flag) : undefined
   useLayoutEffect(() => {
     // while I read my cards a tap on the felt closes them, and asks for nothing
-    const mine = mode === 'play' && canAct && !opened && reading === null ? legal : []
+    const mine = mode === 'play' && canAct && !opened && reading === null && shared === null ? legal : []
     signals.current = flagAt === undefined || !mine.length ? { legal: mine, act }
       : { legal: [...mine, 'surrender'], act: (kind) => { if (kind === 'surrender') playCard({ index: flagAt }); else act(kind) } }
   })
@@ -419,6 +422,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   const openCards = (on: boolean) => {
     const st = stageOf()
     if (!st || paused) return
+    closeInPlay(st)
     openHand(st, on)
     setLook({ open: on, picked: null, ask: null })
   }
@@ -429,10 +433,29 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
     bets.pick(st, index)
     setLook({ open: look.open, picked: index, ask: null })
   }
+  /** A card in play read where mine would be: the cartouche's rules in turn, a marked player's, the stake. */
+  const closeInPlay = (st: Stage) => {
+    if (shared === null) return
+    readInPlay(st, null)
+    setShared(null)
+  }
+  const readTable = (id: string, by: string, rule?: number) => {
+    const st = stageOf()
+    if (!st || paused) return
+    readInPlay(st, id)
+    setLook(SHUT)
+    setShared({ id, by, rule })
+  }
+  const playedBy = (owner: number | null) => (owner === me ? t('blackjack.table.hud.youPlayed') : t('blackjack.table.hud.playedBy', { name: seats[owner ?? -1]?.name ?? '' }))
+  const readRule = () => {
+    const rules = hud.events.active, i = shared?.rule === undefined ? 0 : (shared.rule + 1) % rules.length, e = rules[i]
+    if (e) readTable(e.id, playedBy(e.owner), i)
+  }
   /** One step back: the question or the card I read goes back among the open ones, then those to the felt. */
   const stepBack = () => {
     const st = stageOf()
     if (!st || paused) return
+    if (shared !== null) { closeInPlay(st); return }
     if (reading === null) { if (look.open) openCards(false); return }
     if (look.ask) askHands(st, null)
     bets.pick(st, null)
@@ -456,11 +479,11 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   const stepRef = useRef(stepBack)
   useLayoutEffect(() => { stepRef.current = stepBack })
   useEffect(() => {
-    if (!opened && reading === null) return
+    if (!opened && reading === null && shared === null) return
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') stepRef.current() }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [opened, reading])
+  }, [opened, reading, shared])
 
   // my chaos cards: a tap lifts one to the stage with its panel
   const tapCard = (index: number) => {
@@ -562,13 +585,24 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
     }
   }
 
+  // the cards in play: a marked player's tag, and the Draft's stake
+  if (scene?.table && ownTurn && reading === null && !opened) {
+    for (const s of hud.seats) {
+      const id = s.seat === me ? undefined : scene.table.marks[scene.table.layout.placeOf(s.seat)]?.at(-1)
+      const rect = id ? scene.screenRect({ kind: 'seat', seat: s.seat }) : null
+      if (id && rect) targets.push({ id: `seat-${s.seat}`, rect, label: t('blackjack.table.hud.readSeat', { name: seats[s.seat]?.name ?? '', card: t(`${faceKey(id)}.name`) }), does: { kind: 'seat', seat: s.seat } })
+    }
+    const rect = hud.draft.stake ? scene.screenRect({ kind: 'stake' }) : null
+    if (rect) targets.push({ id: 'stake', rect, label: t(`${faceKey(hud.draft.stake!)}.name`), does: { kind: 'stake' } })
+  }
+
   /* ---------- the pill and the panel ---------- */
   let pillLabel: string | null = null, pillStrong: string | undefined, pillDeadline: number | undefined, warn = false
   /** "Vez de <b>Bia</b>", "Mão cheia: <b>descarte uma</b>": what follows the label stands out. */
   const lead = (text: string, head: string) => {
     if (head && text.startsWith(head) && text.length > head.length) { pillLabel = head.trim(); pillStrong = text.slice(head.length) } else pillLabel = text
   }
-  if (openPick === null && reading === null) {
+  if (openPick === null && reading === null && shared === null) {
     if (mode === 'bet') { pillLabel = t('blackjack.table.hud.bets'); pillDeadline = myDeadline }
     else if (mode === 'insure') { pillLabel = t('blackjack.table.hud.insureAsk'); pillDeadline = myDeadline; warn = true }
     else if (mode === 'play') { pillLabel = t('blackjack.table.hud.yourTurn'); pillDeadline = myDeadline; warn = true }
@@ -604,13 +638,17 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
     )
   }
 
+  if (shared !== null && reading === null) {
+    panel = <ReadPanel name={t(`${faceKey(shared.id)}.name`)} rule={t(wordKey('rule', shared.id))} why={null} owner={shared.by} at={scene?.readPanel() ?? null} onClose={stepBack} />
+  }
+
   return (
     <div className="bj-table" role="region" aria-label={t('blackjack.table.aria')}>
       {/* a tap on the felt closes a lifted card, or (while the decision is not mine) finishes the staging at once */}
       <div ref={stage} className="bj-stage" onPointerDown={(e) => {
         if (e.target !== canvas.current) return
         if (openPick !== null) closePick()
-        else if (reading !== null || (opened && !discarding)) stepBack()
+        else if (reading !== null || shared !== null || (opened && !discarding)) stepBack()
         else if (!decision) ctlRef.current?.skip()
       }}>
         <canvas ref={canvas} aria-hidden />
@@ -623,10 +661,13 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
               else if (d?.kind === 'chaos') { if (ownTurn) readCard(d.index); else tapCard(d.index) }
               else if (d?.kind === 'chaosHand') openCards(true)
               else if (d?.kind === 'hand') answer(d.hand)
+              else if (d?.kind === 'seat') { const id = scene?.table?.marks[scene.table.layout.placeOf(d.seat)]?.at(-1); if (id) readTable(id, playedBy(d.seat)) }
+              else if (d?.kind === 'stake') { if (hud.draft.stake) readTable(hud.draft.stake, t('blackjack.table.hud.stake')) }
             }}
             onPress={(k, e) => { if (k.does?.kind === 'circle') startDrag(e) }} />
-          <Cartouche ref={cartouche} state={cart} chaos={chaos} note={reconnecting ? t('room.reconnecting') : note} fire={fire} />
-          <Corner round={hud.round} total={hud.total_rounds}>{toolbar}</Corner>
+          <Cartouche ref={cartouche} state={cart} chaos={chaos} note={reconnecting ? t('room.reconnecting') : note} fire={fire}
+            onRead={ownTurn && hud.events.active.length ? readRule : undefined} />
+          <Corner round={hud.round} total={hud.total_rounds} said={chaos && cart?.round === true}>{toolbar}</Corner>
           <Bar mode={mode} circle={circle} min={minBet} canRepeat={lastBet > 0 && myChips >= minBet} onRepeat={repeatBet} onClear={clearBet} onBet={placeBet}
             legal={legal} twoCards={turnHand?.cards.length === 2} onAction={act} onInsure={ownTurn ? useSeguro : undefined} onRematch={onRematch} onLobby={onLobby} format={format}>
             {mySeat && <div ref={balance}><MeLine balance={shown} gain={gain} lines={lines} format={format} /></div>}

@@ -3,9 +3,10 @@ import type { TrayDen } from '../scene/layout'
 
 /** What a target does: a tray chip into my circle, my circle (its pile can be dragged off; a key takes
  * the bet back), one of my chaos cards lifted, all of them opened to read, a hand of mine chosen for the
- * card I play; null only marks where something lies (my cards). */
+ * card I play, a card in play read (a marked player's, or the Draft's stake); null only marks where
+ * something lies (my cards). */
 export type KeyAction = { kind: 'tray'; den: TrayDen } | { kind: 'circle' } | { kind: 'chaos'; index: number }
-  | { kind: 'chaosHand' } | { kind: 'hand'; hand: number }
+  | { kind: 'chaosHand' } | { kind: 'hand'; hand: number } | { kind: 'seat'; seat: number } | { kind: 'stake' }
 
 /** Something on the canvas that takes a tap or a key now, where the scene drew it (CSS px over the stage). */
 export interface KeyTarget {

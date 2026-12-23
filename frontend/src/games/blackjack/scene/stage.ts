@@ -9,6 +9,7 @@
  * it (place.ts `allPoses`), as the mockup's `relayout` did. */
 
 import gsap from 'gsap'
+import type { ChaosEventView } from '../../../net/protocol'
 import { sample, sound } from '../../kit/audio'
 import { clamp, lerp, Q, type Vec3 } from '../../kit/render/math'
 import { jokerCell } from '../../kit/render/art'
@@ -40,9 +41,11 @@ export interface StageHooks {
   cartouche(): Vec3 | null
   /** The cartouche lights: an event enters, a played card lands in it. */
   fire(): void
+  /** Own-turn rules: a collective card enters in the middle of the round, and the cartouche names it at once. */
+  rule(e: ChaosEventView): void
 }
 
-const NO_HOOKS: StageHooks = { message: () => {}, pill: () => {}, live: () => {}, balance: () => {}, gain: () => {}, cartouche: () => null, fire: () => {} }
+const NO_HOOKS: StageHooks = { message: () => {}, pill: () => {}, live: () => {}, balance: () => {}, gain: () => {}, cartouche: () => null, fire: () => {}, rule: () => {} }
 
 export class Stage {
   readonly scene: BlackjackScene

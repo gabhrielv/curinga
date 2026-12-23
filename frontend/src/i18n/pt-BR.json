@@ -157,6 +157,7 @@
         "natural": "BLACKJACK PAGA 3 PARA 2",
         "twoCards": "{{target}} EM DUAS PAGA 3 PARA 2",
         "noNatural": "ALVO {{target}} · SEM BLACKJACK",
+        "limit": "LIMITE {{target}} · SEM BLACKJACK",
         "stands": "O DEALER PARA EM {{n}}",
         "drunkHits": "O DEALER PEDE ATÉ {{n}}",
         "drunkStands": "O DEALER PARA NO {{n}}",
@@ -422,7 +423,12 @@
         "rematch": "Revanche",
         "lobby": "Voltar à sala",
         "chaosHand": "Suas cartas de caos",
-        "whichHand": "Para qual mão?"
+        "whichHand": "Para qual mão?",
+        "readRule": "Ler a regra em jogo",
+        "playedBy": "Quem jogou: {{name}}",
+        "youPlayed": "Você jogou",
+        "stake": "Prêmio do Draft: vai para quem vencer a partida",
+        "readSeat": "{{name}}: ler {{card}}"
       },
       "rule": {
         "moving_target": "O limite da mesa vira 19 ou 25 nesta rodada, para todos e para o dealer. Quem já parou acima dele estoura.",
@@ -454,6 +460,37 @@
         "hits": "Pede até {{n}}",
         "stands": "Para no {{n}}",
         "hand": "Mão {{n}} · {{total}}"
+      },
+      "own": {
+        "you": "você",
+        "round": "Rodada {{n}} de {{total}}",
+        "limit": "Limite {{n}}",
+        "limitFor": "Para a mesa toda · {{by}}",
+        "drunk": "Dealer bêbado",
+        "drunkShort": "Bêbado {{n}}",
+        "hits": "O dealer pede até {{n}} · {{by}}",
+        "stands": "O dealer para no {{n}} · {{by}}",
+        "cursed": "Carta amaldiçoada",
+        "cursedShort": "Maldição",
+        "cursedLeft": "Maldição · {{n}} rodadas · {{by}}",
+        "cursedLast": "Maldição · última rodada · {{by}}",
+        "by": "Quem jogou: {{names}}",
+        "falls": "Blackjack cai · {{total}}",
+        "myFalls": "Seu blackjack agora vale {{total}}",
+        "newCard": "{{name}}: jogue na sua vez",
+        "does": {
+          "moving_target": "O limite agora é {{n}} para todos",
+          "cursed_card": "Quem pegar a carta marcada paga +1 aposta",
+          "drunk_hits": "O dealer pede até {{n}}",
+          "drunk_stands": "O dealer para no {{n}}",
+          "bust_insurance": "A carta que estourou volta ao sapato",
+          "gala_round": "Se esta mão vencer, paga 2 para 1",
+          "white_flag": "Rende a mão: metade da aposta volta",
+          "free_split": "Divide quaisquer duas, até 4 mãos",
+          "face_up": "Quem jogou vê a carta escondida",
+          "five_card_rule": "5 cartas sem estourar vencem na hora",
+          "joker": "A próxima carta desta mão é um curinga"
+        }
       }
     }
   },

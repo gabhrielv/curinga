@@ -33,7 +33,7 @@ export const eventOf = (p: BlackjackPlayView): ChaosEventView => ({ id: p.id, pa
 /** The felt's three lines as the staging has told the table so far. */
 export const linesNow = (st: Stage): PrintLines => {
   const m = st.model
-  return printLines(m.target, m.threshold, m.drunk, arcRules(m), st.words.print)
+  return printLines(m.target, m.threshold, m.drunk, arcRules(m), st.words.print, m.ownTurn)
 }
 
 /** An event leaves the table: what it stood there goes. */

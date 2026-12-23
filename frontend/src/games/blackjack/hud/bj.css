@@ -29,6 +29,14 @@
 .bj-chaos[data-state="off"]::after { border-color: rgb(212 175 55 / .2); }
 .bj-chaos[data-state="off"] .bj-chaos-name { color: var(--color-ivory-dim); font-size: .95rem; }
 .bj-chaos[data-state="off"] .bj-chaos-desc { color: var(--color-ivory-dim); }
+/* no pill under it: the two lines sit in the middle; the three rules of the table together still fit on one line */
+.bj-chaos[data-own] { padding: 9px 22px; }
+.bj-chaos[data-long] { padding-inline: 14px; }
+.bj-chaos[data-long] .bj-chaos-name { font-size: min(.76rem, 3.1vw); line-height: 1.5; white-space: nowrap; }
+.bj-chaos[data-long] .bj-chaos-desc { font-size: min(.76rem, 3.1vw); }
+/* the whole cartouche takes the tap that reads its rules */
+.bj-chaos-read { position: absolute; inset: 0; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+.bj-chaos-read:focus-visible { outline: 2px solid var(--color-chaos-mint); outline-offset: 2px; }
 /* the "Na próxima" pill sits over the cartouche's second line; a short message takes that line for a moment */
 .bj-chaos:has(+ .bj-next) .bj-chaos-desc { visibility: hidden; }
 .bj-chaos[data-msg] .bj-chaos-desc { color: var(--color-gold-light); visibility: visible; }
@@ -44,6 +52,7 @@
 /* the room's pause, a plate like the bar's: its words in gold (the mockup's `.btn`) */
 .bj-corner button { color: var(--color-gold-light); font-weight: 700; }
 .bj-round { font: 700 .82rem var(--font-body); color: var(--color-ivory-dim); white-space: nowrap; }
+.bj-round[hidden] { display: block; visibility: hidden; }
 
 /* ---------- the bar: brass and lacquer plates; its empty room is felt (taps reach the table) ---------- */
 .bj-bar { position: absolute; z-index: 3; left: 8px; right: 8px; bottom: 8px; display: grid; grid-template-columns: 1fr; gap: 6px; pointer-events: none; }

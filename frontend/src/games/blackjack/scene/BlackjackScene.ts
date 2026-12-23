@@ -12,9 +12,9 @@ import { frameOf, TRAY_CHIP } from './build'
 import { LABEL, monogram, paintDial, paintMark, paintPlate, toneOf, TONES, type Words } from './labels'
 import { CARD_L, CARD_W, compose, type Layout, plateK, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
 import { arcRules, modelOf, type SeatInfo, type TableModel } from './model'
-import { chaosKey, createTable, flagLiftAt, handKey, layoutWorld, pickPose, placeModel, type Table21 } from './place'
+import { chaosKey, createTable, flagLiftAt, handKey, layoutWorld, pickPose, placeModel, STAKE_KEY, type Table21 } from './place'
 import { EXTRA_RULES, paintPrint, type PrintLines, printLines, type PrintMarks, type PrintRules } from './print'
-import { CHIP_R } from '../../kit/render/mesh'
+import { CHIP_R, PLATE_W } from '../../kit/render/mesh'
 
 export interface SceneOptions {
   renderer: RendererLike
@@ -29,6 +29,8 @@ export type KeyTarget =
   | { kind: 'myCards'; hand: number }
   | { kind: 'chaos'; index: number }
   | { kind: 'chaosHand' }
+  | { kind: 'seat'; seat: number }
+  | { kind: 'stake' }
 
 /** The smallest side of a touch target, in CSS px. */
 const TOUCH = 44
@@ -88,7 +90,7 @@ export class BlackjackScene {
       for (let i = 0; i < LABEL.myHand + 4; i++) t.dirty.add(i)
     }
     placeModel(w, t, this.o.words)
-    this.setPrint(printLines(m.target, m.threshold, m.drunk, arcRules(m), this.o.words.print), false, m.rules, m.marks)
+    this.setPrint(printLines(m.target, m.threshold, m.drunk, arcRules(m), this.o.words.print, m.ownTurn), false, m.rules, m.marks)
     this.drawLabels()
   }
 
@@ -159,7 +161,14 @@ export class BlackjackScene {
       const [x, z] = c.my.circle, r = c.ring
       return around(x - r, z - r, x + r, z + r)
     }
-    const keys = target.kind === 'myCards'
+    if (target.kind === 'seat') {
+      // another player's tag and medallion, while the medallion shows a card they played
+      const place = c.placeOf(target.seat), g = c.places[place]
+      if (!g || !t.marks[place]?.length) return null
+      const k = this.plateScale, w0 = (PLATE_W * k * g.pk) / 2, r = 0.405 * k * 0.56
+      return around(Math.min(g.tag[0] - w0, g.medal[0] - r), g.tag[1] - r, Math.max(g.tag[0] + w0, g.medal[0] + r), g.tag[1] + r)
+    }
+    const keys = target.kind === 'stake' ? [STAKE_KEY] : target.kind === 'myCards'
       ? (t.model.seats[0]?.hands[target.hand]?.cards ?? []).map((_, k) => handKey(t.model.me, target.hand, k))
       : target.kind === 'chaosHand' ? t.model.myChaos.map((_, k) => chaosKey(k)).filter((_, k) => k !== t.picked)
         : target.index < t.model.myChaos.length ? [chaosKey(target.index)] : []

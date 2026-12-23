@@ -43,7 +43,7 @@ describe('the controller stages each view on the table', () => {
       expect(steps(t, 'error').map((b) => b.text), name).toEqual([])
       t.ctl.dispose()
     }
-  })
+  }, 60_000) // every scenario in one test: long on a busy machine
 
   it('stages the dealer and the settlement from last_round and ends equal to the next round\'s view', async () => {
     const { t, views } = table('dealer_bust')

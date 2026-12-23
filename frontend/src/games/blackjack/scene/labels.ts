@@ -54,6 +54,25 @@ export interface Words {
   you: string
   /** The cartouche with nothing active: "Sem evento", "A mesa joga as regras da casa". */
   calm: [string, string]
+  /** Own-turn rules. Who played a rule of the table's, when it was me: "você". */
+  me: string
+  /** The cartouche with no rule of the table on: "Rodada 7 de 10". */
+  round(n: number, total: number): string
+  /** A collective card in play, its name and what it does with who played it: "Limite 19" over "Para a
+   * mesa toda · Bia"; `left` counts the rounds a curse still has. */
+  ruling(id: string, params: Record<string, unknown>, left: number, by: string): [string, string]
+  /** The same in a word or two, to join with another: "Bêbado 18", "Limite 25". */
+  rulingShort(id: string, params: Record<string, unknown>): string
+  /** Who played the two or three in play. */
+  rulings(by: string[]): string
+  /** A card another player plays: "Bia joga Rodada de gala"; then what the one played does. */
+  playedBy(name: string, id: string): string
+  does(id: string, params: Record<string, unknown>): string
+  /** A blackjack a new limit takes: on a plate, and mine in the cartouche. */
+  falls(total: string): string
+  myFalls(total: string): string
+  /** A chaos card just dealt to me. */
+  newCard(id: string): string
   /** The cartouche's short messages: the cursed card dealt (null: to me), my insurance used, the Draft. */
   marked(who: string | null): string
   insured: string
