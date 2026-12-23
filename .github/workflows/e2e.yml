@@ -31,7 +31,13 @@ jobs:
             echo "CURINGA_ROOMS_PER_HOUR=1000"
           } > .env
       - name: Start the full stack (db + api + Caddy/web on https://localhost)
-        run: docker compose up -d --build --wait
+        # Now and then the runner still holds port 443 for a moment ("failed to set up container
+        # networking"): say who has it and try once more. A stack that is really broken fails twice.
+        run: |
+          docker compose up -d --build --wait && exit 0
+          sudo ss -ltnp 'sport = :443 or sport = :80' || true
+          sleep 15
+          docker compose up -d --wait
       # A phone on the same network reaches the stack by IP address (SITE_ADDRESS=192.168.x.y), and a
       # browser sends no SNI to an IP: Caddy must answer a handshake without one (default_sni).
       - name: Caddy answers a TLS handshake without SNI
