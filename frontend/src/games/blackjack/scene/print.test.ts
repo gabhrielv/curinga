@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compose } from './layout'
+import { compose, pileBases } from './layout'
 import { arcFit, circleMarks, HOUSE_RULES, NO_MARKS, type PrintLine, type PrintRules, type PrintWords, printLines } from './print'
 
 const W: PrintWords = {
@@ -105,8 +105,18 @@ describe("my circle's printed marks", () => {
     expect(rings(circleMarks(c, rules({ gala: true }), NO_MARKS))[2]).toEqual({ kind: 'ring', x: mx, z: mz, r: mr + 0.09, w: 0.03, ink: 'mint' })
   })
 
+  it('once I split, the gala rings the pile of the hand it was played for alone', () => {
+    const at = (gala: number, freeSplit: boolean) => rings(circleMarks(c, rules({ gala: true, freeSplit }), { ...NO_MARKS, gala, hands: 2 }))[2]
+    const [left, right] = pileBases(c, true)
+    expect(at(0, false)).toEqual({ kind: 'ring', x: left![0], z: left![1], r: 0.3, w: 0.03, ink: 'mint' })
+    expect(at(1, false)).toEqual({ kind: 'ring', x: right![0], z: right![1], r: 0.3, w: 0.03, ink: 'mint' })
+    // a free split leaves the first pile on my circle and the others on the small ones
+    expect(at(0, true)).toMatchObject({ x: mx, z: mz, r: 0.3 })
+    expect(at(1, true)).toMatchObject({ x: c.mini[0]![0], z: c.mini[0]![1], r: c.miniR + 0.05 })
+  })
+
   it("the free split's cut line, and a double mint ring per extra hand of mine", () => {
-    const ms = circleMarks(c, rules({ freeSplit: true }), { extraHands: 2, fiveLit: 0 })
+    const ms = circleMarks(c, rules({ freeSplit: true }), { ...NO_MARKS, extraHands: 2 })
     expect(ms.find((m) => m.kind === 'dash')).toEqual({ kind: 'dash', x0: mx, z0: mz - mr + 0.04, x1: mx, z1: mz + mr - 0.04, w: 0.025, on: 0.07, off: 0.06, ink: 'mint' })
     const minis = rings(ms).slice(2)
     expect(minis).toEqual([
@@ -116,11 +126,11 @@ describe("my circle's printed marks", () => {
       { kind: 'ring', x: c.mini[1]![0], z: c.mini[1]![1], r: c.miniR - 0.05, w: 0.01, ink: 'mint' },
     ])
     // without the event there are no extra circles, whatever the count says
-    expect(circleMarks(c, HOUSE_RULES, { extraHands: 2, fiveLit: 0 })).toHaveLength(2)
+    expect(circleMarks(c, HOUSE_RULES, { ...NO_MARKS, extraHands: 2 })).toHaveLength(2)
   })
 
   it("the five-card rule's five dots inside my ring's top, lit one per card", () => {
-    const ms = circleMarks(c, rules({ five: true }), { extraHands: 0, fiveLit: 2 }).slice(2)
+    const ms = circleMarks(c, rules({ five: true }), { ...NO_MARKS, extraHands: 0, fiveLit: 2 }).slice(2)
     expect(ms).toHaveLength(5)
     expect(ms.map((m) => m.kind)).toEqual(['dot', 'dot', 'ring', 'ring', 'ring'])
     ms.forEach((m, k) => {

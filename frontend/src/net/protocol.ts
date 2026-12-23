@@ -133,6 +133,10 @@ export interface LastRound {
   win_multiplier: number
   /** Own-turn rules: every card played in the round, also the one that ended it. */
   plays?: BlackjackPlayView[]
+  /** Own-turn rules: the limit the round was settled by, and what the dealer stood on (a Limite
+   * móvel may be the round's last move, and be gone from the view that brings it). */
+  target?: number
+  dealer_threshold?: number
 }
 
 export type BlackjackActionKind =

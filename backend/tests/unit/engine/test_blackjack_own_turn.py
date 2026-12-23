@@ -279,6 +279,17 @@ def test_one_limit_a_round_for_the_table_and_it_ends_with_the_round() -> None:
     assert [p.card_id for p in state.last_round.plays] == [MOVING_TARGET]
 
 
+def test_the_last_round_says_the_limit_and_the_stand_it_was_played_by() -> None:
+    # seat 1 plays the limit on 19: the hand is done, and the round ends in the same view
+    state = dealt("TS TH 6D 9S 9D 8D", (), (MOVING_TARGET,))
+    state = play(act(state, "stand"), 1, choice=19)
+    last = R.view(state, 0)["last_round"]
+    assert state.round_no == 2 and (last["target"], last["dealer_threshold"]) == (19, 15)
+    plain = act(act(dealt("TS TH 6D 9S 9D 8D", (), ()), "stand"), "stand", 1)
+    last = R.view(plain, 0)["last_round"]
+    assert (last["target"], last["dealer_threshold"]) == (21, 17)
+
+
 # ----------------------------------------------------------------- Dealer bêbado, the curse
 def test_one_drunk_dealer_a_round_and_its_stand_wins_over_the_limits() -> None:
     state = dealt("TS 9H 9D 5S 8C 6D", (DRUNK_DEALER, MOVING_TARGET), (DRUNK_DEALER,))

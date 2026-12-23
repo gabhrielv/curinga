@@ -9,9 +9,9 @@ import { createWorld, type World } from '../../kit/scene/world'
 import { updateTosses } from './bets'
 import { handPoses, lookAfter, panelAt } from './hand'
 import { frameOf, TRAY_CHIP } from './build'
-import { LABEL, monogram, paintDial, paintPlate, toneOf, TONES, type Words } from './labels'
+import { LABEL, monogram, paintDial, paintMark, paintPlate, toneOf, TONES, type Words } from './labels'
 import { CARD_L, CARD_W, compose, type Layout, plateK, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
-import { modelOf, type SeatInfo, type TableModel } from './model'
+import { arcRules, modelOf, type SeatInfo, type TableModel } from './model'
 import { chaosKey, createTable, flagLiftAt, handKey, layoutWorld, pickPose, placeModel, type Table21 } from './place'
 import { EXTRA_RULES, paintPrint, type PrintLines, printLines, type PrintMarks, type PrintRules } from './print'
 import { CHIP_R } from '../../kit/render/mesh'
@@ -88,7 +88,7 @@ export class BlackjackScene {
       for (let i = 0; i < LABEL.myHand + 4; i++) t.dirty.add(i)
     }
     placeModel(w, t, this.o.words)
-    this.setPrint(printLines(m.target, m.threshold, m.drunk, m.rules, this.o.words.print), false, m.rules, m.marks)
+    this.setPrint(printLines(m.target, m.threshold, m.drunk, arcRules(m), this.o.words.print), false, m.rules, m.marks)
     this.drawLabels()
   }
 
@@ -102,7 +102,7 @@ export class BlackjackScene {
     if (!c) return false
     const ruled = EXTRA_RULES.filter((r) => rules[r]).join(',')
     const base = `${c.size.w}x${c.size.h}|${c.seats}|${c.besideBox}|${lines.map((l) => `${l.ink}:${l.text}`).join('|')}|${ruled}`
-    const key = `${base}|${marks.extraHands}:${marks.fiveLit}`
+    const key = `${base}|${marks.extraHands}:${marks.fiveLit}:${marks.gala === null ? '' : `${marks.gala}/${marks.hands}`}`
     const was = this.printed
     if (was?.key === key) return false
     const sheet = paintPrint(lines, c, this.o.words.print, rules, marks)
@@ -127,8 +127,9 @@ export class BlackjackScene {
         if (t.dial.on) this.renderer.paintLabels((ctx) => paintDial(ctx, i, t.dial.text))
         else this.renderer.drawMedal(i, 'C', TONES.house!)
       } else if (i < LABEL.house) {
-        const s = t.model.seats[i]
-        if (s) this.renderer.drawMedal(i, monogram(s.name), toneOf(s.style))
+        const s = t.model.seats[i], played = t.marks[i] ?? []
+        if (played.length) this.renderer.paintLabels((ctx) => paintMark(ctx, i, played.at(-1)!, played.length - 1))
+        else if (s) this.renderer.drawMedal(i, monogram(s.name), toneOf(s.style))
       }
     }
   }

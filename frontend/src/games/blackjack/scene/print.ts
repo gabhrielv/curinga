@@ -6,7 +6,7 @@
 
 import type { PrintRect } from '../../kit/render/frame'
 import type { Vec2 } from '../../kit/render/math'
-import { type Arc, type Layout, TABLE_A } from './layout'
+import { type Arc, type Layout, pileBases, TABLE_A } from './layout'
 
 export type DrunkVariant = 'hit_to_18' | 'stand_on_15'
 export interface PrintLine { text: string; ink: 'gold' | 'mint' }
@@ -40,10 +40,11 @@ export type ExtraRule = (typeof EXTRA_RULES)[number]
 /** Which of them are on this round. */
 export type PrintRules = Record<ExtraRule, boolean>
 export const HOUSE_RULES: PrintRules = { gala: false, surrender: false, freeSplit: false, five: false }
-/** What my circle shows of my hands: a free split's extra hands (a small circle each), and the cards
- * of my hand in play (a five-card rule's dot each). */
-export interface PrintMarks { extraHands: number; fiveLit: number }
-export const NO_MARKS: PrintMarks = { extraHands: 0, fiveLit: 0 }
+/** What my circle shows of my hands: a free split's extra hands (a small circle each), the cards
+ * of my hand in play (a five-card rule's dot each), and which of my `hands` a gala was played for (its
+ * pile takes the ring; null: none, or the gala of the whole table). */
+export interface PrintMarks { extraHands: number; fiveLit: number; gala: number | null; hands: number }
+export const NO_MARKS: PrintMarks = { extraHands: 0, fiveLit: 0, gala: null, hands: 0 }
 
 export type PrintLines = [PrintLine, PrintLine, PrintLine]
 
@@ -67,13 +68,25 @@ export type Mark =
   | { kind: 'dot'; x: number; z: number; r: number; ink: PrintLine['ink'] }
   | { kind: 'dash'; x0: number; z0: number; x1: number; z1: number; w: number; on: number; off: number; ink: PrintLine['ink'] }
 
+/** Where the gala's ring goes: round my whole circle, or once I split round the pile of its hand. */
+function galaSpot(c: Layout, rules: PrintRules, marks: PrintMarks): [number, number, number] {
+  const h = marks.gala, [x, z] = c.my.circle
+  if (h === null || marks.hands < 2) return [x, z, c.ring + 0.09]
+  if (h > 0 && rules.freeSplit) return [...c.mini[h - 1]!, c.miniR + 0.05]
+  return [...(rules.freeSplit ? c.my.circle : pileBases(c, true)[h ? 1 : 0]), PILE_RING]
+}
+const PILE_RING = 0.3
+
 /** My circle's print: its two gold rings, then what an event prints on it in mint (the mockup's): the
  * gala's second ring, the free split's cut line and the small circles of my extra hands, the five-card
  * rule's five dots inside its top, lit one per card of my hand in play. */
 export function circleMarks(c: Layout, rules: PrintRules, marks: PrintMarks): Mark[] {
   const [x, z] = c.my.circle, r = c.ring
   const out: Mark[] = [{ kind: 'ring', x, z, r, w: 0.04, ink: 'gold' }, { kind: 'ring', x, z, r: r - 0.07, w: 0.014, ink: 'gold' }]
-  if (rules.gala) out.push({ kind: 'ring', x, z, r: r + 0.09, w: 0.03, ink: 'mint' })
+  if (rules.gala) {
+    const [gx, gz, gr] = galaSpot(c, rules, marks)
+    out.push({ kind: 'ring', x: gx, z: gz, r: gr, w: 0.03, ink: 'mint' })
+  }
   if (rules.freeSplit) {
     out.push({ kind: 'dash', x0: x, z0: z - r + 0.04, x1: x, z1: z + r - 0.04, w: 0.025, on: 0.07, off: 0.06, ink: 'mint' })
     for (const [mx, mz] of c.mini.slice(0, Math.max(0, marks.extraHands))) {
