@@ -38,3 +38,15 @@ describe('the wave 1 objects in the frame (DESIGN.md §10)', () => {
     expect(of('step').map((i) => [i.p, i.s])).toEqual([[[1.6, 0.004, -2], 1.45]])
   })
 })
+
+describe('the scene\'s clock', () => {
+  it('a first frame stamped before the loop began does not run it backwards', () => {
+    // the browser stamps a frame with its start, which a long load leaves seconds behind performance.now()
+    t = makeTable()
+    const w = t.scene.world
+    Object.assign(w.lamp, { tx: 1, ti: 0.5 })
+    const before = { time: w.time, x: w.lamp.x, i: w.lamp.i }
+    t.scene.step(-1.7)
+    expect({ time: w.time, x: w.lamp.x, i: w.lamp.i }).toEqual(before)
+  })
+})
