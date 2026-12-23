@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { routeMatch, signInAsGuest } from './fixtures'
+import { createRoom, expectNoSideScroll, playChaosUntilPodium, routeMatch, signInAsGuest, winners } from './fixtures'
 
 // The wave 1 cards on the bar (plan 2026-12-03-poker-wave1-table, Task 6), in the real browser on the real
 // table, against the engine's own views through a routed WebSocket (as poker-choices.spec.ts). The poker
@@ -72,4 +72,32 @@ test('my Rede pays after a lost showdown: its pill turns solid mint with what ca
   const seen: string[] = []
   await expect.poll(async () => { seen.push((await balance.textContent()) ?? ''); return pill.count() }, { intervals: [100], timeout: 15_000 }).toBe(0)
   expect(seen).not.toContain('940')
+})
+
+test('a poker room with chaos on deals the wave 1 cards and plays to the podium with bots, with no console error', async ({ page }, testInfo) => {
+  test.setTimeout(1_200_000) // up to 30 hands, each staged in real time
+  const me = await signInAsGuest(page)
+  // from here on (before it, the sign-in page's "who am I?" answers 401, as it should)
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  // every error envelope the server sends this browser, whether or not a toast shows it
+  page.on('websocket', (socket) => socket.on('framereceived', ({ payload }) => {
+    const text = typeof payload === 'string' ? payload : payload.toString()
+    try {
+      if ((JSON.parse(text) as { type?: string }).type === 'error') errors.push(text)
+    } catch { /* not JSON */ }
+  }))
+  // four seats against three bots: the ten cards come by rarity (rules_version 9)
+  await createRoom(page, { game: 'Poker', seats: 4, mode: 'Aleatórias', hands: 30 })
+  await page.getByRole('button', { name: 'Sentar' }).first().click()
+  await page.getByRole('button', { name: 'Começar', exact: true }).click()
+  await expect(page.getByText('Mão 1 de 30')).toBeVisible()
+  const plays = await playChaosUntilPodium(page)
+  testInfo.annotations.push({ type: 'chaos plays', description: JSON.stringify(plays) })
+  console.log(`[${testInfo.project.name}] ${me}'s chaos plays: ${JSON.stringify(plays)}`)
+  if (testInfo.project.name === 'phone') await expectNoSideScroll(page)
+  expect((await winners(page)).length).toBeGreaterThan(0)
+  await expect(page.getByText('✓ Partida verificada')).toBeVisible()
+  expect(errors).toEqual([])
 })

@@ -12,8 +12,20 @@ from hypothesis import strategies as st
 from app.engine.bots.poker import ROTATION, decide
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
+from app.engine.events.catalog import base_id
 from app.engine.events.modes import EventsMode
-from app.engine.poker.events import SPY_CARD, THREE_CARDS
+from app.engine.poker.events import (
+    BURN,
+    GAG,
+    INVERTED_HAND,
+    SAFETY_NET,
+    SPY_CARD,
+    STEP_UP,
+    SWAP,
+    THREE_CARDS,
+    WILD_CARD,
+    XRAY,
+)
 from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action, Phase, PokerConfig, PokerState, Street
 
@@ -59,14 +71,20 @@ def pick(state: PokerState, rng: random.Random) -> Action:
 
 def pick_with_cards(state: PokerState, rng: random.Random) -> Action:
     """Like ``pick``, but a seat holding a playable chaos card plays it half the time, with a
-    valid choice for what it needs."""
+    valid choice for what it needs (a board card, a seat to spy, which of its cards a Troca
+    drops); a Mordaça goes half the time with a call, a raise or an all-in."""
     seat = R.pending_seats(state)[0]
     playable = R.playable_indices(state, seat)
     if not playable or rng.random() < 0.5:
-        return pick(state, rng)
+        action = pick(state, rng)
+        gag = R.gag_index(state, seat)
+        if gag is not None and action.kind in ("call", "raise", "all_in") and rng.random() < 0.5:
+            return replace(action, gag=gag)
+        return action
     index = rng.choice(playable)
     needs = R.card_needs(state, seat, index)
     card = rng.choice(needs["card"]) if "card" in needs else ""
+    card = rng.choice(needs["hole"]) if "hole" in needs else card
     target = rng.choice(needs["target"]) if "target" in needs else -1
     return Action("play_card", seat, index=index, card=card, target=target)  # type: ignore[arg-type]
 
@@ -197,9 +215,11 @@ def test_chaos_cards_never_make_or_lose_chips_or_cards(
 @settings(max_examples=15, deadline=None)
 @given(seats=st.integers(2, 6), seed=st.binary(min_size=16, max_size=16))
 def test_bots_play_their_chaos_cards_only_as_the_spec_says(seats: int, seed: bytes) -> None:
-    """Spec F2 §6.3 and wave 1 spec §11.3, over whole bot matches with chaos on: a bot plays at
-    most one card per turn, the Espiã only facing a raise, Três cartas only before the flop, the
-    Coringa and the inverted hand only from the flop on (the reading itself is
+    """Spec F2 §6.3 and wave 1 spec §5.2 and §11.3, over whole bot matches with chaos on: a bot
+    plays at most one card per turn, the Espiã only facing a raise, Três cartas and the Troca only
+    before the flop, the Coringa and the inverted hand only from the flop on, the Queima and the
+    Raio-X on the flop or the turn, the Rede only facing an all-in, the Degrau on the river, and
+    the Mordaça only with a call, a raise or an all-in (the reading itself is
     test_poker_bot_cards.py); chips and cards stay whole (three hole cards too)."""
     config = PokerConfig(
         seats=seats, hand_limit=30, hands_per_level=5, events_mode=EventsMode.RANDOM
@@ -225,11 +245,26 @@ def test_bots_play_their_chaos_cards_only_as_the_spec_says(seats: int, seed: byt
                     for a in view["history"]
                 )
                 assert raised and view["you"]["to_call"] > 0, "an Espiã with no raise to face"
-            elif card == THREE_CARDS:
+            elif card in (THREE_CARDS, SWAP):
                 assert state.street is Street.PREFLOP, f"{card} on the {state.street}"
+            elif card in (BURN, XRAY):
+                assert state.street in (Street.FLOP, Street.TURN), f"{card} on the {state.street}"
+            elif card == SAFETY_NET:
+                to_call = view["you"]["to_call"]
+                all_in = to_call >= me.chips or any(
+                    s["all_in"] for s in view["seats"] if s["seat"] != seat
+                )
+                assert to_call > 0 and all_in, "a Rede with no all-in to face"
+            elif card == STEP_UP:
+                assert state.street is Street.RIVER, f"{card} on the {state.street}"
             else:
+                assert card in (WILD_CARD, INVERTED_HAND), card  # never a Mordaça alone
                 assert state.street is not Street.PREFLOP, f"{card} before the flop"
             event(f"bots played {card}")
+        elif action.gag != -1:
+            assert action.kind in ("call", "raise", "all_in")
+            assert base_id(state.players[seat].chaos_hand[action.gag]) == GAG
+            event("bots played poker.gag")
         state = R.apply(state, action).state
         step += 1
         assert step < MAX_ACTIONS

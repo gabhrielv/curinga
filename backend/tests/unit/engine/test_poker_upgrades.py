@@ -6,11 +6,13 @@ import hashlib
 
 import pytest
 
+from app.engine.catalog import CATALOG
 from app.engine.core.types import EngineError
-from app.engine.events.catalog import upgraded
+from app.engine.events.catalog import Catalog, upgraded
 from app.engine.events.modes import EventsMode
-from app.engine.poker.events import INVERTED_HAND, SPY_CARD, THREE_CARDS, WILD_CARD
+from app.engine.poker.events import INVERTED_HAND, POKER_CARDS, SPY_CARD, THREE_CARDS, WILD_CARD
 from app.engine.poker.hands import Category, best_five, hand_key
+from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action, Phase, PokerConfig, PokerState, Street
 from tests.unit.engine.poker_helpers import R, act, next_hand, rig, table
 
@@ -164,15 +166,34 @@ def test_parse_action_reads_card2_and_pick_card() -> None:
 
 
 # ----------------------------------------------------------------------------- the deal
-def test_the_deal_order_is_unchanged_with_the_catalog() -> None:
-    """With ``CATALOG`` the chaos hands are dealt exactly as before the upgrades (recorded on
-    main before this change: the first 8 hands of 50 seeds)."""
+def _dealt(rules: PokerRules) -> list[tuple[tuple[str, ...], ...]]:
+    """The chaos hands of the first 8 hands of 50 seeds."""
     dealt = []
     for n in range(50):
-        state = R.setup(PokerConfig(seats=4, events_mode=ON), n.to_bytes(16, "big"))
+        state = rules.setup(PokerConfig(seats=4, events_mode=ON), n.to_bytes(16, "big"))
         while state.hand_no < 8 and state.phase is Phase.BETTING:
-            state = next_hand(state)
+            # everyone folds to the last seat, so the next hand starts (dealt by ``rules``)
+            fold = Action("fold", state.to_act)  # type: ignore[arg-type]
+            state = rules.apply(state, fold).state
         dealt.append(tuple(p.chaos_hand for p in state.players))
-    digest = hashlib.sha256(repr(dealt).encode()).hexdigest()
-    assert digest == "62b8b58fa170aa055c717d92a9ef0bbc48c7ca887333760d6cc0ed7e3c8b286f"
+    return dealt
+
+
+@pytest.mark.parametrize(
+    ("catalog", "digest"),
+    [
+        # the four cards alone deal exactly as before the upgrades (recorded on main before them)
+        (
+            Catalog(POKER_CARDS),
+            "62b8b58fa170aa055c717d92a9ef0bbc48c7ca887333760d6cc0ed7e3c8b286f",
+        ),
+        # the rooms' deal since rules_version 9, with the first wave's six: a change to it is a
+        # new rules version
+        (CATALOG, "7aabd21b5ac60b378a5318a165e5e6a92cdf83cd7208469ed0520b4b1679789a"),
+    ],
+    ids=["four-cards", "rules-version-9"],
+)
+def test_the_deal_order_is_pinned(catalog: Catalog, digest: str) -> None:
+    dealt = _dealt(PokerRules(catalog))
+    assert hashlib.sha256(repr(dealt).encode()).hexdigest() == digest
     assert not any(card.endswith("+") for hands in dealt for hand in hands for card in hand)

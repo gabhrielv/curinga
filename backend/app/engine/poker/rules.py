@@ -86,8 +86,8 @@ Needs = dict[str, list[str] | list[int]]
 
 def _deal_cards(catalog: Catalog) -> tuple[tuple[str, ...], tuple[int, ...]]:
     """The chaos hand's deal: one card by rarity weight (common 60, rare 30, legendary 10) over
-    the catalog's poker cards: ``POKER_CARDS`` first, in their order, then any other by id, so
-    ``CATALOG`` deals exactly as before the wave. Never an upgraded card."""
+    the catalog's poker cards: ``POKER_CARDS`` first, in their order, then any other by id (the
+    first wave's, in ``CATALOG`` since rules_version 9). Never an upgraded card."""
     first = [card for card in POKER_CARDS if catalog.has(card.id)]
     known = {card.id for card in first}
     rest = [card for card in catalog.for_game(GAME) if card.id not in known]

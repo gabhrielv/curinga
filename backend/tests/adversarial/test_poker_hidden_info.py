@@ -13,7 +13,14 @@ from app.engine.catalog import WAVE1_CATALOG
 from app.engine.core.types import Fact
 from app.engine.events.catalog import upgraded
 from app.engine.events.modes import EventsMode
-from app.engine.poker.events import INVERTED_HAND, SPY_CARD, THREE_CARDS, WILD_CARD, XRAY
+from app.engine.poker.events import (
+    INVERTED_HAND,
+    SPY_CARD,
+    THREE_CARDS,
+    WAVE1_POKER_CARDS,
+    WILD_CARD,
+    XRAY,
+)
 from app.engine.poker.hands import best_five
 from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action, Phase, PokerConfig, PokerState
@@ -46,15 +53,28 @@ def _matches(seed: int) -> Iterator[tuple[PokerState, PokerState, tuple[Fact, ..
         kind = "play_card" if "play_card" in legal and rng.random() < 0.8 else rng.choice(legal)
         me = state.players[seat]
         amount = rng.randint(R.min_raise_to(state), me.bet + me.chips) if kind == "raise" else 0
-        index, card, target = 0, "", -1
+        index, card, target, gag = 0, "", -1, -1
         if kind == "play_card":
             index = rng.choice(R.playable_indices(state, seat))
             needs = R.card_needs(state, seat, index)
             if "card" in needs:
                 card = str(rng.choice(needs["card"]))
+            if "hole" in needs:  # a Troca (the rooms deal it since rules_version 9)
+                card = str(rng.choice(needs["hole"]))
             if "target" in needs:
                 target = int(rng.choice(needs["target"]))
-        action = Action(kind, seat, amount=amount, index=index, card=card, target=target)  # type: ignore[arg-type]
+        elif kind in ("call", "raise", "all_in"):  # a Mordaça goes with these, when there is one
+            gag = R.gag_index(state, seat)
+            gag = -1 if gag is None or rng.random() < 0.2 else gag
+        action = Action(
+            kind,  # type: ignore[arg-type]
+            seat,
+            amount=amount,
+            index=index,
+            card=card,
+            target=target,
+            gag=gag,
+        )
         transition = R.apply(state, action)
         yield state, transition.state, transition.facts
         state = transition.state
@@ -86,8 +106,10 @@ def _check_view(state: PokerState, seat: int | None) -> None:
     if seat is None:
         assert you is None
         return
-    # ...and my own part holds my cards, plus the one card I spied if I am the spy.
+    # ...and my own part holds my cards, plus the one card I spied if I am the spy and the cards
+    # still to come that my Raio-X showed me.
     allowed = set(state.players[seat].hole) | set(state.board)  # needs lists the board
+    allowed |= {code for _, code in state.players[seat].xray}
     mine = next((m for m in state.spies if m.spy == seat), None)
     if mine is not None:
         allowed.add(state.players[mine.target].hole[mine.card])
@@ -114,9 +136,16 @@ def test_views_never_leak_cards_the_wild_position_the_spied_card_or_chaos_hands(
                     assert not shown & folded  # a folded hand is never shown
 
 
+CHAOS_IDS = (SPY_CARD, WILD_CARD, THREE_CARDS, INVERTED_HAND, *(c.id for c in WAVE1_POKER_CARDS))
+
+
 def test_no_view_shows_another_seats_chaos_cards_third_card_or_spied_card() -> None:
+    """Since rules_version 9 the rooms also deal the first wave's six: the walk plays them too.
+    A Raio-X shows its owner the next card of the deck; a Troca or a Três cartas played after it
+    draws that card, so its owner saw it before it went to that hand: the one card of another
+    seat's a view may hold, and only the Raio-X's owner's (it never says where the card went)."""
     played: set[str] = set()
-    spied = three = 0
+    spied = three = peeked = 0
     for seed in range(30):
         for _, after, _ in _matches(seed):
             played |= {p.card_id for p in after.plays}
@@ -129,13 +158,11 @@ def test_no_view_shows_another_seats_chaos_cards_third_card_or_spied_card() -> N
             for viewer in range(4):
                 view = views[viewer]
                 # No chaos card id sits in the public seats: only the size, never the cards.
-                assert not [
-                    c
-                    for c in (SPY_CARD, WILD_CARD, THREE_CARDS, INVERTED_HAND)
-                    if c in json.dumps(view["seats"])
-                ]
+                assert not [c for c in CHAOS_IDS if c in json.dumps(view["seats"])]
                 assert view["you"]["chaos_hand"] == list(after.players[viewer].chaos_hand)
                 mine = next((m for m in after.spies if m.spy == viewer), None)
+                # the cards my Raio-X showed me, still to come or drawn since
+                saw = {code for _, code in after.players[viewer].xray}
                 outside_you = {k: v for k, v in view.items() if k != "you"}
                 for other in after.players:
                     if other.seat == viewer:
@@ -147,17 +174,22 @@ def test_no_view_shows_another_seats_chaos_cards_third_card_or_spied_card() -> N
                     three += len(other.hole) == 3
                     if mine is not None and mine.target == other.seat:
                         spied += 1
+                        # the card as the spy saw it: a Troca the target played since takes it
+                        # out of its hand, never shows the spy the new one
+                        card = mine.seen[0] if mine.seen else other.hole[mine.card]
                         assert view["you"]["spied"] == {
                             "seat": other.seat,
-                            "card": other.hole[mine.card],
+                            "card": card,
                             "index": mine.card,
                             "both": False,  # an Espiã+ never comes from the deal
-                            "cards": [other.hole[mine.card]],
+                            "cards": [card],
                         }
+                        fresh = set(other.hole) - {card} - set(after.board) - saw
+                        assert not fresh & _cards(view["you"])
                     else:
                         # Unless the viewer spied it, the third card is nowhere (earlier hands
                         # reuse card codes, so only this hand's parts are looked at).
-                        if len(other.hole) == 3:
+                        if len(other.hole) == 3 and other.hole[2] not in saw:
                             assert other.hole[2] not in _cards(
                                 {
                                     k: v
@@ -172,10 +204,14 @@ def test_no_view_shows_another_seats_chaos_cards_third_card_or_spied_card() -> N
                             if k not in ("last_hand", "recent_hands")
                         }
                         assert not set(other.hole) & _cards(live) - set(after.board)
-                        assert not set(other.hole) & _cards(view["you"])
-    # the walk really exercised the four chaos cards and the hidden parts
-    assert {SPY_CARD, WILD_CARD, THREE_CARDS, INVERTED_HAND} <= played
-    assert spied and three
+                        assert not set(other.hole) & _cards(view["you"]) - saw
+                        # a card my Raio-X showed me that went to that hand: no longer coming
+                        for card in set(other.hole) & saw:
+                            peeked += 1
+                            assert {"card": card, "coming": False} in view["you"]["xray"]
+    # the walk really exercised the ten chaos cards and the hidden parts
+    assert set(CHAOS_IDS) <= played
+    assert spied and three and peeked
 
 
 def test_spy_plus_sees_both_cards() -> None:
