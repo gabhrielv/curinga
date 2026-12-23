@@ -18,8 +18,8 @@ import type { Beat, CardObj, Sign, World } from '../../kit/scene/world'
 import type { BlackjackScene } from './BlackjackScene'
 import { type ActKind, handLabel, houseLine, LABEL, type LiveEvent, seatLine, type Words } from './labels'
 import { CARD_W, type Layout, pileBases } from './layout'
-import { EVENT, type HandModel, type HoleLook, marksLeft, marksOf, type TableModel } from './model'
-import { allPoses, BLADE_YAW, cardOf, clearArc, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, handPile, handPiles, holeLooks, JOKER, JOKER_MINT, jokerValueOf, myPlateSign, myPlateSpots, PEEK_BEND, peekPose, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
+import { EVENT, type HandModel, marksLeft, marksOf, type TableModel } from './model'
+import { allPoses, BLADE_YAW, cardOf, clearArc, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, handPile, handPiles, JOKER, JOKER_MINT, jokerValueOf, myPlateSign, myPlateSpots, PEEK_BEND, peekPose, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
 
 const PI = Math.PI
 type Anim = gsap.core.Animation
@@ -37,15 +37,13 @@ export interface StageHooks {
   balance(from: number, to: number, ms: number): void
   /** The "+N" or "−N" beside my balance for a moment. */
   gain(amount: number): void
-  /** Where a card flies to reach the cartouche, on the felt (null: the top of the screen). */
-  cartouche(): Vec3 | null
-  /** The cartouche lights: an event enters, a played card lands in it. */
+  /** The cartouche lights: a collective card enters. */
   fire(): void
-  /** Own-turn rules: a collective card enters in the middle of the round, and the cartouche names it at once. */
+  /** A collective card enters in the middle of the round, and the cartouche names it at once. */
   rule(e: ChaosEventView): void
 }
 
-const NO_HOOKS: StageHooks = { message: () => {}, pill: () => {}, live: () => {}, balance: () => {}, gain: () => {}, cartouche: () => null, fire: () => {}, rule: () => {} }
+const NO_HOOKS: StageHooks = { message: () => {}, pill: () => {}, live: () => {}, balance: () => {}, gain: () => {}, fire: () => {}, rule: () => {} }
 
 export class Stage {
   readonly scene: BlackjackScene
@@ -157,8 +155,7 @@ export class Stage {
   /** Where every card of the told model lies now. */
   spots(): Map<string, Pose> {
     const m = this.model
-    const chars = this.words.format(m.seats[0]?.chips ?? 0).length
-    return new Map(allPoses(this.c, m, chars, this.onStage, this.t).map((sp) => [sp.key, sp.pose]))
+    return new Map(allPoses(this.c, m, this.onStage, this.t).map((sp) => [sp.key, sp.pose]))
   }
 
   /** A card along an arc, turning from its pose to another; seen from above, height reads as size. The
@@ -218,7 +215,7 @@ export class Stage {
     c.p = shoeTop(this.c); c.q = downQ(-0.32); c.s = 0.85; c.light = 0; c.vis = true
     this.relayout(0.25, new Set([key]))
     if (!pose) return Promise.resolve(c)
-    // the Curinga's joker leaves the shoe slower and higher, in mint, and the bell on the shoe rings
+    // the Curinga's joker leaves the shoe slower and higher, in mint, with a bell's ring
     const jk = code === JOKER
     if (jk) this.jokerLeaves(c, pose)
     const k = jk ? 1.4 : 1
@@ -229,12 +226,11 @@ export class Stage {
     })
   }
 
-  /** The joker's flight: a mint trail from the shoe and the bell's ring. */
+  /** The joker's flight: a mint trail from the shoe and a bell's ring. */
   private jokerLeaves(c: CardObj, pose: Pose): void {
     c.mint = this.fast ? JOKER_MINT : 0.6
     if (this.fast) return
     sound('bell')
-    this.track(gsap.fromTo(this.t.objects, { bellSwing: 1 }, { bellSwing: 0, duration: 0.9, ease: 'power2.out' }))
     arcTrail(this.w, shoeTop(this.c), [pose.p[0], 0.1, pose.p[2]], 0.7, 0.45, [0.4, 2.6, 2.0], 1.4)
   }
 
@@ -262,14 +258,6 @@ export class Stage {
       if (!this.fast) burst(this.w, [o.p[0], o.p[1] + 0.04, o.p[2]], 8, 'mint', { sp0: 0.15, sp1: 0.7 })
       this.beat('joker', { text: `s${s.seat}:${v}` })
     }
-  }
-
-  /** The peek mirror catches the light (a glint and the lens's chime) while it stands by the box. */
-  private mirrorGlint(): void {
-    if (this.t.objects.mirror < 0.5 || this.fast) return
-    const [x, z] = this.c.objects.mirror
-    burst(this.w, [x, 0.12, z], 6, 'glint', { sp0: 0.05, sp1: 0.4 })
-    sound('lens')
   }
 
   /** A quick glint along a card. */
@@ -391,14 +379,12 @@ export class Stage {
 
   /* ---------- the deal ---------- */
   /** The cards leave the shoe one by one in play order, two rounds, the crupiê's hole card face down;
-   * then mine catch the light. `hands`: each seat's two cards, by seat; `up` the crupiê's upcard; `hole`
-   * the hole card a Carta virada shows (open for the table, or frosted for my eyes only). A joker's
-   * index clicks to what it counts once the cards are down. */
-  async deal(hands: { seat: number; cards: string[]; final: HandModel }[], up: string, upTotal: number | null, hole: { code: string; look: HoleLook } | null = null): Promise<void> {
+   * then mine catch the light. `hands`: each seat's two cards, by seat; `up` the crupiê's upcard. */
+  async deal(hands: { seat: number; cards: string[]; final: HandModel }[], up: string, upTotal: number | null): Promise<void> {
     const m = this.model, c = this.c
     const placeOf = (seat: number) => c.placeOf(seat)
     for (const s of m.seats) s.hands = []
-    m.dealer = { cards: [], total: null, hole: null }
+    m.dealer = { cards: [], total: null, frost: false }
     m.betting = false
     m.phase = 'playing'
     this.t.tray = []
@@ -414,35 +400,19 @@ export class Stage {
         const code = h.cards[r]!
         s.hands[0].cards.push(code)
         dealt.push(code)
-        const card = this.give(handKey(h.seat, 0, r), code, { dur: 0.3, arc: 0.35 })
-        // the five-card rule's dots light with my cards as they land
-        flights.push(placeOf(h.seat) === 0 ? card.then((o) => { this.marks(); return o }) : card)
+        flights.push(this.give(handKey(h.seat, 0, r), code, { dur: 0.3, arc: 0.35 }))
         await this.sleep(0.1)
       }
-      const code = r === 0 ? up : (hole?.code ?? null)
+      const code = r === 0 ? up : null
       m.dealer.cards.push(code)
-      if (r === 1) m.dealer.hole = hole?.look ?? null
-      dealt.push(code !== null && !(r === 1 && hole?.look === 'frost') ? code : '?')
+      dealt.push(code ?? '?')
       flights.push(this.give(dealerKey(r), code, { dur: 0.3, arc: 0.35 }))
-      if (r === 1) holeLooks(this.w.cards.get(dealerKey(1))!, m.dealer.hole)
       await this.sleep(0.1)
     }
     await Promise.all(flights)
     for (const h of order) { const hd = m.seats[placeOf(h.seat)]?.hands[0]; if (hd) Object.assign(hd, { ...h.final, cards: [...hd.cards] }) }
     m.dealer.total = upTotal
     this.engrave()
-    for (const h of order) await this.jokerSync(placeOf(h.seat), 0)
-    // the Carta virada: the open hole card shines; the frosted one puffs, and the cartouche says only I see it
-    const hc = this.w.cards.get(dealerKey(1))
-    if (hc && m.dealer.hole) {
-      if (!this.fast) {
-        if (m.dealer.hole === 'mint') this.sheen(hc, 0.8)
-        burst(this.w, [hc.p[0], hc.p[1] + 0.04, hc.p[2]], m.dealer.hole === 'mint' ? 10 : 8, 'mint', { sp0: m.dealer.hole === 'mint' ? 0.2 : 0.15, sp1: m.dealer.hole === 'mint' ? 0.8 : 0.6 })
-      }
-      this.mirrorGlint()
-      if (m.dealer.hole === 'frost') this.hooks.message(this.words.short(EVENT.faceUp, {}, 'me'))
-      this.beat('mirror', { text: 'glint' })
-    }
     const mine = m.seats[0]?.hands[0]
     if (mine && !m.spectator) mine.cards.forEach((_, k) => {
       const o = this.w.cards.get(handKey(m.seats[0]!.seat, 0, k))
@@ -470,17 +440,6 @@ export class Stage {
   async peek(natural: boolean, hole: string | null): Promise<void> {
     const c = this.w.cards.get(dealerKey(1))
     if (!c) return
-    if (this.model.dealer.hole === 'mint') {
-      // the Carta virada laid it open: no peek; a natural shows at once
-      if (!natural) return
-      this.model.dealer.hole = null
-      if (this.fast) c.mint = 0; else this.track(gsap.to(c, { mint: 0, duration: 0.6 }))
-      this.housePop(0.18)
-      sound('stamp', 1.1)
-      shake(this.w, 0.2)
-      this.beat('peek', { text: 'natural', sig: !this.w.instant })
-      return
-    }
     this.lean('d')
     this.hooks.pill(this.words.peek)
     const base = this.spots().get(dealerKey(1))!
@@ -517,18 +476,9 @@ export class Stage {
   async revealHole(code: string | null, fast = false): Promise<void> {
     const m = this.model, c = this.w.cards.get(dealerKey(1))
     if (!c || !code) return
-    if (m.dealer.hole === 'mint') {
-      // the Carta virada laid it open: it only lights
-      m.dealer.hole = null
-      this.sheen(c, 0.9)
-      if (this.fast) c.mint = 0; else { this.track(gsap.to(c, { mint: 0, duration: 0.6 })); sound('chord') }
-      await this.sleep(0.45)
-      this.beat('hole', { cards: [code], text: 'lit', sig: !this.w.instant })
-      return
-    }
     // frosted for my eyes only: the glass clears first, then it turns for everyone
-    if (m.dealer.hole === 'frost') {
-      m.dealer.hole = null
+    if (m.dealer.frost) {
+      m.dealer.frost = false
       await this.done(gsap.timeline().to(c, { burn: 0, mint: 0, duration: 0.35, ease: 'power2.in' }))
       c.burn = 0; c.mint = 0
       if (!this.fast) sound('lens')
@@ -702,15 +652,15 @@ export class Stage {
     this.beat('double', { cards: card?.code ? [card.code] : [] })
   }
 
-  /** Whether a seat may split any two cards: the table's Divisão livre, or its own card's. */
+  /** Whether a seat may split any two cards: it played a Divisão livre. */
   private freeSplit(place: number): boolean {
     const m = this.model
-    return m.ownTurn && place !== 0 ? m.seats[place]!.marks.includes(EVENT.free) : m.rules.freeSplit
+    return place === 0 ? m.rules.freeSplit : m.seats[place]!.marks.includes(EVENT.free)
   }
 
   /** The split of hand h: its pair slides apart (the second card becomes the first of hand h + 1, the
    * hands after it move one on), a stack joins for the new hand, and the two take their second cards.
-   * Under the Divisão livre the blade parts my two cards first (a mint spark when only the event lets
+   * Under the Divisão livre the blade parts my two cards first (a mint spark when only the card lets
    * them split), the new hand's small circle burns into the felt, the later hands' stacks slide one
    * circle on and the new hand's goes into the circle they left. The cursed card stays with its hand. */
   async split(place: number, h: number, next: HandModel[], cursed: (h: number) => boolean): Promise<void> {
@@ -768,7 +718,7 @@ export class Stage {
   }
 
   /** The Divisão livre's blade: from its place by my circle into the gap between my two cards, a shove
-   * and a clack (a mint spark when only the event lets them split), then home again a moment later. */
+   * and a clack (a mint spark when only the card lets them split), then home again a moment later. */
   private async bladeParts(a: CardObj, b: CardObj, spark: boolean): Promise<void> {
     const O = this.t.objects, w = this.w, [hx, hz] = this.c.objects.blade
     const mid: Vec3 = [(a.p[0] + b.p[0]) / 2, 0.06, (a.p[2] + b.p[2]) / 2 - 0.3]
@@ -827,8 +777,8 @@ export class Stage {
     await this.sleep(0.3)
   }
 
-  /** The insurance: the hand's last card flies back into the shoe, and the brass token after it (from
-   * where it lay at rest, or struck over that card by the Seguro played on it). */
+  /** The insurance: the hand's last card flies back into the shoe, and after it the brass the Seguro
+   * struck over that card. */
   async insurance(place: number, h: number, next: HandModel): Promise<void> {
     const m = this.model, w = this.w, t = this.t, c = this.c, s = m.seats[place]!, hd = this.hand(place, h)
     const k = hd.cards.length - 1
@@ -837,11 +787,8 @@ export class Stage {
     const code = hd.cards[k] ?? '?'
     hd.cards.pop()
     Object.assign(hd, next, { cards: [...hd.cards] })
-    s.insurance = Math.max(0, s.insurance - 1)
-    const token = t.tokens.find((tk) => tk.place === place)
-    t.tokens = t.tokens.filter((tk) => tk !== token)
-    const from: Vec3 = token ? [...token.p] : m.ownTurn && card ? [card.p[0], 0.3, card.p[2]] : [c.shoe[0], 0.02, c.shoe[1]]
-    const f = { p: from, s: token?.s ?? (m.ownTurn && place === 0 ? 1.5 : 1.1), spin: 0, flip: 0, a: 1 }
+    const from: Vec3 = card ? [card.p[0], 0.3, card.p[2]] : [c.shoe[0], 0.02, c.shoe[1]]
+    const f = { p: from, s: place === 0 ? 1.5 : 1.1, spin: 0, flip: 0, a: 1 }
     t.tokenFly.push(f)
     if (!w.reduced) { burst(w, [from[0], 0.1, from[2]], 14, 'mint', { sp0: 0.3, sp1: 1.2 }); sound('lens'); sound('whoosh', 0.5, 400, 1800, 0.12) }
     const to = shoeTop(c), tl = gsap.timeline()
@@ -897,7 +844,7 @@ export class Stage {
     // the flag rises and waves (it stands still in reduced motion)
     const O = this.t.objects
     if (!w.reduced) {
-      if (O.flag > 0.1 || (me && m.ownTurn)) { O.flagUp = FLAG_UP; O.flagWave = 1.8 }
+      if (me) { O.flagUp = FLAG_UP; O.flagWave = 1.8 }
       sound('whoosh', 0.4, 500, 1600, 0.16)
     }
     // the cards leave the hand: the felt closes over where they lay, they go on their own way
@@ -957,8 +904,8 @@ export class Stage {
       await Promise.all(flights)
       this.hooks.message(this.words.surrender.message(this.words.format(refund)))
     }
-    // the flag I played goes with the hand; the table's settles back by itself
-    if (m.ownTurn && O.flag > 0) await this.done(gsap.to(O, { flag: 0, duration: 0.35, ease: 'power2.in' }))
+    // the flag I played goes with the hand
+    if (O.flag > 0) await this.done(gsap.to(O, { flag: 0, duration: 0.35, ease: 'power2.in' }))
     this.hooks.live({ kind: 'surrender', seat: s.seat, refund })
     // my circle's dots go out with my cards
     this.marks()
@@ -1006,17 +953,15 @@ export class Stage {
     for (const o of gone) w.cards.delete(o.key)
     for (const p of w.piles.bet) p.shown = 0
     for (const s of m.seats) s.hands = []
-    m.dealer = { cards: [], total: null, hole: null }
+    m.dealer = { cards: [], total: null, frost: false }
     m.focus = null
     this.onStage.clear()
     this.myPlates()
-    // a free split's small circles burn away with the round
-    if (m.ownTurn) await this.playsGone()
-    else if (m.marks.extraHands > 0) await this.burnMarks()
+    await this.playsGone()
     this.beat('sweep', { sig: !w.instant })
   }
 
-  /** The round's own-turn cards end with it: the figures leave the medallions, my coupe, mirror and
+  /** The round's chaos cards end with it: the figures leave the medallions, my coupe, mirror and
    * blade shrink away, and what my circle printed burns out. */
   private async playsGone(): Promise<void> {
     const m = this.model, O = this.t.objects

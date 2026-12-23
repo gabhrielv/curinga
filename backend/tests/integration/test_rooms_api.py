@@ -17,7 +17,6 @@ async def test_events_catalog_lists_the_ten_21_cards(client: AsyncClient) -> Non
         "blackjack.cursed_card",
         "blackjack.drunk_dealer",
         "blackjack.bust_insurance",
-        # the first wave (rules_version 8)
         "blackjack.gala_round",
         "blackjack.five_card_rule",
         "blackjack.white_flag",
@@ -32,7 +31,7 @@ async def test_events_catalog_lists_the_ten_21_cards(client: AsyncClient) -> Non
         1,
     )
     assert cards["blackjack.bust_insurance"]["when_played"] == "owner_benefits"
-    assert cards["blackjack.moving_target"]["trigger"] == {"kind": "random", "n": 0, "fact": ""}
+    assert cards["blackjack.moving_target"]["trigger"] == {"kind": "never", "n": 0, "fact": ""}
 
 
 async def test_events_catalog_filters_by_game(client: AsyncClient) -> None:

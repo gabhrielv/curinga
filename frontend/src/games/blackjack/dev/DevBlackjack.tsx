@@ -3,14 +3,13 @@
  * the first view is placed at rest, each next one is staged by the table's controller.
  *   ?s=<scenario>&v=<view index>   start at that view (default hit_stand_win at its first view of a round
  *     in play; a negative index counts from the end)
- *   &own=1         the scenarios of the own-turn rules (rules version 10)
  *   &play=1        play the scenario on its own, a view every 0.7 s once the table is idle
  *   &reduced=1     reduced motion
  *   &frame=633     the owner's own browser: the table in a 390 x 633 frame
  *   &hud=0         without the dev lines on top (the cartouche, the pill, the balance)
  *   → stages the next view, ← places the previous one at rest, space plays or stops, P pauses, a tap
  *   skips what plays; the page's title says which view is on the table
- *   &table=1       the room's engine table itself (its HUD, the bar, the fan, the pick panel) on the view, its
+ *   &table=1       the room's engine table itself (its HUD, the bar, my cards, the reading panel) on the view, its
  *     deadlines 20 s from each view, the intents it sends in the console; → stages the next view
  *   &table=1&dom=1 the desktop's DOM table (and a phone's without WebGL 2) on the same views
  *   window.__bjReady says the first frame is there; window.__bjPlay(i) stages the views up to i, one after
@@ -26,12 +25,12 @@ import { useRewardStore } from '../../../rewards/store'
 import { BlackjackEngineTable } from '../BlackjackEngineTable'
 import { BlackjackTable } from '../BlackjackTable'
 import { BlackjackScene } from '../scene/BlackjackScene'
-import { NAMES, OWN_SCENARIOS, type Scenario, SCENARIOS } from '../scene/harness'
+import { NAMES, type Scenario, SCENARIOS } from '../scene/harness'
 import { type CartoucheState, TableController } from '../scene/sync'
 import { cardFaces, makeWords } from '../words'
 
-/** The scenarios the page plays: the own-turn rules' with `own=1`. */
-const scenarios = (params: URLSearchParams): Record<string, Scenario> => (params.get('own') === '1' ? OWN_SCENARIOS : SCENARIOS)
+/** A scenario by the name in the address (the default when there is none of that name). */
+const scenarioOf = (name: string): Scenario => (SCENARIOS as Record<string, Scenario>)[name] ?? SCENARIOS.hit_stand_win
 
 declare global {
   interface Window { __bjReady?: boolean; __bjPlay?: (to: number) => Promise<void>; __bjIdle?: () => boolean; __bjBeats?: () => string[] }
@@ -44,7 +43,7 @@ function DevTable() {
   const params = new URLSearchParams(window.location.search)
   const name = params.get('s') ?? 'hit_stand_win'
   const dom = params.get('dom') === '1'
-  const scenario = scenarios(params)[name] ?? SCENARIOS.hit_stand_win
+  const scenario = scenarioOf(name)
   const views = scenario.views
   const asked = params.has('v') ? Number(params.get('v')) : Math.max(0, views.findIndex((v) => v.phase === 'playing'))
   const [at, setAt] = useState(Math.min(views.length - 1, Math.max(0, asked < 0 ? views.length + asked : asked)))
@@ -98,7 +97,7 @@ function DevScene() {
     if (!cv) return
     const params = new URLSearchParams(window.location.search)
     const name = params.get('s') ?? 'hit_stand_win'
-    const scenario = scenarios(params)[name] ?? SCENARIOS.hit_stand_win
+    const scenario = scenarioOf(name)
     const views = scenario.views
     const first = Math.max(0, views.findIndex((v) => v.phase === 'playing'))
     const asked = params.has('v') ? Number(params.get('v')) : first
@@ -124,7 +123,6 @@ function DevScene() {
       onLive: (text) => setHud((h) => ({ ...h, live: text })),
       onCartouche: (c) => setHud((h) => ({ ...h, cartouche: c })),
       onPill: (text) => setHud((h) => ({ ...h, pill: text })),
-      cartoucheRect: () => new DOMRect(10, 8, cv.clientWidth - 122, 54),
     }); c.stage.ladderLog = beats; return c }
     let ctl = controller()
     const stageNext = () => {
@@ -208,7 +206,7 @@ function DevScene() {
       {showHud && (
         <div aria-live="polite" style={{ position: 'fixed', left: 10, top: 8, right: 112, font: '11px/1.35 ui-monospace, monospace', color: '#9fffe6', background: 'rgba(6, 18, 16, 0.72)', padding: '4px 8px', borderRadius: 6, pointerEvents: 'none' }}>
           <div>{c ? `${c.name} · ${c.message ?? c.desc}` : ''}</div>
-          <div style={{ color: '#d6c08a' }}>{[c?.next, hud.pill, hud.balance, hud.gain].filter(Boolean).join(' · ')}</div>
+          <div style={{ color: '#d6c08a' }}>{[hud.pill, hud.balance, hud.gain].filter(Boolean).join(' · ')}</div>
           <div style={{ color: '#8a9a96' }}>{hud.live}</div>
         </div>
       )}

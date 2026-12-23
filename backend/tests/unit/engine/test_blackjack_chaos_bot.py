@@ -20,9 +20,8 @@ from app.engine.blackjack.events import (
 from app.engine.blackjack.rules import BlackjackRules
 from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState, EventsMode
 from app.engine.bots.blackjack import decide
-from app.engine.catalog import OWN_TURN_CATALOG
 
-R = BlackjackRules(OWN_TURN_CATALOG, own_turn=True)
+R = BlackjackRules()
 
 
 def turn(cards: str, *cards_in_hand: str, chips: int = 1000, seats: int = 2) -> BlackjackState:
@@ -146,3 +145,29 @@ def test_gala_names_the_hand_in_play_when_two_can_take_it() -> None:
     state = R.apply(state, Action("split", 0)).state
     state = R.apply(state, Action("stand", 0)).state  # 18
     assert move(state) == {**PLAY, "hand": 1}  # 8 3: 11 before doubling
+
+
+def test_a_bot_stands_on_a_known_dealer_bust_card() -> None:
+    state = turn("TS 9H TD 3S 8C 6D", FACE_UP)  # 13 against a ten, with a six in the hole
+    assert move(state) == PLAY
+    assert move(R.apply(state, Action("play_card", 0)).state) == {"kind": "stand"}
+
+
+def test_a_bot_splits_only_aces_and_eights_without_a_free_split() -> None:
+    assert move(turn("8S 9H TD 8C 8C 7D")) == {"kind": "split"}
+    assert move(turn("5S 9H 6D 5C 8C 7D"))["kind"] != "split"
+
+
+def test_a_bot_plays_a_joker_hand_by_its_total() -> None:
+    state = R.apply(turn("5S 9H 6D 4S 8C 7D", JOKER_CARD, chips=80), Action("play_card", 0)).state
+    state = R.apply(state, Action("hit", 0)).state
+    assert "**" in state.seats[0].hands[0].cards
+    assert state.turn != (0, 0) or move(state)["kind"] in R.legal_actions(state, 0)
+
+
+def test_a_bot_bets_the_same_whatever_it_holds() -> None:
+    config = BlackjackConfig(
+        seats=2, events_mode=EventsMode.RANDOM, initial_hands=((GALA_ROUND,), ())
+    )
+    state = R.setup(config, bytes(16))
+    assert move(state, 0) == move(state, 1) == {"kind": "bet", "amount": 50}

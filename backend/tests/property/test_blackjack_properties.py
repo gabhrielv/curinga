@@ -53,11 +53,12 @@ def check_views(state: BlackjackState) -> None:
 
 
 def _check_hole(state: BlackjackState, view: dict[str, Any], seat: int | None) -> None:
-    """Before the dealer turns it, the hole card shows only to a seat the Carta virada covers
-    (rules_version 8): everyone when the table drew it, its owner when played from a hand."""
+    """Before the dealer turns it, the hole card shows only to the seat that played a Carta
+    virada this round."""
     if state.dealer_revealed:
         return
-    shown = state.dealer if RULES.sees_hole(state, seat) else state.dealer[:1]
+    sees = seat is not None and state.seats[seat].sees_hole
+    shown = state.dealer if sees else state.dealer[:1]
     assert view["dealer"]["cards"] == list(shown)
     assert view["dealer"]["hidden"] == len(state.dealer) - len(shown)
 
@@ -80,13 +81,14 @@ def check_transition(before: BlackjackState, transition: Transition[BlackjackSta
         hand = after.seats[seat].hands[index]
         target = RULES.target(after)
         assert hand_total(hand.cards, target)[0] <= target or hand.bust_pending
-    # Chaos cards are playable only with events on and never in the last round.
+    # A chaos card goes only with chaos on, on its owner's own turn.
     for s in after.seats:
         if "play_card" in RULES.legal_actions(after, s.seat):
             assert after.config.events_mode is not EventsMode.OFF
-            assert after.round_no < after.config.total_rounds
+            assert after.phase is Phase.PLAYING and after.turn is not None
+            assert after.turn[0] == s.seat
     # The shoe is always a full multi-deck shoe; the table never holds more copies than exist. The
-    # Curinga's joker comes from no shoe (rules_version 8): at most one per hand that holds it.
+    # Curinga's joker comes from no shoe: at most one per hand that holds it.
     full = Counter(new_shoe(after.config.decks))
     assert Counter(after.shoe) == full
     cards = [*after.dealer, *(c for s in after.seats for h in s.hands for c in h.cards)]
@@ -117,7 +119,10 @@ def drive(
             action = Action("bet", seat, amount=amount)
         elif kind == "play_card":
             idx = RULES.playable_indices(state, seat)
-            action = Action("play_card", seat, index=idx[next(it, 0) % len(idx)])
+            index = idx[next(it, 0) % len(idx)]
+            asked = RULES.view(state, seat)["you"]["needs"][index]
+            answers = {name: offered[next(it, 0) % len(offered)] for name, offered in asked.items()}
+            action = Action("play_card", seat, index=index, **answers)
         elif kind == "discard_card":
             action = Action("discard_card", seat, index=next(it, 0) % 3)
         else:

@@ -15,4 +15,6 @@ trigger, a changed rule). Matches store it; recovery and the verify CLI refuse a
 # 8: the 21's wave 1 cards join the rooms' catalog.
 # 9: the poker's wave 1 cards join the rooms' catalog, the Mordaça goes with the bet, the Coringa
 # from the flop.
-RULES_VERSION = 9
+# 10: the 21's chaos cards are dealt to each hand and played on their owner's own turn, acting at
+# once; no scheduler in the 21; a split ace is judged by its own card.
+RULES_VERSION = 10

@@ -5,8 +5,8 @@ import type { BlackjackView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
 import { BlackjackEngineTable } from './BlackjackEngineTable'
 import { BlackjackScene } from './scene/BlackjackScene'
-import { hand, OWN_SCENARIOS, type OwnScenarioName, SCENARIOS, type ScenarioName, tableView } from './scene/harness'
-import { chaosKey, pickPose, READ_KEY } from './scene/place'
+import { hand, SCENARIOS, type ScenarioName, tableView } from './scene/harness'
+import { chaosKey, READ_KEY } from './scene/place'
 import { TableController } from './scene/sync'
 
 // The table on the kit's stand-in renderer: the real scene and controller, nothing drawn. These tests
@@ -26,8 +26,6 @@ vi.mock('../../design/motion', async (orig) => ({ ...(await orig<typeof import('
 
 const NAMES = ['Davi', 'A Rocha', 'Ana', 'Bia', 'O Maníaco', 'O Pescador']
 const at = (name: ScenarioName, i: number): BlackjackView => structuredClone(SCENARIOS[name].views.at(i)!)
-/** A view under the own-turn rules (rules version 10). */
-const own = (name: OwnScenarioName, i: number): BlackjackView => structuredClone(OWN_SCENARIOS[name].views.at(i)!)
 /** A view with its own `you` (what I may do), for the tables no fixture has. */
 const withYou = (v: BlackjackView, you: Partial<NonNullable<BlackjackView['you']>>): BlackjackView => ({ ...v, you: { ...v.you!, ...you } })
 
@@ -70,7 +68,7 @@ describe('BlackjackEngineTable: choosing the table', () => {
     const { rerender } = await table(at('events_off', 0), { chaos: false })
     expect(cartouche()).toHaveTextContent(/^Caos desligado21 clássico$/)
     rerender(at('events_off', 0), { chaos: true })
-    await vi.waitFor(() => expect(cartouche()).toHaveTextContent(/^Sem eventoA mesa joga as regras da casa$/))
+    await vi.waitFor(() => expect(cartouche()).toHaveTextContent(/^Rodada 1 de 10A mesa joga as regras da casa$/))
   })
 
   it('while paused the table stands still under the veil', async () => {
@@ -86,9 +84,9 @@ describe('BlackjackEngineTable: choosing the table', () => {
     next.round = 3
     rerender(next)
     await new Promise((r) => setTimeout(r, 200))
-    expect(screen.getByText('Rodada 2 de 10')).toBeInTheDocument()
+    expect(cartouche()).toHaveTextContent('Rodada 2 de 10')
     rerender(next, { pausedAt: null, veil: null })
-    await vi.waitFor(() => expect(screen.getByText('Rodada 3 de 10')).toBeInTheDocument())
+    await vi.waitFor(() => expect(cartouche()).toHaveTextContent('Rodada 3 de 10'))
     expect(onAction).not.toHaveBeenCalled()
   })
 })
@@ -220,20 +218,16 @@ describe('BlackjackEngineTable: playing', () => {
     rerender(at('split_both_win', 8))
     await userEvent.click(await bar().findByRole('button', { name: 'Dividir' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'split' })
-    // a bust insurance with three cards: Seguro
-    rerender(at('insurance_voluntary', 9))
-    await userEvent.click(await bar().findByRole('button', { name: 'Seguro' }))
-    expect(onAction).toHaveBeenLastCalledWith({ kind: 'use_insurance' })
     // a bust waiting for my decision: Usar seguro and Deixar only
-    rerender(at('insurance_on_bust', 9))
+    rerender(at('insurance_bust', 9))
     await vi.waitFor(() => expect(bar().getAllByRole('button').map((b) => b.textContent)).toEqual(['Deixar', 'Usar seguro']))
     await userEvent.click(bar().getByRole('button', { name: 'Deixar' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'accept_bust' })
     // what I sent waits for its view: the plates dim until then
     expect(bar().queryByRole('button', { name: 'Usar seguro' })).toBeNull()
-    rerender(at('insurance_on_bust', 9))
+    rerender(at('insurance_bust', 9))
     await userEvent.click(await bar().findByRole('button', { name: 'Usar seguro' }))
-    expect(onAction).toHaveBeenLastCalledWith({ kind: 'use_insurance' })
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0 })
   })
 
   it('the casino signals on the felt act as the plates do, with the drag\'s label, and only while the decision is mine', async () => {
@@ -266,7 +260,7 @@ describe('BlackjackEngineTable: playing', () => {
     expect(screen.queryByTestId('drag-label')).toBeNull()
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'split' })
     // the bust waiting on the insurance: no signal decides it
-    rerender(at('insurance_on_bust', 9))
+    rerender(at('insurance_bust', 9))
     await vi.waitFor(() => expect(bar().getByRole('button', { name: 'Deixar' })).toBeEnabled())
     tap(felt)
     tap(felt)
@@ -321,7 +315,7 @@ describe('BlackjackEngineTable: playing', () => {
   })
 
   it('the insure mode counts the server\'s 30 s and never sends accept_bust on its own', async () => {
-    const view = at('insurance_on_bust', 9)
+    const view = at('insurance_bust', 9)
     const { onAction, rerender } = await table(view, { deadlines: { '2': Date.now() + 30_000 } })
     await vi.waitFor(() => expect(screen.getByRole('timer')).toHaveTextContent('Seguro? 30'))
     rerender(view, { deadlines: { '2': Date.now() + 600 } })
@@ -337,37 +331,14 @@ describe('BlackjackEngineTable: playing', () => {
     await vi.waitFor(() => expect(screen.getByText(/Você tem/)).toHaveTextContent(/^Você tem 21$/))
   })
 
-  it('Render shows in ivory only while surrender is legal, and sends it; the pill steps left while the flag stands', async () => {
-    const { rerender, onAction } = await table(at('flag_me', 8), { deadlines: { '2': Date.now() + 25_000 } })
-    const plate = await bar().findByRole('button', { name: 'Render' })
-    expect(plate).toHaveClass('ivory')
-    // between Dobrar and Parar, as in the mockup
-    expect(bar().getAllByRole('button').map((b) => b.textContent)).toEqual(['Dobrar', 'Render', 'Parar', 'Pedir'])
-    expect(screen.getByRole('timer').style.right).toBe('86px')
-    expect(balance()).toHaveTextContent('950')
-    await userEvent.click(plate)
-    expect(onAction).toHaveBeenLastCalledWith({ kind: 'surrender' })
-    // my surrender told: half my bet is back in my balance while the round goes on
-    rerender(at('flag_me', 9))
-    await vi.waitFor(() => expect(balance()).toHaveTextContent('975'))
-    expect(bar().queryByRole('button', { name: 'Render' })).toBeNull()
-    // the flag stands but surrender is not legal: no plate
-    rerender(withYou(at('flag_me', 8), { legal: ['hit', 'stand', 'double'] }))
-    await vi.waitFor(() => expect(bar().getByRole('button', { name: 'Pedir' })).toBeEnabled())
-    expect(bar().queryByRole('button', { name: 'Render' })).toBeNull()
-    // no flag on the table: the pill at its place
-    rerender(at('hit_stand_win', 8))
-    await vi.waitFor(() => expect(screen.getByRole('timer').style.right).toBe(''))
-  })
-
   it('under the Divisão livre the pill rises above my small circles, and my balance line names the hand in play', async () => {
-    const { rerender } = await table(at('free_split_differ', 9), { deadlines: { '2': Date.now() + 25_000 } })
+    const { rerender } = await table(at('free_split_4', 9), { deadlines: { '2': Date.now() + 25_000 } })
     await vi.waitFor(() => expect(screen.getByRole('timer').style.bottom).toBe(`${sceneOf()!.layout!.turnMini}px`))
     // a step in from the right, clear of the right side's last cards
     expect(screen.getByRole('timer').style.right).toBe('86px')
     // four hands, the second in play: the pill over the row's plates
-    rerender(at('free_split_four', 12))
-    await vi.waitFor(() => expect(document.querySelector('.bj-pot')).toHaveTextContent(/^Mão 2 de 4 · 18$/))
+    rerender(at('free_split_4', 12))
+    await vi.waitFor(() => expect(document.querySelector('.bj-pot')).toHaveTextContent(/^Mão 2 de 4 · 14$/))
     await vi.waitFor(() => expect(screen.getByRole('timer').style.bottom).toBe(`${sceneOf()!.layout!.turnRow}px`))
   })
 
@@ -384,49 +355,15 @@ describe('BlackjackEngineTable: playing', () => {
 
   it('the round corner says Rodada N de M and holds the room\'s pause', async () => {
     await table(at('hit_stand_win', 8), { toolbar: <button type="button">Pausar</button> })
-    const corner = screen.getByText('Rodada 1 de 10').parentElement!
+    const corner = document.querySelector<HTMLElement>('.bj-corner')!
+    expect(corner).toHaveTextContent('Rodada 1 de 10')
     expect(within(corner).getByRole('button', { name: 'Pausar' })).toBeInTheDocument()
   })
 })
 
-describe('BlackjackEngineTable: my chaos cards', () => {
-  it('my chaos cards fan out while bets are open; a tap lifts one to the stage with Guardar and Jogar; Jogar sends play_card', async () => {
-    const { onAction } = await table(at('play_card_me', 0)) // Limite móvel, Dealer bêbado
-    const s = sceneOf()!
-    await userEvent.click(await target('chaos-1'))
-    const panel = await screen.findByRole('dialog', { name: 'Dealer bêbado' })
-    expect(panel).toHaveTextContent('Pede até 18 ou para no 15. Vale a partir da próxima rodada.')
-    const lifted = pickPose(s.layout!)
-    await vi.waitFor(() => expect(s.world.cards.get(chaosKey(1))!.p[2]).toBeCloseTo(lifted.p[2], 2))
-    await userEvent.click(within(panel).getByRole('button', { name: 'Guardar' }))
-    expect(screen.queryByRole('dialog')).toBeNull()
-    await userEvent.click(await target('chaos-0'))
-    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Limite móvel' })).getByRole('button', { name: 'Jogar' }))
-    expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0 })
-  })
-
-  it('a card outside playable_cards opens without Jogar and says why', async () => {
-    const last = withYou({ ...at('play_card_me', 0), round: 10 }, { playable_cards: [] })
-    const { rerender } = await table(last)
-    await userEvent.click(await target('chaos-0'))
-    let panel = await screen.findByRole('dialog', { name: 'Limite móvel' })
-    expect(panel).toHaveTextContent('Na última rodada uma carta não chega a valer')
-    expect(within(panel).queryByRole('button', { name: 'Jogar' })).toBeNull()
-    await userEvent.click(within(panel).getByRole('button', { name: 'Guardar' }))
-    rerender(at('events_off', 0), { chaos: false })
-    await userEvent.click(await screen.findByTestId('key-target-chaos-0'))
-    panel = await screen.findByRole('dialog', { name: 'Limite móvel' })
-    expect(panel).toHaveTextContent('Caos desligado: as cartas ficam na mão')
-    await userEvent.click(within(panel).getByRole('button', { name: 'Guardar' }))
-    rerender(withYou(at('play_card_me', 0), { playable_cards: [0] }), { chaos: true })
-    await userEvent.click(await screen.findByTestId('key-target-chaos-1'))
-    panel = await screen.findByRole('dialog', { name: 'Dealer bêbado' })
-    expect(panel).toHaveTextContent('Não pode ser jogada agora')
-    expect(within(panel).queryByRole('button', { name: 'Jogar' })).toBeNull()
-  })
-
-  it('in discarding the fan turns face up, the new card cannot be picked, and Descartar sends discard_card', async () => {
-    const { onAction } = await table(at('draft_won_fourth_card', 24))
+describe('BlackjackEngineTable: a full hand of chaos cards', () => {
+  it('in discarding my four cards open, the new card cannot be picked, and Descartar sends discard_card', async () => {
+    const { onAction } = await table(at('draft_won_fourth_card', 25))
     const s = sceneOf()!
     // face up: the card's face looks at the camera (not turned over)
     for (let k = 0; k < 4; k++) expect(Math.abs(s.world.cards.get(chaosKey(k))!.q[0])).toBeLessThan(0.5)
@@ -441,7 +378,7 @@ describe('BlackjackEngineTable: my chaos cards', () => {
   })
 })
 
-describe('BlackjackEngineTable: my chaos cards on my own turn', () => {
+describe('BlackjackEngineTable: my chaos cards', () => {
   /** My cards opened, and the one at `index` read. */
   const read = async (index: number, name: string) => {
     await userEvent.click(await target('chaos-hand'))
@@ -451,19 +388,19 @@ describe('BlackjackEngineTable: my chaos cards on my own turn', () => {
   const button = (panel: HTMLElement, name: string) => within(panel).getByRole('button', { name })
 
   it('open to read off my turn, with the whole rule and only Voltar; Jogar comes in place when my turn does', async () => {
-    const { rerender, onAction } = await table(own('gala_win', 6))
+    const { rerender, onAction } = await table(at('gala_win', 6))
     const panel = await read(0, 'Rodada de gala')
     expect(panel).toHaveTextContent('Se a mão escolhida vencer, paga 2 para 1.')
     expect(panel).toHaveTextContent('Jogue na sua vez.')
     expect(within(panel).getAllByRole('button').map((b) => b.textContent)).toEqual(['Voltar'])
-    rerender(own('gala_win', 8))
+    rerender(at('gala_win', 8))
     await userEvent.click(await screen.findByRole('button', { name: 'Jogar' }))
     expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0 })
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('a tap finds my cards where they come to lie, not where they left from', async () => {
-    await table(own('play_two_types', 8))
+    await table(at('play_two_types', 8))
     const s = sceneOf()!
     /** How far the target's middle is from the middle of what it stands for, in CSS px. */
     const off = (id: string, k: number) => {
@@ -481,7 +418,7 @@ describe('BlackjackEngineTable: my chaos cards on my own turn', () => {
   })
 
   it('Guardar puts the card back among the open ones, a tap on the felt closes them', async () => {
-    await table(own('play_two_types', 8))
+    await table(at('play_two_types', 8))
     const panel = await read(1, 'Rodada de gala')
     await userEvent.click(button(panel, 'Guardar'))
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -494,7 +431,7 @@ describe('BlackjackEngineTable: my chaos cards on my own turn', () => {
   })
 
   it('a card that takes a number shows a plate for each, and sends the one I tap', async () => {
-    const { onAction } = await table(own('limit_19_table', 7))
+    const { onAction } = await table(at('limit_19_table', 7))
     const panel = await read(0, 'Limite móvel')
     expect(within(panel).getAllByRole('button').map((b) => b.textContent)).toEqual(['Limite 19', 'Limite 25', 'Guardar'])
     await userEvent.click(button(panel, 'Limite 19'))
@@ -502,7 +439,7 @@ describe('BlackjackEngineTable: my chaos cards on my own turn', () => {
   })
 
   it('the drunk dealer\'s plates say what each number does', async () => {
-    const { onAction } = await table(own('drunk_15', 8))
+    const { onAction } = await table(at('drunk_15', 8))
     const panel = await read(0, 'Dealer bêbado')
     expect(within(panel).getAllByRole('button').map((b) => b.textContent)).toEqual(['Pede até 18', 'Para no 15', 'Guardar'])
     await userEvent.click(button(panel, 'Para no 15'))
@@ -510,7 +447,7 @@ describe('BlackjackEngineTable: my chaos cards on my own turn', () => {
   })
 
   it('with two hands that can take it, it asks which: a plate or the hand on the felt answers', async () => {
-    const view = own('gala_split_choice', 10), totals = view.seats[2]!.hands.map((x) => x.total)
+    const view = at('gala_split_choice', 10), totals = view.seats[2]!.hands.map((x) => x.total)
     const first = await table(view)
     await userEvent.click(button(await read(0, 'Rodada de gala'), 'Jogar'))
     const ask = await screen.findByRole('dialog', { name: 'Para qual mão?' })
@@ -528,14 +465,14 @@ describe('BlackjackEngineTable: my chaos cards on my own turn', () => {
   })
 
   it('a bust offers Deixar and Usar seguro, which plays the card; no Render plate', async () => {
-    const { onAction } = await table(own('insurance_bust', 9))
+    const { onAction } = await table(at('insurance_bust', 9))
     expect(bar().getAllByRole('button').map((b) => b.textContent)).toEqual(['Deixar', 'Usar seguro'])
     await userEvent.click(bar().getByRole('button', { name: 'Usar seguro' }))
     expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0 })
   })
 
   it('the bar has no Render: the finger\'s line from my circle plays the Bandeira branca I hold', async () => {
-    const { onAction } = await table(own('flag_mine_last', 11))
+    const { onAction } = await table(at('flag_mine_last', 11))
     expect(bar().queryByRole('button', { name: 'Render' })).toBeNull()
     const s = sceneOf()!, cv = document.querySelector('canvas')!, c = s.layout!
     const [x, y] = s.renderer.toScreen(c.my.circle[0], 0, c.my.circle[1])
@@ -547,7 +484,7 @@ describe('BlackjackEngineTable: my chaos cards on my own turn', () => {
   })
 
   it('a refusal brings the card and the plates back, and my turn\'s end closes what I was reading', async () => {
-    const view = own('gala_win', 8)
+    const view = at('gala_win', 8)
     const { onAction, rerender } = await table(view)
     await userEvent.click(button(await read(0, 'Rodada de gala'), 'Jogar'))
     expect(onAction).toHaveBeenCalledTimes(1)
@@ -557,7 +494,7 @@ describe('BlackjackEngineTable: my chaos cards on my own turn', () => {
     expect(bar().getByRole('button', { name: 'Pedir' })).toBeEnabled()
     await read(0, 'Rodada de gala')
     // the server played for me
-    const later = own('gala_win', 8)
+    const later = at('gala_win', 8)
     later.turn = { seat: 3, hand: 0 }
     later.you = { ...later.you!, legal: [], playable_cards: [] }
     later.seats[2]!.hands[0]!.stood = true
@@ -567,7 +504,7 @@ describe('BlackjackEngineTable: my chaos cards on my own turn', () => {
   })
 
   it('while I read, two taps on the felt ask for no card, and Escape steps back', async () => {
-    const { onAction } = await table(own('gala_win', 8))
+    const { onAction } = await table(at('gala_win', 8))
     await read(0, 'Rodada de gala')
     const cv = document.querySelector('canvas')!
     for (let k = 0; k < 2; k++) { fireEvent.pointerDown(cv, { pointerId: 1, clientX: 60, clientY: 400 }); fireEvent.pointerUp(window, { pointerId: 1, clientX: 60, clientY: 400 }) }
@@ -584,22 +521,25 @@ describe('BlackjackEngineTable: my chaos cards on my own turn', () => {
 
 describe('BlackjackEngineTable: keys and staging', () => {
   it('key targets sit over the tray, the circle, my cards and my chaos cards, and a key press acts like a tap', async () => {
-    const { rerender } = await table(at('play_card_me', 0))
+    const { rerender } = await table(at('play_two_types', 0))
     const s = sceneOf()!
     const rect = (el: HTMLElement) => [el.style.left, el.style.top, el.style.width, el.style.height].map((x) => Math.round(Number.parseFloat(x)))
     const of = (r: DOMRect | null) => [r!.x, r!.y, r!.width, r!.height].map(Math.round)
     for (const den of [5, 25, 100, 500] as const) expect(rect(await target(`tray-${den}`))).toEqual(of(s.screenRect({ kind: 'tray', den })))
     expect(rect(await target('circle'))).toEqual(of(s.screenRect({ kind: 'circle' })))
-    expect(rect(await target('chaos-1'))).toEqual(of(s.screenRect({ kind: 'chaos', index: 1 })))
-    // a key press on a chip tosses it, on a chaos card lifts it
+    // a key press on a chip tosses it, on my chaos cards opens them, on one of them reads it
     const tray = await target('tray-100')
     tray.focus()
     await userEvent.keyboard('{Enter}')
     expect(balance()).toHaveTextContent('900')
-    const card = await target('chaos-0')
+    const mine = await target('chaos-hand')
+    mine.focus()
+    await userEvent.keyboard('{Enter}')
+    const card = await target('chaos-1')
+    await vi.waitFor(() => expect(rect(targetNow('chaos-1'))).toEqual(of(s.screenRect({ kind: 'chaos', index: 1 }))))
     card.focus()
     await userEvent.keyboard('{Enter}')
-    expect(await screen.findByRole('dialog', { name: 'Limite móvel' })).toBeInTheDocument()
+    expect(await screen.findByRole('dialog', { name: 'Rodada de gala' })).toBeInTheDocument()
     // my turn: my cards
     rerender(at('hit_stand_win', 8))
     await vi.waitFor(() => expect(rect(targetNow('hand-0'))).toEqual(of(sceneOf()!.screenRect({ kind: 'myCards', hand: 0 }))))
@@ -623,25 +563,25 @@ describe('BlackjackEngineTable: keys and staging', () => {
   })
 })
 
-describe('BlackjackEngineTable: the cards in play under the own-turn rules', () => {
+describe('BlackjackEngineTable: the cards in play', () => {
   const panel = () => screen.queryByRole('dialog')
 
   it('with no rule of the table on, the cartouche says the round and the corner hides it', async () => {
-    const { rerender } = await table(own('gala_win', 8))
+    const { rerender } = await table(at('gala_win', 8))
     await vi.waitFor(() => expect(cartouche()).toHaveTextContent(/^Rodada 3 de 10A mesa joga as regras da casa$/))
     expect(document.querySelector('.bj-round')).toHaveAttribute('hidden')
     // a rule takes the cartouche: the corner says the round
-    rerender(own('drunk_bot', 7))
+    rerender(at('drunk_bot', 7))
     await vi.waitFor(() => expect(cartouche()).toHaveTextContent(/^Dealer bêbado/))
     expect(document.querySelector('.bj-round')).not.toHaveAttribute('hidden')
     expect(document.querySelector('.bj-round')).toHaveTextContent('Rodada 3 de 10')
   })
 
   it('says "você" for a rule I played, and fits three rules of the table on its line', async () => {
-    const { rerender } = await table(own('two_collective', 11))
+    const { rerender } = await table(at('two_collective', 11))
     await vi.waitFor(() => expect(cartouche()).toHaveTextContent('Bêbado 15 + Limite 25Quem jogou: A Rocha, você'))
     expect(cartouche()).not.toHaveAttribute('data-long')
-    const all = own('two_collective', 11)
+    const all = at('two_collective', 11)
     all.events.active.push({ ...all.events.active[0]!, id: 'blackjack.cursed_card', params: {}, remaining: 2, owner: 3 })
     rerender(all)
     await vi.waitFor(() => expect(cartouche()).toHaveTextContent('Bêbado 15 + Limite 25 + Maldição'))
@@ -649,12 +589,12 @@ describe('BlackjackEngineTable: the cards in play under the own-turn rules', () 
   })
 
   it('names the rule in play and who played it', async () => {
-    await table(own('drunk_bot', 9))
+    await table(at('drunk_bot', 9))
     await vi.waitFor(() => expect(cartouche()).toHaveTextContent('Dealer bêbadoO dealer para no 15 · Davi'))
   })
 
   it('a tap on the cartouche reads its rules in turn, with who played each; Voltar closes', async () => {
-    await table(own('two_collective', 11))
+    await table(at('two_collective', 11))
     const read = await screen.findByRole('button', { name: 'Ler a regra em jogo' })
     await userEvent.click(read)
     expect(panel()).toHaveAccessibleName('Dealer bêbado')
@@ -670,12 +610,12 @@ describe('BlackjackEngineTable: the cards in play under the own-turn rules', () 
   })
 
   it('with none on, there is no rule to read', async () => {
-    await table(own('gala_win', 8))
+    await table(at('gala_win', 8))
     expect(screen.queryByRole('button', { name: 'Ler a regra em jogo' })).toBeNull()
   })
 
   it("a tap on a marked player's tag reads the card that left the mark", async () => {
-    await table(own('gala_bot', 9))
+    await table(at('gala_bot', 9))
     await userEvent.click(await target('seat-1'))
     expect(panel()).toHaveAccessibleName('Rodada de gala')
     expect(panel()).toHaveTextContent('Quem jogou: A Rocha')
@@ -684,7 +624,7 @@ describe('BlackjackEngineTable: the cards in play under the own-turn rules', () 
   })
 
   it("a tap on the Draft's stake reads it", async () => {
-    const view = own('gala_win', 8)
+    const view = at('gala_win', 8)
     view.draft = { enabled: true, stake: 'blackjack.joker' }
     await table(view)
     await userEvent.click(await target('stake'))
@@ -693,10 +633,10 @@ describe('BlackjackEngineTable: the cards in play under the own-turn rules', () 
   })
 
   it('stays up through a view, and gives way to my own cards', async () => {
-    const { rerender } = await table(own('two_collective', 9))
+    const { rerender } = await table(at('two_collective', 9))
     await userEvent.click(await screen.findByRole('button', { name: 'Ler a regra em jogo' }))
     expect(panel()).toHaveAccessibleName('Dealer bêbado')
-    const next = own('two_collective', 9)
+    const next = at('two_collective', 9)
     next.seats[4]!.chips -= 1
     rerender(next)
     await new Promise((r) => setTimeout(r, 60))
@@ -707,7 +647,7 @@ describe('BlackjackEngineTable: the cards in play under the own-turn rules', () 
   })
 
   it('Escape or a tap on the felt closes it, and a finger on the felt asks for nothing meanwhile', async () => {
-    const { onAction } = await table(own('two_collective', 9))
+    const { onAction } = await table(at('two_collective', 9))
     const read = await screen.findByRole('button', { name: 'Ler a regra em jogo' })
     await userEvent.click(read)
     fireEvent.keyDown(window, { key: 'Escape' })
@@ -720,10 +660,10 @@ describe('BlackjackEngineTable: the cards in play under the own-turn rules', () 
   })
 
   it('a card dealt to me while my cards are open closes them', async () => {
-    const { rerender } = await table(own('deal_round_2', 11))
+    const { rerender } = await table(at('deal_round_2', 11))
     await userEvent.click(await target('chaos-hand'))
     expect(await target('chaos-0')).toBeInTheDocument()
-    rerender(own('deal_round_2', 12))
+    rerender(at('deal_round_2', 12))
     await vi.waitFor(() => expect(screen.getByTestId('key-target-chaos-hand')).toBeInTheDocument())
   })
 })

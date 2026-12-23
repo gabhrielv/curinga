@@ -36,8 +36,9 @@ export function detect(prev: BlackjackView | null, next: BlackjackView, seat: nu
     if (cardsOnTable(next) > cardsOnTable(prev)) out.push({ kind: 'deal' })
     if (mine && before && mine.hands.some((h, i) => h.busted && !before.hands[i]?.busted)) out.push({ kind: 'bust' })
   }
-  const known = new Set(prev.events.pending.map((e) => `${e.id}:${e.owner}`))
-  for (const e of next.events.pending) if (!known.has(`${e.id}:${e.owner}`)) out.push({ kind: 'chaos', id: e.id })
+  // a collective card played: a rule of the table's enters
+  const known = new Set(prev.events.active.map((e) => `${e.id}:${e.owner}`))
+  for (const e of next.events.active) if (!known.has(`${e.id}:${e.owner}`)) out.push({ kind: 'chaos', id: e.id })
   const had = prev.you?.chaos_hand.length ?? 0
   const has = next.you?.chaos_hand ?? []
   if (has.length > had && (next.phase === 'discarding' || next.phase === 'over')) out.push({ kind: 'card_won', id: has[has.length - 1]! })

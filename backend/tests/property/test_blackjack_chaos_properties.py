@@ -1,4 +1,4 @@
-"""Whole 21 matches under the own-turn rules (wave 1 spec §11.2 and §11.4)."""
+"""Whole 21 matches with the chaos cards on (wave 1 spec §11.2 and §11.4)."""
 
 import json
 from dataclasses import replace
@@ -10,12 +10,12 @@ from app.engine.blackjack.events import COLLECTIVE
 from app.engine.blackjack.rules import BlackjackRules
 from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState, EventsMode, Phase
 from app.engine.bots.blackjack import decide
-from app.engine.catalog import OWN_TURN_CATALOG
+from app.engine.catalog import CATALOG
 from app.engine.core.types import SeatId
 from app.engine.events.catalog import upgraded
 
-R = BlackjackRules(OWN_TURN_CATALOG, own_turn=True)
-BASE = tuple(card.id for card in OWN_TURN_CATALOG.for_game("blackjack"))
+R = BlackjackRules()
+BASE = tuple(card.id for card in CATALOG.for_game("blackjack"))
 HAND_CARDS = BASE + tuple(upgraded(card) for card in BASE)
 
 seeds = st.binary(min_size=16, max_size=16)
@@ -41,7 +41,7 @@ def bot_move(state: BlackjackState) -> Action:
     hands=st.lists(chaos_hands, min_size=1, max_size=6),
     mode=st.sampled_from([EventsMode.RANDOM, EventsMode.DRAFT, EventsMode.OFF]),
 )
-def test_every_own_turn_match_plays_to_the_end(
+def test_every_match_with_chaos_plays_to_the_end(
     seed: bytes, hands: list[tuple[str, ...]], mode: EventsMode
 ) -> None:
     state = start(seed, hands, mode)

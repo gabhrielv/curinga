@@ -1,14 +1,15 @@
 # Curinga
 
-**21 (blackjack), Texas Hold'em and chess with a layer of chaos cards** — events with a trigger,
-a rarity and a duration that bend the rules mid-match, always **announced one turn ahead** so
-chaos is strategy, not just luck. Friends play in private rooms opened by link; a
-Slay-the-Spire-style solo run comes later.
+**21 (blackjack), Texas Hold'em and chess with a layer of chaos cards** that bend the rules
+mid-match. Chaos is strategy, not just luck: in 21 and poker the cards are dealt to each player's
+hand and played **on their own turn**, at the decision they affect; in chess the table's events are
+**announced one turn ahead**. Friends play in private rooms opened by link; a Slay-the-Spire-style
+solo run comes later.
 
 This repository is a portfolio project: the interesting parts are a server-authoritative design,
 a deterministic and provably fair engine, event sourcing with boot recovery, and a juicy,
-Balatro-inspired UI. Phase F1 (this code) ships multiplayer 21 with four chaos cards, the draft,
-bots, reconnection, rematches and a seed every player can verify when the match ends.
+Balatro-inspired UI. It ships multiplayer 21, poker and chess with their chaos cards, bots,
+reconnection, rematches and a seed every player can verify when the match ends.
 
 ## Architecture
 
@@ -22,7 +23,7 @@ bots, reconnection, rematches and a seed every player can verify when the match 
    api/, ws/     thin: parse, authenticate, call a service, translate errors
    services/     business rules: auth, rooms, matches (timers, bots, reconnection),
                  verification, boot recovery, housekeeping
-   engine/       pure rules, stdlib only: RNG, commit-reveal, chaos events, 21, bots
+   engine/       pure rules, stdlib only: RNG, commit-reveal, chaos cards, 21, poker, chess, bots
    db/           SQLAlchemy models, repositories, Alembic migrations
 ```
 
@@ -31,9 +32,9 @@ bots, reconnection, rematches and a seed every player can verify when the match 
   writes it to the log, then swaps the state. Each connection receives only its own seat's
   `view()`; hidden cards, the shoe and secret event values never leave the server.
 - **Pure engine.** `app/engine` is a set of reducers over frozen dataclasses with no I/O, clock or
-  `random`; import-linter and an AST check enforce it. Chaos cards are modifiers on named rule
-  points (`blackjack.target`, `blackjack.dealer_stand_threshold`, ...), scheduled at event-turn
-  boundaries: max two active, the rest queued, one turn of notice.
+  `random`; import-linter and an AST check enforce it. Chaos cards that change a table's rules are
+  modifiers on named rule points (`blackjack.target`, `blackjack.dealer_stand_threshold`, ...); in
+  21 and poker a card acts the moment it is played, and only chess has a clock that schedules them.
 - **Event sourcing.** Every accepted action is stored before the in-memory state changes. On boot
   the server rebuilds open rooms and running matches by re-applying the log to the seed.
 - **One error envelope** for REST and WebSocket: `{"error": {"CODE": {"message": "..."}}}`. The

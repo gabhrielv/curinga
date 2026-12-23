@@ -270,17 +270,21 @@ Todo o catálogo está sempre disponível para todos (não há desbloqueio de ev
   6. acerto.
 
 #### 7.1.3 Eventos do 21
-> *Revisado em 23/12/2026:* a partir da versão de regras 10, o 21 **sai do relógio de caos**. As dez cartas são jogadas da mão, na própria vez, e valem na hora; os efeitos, as raridades e o ritmo nas salas estão na spec da onda 1 §11.2. A tabela abaixo descreve as regras até a versão 9.
+> *Revisado em 23/12/2026 (versão de regras 10):* o 21 **não usa mais o relógio de caos**. As dez cartas são jogadas da mão, na própria vez, e valem na hora, também na última rodada. A tabela resume; as regras completas, as melhoradas, os bots e o ritmo nas salas (1 carta na 2ª rodada e mais 1 a cada 3) estão na spec da onda 1 §11.2.
 
-| Evento | Raridade | Gatilho | Duração | Efeito |
-|---|---|---|---|---|
-| **Limite móvel** | comum | aleatório | 1 | O alvo vira **19 ou 25** (sorteado e anunciado junto). O dealer para em **alvo − 4** (15 ou 21). "Natural" = 2 cartas somando o alvo (**com alvo 25 não existe natural**). Estoura quem passa do alvo. |
-| **Carta amaldiçoada** | rara | aleatório | 3 | Uma carta secreta do sapato fica marcada. Quem a recebe **paga 1 aposta extra** no acerto daquela mão, mesmo vencendo. Se o dealer a recebe, nada acontece. Se não sair até expirar, a marca some. A identidade da carta só é revelada quando ela é distribuída. |
-| **Dealer bêbado** | comum | aleatório | 1 | A variante é sorteada **e anunciada** junto com o evento: "pede até 18" (para em 18+) ou "para no 15" (para em 15+). |
-| **Seguro de estouro** | rara | aleatório | 0 (instantâneo: concede o uso, que fica guardado até o fim da partida sem ocupar vaga de evento ativo) | Cada jogador ganha **1 uso**, no máximo 1 por partida: descarta a **última carta recebida**, enquanto ainda não tiver parado. Jogada da mão (`owner_benefits`), só quem jogou ganha o uso. |
-| **Draft** (meta) | — | 1× no terço do meio | — | §5.5 |
-
-Incompatibilidades: nenhuma entre os 4 do 21. Desde a F2 os quatro usam o gatilho aleatório (relógio de caos, §5.1); até a F1 eram a cada 3, 4 e 5 rodadas e "quando alguém estoura".
+| Carta | Raridade | Para quem | Efeito |
+|---|---|---|---|
+| **Limite móvel** | rara | a mesa toda, nesta rodada | Quem joga escolhe **19 ou 25** como o limite. O dealer para em **limite − 4** (15 ou 21). Toda mão passa a contar por ele na hora, também as que já pararam. Nenhuma mão paga como blackjack. |
+| **Carta amaldiçoada** | comum | a mesa toda, por 3 rodadas | Uma carta secreta do sapato fica marcada. Quem a recebe **paga 1 aposta extra** no acerto daquela mão, mesmo vencendo. Se o dealer a recebe, nada acontece. A identidade da carta só é revelada quando ela é distribuída. |
+| **Dealer bêbado** | comum | a mesa toda, nesta rodada | Quem joga escolhe: "pede até 18" (para em 18+) ou "para no 15" (para em 15+). |
+| **Seguro de estouro** | rara | quem joga | Jogada quando uma carta estoura a mão: essa última carta volta ao sapato. |
+| **Rodada de gala** | comum | uma mão de quem joga | Se ela vencer, paga 2:1. |
+| **Bandeira branca** | comum | quem joga | Com as 2 primeiras cartas: desiste da mão e recebe metade da aposta. |
+| **Divisão livre** | comum | quem joga | Com as 2 primeiras cartas, mesmo diferentes: divide, e nesta rodada pode dividir de novo, até 4 mãos. |
+| **Carta virada** | rara | quem joga | Só quem joga vê a carta escondida do dealer. |
+| **Regra dos cinco** | rara | uma mão de quem joga | Se ela chega a 5 cartas sem estourar, vence na hora. |
+| **Curinga** | lendária | uma mão de quem joga | A próxima carta dela é um curinga: vale de 1 a 11, o que der o melhor total. |
+| **Draft** (meta) | — | — | 1× no terço do meio (§5.5). |
 
 #### 7.1.4 Pontos de regra do 21
 `blackjack.target` · `blackjack.dealer_stand_threshold` · `blackjack.dealer_policy` · `blackjack.natural_definition` · `blackjack.on_card_dealt` · `blackjack.settle_adjustments` · `blackjack.player_abilities`
@@ -289,7 +293,7 @@ Incompatibilidades: nenhuma entre os 4 do 21. Desde a F2 os quatro usam o gatilh
 - **Estratégia básica parametrizada pelo alvo e pela política do dealer** (limite normal, alvo − 4, bêbado 18 ou 15): as tabelas são geradas por cálculo de valor esperado para cada combinação e ficam em cache.
 - Usam o seguro de estouro quando estouram.
 - Apostam uma fração fixa do stack.
-- Jogam cartas da mão por heurísticas simples. Exemplo: *Limite móvel* quando estão atrás no placar e restam poucas rodadas.
+- Jogam as cartas da mão na própria vez, por heurísticas simples (spec da onda 1 §11.2, coluna Bot). Exemplo: *Limite móvel* 19 quando outra cadeira já parou com 20 ou 21.
 
 #### 7.1.6 Informação oculta no 21
 A carta fechada do dealer, a ordem do sapato e a identidade da carta amaldiçoada **nunca** aparecem em `view()` antes do momento em que se tornam públicas. A seed só é revelada no fim.

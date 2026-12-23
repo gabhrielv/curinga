@@ -150,29 +150,16 @@
     "plays": "Cartas jogadas nesta rodada",
     "chaosHand": "Suas cartas de caos",
     "draftStake": "Em jogo no draft",
-    "insurance": "Seguros: {{count}}",
     "chaosCards_one": "{{count}} carta de caos",
     "chaosCards_other": "{{count}} cartas de caos",
     "table": {
       "print": {
         "natural": "BLACKJACK PAGA 3 PARA 2",
-        "twoCards": "{{target}} EM DUAS PAGA 3 PARA 2",
-        "noNatural": "ALVO {{target}} · SEM BLACKJACK",
         "limit": "LIMITE {{target}} · SEM BLACKJACK",
         "stands": "O DEALER PARA EM {{n}}",
         "drunkHits": "O DEALER PEDE ATÉ {{n}}",
         "drunkStands": "O DEALER PARA NO {{n}}",
-        "box": "CRUPIÊ",
-        "naturalGala": "BLACKJACK PAGA 3 PARA 1",
-        "twoCardsGala": "{{target}} EM DUAS PAGA 3 PARA 1",
-        "gala": "VITÓRIA PAGA 2 PARA 1",
-        "galaShort": "VITÓRIA 2 PARA 1",
-        "surrender": "RENDIÇÃO: METADE DE VOLTA",
-        "surrenderShort": "RENDIÇÃO",
-        "freeSplit": "DIVIDE QUAISQUER DUAS · ATÉ 4 MÃOS",
-        "freeSplitShort": "DIVISÃO LIVRE",
-        "five": "5 CARTAS SEM ESTOURAR VENCEM",
-        "fiveShort": "5 CARTAS VENCEM"
+        "box": "CRUPIÊ"
       },
       "house": "Crupiê",
       "bet": "Aposta {{amount}}",
@@ -196,8 +183,8 @@
       "face": {
         "moving_target": {
           "name": "Limite móvel",
-          "line1": "O alvo vira",
-          "line2": "19 ou 25"
+          "line1": "O limite da mesa",
+          "line2": "vira 19 ou 25"
         },
         "cursed_card": {
           "name": "Amaldiçoada",
@@ -211,18 +198,18 @@
         },
         "bust_insurance": {
           "name": "Seguro",
-          "line1": "Devolve a última",
-          "line2": "carta, uma vez"
+          "line1": "Estourou? A carta",
+          "line2": "volta ao sapato"
         },
         "gala_round": {
           "name": "Rodada de gala",
-          "line1": "Toda vitória",
+          "line1": "Se a mão vencer,",
           "line2": "paga 2 para 1"
         },
         "white_flag": {
           "name": "Bandeira branca",
-          "line1": "Render-se devolve",
-          "line2": "meia aposta"
+          "line1": "Rende a mão: meia",
+          "line2": "aposta volta"
         },
         "free_split": {
           "name": "Divisão livre",
@@ -231,8 +218,8 @@
         },
         "face_up": {
           "name": "Carta virada",
-          "line1": "A carta escondida",
-          "line2": "vem aberta"
+          "line1": "Você vê a carta",
+          "line2": "escondida"
         },
         "five_card_rule": {
           "name": "Regra dos cinco",
@@ -241,8 +228,8 @@
         },
         "joker": {
           "name": "Curinga",
-          "line1": "A 1ª carta vale",
-          "line2": "de 1 a 11"
+          "line1": "A próxima carta",
+          "line2": "vale de 1 a 11"
         }
       },
       "act": {
@@ -265,82 +252,38 @@
       "plays": "Joga {{name}}",
       "event": {
         "moving_target": {
-          "name": "Limite móvel {{target}}",
-          "shortLow": "Alvo {{target}} · o dealer para em {{stand}}",
-          "shortHigh": "Alvo {{target}} · sem blackjack",
-          "tiny": "Alvo {{target}}",
-          "lineLow": "alvo {{target}}",
-          "lineHigh": "alvo {{target}}, sem blackjack"
+          "name": "Limite móvel {{target}}"
         },
         "drunk_dealer": {
-          "name": "Dealer bêbado {{threshold}}",
-          "shortHits": "Ele pede até {{threshold}} nesta rodada",
-          "shortStands": "Ele para no {{threshold}} nesta rodada",
-          "tiny": "Bêbado {{threshold}}",
-          "lineHits": "o dealer pede até {{threshold}}",
-          "lineStands": "o dealer para no {{threshold}}"
+          "name": "Dealer bêbado {{threshold}}"
         },
         "cursed_card": {
-          "name": "Carta amaldiçoada",
-          "short": "Quem pegar a carta marcada paga +1",
-          "tiny": "Carta marcada",
-          "line": "carta marcada no sapato"
+          "name": "Carta amaldiçoada"
         },
         "bust_insurance": {
-          "name": "Seguro de estouro",
-          "short": "Um uso: devolve a última carta",
-          "tiny": "Seguro",
-          "line": "um uso de seguro"
+          "name": "Seguro de estouro"
         },
         "gala_round": {
-          "name": "Rodada de gala",
-          "short": "Toda vitória paga 2 para 1",
-          "tiny": "Gala",
-          "line": "vitória paga 2 para 1"
+          "name": "Rodada de gala"
         },
         "white_flag": {
-          "name": "Bandeira branca",
-          "short": "Render-se devolve meia aposta",
-          "tiny": "Rendição",
-          "line": "meia aposta de volta"
+          "name": "Bandeira branca"
         },
         "free_split": {
-          "name": "Divisão livre",
-          "short": "Divide quaisquer duas, até 4 mãos",
-          "tiny": "Divisão livre",
-          "line": "divide quaisquer duas"
+          "name": "Divisão livre"
         },
         "face_up": {
           "name": "Carta virada",
-          "short": "A carta escondida vem aberta",
-          "shortMine": "Só você vê a carta escondida",
-          "shortOther": "Um jogador vê a carta escondida",
-          "tiny": "Carta virada",
-          "line": "a carta do dealer aberta"
+          "shortMine": "Só você vê a carta escondida"
         },
         "five_card_rule": {
-          "name": "Regra dos cinco",
-          "short": "5 cartas sem estourar vencem",
-          "tiny": "5 cartas",
-          "line": "5 cartas vencem"
+          "name": "Regra dos cinco"
         },
         "joker": {
-          "name": "Curinga",
-          "short": "A 1ª carta de cada um é um curinga",
-          "shortMine": "A 1ª carta de quem jogou é um curinga",
-          "shortOther": "A 1ª carta de quem jogou é um curinga",
-          "tiny": "Curinga",
-          "line": "a 1ª carta é curinga"
+          "name": "Curinga"
         }
       },
-      "next": "Na próxima: {{name}}",
-      "nextBy": "Na próxima: {{name}} · {{by}}",
-      "nextQueued": " · +{{n}}",
-      "you": "sua",
-      "calm": {
-        "name": "Sem evento",
-        "desc": "A mesa joga as regras da casa"
-      },
+      "calm": "A mesa joga as regras da casa",
       "marked": "Carta marcada para {{name}}",
       "markedMe": "Carta marcada para você",
       "insured": "Seguro: a carta voltou ao sapato",
@@ -393,7 +336,6 @@
         "repeat": "Repetir",
         "clear": "Limpar",
         "bet": "Apostar",
-        "insure": "Seguro",
         "useInsurance": "Usar seguro",
         "skip": "Deixar",
         "yourTurn": "Sua vez",
@@ -403,15 +345,11 @@
         "fullHand": "Toque numa das antigas para descartar",
         "short": "Saldo curto para essa ficha",
         "newStays": "A nova entra; descarte uma das antigas",
-        "pickDesc": "{{rule}}. Vale a partir da próxima rodada.",
         "discardAsk": "Descartar esta carta para ficar com a nova?",
         "keep": "Guardar",
         "play": "Jogar",
         "back": "Voltar",
         "discard": "Descartar",
-        "lastRound": "Na última rodada uma carta não chega a valer",
-        "cardsStay": "Caos desligado: as cartas ficam na mão",
-        "notNow": "Não pode ser jogada agora",
         "chip": "Ficha de {{amount}}",
         "circle": "Seu círculo",
         "takeBack": "Tirar a aposta",
@@ -496,59 +434,57 @@
     }
   },
   "events": {
-    "nextLabel": "Próximo turno:",
-    "by": "jogada por {{name}}",
     "remaining": "{{count}} turno(s)",
     "blackjack": {
       "moving_target": {
         "name": "Limite móvel",
-        "desc": "O alvo vira {{target}} nesta rodada. O dealer para em {{stand}}.",
-        "up": "Você escolhe o alvo: 19 ou 25."
+        "desc": "O limite da mesa vira 19 ou 25 nesta rodada, à sua escolha, também para o dealer. Quem já parou acima dele estoura.",
+        "up": "Escolhe qualquer limite de 19 a 25."
       },
       "cursed_card": {
         "name": "Carta amaldiçoada",
-        "desc": "Uma carta do sapato está marcada. Quem recebê-la paga 1 aposta extra.",
+        "desc": "Marca uma das próximas 15 cartas do sapato por 3 rodadas. Quem a receber paga 1 aposta a mais.",
         "up": "Se o dealer receber a carta amaldiçoada, quem jogou ganha 1 aposta extra."
       },
       "drunk_dealer": {
         "name": "Dealer bêbado",
-        "desc": "O dealer para em {{threshold}} nesta rodada.",
-        "up": "Você escolhe: o dealer pede até 18 ou para no 15."
+        "desc": "O dealer pede até 18 ou para no 15 nesta rodada, à sua escolha, para a mesa toda.",
+        "up": "Vale nesta rodada e na seguinte."
       },
       "bust_insurance": {
         "name": "Seguro de estouro",
-        "desc": "Descarte a última carta recebida uma vez nesta partida.",
-        "up": "Dois usos."
+        "desc": "Quando uma carta estoura a sua mão, ela volta ao sapato e você segue jogando.",
+        "up": "Vale duas vezes nesta mão."
       },
       "gala_round": {
         "name": "Rodada de gala",
-        "desc": "Nesta rodada, toda vitória paga o dobro (2:1; natural 3:1).",
-        "up": "Dura 2 rodadas."
+        "desc": "Se a mão escolhida vencer, paga 2 para 1.",
+        "up": "Paga 3 para 1."
       },
       "white_flag": {
         "name": "Bandeira branca",
-        "desc": "Rendição: com as 2 primeiras cartas, antes de pedir, você desiste da mão e recebe metade da aposta.",
+        "desc": "Com as 2 primeiras cartas, antes de pedir, você rende a mão e recebe metade da aposta.",
         "up": "Também depois de pedir."
       },
       "free_split": {
         "name": "Divisão livre",
-        "desc": "Divide quaisquer 2 primeiras cartas (mesmo diferentes) e divide de novo, até 4 mãos.",
+        "desc": "Divide as suas 2 primeiras cartas, mesmo diferentes, e divide de novo, até 4 mãos.",
         "up": "O Ás dividido joga normal (pode pedir)."
       },
       "face_up": {
         "name": "Carta virada",
-        "desc": "A carta escondida do dealer sai virada para cima.",
-        "up": "Dura 2 rodadas."
+        "desc": "Só você vê a carta escondida do dealer nesta rodada.",
+        "up": "Mostra também a próxima carta do sapato, só para você."
       },
       "five_card_rule": {
         "name": "Regra dos cinco",
-        "desc": "Uma mão com 5 cartas sem estourar vence na hora, 1:1.",
-        "up": "Paga 2:1."
+        "desc": "Se a mão escolhida chegar a 5 cartas sem estourar, vence na hora, 1 para 1.",
+        "up": "Paga 2 para 1."
       },
       "joker": {
         "name": "Curinga",
-        "desc": "A 1ª carta de cada jogador é um curinga: vale de 1 a 11, o que der o melhor total, com qualquer alvo. O dealer não recebe.",
-        "up": "Dura 2 rodadas."
+        "desc": "A próxima carta da mão escolhida é um curinga: vale de 1 a 11, o que der o melhor total.",
+        "up": "As duas próximas."
       }
     },
     "title": "Eventos de caos",

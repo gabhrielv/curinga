@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bellMesh, bladeMesh, bucketMesh, CARD_H, CARD_W, CHIP_H, CHIP_R, cardMesh, chipMesh, coupeMesh, flagClothMesh, flagStaffMesh, MAT, mirrorMesh, netMesh, ribbonMesh, stepMesh, tableMesh, type MeshData } from './mesh'
+import { bladeMesh, CARD_H, CARD_W, CHIP_H, CHIP_R, cardMesh, chipMesh, coupeMesh, flagClothMesh, flagStaffMesh, MAT, mirrorMesh, netMesh, ribbonMesh, stepMesh, tableMesh, type MeshData } from './mesh'
 
 const STRIDE = 9 // position, normal, uv, material
 // spread-free max: a table has too many vertices for Math.max(...list)
@@ -45,14 +45,12 @@ describe('meshes', () => {
     const mats = (m: MeshData) => { const out = new Set<number>(); for (let k = 8; k < m.data.length; k += STRIDE) out.add(m.data[k]!); return out }
     const span = (m: MeshData, axis: number) => { const vs = vertices(m).map((v) => v.p[axis]!); return Math.max(...vs) - Math.min(...vs) }
     const objects: [string, MeshData, number[], number, number][] = [
-      // name, mesh, materials, height, width across x (the mockup's mesh.js: the bottle leans out of the
-      // bucket, the staff leans over, the blade's grip sits behind it, the mirror's handle beside it)
-      ['bucket', bucketMesh().out(), [MAT.brass, MAT.crushed, MAT.lacquer, MAT.goldEdge], 0.71, 0.69],
+      // name, mesh, materials, height, width across x (the mockup's mesh.js: the
+      // staff leans over, the blade's grip sits behind it, the mirror's handle beside it)
       ['coupe', coupeMesh().out(), [MAT.brass], 0.372, 0.45],
       ['flag staff', flagStaffMesh().out(), [MAT.brass], 0.57, 0.81],
       ['blade', bladeMesh().out(), [MAT.brass, MAT.ebony], 0.035, 1.12],
       ['mirror', mirrorMesh().out(), [MAT.brass, MAT.mirror], 0.072, 0.85],
-      ['bell', bellMesh().out(), [MAT.brass], 0.22, 0.2],
     ]
     for (const [name, m, want, h, w] of objects) {
       const vs = vertices(m)

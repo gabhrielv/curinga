@@ -2,7 +2,8 @@ import gsap from 'gsap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as bets from './bets'
 import { makeTable, SCENARIOS, type ScenarioName } from './harness'
-import { chaosKey, chaosPoses, pickPose } from './place'
+import { handPoses, readPose } from './hand'
+import { chaosKey } from './place'
 
 beforeEach(() => { vi.useFakeTimers(); gsap.ticker.remove(gsap.updateRoot) })
 afterEach(() => {
@@ -88,26 +89,17 @@ describe('my chips in the circle while bets are open', () => {
   })
 })
 
-describe('the chaos card I lift', () => {
-  it('stands face up on the stage, and lies back in the fan', async () => {
-    const t = await at('play_card_me', 0)
+describe('the chaos card I read', () => {
+  it('comes up at the left, and lies back among the others', async () => {
+    const t = await at('play_two_types', 0)
     const c = t.scene.layout!, card = () => t.scene.world.cards.get(chaosKey(1))!
     const near = (p: number[]) => p.map((x) => expect.closeTo(x, 6))
     bets.pick(t.stage, 1)
     await t.playAll()
-    expect(card().p).toEqual(near(pickPose(c).p))
+    expect(card().p).toEqual(near(readPose(c).p))
     bets.pick(t.stage, null)
     await t.playAll()
-    const fan = chaosPoses(c, t.scene.model!, t.scene.words.format(1000).length)
-    expect(card().p).toEqual(near(fan[1]!.p))
-  })
-
-  it('played from the stage, it flies to the cartouche and the stage is free', async () => {
-    const t = await at('play_card_me', 0)
-    bets.pick(t.stage, 0)
-    await t.feed([view('play_card_me', 1)])
-    expect(t.beats.filter((b) => b.step === 'played').map((b) => b.cards)).toEqual([['blackjack.moving_target']])
-    expect(t.scene.table!.picked).toBeNull()
-    expect([...t.scene.world.cards.keys()].filter((k) => k.startsWith('x'))).toEqual(['x0'])
+    const rest = handPoses(c, t.scene.model!, { open: false, picked: null, ask: null })
+    expect(card().p).toEqual(near(rest[1]!.p))
   })
 })

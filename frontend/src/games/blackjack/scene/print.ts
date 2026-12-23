@@ -1,8 +1,8 @@
-/** The felt's printing: the crupiê's box, my circle, and three arcs with the round's rule, as the view
- * gives it (spec §5.3; DESIGN.md §12): the natural's line, the dealer's, and a third that stays empty
- * until an event adds a rule to the table. What an event changed prints in mint, the rest in gold,
- * and so do the marks an event prints round my circle. The sheet is a canvas the renderer lays over
- * the felt: its red is the gold ink, its green the mint letters. */
+/** The felt's printing: the crupiê's box, my circle, and two arcs with the round's rule, as the view
+ * gives it (spec §5.3; DESIGN.md §12): the natural's line and the dealer's. What a collective card
+ * changed prints in mint, the rest in gold; the marks my own cards print round my circle are mint too.
+ * The sheet is a canvas the renderer lays over the felt: its red is the gold ink, its green the mint
+ * letters. */
 
 import type { PrintRect } from '../../kit/render/frame'
 import type { Vec2 } from '../../kit/render/math'
@@ -15,55 +15,37 @@ export interface PrintLine { text: string; ink: 'gold' | 'mint' }
 export interface PrintWords {
   /** "BLACKJACK PAGA 3 PARA 2" */
   natural: string
-  /** The Rodada de gala's: "BLACKJACK PAGA 3 PARA 1". */
-  naturalGala: string
-  /** A lower target: "19 EM DUAS PAGA 3 PARA 2". */
-  twoCards(target: number): string
-  /** A lower target in the Rodada de gala: "19 EM DUAS PAGA 3 PARA 1". */
-  twoCardsGala(target: number): string
-  /** A higher target has no natural: "ALVO 25 · SEM BLACKJACK". */
-  noNatural(target: number): string
-  /** The same under the own-turn rules, where no limit leaves a blackjack. */
+  /** A Limite móvel, played once the naturals are dealt, leaves none: "LIMITE 19 · SEM BLACKJACK". */
   limit(target: number): string
   /** "O DEALER PARA EM 17" */
   stands(threshold: number): string
   /** The drunk dealer: "O DEALER PEDE ATÉ 18", "O DEALER PARA NO 15". */
   drunkHits(threshold: number): string
   drunkStands(threshold: number): string
-  /** The rule each event adds on the third arc: its line alone, and its short line when two share it. */
-  extra: Record<ExtraRule, [string, string]>
   /** The box's word: "CRUPIÊ". */
   box: string
 }
 
-/** The rules the wave's events add to the table that the felt prints, in the third arc's order. */
-export const EXTRA_RULES = ['gala', 'surrender', 'freeSplit', 'five'] as const
-export type ExtraRule = (typeof EXTRA_RULES)[number]
-/** Which of them are on this round. */
-export type PrintRules = Record<ExtraRule, boolean>
-export const HOUSE_RULES: PrintRules = { gala: false, surrender: false, freeSplit: false, five: false }
+/** The cards of mine that print a mark at my circle, and which of them are on this round. */
+export const CIRCLE_RULES = ['gala', 'freeSplit', 'five'] as const
+export type PrintRules = Record<(typeof CIRCLE_RULES)[number], boolean>
+export const HOUSE_RULES: PrintRules = { gala: false, freeSplit: false, five: false }
 /** What my circle shows of my hands: a free split's extra hands (a small circle each), the cards
  * of my hand in play (a five-card rule's dot each), and which of my `hands` a gala was played for (its
- * pile takes the ring; null: none, or the gala of the whole table). */
+ * pile takes the ring; null: none). */
 export interface PrintMarks { extraHands: number; fiveLit: number; gala: number | null; hands: number }
 export const NO_MARKS: PrintMarks = { extraHands: 0, fiveLit: 0, gala: null, hands: 0 }
 
-export type PrintLines = [PrintLine, PrintLine, PrintLine]
+export type PrintLines = [PrintLine, PrintLine]
 
-/** The three printed lines of a round: the natural's, the dealer's, then the rules an event added
- * (one takes its line, two share their short ones; the engine never has more than two active). Under
- * the own-turn rules a limit played in the middle of the round leaves no blackjack to pay. */
-export function printLines(target: number, threshold: number, drunk: DrunkVariant | null, rules: PrintRules, words: PrintWords, ownTurn = false): PrintLines {
-  const first: PrintLine = target === 21
-    ? { text: rules.gala ? words.naturalGala : words.natural, ink: rules.gala ? 'mint' : 'gold' }
-    : ownTurn ? { text: words.limit(target), ink: 'mint' }
-    : { text: target < 21 ? (rules.gala ? words.twoCardsGala(target) : words.twoCards(target)) : words.noNatural(target), ink: 'mint' }
+/** The two printed lines of a round: the natural's and the dealer's. A limit played in the middle of
+ * the round leaves no blackjack to pay. */
+export function printLines(target: number, threshold: number, drunk: DrunkVariant | null, words: PrintWords): PrintLines {
+  const first: PrintLine = target === 21 ? { text: words.natural, ink: 'gold' } : { text: words.limit(target), ink: 'mint' }
   const second: PrintLine = drunk === 'hit_to_18' ? { text: words.drunkHits(threshold), ink: 'mint' }
     : drunk === 'stand_on_15' ? { text: words.drunkStands(threshold), ink: 'mint' }
     : { text: words.stands(threshold), ink: target === 21 ? 'gold' : 'mint' }
-  const on = EXTRA_RULES.filter((r) => rules[r])
-  const third: PrintLine = { text: on.length === 1 ? words.extra[on[0]!][0] : on.map((r) => words.extra[r][1]).join(' · '), ink: 'mint' }
-  return [first, second, third]
+  return [first, second]
 }
 
 /** A mark printed round my circle: a ring, a filled dot, or a dashed line. */
@@ -81,7 +63,7 @@ function galaSpot(c: Layout, rules: PrintRules, marks: PrintMarks): [number, num
 }
 const PILE_RING = 0.3
 
-/** My circle's print: its two gold rings, then what an event prints on it in mint (the mockup's): the
+/** My circle's print: its two gold rings, then what my cards print on it in mint (the mockup's): the
  * gala's second ring, the free split's cut line and the small circles of my extra hands, the five-card
  * rule's five dots inside its top, lit one per card of my hand in play. */
 export function circleMarks(c: Layout, rules: PrintRules, marks: PrintMarks): Mark[] {
@@ -149,16 +131,15 @@ export function arcPoints(arc: Arc, span: number, n = 14): Vec2[] {
 export interface PrintSheet {
   canvas: HTMLCanvasElement
   rect: PrintRect
-  /** The angle each of the three lines spans (0 for an empty one). */
-  spans: [number, number, number]
+  /** The angle each of the two lines spans. */
+  spans: [number, number]
 }
 
 const FONT = "'Limelight', 'Josefin Sans', Georgia, serif"
 /** Canvas px per world unit. */
 const K = 260
 
-/** Paints the sheet for a layout: the three lines along their arcs (an empty one draws nothing), my
- * circle and its marks, the crupiê's box and its word. Without a 2D canvas (tests) the sheet is blank
+/** Paints the sheet for a layout: the two lines along their arcs, my circle and its marks, the crupiê's box and its word. Without a 2D canvas (tests) the sheet is blank
  * and the spans are estimated. */
 export function paintPrint(lines: PrintLines, c: Layout, words: PrintWords, rules: PrintRules, marks: PrintMarks): PrintSheet {
   const a = TABLE_A + 0.1, b = c.B + 0.1
@@ -170,7 +151,7 @@ export function paintPrint(lines: PrintLines, c: Layout, words: PrintWords, rule
   try { g = canvas.getContext('2d') } catch { /* no 2D canvas */ }
   if (!g) {
     const est = (ch: string, size: number) => (ch === ' ' ? 0.3 : 0.62) * size
-    return { canvas, rect, spans: lines.map((l, i) => (l.text ? arcFit(l.text, c.arcs[i]!, est).span : 0)) as PrintSheet['spans'] }
+    return { canvas, rect, spans: lines.map((l, i) => arcFit(l.text, c.arcs[i]!, est).span) as PrintSheet['spans'] }
   }
   const ctx = g
   ctx.fillStyle = '#000'
@@ -185,7 +166,6 @@ export function paintPrint(lines: PrintLines, c: Layout, words: PrintWords, rule
   }
   const measure = (ch: string, size: number) => { ctx.font = `${size}px ${FONT}`; return ctx.measureText(ch).width }
   const spans = lines.map((line, i) => {
-    if (!line.text) return 0
     const fit = arcFit(line.text, c.arcs[i]!, measure)
     for (const lt of fit.letters) text(lt.ch, lt.x, lt.z, fit.size, line.ink, lt.rot)
     return fit.span

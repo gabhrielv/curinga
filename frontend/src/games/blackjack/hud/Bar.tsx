@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useSecondsLeft } from '../../../design/useSecondsLeft'
 import type { BlackjackActionKind } from '../../../net/protocol'
 import { sound } from '../../kit/audio'
+import { balanceScale } from '../scene/layout'
 
 /** What the bar offers (the mockup's `updateBar`): bets open; my decision; a bust waiting on the
  * insurance; nothing of mine (the plates dim); the match over (a rematch and back to the room). */
@@ -21,8 +22,8 @@ export interface BarProps {
   legal: readonly BlackjackActionKind[]
   twoCards: boolean
   onAction(kind: BlackjackActionKind): void
-  /** Usar seguro under the own-turn rules, where it is a card I play. */
-  onInsure?: () => void
+  /** Usar seguro: the Seguro I hold, played (or the second use of a Seguro+). */
+  onInsure(): void
   onRematch?: () => void
   onLobby?: () => void
   format(n: number): string
@@ -34,8 +35,8 @@ export interface BarProps {
  * The bar of brass and lacquer plates at the foot (spec §5.5, §5.6). Bets open: Repetir while my
  * circle is empty (unlit with no bet before), Limpar in bordeaux once it holds chips, Apostar N lit
  * from the minimum. My decision: Pedir, Parar, Dobrar on two cards only (unlit when not legal),
- * Dividir, Seguro and the ivory Render (Bandeira branca) only when legal. A bust waiting: Usar seguro and Deixar. Every plate follows
- * `you.legal`; the table never decides a rule.
+ * Dividir only when legal. A bust waiting: Usar seguro and Deixar. Every plate follows `you.legal`; the
+ * table never decides a rule.
  */
 export const Bar = forwardRef<HTMLDivElement, BarProps>(function Bar(p, ref) {
   const { t } = useTranslation()
@@ -51,12 +52,10 @@ export const Bar = forwardRef<HTMLDivElement, BarProps>(function Bar(p, ref) {
     plate('bet', <>{k('table.hud.bet')}{p.circle > 0 && <> <b>{p.format(p.circle)}</b></>}</>, p.onBet, { tone: 'primary', disabled: p.circle < p.min })
   } else if (p.mode === 'insure') {
     plate('skip', k('table.hud.skip'), act('accept_bust'), { tone: 'danger' })
-    plate('use', k('table.hud.useInsurance'), p.onInsure ?? act('use_insurance'), { tone: 'mint' })
+    plate('use', k('table.hud.useInsurance'), p.onInsure, { tone: 'mint' })
   } else if (p.mode === 'play') {
     if (has('split')) plate('split', k('split'), act('split'))
     if (p.twoCards) plate('double', k('double'), act('double'), { disabled: !has('double') })
-    if (has('use_insurance')) plate('insure', k('table.hud.insure'), act('use_insurance'), { tone: 'chaos' })
-    if (has('surrender')) plate('surrender', k('surrender'), act('surrender'), { tone: 'ivory' })
     plate('stand', k('stand'), act('stand'), { disabled: !has('stand') })
     plate('hit', k('hit'), act('hit'), { tone: 'primary', disabled: !has('hit') })
   } else if (p.mode === 'over') {
@@ -90,10 +89,11 @@ export function MeLine({ balance, gain, lines, format }: {
   format: (n: number) => string
 }) {
   const { t } = useTranslation()
+  const said = format(balance), scale = balanceScale(said.length)
   return (
     <div className="bj-me">
       <div className="bj-me-row">
-        <span className="bj-bal" aria-label={t('blackjack.table.hud.balance')}>{format(balance)}</span>
+        <span className="bj-bal" aria-label={t('blackjack.table.hud.balance')} style={scale < 1 ? { fontSize: `${1.5 * scale}rem` } : undefined}>{said}</span>
         {gain && <span key={gain.key} className={`bj-gain${gain.v < 0 ? ' neg' : ''}`} aria-hidden>{gain.v > 0 ? `+${format(gain.v)}` : `−${format(-gain.v)}`}</span>}
       </div>
       {lines.length > 0 && <div className="bj-pot">{lines.map((l, i) => <span key={i}><Numbers text={l} /></span>)}</div>}
@@ -109,7 +109,7 @@ export function TurnPill({ label, strong, deadline, bottom, right, warn }: {
   strong?: string
   deadline?: number
   bottom: number
-  /** Its right edge, in px, when something on the felt stands under its place (the white flag). */
+  /** Its right edge, in px, when something on the felt lies under its place (a free split's cards). */
   right?: number
   warn: boolean
 }) {

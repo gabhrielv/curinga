@@ -13,8 +13,8 @@ describe('tierFor', () => {
 
   it('uses the seat delta over the initial bet for split hands with mixed results', () => {
     const split: SeatOutcomeView = { seat: 0, bet: 10, delta: 0, hands: [
-      { cards: ['8S', 'TD'], bet: 10, total: 18, outcome: 'win', cursed: false, cursed_at: null, delta: 10, doubled: false, toll: 0, joker_values: [], refund: 0 },
-      { cards: ['8H', '9C'], bet: 10, total: 17, outcome: 'lose', cursed: false, cursed_at: null, delta: -10, doubled: false, toll: 0, joker_values: [], refund: 0 }] }
+      { cards: ['8S', 'TD'], bet: 10, total: 18, outcome: 'win', cursed: false, cursed_at: null, delta: 10, doubled: false, toll: 0, joker_values: [], refund: 0, multiplier: 1 },
+      { cards: ['8H', '9C'], bet: 10, total: 17, outcome: 'lose', cursed: false, cursed_at: null, delta: -10, doubled: false, toll: 0, joker_values: [], refund: 0, multiplier: 1 }] }
     expect(tierFor(split)).toEqual({ tier: 0, blackjack: false })
   })
 
@@ -40,12 +40,12 @@ describe('detect', () => {
     expect(detect(prev, next, null)).toEqual([expect.objectContaining({ kind: 'round', mine: null, tier: 0 })])
   })
 
-  it('reports my bet, new cards, a bust, a new chaos announcement and a won chaos card', () => {
-    const base = view({ phase: 'playing', seats: [{ ...view().seats[0]!, bet: 10, hands: [{ cards: ['TS', '6H'], bet: 10, total: 16, soft: false, doubled: false, stood: false, busted: false, cursed: false, cursed_at: null, bust_pending: false, surrendered: false, refund: 0, joker_values: [], five_card: false }] }] })
+  it('reports my bet, new cards, a bust, a collective card that comes into play and a won chaos card', () => {
+    const base = view({ phase: 'playing', seats: [{ ...view().seats[0]!, bet: 10, hands: [{ cards: ['TS', '6H'], bet: 10, total: 16, soft: false, doubled: false, stood: false, busted: false, cursed: false, cursed_at: null, bust_pending: false, surrendered: false, refund: 0, joker_values: [], five_card: false, gala: 1, five_pays: 0, jokers_due: 0 }] }] })
     expect(detect(view(), view({ seats: [{ ...view().seats[0]!, bet: 10 }] }), 0)).toContainEqual({ kind: 'bet' })
     const hit = { ...base, seats: [{ ...base.seats[0]!, hands: [{ ...base.seats[0]!.hands[0]!, cards: ['TS', '6H', 'KC'], total: 26, busted: true }] }] }
     expect(detect(base, hit, 0)).toEqual(expect.arrayContaining([{ kind: 'deal' }, { kind: 'bust' }]))
-    const announced = { ...base, events: { active: [], pending: [{ id: 'blackjack.drunk_dealer', params: {}, owner: null, remaining: 1 }] } }
+    const announced = { ...base, events: { active: [{ id: 'blackjack.drunk_dealer', params: {}, owner: 1, remaining: 1 }] } }
     expect(detect(base, announced, 0)).toContainEqual({ kind: 'chaos', id: 'blackjack.drunk_dealer' })
     const won = { ...base, phase: 'over' as const, you: { ...base.you!, chaos_hand: ['blackjack.cursed_card'] } }
     expect(detect(base, won, 0)).toContainEqual({ kind: 'card_won', id: 'blackjack.cursed_card' })

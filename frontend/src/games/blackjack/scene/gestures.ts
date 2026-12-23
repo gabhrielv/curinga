@@ -1,18 +1,19 @@
 /** The casino's signals on the 21's table (spec §5.5, decision 7; the mockup's `onDown`, `onMove` and
  * `onUp`): two quick taps on the felt ask for a card, a sideways swipe over my hand stands, and my pile
- * dragged off the circle doubles, or splits when let go on my pair. Under Bandeira branca a tap on the
- * flag surrenders, and so does the casino's line: my pile drawn flat sideways from my circle (a line
- * begun before surrender was legal does not count). Each one counts only while the
+ * dragged off the circle doubles, or splits when let go on my pair. With a Bandeira branca to play, the
+ * casino's line surrenders: my pile drawn flat sideways from my circle (a line begun before I could
+ * surrender does not count). Each one counts only while the
  * decision is mine and only for what the server lets me do (`legal`): the table never decides a rule.
  * The tray's chips and the undo drag while bets are open are the key targets' (BlackjackEngineTable). */
 
 import { sound } from '../../kit/audio'
 import type { BlackjackScene } from './BlackjackScene'
 
+/** `surrender` plays the Bandeira branca I hold. */
 export type SignalKind = 'hit' | 'stand' | 'double' | 'split' | 'surrender'
 
 export interface GestureOptions {
-  /** What the server lets me do now; empty while the decision is not mine. */
+  /** What the server lets me do now (`surrender`: a Bandeira branca to play); empty while the decision is not mine. */
   legal(): readonly string[]
   act(kind: SignalKind): void
   /** The words over my finger while my pile is dragged (null: none), at a point of the stage in CSS px. */
@@ -70,13 +71,6 @@ export function attachGestures(canvas: HTMLCanvasElement, scene: BlackjackScene,
 
   const onDown = (e: PointerEvent) => {
     const [x, y] = xy(e)
-    // the white flag: a tap on it surrenders (and starts no pair of taps)
-    if (!drag && may('surrender') && scene.overFlag(x, y)) {
-      presses.delete(e.pointerId)
-      lastTap = null
-      o.act('surrender')
-      return
-    }
     presses.set(e.pointerId, { x0: x, y0: y, t0: performance.now(), open: may('hit') })
     if (drag) return
     if ((may('double') || may('split') || may('surrender')) && scene.overCircle(x, y)) {

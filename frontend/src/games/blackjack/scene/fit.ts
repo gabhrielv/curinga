@@ -1,5 +1,5 @@
 /** The 21's footprints on the screen (the camera looks straight down, so the felt's plane is the
- * screen's): every card, plate, medallion, chip, token and object the table lays down, and the boxes
+ * screen's): every card, plate, medallion, chip and object the table lays down, and the boxes
  * the HUD takes over it, for the kit's overlap test (spec §5.4). Things that lie over each other on
  * purpose share an id: the cards of one hand, a seat's tag and its medallion, my two stacks. */
 
@@ -8,11 +8,12 @@ import { CARD_H, CARD_W, CHIP_R, PLATE_D, PLATE_W } from '../../kit/render/mesh'
 import type { Footprint } from '../../kit/scene/fit'
 import type { BlackjackScene } from './BlackjackScene'
 import { TRAY_CHIP } from './build'
+import { handOpen } from './hand'
 import { LABEL, myLines } from './labels'
-import { BALANCE } from './layout'
+import { BALANCE, balanceScale } from './layout'
 import { myPileSlots, myPlateSpots, pillAt, STAKE_KEY } from './place'
 
-/** The HUD's boxes over the table, in CSS px from the mockup's own page: the cartouche with its pill,
+/** The HUD's boxes over the table, in CSS px from the mockup's own page: the cartouche,
  * the corner, the bar's buttons, the balance with its lines, the turn's pill. */
 export const HUD = {
   top: (w: number) => [10, 8, w - 122, 54] as const,
@@ -40,8 +41,10 @@ export function footprints(scene: BlackjackScene): Footprint[] {
     // my hands each on their own (a free split's row lies beside the one in play)
     return place === 0 && m.seats[0]!.hands.length > 1 ? `hand:0:${key.split(':')[1]}` : `hand:${place}`
   }
+  // my chaos cards open to be read lie over the table on purpose
+  const reading = handOpen(m, t)
   for (const card of w.cards.values()) {
-    if (!card.vis) continue
+    if (!card.vis || (reading && group(card.key) === 'chaos')) continue
     const ax = Q.rot(card.q, [1, 0, 0])
     const len = Math.hypot(ax[0], ax[2]) || 1
     out.push(rect(group(card.key), 'card', card.p[0], card.p[2], (CARD_W * card.s) / 2, (CARD_H * card.s) / 2, ax[0] / len, ax[2] / len))
@@ -61,19 +64,18 @@ export function footprints(scene: BlackjackScene): Footprint[] {
     if (!w.signs[LABEL.myHand + sp.h]) continue
     out.push(rect(`myplate:${sp.h}`, 'plate', sp.p[0], sp.p[1], (PLATE_W * k * sp.s) / 2, (PLATE_D * k * sp.s) / 2))
   }
-  // my chips, the tray, the tokens
+  // my chips, the tray
   for (const i of myPileSlots(w)) {
     const pile = w.piles.bet[i], g = w.geo[i]
     if (pile && g && pile.shown > 0) out.push(circle('bet', 'chips', g.bet[0], g.bet[1], CHIP_R))
   }
   for (const tr of t.tray) if (tr.n) out.push(circle('tray', 'chips', tr.p[0], tr.p[1], CHIP_R * TRAY_CHIP))
-  for (const tk of t.tokens) out.push(circle(`token:${tk.place}`, 'token', tk.p[0], tk.p[2], 0.17 * tk.s))
   // the shoe and the glass
   out.push(rect('shoe', 'shoe', w.fixed.box[0], w.fixed.box[1], (CARD_W + 0.01) / 2, (CARD_H + 0.01) / 2, Math.cos(w.fixed.boxYaw), -Math.sin(w.fixed.boxYaw)))
   if (t.glass > 0.01) out.push(circle('glass', 'glass', c.glass[0], c.glass[1], 0.276 * t.glass))
   // my gala's coupe and my mirror, by my circle
   if (t.objects.coupe > 0.01) out.push(circle('coupe', 'object', ...c.objects.coupe, 0.225 * 0.95 * t.objects.coupe))
-  if (m.ownTurn && t.objects.mirror > 0.01) out.push(circle('mirror', 'object', ...c.objects.myMirror, 0.3 * 0.7 * t.objects.mirror))
+  if (t.objects.mirror > 0.01) out.push(circle('mirror', 'object', ...c.objects.mirror, 0.3 * 0.7 * t.objects.mirror))
   // the HUD's boxes, from CSS px
   const W = c.size.w, H = c.size.h
   const hud = (id: string, [x, y, bw, bh]: readonly [number, number, number, number]) => {
@@ -87,9 +89,10 @@ export function footprints(scene: BlackjackScene): Footprint[] {
     const me = m.seats[0]!
     const lines = myLines(m, 10, scene.words)
     const balY = H - (lines.length > 1 ? 146 : 126)
-    hud('balance', [BALANCE.left, balY, scene.words.format(me.chips).length * BALANCE.char, 24])
+    const chars = scene.words.format(me.chips).length
+    hud('balance', [BALANCE.left, balY, chars * BALANCE.char * balanceScale(chars), 24])
     if (lines.length) hud('balance', [14, balY + 26, Math.max(...lines.map((l) => l.length)) * HUD.letter, 20 * lines.length])
-    const pill = pillAt(c, { hands: me.hands.length, playing: m.phase === 'playing', extra: m.marks.extraHands > 0, flag: m.rules.surrender })
+    const pill = pillAt(c, { hands: me.hands.length, playing: m.phase === 'playing', extra: m.marks.extraHands > 0 })
     if (m.betting || m.turn?.place === 0) hud('turn', [W - HUD.turn[0] - (pill.right ?? 10), H - pill.bottom - HUD.turn[1], HUD.turn[0], HUD.turn[1]])
   }
   return out

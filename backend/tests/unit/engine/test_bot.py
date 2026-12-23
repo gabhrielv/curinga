@@ -8,7 +8,17 @@ from app.engine.blackjack.cards import hand_total, points
 from app.engine.blackjack.rules import BlackjackRules
 from app.engine.blackjack.state import BlackjackConfig, EventsMode, Phase
 from app.engine.bots.blackjack import decide
-from app.engine.bots.blackjack_strategy import dealer_outcomes, hand_value, hit_ev, stand_ev
+from app.engine.bots.blackjack_strategy import (
+    best_ev,
+    dealer_outcomes,
+    dealer_outcomes_from,
+    five_card_hit_ev,
+    hand_value,
+    hit_ev,
+    split_ev,
+    stand_ev,
+    stand_ev_vs,
+)
 
 R = BlackjackRules()
 RANKS = "A23456789T"
@@ -85,55 +95,6 @@ def test_bots_play_full_matches_with_legal_actions_only(match: int) -> None:
         assert moved, "no bot could move"
 
 
-# ---------------------------------------------------------------- the wave 1 cards (Task 6)
-from dataclasses import replace  # noqa: E402
-from typing import Any  # noqa: E402
-
-from app.engine.blackjack.events import (  # noqa: E402
-    FACE_UP,
-    FIVE_CARD_RULE,
-    FREE_SPLIT,
-    GALA_ROUND,
-    JOKER_CARD,
-    MOVING_TARGET,
-    WHITE_FLAG,
-)
-from app.engine.blackjack.state import Action, BlackjackState  # noqa: E402
-from app.engine.bots.blackjack_strategy import (  # noqa: E402
-    best_ev,
-    dealer_outcomes_from,
-    double_ev,
-    five_card_hit_ev,
-    split_ev,
-    stand_ev_vs,
-)
-from app.engine.catalog import WAVE1_CATALOG  # noqa: E402
-from app.engine.events.catalog import ActiveEvent  # noqa: E402
-
-RW = BlackjackRules(WAVE1_CATALOG)
-
-
-def wave_table(seats: int = 1, **cfg: Any) -> BlackjackState:
-    return RW.setup(BlackjackConfig(seats=seats, **cfg), bytes(16))
-
-
-def rigged(state: BlackjackState, *cards: str) -> BlackjackState:
-    return replace(state, shoe=tuple(cards) + ("2C",) * 60, shoe_pos=0, curse_index=None)
-
-
-def with_active(state: BlackjackState, *card_ids: str) -> BlackjackState:
-    events = tuple(ActiveEvent(card_id, {}, None, 1) for card_id in card_ids)
-    return replace(state, scheduler=replace(state.scheduler, active=events))
-
-
-def played(state: BlackjackState, *moves: str) -> BlackjackState:
-    """Seat 0 bets 100 and makes ``moves``."""
-    state = RW.apply(state, Action("bet", 0, amount=100)).state
-    for move in moves:
-        state = RW.apply(state, Action(move, 0)).state  # type: ignore[arg-type]
-    return state
-
-
 def test_dealer_outcomes_from_any_start() -> None:
     assert dealer_outcomes(10, 17, 21) == dealer_outcomes_from(10, 0, 17, 21)
     assert dealer_outcomes(1, 17, 21) == dealer_outcomes_from(1, 1, 17, 21)
@@ -153,128 +114,3 @@ def test_split_ev_is_twice_the_mean_best_of_one_card_plus_a_draw() -> None:
     draws = [(p, 1 / 13) for p in range(1, 10)] + [(10, 4 / 13)]
     expected = 2 * sum(q * best_ev(10 + p, int(p == 1), 6, 17, 21) for p, q in draws)
     assert split_ev(10, 6, 17, 21) == pytest.approx(expected)
-
-
-def test_bot_surrenders_a_hard_16_against_a_ten_under_the_white_flag() -> None:
-    state = played(rigged(with_active(wave_table(), WHITE_FLAG), "TS", "TD", "6H", "7C"))
-    assert "surrender" in RW.legal_actions(state, 0)
-    assert decide(RW.view(state, 0)) == {"kind": "surrender"}
-    state = played(rigged(with_active(wave_table(), WHITE_FLAG), "TS", "TD", "9H", "7C"))
-    assert decide(RW.view(state, 0)) == {"kind": "stand"}  # 19 against a ten keeps the hand
-
-
-def test_bot_stands_on_a_known_dealer_bust_card() -> None:
-    cards = ("TS", "TD", "3H", "6C")  # 13 against T + 6 (16, it must draw)
-    blind = played(rigged(wave_table(), *cards))
-    assert decide(RW.view(blind, 0)) == {"kind": "hit"}  # 13 against a ten
-    seen = played(rigged(with_active(wave_table(), FACE_UP), *cards))
-    assert RW.view(seen, 0)["dealer"]["hidden"] == 0
-    assert decide(RW.view(seen, 0)) == {"kind": "stand"}
-
-
-def test_bot_hits_four_cards_for_the_five_card_win() -> None:
-    cards = ("2S", "4C", "3H", "TC", "4D", "6C")  # 2-3-4-6 = 15 with 4 cards, against a 4
-    plain = played(rigged(wave_table(), *cards), "hit", "hit")
-    assert len(plain.seats[0].hands[0].cards) == 4
-    assert decide(RW.view(plain, 0)) == {"kind": "stand"}
-    rule = played(rigged(with_active(wave_table(), FIVE_CARD_RULE), *cards), "hit", "hit")
-    assert decide(RW.view(rule, 0)) == {"kind": "hit"}
-
-
-@pytest.mark.parametrize("upcard", ["6", "T"])
-def test_bot_splits_kq_when_free_split_pays(upcard: str) -> None:
-    state = played(rigged(with_active(wave_table(), FREE_SPLIT), "KS", f"{upcard}D", "QH", "7C"))
-    assert "split" in RW.legal_actions(state, 0)
-    up = points(f"{upcard}D")
-    rest = max(stand_ev(20, up, 17, 21), hit_ev(20, 0, up, 17, 21), double_ev(20, 0, up, 17, 21))
-    expected = "split" if split_ev(10, up, 17, 21) > rest else "stand"
-    assert decide(RW.view(state, 0)) == {"kind": expected}
-
-
-def test_bot_splits_only_aces_and_eights_without_free_split() -> None:
-    eights = played(rigged(wave_table(), "8S", "TD", "8H", "7C"))
-    assert decide(RW.view(eights, 0)) == {"kind": "split"}
-    fives = played(rigged(wave_table(), "5S", "6D", "5H", "7C"))
-    assert decide(RW.view(fives, 0))["kind"] != "split"
-
-
-def test_bot_plays_a_joker_hand_by_its_total() -> None:
-    joker = ActiveEvent(JOKER_CARD, {}, None, 1)
-    state = wave_table()
-    state = replace(state, scheduler=replace(state.scheduler, active=(joker,)))
-    state = played(rigged(state, "6D", "8H", "TC"))  # ** + 8 = 19 (soft), against a 6
-    assert state.seats[0].hands[0].cards == ("**", "8H")
-    assert decide(RW.view(state, 0)) == {"kind": "stand"}
-
-
-def test_bot_bets_double_when_gala_is_active() -> None:
-    assert decide(RW.view(wave_table(), 0)) == {"kind": "bet", "amount": 50}
-    assert decide(RW.view(with_active(wave_table(), GALA_ROUND), 0)) == {
-        "kind": "bet",
-        "amount": 100,
-    }
-
-
-def betting(card: str, mine: int, theirs: int, round_no: int = 1) -> dict[str, Any]:
-    """Seat 0 holds ``card`` in the betting phase, with ``mine`` chips against ``theirs``."""
-    state = wave_table(seats=2, events_mode=EventsMode.CHOSEN, initial_hands=((card,), ()))
-    seats = (replace(state.seats[0], chips=mine), replace(state.seats[1], chips=theirs))
-    return RW.view(replace(state, seats=seats, round_no=round_no), 0)
-
-
-@pytest.mark.parametrize(
-    ("card", "mine", "theirs", "round_no", "plays"),
-    [
-        (GALA_ROUND, 500, 1000, 1, True),  # behind
-        (GALA_ROUND, 1000, 500, 1, False),
-        (WHITE_FLAG, 1000, 500, 1, True),  # leading
-        (WHITE_FLAG, 500, 1000, 1, False),
-        (FREE_SPLIT, 500, 1000, 8, False),  # never
-        (FACE_UP, 1000, 500, 7, True),  # the last 3 rounds (of 10)
-        (FACE_UP, 500, 1000, 6, False),
-        (FIVE_CARD_RULE, 500, 1000, 1, True),  # behind
-        (FIVE_CARD_RULE, 1000, 500, 1, False),
-        (JOKER_CARD, 500, 1000, 1, True),  # behind
-        (JOKER_CARD, 1000, 950, 1, True),  # within 10% of the leader
-        (JOKER_CARD, 1000, 500, 1, False),
-        (f"{GALA_ROUND}+", 500, 1000, 1, True),  # an upgraded card plays like its base
-    ],
-)
-def test_bot_plays_its_wave_cards_by_the_score(
-    card: str, mine: int, theirs: int, round_no: int, plays: bool
-) -> None:
-    payload = decide(betting(card, mine, theirs, round_no))
-    assert payload is not None
-    assert (payload["kind"] == "play_card") is plays
-
-
-def test_bot_picks_a_choice_for_an_upgraded_card() -> None:
-    view = betting(f"{MOVING_TARGET}+", 500, 1000, 8)  # behind, late
-    payload = decide(view)
-    assert payload is not None and payload["kind"] == "play_card"
-    assert payload["choice"] in view["you"]["card_choices"][payload["index"]]
-    assert payload["choice"] in (19, 25)
-
-
-@given(
-    cards=st.lists(st.sampled_from("A23456789TJQK"), min_size=4, max_size=4),
-    upgraded=st.booleans(),
-)
-def test_bot_always_answers_a_legal_payload_with_surrender_or_split_legal(
-    cards: list[str], upgraded: bool
-) -> None:
-    flag = ActiveEvent(WHITE_FLAG, {}, None, 3, upgraded=upgraded)
-    split = ActiveEvent(FREE_SPLIT, {}, None, 2, upgraded=upgraded)
-    state = wave_table()
-    state = replace(state, scheduler=replace(state.scheduler, active=(flag, split)))
-    seat0, dealer_up, seat0b, hole = (f"{rank}S" for rank in cards)
-    state = rigged(state, seat0, dealer_up, seat0b, hole)
-    state = RW.apply(state, Action("bet", 0, amount=100)).state
-    for _ in range(200):  # up to 4 hands, each hitting small cards from the filler
-        if state.phase is not Phase.PLAYING:
-            break
-        legal = RW.legal_actions(state, 0)
-        payload = decide(RW.view(state, 0))
-        assert payload is not None and payload["kind"] in legal
-        state = RW.apply(state, RW.parse_action(0, payload)).state
-    assert state.phase is not Phase.PLAYING

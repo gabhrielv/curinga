@@ -17,12 +17,12 @@ export const REFERENCE_SIZES: readonly (readonly [number, number])[] = [[390, 63
 export const CARD_W = 0.62
 export const CARD_L = 0.87
 /** The HUD's balance, anchored at the screen's left over the bar: where it starts and how wide a
- * character of it is (Limelight, 2.1rem), in CSS px. The felt keeps clear of it. */
-export const BALANCE = { left: 14, char: 13.4 } as const
+ * character of it is (Limelight, 1.5rem), in CSS px. The felt keeps clear of it. */
+export const BALANCE = { left: 14, char: 13.4, room: 74 } as const
+/** How large a balance of this many letters is drawn: a long one shrinks to end before my chaos cards. */
+export const balanceScale = (chars: number): number => Math.min(1, BALANCE.room / (chars * BALANCE.char))
 /** A free split's small circle's radius. */
 const MINI_R = 0.2
-/** My bust insurance token's radius on the felt (the token mesh at 1.5). */
-const TOKEN_R = 0.17 * 1.5
 export const TRAY_DENS = [5, 25, 100, 500] as const
 export type TrayDen = (typeof TRAY_DENS)[number]
 
@@ -70,7 +70,6 @@ export interface Place {
   handRoom: number
   medal: Vec2
   tag: Vec2
-  token: Vec2
 }
 
 export interface Arc { c: Vec2; r: number; size: number }
@@ -94,7 +93,7 @@ export interface Layout {
   /** Card sizes: the crupiê's, a card on the stage, mine. */
   S: { dealer: number; out: number; me: number }
   /** The flow's lines, in design px. */
-  px: { boxLeft: number; boxRight: number; boxTop: number; boxBot: number; plateY: number; goldY: number; mintY: number; extraY: number; zoneTop: number; meY: number; meTop: number; meH: number; barTop: number }
+  px: { boxLeft: number; boxRight: number; boxTop: number; boxBot: number; plateY: number; goldY: number; mintY: number; zoneTop: number; meY: number; meTop: number; meH: number; barTop: number }
   dealer: { cards: Vec2; plate: Vec2; medal: Vec2 }
   /** The printed box: x0, z0 (its bottom), x1, z1 (its top). */
   box: [number, number, number, number]
@@ -109,8 +108,8 @@ export interface Layout {
   places: (Place | null)[]
   placeOf(seat: number): number
   besideBox: boolean
-  /** The natural's line, the dealer's, and a third that stays empty until an event adds a rule. */
-  arcs: [Arc, Arc, Arc]
+  /** The natural's line and the dealer's. */
+  arcs: [Arc, Arc]
   /** The top of the free stage in the middle, under the arcs. */
   stageTop: number
   myStamp: Vec2
@@ -118,32 +117,21 @@ export interface Layout {
    * over the plates of my split's hands (still under the right side's last seat). */
   turnBottom: number
   turnBottomSplit: number
-  toastTop: number
   tray: { den: TrayDen; p: Vec2 }[]
   balance: Vec2
-  /** My bust insurance token: left of my cards' top corner; under my first hand when I split (its
-   * plates take the room above). */
-  seguro: Vec2
-  seguroSplit: Vec2
-  /** My chaos cards: the fan while bets are open, the small stack during a round; the Draft's card in the box. */
-  fan: Vec2
-  /** The stack lies beside my balance, however many characters the balance has. */
-  stackAt(balanceChars: number): Vec2
-  stake: Vec2
-  /** Own-turn rules: my chaos cards lie face up beside my hand (`stack`), or in the middle of my band
-   * while no cards of mine are down (`stackBet`): their size, and how far each lies under the last. */
+  /** My chaos cards lie face up beside my hand (`stack`), or in the middle of my band while no cards of
+   * mine are down (`stackBet`): their size, and how far each lies under the last. */
   stack: Vec2
   stackBet: Vec2
   stackS: number
   stackStep: number
   /** Where a chaos card is read, in design px: from under the crupiê's plate to over my hand. */
   read: { top: number; bot: number }
-  /** The Draft's card under the own-turn rules, larger: where it lies and its size. */
-  stakeBig: { at: Vec2; s: number }
-  /** The wave's chaos objects: the champagne bucket under the shoe, the peek mirror at the crupiê's
-   * medallion, the bell at the shoe's foot, the white flag and the brass blade by my circle; under the
-   * own-turn rules my gala's coupe and my own mirror below it. */
-  objects: { bucket: Vec2; mirror: Vec2; bell: Vec2; flag: Vec2; blade: Vec2; coupe: Vec2; myMirror: Vec2 }
+  /** The Draft's card in the crupiê's box: where it lies and its size. */
+  stake: { at: Vec2; s: number }
+  /** What my own cards stand by my circle: the white flag, the brass blade, the gala's coupe, and the
+   * Carta virada's mirror. */
+  objects: { flag: Vec2; blade: Vec2; coupe: Vec2; mirror: Vec2 }
   /** A free split's extra hands: their small circles in a row over mine, and their radius. */
   mini: [Vec2, Vec2, Vec2]
   miniR: number
@@ -168,9 +156,8 @@ export function compose(size: Size, seats: number, me: number): Layout {
   // the crupiê: the printed box with its cards, the shoe beside it, its plate under it, then the two arcs
   const boxTop = l(70, 92), boxH = l(86, 144), boxBot = boxTop + boxH
   const plateY = boxBot + l(14, 18), goldY = plateY + l(34, 52), mintY = goldY + l(20, 30)
-  // the third arc: empty with the house's rules, an event's rule burns into it in mint (its room is always kept)
-  const extraY = mintY + l(20, 27)
-  const y0 = extraY + l(8, 28)
+  // the middle stage and the others start under the arcs, with room to breathe
+  const y0 = mintY + l(28, 55)
   const barTop = H - 66, meY = barTop - l(46, 70), meH = CARD_L * S.me * PX, meTop = meY - meH / 2 - 8
   // the others
   const sc = l(1.3, 1.5), Lc = CARD_L * sc, Wc = CARD_W * sc, step = Wc * 0.5, pk = l(0.8, 0.9)
@@ -183,7 +170,6 @@ export function compose(size: Size, seats: number, me: number): Layout {
       side, k, beside, top, bottom, sc, Wc, Lc, step, pk,
       cardX: side * (TABLE_A - 0.05 * Lc), firstTop: Z(top + rowH), handRoom: Math.max(Wc, (bottom - top - rowH) / PX),
       medal: [side * (TABLE_A - medR - 0.03), tagZ], tag: [side * (TABLE_A - 2 * medR - 0.08 - plateLen / 2), tagZ],
-      token: [side * (TABLE_A - 2 * medR - 0.16 - plateLen - 0.2), tagZ],
     }
   }
   const col = (side: -1 | 1, n: number, top: number, bottom: number, k0 = 0, gap = 8): Place[] => {
@@ -205,38 +191,28 @@ export function compose(size: Size, seats: number, me: number): Layout {
   for (let d = 1; d < seats; d++) places.push(d <= nl ? left[nl - d]! : right[d - nl - 1]!)
   const boxLeft = besideBox ? 146 : 56, boxRight = 296, bcx = (boxLeft + boxRight) / 2
   const circle = P(326, meY + l(8, 22))
-  // my token stands clear of my first card's left edge, and of the fan's first card (three open, each a little turned)
-  const myLeft = X(225) - (CARD_W * S.me + 0.06), fs = S.me * 0.85
-  const fanLeft = X(225) - 0.62 - ((CARD_W * fs) / 2) * Math.cos(0.12) - ((CARD_L * fs) / 2) * Math.sin(0.12)
   return {
     size, seats, me, s, H, scale, B, t, X, Z, P, S,
-    px: { boxLeft, boxRight, boxTop, boxBot, plateY, goldY, mintY, extraY, zoneTop, meY, meTop, meH, barTop },
+    px: { boxLeft, boxRight, boxTop, boxBot, plateY, goldY, mintY, zoneTop, meY, meTop, meH, barTop },
     dealer: { cards: P(bcx, boxTop + boxH / 2), plate: P(bcx + 36, plateY), medal: P(bcx - 31, plateY) },
     box: [X(boxLeft), Z(boxBot), X(boxRight), Z(boxTop)],
     shoe: P(330, boxTop + 40), glass: P(315, boxBot + 15), bank: P(bcx, boxTop + 22),
     my: { cards: P(225, meY), circle },
     ring: l(0.5, 0.6),
     places, placeOf, besideBox,
-    arcs: [{ c: [0, Z(goldY) + 5.6], r: 5.6, size: l(0.22, 0.27) }, { c: [0, Z(mintY) + 6.4], r: 6.4, size: l(0.18, 0.22) }, { c: [0, Z(extraY) + 7.2], r: 7.2, size: l(0.16, 0.2) }],
+    arcs: [{ c: [0, Z(goldY) + 5.6], r: 5.6, size: l(0.22, 0.27) }, { c: [0, Z(mintY) + 6.4], r: 6.4, size: l(0.18, 0.22) }],
     stageTop: Z(y0 + 10),
     myStamp: P(225, meY - meH / 2 - 26),
     turnBottom: (H - (meY - meH / 2) + 6) * s,
     turnBottomSplit: (H - (meY - meH / 2) + 6 + 12) * s,
-    toastTop: (y0 + 30) * s,
     tray: TRAY_DENS.map((den, k) => ({ den, p: P(27 + k * 43, H - 31) })),
     balance: P(40, barTop - 30),
-    seguro: [Math.min(myLeft, fanLeft) - TOKEN_R - 2 / PX, Z(meY - meH / 2 + 8)],
-    seguroSplit: P(186, meY + 0.4 * meH + 15),
-    fan: P(225, meY),
-    stackAt: (chars) => P(Math.max(132, (BALANCE.left + chars * BALANCE.char) / s + 15), meY + 10),
-    stake: P(boxLeft + 22, boxTop + 34),
     stack: P(120, meY - 2), stackBet: P(214, meY - 2), stackS: l(1.24, 1.36), stackStep: l(0.5, 0.56),
     read: { top: plateY + 16, bot: meTop - 6 },
-    stakeBig: besideBox ? { at: P(boxLeft + 24, boxTop + 40), s: 0.95 } : { at: P(boxLeft + 32, boxTop + 48), s: 1.3 },
+    stake: besideBox ? { at: P(boxLeft + 24, boxTop + 40), s: 0.95 } : { at: P(boxLeft + 32, boxTop + 48), s: 1.3 },
     objects: {
-      bucket: P(336, boxBot + l(48, 60)), mirror: P(boxLeft + 16, plateY + 2), bell: P(309, boxTop + l(62, 70)),
       flag: P(351, meY - l(18, 24)), blade: P(337, meY + l(22, 36)),
-      coupe: P(350, meY + l(38, 58)), myMirror: P(298, meY + l(38, 58)),
+      coupe: P(350, meY + l(38, 58)), mirror: P(298, meY + l(38, 58)),
     },
     mini: [P(301, meTop - 14), P(327, meTop - 14), P(353, meTop - 14)], miniR: MINI_R,
     row: { x: X(168), z: Z(meTop - 8 - (CARD_L * S.out * PX) / 2), sc: S.out, l: -(TABLE_A - 0.05 * Lc) + 0.24 + (Lc / 2) * Math.cos(0.5) + (Wc / 2) * Math.sin(0.5) + 0.06, r: X(301) - MINI_R - 0.1 },

@@ -13,7 +13,7 @@ export const MAT = {
   felt: 0, brass: 1, leather: 2, wood: 3, face: 4, back: 5, chipFace: 6, chipEdge: 7, goldEdge: 9, ivory: 10,
   lacquer: 11, bordeaux: 12, portrait: 13, plate: 14, onyx: 15, ember: 17, carpet: 18, chaosBack: 20, sand: 21,
   ebony: 22, leaf: 23, stamp: 24, paper: 25, emberTip: 26, ash: 27, silk: 28, mirror: 29, glass: 30, whisky: 31, ice: 32, lens: 33,
-  crushed: 34, netSilk: 35, mintSilk: 36,
+  netSilk: 35, mintSilk: 36,
 } as const
 
 export interface MeshData {
@@ -478,33 +478,12 @@ export function leafMesh(): MB {
   return mb
 }
 
-/* ---------- the 21's wave 1 chaos objects: a champagne bucket, a white flag, a brass blade, a peek mirror, a bell ---------- */
+/* ---------- the 21's wave 1 chaos objects: a champagne coupe, a white flag, a brass blade, a peek mirror ---------- */
 
 /** Rodada de gala: a small brass champagne coupe by the hand it pays (the wine in it is the whisky's
  * mesh, scaled). */
 export function coupeMesh(): MB {
   return lathe([{ mat: MAT.brass, pts: [[0, 0], [0.12, 0], [0.13, 0.012], [0.06, 0.03], [0.022, 0.05], [0.02, 0.2], [0.05, 0.23], [0.16, 0.27], [0.215, 0.33], [0.225, 0.37], [0.212, 0.372], [0.2, 0.34], [0.14, 0.29], [0, 0.26]] }], 44)
-}
-
-/** Rodada de gala: a brass bucket with a rolled rim and two ring handles, crushed ice to just under the
- * rim, the bottle leaning out of it (black lacquer, gold foil). */
-export function bucketMesh(): MB {
-  const mb = new MB()
-  lathe([
-    { mat: MAT.brass, pts: [[0, 0], [0.2, 0], [0.215, 0.012], [0.235, 0.12], [0.27, 0.4], [0.285, 0.43], [0.3, 0.445], [0.29, 0.46], [0.275, 0.455]] },
-    { mat: MAT.brass, flip: true, pts: [[0.265, 0.45], [0.25, 0.38], [0.205, 0.06], [0, 0.05]] },
-    { mat: MAT.crushed, pts: [[0.255, 0.395], [0.18, 0.41], [0.08, 0.42], [0, 0.425]] },
-  ], 48, mb)
-  for (const sx of [-1, 1]) {
-    const ring = lathe([{ mat: MAT.brass, pts: [[0.05, -0.012], [0.062, 0], [0.05, 0.012], [0.038, 0], [0.05, -0.012]] }], 20)
-    mb.add(ring, Q.axis(0, 0, 1, Math.PI / 2), [sx * 0.29, 0.36, 0])
-  }
-  const bottle = lathe([
-    { mat: MAT.lacquer, pts: [[0, 0], [0.085, 0], [0.095, 0.03], [0.095, 0.38], [0.07, 0.5], [0.04, 0.56], [0.036, 0.6]] },
-    { mat: MAT.goldEdge, pts: [[0.036, 0.6], [0.042, 0.66], [0.04, 0.76], [0.03, 0.78], [0, 0.785]] },
-  ], 28)
-  mb.add(bottle, Q.mul(Q.axis(0, 1, 0, 0.5), Q.axis(0, 0, 1, -0.62)), [-0.04, 0.06, 0.02])
-  return mb
 }
 
 /** Bandeira branca: a small brass foot, a staff leaning so the camera from above sees the silk, a finial. */
@@ -561,15 +540,6 @@ export function mirrorMesh(): MB {
     { mat: MAT.brass, pts: [[0.032, 0.06], [0.036, 0.2], [0.03, 0.3], [0.02, 0.33], [0, 0.335]] },
   ], 14)
   mb.add(handle, Q.axis(0, 0, 1, -Math.PI / 2), [R + 0.03, 0.025, 0])
-  return mb
-}
-
-/** Curinga: a brass jester's bell hanging from the shoe, and its loop. */
-export function bellMesh(): MB {
-  const mb = new MB()
-  lathe([{ mat: MAT.brass, pts: [[0, 0.17], [0.05, 0.165], [0.085, 0.13], [0.1, 0.085], [0.09, 0.04], [0.06, 0.012], [0.03, 0.004], [0, 0]] }], 32, mb)
-  const loop = lathe([{ mat: MAT.brass, pts: [[0.028, -0.008], [0.036, 0], [0.028, 0.008], [0.02, 0], [0.028, -0.008]] }], 16)
-  mb.add(loop, Q.axis(1, 0, 0, Math.PI / 2), [0, 0.185, 0])
   return mb
 }
 

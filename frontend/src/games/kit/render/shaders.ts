@@ -449,12 +449,6 @@ void main(){
     if (m == 36.) col += vec3(0.04, 0.30, 0.22) * 0.35;   // the chaos's own mint light, no halo
     else { alb *= 0.82; col = col * 0.8 + vec3(0.03, 0.24, 0.18) * (nl * 0.5 + 0.2); }
     col += up * alb * upK * 0.6;
-  } else if (m == 34.) {
-    // ---- crushed ice in the champagne bucket: pale, broken into bright facets
-    float n = vnoise(vW.xz * 70.) * 0.6 + vnoise(vW.xz * 23. + 3.) * 0.4;
-    vec3 alb = vec3(0.62, 0.70, 0.72) * (0.65 + 0.5 * n);
-    vec3 Nf = normalize(N + vec3(vnoise(vW.xz * 50.) - 0.5, 0., vnoise(vW.zx * 50. + 7.) - 0.5) * 0.9);
-    col = alb * (lit * max(dot(Nf, L), 0.) * 0.8 + amb.g * 6. + 0.02) + min(specGGX(Nf, L, V, 0.12, vec3(0.08)) * lit * uLampC, vec3(0.6)) + envSalon(reflect(-V, Nf), 0.2) * 0.12;
   } else if (m == 29.) {
     // ---- the peek mirror: the salon above it, a faint mint cast
     vec3 R = reflect(-V, N);

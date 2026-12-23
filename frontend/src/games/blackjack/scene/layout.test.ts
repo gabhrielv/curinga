@@ -45,7 +45,7 @@ describe("the 21's layout", () => {
     expect(tall.besideBox).toBe(false)
     expect(tall.px.boxLeft).toBe(56)
     expect(tall.places[3]!.top).toBeGreaterThanOrEqual(tall.px.zoneTop)
-    // three fit under the arcs only from 390 x 921 (the third arc keeps its room)
+    // three fit under the arcs only from 390 x 921
     expect(compose(size(390, 920), 6, 0).besideBox).toBe(true)
     expect(compose(size(390, 921), 6, 0).besideBox).toBe(false)
   })
@@ -76,7 +76,7 @@ describe("the 21's layout", () => {
     let last: number[] | null = null
     for (let h = 633; h <= 844; h += 1) {
       const c = compose(size(390, h), 6, 0)
-      const ys = [c.px.boxTop, c.px.boxBot, c.px.plateY, c.px.goldY, c.px.mintY, c.px.extraY, c.px.zoneTop, c.px.meY, c.px.meTop, c.px.barTop, ...c.places.slice(1).flatMap((p) => [p!.top, p!.bottom]), c.S.dealer, c.S.me, c.S.out]
+      const ys = [c.px.boxTop, c.px.boxBot, c.px.plateY, c.px.goldY, c.px.mintY, c.px.zoneTop, c.px.meY, c.px.meTop, c.px.barTop, ...c.places.slice(1).flatMap((p) => [p!.top, p!.bottom]), c.S.dealer, c.S.me, c.S.out]
       if (last) ys.forEach((y, i) => expect(y, `value ${i} at ${h}`).toBeGreaterThanOrEqual(last![i]! - 1e-9))
       last = ys
     }
@@ -86,32 +86,23 @@ describe("the 21's layout", () => {
     expect(b.px.boxTop).toBe(a.px.boxTop)
   })
 
-  it('keeps room for a third arc under the dealer line, the others and the stage under it', () => {
-    // design px: the third arc's lowest point, the top of the others' zone, the top of the stage
-    for (const [h, low, zone, stage, size] of [[633, 244, 248, 262, 0.16], [844, 363, 387, 401, 0.2]] as const) {
-      const c = compose({ w: 390, h }, 6, 0), arc = c.arcs[2]
-      expect(c.px.extraY, `${h}`).toBeCloseTo(low, 9)
-      // the arc bows toward me: its lowest point is its centre less its radius
-      expect(arc.c[1] - arc.r).toBeCloseTo(c.Z(low), 9)
-      expect(arc.r).toBe(7.2)
-      expect(arc.size).toBeCloseTo(size, 9)
+  it('the others and the stage start under the two printed lines', () => {
+    // design px: the top of the others' zone, the top of the stage
+    for (const [h, zone, stage] of [[633, 248, 262], [844, 387, 401]] as const) {
+      const c = compose({ w: 390, h }, 6, 0), low = (k: 0 | 1) => c.arcs[k].c[1] - c.arcs[k].r
       expect(c.px.zoneTop).toBeCloseTo(zone, 9)
       expect(c.stageTop).toBeCloseTo(c.Z(stage), 9)
-      // the three lines go down the felt in order, each under the one before
-      expect(c.arcs[1].c[1] - c.arcs[1].r).toBeLessThan(c.arcs[0].c[1] - c.arcs[0].r)
-      expect(arc.c[1] - arc.r).toBeLessThan(c.arcs[1].c[1] - c.arcs[1].r)
+      // an arc bows toward me: its lowest point is its centre less its radius
+      expect(low(1)).toBeLessThan(low(0))
+      expect(c.stageTop).toBeLessThan(low(1))
     }
   })
 
-  it("places the wave's objects where the mockup has them", () => {
+  it("places what my own cards stand by my circle where the mockup has it", () => {
     for (const [w, h] of REFERENCE_SIZES) {
       const c = compose(size(w, h), 6, 0), [mx, mz] = c.my.circle
       const inFelt = (p: readonly number[]) => Math.abs(p[0]!) < 3.0 && Math.abs(p[1]!) < c.B
-      for (const key of ['bucket', 'mirror', 'bell', 'flag', 'blade'] as const) expect(inFelt(c.objects[key]), `${key} at ${w}x${h}`).toBe(true)
-      // the bucket under the shoe, the bell at its foot, the mirror at the crupiê's medallion's side
-      expect(c.objects.bucket[1]).toBeLessThan(c.shoe[1])
-      expect(c.objects.bell[1]).toBeLessThan(c.shoe[1])
-      expect(c.objects.mirror[0]).toBeLessThan(c.dealer.medal[0])
+      for (const key of ['coupe', 'mirror', 'flag', 'blade'] as const) expect(inFelt(c.objects[key]), `${key} at ${w}x${h}`).toBe(true)
       // the flag above and right of my circle, the blade across its lower right
       expect(c.objects.flag[0]).toBeGreaterThan(mx)
       expect(c.objects.flag[1]).toBeGreaterThan(mz)

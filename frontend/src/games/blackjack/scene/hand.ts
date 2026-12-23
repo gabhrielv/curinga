@@ -1,4 +1,4 @@
-/** My chaos cards under the own-turn rules (rules version 10; DESIGN §12 "The cards on my own turn"):
+/** My chaos cards (DESIGN §12 "The cards on my own turn"):
  * face up on the felt beside my hand, open side by side to read at any moment, one at the left with
  * its panel, and the question of which of my hands a card is for. */
 
@@ -68,12 +68,14 @@ export function handPoses(c: Layout, m: TableModel, look: HandLook): Pose[] {
   return base.map((pose, k) => (k === look.picked ? readPose(c, look.ask !== null) : pose))
 }
 
+/** The design px just over my hands and their plates: three or four have a row of their own above. */
+export const overMine = (c: Layout, hands: number): number => (hands > 2 ? c.px.meTop - 8 - CARD_L * c.S.out * PX - 24 : c.px.meTop - 20)
+
 /** Where the panel stands, in CSS px of the stage: beside the card I read (its middle at `top`), or,
  * asking for a hand, over my hands and their plates (from the bottom). */
 export function panelAt(c: Layout, hands: number, asking: boolean): { left?: number; top?: number; bottom?: number } {
   if (!asking) return { left: (READ_X + READ_W + PANEL_GAP) * c.s, top: readMid(c) * c.s }
-  const over = hands > 2 ? c.px.meTop - 8 - CARD_L * c.S.out * PX - 24 : c.px.meTop - 20
-  return { bottom: (c.H - over) * c.s }
+  return { bottom: (c.H - overMine(c, hands)) * c.s }
 }
 
 /** A look that no longer fits the table closes: my hand of chaos cards changed, or my turn ended. */

@@ -291,48 +291,10 @@ describe('only on my turn, and only what is legal', () => {
   })
 })
 
-describe('Bandeira branca: a tap on the flag, or the casino line drawn behind my bet', () => {
-  // flag_me at my decision: two cards, the white flag standing by my circle
+describe('Bandeira branca in my hand: the casino line drawn behind my bet plays it', () => {
+  // flag_mine_last at my decision: two cards, the Bandeira branca playable
   const FLAG = ['hit', 'stand', 'double', 'surrender'], NO_FLAG = ['hit', 'stand', 'double']
-  const flagMe = () => signals('flag_me', 8, FLAG)
-
-  it('a tap within 30 px of the flag surrenders, only while it is legal, and starts no pair of taps', async () => {
-    const g = await flagMe()
-    const at = g.t.scene.flagPoint()!
-    expect(at).not.toBeNull()
-    g.tap([at[0] + 20, at[1] + 10])
-    expect(g.acts).toEqual(['surrender'])
-    // 40 px off it is the felt; with surrender not legal the flag is only felt
-    const near: [number, number] = [at[0] - 40, at[1] - 10]
-    expect(g.t.scene.overCircle(...near) || g.t.scene.overMyHand(...near)).toBe(false)
-    now += 2000
-    g.tap(near)
-    g.allow(NO_FLAG)
-    now += 2000
-    g.tap(at)
-    expect(g.acts).toEqual(['surrender'])
-    // a tap on the flag, then one on the felt beside it: no Pedir
-    g.allow(FLAG)
-    now += 2000
-    const beside: [number, number] = [at[0] - 35, at[1]]
-    expect(g.t.scene.overFlag(...beside) || g.t.scene.overCircle(...beside) || g.t.scene.overMyHand(...beside)).toBe(false)
-    g.tap(at)
-    now += 100
-    g.tap(beside)
-    expect(g.acts).toEqual(['surrender', 'surrender'])
-    // two such taps on the felt are a Pedir
-    now += 2000
-    g.tap(g.felt)
-    now += 100
-    g.tap([g.felt[0] - 35, g.felt[1]])
-    expect(g.acts).toEqual(['surrender', 'surrender', 'hit'])
-  })
-
-  it('no flag on the table, no flag to tap', async () => {
-    const g = await signals('hit_stand_win', 8, FLAG)
-    expect(g.t.scene.flagPoint()).toBeNull()
-    expect(g.t.scene.overFlag(...g.felt)).toBe(false)
-  })
+  const flagMe = () => signals('flag_mine_last', 11, FLAG)
 
   it('my pile drawn sideways from my circle, past 50 px and under 18 px up or down, surrenders: the label says Render and no chip rides', async () => {
     const g = await flagMe()
@@ -377,10 +339,9 @@ describe('Bandeira branca: a tap on the flag, or the casino line drawn behind my
     expect(g.acts).toEqual(['surrender'])
   })
 
-  it('off my turn neither the flag nor the line fires', async () => {
+  it('off my turn the line does not fire', async () => {
     const g = await flagMe()
     g.allow([])
-    g.tap(g.t.scene.flagPoint()!)
     g.down(g.ring); g.move([g.ring[0] - 60, g.ring[1]]); g.up([g.ring[0] - 60, g.ring[1]])
     expect(g.acts).toEqual([])
   })

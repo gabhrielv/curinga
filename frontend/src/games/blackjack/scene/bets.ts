@@ -127,7 +127,7 @@ export function dropPile(st: Stage, at: Vec3 | null): Promise<void> {
   return Promise.resolve()
 }
 
-/** One of my chaos cards rises to the stage, face up (null: it goes back to the fan). */
+/** One of my chaos cards comes up to be read (null: it goes back among the others). */
 export function pick(st: Stage, index: number | null): void {
   const t = st.t
   if (t.picked === index) return

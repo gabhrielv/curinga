@@ -1,9 +1,9 @@
-"""The 21's chaos cards on their owner's own turn (wave 1 spec §11.2, rules version 10).
+"""The 21's chaos cards on their owner's own turn (wave 1 spec §11.2).
 
 Each seat is dealt cards during the match and plays them on its own turn: they act at once, spend
 no turn and are never announced. The collective ones (``COLLECTIVE``) stay in the scheduler's
 ``active`` events while they last and bend the table's rules through their hooks; the others mark
-only their owner's hand or seat. ``rules.py`` calls in here only under ``own_turn``.
+only their owner's hand or seat.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 
 from app.engine.blackjack.cards import hand_total
 from app.engine.blackjack.events import (
+    BLACKJACK_CARDS,
     BUST_INSURANCE,
     COLLECTIVE,
     CURSE_WINDOW,
@@ -24,11 +25,7 @@ from app.engine.blackjack.events import (
     GALA_ROUND,
     JOKER_CARD,
     MOVING_TARGET,
-    OWN_TURN_CARDS,
     WHITE_FLAG,
-    drunk_params,
-    mark_curse,
-    target_params,
 )
 from app.engine.blackjack.state import (
     Action,
@@ -86,7 +83,7 @@ def _deal_cards(
     if round_no < FIRST_ROUND or (round_no - FIRST_ROUND) % EVERY:
         return state, []
     room = rules.room_cards(state.config)
-    cards = [c.id for c in OWN_TURN_CARDS if c.id in room]
+    cards = [c.id for c in BLACKJACK_CARDS if c.id in room]
     if not cards:
         return state, []
     weights = [RARITY_WEIGHT[rules.catalog.get(card_id).rarity] for card_id in cards]
@@ -196,9 +193,10 @@ def play(
     state = rules.set_seat(state, replace(me, chaos_hand=rest))
     params: dict[str, Any] = {}
     if card == MOVING_TARGET:
-        params = dict(target_params(action.choice))
+        params = {"target": action.choice}
     elif card == DRUNK_DEALER:
-        params = dict(drunk_params(action.choice))
+        variant = "hit_to_18" if action.choice == 18 else "stand_on_15"
+        params = {"variant": variant, "threshold": action.choice}
     made = ChaosPlay(card, seat, params, hand=target, upgraded=plus)
     fact = {"seat": seat, "card_id": card, "hand": target, "upgraded": plus, **params}
     state = replace(state, plays=(*state.plays, made))
@@ -284,8 +282,9 @@ def _collective(rules: BlackjackRules, state: BlackjackState, made: ChaosPlay) -
     active = (*state.scheduler.active, event)
     state = replace(state, scheduler=replace(state.scheduler, active=active))
     if made.card_id == CURSED_CARD:
-        marked: BlackjackState = mark_curse(state, event)
-        return marked
+        at = state.shoe_pos + secret["offset"]  # counted from the next card dealt
+        if at < len(state.shoe):  # with fewer cards left the curse misses
+            state = replace(state, curse_index=at)
     return state
 
 

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { BlackjackView } from '../../net/protocol'
 import { BlackjackTable } from './BlackjackTable'
-import { OWN_SCENARIOS, type OwnScenarioName } from './scene/harness'
+import { SCENARIOS, type ScenarioName } from './scene/harness'
 
 function makeView(overrides: Partial<BlackjackView> = {}): BlackjackView {
   return {
@@ -11,17 +11,18 @@ function makeView(overrides: Partial<BlackjackView> = {}): BlackjackView {
     min_bet: 10,
     dealer: { cards: ['9D'], hidden: 1, total: 9, peeked: false, hole_shown: null },
     seats: [
-      { seat: 0, chips: 990, eliminated: false, bet: 10, insurance_uses: 0, chaos_hand_size: 1, chaos_hand: null, pending_discard: false,
-        hands: [{ cards: ['TS', '6S'], bet: 10, total: 16, soft: false, doubled: false, stood: false, busted: false, cursed: false, cursed_at: null, bust_pending: false, surrendered: false, refund: 0, joker_values: [], five_card: false }] },
-      { seat: 1, chips: 1010, eliminated: false, bet: 10, insurance_uses: 0, chaos_hand_size: 0, chaos_hand: null, pending_discard: false,
-        hands: [{ cards: ['9H', '9C'], bet: 10, total: 18, soft: false, doubled: false, stood: true, busted: false, cursed: false, cursed_at: null, bust_pending: false, surrendered: false, refund: 0, joker_values: [], five_card: false }] },
+      { seat: 0, chips: 990, eliminated: false, bet: 10, chaos_hand_size: 1, chaos_hand: null, pending_discard: false,
+        hands: [{ cards: ['TS', '6S'], bet: 10, total: 16, soft: false, doubled: false, stood: false, busted: false, cursed: false, cursed_at: null, bust_pending: false, surrendered: false, refund: 0, joker_values: [], five_card: false, gala: 1, five_pays: 0, jokers_due: 0 }] },
+      { seat: 1, chips: 1010, eliminated: false, bet: 10, chaos_hand_size: 0, chaos_hand: null, pending_discard: false,
+        hands: [{ cards: ['9H', '9C'], bet: 10, total: 18, soft: false, doubled: false, stood: true, busted: false, cursed: false, cursed_at: null, bust_pending: false, surrendered: false, refund: 0, joker_values: [], five_card: false, gala: 1, five_pays: 0, jokers_due: 0 }] },
     ],
     turn: { seat: 0, hand: 0 },
-    events: { active: [], pending: [] },
+    events: { active: [] },
+    plays: [],
     draft: { enabled: false, stake: null },
     shoe_remaining: 300,
     last_round: null,
-    you: { seat: 0, chaos_hand: ['blackjack.moving_target'], legal: ['hit', 'stand', 'double'], playable_cards: [], bet_limits: { min: 10, max: 990 }, card_choices: [] },
+    you: { seat: 0, chaos_hand: ['blackjack.moving_target'], legal: ['hit', 'stand', 'double'], playable_cards: [], bet_limits: { min: 10, max: 990 }, needs: [{}], next_card: null },
     ...overrides,
   }
 }
@@ -55,27 +56,18 @@ describe('BlackjackTable', () => {
     expect(screen.queryByRole('button', { name: 'Pedir' })).toBeNull() // read-only without onAction
   })
 
-  it('shows the active chaos event in an art deco cartouche and the next one below it', () => {
-    const view = makeView({
-      target: 19,
-      events: {
-        active: [{ id: 'blackjack.moving_target', params: { target: 19 }, owner: 1, remaining: 1 }],
-        pending: [{ id: 'blackjack.drunk_dealer', params: { variant: 'stand_on_15', threshold: 15 }, owner: null, remaining: 1 }],
-      },
-    })
+  it("shows the table's rule in play in an art deco cartouche, with who played it", () => {
+    const view = makeView({ target: 19, events: { active: [{ id: 'blackjack.moving_target', params: { target: 19 }, owner: 1, remaining: 1 }] } })
     render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} />)
     const cartouche = screen.getByRole('region', { name: 'Eventos de caos' })
-    expect(cartouche).toHaveTextContent('Limite móvel')
-    expect(screen.getByText('O alvo vira 19 nesta rodada. O dealer para em 15.')).toBeInTheDocument()
-    expect(screen.getByText('jogada por Bot 2')).toBeInTheDocument()
-    expect(screen.getByText('Próximo turno:')).toBeInTheDocument()
-    expect(screen.getByText('Dealer bêbado')).toBeInTheDocument()
+    expect(within(cartouche).getByText('Limite 19')).toBeInTheDocument()
+    expect(within(cartouche).getByText('Para a mesa toda · Bot 2')).toBeInTheDocument()
     expect(document.querySelector('.neon-glow')).toBeNull()
   })
 
   it('lets you bet within the limits', async () => {
     const onAction = vi.fn()
-    const view = makeView({ phase: 'betting', turn: null, you: { seat: 0, chaos_hand: [], legal: ['bet'], playable_cards: [], bet_limits: { min: 10, max: 200 }, card_choices: [] } })
+    const view = makeView({ phase: 'betting', turn: null, you: { seat: 0, chaos_hand: [], legal: ['bet'], playable_cards: [], bet_limits: { min: 10, max: 200 }, needs: [], next_card: null } })
     render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} onAction={onAction} />)
     await userEvent.click(screen.getByRole('button', { name: '200' }))
     await userEvent.click(screen.getByRole('button', { name: 'Apostar 200' }))
@@ -100,18 +92,6 @@ describe('BlackjackTable', () => {
     expect(stage.className).toMatch(/\boverflow-hidden\b/)
   })
 
-  it('offers to play only the cards the server says are playable', () => {
-    const view = makeView({
-      phase: 'betting', turn: null,
-      you: { seat: 0, chaos_hand: ['blackjack.moving_target', 'blackjack.bust_insurance'], legal: ['bet', 'play_card'],
-        playable_cards: [1], bet_limits: { min: 10, max: 990 }, card_choices: [] },
-    })
-    render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} onAction={vi.fn()} />)
-    const buttons = screen.getAllByRole('button', { name: 'Jogar' })
-    expect(buttons).toHaveLength(1)
-    expect(buttons[0]!.closest('li')).toHaveTextContent('Seguro de estouro')
-  })
-
   it('shows how many chaos cards the others hold, never which', () => {
     const view = makeView()
     view.seats[1] = { ...view.seats[1]!, chaos_hand_size: 2 }
@@ -122,20 +102,11 @@ describe('BlackjackTable', () => {
   it('offers discarding only the older chaos cards when the hand is full', async () => {
     const onAction = vi.fn()
     const hand = ['blackjack.moving_target', 'blackjack.cursed_card', 'blackjack.drunk_dealer', 'blackjack.bust_insurance']
-    const view = makeView({ phase: 'discarding', turn: null, you: { seat: 0, chaos_hand: hand, legal: ['discard_card'], playable_cards: [], bet_limits: { min: 10, max: 990 }, card_choices: [] } })
+    const view = makeView({ phase: 'discarding', turn: null, you: { seat: 0, chaos_hand: hand, legal: ['discard_card'], playable_cards: [], bet_limits: { min: 10, max: 990 }, needs: [{}, {}, {}, {}], next_card: null } })
     render(<BlackjackTable view={view} names={['Ana', 'Bot 2']} onAction={onAction} />)
     expect(screen.getAllByRole('button', { name: 'Descartar' })).toHaveLength(3)
     await userEvent.click(screen.getAllByRole('button', { name: 'Descartar' })[1]!)
     expect(onAction).toHaveBeenCalledWith({ kind: 'discard_card', index: 1 })
-  })
-
-  it('offers Render only when the server allows a surrender, and sends it', async () => {
-    const onAction = vi.fn()
-    const { rerender } = render(<BlackjackTable view={makeView()} names={['Ana', 'Bot 2']} onAction={onAction} />)
-    expect(screen.queryByRole('button', { name: 'Render' })).toBeNull()
-    rerender(<BlackjackTable view={makeView({ you: { ...makeView().you!, legal: ['hit', 'stand', 'surrender'] } })} names={['Ana', 'Bot 2']} onAction={onAction} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Render' }))
-    expect(onAction).toHaveBeenCalledWith({ kind: 'surrender' })
   })
 
   it("shows the Curinga's joker with what it counts", () => {
@@ -163,22 +134,20 @@ describe('BlackjackTable', () => {
     expect(mine.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual(['Mão 1', 'Mão 2', 'Mão 3', 'Mão 4'])
   })
 
-  it('lays the hole card face up under the Carta virada, and says when only I see it', () => {
-    const open = (shown: 'all' | 'you') => makeView({ dealer: { cards: ['9D', '7H'], hidden: 0, total: 16, peeked: true, hole_shown: shown } })
-    const { rerender } = render(<BlackjackTable view={open('all')} names={['Ana', 'Bot 2']} />)
-    const dealer = () => within(screen.getByRole('region', { name: 'Dealer' }))
-    expect(dealer().queryByRole('img', { name: 'carta virada para baixo' })).toBeNull()
-    expect(dealer().getByRole('img', { name: '7 de copas' })).toBeInTheDocument()
+  it('shows me the hole card under my Carta virada, and says only I see it', () => {
+    const { rerender } = render(<BlackjackTable view={makeView()} names={['Ana', 'Bot 2']} />)
     expect(screen.queryByText('Só você vê a carta escondida')).toBeNull()
-    rerender(<BlackjackTable view={open('you')} names={['Ana', 'Bot 2']} />)
-    expect(dealer().getByRole('img', { name: '7 de copas' })).toBeInTheDocument()
+    rerender(<BlackjackTable view={makeView({ dealer: { cards: ['9D', '7H'], hidden: 0, total: 16, peeked: true, hole_shown: 'you' } })} names={['Ana', 'Bot 2']} />)
+    const dealer = within(screen.getByRole('region', { name: 'Dealer' }))
+    expect(dealer.queryByRole('img', { name: 'carta virada para baixo' })).toBeNull()
+    expect(dealer.getByRole('img', { name: '7 de copas' })).toBeInTheDocument()
     expect(screen.getByText('Só você vê a carta escondida')).toBeInTheDocument()
   })
 })
 
-describe('BlackjackTable under the own-turn rules', () => {
+describe('BlackjackTable: the chaos cards', () => {
   const NAMES = ['Bia', 'A Rocha', 'Ana', 'O Maníaco', 'Davi', 'O Pescador']
-  const own = (name: OwnScenarioName, i: number): BlackjackView => structuredClone(OWN_SCENARIOS[name].views.at(i)!)
+  const own = (name: ScenarioName, i: number): BlackjackView => structuredClone(SCENARIOS[name].views.at(i)!)
   const table = (view: BlackjackView) => {
     const onAction = vi.fn()
     return { onAction, ...render(<BlackjackTable view={view} names={NAMES} onAction={onAction} />) }
@@ -207,10 +176,10 @@ describe('BlackjackTable under the own-turn rules', () => {
   })
 
   it('with my hand split, a card asks which hand before it goes; Voltar asks nothing', async () => {
-    const views = OWN_SCENARIOS.gala_split_choice.views
-    const at = views.findIndex((v) => (v.you?.needs?.[0]?.hand?.length ?? 0) > 1)
+    const views = SCENARIOS.gala_split_choice.views
+    const at = views.findIndex((v) => (v.you?.needs[0]?.hand?.length ?? 0) > 1)
     const { onAction } = table(own('gala_split_choice', at))
-    const hands = views[at]!.you!.needs![0]!.hand!
+    const hands = views[at]!.you!.needs[0]!.hand!
     await userEvent.click(card('Rodada de gala').getByRole('button', { name: 'Jogar' }))
     expect(onAction).not.toHaveBeenCalled()
     expect(card('Rodada de gala').getByText('Para qual mão?')).toBeInTheDocument()
@@ -223,7 +192,7 @@ describe('BlackjackTable under the own-turn rules', () => {
   })
 
   it('a bust with the Seguro in hand offers it', async () => {
-    const at = OWN_SCENARIOS.insurance_bust.views.findIndex((v) => v.you?.legal.includes('accept_bust'))
+    const at = SCENARIOS.insurance_bust.views.findIndex((v) => v.you?.legal.includes('accept_bust'))
     const { onAction } = table(own('insurance_bust', at))
     expect(screen.getByRole('button', { name: 'Aceitar estouro' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Usar seguro de estouro' }))
@@ -232,7 +201,7 @@ describe('BlackjackTable under the own-turn rules', () => {
 
   it("lists the table's rules in play and this round's cards, with who played each", () => {
     const view = own('two_collective', 11)
-    view.plays!.push({ id: 'blackjack.face_up', owner: 3, hand: null, params: {}, upgraded: false })
+    view.plays.push({ id: 'blackjack.face_up', owner: 3, hand: null, params: {}, upgraded: false })
     table(view)
     const rules = within(screen.getByRole('region', { name: 'Eventos de caos' }))
     expect(rules.getByText('Dealer bêbado')).toBeInTheDocument()

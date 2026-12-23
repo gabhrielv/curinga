@@ -24,7 +24,6 @@ const short = (id: string) => id.replace('blackjack.', '')
 export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (seat: number) => string = (seat) => `#${seat + 1}`): Words {
   const k = (key: string, o?: Record<string, unknown>) => t(`blackjack.table.${key}`, o)
   const ev = (id: string, key: string, o?: Record<string, unknown>) => k(`event.${short(id)}.${key}`, o)
-  const num = (p: Params, key: string) => Number(p[key] ?? 0)
   const card = (id: string, p: Params) => ev(id, 'name', { target: p.target, threshold: p.threshold })
   const hits = (p: Params) => p.variant === 'hit_to_18'
   const live = (e: LiveEvent): string => {
@@ -42,18 +41,10 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
   return {
     print: {
       natural: k('print.natural'),
-      naturalGala: k('print.naturalGala'),
-      twoCards: (target) => k('print.twoCards', { target }),
-      twoCardsGala: (target) => k('print.twoCardsGala', { target }),
-      noNatural: (target) => k('print.noNatural', { target }),
       limit: (target) => k('print.limit', { target }),
       stands: (n) => k('print.stands', { n }),
       drunkHits: (n) => k('print.drunkHits', { n }),
       drunkStands: (n) => k('print.drunkStands', { n }),
-      extra: {
-        gala: [k('print.gala'), k('print.galaShort')], surrender: [k('print.surrender'), k('print.surrenderShort')],
-        freeSplit: [k('print.freeSplit'), k('print.freeSplitShort')], five: [k('print.five'), k('print.fiveShort')],
-      },
       box: k('print.box'),
     },
     house: k('house'),
@@ -77,23 +68,8 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
       return k(delta < 0 ? 'result.lose' : 'result.push', { amount, chips: left })
     },
     plays: (id) => k('plays', { name: t(`blackjack.table.face.${short(id)}.name`) }),
-    card,
-    short: (id, p, by = null) => {
-      // a card played from a hand serves its owner only: these two say whom
-      if (by !== null && (id === 'blackjack.face_up' || id === 'blackjack.joker')) return ev(id, by === 'me' ? 'shortMine' : 'shortOther')
-      if (id === 'blackjack.moving_target') return ev(id, num(p, 'target') > 21 ? 'shortHigh' : 'shortLow', { target: p.target, stand: num(p, 'target') - 4 })
-      if (id === 'blackjack.drunk_dealer') return ev(id, hits(p) ? 'shortHits' : 'shortStands', { threshold: p.threshold })
-      return ev(id, 'short')
-    },
-    tiny: (id, p) => {
-      if (id === 'blackjack.moving_target') return [ev(id, 'tiny', { target: p.target }), ev(id, num(p, 'target') > 21 ? 'lineHigh' : 'lineLow', { target: p.target })]
-      if (id === 'blackjack.drunk_dealer') return [ev(id, 'tiny', { threshold: p.threshold }), ev(id, hits(p) ? 'lineHits' : 'lineStands', { threshold: p.threshold })]
-      return [ev(id, 'tiny'), ev(id, 'line')]
-    },
-    next: (id, p, by, queued) => k(by === null ? 'next' : 'nextBy', { name: card(id, p), by }) + (queued > 0 ? k('nextQueued', { n: queued }) : ''),
-    you: k('you'),
     me: k('own.you'),
-    calm: [k('calm.name'), k('calm.desc')],
+    calm: k('calm'),
     round: (n, total) => k('own.round', { n, total }),
     ruling: (id, p, left, by) => {
       if (id === 'blackjack.moving_target') return [k('own.limit', { n: p.target }), k('own.limitFor', { by })]
