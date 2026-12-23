@@ -29,6 +29,8 @@ jobs:
             echo "CURINGA_BOT_DELAY_SECONDS=0.1"
             echo "CURINGA_GUESTS_PER_HOUR=1000"
             echo "CURINGA_ROOMS_PER_HOUR=1000"
+            # some runners keep a proxy of their own on 127.0.0.2:443, which clashes with 0.0.0.0:443
+            echo "WEB_BIND=127.0.0.1:"
           } > .env
       - name: Start the full stack (db + api + Caddy/web on https://localhost)
         run: docker compose up -d --build --wait

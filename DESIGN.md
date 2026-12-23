@@ -784,6 +784,10 @@ spec F3 §8, contract `.impeccable/surfaces/frontend-src-games-chess.md`). Code:
 > ("gostei, segue"). They are built by plan `2026-12-01-blackjack-wave1-table`; the block "The
 > wave 1 cards" below and the third arc in the layout are theirs. The upgraded cards' look is in
 > the mockup too, but it ships with the run (F4), since rooms never deal upgrades.
+> **The cards on my own turn** (rules version 10, spec §11.2): the owner closed the rules in a
+> grill and approved the reworked phone mockup on 23/12/2026 ("ta bom"). The block "The cards on
+> my own turn" below is **approved, not built**; once it ships it replaces what it names. Until
+> then the rest of this section describes the table in play.
 
 Approved from the mockup `.superpowers/brainstorm/21-motor/`, built over eight composition
 rounds from 04 to 09/11/2026 (contract `.impeccable/surfaces/frontend-src-games-blackjack.md`,
@@ -1161,6 +1165,54 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     uma", a tap on an old one opens the panel with Voltar / Descartar, and the discarded card
     scorches, rises and fades with embers, mint and a flame ("Seguro descartada"). The new one
     cannot be the one discarded.
+- **The cards on my own turn** (rules version 10; mockup `21-motor`, scenes `N-*`, `C-*` and
+  `L-gala`; approved 23/12/2026, not built yet). It replaces the chaos hand above, the pill "Na
+  próxima", the Render plate, the SEGURO tokens at rest, and the table-wide objects of the
+  individual cards (bucket, warm lamp, bell, third arc). The px are of the 390 px stage, the two
+  values 390 × 633 and 390 × 844.
+  - **My cards on the felt:** face up, never a face-down stack: scale 1.24 to 1.36 (43 to 47 px
+    wide), centred at (120, my cards' centre − 2), or at x 214 while no cards of mine are down.
+    Two or three cascade toward me, 0.5 to 0.56 units apart (closing up past two), so every
+    figure shows. On my turn the playable ones take mint (0.55) and a soft mint light (0.16).
+  - **The card faces:** a figure at 82%, the name in Limelight on up to two lines (48 to 54 px of
+    the 320 × 448 cell), the rule in Josefin 700 as large as its two lines fit (up to 38 px).
+  - **Open to read at any moment**, on anyone's turn: a tap on my cards (30 × 50 px round them)
+    lays them side by side, 98 px wide, 10 px apart, between the crupiê's plate and my hand. A tap
+    on one puts it at the left (104 px wide) with the **panel** beside it (from x 134 to 10 px off
+    the right edge): the name 1.35rem, **the whole rule at 1.06rem (17 px)**, why it cannot be
+    played in mint 0.94rem, then Jogar over Guardar, two variant plates side by side over Guardar
+    ("Limite 19" / "Limite 25", "Pede até 18" / "Para no 15"), or only Voltar. If my turn opens
+    while I read, the panel turns playable in place. Larger reading cards (150 px) were tried and
+    turned down as "exagerado".
+  - **Reading a card in play:** a tap on the cartouche (its active rules in turn), on the tag of a
+    player with a mark, or on the Draft's stake opens the same panel, saying who played it.
+  - **Which hand:** with a split, the hands the card may go to light in mint (0.8), the others dim
+    (−0.45), and a panel above them asks "Para qual mão?" with one plate a hand ("Mão 2 · 12"),
+    three to a row. A tap on the hand or on its plate plays the card. One candidate: no question.
+  - **A new card** (rounds 2, 5 and 8, before the bets): the shoe sends one to each seat, 0.11 s
+    apart; mine stops on the stage 112 px wide for 1.6 s, then lies with the others.
+  - **Another player's card:** its tag says "Joga Rodada de gala", the card rises to the stage
+    (0.5 s), holds 1 s and flies to what it changes (0.5 s, turning mint). While it lasts, a small
+    mint figure stands on that player's medallion. Carta virada never shows the card they saw.
+  - **Where an effect shows:** an individual card marks only its player: Gala a mint ring on that
+    hand's bet and a **brass coupe** at (350, my centre + 38 to 58); Regra dos cinco the five dots;
+    Carta virada the frosted hole card and the hand mirror at (298, my centre + 38 to 58); Divisão
+    livre the blade and the cut line. The dial, the glass, the smoking shoe and the reprinted arcs
+    stay for the three collective cards.
+  - **Limite móvel hits the whole table:** the dial clicks, the arcs burn to "LIMITE 19 · SEM
+    BLACKJACK" and "O DEALER PARA EM 15", then round the U each hand over it busts (0.45 s each,
+    "Estourou · 20") and a made blackjack cools to its new total ("Blackjack cai · 11", 0.6 s).
+  - **The cartouche** keeps the collective rules and who played them ("Limite 19 / Para a mesa
+    toda · Maníaco", "Bêbado 18 + Limite 25"); any play speaks there for 2.8 s. With none on, it
+    reads "Rodada 7 de 10" and the corner's round hides: the round is written once.
+  - **Seguro:** on my bust the bar turns to Deixar / Usar seguro; the card itself flies from my
+    cards over the busted one, strikes the brass token, and both go back to the shoe.
+  - **Bandeira branca:** no Render plate; the finger line from my circle plays the card I hold.
+  - **The bet's chips are bright by light alone.** They lie on the leather, out of the lamp's cone
+    and in the picture's vignette, so while bets are open the tray's chips (1.88 times) add 0.55
+    of their own colour, and the vignette fades out of the bottom strip (from 17% to 10% of the
+    height). Chips in my circle add 0.3. **No ring, border or halo round them** (a gold ring was
+    tried and turned down as "muito feia").
 - **At rest:** the lamp holds still and the kit's slow sheen crosses the brass plates; while
   cursed, the shoe smokes and sparks (not under reduced motion); while drunk, an ice cube turns
   slowly in the whisky. No cigarette, no hourglass, no light marking the turn.
