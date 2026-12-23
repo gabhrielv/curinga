@@ -129,9 +129,14 @@ class BlackjackRules:
             self.ctx(state).transform("blackjack.dealer_stand_threshold", self.target(state) - 4)
         )
 
-    def abilities(self, state: BlackjackState) -> frozenset[str]:
+    def abilities(self, state: BlackjackState, seat: SeatId) -> frozenset[str]:
         """What the table's events let a player do: "surrender" and "surrender_late" (Bandeira
-        branca), "free_split" and "split_aces_play" (Divisão livre)."""
+        branca), "free_split" and "split_aces_play" (Divisão livre). Under the own-turn rules,
+        what the seat's own cards of this round left it (its flag is a card, not an action)."""
+        if self.own_turn:
+            me = state.seats[seat]
+            own = {"free_split": me.free_split, "split_aces_play": me.split_aces_play}
+            return frozenset(name for name, on in own.items() if on)
         return frozenset(self.ctx(state).transform("blackjack.player_abilities", frozenset()))
 
     def _seats_of(self, state: BlackjackState, point: str, seat: SeatId | None) -> bool:
@@ -141,14 +146,18 @@ class BlackjackRules:
 
     def sees_hole(self, state: BlackjackState, seat: SeatId | None) -> bool:
         """Carta virada: the seat sees the dealer's hole card before the dealer turns it over."""
+        if self.own_turn:
+            return seat is not None and 0 <= seat < len(state.seats) and state.seats[seat].sees_hole
         return self._seats_of(state, "blackjack.hole_visible", seat)
 
     def win_multiplier(self, state: BlackjackState) -> int:
         """Rodada de gala: every win pays this many times over (1 without it)."""
         return int(self.ctx(state).transform("blackjack.win_multiplier", 1))
 
-    def five_card_pays(self, state: BlackjackState) -> int:
+    def five_card_pays(self, state: BlackjackState, hand: PlayerHand) -> int:
         """Regra dos cinco: what a 5-card hand at or under the target wins per chip (0 = off)."""
+        if self.own_turn:
+            return hand.five_pays
         return int(self.ctx(state).transform("blackjack.five_card_pays", 0))
 
     # ---------------------------------------------------------------- actions
@@ -183,10 +192,10 @@ class BlackjackRules:
         if state.phase is Phase.PLAYING and state.turn is not None and state.turn[0] == seat:
             hand = me.hands[state.turn[1]]
             if hand.bust_pending:
-                return ("use_insurance", "accept_bust")
+                return self._bust_actions(state, seat, hand)
             kinds = ["hit", "stand"]
             free = self._free_chips(me)
-            abilities = self.abilities(state)
+            abilities = self.abilities(state, seat)
             if len(hand.cards) == 2 and not hand.drew and free >= hand.bet:
                 kinds.append("double")
                 if self._can_split(me, hand, abilities):
@@ -199,6 +208,16 @@ class BlackjackRules:
                 kinds.append("play_card")
             return tuple(kinds)
         return ()
+
+    def _bust_actions(
+        self, state: BlackjackState, seat: SeatId, hand: PlayerHand
+    ) -> tuple[str, ...]:
+        if not self.own_turn:
+            return ("use_insurance", "accept_bust")
+        kinds = ["play_card"] if self.playable_indices(state, seat) else []
+        if hand.insured:
+            kinds.append("use_insurance")
+        return (*kinds, "accept_bust")
 
     def _can_split(self, me: Seat, hand: PlayerHand, abilities: frozenset[str]) -> bool:
         """A pair splits once; under Divisão livre any two cards split, up to 4 hands."""
@@ -214,6 +233,24 @@ class BlackjackRules:
         if "surrender_late" in abilities:
             return True
         return "surrender" in abilities and len(hand.cards) == 2 and not hand.drew
+
+    def can_surrender(self, state: BlackjackState, seat: SeatId, late: bool) -> bool:
+        """Whether the seat's hand in play may take the Bandeira branca (``late``: its upgrade)."""
+        _, hand = self._current(state, seat)
+        abilities = {"surrender", "surrender_late"} if late else {"surrender"}
+        return self._can_surrender(state.seats[seat], hand, frozenset(abilities))
+
+    def can_free_split(self, state: BlackjackState, seat: SeatId) -> bool:
+        """Whether the hand in play may take the Divisão livre: its first two cards, whatever they
+        are, the chips for a second bet and room for one more hand."""
+        me = state.seats[seat]
+        _, hand = self._current(state, seat)
+        return (
+            len(hand.cards) == 2
+            and not hand.drew
+            and len(me.hands) < MAX_HANDS
+            and self._free_chips(me) >= hand.bet
+        )
 
     def decision_key(self, state: BlackjackState, seat: SeatId) -> Hashable:
         return (state.phase, state.round_no, state.turn, state.seats[seat])
@@ -357,6 +394,11 @@ class BlackjackRules:
     def _give(
         self, state: BlackjackState, seat: SeatId, hand_index: int
     ) -> tuple[BlackjackState, list[Fact]]:
+        due = state.seats[seat].hands[hand_index]
+        if due.jokers_due:  # Curinga: a joker, from no shoe
+            hand = replace(due, cards=(*due.cards, JOKER), jokers_due=due.jokers_due - 1)
+            state = self.set_hand(state, seat, hand_index, hand)
+            return state, [Fact("joker_dealt", {"seat": seat})]
         state, card, pos = self._draw(state)
         me = state.seats[seat]
         hand = me.hands[hand_index]
@@ -456,10 +498,13 @@ class BlackjackRules:
         total, _ = hand_total(hand.cards, target)
         facts: list[Fact] = []
         if total > target:
-            if me.insurance_uses > 0:
-                hand = replace(hand, bust_pending=True)
-            else:
-                hand = replace(hand, stood=True, busted=True)
+            hand = replace(hand, bust_pending=True)
+            saves = me.insurance_uses > 0 or (
+                self.own_turn
+                and plays.can_save(self, self.set_hand(state, seat, index, hand), seat)
+            )
+            if not saves:
+                hand = replace(hand, bust_pending=False, stood=True, busted=True)
                 facts.append(Fact("player_busted", {"seat": seat}))
         elif total == target or hand.doubled or self._five_cards(hand, target, state):
             hand = replace(hand, stood=True)
@@ -468,7 +513,8 @@ class BlackjackRules:
     def _five_cards(self, hand: PlayerHand, target: int, state: BlackjackState) -> bool:
         """Regra dos cinco: the hand holds 5 cards at or under the target (it wins at once)."""
         return (
-            self.five_card_pays(state) > 0
+            self.five_card_pays(state, hand) > 0
+            and not hand.busted
             and len(hand.cards) == 5
             and hand_total(hand.cards, target)[0] <= target
         )
@@ -503,38 +549,54 @@ class BlackjackRules:
         return state, facts + more + rest
 
     def _split(self, state: BlackjackState, action: Action) -> tuple[BlackjackState, list[Fact]]:
-        """The current hand becomes two, in its place; each gets one more card."""
-        at, hand = self._current(state, action.seat)
+        self._current(state, action.seat)
         if "split" not in self.legal_actions(state, action.seat):
             raise EngineError("ILLEGAL_ACTION", "you cannot split now")
+        return self.split_hand(state, action.seat)
+
+    def split_hand(self, state: BlackjackState, seat: SeatId) -> tuple[BlackjackState, list[Fact]]:
+        """The current hand becomes two, in its place; each gets one more card. The caller has
+        checked that it may split."""
+        at, hand = self._current(state, seat)
         aces = hand.cards[0][0] == "A"
-        aces_stand = aces and "split_aces_play" not in self.abilities(state)
-        me = state.seats[action.seat]
+        aces_stand = "split_aces_play" not in self.abilities(state, seat)
+        me = state.seats[seat]
         # the cursed card stays marked in the hand it goes to, as that hand's first card
         first, second = (
             PlayerHand(
                 cards=(hand.cards[i],),
                 bet=hand.bet,
                 from_split=True,
-                split_aces=aces,
+                split_aces=self._lone_ace(hand, i, aces),
                 cursed_at=0 if hand.cursed_at == i else None,
             )
             for i in (0, 1)
         )
+        first = replace(
+            first,
+            gala=hand.gala,
+            five_pays=hand.five_pays,
+            jokers_due=hand.jokers_due,
+            insured=hand.insured,
+        )
         hands = (*me.hands[:at], first, second, *me.hands[at + 1 :])
         state = self.set_seat(state, replace(me, hands=hands))
-        facts: list[Fact] = [Fact("hand_split", {"seat": action.seat})]
+        facts: list[Fact] = [Fact("hand_split", {"seat": seat})]
         target = self.target(state)
         for i in (at, at + 1):
-            state, more = self._give(state, action.seat, i)
+            state, more = self._give(state, seat, i)
             facts += more
-            if aces_stand:  # split aces get exactly one card
-                split_hand = state.seats[action.seat].hands[i]
-                state = self.set_hand(state, action.seat, i, replace(split_hand, stood=True))
-            state, more = self._resolve_dealt(state, action.seat, i, target)
+            split_hand = state.seats[seat].hands[i]
+            if aces_stand and split_hand.split_aces:  # a split ace gets exactly one card
+                state = self.set_hand(state, seat, i, replace(split_hand, stood=True))
+            state, more = self._resolve_dealt(state, seat, i, target)
             facts += more
         state, rest = self.advance(state)
         return state, facts + rest
+
+    def _lone_ace(self, hand: PlayerHand, i: int, aces: bool) -> bool:
+        """A half that is a split ace. Until version 10 the first card spoke for both halves."""
+        return hand.cards[i][0] == "A" if self.own_turn else aces
 
     def _surrender(
         self, state: BlackjackState, action: Action
@@ -552,17 +614,30 @@ class BlackjackRules:
     ) -> tuple[BlackjackState, list[Fact]]:
         index, hand = self._current(state, action.seat)
         me = state.seats[action.seat]
+        if self.own_turn:
+            if not hand.bust_pending or not hand.insured:
+                raise EngineError("ILLEGAL_ACTION", "no bust insurance to use here")
+            hand = replace(hand, insured=hand.insured - 1)
+            state = self.set_hand(state, action.seat, index, hand)
+            return self.drop_last_card(state, action.seat)
         if me.insurance_uses <= 0 or len(hand.cards) < 3:
             raise EngineError("ILLEGAL_ACTION", "no bust insurance to use here")
+        state = self.set_seat(state, replace(me, insurance_uses=me.insurance_uses - 1))
+        return self.drop_last_card(state, action.seat)
+
+    def drop_last_card(
+        self, state: BlackjackState, seat: SeatId
+    ) -> tuple[BlackjackState, list[Fact]]:
+        """The bust insurance: the hand in play goes back to what it was before its last card."""
+        index, hand = self._current(state, seat)
         removed = len(hand.cards) - 1
         cursed_at = None if hand.cursed_at == removed else hand.cursed_at
         hand = replace(
             hand, cards=hand.cards[:-1], cursed_at=cursed_at, bust_pending=False, stood=hand.doubled
         )
-        state = self.set_seat(state, replace(me, insurance_uses=me.insurance_uses - 1))
-        state = self.set_hand(state, action.seat, index, hand)
+        state = self.set_hand(state, seat, index, hand)
         state, rest = self.advance(state)
-        return state, [Fact("bust_insurance_used", {"seat": action.seat}), *rest]
+        return state, [Fact("bust_insurance_used", {"seat": seat}), *rest]
 
     def _accept_bust(
         self, state: BlackjackState, action: Action
@@ -629,11 +704,12 @@ class BlackjackRules:
             hands: list[HandOutcome] = []
             for hand in s.hands:
                 five = self._five_cards(hand, target, state)
+                times = hand.gala if self.own_turn else multiplier
                 result = self._settle_hand(
-                    hand, target, dealer_total, dealer_bust, dealer_natural, multiplier
+                    hand, target, dealer_total, dealer_bust, dealer_natural, times
                 )
                 if five:
-                    result = hand.bet * self.five_card_pays(state) * multiplier
+                    result = hand.bet * self.five_card_pays(state, hand) * times
                 toll = hand.bet if hand.cursed else 0
                 hand_delta = result - toll
                 delta += hand_delta
@@ -649,6 +725,7 @@ class BlackjackRules:
                         cursed_at=hand.cursed_at,
                         toll=toll,
                         jokers=tuple(joker_values(hand.cards, target)),
+                        multiplier=hand.gala,
                     )
                 )
                 if result > 0:
@@ -858,7 +935,18 @@ class BlackjackRules:
         return replace(
             state,
             round_no=state.round_no + 1,
-            seats=tuple(replace(s, bet=None, hands=()) for s in state.seats),
+            seats=tuple(
+                replace(
+                    s,
+                    bet=None,
+                    hands=(),
+                    sees_hole=False,
+                    next_seen=None,
+                    free_split=False,
+                    split_aces_play=False,
+                )
+                for s in state.seats
+            ),
             dealer=(),
             dealer_revealed=False,
             turn=None,
@@ -949,16 +1037,32 @@ class BlackjackRules:
                 },
             }
         if self.own_turn:
-            view["plays"] = [plays.render(p) for p in state.plays]
-            if view["last_round"] is not None and state.last_round is not None:
-                view["last_round"]["plays"] = [plays.render(p) for p in state.last_round.plays]
-            if view["you"] is not None:
-                me = state.seats[view["you"]["seat"]]
-                del view["you"]["card_choices"]
-                view["you"]["needs"] = [
-                    plays.needs(self, state, me.seat, i) for i in range(len(me.chaos_hand))
-                ]
+            self._own_turn_view(state, view)
         return view
+
+    def _own_turn_view(self, state: BlackjackState, view: View) -> None:
+        """What the own-turn cards add: the plays and the marks for everyone, what my cards ask
+        for and the shoe card I was shown only for me."""
+        view["plays"] = [plays.render(p) for p in state.plays]
+        if view["last_round"] is not None and state.last_round is not None:
+            view["last_round"]["plays"] = [plays.render(p) for p in state.last_round.plays]
+        if view["you"] is not None:
+            me = state.seats[view["you"]["seat"]]
+            del view["you"]["card_choices"]
+            view["you"]["needs"] = [
+                plays.needs(self, state, me.seat, i) for i in range(len(me.chaos_hand))
+            ]
+            view["you"]["next_card"] = plays.next_card(state, me.seat)
+        for shown, held in zip(view["seats"], state.seats, strict=True):
+            for hand, h in zip(shown["hands"], held.hands, strict=True):
+                hand["gala"] = h.gala
+                hand["five_pays"] = h.five_pays
+                hand["jokers_due"] = h.jokers_due
+        if view["last_round"] is not None and state.last_round is not None:
+            pairs = zip(view["last_round"]["seats"], state.last_round.seats, strict=True)
+            for shown, ended in pairs:
+                for hand, outcome in zip(shown["hands"], ended.hands, strict=True):
+                    hand["multiplier"] = outcome.multiplier
 
     def _render_last_round(self, last: RoundResult | None) -> dict[str, Any] | None:
         """The public outcome of the settled round. Chaos hands never appear here."""
@@ -1007,6 +1111,8 @@ class BlackjackRules:
     def _hole_shown(self, state: BlackjackState, seat: SeatId | None) -> str | None:
         """Carta virada, for the table's look: "all" when everyone sees the hole card, "you" when
         only this seat does, None otherwise."""
+        if self.own_turn:
+            return "you" if self.sees_hole(state, seat) else None
         seats: frozenset[int] = frozenset(
             self.ctx(state).transform("blackjack.hole_visible", frozenset())
         )
