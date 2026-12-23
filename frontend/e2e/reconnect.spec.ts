@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { createRoom, newPlayer, signInAsGuest } from './fixtures'
+import { createRoom, GONE, newPlayer, signInAsGuest } from './fixtures'
 
 // CI runs the API with CURINGA_RECONNECT_GRACE_SECONDS=5 (the product default is 90).
 const GRACE_MS = Number(process.env.E2E_GRACE_SECONDS ?? 5) * 1000
@@ -36,8 +36,8 @@ test('a friend who drops comes back to the same seat, and after the grace a bot 
   for (let i = 0; i < 60 && (await round()) === before; i++) {
     const bet = page.getByRole('button', { name: /^Apostar \d+$/ })
     const stand = page.getByRole('button', { name: 'Parar', exact: true })
-    if (await bet.isVisible().catch(() => false)) await bet.click().catch(() => {})
-    else if (await stand.isVisible().catch(() => false)) await stand.click().catch(() => {})
+    if (await bet.isVisible().catch(() => false)) await bet.click(GONE).catch(() => {})
+    else if (await stand.isVisible().catch(() => false)) await stand.click(GONE).catch(() => {})
     await page.waitForTimeout(500)
   }
   expect(await round()).toBeGreaterThan(before)
