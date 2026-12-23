@@ -45,7 +45,7 @@ Junto, esta onda define **a versão melhorada de cada carta** (a run melhora car
 
 ## 4. 21 (de 4 para 10)
 
-> *Revisado em 03/12/2026:* as regras, as melhorias e os bots desta seção foram substituídos pela §11.2. Fica daqui só a lista das cartas e as raridades.
+> *Revisado em 03/12 e 23/12/2026:* as regras, as raridades, as melhorias e os bots desta seção são substituídos pela §11.2 a partir da versão de regras 10. Fica daqui só a lista das cartas; as tabelas valem até a versão 9.
 
 ### 4.1 As que existem: só a melhoria
 | Carta | Raridade | Melhorada (+) |
