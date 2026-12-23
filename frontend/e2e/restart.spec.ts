@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from '@playwright/test'
-import { createRoom, signInAsGuest } from './fixtures'
+import { createRoom, GONE, signInAsGuest } from './fixtures'
 
 const REPO = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -37,8 +37,8 @@ test('a match survives a restart of the API container', async ({ page }, testInf
   for (let i = 0; i < 80 && !(await wentOn()); i++) {
     const bet = page.getByRole('button', { name: /^Apostar \d+$/ })
     const stand = page.getByRole('button', { name: 'Parar', exact: true })
-    if (await bet.isVisible().catch(() => false)) await bet.click().catch(() => {})
-    else if (await stand.isVisible().catch(() => false)) await stand.click().catch(() => {})
+    if (await bet.isVisible().catch(() => false)) await bet.click(GONE).catch(() => {})
+    else if (await stand.isVisible().catch(() => false)) await stand.click(GONE).catch(() => {})
     await page.waitForTimeout(500)
   }
   await expect.poll(wentOn, { timeout: 20_000 }).toBe(true)

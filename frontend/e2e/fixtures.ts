@@ -59,8 +59,8 @@ export async function expectNoSideScroll(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
 }
 
-/** How long a readiness check waits for a button that went away between its two looks (a table that
- * closed for the podium): without it, isEnabled waits for the button with no end. */
+/** How long a readiness check, or the click after it, waits for a button that went away between the two
+ * (a table that closed for the podium): without it, isEnabled and click wait for the button with no end. */
 export const GONE = { timeout: 1_000 }
 
 const clickable = async (page: Page, name: string | RegExp) => {
@@ -96,13 +96,13 @@ export async function playUntilPodium(page: Page, log: PlayLog = { bets: 0, stan
       log.sideScrollChecks++
     }
     if (bet) {
-      await bet.click().catch(() => {})
+      await bet.click(GONE).catch(() => {})
       log.bets++
-    } else if (discard) await discard.click().catch(() => {})
-    else if (insurance) await insurance.click().catch(() => {})
+    } else if (discard) await discard.click(GONE).catch(() => {})
+    else if (insurance) await insurance.click(GONE).catch(() => {})
     else if (play) await play.click(GONE).then(() => { log.plays++ }, () => {})
     else if (stand) {
-      await stand.click().catch(() => {})
+      await stand.click(GONE).catch(() => {})
       log.stands++
     }
     await page.waitForTimeout(200)
@@ -249,11 +249,11 @@ export async function playUntilPodiumOnTheEngineTable(page: Page, intents: strin
         log.bigBet = await sent('bet', n)
       } else {
         await chip(25).click()
-        await plate('Apostar 25').click().catch(() => {})
+        await plate('Apostar 25').click(GONE).catch(() => {})
       }
       if (await sent('bet', n)) log.bets++
     } else if (use) {
-      await use.click().catch(() => {})
+      await use.click(GONE).catch(() => {})
       if (await sent('play_card', n)) log.plays++
     } else if (hit) {
       if (log.bets !== tried && await page.getByTestId('key-target-chaos-hand').isVisible().catch(() => false)) {
@@ -274,9 +274,9 @@ export async function playUntilPodiumOnTheEngineTable(page: Page, intents: strin
         if (await canvasAt(page, from)) {
           await drag(page, true, from, { x: from.x + (from.x > width / 2 ? -90 : 90), y: from.y + 4 })
           if (await sent('stand', n)) log.swipeStands++
-        } else await plate('Parar').click().catch(() => {})
-      } else if (await total() < 12) await hit.click().catch(() => {})
-      else await plate('Parar').click().catch(() => {})
+        } else await plate('Parar').click(GONE).catch(() => {})
+      } else if (await total() < 12) await hit.click(GONE).catch(() => {})
+      else await plate('Parar').click(GONE).catch(() => {})
     }
     await page.waitForTimeout(200)
   }
@@ -317,7 +317,7 @@ export async function playPokerUntilPodium(page: Page): Promise<{ actions: numbe
     }
     const next = shove ?? preset ?? open ?? call ?? check
     if (next) {
-      await next.click().catch(() => {})
+      await next.click(GONE).catch(() => {})
       log.actions++
     }
     await page.waitForTimeout(200)
@@ -398,17 +398,17 @@ export async function playChaosUntilPodium(page: Page): Promise<ChaosPlay[]> {
     const big = amount((await page.getByText(/· Blinds [\d.]+\/[\d.]+$/).textContent())!.split('/')[1]!)
     const limit = wildWaits === now ? 10 * big : big
     const owe = (await ready(call)) ? amount((await call.getAttribute('aria-label')) ?? (await call.textContent())!) : null
-    if (await ready(check)) await check.click().catch(() => {})
+    if (await ready(check)) await check.click(GONE).catch(() => {})
     else if (owe !== null && owe <= limit) {
       // my Mordaça goes with my call: armed, the call says so, and the table's bet becomes the cap
       if (await ready(gag)) {
         await gag.click()
         await expect(plates.getByRole('button', { name: /^Pagar [\d.]+ e travar$/ })).toBeVisible()
-        await call.click().catch(() => {})
+        await call.click(GONE).catch(() => {})
         await mine('Mordaça')
         plays.push({ hand: now, card: 'Mordaça', choice: null })
-      } else await call.click().catch(() => {})
-    } else await fold.click().catch(() => {})
+      } else await call.click(GONE).catch(() => {})
+    } else await fold.click(GONE).catch(() => {})
     await page.waitForTimeout(200)
   }
   await page.getByRole('button', { name: 'Pular' }).waitFor({ state: 'detached', timeout: 15_000 }).catch(() => {})

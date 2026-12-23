@@ -71,7 +71,7 @@ for (const mode of ['Draft', 'Aleatórias', 'Desligadas'] as const) {
     // the rematch from the table's bar (the table holds the room's podium under it): a winner keeps the
     // Draft's card, which waits among my chaos cards
     await bar(page).getByRole('button', { name: 'Revanche' }).click()
-    await expect(page.getByText('Rodada 1 de 10')).toBeVisible()
+    await expect(page.getByRole('status', { name: 'Caos' })).toContainText('Rodada 1 de 10')
     await expect(bar(page).getByRole('button', { name: /^Apostar/ })).toBeVisible()
     if (crowned.includes(me)) await expect(page.getByTestId('key-target-chaos-hand')).toBeVisible()
     await expectNoSideScroll(page)
