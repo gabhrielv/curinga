@@ -183,7 +183,7 @@ No grill da mesa do poker, o dono pediu que as cartas ajudem a **estratégia** d
   - Gala: qualquer mão sua viva (que não estourou nem rendeu), mesmo uma que já parou.
   - Cinco e Curinga: só as mãos que ainda recebem cartas (a da vez e as que esperam).
   - A Carta virada vale para todas as suas mãos, e o Seguro, para a que estourou. Se só uma mão pode receber a carta, não há pergunta.
-- **Limite móvel:** um por rodada na mesa. O 19 só é oferecido se a mão em jogo de quem joga tem até 19, e a carta não é jogável depois de um estouro. Uma mão que já estourou continua fora com o 25, uma mão parada não reabre, e o Seguro não salva uma mão parada que o limite derrubou. O limite não cria blackjack novo: ele se decide na distribuição, com 21.
+- **Limite móvel:** um por rodada na mesa. O 19 só é oferecido se a mão em jogo de quem joga tem até 19, e a carta não é jogável depois de um estouro. Uma mão que já estourou continua fora com o 25, uma mão parada não reabre, e o Seguro não salva uma mão parada que o limite derrubou. O limite não cria blackjack novo: ele se decide na distribuição, com 21. Com o limite trocado nenhuma mão paga como blackjack: no 25, um blackjack feito conta 21 e paga 1:1.
 - **Dealer bêbado:** um por rodada na mesa; depois dele, os outros ficam apagados até a próxima. Com o Limite móvel na mesma rodada, vale a parada do Dealer bêbado.
 - **Carta amaldiçoada:** a marca cai numa das próximas 15 cartas do sapato, a partir da próxima carta dada, e esta rodada conta como a 1ª das 3. Só uma maldição por vez na mesa.
 - **Bandeira branca e Divisão livre:** jogar a carta já é a ação. Depois da Divisão livre, na mesma rodada, Dividir separa quaisquer duas cartas, até 4 mãos, sem outra carta.
