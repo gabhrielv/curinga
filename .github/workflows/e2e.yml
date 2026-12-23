@@ -29,15 +29,11 @@ jobs:
             echo "CURINGA_BOT_DELAY_SECONDS=0.1"
             echo "CURINGA_GUESTS_PER_HOUR=1000"
             echo "CURINGA_ROOMS_PER_HOUR=1000"
+            # some runners keep a proxy of their own on 127.0.0.2:443, which clashes with 0.0.0.0:443
+            echo "WEB_BIND=127.0.0.1:"
           } > .env
       - name: Start the full stack (db + api + Caddy/web on https://localhost)
-        # Now and then the runner still holds port 443 for a moment ("failed to set up container
-        # networking"): say who has it and try once more. A stack that is really broken fails twice.
-        run: |
-          docker compose up -d --build --wait && exit 0
-          sudo ss -ltnp 'sport = :443 or sport = :80' || true
-          sleep 15
-          docker compose up -d --wait
+        run: docker compose up -d --build --wait
       # A phone on the same network reaches the stack by IP address (SITE_ADDRESS=192.168.x.y), and a
       # browser sends no SNI to an IP: Caddy must answer a handshake without one (default_sni).
       - name: Caddy answers a TLS handshake without SNI

@@ -66,9 +66,10 @@ services:
     # the container lets any user bind 80/443 instead.
     sysctls:
       net.ipv4.ip_unprivileged_port_start: 0
+    # Every address by default (a phone on the same network); WEB_BIND=127.0.0.1: keeps it to this machine.
     ports:
-      - "80:80"
-      - "443:443"
+      - "${WEB_BIND:-}80:80"
+      - "${WEB_BIND:-}443:443"
     tmpfs: [/tmp]
     volumes:
       - caddy_data:/data
