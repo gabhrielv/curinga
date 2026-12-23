@@ -7,7 +7,7 @@ import { burst, rnd, updateFlyers, updateLeaves, updateParts } from '../../kit/s
 import type { RendererLike } from '../../kit/scene/standin'
 import { createWorld, type World } from '../../kit/scene/world'
 import { updateTosses } from './bets'
-import { lookAfter, panelAt } from './hand'
+import { handPoses, lookAfter, panelAt } from './hand'
 import { frameOf, TRAY_CHIP } from './build'
 import { LABEL, monogram, paintDial, paintPlate, toneOf, TONES, type Words } from './labels'
 import { CARD_L, CARD_W, compose, type Layout, plateK, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
@@ -162,12 +162,14 @@ export class BlackjackScene {
       ? (t.model.seats[0]?.hands[target.hand]?.cards ?? []).map((_, k) => handKey(t.model.me, target.hand, k))
       : target.kind === 'chaosHand' ? t.model.myChaos.map((_, k) => chaosKey(k)).filter((_, k) => k !== t.picked)
         : target.index < t.model.myChaos.length ? [chaosKey(target.index)] : []
-    const cards = keys.map((key) => w.cards.get(key)).filter((x) => x?.vis)
+    // my chaos cards take a tap where they come to lie: they are asked for as they start to slide
+    const lies = new Map(t.model.ownTurn ? handPoses(c, t.model, t).map((pose, k) => [chaosKey(k), pose]) : [])
+    const cards = keys.filter((key) => w.cards.get(key)?.vis).map((key) => lies.get(key) ?? w.cards.get(key)!)
     if (!cards.length) return null
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
-    for (const card of cards) {
-      const hw = (CARD_W * card!.s) / 2, hl = (CARD_L * card!.s) / 2
-      x0 = Math.min(x0, card!.p[0] - hw); x1 = Math.max(x1, card!.p[0] + hw); z0 = Math.min(z0, card!.p[2] - hl); z1 = Math.max(z1, card!.p[2] + hl)
+    for (const { p, s } of cards) {
+      const hw = (CARD_W * s) / 2, hl = (CARD_L * s) / 2
+      x0 = Math.min(x0, p[0] - hw); x1 = Math.max(x1, p[0] + hw); z0 = Math.min(z0, p[2] - hl); z1 = Math.max(z1, p[2] + hl)
     }
     return around(x0, z0, x1, z1)
   }
