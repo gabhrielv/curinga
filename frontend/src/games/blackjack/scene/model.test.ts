@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { BlackjackView } from '../../../net/protocol'
-import { NAMES, type ScenarioName, SCENARIOS } from './harness'
-import { EVENT, modelOf, rulesOf } from './model'
+import { NAMES, OWN_SCENARIOS, type ScenarioName, SCENARIOS } from './harness'
+import { arcRules, EVENT, marksLeft, modelOf, rulesOf } from './model'
+import { HOUSE_RULES } from './print'
 
 /** The first view of a scenario that shows something, at my seat. */
 const at = (name: ScenarioName, pick: (v: BlackjackView) => boolean) => {
@@ -16,7 +17,7 @@ describe('the rules and marks a view gives the table', () => {
   it('no event: the house rules, nothing marked', () => {
     const m = at('gala_activation', (v) => v.events.active.length === 0)
     expect(m.rules).toEqual({ gala: false, surrender: false, freeSplit: false, five: false, faceUp: null, mirror: false, joker: false })
-    expect(m.marks).toEqual({ extraHands: 0, fiveLit: 0 })
+    expect(m.marks).toEqual({ extraHands: 0, fiveLit: 0, gala: null, hands: 0 })
   })
 
   it('each active event turns its rule on', () => {
@@ -48,6 +49,33 @@ describe('the rules and marks a view gives the table', () => {
 
   it('rulesOf reads a view alone (the boundary reprints from it)', () => {
     const v = SCENARIOS.flag_and_five.views.find((x) => x.events.active.length === 2)!
-    expect(rulesOf(v)).toEqual(modelOf(v, 2, NAMES).rules)
+    expect(rulesOf(v, 2)).toEqual(modelOf(v, 2, NAMES).rules)
+  })
+})
+
+describe("the own-turn rules: a card is its player's alone", () => {
+  const own = (name: keyof typeof OWN_SCENARIOS, pick: (v: BlackjackView) => boolean) => {
+    const s = OWN_SCENARIOS[name]!, v = s.views.find(pick)
+    expect(v, String(name)).toBeDefined()
+    return modelOf(v!, s.seat, NAMES)
+  }
+  const played = (id: string) => (v: BlackjackView) => v.plays!.some((p) => p.id === id)
+
+  it('my gala marks the hand I chose, and the arcs keep the house rules', () => {
+    const m = own('gala_split_choice', played(EVENT.gala))
+    expect([m.ownTurn, m.rules.gala, m.marks.gala, m.marks.hands]).toEqual([true, true, 0, 2])
+    expect(arcRules(m)).toEqual(HOUSE_RULES)
+  })
+
+  it("another's gala is a figure on their medallion, and none of my rules", () => {
+    const m = own('gala_bot', played(EVENT.gala)), theirs = m.seats.filter((s) => s.marks.length)
+    expect(theirs.map((s) => [s.seat, s.marks])).toEqual([[1, [EVENT.gala]]])
+    expect([m.rules.gala, m.marks.gala]).toEqual([false, null])
+  })
+
+  it('only the cards that last leave a figure, the Curinga until its card is drawn', () => {
+    expect(marksLeft([EVENT.flag, EVENT.insurance, EVENT.moving, EVENT.five], [])).toEqual([EVENT.five])
+    expect(marksLeft([EVENT.joker], [{ jokersDue: 1 }])).toEqual([EVENT.joker])
+    expect(marksLeft([EVENT.joker], [{ jokersDue: 0 }])).toEqual([])
   })
 })

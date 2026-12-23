@@ -756,6 +756,8 @@ class BlackjackRules:
                 ),
                 win_multiplier=multiplier,
                 plays=state.plays,
+                target=target,
+                dealer_threshold=threshold,
             ),
             plays=(),
         )
@@ -1046,6 +1048,8 @@ class BlackjackRules:
         view["plays"] = [plays.render(p) for p in state.plays]
         if view["last_round"] is not None and state.last_round is not None:
             view["last_round"]["plays"] = [plays.render(p) for p in state.last_round.plays]
+            view["last_round"]["target"] = state.last_round.target
+            view["last_round"]["dealer_threshold"] = state.last_round.dealer_threshold
         if view["you"] is not None:
             me = state.seats[view["you"]["seat"]]
             del view["you"]["card_choices"]

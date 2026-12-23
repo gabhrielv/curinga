@@ -3,7 +3,7 @@
  * evaluates no hand: every total, every outcome and everything I may do is the view's. */
 
 import type { BlackjackView, HandView } from '../../../net/protocol'
-import type { DrunkVariant, PrintMarks, PrintRules } from './print'
+import { type DrunkVariant, HOUSE_RULES, type PrintMarks, type PrintRules } from './print'
 
 /** A seat's name and, for a bot, its personality (the medallion's tone). */
 export interface SeatInfo { name: string; style: string | null }
@@ -42,6 +42,11 @@ export interface HandModel {
   refund: number
   /** Curinga: what each joker in `cards` counts now, in order. */
   jokers: number[]
+  /** Own-turn rules, what this hand's cards left on it: its win pays `gala` times over (1 without
+   * it), five cards win (`fiveOn`), its next `jokersDue` cards are jokers. */
+  gala: number
+  fiveOn: boolean
+  jokersDue: number
 }
 
 export interface SeatModel {
@@ -58,6 +63,9 @@ export interface SeatModel {
   insurance: number
   /** Chaos cards it holds (the count; mine are drawn as cards). */
   chaos: number
+  /** Own-turn rules: the individual cards it played whose effect lasts, in order (its medallion shows
+   * the last one's figure). None for the seat at the foot, whose circle and objects show them. */
+  marks: string[]
 }
 
 export interface TableModel {
@@ -112,24 +120,49 @@ export interface TableRules extends PrintRules {
   joker: boolean
 }
 
-/** The rules a view's active events turn on (the hole card's as the view shows it to me). */
-export function rulesOf(view: BlackjackView): TableRules {
+/** The cards that change the whole table; the others act only for whoever plays them. */
+export const COLLECTIVE: ReadonlySet<string> = new Set([EVENT.moving, EVENT.drunk, EVENT.cursed])
+/** The individual cards that last past the moment they are played. */
+const LASTING: ReadonlySet<string> = new Set([EVENT.gala, EVENT.free, EVENT.faceUp, EVENT.five, EVENT.joker])
+
+/** The figures on a seat's medallion: its lasting cards, the joker's only while one is due. */
+export const marksLeft = (played: readonly string[], hands: readonly Pick<HandModel, 'jokersDue'>[]): string[] =>
+  played.filter((id) => LASTING.has(id) && (id !== EVENT.joker || hands.some((h) => h.jokersDue > 0)))
+
+/** The rules a view turns on at the foot's place: the active events' (the hole card's as the view shows
+ * it to me), or under the own-turn rules what the foot's own cards left on its hands. */
+export function rulesOf(view: BlackjackView, foot: number): TableRules {
   const on = (id: string) => view.events.active.some((e) => e.id === id)
+  if (view.plays) {
+    const mine = view.plays.filter((p) => p.owner === foot).map((p) => p.id), hands = view.seats[foot]?.hands ?? []
+    return {
+      gala: hands.some((h) => (h.gala ?? 1) > 1), surrender: false, freeSplit: mine.includes(EVENT.free), five: hands.some((h) => (h.five_pays ?? 0) > 0),
+      faceUp: view.dealer.hole_shown ?? null, mirror: mine.includes(EVENT.faceUp), joker: false,
+    }
+  }
   return {
     gala: on(EVENT.gala), surrender: on(EVENT.flag), freeSplit: on(EVENT.free), five: on(EVENT.five),
     faceUp: view.dealer.hole_shown ?? null, mirror: on(EVENT.faceUp), joker: on(EVENT.joker),
   }
 }
 
-/** My circle's marks: a small circle per extra hand of a free split, a lit dot per card of my hand
- * in play under the five-card rule (my turn's hand, else the first not yet done, else the last). */
+/** The rules the felt's arcs print: the active events'. An own-turn card changes only its player's
+ * hand, so the arcs keep the house's. */
+export const arcRules = (m: Pick<TableModel, 'ownTurn' | 'rules'>): PrintRules => (m.ownTurn ? HOUSE_RULES : m.rules)
+
+/** My circle's marks: a small circle per extra hand of a free split; a lit dot per card of the hand
+ * under the five-card rule (my turn's hand, else the first not yet done, else the last; one the card
+ * was played for goes before them); the ring round the hand a gala was played for. */
 export function marksOf(rules: PrintRules, me: SeatModel | undefined, turn: TableModel['turn']): PrintMarks {
   const hands = me?.hands ?? []
-  const hand = hands[handInPlay(hands, turn, null)]
+  const playing = hands[handInPlay(hands, turn, null)]
+  const hand = playing?.fiveOn ? playing : hands.find((h) => h.fiveOn) ?? playing
+  const gala = hands.findIndex((h) => h.gala > 1)
   return {
     extraHands: rules.freeSplit ? Math.max(0, hands.length - 1) : 0,
     // a surrendered hand's cards went to the crupiê: its dots go out with them
     fiveLit: rules.five && !hand?.surrendered ? Math.min(5, hand?.cards.length ?? 0) : 0,
+    gala: gala < 0 ? null : gala, hands: hands.length,
   }
 }
 
@@ -143,7 +176,7 @@ export function handInPlay(hands: readonly HandModel[], turn: TableModel['turn']
 export const myHandInPlay = (m: TableModel): number => handInPlay(m.seats[0]?.hands ?? [], m.turn, m.focus)
 
 /** A hand as the table draws it. */
-export const handModel = (h: HandView): HandModel => ({ cards: [...h.cards], bet: h.bet, total: h.total, soft: h.soft, doubled: h.doubled, stood: h.stood, busted: h.busted, cursedAt: h.cursed_at, five: h.five_card, surrendered: h.surrendered, refund: h.refund, jokers: [...h.joker_values] })
+export const handModel = (h: HandView): HandModel => ({ cards: [...h.cards], bet: h.bet, total: h.total, soft: h.soft, doubled: h.doubled, stood: h.stood, busted: h.busted, cursedAt: h.cursed_at, five: h.five_card, surrendered: h.surrendered, refund: h.refund, jokers: [...h.joker_values], gala: h.gala ?? 1, fiveOn: (h.five_pays ?? 0) > 0, jokersDue: h.jokers_due ?? 0 })
 
 /** The hole card's look a Carta virada gives (`shown`, the view's `hole_shown`). */
 export const holeLook = (shown: TableRules['faceUp']): HoleLook | null => (shown === 'all' ? 'mint' : shown === 'you' ? 'frost' : null)
@@ -160,17 +193,20 @@ export function modelOf(view: BlackjackView, seat: number | null, info: readonly
   const seats = Array.from({ length: n }, (_, place): SeatModel => {
     const s = view.seats[(me + place) % n]!
     const mine = !spectator && s.seat === me
+    const hands = ended ? [] : s.hands.map(handModel)
     return {
       seat: s.seat, place, name: info[s.seat]?.name ?? `#${s.seat + 1}`, style: info[s.seat]?.style ?? null,
       chips: s.chips, bet: ended ? null : s.bet, eliminated: s.eliminated, insurance: s.eliminated ? 0 : s.insurance_uses,
-      hands: ended ? [] : s.hands.map(handModel),
+      hands,
       chaos: s.eliminated ? 0 : mine ? (view.you?.chaos_hand.length ?? 0) : s.chaos_hand_size,
+      marks: ended || place === 0 ? [] : marksLeft((view.plays ?? []).filter((p) => p.owner === s.seat).map((p) => p.id), hands),
     }
   })
   const active = (id: string) => view.events.active.find((e) => e.id === id)
   const variant = active(EVENT.drunk)?.params.variant
   const turn = view.turn && view.phase === 'playing' ? { place: (view.turn.seat - me + n) % n, hand: view.turn.hand } : null
-  const rules = rulesOf(view)
+  // once the match is over the last round's cards are swept with it
+  const rules = rulesOf(ended && view.plays ? { ...view, plays: [], seats: view.seats.map((s) => ({ ...s, hands: [] })) } : view, me)
   return {
     n, me, spectator, seats,
     dealer: ended ? { cards: [], total: null, hole: null } : {

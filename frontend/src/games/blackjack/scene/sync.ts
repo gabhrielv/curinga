@@ -17,6 +17,7 @@ import { myRound, playMine } from './ladder'
 import type { Words } from './labels'
 import { cloneModel, handModel, type HandModel, holeLook, type HoleLook, modelOf, type SeatInfo } from './model'
 import { handKey } from './place'
+import { newPlays, stagePlay } from './plays'
 import { Stage } from './stage'
 
 /** My turn never waits longer than this behind a staging. */
@@ -89,11 +90,13 @@ export interface ControllerOpts {
 
 interface Step { view: BlackjackView; deadlines: Record<string, number> }
 
-/** A hand of the round's outcome, as a hand in play reads (it is over: stood). */
-const outcomeHand = (h: HandOutcomeView): HandView => ({
+/** A hand of the round's outcome, as a hand in play reads (it is over: stood). `was` is the hand before
+ * it: what its own-turn cards left on it holds to the settlement. */
+const outcomeHand = (h: HandOutcomeView, was?: HandView): HandView => ({
   cards: [...h.cards], bet: h.bet, total: h.total, soft: false, doubled: h.doubled, stood: true, busted: h.outcome === 'bust',
   cursed: h.cursed, cursed_at: h.cursed_at, bust_pending: false,
   surrendered: h.outcome === 'surrender', refund: h.refund, joker_values: [...h.joker_values], five_card: h.outcome === 'five_card',
+  gala: Math.max(h.multiplier ?? 1, was?.gala ?? 1), five_pays: was?.five_pays ?? 0, jokers_due: 0,
 })
 const sameHands = (a: readonly HandView[], b: readonly HandView[]) =>
   a.length === b.length && a.every((h, i) => h.cards.join() === b[i]!.cards.join() && h.stood === b[i]!.stood && h.busted === b[i]!.busted && h.doubled === b[i]!.doubled && h.surrendered === b[i]!.surrendered)
@@ -118,7 +121,7 @@ export class TableController {
   private hurryTimer: ReturnType<typeof setTimeout> | null = null
   private msgTimer: ReturnType<typeof setTimeout> | null = null
   private disposed = false
-  /** The deal and the peek, or a round's end, play: a hurry waits for them. */
+  /** The deal and the peek, a card played, or a round's end, play: a hurry waits for them. */
   private holding = false
   private hurryLater = false
   /** The view that asks me, which the hurry brings to the table. */
@@ -227,7 +230,7 @@ export class TableController {
     if (this.hurryTimer) { clearTimeout(this.hurryTimer); this.hurryTimer = null }
   }
 
-  /** The deal and the peek, or a round's end, play in full: a hurry that comes meanwhile cuts what follows. */
+  /** The deal and the peek, a card played, or a round's end, play in full: a hurry that comes meanwhile cuts what follows. */
   private async hold<T>(fn: () => Promise<T>): Promise<T> {
     const was = this.holding
     this.holding = true
@@ -376,7 +379,11 @@ export class TableController {
       await this.hold(() => this.tellDeal(next))
       return
     }
-    if (prev.phase === 'playing' && next.phase === 'playing') await this.tellPlay(prev, next)
+    if (prev.phase === 'playing' && next.phase === 'playing') {
+      // a card played shows in full with what it does, as the deal does
+      if (newPlays(prev, next).length) await this.hold(() => this.tellPlay(prev, next))
+      else await this.tellPlay(prev, next)
+    }
     // my discard, at the match's end
     if (prev.phase === 'discarding') await discarded(this.st, prev, next)
   }
@@ -413,8 +420,9 @@ export class TableController {
     }
   }
 
-  /** Within a round: each seat whose hands changed, its action. */
+  /** Within a round: a card played, then each seat whose hands changed, its action. */
   private async tellPlay(prev: BlackjackView, next: BlackjackView): Promise<void> {
+    for (const p of newPlays(prev, next)) await stagePlay(this.st, p, prev, next)
     for (const ns of next.seats) {
       const ps = prev.seats[ns.seat]
       if (!ps || sameHands(ps.hands, ns.hands)) continue
@@ -457,13 +465,16 @@ export class TableController {
   private async tellEnd(prev: BlackjackView, next: BlackjackView): Promise<void> {
     const st = this.st, last = next.last_round!, me = this.me, c = this.s.layout!
     let peekedNatural = false
+    // the card that ended the round, if one did
+    const plays = newPlays(prev, next)
+    for (const p of plays) await stagePlay(st, p, prev, next)
     if (prev.phase === 'playing') {
       // the seat that was to act made the round's last action (a stand, a hit, a double...); any other
       // seat whose hands differ is told too
       for (const o of last.seats) {
         const ps = prev.seats[o.seat]
         if (!ps || !o.hands.length) continue
-        const hands = o.hands.map(outcomeHand)
+        const hands = o.hands.map((h, i) => outcomeHand(h, ps.hands[i]))
         const acted = prev.turn?.seat === o.seat
         if (acted || !sameHands(ps.hands.map((h) => ({ ...h, stood: true })), hands)) await this.tellSeat(o.seat, ps.hands, hands, acted ? prev.turn!.hand : null)
       }
@@ -472,7 +483,7 @@ export class TableController {
       await this.tellBets(prev, next)
       const dealt = last.seats.filter((s) => s.hands.length)
       await st.deal(dealt.map((s) => ({ seat: s.seat, cards: s.hands[0]!.cards.slice(0, 2), final: handModel(outcomeHand(s.hands[0]!)) })), last.dealer.cards[0] ?? '?', null, holeOf(prev.dealer.hole_shown, last.dealer.cards[1]))
-      await this.cursedAtDeal(dealt.map((s) => ({ seat: s.seat, hands: s.hands.map(outcomeHand) })))
+      await this.cursedAtDeal(dealt.map((s) => ({ seat: s.seat, hands: s.hands.map((h) => outcomeHand(h)) })))
       if (last.dealer.peeked) { await st.peek(last.dealer.natural, last.dealer.cards[1] ?? null); peekedNatural = last.dealer.natural }
     }
     // the crupiê: the hole card turns (it already did on a natural), then its draws one by one
@@ -493,14 +504,14 @@ export class TableController {
       // a surrendered hand's refund came back to my balance when it gave up
       const bets = mine.hands.reduce((t, h) => t + h.bet - h.refund, 0)
       const streak = mine.delta > 0 ? this.wonInARow + 1 : mine.delta < 0 ? 0 : this.wonInARow
-      const round = myRound(last, me, { target: prev.target, streak, from: prev.seats[me]!.chips - bets, to: next.seats[me]!.chips })
+      const round = myRound(last, me, { target: last.target ?? prev.target, streak, from: prev.seats[me]!.chips - bets, to: next.seats[me]!.chips })
       if (round) await playMine(st, round)
       this.st.hooks.live({ kind: 'result', seat: me, delta: mine.delta, blackjack: mine.hands.some((h) => h.outcome === 'blackjack') })
       this.wonInARow = streak
     }
     // the cards go back to the crupiê (the match's last round too: the fan of a discard opens there)
     await st.sweep()
-    await boundary(st, prev, next)
+    await boundary(st, prev, next, plays)
     if (next.phase === 'over' || next.phase === 'discarding') await this.tellMatchEnd(prev, next)
   }
 

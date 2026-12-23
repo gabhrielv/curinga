@@ -141,8 +141,9 @@ export interface Layout {
   /** The Draft's card under the own-turn rules, larger: where it lies and its size. */
   stakeBig: { at: Vec2; s: number }
   /** The wave's chaos objects: the champagne bucket under the shoe, the peek mirror at the crupiê's
-   * medallion, the bell at the shoe's foot, the white flag and the brass blade by my circle. */
-  objects: { bucket: Vec2; mirror: Vec2; bell: Vec2; flag: Vec2; blade: Vec2 }
+   * medallion, the bell at the shoe's foot, the white flag and the brass blade by my circle; under the
+   * own-turn rules my gala's coupe and my own mirror below it. */
+  objects: { bucket: Vec2; mirror: Vec2; bell: Vec2; flag: Vec2; blade: Vec2; coupe: Vec2; myMirror: Vec2 }
   /** A free split's extra hands: their small circles in a row over mine, and their radius. */
   mini: [Vec2, Vec2, Vec2]
   miniR: number
@@ -235,6 +236,7 @@ export function compose(size: Size, seats: number, me: number): Layout {
     objects: {
       bucket: P(336, boxBot + l(48, 60)), mirror: P(boxLeft + 16, plateY + 2), bell: P(309, boxTop + l(62, 70)),
       flag: P(351, meY - l(18, 24)), blade: P(337, meY + l(22, 36)),
+      coupe: P(350, meY + l(38, 58)), myMirror: P(298, meY + l(38, 58)),
     },
     mini: [P(301, meTop - 14), P(327, meTop - 14), P(353, meTop - 14)], miniR: MINI_R,
     row: { x: X(168), z: Z(meTop - 8 - (CARD_L * S.out * PX) / 2), sc: S.out, l: -(TABLE_A - 0.05 * Lc) + 0.24 + (Lc / 2) * Math.cos(0.5) + (Wc / 2) * Math.sin(0.5) + 0.06, r: X(301) - MINI_R - 0.1 },
@@ -242,3 +244,7 @@ export function compose(size: Size, seats: number, me: number): Layout {
     turnRow: (H - (meTop - 8 - CARD_L * S.out * PX - 0.16 * PX - (PLATE_D * plateK(scale) * 0.6 * PX) / 2 - 4)) * s,
   }
 }
+
+/** Where my two stacks stand: one in the middle of my circle, or two side by side. */
+export const pileBases = (c: Layout, two: boolean): [Vec2, Vec2] =>
+  [two ? [c.my.circle[0] - 0.2, c.my.circle[1]] : [...c.my.circle], [c.my.circle[0] + 0.21, c.my.circle[1]]]

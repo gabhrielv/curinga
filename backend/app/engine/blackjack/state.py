@@ -148,6 +148,8 @@ class RoundResult:
     dealer_peeked: bool = False  # the upcard could make a natural with the round's target
     win_multiplier: int = 1  # Rodada de gala: every win of the round paid this many times over
     plays: tuple[ChaosPlay, ...] = ()  # own-turn rules: the cards played in the round
+    target: int = 21  # the limit it was settled by, and what the dealer stood on
+    dealer_threshold: int = 17
 
 
 @dataclass(frozen=True, slots=True)

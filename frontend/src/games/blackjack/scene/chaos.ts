@@ -8,13 +8,13 @@
  * with its plate first); the Draft's card stands in the crupiê's box. The rules stay the server's: this only stages what the views say. */
 
 import gsap from 'gsap'
-import type { BlackjackView, ChaosEventView } from '../../../net/protocol'
+import type { BlackjackPlayView, BlackjackView, ChaosEventView } from '../../../net/protocol'
 import { sample, sound } from '../../kit/audio'
 import { lerp, type Vec3 } from '../../kit/render/math'
 import { burst } from '../../kit/scene/effects'
 import type { CardObj } from '../../kit/scene/world'
 import { LABEL } from './labels'
-import { EVENT, marksOf, rulesOf } from './model'
+import { arcRules, COLLECTIVE, EVENT, marksOf, rulesOf } from './model'
 import { BLADE_YAW, cardOf, chaosKey, downQ, LAMP_GALA, LAMP_HOUSE, pickPose, shoeTop, STAKE_KEY, stakePose, yawQ } from './place'
 import { arcPoints, type DrunkVariant, type PrintLines, printLines } from './print'
 import type { Stage } from './stage'
@@ -22,91 +22,110 @@ import type { Stage } from './stage'
 /** The same event (its remaining rounds aside). */
 export const sameEvent = (a: ChaosEventView, b: ChaosEventView): boolean => a.id === b.id && a.owner === b.owner && JSON.stringify(a.params) === JSON.stringify(b.params)
 
-const drunkOf = (v: BlackjackView): DrunkVariant | null => {
-  const variant = v.events.active.find((e) => e.id === EVENT.drunk)?.params.variant
+/** The stand a list of events gives the drunk dealer. */
+export const drunkIn = (events: readonly ChaosEventView[]): DrunkVariant | null => {
+  const variant = events.find((e) => e.id === EVENT.drunk)?.params.variant
   return variant === 'hit_to_18' || variant === 'stand_on_15' ? variant : null
 }
-const linesOf = (st: Stage, v: BlackjackView): PrintLines => printLines(v.target, v.dealer_threshold, drunkOf(v), rulesOf(v), st.words.print)
+/** A collective card's play as the event it puts on the table. */
+export const eventOf = (p: BlackjackPlayView): ChaosEventView => ({ id: p.id, params: p.params, owner: p.owner, remaining: 1 })
+
+/** The felt's three lines as the staging has told the table so far. */
+export const linesNow = (st: Stage): PrintLines => {
+  const m = st.model
+  return printLines(m.target, m.threshold, m.drunk, arcRules(m), st.words.print)
+}
+
+/** An event leaves the table: what it stood there goes. */
+async function eventEnds(st: Stage, e: ChaosEventView): Promise<void> {
+  const t = st.t, w = st.w
+  st.hooks.live({ kind: 'event', id: e.id, params: e.params, on: false })
+  if (e.id === EVENT.moving) await dialTo(st, 21, true)
+  if (e.id === EVENT.drunk) st.track(gsap.to(t, { glass: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' }))
+  if (e.id === EVENT.cursed) { t.curse = false; st.track(gsap.to(t.lights.shoe, { k: 0, duration: 0.6 })) }
+  if (e.id === EVENT.gala) { st.track(gsap.to(t.objects, { bucket: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })); w.lamp.tcol = [...LAMP_HOUSE] }
+  if (e.id === EVENT.flag) { Object.assign(t.objects, { flagWave: 0, flagUp: 0, flagLift: 0 }); st.track(gsap.to(t.objects, { flag: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })) }
+  if (e.id === EVENT.free) { t.objects.bladeAt = null; st.track(gsap.to(t.objects, { blade: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })) }
+  if (e.id === EVENT.faceUp) st.track(gsap.to(t.objects, { mirror: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' }))
+  if (e.id === EVENT.joker) { t.objects.bellSwing = 0; st.track(gsap.to(t.objects, { bell: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })) }
+}
+
+/** An event enters the table: its object, its light, its sound. `target`: the limit it sets. */
+export async function eventStarts(st: Stage, e: ChaosEventView, target: number): Promise<void> {
+  const t = st.t, w = st.w
+  st.hooks.fire()
+  st.hooks.live({ kind: 'event', id: e.id, params: e.params, on: true })
+  if (!w.reduced) sound('swell', true)
+  if (e.id === EVENT.moving) await dialTo(st, target)
+  if (e.id === EVENT.drunk) {
+    const [gx, gz] = st.c.glass
+    st.track(gsap.fromTo(t, { glass: 0 }, { glass: 1, duration: w.reduced ? 0.001 : 0.7, ease: 'back.out(2)' }))
+    st.track(gsap.to(t.lights.glass, { k: 0.5, duration: 0.7 }))
+    if (!w.reduced) { gsap.delayedCall(0.25, () => sound('bell')); burst(w, [gx, 0.3, gz], 12, 'mint', { sp0: 0.2, sp1: 0.9 }) }
+    st.beat('glass')
+  }
+  if (e.id === EVENT.cursed) {
+    t.curse = true
+    st.track(gsap.to(t.lights.shoe, { k: 0.55, duration: 0.6 }))
+    const at = shoeTop(st.c)
+    if (!w.reduced) { burst(w, at, 16, 'ember', { sp1: 1.0 }); burst(w, at, 12, 'mint', { sp1: 0.9 }); sound('flame', 1.0) }
+    st.beat('smoke')
+  }
+  if (e.id === EVENT.gala) {
+    // the champagne bucket under the shoe, and the lamp warms toward gold (my circle's ring comes with the reprint)
+    const [bx, bz] = st.c.objects.bucket
+    st.track(gsap.fromTo(t.objects, { bucket: 0 }, { bucket: 1, duration: w.reduced ? 0.001 : 0.7, ease: 'back.out(2)' }))
+    if (!w.reduced) { gsap.delayedCall(0.3, () => { sound('snap'); sound('sparkle', 6) }); burst(w, [bx, 0.4, bz], 16, 'mint', { sp0: 0.2, sp1: 1.0 }) }
+    w.lamp.tcol = [...LAMP_GALA]
+    st.beat('bucket')
+  }
+  if (e.id === EVENT.flag) {
+    // the white flag grows in by my circle, waving a moment, with a whoosh
+    const [fx, fz] = st.c.objects.flag
+    st.track(gsap.fromTo(t.objects, { flag: 0 }, { flag: 1, duration: w.reduced ? 0.001 : 0.6, ease: 'back.out(2)' }))
+    if (!w.reduced) { t.objects.flagWave = 1.4; sound('whoosh', 0.35, 400, 1400, 0.2); burst(w, [fx, 0.2, fz], 12, 'mint', { sp0: 0.2, sp1: 0.9 }) }
+    st.beat('flag')
+  }
+  if (e.id === EVENT.free) await bladeIn(st)
+  if (e.id === EVENT.faceUp) {
+    // the peek mirror grows in by the crupiê's medallion and catches the light
+    const [mx, mz] = st.c.objects.mirror
+    st.track(gsap.fromTo(t.objects, { mirror: 0 }, { mirror: 1, duration: w.reduced ? 0.001 : 0.6, ease: 'back.out(2)' }))
+    if (!w.reduced) gsap.delayedCall(0.3, () => { burst(w, [mx, 0.12, mz], 6, 'glint', { sp0: 0.05, sp1: 0.4 }); sound('lens') })
+    st.beat('mirror', { text: 'in' })
+  }
+  if (e.id === EVENT.joker) {
+    // the bell grows in at the shoe's foot and rings
+    const [bx, bz] = st.c.objects.bell
+    st.track(gsap.fromTo(t.objects, { bell: 0 }, { bell: 1, duration: w.reduced ? 0.001 : 0.5, ease: 'back.out(2)' }))
+    if (!w.reduced) {
+      gsap.delayedCall(0.2, () => { sound('bell'); st.track(gsap.fromTo(t.objects, { bellSwing: 1 }, { bellSwing: 0, duration: 1.0 })) })
+      burst(w, [bx, 0.3, bz], 14, 'mint', { sp0: 0.2, sp1: 1.0 })
+    }
+    st.beat('bell', { text: 'in' })
+  }
+}
 
 /** A round's boundary: the events that end, the ones that enter, the SEGURO tokens, the felt's print,
- * the Draft's card. */
-export async function boundary(st: Stage, prev: BlackjackView, next: BlackjackView): Promise<void> {
-  const ended = prev.events.active.filter((e) => !next.events.active.some((x) => sameEvent(x, e)))
-  const started = next.events.active.filter((e) => !prev.events.active.some((x) => sameEvent(x, e)))
-  const m = st.model, t = st.t, w = st.w
-  for (const e of ended) {
-    st.hooks.live({ kind: 'event', id: e.id, params: e.params, on: false })
-    if (e.id === EVENT.moving) await dialTo(st, 21, true)
-    if (e.id === EVENT.drunk) st.track(gsap.to(t, { glass: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' }))
-    if (e.id === EVENT.cursed) { t.curse = false; st.track(gsap.to(t.lights.shoe, { k: 0, duration: 0.6 })) }
-    if (e.id === EVENT.gala) { st.track(gsap.to(t.objects, { bucket: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })); w.lamp.tcol = [...LAMP_HOUSE] }
-    if (e.id === EVENT.flag) { Object.assign(t.objects, { flagWave: 0, flagUp: 0, flagLift: 0 }); st.track(gsap.to(t.objects, { flag: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })) }
-    if (e.id === EVENT.free) { t.objects.bladeAt = null; st.track(gsap.to(t.objects, { blade: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })) }
-    if (e.id === EVENT.faceUp) st.track(gsap.to(t.objects, { mirror: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' }))
-    if (e.id === EVENT.joker) { t.objects.bellSwing = 0; st.track(gsap.to(t.objects, { bell: 0, duration: w.reduced ? 0.001 : 0.5, ease: 'power2.in' })) }
-  }
-  for (const e of started) {
-    st.hooks.fire()
-    st.hooks.live({ kind: 'event', id: e.id, params: e.params, on: true })
-    if (!w.reduced) sound('swell', true)
-    if (e.id === EVENT.moving) await dialTo(st, Number(e.params.target ?? next.target))
-    if (e.id === EVENT.drunk) {
-      const [gx, gz] = st.c.glass
-      st.track(gsap.fromTo(t, { glass: 0 }, { glass: 1, duration: w.reduced ? 0.001 : 0.7, ease: 'back.out(2)' }))
-      st.track(gsap.to(t.lights.glass, { k: 0.5, duration: 0.7 }))
-      if (!w.reduced) { gsap.delayedCall(0.25, () => sound('bell')); burst(w, [gx, 0.3, gz], 12, 'mint', { sp0: 0.2, sp1: 0.9 }) }
-      st.beat('glass')
-    }
-    if (e.id === EVENT.cursed) {
-      t.curse = true
-      st.track(gsap.to(t.lights.shoe, { k: 0.55, duration: 0.6 }))
-      const at = shoeTop(st.c)
-      if (!w.reduced) { burst(w, at, 16, 'ember', { sp1: 1.0 }); burst(w, at, 12, 'mint', { sp1: 0.9 }); sound('flame', 1.0) }
-      st.beat('smoke')
-    }
-    if (e.id === EVENT.gala) {
-      // the champagne bucket under the shoe, and the lamp warms toward gold (my circle's ring comes with the reprint)
-      const [bx, bz] = st.c.objects.bucket
-      st.track(gsap.fromTo(t.objects, { bucket: 0 }, { bucket: 1, duration: w.reduced ? 0.001 : 0.7, ease: 'back.out(2)' }))
-      if (!w.reduced) { gsap.delayedCall(0.3, () => { sound('snap'); sound('sparkle', 6) }); burst(w, [bx, 0.4, bz], 16, 'mint', { sp0: 0.2, sp1: 1.0 }) }
-      w.lamp.tcol = [...LAMP_GALA]
-      st.beat('bucket')
-    }
-    if (e.id === EVENT.flag) {
-      // the white flag grows in by my circle, waving a moment, with a whoosh
-      const [fx, fz] = st.c.objects.flag
-      st.track(gsap.fromTo(t.objects, { flag: 0 }, { flag: 1, duration: w.reduced ? 0.001 : 0.6, ease: 'back.out(2)' }))
-      if (!w.reduced) { t.objects.flagWave = 1.4; sound('whoosh', 0.35, 400, 1400, 0.2); burst(w, [fx, 0.2, fz], 12, 'mint', { sp0: 0.2, sp1: 0.9 }) }
-      st.beat('flag')
-    }
-    if (e.id === EVENT.free) await bladeIn(st)
-    if (e.id === EVENT.faceUp) {
-      // the peek mirror grows in by the crupiê's medallion and catches the light
-      const [mx, mz] = st.c.objects.mirror
-      st.track(gsap.fromTo(t.objects, { mirror: 0 }, { mirror: 1, duration: w.reduced ? 0.001 : 0.6, ease: 'back.out(2)' }))
-      if (!w.reduced) gsap.delayedCall(0.3, () => { burst(w, [mx, 0.12, mz], 6, 'glint', { sp0: 0.05, sp1: 0.4 }); sound('lens') })
-      st.beat('mirror', { text: 'in' })
-    }
-    if (e.id === EVENT.joker) {
-      // the bell grows in at the shoe's foot and rings
-      const [bx, bz] = st.c.objects.bell
-      st.track(gsap.fromTo(t.objects, { bell: 0 }, { bell: 1, duration: w.reduced ? 0.001 : 0.5, ease: 'back.out(2)' }))
-      if (!w.reduced) {
-        gsap.delayedCall(0.2, () => { sound('bell'); st.track(gsap.fromTo(t.objects, { bellSwing: 1 }, { bellSwing: 0, duration: 1.0 })) })
-        burst(w, [bx, 0.3, bz], 14, 'mint', { sp0: 0.2, sp1: 1.0 })
-      }
-      st.beat('bell', { text: 'in' })
-    }
-  }
+ * the Draft's card. `played`: the collective cards the round's last move put on the table (the view
+ * before does not have them). */
+export async function boundary(st: Stage, prev: BlackjackView, next: BlackjackView, played: readonly BlackjackPlayView[] = []): Promise<void> {
+  const active = [...prev.events.active, ...played.filter((p) => COLLECTIVE.has(p.id)).map(eventOf)]
+  const ended = active.filter((e) => !next.events.active.some((x) => sameEvent(x, e)))
+  const started = next.events.active.filter((e) => !active.some((x) => sameEvent(x, e)))
+  const m = st.model, w = st.w
+  const old = linesNow(st)
+  for (const e of ended) await eventEnds(st, e)
+  for (const e of started) await eventStarts(st, e, Number(e.params.target ?? next.target))
   // the bust insurance acts at once: a use for every seat that gained one
   const gained = next.seats.filter((s) => !s.eliminated && s.insurance_uses > (prev.seats[s.seat]?.insurance_uses ?? 0)).map((s) => s.seat)
   if (gained.length) await grantTokens(st, gained)
-  const rules = rulesOf(next)
+  const rules = rulesOf(next, m.me)
   Object.assign(m, {
-    target: next.target, threshold: next.dealer_threshold, drunk: drunkOf(next), moving: next.events.active.some((e) => e.id === EVENT.moving),
+    target: next.target, threshold: next.dealer_threshold, drunk: drunkIn(next.events.active), moving: next.events.active.some((e) => e.id === EVENT.moving),
     cursed: next.events.active.some((e) => e.id === EVENT.cursed), rules, marks: marksOf(rules, m.seats[0], m.turn),
   })
-  await reprint(st, linesOf(st, prev), linesOf(st, next))
+  await reprint(st, old, linesNow(st))
   // a drawn event announced for the next round: the pill lights
   if (next.events.pending.some((e) => e.owner === null && !prev.events.pending.some((x) => sameEvent(x, e)))) {
     st.hooks.fire()
@@ -256,7 +275,7 @@ export async function played(st: Stage, prev: BlackjackView, next: BlackjackView
 }
 
 /** Which card of my chaos hand left it between two views. */
-function leftHand(prev: BlackjackView, next: BlackjackView): number {
+export function leftHand(prev: BlackjackView, next: BlackjackView): number {
   const before = prev.you?.chaos_hand ?? [], after = next.you?.chaos_hand ?? []
   const j = before.findIndex((x, i) => x !== after[i])
   return j < 0 ? before.length - 1 : j
@@ -264,7 +283,7 @@ function leftHand(prev: BlackjackView, next: BlackjackView): number {
 
 /** My chaos card at j leaves my hand under a key of its own; the fan closes up without it (and the
  * card I had lifted, if any, is no longer lifted). */
-function takeFromHand(st: Stage, j: number, key: string): CardObj | null {
+export function takeFromHand(st: Stage, j: number, key: string): CardObj | null {
   const w = st.w, o = w.cards.get(chaosKey(j))
   Object.assign(st.t, { open: false, picked: null, ask: null })
   if (!o) return null

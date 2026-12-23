@@ -11,7 +11,7 @@ import { breakdown, type Den } from '../../kit/scene/piles'
 import type { CardObj, Mark, SeatGeo, Sign, World } from '../../kit/scene/world'
 import { askLook, type HandLook, handOpen, handPoses, PLAYABLE_MINT } from './hand'
 import { handLabel, houseLine, LABEL, seatLine, type Words } from './labels'
-import { CARD_L, CARD_W, type Layout, plateK, PX, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
+import { CARD_L, CARD_W, type Layout, pileBases, plateK, PX, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
 import { CHAOS_IDS, type HoleLook, myHandInPlay, type TableModel } from './model'
 
 const PI = Math.PI
@@ -55,14 +55,19 @@ export interface Table21 extends HandLook {
   lights: { shoe: Mark; glass: Mark; stake: Mark; hand: Mark }
   /** The wave's chaos objects, each grown in (1) or gone (0): the champagne bucket, the white flag (it
    * waves while `flagWave` runs down, and rises by `flagLift` while `flagUp` runs down), the brass blade
-   * (`bladeAt` while it moves), the peek mirror, the bell (it swings while `bellSwing` lasts). */
+   * (`bladeAt` while it moves), the peek mirror, the bell (it swings while `bellSwing` lasts), and under
+   * the own-turn rules my gala's brass coupe. */
   objects: WaveObjects
+  /** Own-turn rules, by place: the chaos cards whose figure the seat's medallion shows (the last one,
+   * and how many more). */
+  marks: string[][]
   /** The label cells whose words changed since they were last engraved. */
   dirty: Set<number>
 }
 
 export interface WaveObjects {
   bucket: number
+  coupe: number
   flag: number
   flagLift: number
   flagWave: number
@@ -96,7 +101,8 @@ export function createTable(layout: Layout, model: TableModel): Table21 {
   return {
     layout, model, dial: { on: false, text: '', ang: 0 }, glass: 0, curse: false, tokens: [], tokenFly: [], tray: [],
     circle: 0, tosses: [], dragging: false, offer: 0, open: false, picked: null, ask: null, lights: { shoe: light(), glass: light(), stake: light(), hand: light() },
-    objects: { bucket: 0, flag: 0, flagLift: 0, flagWave: 0, flagUp: 0, blade: 0, bladeAt: null, mirror: 0, bell: 0, bellSwing: 0 }, dirty: new Set(),
+    marks: [],
+    objects: { bucket: 0, coupe: 0, flag: 0, flagLift: 0, flagWave: 0, flagUp: 0, blade: 0, bladeAt: null, mirror: 0, bell: 0, bellSwing: 0 }, dirty: new Set(),
   }
 }
 
@@ -494,9 +500,6 @@ export function myPiles(m: TableModel): number[] {
   if (a.doubled) { out[0] = a.bet / 2; out[1] = a.bet / 2 } else out[0] = a.bet
   return out
 }
-/** Where my two stacks stand: one in the middle of my circle, or two side by side. */
-export const pileBases = (c: Layout, two: boolean): [Vec2, Vec2] =>
-  [two ? [c.my.circle[0] - 0.2, c.my.circle[1]] : [...c.my.circle], [c.my.circle[0] + 0.21, c.my.circle[1]]]
 
 /** A card the model puts on the table: its key, its face (null: a back), and where it lies; a joker
  * with what its index shows. */
@@ -609,6 +612,8 @@ export function placeModel(w: World, t: Table21, words: Words): void {
     signs[i] = sg
   }
   m.seats.forEach((s, place) => {
+    if ((t.marks[place] ?? []).join() !== s.marks.join()) t.dirty.add(place)
+    t.marks[place] = [...s.marks]
     if (place === 0) return
     say(place, s.name, seatLine(s, m.target, words), { on: m.turn?.place === place ? 0.75 : 0, dim: s.eliminated ? 0.6 : 0, chaos: s.chaos })
   })
@@ -621,7 +626,8 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   if (dial.on !== t.dial.on || dial.text !== t.dial.text) t.dirty.add(LABEL.house)
   t.dial = dial
   t.glass = m.drunk ? 1 : 0
-  t.objects.bucket = m.rules.gala ? 1 : 0
+  t.objects.bucket = m.rules.gala && !m.ownTurn ? 1 : 0
+  t.objects.coupe = m.rules.gala && m.ownTurn ? 1 : 0
   t.objects.flag = m.rules.surrender ? 1 : 0
   // the blade lies at its place (one in flight lands there)
   t.objects.blade = m.rules.freeSplit ? 1 : 0
@@ -652,9 +658,13 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   else { lamp.tx = 0; lamp.tz = 0.3 }
   lamp.x = lamp.tx; lamp.z = lamp.tz
   // the gala warms it toward gold
-  lamp.tcol = [...(m.rules.gala ? LAMP_GALA : LAMP_HOUSE)]
+  lamp.tcol = [...(m.rules.gala && !m.ownTurn ? LAMP_GALA : LAMP_HOUSE)]
   lamp.col = [...lamp.tcol]
 }
+
+/** Where a chaos object stands: the mirror by the crupiê's medallion, or under the own-turn rules, whose
+ * Carta virada is one player's, by my circle. */
+export const objectSpot = (t: Table21, k: keyof Layout['objects']): Vec2 => t.layout.objects[k === 'mirror' && t.model.ownTurn ? 'myMirror' : k]
 
 /** A card's half sizes on the felt. */
 export const cardHalf = (s: number): Vec2 => [(CARD_W * s) / 2, (CARD_L * s) / 2]

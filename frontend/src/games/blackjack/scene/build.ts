@@ -9,7 +9,7 @@ import { CHIP_H } from '../../kit/render/mesh'
 import type { CardObj, Mark, World } from '../../kit/scene/world'
 import { LABEL } from './labels'
 import { plateK, TRAY_DENS } from './layout'
-import { BLADE_YAW, LIFT, myPileSlots, myPlateSpots, stackItems, type Table21, yawQ } from './place'
+import { BLADE_YAW, LIFT, myPileSlots, myPlateSpots, objectSpot, stackItems, type Table21, yawQ } from './place'
 
 /** A card's instance: its size grows with its height over the felt, and its bend always curls its sides
  * up, off the felt: the shader curls a card toward its face, so a face-down card's bend turns over with
@@ -146,6 +146,11 @@ function waveObjects(D: (mesh: Draw['mesh'], items: Instance[], extra?: Partial<
     D('bucket', [{ p: at(c.bucket), q: yawQ(0.4), s: s * 1.2 }])
     D('ice', BUCKET_ICE.map(([dx, dz, r]) => ({ p: [bx + dx * s, 0.52 * s, bz + dz * s] as Vec3, q: Q.euler(0.3, r, 0.2), s: s * 0.7 })), { glass: true })
   }
+  if (O.coupe > 0.01) {
+    // my gala's brass coupe, the wine in it (the whisky's mesh)
+    D('coupe', [{ p: at(c.coupe), s: O.coupe * 0.95 }])
+    D('whisky', [{ p: at(c.coupe, 0.02), s: O.coupe * 0.8 }])
+  }
   if (O.flag > 0.01) {
     const s = O.flag * (1 + O.flagLift * 0.35), frame = O.flagWave > 0 ? Math.floor(time * 9) % 6 : 0
     const q = yawQ(0.62 + Math.sin(time * 3) * 0.05 * O.flagLift)
@@ -156,7 +161,7 @@ function waveObjects(D: (mesh: Draw['mesh'], items: Instance[], extra?: Partial<
     const b = O.bladeAt ?? { p: at(c.blade, 0.004), yaw: BLADE_YAW }
     D('blade', [{ p: b.p, q: yawQ(b.yaw), s: O.blade * 0.85 }])
   }
-  if (O.mirror > 0.01) D('mirror', [{ p: at(c.mirror, 0.01), q: Q.mul(yawQ(2.4), Q.axis(1, 0, 0, 0.18)), s: O.mirror * 0.7 }])
+  if (O.mirror > 0.01) D('mirror', [{ p: at(objectSpot(t, 'mirror'), 0.01), q: Q.mul(yawQ(2.4), Q.axis(1, 0, 0, 0.18)), s: O.mirror * 0.7 }])
   if (O.bell > 0.01) {
     const sw = O.bellSwing * Math.sin(time * 18)
     D('bell', [{ p: at(c.bell, 0.02), q: Q.mul(Q.axis(1, 0, 0, sw * 0.5), Q.axis(0, 0, 1, sw * 0.3)), s: O.bell * 1.9 }])
@@ -164,13 +169,13 @@ function waveObjects(D: (mesh: Draw['mesh'], items: Instance[], extra?: Partial<
 }
 
 /** The light each object of the wave casts on the felt, as large as the object and as strong as it has grown. */
-const OBJECT_LIGHT = { bucket: 0.7, flag: 0.55, blade: 0.55, mirror: 0.5, bell: 0.5 } as const
+const OBJECT_LIGHT = { bucket: 0.7, coupe: 0.5, flag: 0.55, blade: 0.55, mirror: 0.5, bell: 0.5 } as const
 function objectLights(t: Table21): Mark[] {
   const out: Mark[] = []
   for (const k of Object.keys(OBJECT_LIGHT) as (keyof typeof OBJECT_LIGHT)[]) {
     const g = t.objects[k]
     if (g <= 0.01) continue
-    const [x, z] = t.layout.objects[k]
+    const [x, z] = objectSpot(t, k)
     out.push({ x, z, r: OBJECT_LIGHT[k], kind: 2, k: g * 0.26, keep: true })
   }
   return out

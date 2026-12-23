@@ -16,9 +16,9 @@ import { arcTrail, burst, flyChips, hitstop, rnd, shake, stamp, type StampOption
 import type { Beat, CardObj, Sign, World } from '../../kit/scene/world'
 import type { BlackjackScene } from './BlackjackScene'
 import { type ActKind, handLabel, houseLine, LABEL, type LiveEvent, seatLine, type Words } from './labels'
-import { CARD_W, type Layout } from './layout'
-import { EVENT, type HandModel, type HoleLook, marksOf, type TableModel } from './model'
-import { allPoses, BLADE_YAW, cardOf, clearArc, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, handPile, handPiles, holeLooks, JOKER, JOKER_MINT, jokerValueOf, myPlateSign, myPlateSpots, PEEK_BEND, peekPose, pileBases, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
+import { CARD_W, type Layout, pileBases } from './layout'
+import { EVENT, type HandModel, type HoleLook, marksLeft, marksOf, type TableModel } from './model'
+import { allPoses, BLADE_YAW, cardOf, clearArc, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, handPile, handPiles, holeLooks, JOKER, JOKER_MINT, jokerValueOf, myPlateSign, myPlateSpots, PEEK_BEND, peekPose, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
 
 const PI = Math.PI
 type Anim = gsap.core.Animation
@@ -299,6 +299,17 @@ export class Stage {
     this.track(gsap.fromTo(sg, { pop: 0.08 + k * 0.12 }, { pop: 0, duration: 0.5, ease: 'back.out(3)' }))
     sound('stamp', clamp(0.45 + k, 0.45, 1.2))
     if (!hold) gsap.delayedCall(1.6, () => { if (sg.say === text) { sg.say = null; this.t.dirty.add(place); this.scene.drawLabels() } })
+  }
+
+  /** A seat's medallion shows the figures of its cards that last (none for the seat at the foot). */
+  markSeat(place: number, marks: string[]): void {
+    const s = this.model.seats[place], t = this.t
+    if (!s || place === 0) return
+    s.marks = marks
+    if ((t.marks[place] ?? []).join() === marks.join()) return
+    t.marks[place] = [...marks]
+    t.dirty.add(place)
+    this.scene.drawLabels()
   }
 
   /** The lamp leans to whoever acts ('d': the crupiê), its plate and medallion light; nothing lights the felt. */
@@ -601,6 +612,8 @@ export class Stage {
     const c = await this.give(key, code, { arc: me ? 0.45 : 0.6 })
     if (o.cursed) await this.curse(c, place)
     await this.jokerSync(place, h)
+    // the Curinga it was owed is out: its figure goes
+    this.markSeat(place, marksLeft(s.marks, s.hands))
     const bust = next.busted || (!me && next.total > m.target)
     if (!me) {
       this.say(place, bust ? 'bust' : o.sideways ? 'double' : 'hit', bust ? String(next.total) : this.label(next), bust ? 0.7 : 0.35)
@@ -686,6 +699,12 @@ export class Stage {
     this.beat('double', { cards: card?.code ? [card.code] : [] })
   }
 
+  /** Whether a seat may split any two cards: the table's Divisão livre, or its own card's. */
+  private freeSplit(place: number): boolean {
+    const m = this.model
+    return m.ownTurn && place !== 0 ? m.seats[place]!.marks.includes(EVENT.free) : m.rules.freeSplit
+  }
+
   /** The split of hand h: its pair slides apart (the second card becomes the first of hand h + 1, the
    * hands after it move one on), a stack joins for the new hand, and the two take their second cards.
    * Under the Divisão livre the blade parts my two cards first (a mint spark when only the event lets
@@ -696,7 +715,7 @@ export class Stage {
     if (!hd || next.length !== s.hands.length + 1) return
     const [first, second] = hd.cards
     if (!first || !second) return
-    const free = m.rules.freeSplit, act: ActKind = free && first[0] !== second[0] ? 'freeSplit' : 'split'
+    const free = this.freeSplit(place), act: ActKind = free && first[0] !== second[0] ? 'freeSplit' : 'split'
     const rekey = (from: string, to: string) => { const o = w.cards.get(from); if (o) { w.cards.delete(from); o.key = to; w.cards.set(to, o) } }
     // from the last, so no key is taken while it moves
     for (let j = s.hands.length - 1; j > h; j--) s.hands[j]!.cards.forEach((_, k) => rekey(handKey(s.seat, j, k), handKey(s.seat, j + 1, k)))
@@ -805,7 +824,8 @@ export class Stage {
     await this.sleep(0.3)
   }
 
-  /** The insurance: the hand's last card flies back into the shoe, and the brass token after it. */
+  /** The insurance: the hand's last card flies back into the shoe, and the brass token after it (from
+   * where it lay at rest, or struck over that card by the Seguro played on it). */
   async insurance(place: number, h: number, next: HandModel): Promise<void> {
     const m = this.model, w = this.w, t = this.t, c = this.c, s = m.seats[place]!, hd = this.hand(place, h)
     const k = hd.cards.length - 1
@@ -817,8 +837,8 @@ export class Stage {
     s.insurance = Math.max(0, s.insurance - 1)
     const token = t.tokens.find((tk) => tk.place === place)
     t.tokens = t.tokens.filter((tk) => tk !== token)
-    const from: Vec3 = token ? [...token.p] : [c.shoe[0], 0.02, c.shoe[1]]
-    const f = { p: from, s: token?.s ?? 1.1, spin: 0, flip: 0, a: 1 }
+    const from: Vec3 = token ? [...token.p] : m.ownTurn && card ? [card.p[0], 0.3, card.p[2]] : [c.shoe[0], 0.02, c.shoe[1]]
+    const f = { p: from, s: token?.s ?? (m.ownTurn && place === 0 ? 1.5 : 1.1), spin: 0, flip: 0, a: 1 }
     t.tokenFly.push(f)
     if (!w.reduced) { burst(w, [from[0], 0.1, from[2]], 14, 'mint', { sp0: 0.3, sp1: 1.2 }); sound('lens'); sound('whoosh', 0.5, 400, 1800, 0.12) }
     const to = shoeTop(c), tl = gsap.timeline()
@@ -874,7 +894,7 @@ export class Stage {
     // the flag rises and waves (it stands still in reduced motion)
     const O = this.t.objects
     if (!w.reduced) {
-      if (O.flag > 0.1) { O.flagUp = FLAG_UP; O.flagWave = 1.8 }
+      if (O.flag > 0.1 || (me && m.ownTurn)) { O.flagUp = FLAG_UP; O.flagWave = 1.8 }
       sound('whoosh', 0.4, 500, 1600, 0.16)
     }
     // the cards leave the hand: the felt closes over where they lay, they go on their own way
@@ -934,8 +954,10 @@ export class Stage {
       await Promise.all(flights)
       this.hooks.message(this.words.surrender.message(this.words.format(refund)))
     }
+    // the flag I played goes with the hand; the table's settles back by itself
+    if (m.ownTurn && O.flag > 0) await this.done(gsap.to(O, { flag: 0, duration: 0.35, ease: 'power2.in' }))
     this.hooks.live({ kind: 'surrender', seat: s.seat, refund })
-    // the flag settles back by itself; my circle's dots go out with my cards
+    // my circle's dots go out with my cards
     this.marks()
     this.relayout(0.3)
   }
@@ -986,8 +1008,22 @@ export class Stage {
     this.onStage.clear()
     this.myPlates()
     // a free split's small circles burn away with the round
-    if (m.marks.extraHands > 0) await this.burnMarks()
+    if (m.ownTurn) await this.playsGone()
+    else if (m.marks.extraHands > 0) await this.burnMarks()
     this.beat('sweep', { sig: !w.instant })
+  }
+
+  /** The round's own-turn cards end with it: the figures leave the medallions, my coupe, mirror and
+   * blade shrink away, and what my circle printed burns out. */
+  private async playsGone(): Promise<void> {
+    const m = this.model, O = this.t.objects
+    m.seats.forEach((_, place) => this.markSeat(place, []))
+    const printed = m.rules.gala || m.rules.five || m.rules.freeSplit
+    m.rules = { ...m.rules, gala: false, five: false, freeSplit: false, mirror: false }
+    O.bladeAt = null
+    const up = (['coupe', 'mirror', 'blade'] as const).filter((k) => O[k] > 0)
+    const gone = up.length ? this.done(gsap.to(O, { ...Object.fromEntries(up.map((k) => [k, 0])), duration: 0.5, ease: 'power2.in' })) : null
+    await Promise.all([gone, printed ? this.burnMarks() : null])
   }
 
   /* ---------- the bets ---------- */
@@ -1015,6 +1051,6 @@ export class Stage {
 
 /** A hand with no cards yet (the deal fills it). */
 function blankHand(bet: number): HandModel {
-  return { cards: [], bet, total: 0, soft: false, doubled: false, stood: false, busted: false, cursedAt: null, five: false, surrendered: false, refund: 0, jokers: [] }
+  return { cards: [], bet, total: 0, soft: false, doubled: false, stood: false, busted: false, cursedAt: null, five: false, surrendered: false, refund: 0, jokers: [], gala: 1, fiveOn: false, jokersDue: 0 }
 }
 
