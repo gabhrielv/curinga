@@ -270,6 +270,8 @@ Todo o catálogo está sempre disponível para todos (não há desbloqueio de ev
   6. acerto.
 
 #### 7.1.3 Eventos do 21
+> *Revisado em 23/12/2026:* a partir da versão de regras 10, o 21 **sai do relógio de caos**. As dez cartas são jogadas da mão, na própria vez, e valem na hora; os efeitos, as raridades e o ritmo nas salas estão na spec da onda 1 §11.2. A tabela abaixo descreve as regras até a versão 9.
+
 | Evento | Raridade | Gatilho | Duração | Efeito |
 |---|---|---|---|---|
 | **Limite móvel** | comum | aleatório | 1 | O alvo vira **19 ou 25** (sorteado e anunciado junto). O dealer para em **alvo − 4** (15 ou 21). "Natural" = 2 cartas somando o alvo (**com alvo 25 não existe natural**). Estoura quem passa do alvo. |
