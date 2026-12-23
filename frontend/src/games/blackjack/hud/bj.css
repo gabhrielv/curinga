@@ -99,6 +99,28 @@
 .bj-pick-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin-top: 4px; }
 .bj-pick-row .bj-btn { min-height: 44px; }
 
+/* ---------- a chaos card read (own-turn rules): its whole rule beside it, and what I may do ---------- */
+.bj-read { position: absolute; right: 10px; transform: translateY(-50%); z-index: 6; box-sizing: border-box; display: grid; gap: 8px; padding: 12px 12px 14px; outline: none;
+  border-radius: 10px; background: var(--color-chaos-ink); border: 1px solid var(--color-chaos-mint); box-shadow: 0 10px 26px rgb(0 0 0 / .55); }
+.bj-read p { margin: 0; }
+.bj-read-name { font-family: var(--font-display); font-weight: 400; color: var(--color-chaos-mint); font-size: 1.35rem; line-height: 1.1; }
+.bj-read-rule { color: var(--color-chaos-text); font-size: 1.06rem; line-height: 1.32; text-wrap: pretty; }
+.bj-read-why { color: var(--color-chaos-mint); font-size: .94rem; line-height: 1.25; }
+.bj-read-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 4px; }
+.bj-read-row .bj-btn { min-height: 44px; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.bj-read-row[data-plates="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bj-read-row[data-plates="2"] .bj-btn.mint { font-size: .84rem; padding: 0 2px; }
+.bj-read-row[data-plates="2"] .bj-read-close { grid-column: 1 / -1; }
+/* which of my hands: over them, a plate each, three to a row */
+.bj-read[data-ask] { left: 50%; right: auto; transform: translateX(-50%); width: min(272px, calc(100% - 100px)); text-align: center; gap: 4px; padding: 8px 10px 10px; }
+.bj-read[data-ask] .bj-read-name { font-size: 1.1rem; }
+.bj-read[data-ask] .bj-read-rule { font-size: .94rem; }
+.bj-read[data-ask] .bj-read-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.bj-read[data-ask] .bj-btn { font-size: .82rem; padding: 0 4px; }
+.bj-read[data-ask] .bj-read-close { grid-column: auto; }
+.bj-read[data-ask] [data-plates="3"] .bj-read-close { grid-column: 1 / -1; }
+.bj-read[data-ask] [data-plates="4"] .bj-read-close { grid-column: span 2; }
+
 /* ---------- what can be tapped on the canvas ---------- */
 .bj-key { position: absolute; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: 10px; background: transparent; cursor: pointer; touch-action: none; }
 .bj-key[data-passive] { pointer-events: none; }

@@ -420,7 +420,40 @@
         "noGL": "This device can't draw the table. Reload the page to play.",
         "reload": "Reload",
         "rematch": "Rematch",
-        "lobby": "Back to the room"
+        "lobby": "Back to the room",
+        "chaosHand": "Your chaos cards",
+        "whichHand": "For which hand?"
+      },
+      "rule": {
+        "moving_target": "The table’s limit becomes 19 or 25 this round, for everyone and for the dealer. Whoever already stood above it busts.",
+        "cursed_card": "Marks one of the next 15 cards in the shoe. Whoever gets it pays 1 more bet, even on a win. Lasts 3 rounds.",
+        "drunk_dealer": "The dealer draws up to 18 or stands on 15 this round, for the whole table.",
+        "bust_insurance": "If a card busts your hand, it goes back to the shoe and you play on.",
+        "gala_round": "If the chosen hand wins, it pays 2 to 1.",
+        "white_flag": "Gives up a hand on its first 2 cards: half the bet comes back.",
+        "free_split": "Splits any two cards, alike or not, up to 4 hands this round.",
+        "face_up": "Only you see the dealer’s hole card this round.",
+        "five_card_rule": "If the chosen hand reaches 5 cards without busting, it wins at once.",
+        "joker": "The chosen hand’s next card is a joker: it counts from 1 to 11, whichever is best."
+      },
+      "why": {
+        "turn": "Play it on your turn.",
+        "insurance": "It shows up on the bar when a card busts your hand.",
+        "bust": "Your hand went over: only the Insurance saves it.",
+        "once": "One of each kind per round.",
+        "limit": "The limit is already {{target}} this round.",
+        "drunk": "The dealer already drank this round.",
+        "cursed": "There is already a marked card in the shoe.",
+        "firstTwo": "Only on your first 2 cards, before hitting.",
+        "fourHands": "You already have 4 hands.",
+        "chips": "Not enough chips for the second bet.",
+        "noHand": "None of your hands can take this card."
+      },
+      "choice": {
+        "limit": "Limit {{n}}",
+        "hits": "Draws to {{n}}",
+        "stands": "Stands on {{n}}",
+        "hand": "Hand {{n}} · {{total}}"
       }
     }
   },

@@ -9,6 +9,7 @@ import type { Instance } from '../../kit/render/frame'
 import { mulberry32, Q, type Quat, type Vec2, type Vec3 } from '../../kit/render/math'
 import { breakdown, type Den } from '../../kit/scene/piles'
 import type { CardObj, Mark, SeatGeo, Sign, World } from '../../kit/scene/world'
+import { askLook, type HandLook, handOpen, handPoses, PLAYABLE_MINT } from './hand'
 import { handLabel, houseLine, LABEL, seatLine, type Words } from './labels'
 import { CARD_L, CARD_W, type Layout, plateK, PX, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
 import { CHAOS_IDS, type HoleLook, myHandInPlay, type TableModel } from './model'
@@ -25,7 +26,7 @@ export interface Pose { p: Vec3; q: Quat; s: number; light: number }
 const ASKEW = 0.5
 
 /** The 21's own objects, beside the kit's world. */
-export interface Table21 {
+export interface Table21 extends HandLook {
   layout: Layout
   model: TableModel
   /** The crupiê's medallion as the Limite móvel's dial. */
@@ -50,10 +51,8 @@ export interface Table21 {
   /** On my turn, the chips under my finger as my pile is dragged off the circle to double or split
    * (gestures.ts): my hand's bet, what either puts in; 0 while no drag is under way. */
   offer: number
-  /** One of my chaos cards lifted to the stage while the fan is open (its index), or none. */
-  picked: number | null
-  /** The mint light under a chaos object. */
-  lights: { shoe: Mark; glass: Mark; stake: Mark }
+  /** The mint light under a chaos object, and under my chaos cards while I may play one. */
+  lights: { shoe: Mark; glass: Mark; stake: Mark; hand: Mark }
   /** The wave's chaos objects, each grown in (1) or gone (0): the champagne bucket, the white flag (it
    * waves while `flagWave` runs down, and rises by `flagLift` while `flagUp` runs down), the brass blade
    * (`bladeAt` while it moves), the peek mirror, the bell (it swings while `bellSwing` lasts). */
@@ -96,7 +95,7 @@ export function createTable(layout: Layout, model: TableModel): Table21 {
   const light = (): Mark => ({ x: 0, z: 0, r: 0.9, kind: 2, k: 0, keep: true })
   return {
     layout, model, dial: { on: false, text: '', ang: 0 }, glass: 0, curse: false, tokens: [], tokenFly: [], tray: [],
-    circle: 0, tosses: [], dragging: false, offer: 0, picked: null, lights: { shoe: light(), glass: light(), stake: light() },
+    circle: 0, tosses: [], dragging: false, offer: 0, open: false, picked: null, ask: null, lights: { shoe: light(), glass: light(), stake: light(), hand: light() },
     objects: { bucket: 0, flag: 0, flagLift: 0, flagWave: 0, flagUp: 0, blade: 0, bladeAt: null, mirror: 0, bell: 0, bellSwing: 0 }, dirty: new Set(),
   }
 }
@@ -440,18 +439,24 @@ export function pillAt(c: Layout, o: { hands: number; playing: boolean; extra: b
 /** My chaos cards open as a fan where my cards will fall (bets open: mint backs; a discard: faces up,
  * the new one lit), or lie as a small stack beside my balance during a round. */
 export const fanOpen = (m: TableModel): boolean => (m.phase === 'betting' && !(m.seats[0]?.hands.length) && !m.seats[0]?.eliminated) || m.phase === 'discarding'
-export function chaosPoses(c: Layout, m: TableModel, balanceChars: number, picked: number | null = null): Pose[] {
+export function chaosPoses(c: Layout, m: TableModel, balanceChars: number, look: HandLook = SHUT): Pose[] {
+  if (m.ownTurn) return handPoses(c, m, look)
   const n = m.myChaos.length, open = fanOpen(m), faces = m.phase === 'discarding'
   const stack = c.stackAt(balanceChars)
   return m.myChaos.map((_, k) => {
     // the card I lifted stands face up on the stage
-    if (open && k === picked) return pickPose(c)
+    if (open && k === look.picked) return pickPose(c)
     if (!open) return { p: [stack[0] + k * 0.05, 0.006 + k * 0.004, stack[1] + k * 0.04], q: downQ(0.08 - k * 0.06), s: 0.6, light: 0 }
     const u = k - (n - 1) / 2, sc = c.S.me * 0.85
     return { p: [c.fan[0] + u * 0.62, 0.01 + k * 0.004, c.fan[1] - Math.abs(u) * 0.08], q: faces ? yawQ(-u * 0.12) : downQ(-u * 0.12), s: sc, light: faces && k === n - 1 ? 0.45 : 0.1 }
   })
 }
-export const stakePose = (c: Layout): Pose => ({ p: [c.stake[0], 0.012, c.stake[1]], q: yawQ(-0.12), s: 0.8, light: 0.2 })
+/** The Draft's card in the crupiê's box (larger under the own-turn rules, to be read from the table). */
+export function stakePose(c: Layout, big = false): Pose {
+  const { at, s } = big ? c.stakeBig : { at: c.stake, s: 0.8 }
+  return { p: [at[0], 0.012, at[1]], q: yawQ(-0.12), s, light: 0.2 }
+}
+const SHUT: HandLook = { open: false, picked: null, ask: null }
 
 /* ---------- my chips in the circle ---------- */
 export const DEN_IDX: Record<Den, number> = { 1: 0, 5: 1, 25: 2, 100: 3, 500: 4 }
@@ -501,7 +506,7 @@ export interface CardSpot { key: string; code: string | null; chaos: boolean; cu
  * dealer is drunk), each seat's (a bot that split plays its hands on the stage during its turn), mine,
  * my chaos cards and the Draft's. A card being shown on the middle stage (`onStage`: key to sideways)
  * leaves its column, which closes up without it. */
-export function allPoses(c: Layout, m: TableModel, balanceChars: number, onStage: ReadonlyMap<string, boolean> = new Map(), picked: number | null = null): CardSpot[] {
+export function allPoses(c: Layout, m: TableModel, balanceChars: number, onStage: ReadonlyMap<string, boolean> = new Map(), look: HandLook = SHUT): CardSpot[] {
   const out: CardSpot[] = []
   const d = m.dealer, open = d.cards.every((x) => x !== null), bust = open && d.total !== null && d.total > m.target
   // the Carta virada's frosted hole card lies face down with its face behind the glass
@@ -524,8 +529,8 @@ export function allPoses(c: Layout, m: TableModel, balanceChars: number, onStage
       })
     })
   })
-  chaosPoses(c, m, balanceChars, picked).forEach((pose, j) => out.push({ key: chaosKey(j), code: m.myChaos[j]!, chaos: true, cursed: false, pose }))
-  if (m.stake) out.push({ key: STAKE_KEY, code: m.stake, chaos: true, cursed: false, pose: stakePose(c) })
+  chaosPoses(c, m, balanceChars, look).forEach((pose, j) => out.push({ key: chaosKey(j), code: m.myChaos[j]!, chaos: true, cursed: false, pose }))
+  if (m.stake) out.push({ key: STAKE_KEY, code: m.stake, chaos: true, cursed: false, pose: stakePose(c, m.ownTurn) })
   return out
 }
 
@@ -558,21 +563,29 @@ export function layoutWorld(w: World, c: Layout): void {
   w.camBase = { cx: 0, cy: 0, scale: c.scale }
 }
 
+/** The soft mint light under my chaos cards while I may play one. */
+const HAND_LIGHT = 0.16
+
 /** Places a model at rest: every card, pile, plate and chaos object exactly as the view says. */
 export function placeModel(w: World, t: Table21, words: Words): void {
   const c = t.layout, m = t.model
   w.N = m.n; w.me = m.me
-  if (!fanOpen(m)) t.picked = null
+  if (!m.ownTurn && !fanOpen(m)) t.picked = null
   const used = new Set<string>()
   const lay = (sp: CardSpot): CardObj => { const o = cardOf(w, sp.key, sp.code, sp.chaos, sp.joker); put(o, sp.pose); used.add(sp.key); return o }
   // the crupiê's cards, the seats', mine, my chaos cards and the Draft's
   const d = m.dealer, bust = d.cards.every((x) => x !== null) && d.total !== null && d.total > m.target
-  for (const sp of allPoses(c, m, words.format(m.seats[0]?.chips ?? 0).length, new Map(), t.picked)) {
+  for (const sp of allPoses(c, m, words.format(m.seats[0]?.chips ?? 0).length, new Map(), t)) {
     const o = lay(sp)
     if (sp.cursed) o.burn = -1
     if (sp.key === STAKE_KEY) o.mint = 0.5
     if (sp.key === dealerKey(1)) holeLooks(o, d.hole)
     if (sp.code === JOKER) o.mint = JOKER_MINT
+  }
+  if (m.ownTurn) {
+    for (const k of m.playable) { const o = w.cards.get(chaosKey(k)); if (o) o.mint = PLAYABLE_MINT }
+    // the question of which hand a card is for stands over a view that changed nothing of it
+    if (t.ask) m.seats[0]?.hands.forEach((hd, h) => hd.cards.forEach((_, k) => Object.assign(w.cards.get(handKey(m.me, h, k)) ?? {}, askLook(t.ask!, h))))
   }
   for (const [key, o] of w.cards) if (!used.has(key)) { for (const mv of o.moves) mv.kill(); w.cards.delete(key) }
   // my hand that stood on five cards keeps a faint mint while it lies fanned
@@ -628,7 +641,10 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   const L = t.lights
   Object.assign(L.shoe, { x: c.shoe[0], z: c.shoe[1], k: t.curse ? 0.55 : 0 })
   Object.assign(L.glass, { x: c.glass[0], z: c.glass[1], k: t.glass * 0.5 })
-  Object.assign(L.stake, { x: c.stake[0], z: c.stake[1], k: m.stake ? 0.4 : 0 })
+  const stake = stakePose(c, m.ownTurn).p
+  Object.assign(L.stake, { x: stake[0], z: stake[2], k: m.stake ? 0.4 : 0 })
+  const at = m.seats[0]?.hands.length ? c.stack : c.stackBet
+  Object.assign(L.hand, { x: at[0], z: at[1], k: m.ownTurn && m.playable.length && !handOpen(m, t) ? HAND_LIGHT : 0 })
   // the lamp leans to whoever acts
   const lamp = w.lamp, turn = m.turn
   if (turn?.place === 0) { lamp.tx = 0; lamp.tz = -2.4 }

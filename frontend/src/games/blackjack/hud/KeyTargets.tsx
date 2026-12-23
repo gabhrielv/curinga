@@ -2,8 +2,10 @@ import type { PointerEvent as ReactPointerEvent } from 'react'
 import type { TrayDen } from '../scene/layout'
 
 /** What a target does: a tray chip into my circle, my circle (its pile can be dragged off; a key takes
- * the bet back), one of my chaos cards lifted; null only marks where something lies (my cards). */
+ * the bet back), one of my chaos cards lifted, all of them opened to read, a hand of mine chosen for the
+ * card I play; null only marks where something lies (my cards). */
 export type KeyAction = { kind: 'tray'; den: TrayDen } | { kind: 'circle' } | { kind: 'chaos'; index: number }
+  | { kind: 'chaosHand' } | { kind: 'hand'; hand: number }
 
 /** Something on the canvas that takes a tap or a key now, where the scene drew it (CSS px over the stage). */
 export interface KeyTarget {
