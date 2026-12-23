@@ -124,11 +124,15 @@ describe('PokerTable', () => {
     for (const name of ['Desistir', 'Pagar 20', '½ pote', 'Pote', 'All-in']) expect(plates.getByRole('button', { name })).toBeEnabled()
     expect(plates.getByRole('slider', { name: 'Valor do aumento' })).toBeInTheDocument()
     const raise = plates.getByRole('button', { name: /^Aumentar para [\d.]+$/ })
+    // each action waits for the table's answer (here the same decision, told again)
+    const again = () => rerender(<PokerTable view={structuredClone(at('fold_to_me', 0))} names={NAMES} onAction={onAction} />)
     await userEvent.click(plates.getByRole('button', { name: 'Pagar 20' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'call' })
+    again()
     await userEvent.click(plates.getByRole('button', { name: 'Pote' }))
     await userEvent.click(raise)
     expect(onAction.mock.calls.at(-1)![0]).toMatchObject({ kind: 'raise' })
+    again()
     await userEvent.click(plates.getByRole('button', { name: 'Desistir' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'fold' })
     // nothing to pay: Passar
@@ -144,6 +148,39 @@ describe('PokerTable', () => {
     await vi.waitFor(() => expect(screen.getByRole('group', { name: 'Suas ações' })).toHaveTextContent('All-in'))
     expect(screen.queryByRole('button', { name: /^Aumentar/ })).toBeNull()
     expect(screen.queryByRole('slider')).toBeNull()
+  })
+
+  it('one tap per decision: a second tap before the table answers sends nothing', async () => {
+    const { onAction, rerender } = await table(at('fold_to_me', 0)) // my turn, 20 to call
+    const plates = within(screen.getByRole('group', { name: 'Suas ações' }))
+    await userEvent.click(plates.getByRole('button', { name: 'Pagar 20' }))
+    expect(onAction).toHaveBeenCalledTimes(1)
+    // the table has not answered yet: the plates wait for it (the server would refuse a second as stale)
+    expect(plates.getByRole('button', { name: 'Pagar 20' })).toBeDisabled()
+    await userEvent.click(plates.getByRole('button', { name: 'Desistir' }))
+    expect(onAction).toHaveBeenCalledTimes(1)
+    // refused, the action never landed: I may act again
+    const refused = { code: 'ILLEGAL_ACTION', message: 'no' }
+    rerender(<PokerTable view={at('fold_to_me', 0)} names={NAMES} onAction={onAction} refused={refused} />)
+    await userEvent.click(plates.getByRole('button', { name: 'Desistir' }))
+    expect(onAction).toHaveBeenCalledTimes(2)
+    expect(plates.getByRole('button', { name: 'Desistir' })).toBeDisabled()
+    // the table answered with a view: the plates are mine again
+    rerender(<PokerTable view={structuredClone(at('fold_to_me', 0))} names={NAMES} onAction={onAction} refused={refused} />)
+    await userEvent.click(plates.getByRole('button', { name: 'Pagar 20' }))
+    expect(onAction).toHaveBeenCalledTimes(3)
+  })
+
+  it('a chaos card played waits for the table too', async () => {
+    const { onAction, rerender } = await table(at('three_cards_mine', 0))
+    const mine = within(screen.getByRole('group', { name: 'Suas cartas de caos' }))
+    await userEvent.click(mine.getByRole('button', { name: 'Três cartas' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Jogar a carta' }))
+    expect(onAction).toHaveBeenCalledTimes(1)
+    expect(mine.getByRole('button', { name: 'Três cartas' })).toBeDisabled()
+    expect(within(screen.getByRole('group', { name: 'Suas ações' })).getByRole('button', { name: 'Desistir' })).toBeDisabled()
+    rerender(<PokerTable view={structuredClone(at('three_cards_mine', 0))} names={NAMES} onAction={onAction} />)
+    expect(mine.getByRole('button', { name: 'Três cartas' })).toBeEnabled()
   })
 
   it('a chaos card asks Jogar a carta or Guardar', async () => {
@@ -171,7 +208,8 @@ describe('PokerTable', () => {
     expect(screen.getByRole('timer')).toHaveTextContent(/^Sua vez (19|20)$/)
     await userEvent.click(within(panel).getByRole('button', { name: '7 de espadas vira o seu curinga' }))
     expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, card: '7S' })
-    // the table takes a tap on the board card itself, through a key target over it
+    // the table takes a tap on the board card itself, through a key target over it (another view: a play waits for one)
+    rerender(<PokerTable view={structuredClone(wild)} names={NAMES} onAction={onAction} deadlines={{ 2: now + 20_000 }} />)
     h.rects.set(JSON.stringify({ kind: 'board', k: 0 }), new DOMRect(100, 100, 40, 60))
     await userEvent.click(within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Coringa' }))
     await userEvent.click(within(screen.getByRole('dialog', { name: 'Coringa' })).getByRole('button', { name: 'Jogar a carta' }))

@@ -90,6 +90,14 @@ export function PokerTable(props: PokerTableProps) {
   const [picking, setPicking] = useState<(Choice & { moment: string }) | null>(null)
   /** The decision moment my Mordaça was armed in (a tap on it): it goes with my next call or raise there. */
   const [armedAt, setArmedAt] = useState<string | null>(null)
+  /** The view I acted on: until the table answers with another, or refuses what I sent, my plates and my
+   * cards wait (a second tap would reach the server as stale and come back as an alert). */
+  const [sentOn, setSentOn] = useState<PokerView | null>(null)
+  const [refusalSeen, setRefusalSeen] = useState(refused)
+  if (refused !== refusalSeen) { setRefusalSeen(refused); if (refused) setSentOn(null) }
+  const [wasReconnecting, setWasReconnecting] = useState(reconnecting)
+  if (reconnecting !== wasReconnecting) { setWasReconnecting(reconnecting); if (!reconnecting) setSentOn(null) }
+  const sent = sentOn === view
   const [fire, setFire] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [dragLabel, setDragLabel] = useState<{ text: string; x: number; y: number } | null>(null)
@@ -220,7 +228,7 @@ export function PokerTable(props: PokerTableProps) {
     ctlRef.current = ctl
     const detachGestures = attachGestures({
       stage: stage.current!, canvas: cv, balance: () => root.current?.querySelector<HTMLElement>('.pk-bal') ?? null, scene,
-      view: () => viewRef.current, enabled: () => enabledRef.current, send: (a) => { setArmedAt(null); sendRef.current?.(withGag(a, gagRef.current)) },
+      view: () => viewRef.current, enabled: () => enabledRef.current, send: (a) => { setArmedAt(null); setSentOn(viewRef.current); sendRef.current?.(withGag(a, gagRef.current)) },
       words: new Proxy({} as GestureWords, { get: (_, key) => (gestureWordsRef.current as unknown as Record<string | symbol, unknown>)[key] }),
       label: (text, x = 0, y = 0) => setDragLabel(text === null ? null : { text, x, y }),
       toast: say, format: (n) => formatRef.current(n),
@@ -307,7 +315,7 @@ export function PokerTable(props: PokerTableProps) {
   const choice: Choice | null = picking && picking.moment === moment && decision ? picking : null
   const openSheet = sheet && sheet.moment === moment && decision ? sheet.index : null
   // my Mordaça may be armed on my decision, with nothing else open; armed, it lasts the decision's moment
-  const canArm = decision && !paused && onAction !== undefined && you !== null && you.gag !== null && openSheet === null && choice === null
+  const canArm = decision && !sent && !paused && onAction !== undefined && you !== null && you.gag !== null && openSheet === null && choice === null
   const gag = canArm && armedAt === moment ? you!.gag : null
   // the choice's options light in mint on the table itself (the Coringa's board cards, the cards of
   // the seats an Espiã may target, my own for the Troca); armed, my Mordaça lights on the felt
@@ -317,10 +325,10 @@ export function PokerTable(props: PokerTableProps) {
       ? choice.cards.map((c) => you?.hole.indexOf(c) ?? -1).filter((i) => i >= 0).map((i) => `s${me}:${i}`)
       : optionsOf(t, choice, name).options.map((o) => view.board.indexOf(o.key)).filter((k) => k >= 0).map((k) => `b${k}`)).join(' ')
   useEffect(() => { if (ready) ctlRef.current?.glow(glowKeys ? glowKeys.split(' ') : []) }, [glowKeys, ready])
-  const enabled = decision && !paused && openSheet === null && choice === null && onAction !== undefined
+  const enabled = decision && !sent && !paused && openSheet === null && choice === null && onAction !== undefined
   useLayoutEffect(() => { enabledRef.current = enabled; gagRef.current = gag })
-  const send = (action: ActionPayload) => { setPicking(null); setSheet(null); setArmedAt(null); sendRef.current?.(withGag(action, gag)) }
-  const playable = (index: number) => decision && !paused && onAction !== undefined && you !== null && you.legal.includes('play_card') && you.playable_cards.includes(index)
+  const send = (action: ActionPayload) => { setPicking(null); setSheet(null); setArmedAt(null); setSentOn(view); sendRef.current?.(withGag(action, gag)) }
+  const playable = (index: number) => decision && !sent && !paused && onAction !== undefined && you !== null && you.legal.includes('play_card') && you.playable_cards.includes(index)
   // my Coringa before the flop: in my hand, dim, and a tap says it waits for the board
   const waits = (index: number) => you !== null && waitsForBoard(you.chaos_hand[index] ?? '', view.board.length)
   const playCard = (index: number) => {
