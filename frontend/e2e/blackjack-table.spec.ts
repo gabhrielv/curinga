@@ -157,8 +157,10 @@ test('turning the phone swaps the table and the round goes on', async ({ page })
   await expect(page.getByText(/^Rodada [12] de 10$/)).toBeVisible()
   const stand = bar(page).getByRole('button', { name: 'Parar' })
   const nextRound = page.getByText('Rodada 2 de 10')
-  await expect.poll(async () => (await stand.isEnabled(GONE)) || (await nextRound.isVisible()), { timeout: 30_000 }).toBe(true)
-  if (await stand.isEnabled(GONE)) {
+  // (a plate not drawn yet makes isEnabled throw after GONE: that reads as "not yet", and the poll goes on)
+  const standing = () => stand.isEnabled(GONE).catch(() => false)
+  await expect.poll(async () => (await standing()) || (await nextRound.isVisible()), { timeout: 30_000 }).toBe(true)
+  if (await standing()) {
     await stand.click()
     await expect.poll(() => intents).toContain('stand')
   }
