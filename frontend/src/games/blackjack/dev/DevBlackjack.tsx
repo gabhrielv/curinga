@@ -3,6 +3,7 @@
  * the first view is placed at rest, each next one is staged by the table's controller.
  *   ?s=<scenario>&v=<view index>   start at that view (default hit_stand_win at its first view of a round
  *     in play; a negative index counts from the end)
+ *   &own=1         the scenarios of the own-turn rules (rules version 10)
  *   &play=1        play the scenario on its own, a view every 0.7 s once the table is idle
  *   &reduced=1     reduced motion
  *   &frame=633     the owner's own browser: the table in a 390 x 633 frame
@@ -25,9 +26,12 @@ import { useRewardStore } from '../../../rewards/store'
 import { BlackjackEngineTable } from '../BlackjackEngineTable'
 import { BlackjackTable } from '../BlackjackTable'
 import { BlackjackScene } from '../scene/BlackjackScene'
-import { NAMES, SCENARIOS, type ScenarioName } from '../scene/harness'
+import { NAMES, OWN_SCENARIOS, type Scenario, SCENARIOS } from '../scene/harness'
 import { type CartoucheState, TableController } from '../scene/sync'
 import { cardFaces, makeWords } from '../words'
+
+/** The scenarios the page plays: the own-turn rules' with `own=1`. */
+const scenarios = (params: URLSearchParams): Record<string, Scenario> => (params.get('own') === '1' ? OWN_SCENARIOS : SCENARIOS)
 
 declare global {
   interface Window { __bjReady?: boolean; __bjPlay?: (to: number) => Promise<void>; __bjIdle?: () => boolean; __bjBeats?: () => string[] }
@@ -38,9 +42,9 @@ interface DevHud { cartouche: CartoucheState | null; pill: string | null; balanc
 /** The room's engine table on a fixture's views, stepped with → (or __bjPlay). */
 function DevTable() {
   const params = new URLSearchParams(window.location.search)
-  const name = (params.get('s') ?? 'hit_stand_win') as ScenarioName
+  const name = params.get('s') ?? 'hit_stand_win'
   const dom = params.get('dom') === '1'
-  const scenario = SCENARIOS[name] ?? SCENARIOS.hit_stand_win
+  const scenario = scenarios(params)[name] ?? SCENARIOS.hit_stand_win
   const views = scenario.views
   const asked = params.has('v') ? Number(params.get('v')) : Math.max(0, views.findIndex((v) => v.phase === 'playing'))
   const [at, setAt] = useState(Math.min(views.length - 1, Math.max(0, asked < 0 ? views.length + asked : asked)))
@@ -93,8 +97,8 @@ function DevScene() {
     const cv = canvas.current
     if (!cv) return
     const params = new URLSearchParams(window.location.search)
-    const name = (params.get('s') ?? 'hit_stand_win') as ScenarioName
-    const scenario = SCENARIOS[name] ?? SCENARIOS.hit_stand_win
+    const name = params.get('s') ?? 'hit_stand_win'
+    const scenario = scenarios(params)[name] ?? SCENARIOS.hit_stand_win
     const views = scenario.views
     const first = Math.max(0, views.findIndex((v) => v.phase === 'playing'))
     const asked = params.has('v') ? Number(params.get('v')) : first

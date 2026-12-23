@@ -83,6 +83,10 @@ export interface TableModel {
   /** Whose decision it is: a place and its hand. */
   turn: { place: number; hand: number } | null
   myChaos: string[]
+  /** Rules version 10: the chaos cards are played on my own turn, and lie face up by my hand. */
+  ownTurn: boolean
+  /** Which of my chaos cards I may play now. */
+  playable: number[]
   /** The Draft's card, face up in the crupiê's box. */
   stake: string | null
   /** The chip tray is out: bets are open and I may bet. */
@@ -178,6 +182,8 @@ export function modelOf(view: BlackjackView, seat: number | null, info: readonly
     moving: Boolean(active(EVENT.moving)), cursed: Boolean(active(EVENT.cursed)),
     phase: view.phase, round: view.round, turn,
     myChaos: spectator ? [] : [...(view.you?.chaos_hand ?? [])],
+    ownTurn: view.plays !== undefined,
+    playable: view.you?.legal.includes('play_card') ? [...view.you.playable_cards] : [],
     // once the match is over the Draft's card has gone to whoever took it
     stake: ended ? null : view.draft.stake,
     betting: !spectator && view.phase === 'betting' && (view.you?.legal.includes('bet') ?? false),

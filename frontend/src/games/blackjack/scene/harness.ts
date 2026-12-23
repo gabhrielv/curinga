@@ -7,6 +7,7 @@ import { vi } from 'vitest'
 import type { BlackjackView, ChaosEventView, HandView, SeatView } from '../../../net/protocol'
 import { StubRenderer } from '../../kit/scene/standin'
 import type { Beat } from '../../kit/scene/world'
+import ownTurn from '../fixtures/own-turn.json'
 import fixtures from '../fixtures/views.json'
 import { BlackjackScene } from './BlackjackScene'
 import { LABEL, type Words } from './labels'
@@ -21,6 +22,9 @@ export type { SeatInfo }
 export interface Scenario { about: string; seat: number | null; steps: string[]; views: BlackjackView[] }
 export type ScenarioName = keyof typeof fixtures
 export const SCENARIOS = fixtures as unknown as Record<ScenarioName, Scenario>
+/** The own-turn rules' views (rules version 10). */
+export type OwnScenarioName = keyof typeof ownTurn
+export const OWN_SCENARIOS = ownTurn as unknown as Record<OwnScenarioName, Scenario>
 
 export const NAMES: SeatInfo[] = [
   { name: 'Davi', style: null }, { name: 'A Rocha', style: 'rock' }, { name: 'Ana', style: null },

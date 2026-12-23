@@ -5,7 +5,7 @@ import type { BlackjackView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
 import { BlackjackEngineTable } from './BlackjackEngineTable'
 import { BlackjackScene } from './scene/BlackjackScene'
-import { hand, SCENARIOS, type ScenarioName, tableView } from './scene/harness'
+import { hand, OWN_SCENARIOS, type OwnScenarioName, SCENARIOS, type ScenarioName, tableView } from './scene/harness'
 import { chaosKey, pickPose } from './scene/place'
 import { TableController } from './scene/sync'
 
@@ -26,6 +26,8 @@ vi.mock('../../design/motion', async (orig) => ({ ...(await orig<typeof import('
 
 const NAMES = ['Davi', 'A Rocha', 'Ana', 'Bia', 'O Maníaco', 'O Pescador']
 const at = (name: ScenarioName, i: number): BlackjackView => structuredClone(SCENARIOS[name].views.at(i)!)
+/** A view under the own-turn rules (rules version 10). */
+const own = (name: OwnScenarioName, i: number): BlackjackView => structuredClone(OWN_SCENARIOS[name].views.at(i)!)
 /** A view with its own `you` (what I may do), for the tables no fixture has. */
 const withYou = (v: BlackjackView, you: Partial<NonNullable<BlackjackView['you']>>): BlackjackView => ({ ...v, you: { ...v.you!, ...you } })
 
@@ -436,6 +438,129 @@ describe('BlackjackEngineTable: my chaos cards', () => {
     const panel = await screen.findByRole('dialog', { name: 'Limite móvel' })
     await userEvent.click(within(panel).getByRole('button', { name: 'Descartar' }))
     expect(onAction).toHaveBeenCalledWith({ kind: 'discard_card', index: 0 })
+  })
+})
+
+describe('BlackjackEngineTable: my chaos cards on my own turn', () => {
+  /** My cards opened, and the one at `index` read. */
+  const read = async (index: number, name: string) => {
+    await userEvent.click(await target('chaos-hand'))
+    await userEvent.click(await target(`chaos-${index}`))
+    return screen.findByRole('dialog', { name })
+  }
+  const button = (panel: HTMLElement, name: string) => within(panel).getByRole('button', { name })
+
+  it('open to read off my turn, with the whole rule and only Voltar; Jogar comes in place when my turn does', async () => {
+    const { rerender, onAction } = await table(own('gala_win', 6))
+    const panel = await read(0, 'Rodada de gala')
+    expect(panel).toHaveTextContent('Se a mão escolhida vencer, paga 2 para 1.')
+    expect(panel).toHaveTextContent('Jogue na sua vez.')
+    expect(within(panel).getAllByRole('button').map((b) => b.textContent)).toEqual(['Voltar'])
+    rerender(own('gala_win', 8))
+    await userEvent.click(await screen.findByRole('button', { name: 'Jogar' }))
+    expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0 })
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('Guardar puts the card back among the open ones, a tap on the felt closes them', async () => {
+    await table(own('play_two_types', 8))
+    const panel = await read(1, 'Rodada de gala')
+    await userEvent.click(button(panel, 'Guardar'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(sceneOf()!.table).toMatchObject({ open: true, picked: null })
+    await target('chaos-0')
+    fireEvent.pointerDown(document.querySelector('canvas')!)
+    expect(sceneOf()!.table!.open).toBe(false)
+    await target('chaos-hand')
+    expect(screen.queryByTestId('key-target-chaos-0')).toBeNull()
+  })
+
+  it('a card that takes a number shows a plate for each, and sends the one I tap', async () => {
+    const { onAction } = await table(own('limit_19_table', 7))
+    const panel = await read(0, 'Limite móvel')
+    expect(within(panel).getAllByRole('button').map((b) => b.textContent)).toEqual(['Limite 19', 'Limite 25', 'Guardar'])
+    await userEvent.click(button(panel, 'Limite 19'))
+    expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0, choice: 19 })
+  })
+
+  it('the drunk dealer\'s plates say what each number does', async () => {
+    const { onAction } = await table(own('drunk_15', 8))
+    const panel = await read(0, 'Dealer bêbado')
+    expect(within(panel).getAllByRole('button').map((b) => b.textContent)).toEqual(['Pede até 18', 'Para no 15', 'Guardar'])
+    await userEvent.click(button(panel, 'Para no 15'))
+    expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0, choice: 15 })
+  })
+
+  it('with two hands that can take it, it asks which: a plate or the hand on the felt answers', async () => {
+    const view = own('gala_split_choice', 10), totals = view.seats[2]!.hands.map((x) => x.total)
+    const first = await table(view)
+    await userEvent.click(button(await read(0, 'Rodada de gala'), 'Jogar'))
+    const ask = await screen.findByRole('dialog', { name: 'Para qual mão?' })
+    expect(first.onAction).not.toHaveBeenCalled()
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent)).toEqual([`Mão 1 · ${totals[0]}`, `Mão 2 · ${totals[1]}`, 'Voltar'])
+    await userEvent.click(button(ask, `Mão 2 · ${totals[1]}`))
+    expect(first.onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, hand: 1 })
+    first.unmount()
+    // the same question, answered on the felt
+    const { onAction } = await table(view)
+    await userEvent.click(button(await read(0, 'Rodada de gala'), 'Jogar'))
+    await screen.findByRole('dialog', { name: 'Para qual mão?' })
+    await userEvent.click(targetNow('hand-0'))
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0, hand: 0 })
+  })
+
+  it('a bust offers Deixar and Usar seguro, which plays the card; no Render plate', async () => {
+    const { onAction } = await table(own('insurance_bust', 9))
+    expect(bar().getAllByRole('button').map((b) => b.textContent)).toEqual(['Deixar', 'Usar seguro'])
+    await userEvent.click(bar().getByRole('button', { name: 'Usar seguro' }))
+    expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0 })
+  })
+
+  it('the bar has no Render: the finger\'s line from my circle plays the Bandeira branca I hold', async () => {
+    const { onAction } = await table(own('flag_mine_last', 11))
+    expect(bar().queryByRole('button', { name: 'Render' })).toBeNull()
+    const s = sceneOf()!, cv = document.querySelector('canvas')!, c = s.layout!
+    const [x, y] = s.renderer.toScreen(c.my.circle[0], 0, c.my.circle[1])
+    fireEvent.pointerDown(cv, { pointerId: 1, clientX: x, clientY: y })
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: x - 80, clientY: y + 2 })
+    expect(screen.getByTestId('drag-label')).toHaveTextContent('Render')
+    fireEvent.pointerUp(window, { pointerId: 1, clientX: x - 80, clientY: y + 2 })
+    expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0 })
+  })
+
+  it('a refusal brings the card and the plates back, and my turn\'s end closes what I was reading', async () => {
+    const view = own('gala_win', 8)
+    const { onAction, rerender } = await table(view)
+    await userEvent.click(button(await read(0, 'Rodada de gala'), 'Jogar'))
+    expect(onAction).toHaveBeenCalledTimes(1)
+    expect(sceneOf()!.table!.picked).toBe(0)
+    rerender(view, { refused: { code: 'ILLEGAL_ACTION', message: 'no' } })
+    await vi.waitFor(() => expect(sceneOf()!.table).toMatchObject({ open: false, picked: null }))
+    expect(bar().getByRole('button', { name: 'Pedir' })).toBeEnabled()
+    await read(0, 'Rodada de gala')
+    // the server played for me
+    const later = own('gala_win', 8)
+    later.turn = { seat: 3, hand: 0 }
+    later.you = { ...later.you!, legal: [], playable_cards: [] }
+    later.seats[2]!.hands[0]!.stood = true
+    rerender(later)
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(sceneOf()!.table).toMatchObject({ open: false, picked: null })
+  })
+
+  it('while I read, two taps on the felt ask for no card, and Escape steps back', async () => {
+    const { onAction } = await table(own('gala_win', 8))
+    await read(0, 'Rodada de gala')
+    const cv = document.querySelector('canvas')!
+    for (let k = 0; k < 2; k++) { fireEvent.pointerDown(cv, { pointerId: 1, clientX: 60, clientY: 400 }); fireEvent.pointerUp(window, { pointerId: 1, clientX: 60, clientY: 400 }) }
+    expect(onAction).not.toHaveBeenCalled()
+    expect(sceneOf()!.table).toMatchObject({ open: false, picked: null })
+    await read(0, 'Rodada de gala')
+    await userEvent.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(sceneOf()!.table!.open).toBe(true)
+    await userEvent.keyboard('{Escape}')
+    expect(sceneOf()!.table!.open).toBe(false)
   })
 })
 

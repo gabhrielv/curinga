@@ -7,6 +7,7 @@ import { burst, rnd, updateFlyers, updateLeaves, updateParts } from '../../kit/s
 import type { RendererLike } from '../../kit/scene/standin'
 import { createWorld, type World } from '../../kit/scene/world'
 import { updateTosses } from './bets'
+import { lookAfter, panelAt } from './hand'
 import { frameOf, TRAY_CHIP } from './build'
 import { LABEL, monogram, paintDial, paintPlate, toneOf, TONES, type Words } from './labels'
 import { CARD_L, CARD_W, compose, type Layout, plateK, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
@@ -27,6 +28,7 @@ export type KeyTarget =
   | { kind: 'circle' }
   | { kind: 'myCards'; hand: number }
   | { kind: 'chaos'; index: number }
+  | { kind: 'chaosHand' }
 
 /** The smallest side of a touch target, in CSS px. */
 const TOUCH = 44
@@ -75,6 +77,7 @@ export class BlackjackScene {
     const c = compose({ w: this.stage.w, h: this.stage.h }, m.n, m.me)
     const t = old ?? createTable(c, m)
     const moved = !old || old.layout.seats !== c.seats || old.layout.me !== c.me || old.layout.size.w !== c.size.w || old.layout.size.h !== c.size.h
+    if (old) Object.assign(t, lookAfter(t, old.model, m))
     t.layout = c
     t.model = m
     this.state = t
@@ -157,7 +160,8 @@ export class BlackjackScene {
     }
     const keys = target.kind === 'myCards'
       ? (t.model.seats[0]?.hands[target.hand]?.cards ?? []).map((_, k) => handKey(t.model.me, target.hand, k))
-      : target.index < t.model.myChaos.length ? [chaosKey(target.index)] : []
+      : target.kind === 'chaosHand' ? t.model.myChaos.map((_, k) => chaosKey(k)).filter((_, k) => k !== t.picked)
+        : target.index < t.model.myChaos.length ? [chaosKey(target.index)] : []
     const cards = keys.map((key) => w.cards.get(key)).filter((x) => x?.vis)
     if (!cards.length) return null
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
@@ -204,6 +208,12 @@ export class BlackjackScene {
     if (!c) return null
     const pose = pickPose(c)
     return this.renderer.toScreen(0, 0, pose.p[2] - (CARD_L * pose.s) / 2)[1]
+  }
+
+  /** Where the panel beside the chaos card I read stands, in CSS px of the stage. */
+  readPanel(): { left?: number; top?: number; bottom?: number } | null {
+    const t = this.state
+    return t ? panelAt(t.layout, t.model.seats[0]?.hands.length ?? 0, t.ask !== null) : null
   }
 
   /** Moves the world on by dt seconds: the lamp eases to whoever acts and to its colour, the shake decays. */

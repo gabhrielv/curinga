@@ -152,10 +152,10 @@ export class Stage {
 
   /* ---------- cards ---------- */
   /** Where every card of the told model lies now. */
-  private spots(): Map<string, Pose> {
+  spots(): Map<string, Pose> {
     const m = this.model
     const chars = this.words.format(m.seats[0]?.chips ?? 0).length
-    return new Map(allPoses(this.c, m, chars, this.onStage, this.t.picked).map((sp) => [sp.key, sp.pose]))
+    return new Map(allPoses(this.c, m, chars, this.onStage, this.t).map((sp) => [sp.key, sp.pose]))
   }
 
   /** A card along an arc, turning from its pose to another; seen from above, height reads as size. The
@@ -196,7 +196,8 @@ export class Stage {
       const o = this.w.cards.get(key)
       if (!o || except.has(key)) continue
       const d = Math.hypot(o.p[0] - pose.p[0], o.p[1] - pose.p[1], o.p[2] - pose.p[2]) + Math.abs(o.s - pose.s) + (1 - Math.abs(o.q[0] * pose.q[0] + o.q[1] * pose.q[1] + o.q[2] * pose.q[2] + o.q[3] * pose.q[3])) * 4 + Math.abs(o.light - pose.light) * 0.2
-      if (d < 0.003) continue
+      // one at its place already stays, unless an earlier move is about to take it elsewhere
+      if (d < 0.003 && !o.moves.some((mv) => mv.progress() < 1)) continue
       this.moveCard(o, pose, { dur, arc: 0, ease: 'power2.inOut' })
     }
   }

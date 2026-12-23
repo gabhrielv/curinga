@@ -69,7 +69,7 @@ export interface CardObj {
   bend: number
   light: number
   /** A move in progress on this card (killed when the card is claimed again). */
-  moves: { kill(): void; isActive(): boolean }[]
+  moves: { kill(): void; isActive(): boolean; progress(): number }[]
   /** Its life count: a toss that ends after the card was put back into play leaves it alone. */
   gen: number
 }

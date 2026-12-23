@@ -420,7 +420,40 @@
         "noGL": "Este aparelho não desenha a mesa. Recarregue a página para jogar.",
         "reload": "Recarregar",
         "rematch": "Revanche",
-        "lobby": "Voltar à sala"
+        "lobby": "Voltar à sala",
+        "chaosHand": "Suas cartas de caos",
+        "whichHand": "Para qual mão?"
+      },
+      "rule": {
+        "moving_target": "O limite da mesa vira 19 ou 25 nesta rodada, para todos e para o dealer. Quem já parou acima dele estoura.",
+        "cursed_card": "Marca uma das próximas 15 cartas do sapato. Quem a receber paga 1 aposta a mais, mesmo se vencer. Vale por 3 rodadas.",
+        "drunk_dealer": "O dealer pede até 18 ou para no 15, nesta rodada, para a mesa toda.",
+        "bust_insurance": "Se uma carta estourar a sua mão, ela volta ao sapato e você segue jogando.",
+        "gala_round": "Se a mão escolhida vencer, paga 2 para 1.",
+        "white_flag": "Rende a mão com as 2 primeiras cartas: metade da aposta volta.",
+        "free_split": "Divide quaisquer duas cartas, iguais ou não, até 4 mãos nesta rodada.",
+        "face_up": "Só você vê a carta escondida do dealer nesta rodada.",
+        "five_card_rule": "Se a mão escolhida chegar a 5 cartas sem estourar, vence na hora.",
+        "joker": "A próxima carta da mão escolhida é um curinga: vale de 1 a 11, o que for melhor."
+      },
+      "why": {
+        "turn": "Jogue na sua vez.",
+        "insurance": "Entra sozinho na barra quando uma carta estoura a sua mão.",
+        "bust": "Sua mão estourou: só o Seguro a salva.",
+        "once": "Uma de cada tipo por rodada.",
+        "limit": "O limite já é {{target}} nesta rodada.",
+        "drunk": "O dealer já bebeu nesta rodada.",
+        "cursed": "Já há uma carta marcada no sapato.",
+        "firstTwo": "Só com as 2 primeiras cartas, antes de pedir.",
+        "fourHands": "Você já tem 4 mãos.",
+        "chips": "Falta saldo para a segunda aposta.",
+        "noHand": "Nenhuma mão sua pode receber esta carta."
+      },
+      "choice": {
+        "limit": "Limite {{n}}",
+        "hits": "Pede até {{n}}",
+        "stands": "Para no {{n}}",
+        "hand": "Mão {{n}} · {{total}}"
       }
     }
   },

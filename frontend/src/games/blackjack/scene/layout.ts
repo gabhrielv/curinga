@@ -130,6 +130,16 @@ export interface Layout {
   /** The stack lies beside my balance, however many characters the balance has. */
   stackAt(balanceChars: number): Vec2
   stake: Vec2
+  /** Own-turn rules: my chaos cards lie face up beside my hand (`stack`), or in the middle of my band
+   * while no cards of mine are down (`stackBet`): their size, and how far each lies under the last. */
+  stack: Vec2
+  stackBet: Vec2
+  stackS: number
+  stackStep: number
+  /** Where a chaos card is read, in design px: from under the crupiê's plate to over my hand. */
+  read: { top: number; bot: number }
+  /** The Draft's card under the own-turn rules, larger: where it lies and its size. */
+  stakeBig: { at: Vec2; s: number }
   /** The wave's chaos objects: the champagne bucket under the shoe, the peek mirror at the crupiê's
    * medallion, the bell at the shoe's foot, the white flag and the brass blade by my circle. */
   objects: { bucket: Vec2; mirror: Vec2; bell: Vec2; flag: Vec2; blade: Vec2 }
@@ -219,6 +229,9 @@ export function compose(size: Size, seats: number, me: number): Layout {
     fan: P(225, meY),
     stackAt: (chars) => P(Math.max(132, (BALANCE.left + chars * BALANCE.char) / s + 15), meY + 10),
     stake: P(boxLeft + 22, boxTop + 34),
+    stack: P(120, meY - 2), stackBet: P(214, meY - 2), stackS: l(1.24, 1.36), stackStep: l(0.5, 0.56),
+    read: { top: plateY + 16, bot: meTop - 6 },
+    stakeBig: besideBox ? { at: P(boxLeft + 24, boxTop + 40), s: 0.95 } : { at: P(boxLeft + 32, boxTop + 48), s: 1.3 },
     objects: {
       bucket: P(336, boxBot + l(48, 60)), mirror: P(boxLeft + 16, plateY + 2), bell: P(309, boxTop + l(62, 70)),
       flag: P(351, meY - l(18, 24)), blade: P(337, meY + l(22, 36)),

@@ -266,7 +266,7 @@ function leftHand(prev: BlackjackView, next: BlackjackView): number {
  * card I had lifted, if any, is no longer lifted). */
 function takeFromHand(st: Stage, j: number, key: string): CardObj | null {
   const w = st.w, o = w.cards.get(chaosKey(j))
-  st.t.picked = null
+  Object.assign(st.t, { open: false, picked: null, ask: null })
   if (!o) return null
   w.cards.delete(o.key)
   o.key = key
@@ -335,7 +335,7 @@ export async function stake(st: Stage, id: string): Promise<void> {
   const o = cardOf(w, STAKE_KEY, id, true)
   o.p = shoeTop(c); o.q = downQ(-0.32); o.s = 0.85; o.vis = true
   st.relayout(0.4, new Set([STAKE_KEY]))
-  await st.done(st.moveCard(o, stakePose(c), { dur: 0.7, arc: 0.8, spin: 2.2, onStart: () => sample('card-slide', 0.5) }))
+  await st.done(st.moveCard(o, stakePose(c, st.model.ownTurn), { dur: 0.7, arc: 0.8, spin: 2.2, onStart: () => sample('card-slide', 0.5) }))
   st.track(gsap.to(o, { mint: 0.5, duration: 0.5 }))
   st.track(gsap.to(st.t.lights.stake, { k: 0.4, duration: 0.6 }))
   if (!w.reduced) { burst(w, [c.stake[0], 0.1, c.stake[1]], 16, 'mint', { sp0: 0.3, sp1: 1.1 }); sound('chord') }
