@@ -117,7 +117,8 @@ export class PokerScene {
   /** Moves the world on by dt seconds (the lamp eases toward its target, the shake decays). */
   step(dt: number): void {
     const w = this.world
-    const d = dt * w.timeScale
+    // the first frame's stamp can come before the loop's start: time never runs backwards
+    const d = Math.max(0, dt) * w.timeScale
     w.time += d
     const L = w.lamp, k = 1 - Math.exp(-d * 7)
     L.x += (L.tx - L.x) * k
