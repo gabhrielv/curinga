@@ -71,6 +71,9 @@ export function footprints(scene: BlackjackScene): Footprint[] {
   // the shoe and the glass
   out.push(rect('shoe', 'shoe', w.fixed.box[0], w.fixed.box[1], (CARD_W + 0.01) / 2, (CARD_H + 0.01) / 2, Math.cos(w.fixed.boxYaw), -Math.sin(w.fixed.boxYaw)))
   if (t.glass > 0.01) out.push(circle('glass', 'glass', c.glass[0], c.glass[1], 0.276 * t.glass))
+  // my gala's coupe and my mirror, by my circle
+  if (t.objects.coupe > 0.01) out.push(circle('coupe', 'object', ...c.objects.coupe, 0.225 * 0.95 * t.objects.coupe))
+  if (m.ownTurn && t.objects.mirror > 0.01) out.push(circle('mirror', 'object', ...c.objects.myMirror, 0.3 * 0.7 * t.objects.mirror))
   // the HUD's boxes, from CSS px
   const W = c.size.w, H = c.size.h
   const hud = (id: string, [x, y, bw, bh]: readonly [number, number, number, number]) => {

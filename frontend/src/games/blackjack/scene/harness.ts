@@ -7,13 +7,14 @@ import { vi } from 'vitest'
 import type { BlackjackView, ChaosEventView, HandView, SeatView } from '../../../net/protocol'
 import { StubRenderer } from '../../kit/scene/standin'
 import type { Beat } from '../../kit/scene/world'
+import ownTurn from '../fixtures/own-turn.json'
 import fixtures from '../fixtures/views.json'
 import { BlackjackScene } from './BlackjackScene'
 import { LABEL, type Words } from './labels'
 import { TRAY_DENS } from './layout'
 import { EVENT, rulesOf, type SeatInfo } from './model'
 import { dealerKey, faceDown, JOKER, jokerValueOf, secondPile, STAKE_KEY } from './place'
-import { type PrintLines, printLines } from './print'
+import { HOUSE_RULES, type PrintLines, printLines } from './print'
 import { Stage } from './stage'
 import { type CartoucheState, TableController } from './sync'
 
@@ -21,6 +22,9 @@ export type { SeatInfo }
 export interface Scenario { about: string; seat: number | null; steps: string[]; views: BlackjackView[] }
 export type ScenarioName = keyof typeof fixtures
 export const SCENARIOS = fixtures as unknown as Record<ScenarioName, Scenario>
+/** The own-turn rules' views (rules version 10). */
+export type OwnScenarioName = keyof typeof ownTurn
+export const OWN_SCENARIOS = ownTurn as unknown as Record<OwnScenarioName, Scenario>
 
 export const NAMES: SeatInfo[] = [
   { name: 'Davi', style: null }, { name: 'A Rocha', style: 'rock' }, { name: 'Ana', style: null },
@@ -109,6 +113,8 @@ export interface SeatSnapshot {
   token: boolean
   /** Chaos backs engraved on its tag (the seat at the foot: its chaos cards on the felt). */
   chaos: number
+  /** Own-turn rules: the cards whose figures its medallion carries (the last one shows). */
+  marks: string[]
 }
 export interface TableSnapshot {
   /** The crupiê's cards: a face, or null for a back. */
@@ -136,6 +142,8 @@ export interface TableSnapshot {
   tray: number[]
   /** The seat the table lights. */
   turn: number | null
+  /** What stands on the felt for a card of the foot's (the mirror and the blade: for any, by the older rules). */
+  objects: { coupe: boolean; mirror: boolean; blade: boolean }
 }
 
 /** The table as the scene draws it now, read back as data. */
@@ -158,6 +166,7 @@ export function tableOf(scene: BlackjackScene): TableSnapshot {
       plate: place === 0 ? '' : (w.signs[place]?.sub ?? ''),
       token: t.tokens.some((tk) => tk.place === place),
       chaos: place === 0 ? chaos.length : (w.signs[place]?.chaos ?? 0),
+      marks: [...(t.marks[place] ?? [])],
     }
   })
   const lit = w.signs.findIndex((sg, i) => i > 0 && i < LABEL.house && sg !== null && sg.on > 0)
@@ -180,6 +189,7 @@ export function tableOf(scene: BlackjackScene): TableSnapshot {
     myPlates: [0, 1, 2, 3].map((h) => { const sg = w.signs[LABEL.myHand + h]; return sg ? `${sg.name} · ${sg.sub}` : null }),
     tray: t.tray.filter((tr) => tr.n > 0).map((tr) => tr.den),
     turn: lit > 0 ? (c.me + lit) % w.N : w.lamp.tz < -1 ? c.me : null,
+    objects: { coupe: t.objects.coupe > 0, mirror: t.objects.mirror > 0, blade: t.objects.blade > 0 },
   }
 }
 
@@ -189,8 +199,13 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
   const you = seat === null ? null : view.you
   // once the match is over its last round has been settled and swept
   if (view.phase === 'over' || view.phase === 'discarding') {
-    view = { ...view, dealer: { ...view.dealer, cards: [], hidden: 0, total: null }, seats: view.seats.map((s) => ({ ...s, bet: null, hands: [] })) }
+    view = { ...view, dealer: { ...view.dealer, cards: [], hidden: 0, total: null }, seats: view.seats.map((s) => ({ ...s, bet: null, hands: [] })), ...(view.plays ? { plays: [] } : {}) }
   }
+  // the own-turn rules: who played what this round; an individual card is its player's alone
+  const own = view.plays !== undefined
+  const played = (owner: number, id: string) => view.plays?.some((p) => p.owner === owner && p.id === id) ?? false
+  const LASTS: string[] = [EVENT.gala, EVENT.free, EVENT.faceUp, EVENT.five, EVENT.joker]
+  const free = own ? played(me, EVENT.free) : view.events.active.some((e) => e.id === EVENT.free)
   const active = (id: string) => view.events.active.find((e) => e.id === id)
   const label = (h: HandView) => (h.soft && h.total !== view.target ? `${h.total}/${h.total - 10}` : String(h.total))
   const plate = (s: SeatView): string => {
@@ -215,7 +230,7 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
   // settled. Under the Divisão livre each hand after the first has its small circle.
   const piles = view.phase === 'over' || view.phase === 'discarding' ? [0, 0, 0, 0, 0]
     : !a ? [mine.bet ?? 0, 0, 0, 0, 0]
-    : b && active(EVENT.free) ? [bare(a), 0, bare(b), bare(mine.hands[2]), bare(mine.hands[3])]
+    : b && free ? [bare(a), 0, bare(b), bare(mine.hands[2]), bare(mine.hands[3])]
     : b ? [bare(a), bare(b), 0, 0, 0]
     : a.busted || a.surrendered ? [0, 0, 0, 0, 0] : a.doubled ? [a.bet / 2, a.bet / 2, 0, 0, 0] : [a.bet, 0, 0, 0, 0]
   const drunk = active(EVENT.drunk)?.params.variant as 'hit_to_18' | 'stand_on_15' | undefined
@@ -240,18 +255,24 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
       plate: plate(s),
       token: !s.eliminated && s.insurance_uses > 0,
       chaos: s.eliminated ? 0 : s.seat === me ? chaos.length : s.chaos_hand_size,
+      marks: s.seat === me ? [] : (view.plays ?? []).filter((p) => p.owner === s.seat && LASTS.includes(p.id) && (p.id !== EVENT.joker || s.hands.some((h) => h.jokers_due))).map((p) => p.id),
     })),
-    print: printLines(view.target, view.dealer_threshold, drunk ?? null, rulesOf(view), WORDS.print),
+    print: printLines(view.target, view.dealer_threshold, drunk ?? null, own ? HOUSE_RULES : rulesOf(view, me), WORDS.print),
     glass: Boolean(active(EVENT.drunk)),
     dial: active(EVENT.moving) ? String(view.target) : null,
     smoke: Boolean(active(EVENT.cursed)),
     // once the match is over the Draft's card has gone to whoever took it
     stake: view.phase === 'over' || view.phase === 'discarding' ? null : view.draft.stake,
-    fan: { open: chaos.length > 0 && open, faces: chaos.length > 0 && view.phase === 'discarding' },
+    // under the own-turn rules my cards always lie face up, at a size to read
+    fan: { open: chaos.length > 0 && (own || open), faces: chaos.length > 0 && (own || view.phase === 'discarding') },
     piles,
     myPlates: view.phase === 'over' || view.phase === 'discarding' ? [null, null, null, null] : myPlates,
     tray: view.phase === 'betting' && you?.legal.includes('bet') ? TRAY_DENS.filter((den) => mine.chips >= den) : [],
     turn: view.phase === 'playing' && view.turn ? view.turn.seat : null,
+    objects: {
+      coupe: own && mine.hands.some((h) => (h.gala ?? 1) > 1),
+      mirror: own ? played(me, EVENT.faceUp) : Boolean(active(EVENT.faceUp)), blade: free,
+    },
   }
 }
 

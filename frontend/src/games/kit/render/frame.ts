@@ -7,7 +7,7 @@ export type MeshName =
   | 'table' | 'floor' | 'card' | 'chip' | 'chipLo' | 'disc' | 'blind' | 'token' | 'medal' | 'plate' | 'cardbox'
   | 'hgFrame' | 'hgGlass' | 'sandPile' | 'sandFunnel' | 'tumbler' | 'whisky' | 'ice' | 'ashtray' | 'cigarette'
   | 'sidetable' | 'loupe' | 'lens' | 'leaf' | 'stamp'
-  | 'bucket' | 'flagStaff' | 'flagCloth0' | 'flagCloth1' | 'flagCloth2' | 'flagCloth3' | 'flagCloth4' | 'flagCloth5' | 'blade' | 'mirror' | 'bell'
+  | 'bucket' | 'coupe' | 'flagStaff' | 'flagCloth0' | 'flagCloth1' | 'flagCloth2' | 'flagCloth3' | 'flagCloth4' | 'flagCloth5' | 'blade' | 'mirror' | 'bell'
   | 'step' | 'net' | 'ribbon'
 
 /** One instance of a mesh: position, uniform scale, rotation and two free vec4s the shader reads by
@@ -92,6 +92,8 @@ export interface Post {
   expo?: number
   bars?: number
   vig?: number
+  /** 0 to 1: how much the vignette leaves the bottom strip alone (the 21's bet tray lies there). */
+  vigLow?: number
   /** The ceremony's spotlight in CSS px: x, y, radius, strength. */
   spotPx?: Vec4
   cutZ?: number

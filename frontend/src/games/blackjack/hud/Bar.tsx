@@ -21,6 +21,8 @@ export interface BarProps {
   legal: readonly BlackjackActionKind[]
   twoCards: boolean
   onAction(kind: BlackjackActionKind): void
+  /** Usar seguro under the own-turn rules, where it is a card I play. */
+  onInsure?: () => void
   onRematch?: () => void
   onLobby?: () => void
   format(n: number): string
@@ -49,7 +51,7 @@ export const Bar = forwardRef<HTMLDivElement, BarProps>(function Bar(p, ref) {
     plate('bet', <>{k('table.hud.bet')}{p.circle > 0 && <> <b>{p.format(p.circle)}</b></>}</>, p.onBet, { tone: 'primary', disabled: p.circle < p.min })
   } else if (p.mode === 'insure') {
     plate('skip', k('table.hud.skip'), act('accept_bust'), { tone: 'danger' })
-    plate('use', k('table.hud.useInsurance'), act('use_insurance'), { tone: 'mint' })
+    plate('use', k('table.hud.useInsurance'), p.onInsure ?? act('use_insurance'), { tone: 'mint' })
   } else if (p.mode === 'play') {
     if (has('split')) plate('split', k('split'), act('split'))
     if (p.twoCards) plate('double', k('double'), act('double'), { disabled: !has('double') })

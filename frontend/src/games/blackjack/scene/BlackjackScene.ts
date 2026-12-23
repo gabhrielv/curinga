@@ -7,10 +7,11 @@ import { burst, rnd, updateFlyers, updateLeaves, updateParts } from '../../kit/s
 import type { RendererLike } from '../../kit/scene/standin'
 import { createWorld, type World } from '../../kit/scene/world'
 import { updateTosses } from './bets'
+import { handPoses, lookAfter, panelAt } from './hand'
 import { frameOf, TRAY_CHIP } from './build'
-import { LABEL, monogram, paintDial, paintPlate, toneOf, TONES, type Words } from './labels'
+import { LABEL, monogram, paintDial, paintMark, paintPlate, toneOf, TONES, type Words } from './labels'
 import { CARD_L, CARD_W, compose, type Layout, plateK, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
-import { modelOf, type SeatInfo, type TableModel } from './model'
+import { arcRules, modelOf, type SeatInfo, type TableModel } from './model'
 import { chaosKey, createTable, flagLiftAt, handKey, layoutWorld, pickPose, placeModel, type Table21 } from './place'
 import { EXTRA_RULES, paintPrint, type PrintLines, printLines, type PrintMarks, type PrintRules } from './print'
 import { CHIP_R } from '../../kit/render/mesh'
@@ -27,6 +28,7 @@ export type KeyTarget =
   | { kind: 'circle' }
   | { kind: 'myCards'; hand: number }
   | { kind: 'chaos'; index: number }
+  | { kind: 'chaosHand' }
 
 /** The smallest side of a touch target, in CSS px. */
 const TOUCH = 44
@@ -75,6 +77,7 @@ export class BlackjackScene {
     const c = compose({ w: this.stage.w, h: this.stage.h }, m.n, m.me)
     const t = old ?? createTable(c, m)
     const moved = !old || old.layout.seats !== c.seats || old.layout.me !== c.me || old.layout.size.w !== c.size.w || old.layout.size.h !== c.size.h
+    if (old) Object.assign(t, lookAfter(t, old.model, m))
     t.layout = c
     t.model = m
     this.state = t
@@ -85,7 +88,7 @@ export class BlackjackScene {
       for (let i = 0; i < LABEL.myHand + 4; i++) t.dirty.add(i)
     }
     placeModel(w, t, this.o.words)
-    this.setPrint(printLines(m.target, m.threshold, m.drunk, m.rules, this.o.words.print), false, m.rules, m.marks)
+    this.setPrint(printLines(m.target, m.threshold, m.drunk, arcRules(m), this.o.words.print), false, m.rules, m.marks)
     this.drawLabels()
   }
 
@@ -99,7 +102,7 @@ export class BlackjackScene {
     if (!c) return false
     const ruled = EXTRA_RULES.filter((r) => rules[r]).join(',')
     const base = `${c.size.w}x${c.size.h}|${c.seats}|${c.besideBox}|${lines.map((l) => `${l.ink}:${l.text}`).join('|')}|${ruled}`
-    const key = `${base}|${marks.extraHands}:${marks.fiveLit}`
+    const key = `${base}|${marks.extraHands}:${marks.fiveLit}:${marks.gala === null ? '' : `${marks.gala}/${marks.hands}`}`
     const was = this.printed
     if (was?.key === key) return false
     const sheet = paintPrint(lines, c, this.o.words.print, rules, marks)
@@ -124,8 +127,9 @@ export class BlackjackScene {
         if (t.dial.on) this.renderer.paintLabels((ctx) => paintDial(ctx, i, t.dial.text))
         else this.renderer.drawMedal(i, 'C', TONES.house!)
       } else if (i < LABEL.house) {
-        const s = t.model.seats[i]
-        if (s) this.renderer.drawMedal(i, monogram(s.name), toneOf(s.style))
+        const s = t.model.seats[i], played = t.marks[i] ?? []
+        if (played.length) this.renderer.paintLabels((ctx) => paintMark(ctx, i, played.at(-1)!, played.length - 1))
+        else if (s) this.renderer.drawMedal(i, monogram(s.name), toneOf(s.style))
       }
     }
   }
@@ -157,13 +161,16 @@ export class BlackjackScene {
     }
     const keys = target.kind === 'myCards'
       ? (t.model.seats[0]?.hands[target.hand]?.cards ?? []).map((_, k) => handKey(t.model.me, target.hand, k))
-      : target.index < t.model.myChaos.length ? [chaosKey(target.index)] : []
-    const cards = keys.map((key) => w.cards.get(key)).filter((x) => x?.vis)
+      : target.kind === 'chaosHand' ? t.model.myChaos.map((_, k) => chaosKey(k)).filter((_, k) => k !== t.picked)
+        : target.index < t.model.myChaos.length ? [chaosKey(target.index)] : []
+    // my chaos cards take a tap where they come to lie: they are asked for as they start to slide
+    const lies = new Map(t.model.ownTurn ? handPoses(c, t.model, t).map((pose, k) => [chaosKey(k), pose]) : [])
+    const cards = keys.filter((key) => w.cards.get(key)?.vis).map((key) => lies.get(key) ?? w.cards.get(key)!)
     if (!cards.length) return null
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity
-    for (const card of cards) {
-      const hw = (CARD_W * card!.s) / 2, hl = (CARD_L * card!.s) / 2
-      x0 = Math.min(x0, card!.p[0] - hw); x1 = Math.max(x1, card!.p[0] + hw); z0 = Math.min(z0, card!.p[2] - hl); z1 = Math.max(z1, card!.p[2] + hl)
+    for (const { p, s } of cards) {
+      const hw = (CARD_W * s) / 2, hl = (CARD_L * s) / 2
+      x0 = Math.min(x0, p[0] - hw); x1 = Math.max(x1, p[0] + hw); z0 = Math.min(z0, p[2] - hl); z1 = Math.max(z1, p[2] + hl)
     }
     return around(x0, z0, x1, z1)
   }
@@ -206,10 +213,17 @@ export class BlackjackScene {
     return this.renderer.toScreen(0, 0, pose.p[2] - (CARD_L * pose.s) / 2)[1]
   }
 
+  /** Where the panel beside the chaos card I read stands, in CSS px of the stage. */
+  readPanel(): { left?: number; top?: number; bottom?: number } | null {
+    const t = this.state
+    return t ? panelAt(t.layout, t.model.seats[0]?.hands.length ?? 0, t.ask !== null) : null
+  }
+
   /** Moves the world on by dt seconds: the lamp eases to whoever acts and to its colour, the shake decays. */
   step(dt: number): void {
     const w = this.world
-    const d = dt * w.timeScale
+    // the first frame's stamp can come before the loop's start: time never runs backwards
+    const d = Math.max(0, dt) * w.timeScale
     w.time += d
     const L = w.lamp, k = 1 - Math.exp(-d * 7)
     L.x += (L.tx - L.x) * k
@@ -217,6 +231,8 @@ export class BlackjackScene {
     L.i += (L.ti - L.i) * (1 - Math.exp(-d * 3))
     const kc = 1 - Math.exp(-d * 2)
     for (let i = 0; i < 3; i++) L.col[i] = L.col[i]! + (L.tcol[i]! - L.col[i]!) * kc
+    // while my bet is open its chips lie on the bottom strip: the vignette leaves it alone
+    w.fx.vigLow += ((this.state?.model.betting ? 1 : 0) - w.fx.vigLow) * (w.reduced ? 1 : 1 - Math.exp(-d * 6))
     // the white flag waves, and stands up, as long as it was told to
     const O = this.state?.objects
     if (O) {

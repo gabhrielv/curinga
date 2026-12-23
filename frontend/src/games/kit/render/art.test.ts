@@ -105,6 +105,8 @@ const WAVE: ChaosFace[] = [
   { id: 'blackjack.five_card_rule', figure: 'fan', name: 'Regra dos cinco', desc: ['5 cartas sem', 'estourar vencem'] },
   { id: 'blackjack.joker', figure: 'jester', name: 'Curinga', desc: ['A 1ª carta vale', 'de 1 a 11'] },
 ]
+// the 21 writes a long name on two lines: its first word alone on the first
+const firstLine = (c: ChaosFace) => (c.name.length > 11 && c.name.includes(' ') ? c.name.split(' ')[0]! : c.name)
 // the calls of the art as it was before the 21's look came in (PR #117), taken with this recorder
 const CLASSIC_CARDS = '17318:beaf370fa88969a7'
 const POKER_CHIPS = '363:129e7cb6af6fa9b9'
@@ -139,7 +141,7 @@ describe('what the art paints', () => {
     // the backs are the house's own, whatever the deck
     expect(cellCalls(cards, corner(52), true)).toEqual(cellCalls((await painted(POKER)).cards, corner(52), true))
     // the 21's four chaos cards, each with its name on its own cell
-    BJ21.forEach((c, i) => expect(cellCalls(cards, corner(55 + i), true).some((call) => call.startsWith(`fillText(${c.name},`)), c.id).toBe(true))
+    BJ21.forEach((c, i) => expect(cellCalls(cards, corner(55 + i), true).some((call) => call.startsWith(`fillText(${firstLine(c)},`)), c.id).toBe(true))
     // each figure is its own drawing
     expect(new Set(BJ21.map((_, i) => digest(cellCalls(cards, corner(55 + i), true).filter((c) => !c.startsWith('fillText')))).values()).size).toBe(4)
     // the token: a cell of the chip atlas that no chip and no disc has
@@ -156,7 +158,7 @@ describe('what the art paints', () => {
     const { cards, sheet, cardCols } = await painted(WAVE, { cardStyle: 'jumbo', tokens: true, cols: 12, jokers: true })
     expect([sheet.width, sheet.height, cardCols]).toEqual([12 * ATLAS.cw, ATLAS.rows * ATLAS.ch, 12])
     const at = (cell: number) => cellCalls(cards, `${(cell % 12) * ATLAS.cw},${Math.floor(cell / 12) * ATLAS.ch}`, true)
-    WAVE.forEach((c, i) => expect(at(55 + i).some((call) => call.startsWith(`fillText(${c.name},`)), c.id).toBe(true))
+    WAVE.forEach((c, i) => expect(at(55 + i).some((call) => call.startsWith(`fillText(${firstLine(c)},`)), c.id).toBe(true))
     // each of the ten figures is its own drawing
     const figures = WAVE.map((_, i) => digest(at(55 + i).filter((c) => !c.startsWith('fillText'))))
     expect(new Set(figures).size).toBe(10)
@@ -204,6 +206,33 @@ describe('what the art paints', () => {
     // the recorder's letters are half their size wide: the name fits the card's width less its margins, or stops at 28
     expect(size).toBeLessThan(40)
     expect(size === 28 || 'An unreasonably long name'.length * size * 0.5 <= ATLAS.cw - 44).toBe(true)
+  })
+
+  it('the jumbo deck reads from a phone: a two-line name and a rule as large as its lines fit', async () => {
+    const { cards } = await painted(WAVE, { cardStyle: 'jumbo', tokens: true, cols: 12, jokers: true })
+    WAVE.forEach((face, i) => {
+      const cell = 55 + i
+      const calls = cellCalls(cards, `${(cell % 12) * ATLAS.cw},${Math.floor(cell / 12) * ATLAS.ch}`, true)
+      const written: { text: string; size: number; y: number }[] = []
+      let size = 0
+      for (const call of calls) {
+        size = Number(/^font=\d+ (\d+)px/.exec(call)?.[1] ?? size)
+        const said = /^fillText\((.+),([\d.-]+),([\d.-]+)\)$/.exec(call)
+        if (said) written.push({ text: said[1]!, size, y: Number(said[3]) })
+      }
+      const rule = written.filter((w) => face.desc.includes(w.text))
+      expect(rule.map((w) => w.text), face.id).toEqual([...face.desc])
+      const name = written.filter((w) => face.name.split(' ').some((word) => w.text.includes(word)) && !face.desc.includes(w.text))
+      expect(name.map((w) => w.text).join(' '), face.id).toBe(face.name)
+      expect(name.length, face.id).toBe(face.name.length > 11 && face.name.includes(' ') ? 2 : 1)
+      // the recorder's letters are half their size wide: every line stays inside the card's frame, and none is tiny
+      for (const line of [...name, ...rule]) {
+        expect(line.text.length * line.size * 0.5, line.text).toBeLessThanOrEqual(ATLAS.cw - 48)
+        expect(line.y, line.text).toBeLessThan(ATLAS.ch - 24)
+      }
+      expect(Math.min(...rule.map((w) => w.size)), face.id).toBeGreaterThanOrEqual(30)
+      expect(Math.min(...name.map((w) => w.size)), face.id).toBeGreaterThanOrEqual(38)
+    })
   })
 
   it('the SEGURO token leaves the SB disc\'s cell as it was', async () => {

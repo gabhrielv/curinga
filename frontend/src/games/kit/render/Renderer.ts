@@ -18,7 +18,7 @@ import type { Draw, Frame, MeshName, PrintRect, Stamp, TableShape } from './fram
 import { deleteProgram, fbo, program, type Program, texture } from './gl'
 import { M4, type Mat4, type Vec2, type Vec3 } from './math'
 import {
-  ashtrayMesh, bellMesh, bladeMesh, bucketMesh, CHIP_H, CHIP_R, cardBoxMesh, cardMesh, chipMesh, cigaretteMesh, discMesh, flagClothMesh, flagStaffMesh,
+  ashtrayMesh, bellMesh, bladeMesh, bucketMesh, CHIP_H, CHIP_R, cardBoxMesh, cardMesh, chipMesh, cigaretteMesh, coupeMesh, discMesh, flagClothMesh, flagStaffMesh,
   floorMesh, hourglassFrame, hourglassGlass, iceMesh, leafMesh, lensMesh, loupeMesh, MAT, type MB, type MeshData, medallionMesh, mirrorMesh, netMesh, plateMesh, quadMesh, ribbonMesh, sandCone, sideTableMesh,
   stepMesh, tableMesh, tumblerMesh, whiskyMesh,
 } from './mesh'
@@ -193,7 +193,7 @@ export class TableRenderer {
     add('loupe', loupeMesh()); add('lens', lensMesh()); add('floor', floorMesh())
     add('leaf', leafMesh()); add('stamp', quadMesh(MAT.stamp))
     // the 21's wave 1 objects: the champagne bucket, the white flag (six phases of its wave), the blade, the peek mirror, the bell
-    add('bucket', bucketMesh()); add('flagStaff', flagStaffMesh()); add('blade', bladeMesh()); add('mirror', mirrorMesh()); add('bell', bellMesh())
+    add('bucket', bucketMesh()); add('coupe', coupeMesh()); add('flagStaff', flagStaffMesh()); add('blade', bladeMesh()); add('mirror', mirrorMesh()); add('bell', bellMesh())
     for (let k = 0; k < 6; k++) add(`flagCloth${k}` as MeshName, flagClothMesh((k / 6) * Math.PI * 2))
     // the poker's wave 1 objects: the Degrau's brass step, the Rede's folded net, the Mordaça's ribbon round the pot
     add('step', stepMesh()); add('net', netMesh()); add('ribbon', ribbonMesh())
@@ -705,7 +705,7 @@ export class TableRenderer {
     gl.uniform4f(pp.u('uFlash'), fl[0], fl[1], fl[2], fl[3])
     gl.uniform1f(pp.u('uBloom'), bloomOn ? P.bloom : 0)
     gl.uniform1f(pp.u('uSat'), P.sat ?? 1); gl.uniform1f(pp.u('uExpo'), P.expo ?? 1)
-    gl.uniform1f(pp.u('uBars'), P.bars ?? 0); gl.uniform1f(pp.u('uVig'), P.vig ?? 0.9)
+    gl.uniform1f(pp.u('uBars'), P.bars ?? 0); gl.uniform1f(pp.u('uVig'), P.vig ?? 0.9); gl.uniform1f(pp.u('uVigLow'), P.vigLow ?? 0)
     gl.uniform1f(pp.u('uHazeOn'), hazeOn ? 1 : 0)
     gl.uniform1f(pp.u('uSharp'), dpr >= 1.75 ? 0.35 : 0.6)
     const sp = P.spotPx ?? [0, 0, 1, 0]

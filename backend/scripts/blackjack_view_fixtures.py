@@ -78,15 +78,28 @@ class Game:
         self.views: list[dict[str, Any]] = [rules.view(state, seat)]
 
     # ------------------------------------------------------------- actions
-    def act(self, seat: int, kind: str, *, amount: int = 0, index: int = 0) -> Game:
+    def act(
+        self,
+        seat: int,
+        kind: str,
+        *,
+        amount: int = 0,
+        index: int = 0,
+        choice: int = 0,
+        hand: int = -1,
+    ) -> Game:
         step = f"{seat}:{kind}"
         if kind == "bet":
             step += f":{amount}"
         elif kind == "play_card":
             step += f":{self.state.seats[seat].chaos_hand[index]}"
+            step += f":choice={choice}" if choice else ""
+            step += f":hand={hand}" if hand != -1 else ""
         elif kind == "discard_card":
             step += f":{index}"
-        action = Action(cast(ActionKind, kind), seat, amount=amount, index=index)
+        action = Action(
+            cast(ActionKind, kind), seat, amount=amount, index=index, choice=choice, hand=hand
+        )
         self.state = self.rules.apply(self.state, action).state
         self.steps.append(step)
         self.views.append(self.rules.view(self.state, self.seat))
@@ -96,9 +109,8 @@ class Game:
         """``seat`` does what its bot decides from its own view."""
         payload = decide(self.rules.view(self.state, seat))
         assert payload is not None, f"seat {seat} has nothing to do"
-        return self.act(
-            seat, payload["kind"], amount=payload.get("amount", 0), index=payload.get("index", 0)
-        )
+        kind = payload.pop("kind")
+        return self.act(seat, kind, **payload)
 
     # ------------------------------------------------------------- pinning
     def pin(self, cards: str) -> Game:
@@ -154,7 +166,9 @@ class Game:
             turn = self.state.turn
             assert turn is not None
             if turn[0] == self.seat and mine:
-                self.act(self.seat, mine.pop(0))
+                kind, *answers = mine.pop(0).split(":")  # e.g. "play_card:index=1:choice=19"
+                pairs = (answer.split("=") for answer in answers)
+                self.act(self.seat, kind, **{name: int(value) for name, value in pairs})
             else:
                 self.bot(turn[0])
         assert not mine, f"moves left over: {mine}"

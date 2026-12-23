@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { REFERENCE_SIZES } from './layout'
 import { expected, hand, makeScene, NAMES, SCENARIOS, type ScenarioName, tableOf, tableView, WORDS } from './harness'
-import { HOUSE_RULES, printLines } from './print'
+import { HOUSE_RULES, NO_MARKS, printLines } from './print'
 import { rulesOf } from './model'
 
 const names = Object.keys(SCENARIOS) as ScenarioName[]
@@ -87,7 +87,7 @@ describe('a table that matches a view', () => {
       for (const view of sc.views) {
         scene.snap(view, sc.seat, NAMES)
         const drunk = view.events.active.find((e) => e.id === 'blackjack.drunk_dealer')?.params.variant as 'hit_to_18' | 'stand_on_15' | undefined
-        const lines = printLines(view.target, view.dealer_threshold, drunk ?? null, rulesOf(view), WORDS.print)
+        const lines = printLines(view.target, view.dealer_threshold, drunk ?? null, rulesOf(view, 0), WORDS.print)
         expect(tableOf(scene).print).toEqual(lines)
         if (lines.some((l) => l.text && l.ink === 'mint')) changed++
       }
@@ -104,14 +104,14 @@ describe('a table that matches a view', () => {
     const lines = scene.print!.lines, R = scene.renderer
     const free = { ...HOUSE_RULES, freeSplit: true, five: true }
     const last = () => R.prints.at(-1)!.burn
-    expect(scene.setPrint(lines, true, free, { extraHands: 0, fiveLit: 2 })).toBe(true)
+    expect(scene.setPrint(lines, true, free, { ...NO_MARKS, extraHands: 0, fiveLit: 2 })).toBe(true)
     expect(last()).toBe(true) // a rule printed anew
-    expect(scene.setPrint(lines, true, free, { extraHands: 0, fiveLit: 3 })).toBe(true)
+    expect(scene.setPrint(lines, true, free, { ...NO_MARKS, extraHands: 0, fiveLit: 3 })).toBe(true)
     expect(last()).toBe(false) // a dot lit
-    expect(scene.setPrint(lines, true, free, { extraHands: 1, fiveLit: 3 })).toBe(true)
+    expect(scene.setPrint(lines, true, free, { ...NO_MARKS, extraHands: 1, fiveLit: 3 })).toBe(true)
     expect(last()).toBe(true) // a new small circle
-    expect(scene.setPrint(lines, true, free, { extraHands: 1, fiveLit: 3 })).toBe(false) // nothing changed
-    expect(scene.setPrint(lines, false, free, { extraHands: 2, fiveLit: 3 })).toBe(true)
+    expect(scene.setPrint(lines, true, free, { ...NO_MARKS, extraHands: 1, fiveLit: 3 })).toBe(false) // nothing changed
+    expect(scene.setPrint(lines, false, free, { ...NO_MARKS, extraHands: 2, fiveLit: 3 })).toBe(true)
     expect(last()).toBe(false) // a snap never burns
   })
 

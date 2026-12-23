@@ -9,7 +9,7 @@ import { CHIP_H } from '../../kit/render/mesh'
 import type { CardObj, Mark, World } from '../../kit/scene/world'
 import { LABEL } from './labels'
 import { plateK, TRAY_DENS } from './layout'
-import { BLADE_YAW, LIFT, myPileSlots, myPlateSpots, stackItems, type Table21, yawQ } from './place'
+import { BLADE_YAW, LIFT, myPileSlots, myPlateSpots, objectSpot, stackItems, type Table21, yawQ } from './place'
 
 /** A card's instance: its size grows with its height over the felt, and its bend always curls its sides
  * up, off the felt: the shader curls a card toward its face, so a face-down card's bend turns over with
@@ -21,7 +21,10 @@ export function cardItem(c: CardObj): Instance {
 }
 
 /** A tray chip's size: large enough for a thumb. */
-export const TRAY_CHIP = 1.8
+export const TRAY_CHIP = 1.88
+/** How much of its own colour a chip gives off: the tray lies on the leather, out of the lamp's cone;
+ * the ones in the circles only a little, so every bet reads. Never a ring or a halo round them. */
+export const CHIP_LIGHT = { tray: 0.55, felt: 0.3 } as const
 
 export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
   const draws: Draw[] = []
@@ -74,9 +77,10 @@ export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
   }
   for (const tr of t.tray) {
     const sz = TRAY_CHIP * (1 + tr.pop * 0.12)
-    for (let h = 0; h < tr.n; h++) chips.push({ p: [tr.p[0] + Math.sin(h * 2.3) * 0.008, 0.01 + h * CHIP_H * sz, tr.p[1] + Math.cos(h * 1.7) * 0.008], q: yawQ(h === tr.n - 1 ? 0 : h * 1.1 + tr.den), s: sz, a: [TRAY_DENS.indexOf(tr.den) + 1, 0, 0, 0] })
+    for (let h = 0; h < tr.n; h++) chips.push({ p: [tr.p[0] + Math.sin(h * 2.3) * 0.008, 0.01 + h * CHIP_H * sz, tr.p[1] + Math.cos(h * 1.7) * 0.008], q: yawQ(h === tr.n - 1 ? 0 : h * 1.1 + tr.den), s: sz, a: [TRAY_DENS.indexOf(tr.den) + 1, 0, CHIP_LIGHT.tray, 0] })
   }
-  D('chip', chips, { shadowMesh: 'chipLo' })
+  const lit = (it: Instance): Instance => ({ ...it, a: [it.a![0], it.a![1], it.a![2] || CHIP_LIGHT.felt, it.a![3]] })
+  D('chip', chips.map(lit), { shadowMesh: 'chipLo' })
   // chips in flight tumble and settle flat as they land; seen from above, the higher the larger
   const flying: Instance[] = []
   for (const f of w.flyers) {
@@ -88,7 +92,7 @@ export function buildDraws(w: World, t: Table21, scale: number): Draw[] {
   }
   // chips tossed from the tray, arcing into my circle and hopping on the stack
   for (const f of t.tosses) if (f.t >= 0) flying.push({ p: f.pos, q: f.q, s: 1 + Math.max(0, f.pos[1]) * 0.25, a: [f.den, 0, 0, 0] })
-  D('chip', flying, { noShadow: true })
+  D('chip', flying.map(lit), { noShadow: true })
   // the bust insurance: a brass token by each seat that holds one, mine beside my cards; the ones in flight
   D('token', [
     ...t.tokens.map((tk): Instance => ({ p: tk.p, q: tk.q, s: tk.s * (1 + Math.max(0, tk.p[1]) * 0.3), a: [TOKEN_CELL.seguro, 1, 0, 0], b: [tk.alpha, 0, 0, 0] })),
@@ -142,6 +146,11 @@ function waveObjects(D: (mesh: Draw['mesh'], items: Instance[], extra?: Partial<
     D('bucket', [{ p: at(c.bucket), q: yawQ(0.4), s: s * 1.2 }])
     D('ice', BUCKET_ICE.map(([dx, dz, r]) => ({ p: [bx + dx * s, 0.52 * s, bz + dz * s] as Vec3, q: Q.euler(0.3, r, 0.2), s: s * 0.7 })), { glass: true })
   }
+  if (O.coupe > 0.01) {
+    // my gala's brass coupe, the wine in it (the whisky's mesh)
+    D('coupe', [{ p: at(c.coupe), s: O.coupe * 0.95 }])
+    D('whisky', [{ p: at(c.coupe, 0.02), s: O.coupe * 0.8 }])
+  }
   if (O.flag > 0.01) {
     const s = O.flag * (1 + O.flagLift * 0.35), frame = O.flagWave > 0 ? Math.floor(time * 9) % 6 : 0
     const q = yawQ(0.62 + Math.sin(time * 3) * 0.05 * O.flagLift)
@@ -152,7 +161,7 @@ function waveObjects(D: (mesh: Draw['mesh'], items: Instance[], extra?: Partial<
     const b = O.bladeAt ?? { p: at(c.blade, 0.004), yaw: BLADE_YAW }
     D('blade', [{ p: b.p, q: yawQ(b.yaw), s: O.blade * 0.85 }])
   }
-  if (O.mirror > 0.01) D('mirror', [{ p: at(c.mirror, 0.01), q: Q.mul(yawQ(2.4), Q.axis(1, 0, 0, 0.18)), s: O.mirror * 0.7 }])
+  if (O.mirror > 0.01) D('mirror', [{ p: at(objectSpot(t, 'mirror'), 0.01), q: Q.mul(yawQ(2.4), Q.axis(1, 0, 0, 0.18)), s: O.mirror * 0.7 }])
   if (O.bell > 0.01) {
     const sw = O.bellSwing * Math.sin(time * 18)
     D('bell', [{ p: at(c.bell, 0.02), q: Q.mul(Q.axis(1, 0, 0, sw * 0.5), Q.axis(0, 0, 1, sw * 0.3)), s: O.bell * 1.9 }])
@@ -160,13 +169,13 @@ function waveObjects(D: (mesh: Draw['mesh'], items: Instance[], extra?: Partial<
 }
 
 /** The light each object of the wave casts on the felt, as large as the object and as strong as it has grown. */
-const OBJECT_LIGHT = { bucket: 0.7, flag: 0.55, blade: 0.55, mirror: 0.5, bell: 0.5 } as const
+const OBJECT_LIGHT = { bucket: 0.7, coupe: 0.5, flag: 0.55, blade: 0.55, mirror: 0.5, bell: 0.5 } as const
 function objectLights(t: Table21): Mark[] {
   const out: Mark[] = []
   for (const k of Object.keys(OBJECT_LIGHT) as (keyof typeof OBJECT_LIGHT)[]) {
     const g = t.objects[k]
     if (g <= 0.01) continue
-    const [x, z] = t.layout.objects[k]
+    const [x, z] = objectSpot(t, k)
     out.push({ x, z, r: OBJECT_LIGHT[k], kind: 2, k: g * 0.26, keep: true })
   }
   return out
@@ -211,7 +220,7 @@ export function frameOf(w: World, t: Table21, cam: { cx: number; cy: number; sca
     time,
     lamp: { x: w.lamp.x, y: 11.5, z: w.lamp.z, i: w.lamp.i * 1.55, cosOuter: Math.cos(0.92), cosInner: Math.cos(0.42), color: w.lamp.col },
     draws: buildDraws(w, t, base.scale), particles: particleList(w),
-    post: { bloom: fx.bloom, threshold: 2.0, cutZ: -(w.B + 1.0), vig: 0.9, sat: fx.sat, expo: fx.expo, bars: fx.bars, waves: w.waves.map((v) => [v.x, v.y, v.r, v.a]), ...(spotPx ? { spotPx } : {}) },
+    post: { bloom: fx.bloom, threshold: 2.0, cutZ: -(w.B + 1.0), vig: 0.9, vigLow: fx.vigLow, sat: fx.sat, expo: fx.expo, bars: fx.bars, waves: w.waves.map((v) => [v.x, v.y, v.r, v.a]), ...(spotPx ? { spotPx } : {}) },
     marks: [...lights, ...w.marks].map((mk) => [mk.x, mk.z, mk.r, mk.kind + clamp(mk.k, 0, 0.79)]),
     up: fx.up, dim: fx.dim,
     ...(fx.spot ? { spotW: [fx.spot[0], fx.spot[1], fx.spot[2], fx.spotK] as [number, number, number, number] } : {}),

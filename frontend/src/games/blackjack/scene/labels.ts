@@ -3,7 +3,7 @@
  * the balance. Totals are the view's (`total`, `soft`); nothing here adds a card. */
 
 import { TAU } from '../../kit/render/math'
-import { type HandModel, myHandInPlay, type SeatModel, type TableModel } from './model'
+import { EVENT, type HandModel, myHandInPlay, type SeatModel, type TableModel } from './model'
 import type { PrintWords } from './print'
 
 /** The words the scene draws, from i18n (`blackjack.table.*`): the scene has no word of its own. */
@@ -170,6 +170,33 @@ export function paintPlate(ctx: CanvasRenderingContext2D, i: number, name: strin
     ctx.lineWidth = 4; ctx.strokeRect(-13, -19, 26, 38); ctx.lineWidth = 2; ctx.strokeRect(-7, -12, 14, 24)
     ctx.restore()
   }
+}
+
+/** While a card another player played lasts, their medallion shows its figure in mint in place of the
+ * letter (the mockup's `markMedal`), and how many more last with it. */
+export function paintMark(ctx: CanvasRenderingContext2D, i: number, id: string, more: number): void {
+  const x = (i % 4) * MS, y = LH * 6 + Math.floor(i / 4) * MS
+  ctx.clearRect(x, y, MS, MS)
+  ctx.save(); ctx.translate(x + MS / 2, y + MS / 2)
+  const g = ctx.createRadialGradient(-30, -40, 10, 0, 0, MS / 2); g.addColorStop(0, '#123a31'); g.addColorStop(1, '#04100c')
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, MS / 2, 0, TAU); ctx.fill()
+  ctx.strokeStyle = ctx.fillStyle = '#7dffe0'
+  ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, 108, 0, TAU); ctx.stroke()
+  ctx.lineWidth = 13; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+  const line = (...p: [number, number][]) => { ctx.beginPath(); p.forEach(([a, b], k) => (k ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.stroke() }
+  const dot = (a: number, b: number, r: number) => { ctx.beginPath(); ctx.arc(a, b, r, 0, TAU); ctx.fill() }
+  if (id === EVENT.gala) {
+    ctx.beginPath(); ctx.arc(0, -46, 58, 0, Math.PI); ctx.closePath(); ctx.stroke()
+    line([0, 14], [0, 62]); line([-36, 66], [36, 66])
+  } else if (id === EVENT.five) {
+    for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k * TAU) / 5; dot(Math.cos(a) * 56, Math.sin(a) * 56, 18) }
+  } else if (id === EVENT.faceUp) {
+    ctx.beginPath(); ctx.arc(-10, -18, 48, 0, TAU); ctx.stroke(); line([24, 18], [62, 60])
+  } else if (id === EVENT.free) {
+    ctx.strokeRect(-62, -48, 46, 92); ctx.strokeRect(16, -48, 46, 92); line([0, -74], [0, 74])
+  } else if (id === EVENT.joker) line([-62, 44], [-74, -34], [-30, 4], [0, -64], [30, 4], [74, -34], [62, 44], [-62, 44])
+  if (more > 0) { ctx.font = `400 60px ${DISP}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`+${more}`, 62, 78) }
+  ctx.restore()
 }
 
 /** The Limite móvel's dial: the crupiê's medallion with the target engraved in mint. */

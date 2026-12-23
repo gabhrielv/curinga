@@ -78,6 +78,11 @@ class PlayerHand:
     drew: bool = False  # took a card after the deal; the bust insurance keeps it
     surrendered: bool = False  # Bandeira branca: gave the hand up for half its bet
     busted: bool = False  # own-turn rules: out for good, whatever the limit becomes later
+    # What the own-turn cards left on this hand (a split leaves them on its first half):
+    gala: int = 1  # Rodada de gala: what its win is multiplied by
+    five_pays: int = 0  # Regra dos cinco: what five cards win per chip (0 = off)
+    jokers_due: int = 0  # Curinga: how many of its next cards are jokers
+    insured: int = 0  # Seguro de estouro+: busts it may still drop
 
     @property
     def cursed(self) -> bool:
@@ -98,6 +103,11 @@ class Seat:
     # Carta amaldiçoada+: the extra bet the dealer's cursed card owes this seat this round.
     # Secret until the round settles: it says the dealer's hole card may be the cursed one.
     curse_bonus: int = 0
+    # Own-turn rules, this round only:
+    sees_hole: bool = False  # Carta virada
+    next_seen: int | None = None  # Carta virada+: the shoe position this seat was shown; secret
+    free_split: bool = False  # Divisão livre: any two cards split, up to 4 hands
+    split_aces_play: bool = False  # Divisão livre+: a split ace draws on
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +122,7 @@ class HandOutcome:
     cursed_at: int | None = None
     toll: int = 0  # the extra bet the cursed card took, before the seat's delta is clamped
     jokers: tuple[int, ...] = ()  # what each Curinga joker in ``cards`` counted
+    multiplier: int = 1  # own-turn Rodada de gala: this hand's win paid this many times over
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,6 +148,8 @@ class RoundResult:
     dealer_peeked: bool = False  # the upcard could make a natural with the round's target
     win_multiplier: int = 1  # Rodada de gala: every win of the round paid this many times over
     plays: tuple[ChaosPlay, ...] = ()  # own-turn rules: the cards played in the round
+    target: int = 21  # the limit it was settled by, and what the dealer stood on
+    dealer_threshold: int = 17
 
 
 @dataclass(frozen=True, slots=True)
