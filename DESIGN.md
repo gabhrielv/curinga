@@ -579,16 +579,19 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
     A bot's plate says "Travou".
   - **Rede:** a net of ivory silk (a diamond mesh with a faint mint light, folded over a brass
     bar) stands by its owner's cards (rising from under the felt, 0.45 s, `back.out(2.2)`): mine
-    at 1.35 × to the right of my cards on the desktop and on the felt above them on the phone;
-    another's small beside its cards (0.8 ×, 0.62 × on the phone) at a spot set per seat. A
+    left of my cards on the desktop (1.15 ×) and on the felt above them, right, on the phone
+    (1.42 ×); another's small beside its cards (0.8 ×, 0.62 × on the phone). Every spot, a seat's
+    net and its step each at their own (a seat holds one of each), is swept over every seat
+    count, button, hourglass and screen size so that nothing touches it (`place.ts` `SPOT`). A
     **mint pill by my balance** says what it would give back now ("Rede · 90"), popping as it
     grows. On a lost showdown, before the pots: the chips fly from the pot to the owner, my pill
     turns solid mint with what came back, a bot's plate says "Rede +120".
-  - **Degrau:** three brass treads stand by the owner's cards (1.7 × mine, 0.95 × another's, as the
+  - **Degrau:** three brass treads stand by the owner's cards (mine right of them on the desktop at
+    1.45 ×, above them, left, on the phone at 1.79 ×; another's 0.95 ×, 0.67 × on the phone, as the
     net). At the showdown, mine: my hand's name in brass ("Par") lands on the free felt beside my
-    cards, **a mint line strikes it** (0.32 s), the stepped name ("Dois pares") rises above it in
-    mint brass (0.55 s, `back.out(1.8)`), and my five cards rise to the step's top tread (0.35 s,
-    50 ms apart). Against a real hand of that category **the step sinks** into the felt (0.7 s),
+    cards (both names as one block, where nothing else is), **a mint line strikes it** (0.32 s),
+    the stepped name ("Dois pares") rises above it in mint brass (0.55 s, `back.out(1.8)`), and
+    my five cards rise to the step's top tread (0.35 s, 50 ms apart). Against a real hand of that category **the step sinks** into the felt (0.7 s),
     the stepped name falls back and fades, the strike clears and the cards settle. Another's
     plate says "Par › Dois pares" (then "Par" if it sank).
   - Every object leaves with its card at the end of the hand (0.5 s fade); none moves at rest.

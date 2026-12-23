@@ -818,6 +818,9 @@
         "allIn": "All-in",
         "wildOn": "Curinga {{card}}",
         "swapped": "Trocou",
+        "locked": "Travou",
+        "netBack": "Rede +{{amount}}",
+        "stepped": "{{real}} › {{up}}",
         "plus": "+{{amount}}"
       },
       "hud": {

@@ -7,7 +7,7 @@
  * decides a rule: the rank, the five cards (`best`) and what the wild stands for come from the server. */
 
 import gsap from 'gsap'
-import type { HandRank, LastHand } from '../../../net/protocol'
+import type { HandRank, LastHand, ShownHand } from '../../../net/protocol'
 import { sample, sound } from '../../kit/audio'
 import { clamp, type Vec2, type Vec3 } from '../../kit/render/math'
 import { arcTrail, burst, flyChips, hitstop, leafBurst, leafRain, leafShower, shake, wave } from '../../kit/scene/effects'
@@ -43,6 +43,11 @@ export function volume(potBB: number): number {
 const RANKS = '23456789TJQKA'
 const SUIT: Record<string, string> = { S: '♠', H: '♥', D: '♦', C: '♣' }
 const ORDER: HandRank[] = ['high_card', 'pair', 'two_pair', 'three_of_a_kind', 'straight', 'flush', 'full_house', 'four_of_a_kind', 'straight_flush', 'five_of_a_kind']
+
+/** The hand a shown hand counts as: the Degrau's stepped hand while its step holds, else the real one. */
+export function handName(h: Pick<ShownHand, 'rank' | 'stepped_rank' | 'step_sank'>): HandRank {
+  return h.stepped_rank && !h.step_sank ? h.stepped_rank : h.rank
+}
 
 export function ladder(st: Stage, h: Win): gsap.core.Timeline {
   const w = st.w
@@ -244,7 +249,9 @@ export function ladder(st: Stage, h: Win): gsap.core.Timeline {
     t += Math.max(w.phone ? 1.5 : 0.75, nF * 0.018 + 0.25)
     // then the hand's name lands in brass where the pot stood (the felt the pot left counts as free)
     const nameSize = (cat >= 8 ? 1.4 : cat >= 5 ? 1.25 : cat >= 3 ? 1.12 : 1.0) * (w.phone ? 0.78 : 0.7)
-    const name = st.words.hand(h.rank)
+    // a Degrau that held names the stepped hand; one that sank, the real one (its cards light as they are)
+    const shown = h.last.shown.find((x) => x.seat === h.seat)
+    const name = st.words.hand(shown ? handName(shown) : h.rank)
     tl.call(() => {
       const { hw, hh } = st.wordHalf(name, nameSize)
       const cands: Vec2[] = w.phone ? [[0, -0.45], [0, -0.75], [0, -1.62]] : [[-0.35, -0.8], [0.3, -0.8], [-0.35, -0.9]]

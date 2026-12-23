@@ -13,6 +13,16 @@ import { liftZ, type World } from '../../kit/scene/world'
 const rect = (id: string, kind: string, x: number, z: number, hw: number, hd: number, yaw = 0): Footprint => ({ id, kind, t: 'r', x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), r: 0 })
 const circ = (id: string, kind: string, x: number, z: number, r: number): Footprint => ({ id, kind, t: 'c', x, z, hw: 0, hd: 0, c: 1, s: 0, r })
 
+/** The wave 1 objects' meshes at scale 1 (the kit's `stepMesh`, `netMesh`, `ribbonMesh`, measured): `w` across x,
+ * from `z0` (toward me) to `z1` along z, and `h` the height of their far side, which the camera's tilt throws up
+ * the screen. The ribbon's bow and tails reach toward me; beyond the chips there is only its band. */
+export const OBJECT_BOX = {
+  step: { w: 0.338, z0: -0.104, z1: 0.104, h: 0.1385 },
+  net: { w: 0.538, z0: -0.169, z1: 0.1365, h: 0.02 },
+  ribbon: { w: 0.8421, z0: -0.6, z1: 0.4263, h: 0.085 },
+} as const
+type ObjectBox = (typeof OBJECT_BOX)[keyof typeof OBJECT_BOX]
+
 /** Every footprint on the felt as it shows on screen now. */
 export function footprints(w: World, camScale: number): Footprint[] {
   const S = Math.sin((w.elev * Math.PI) / 180)
@@ -62,6 +72,14 @@ export function footprints(w: World, camScale: number): Footprint[] {
     items.push(rect(`sign${i}`, 'plate', g.sign[0], g.sign[1] + (0.23 * k) / S, 0.78 * k, (0.22 * k) / S))
     if (i !== 0) for (const [x, z, r] of medal(g.sign[0], g.sign[1], k, S)) items.push(circ(`sign${i}`, 'medal', x, z, r))
   })
+  // the wave 1 objects: the ribbon round the pot (the pot's own felt), the nets and steps by their owners
+  const objRect = (id: string, kind: string, o: { p: [number, number, number]; q: [number, number, number, number]; s: number }, b: ObjectBox) => {
+    const lz = liftZ(w, b.h * o.s)
+    const mid = Q.rot(o.q, [0, 0, ((b.z0 + b.z1) / 2) * o.s])
+    items.push(rect(id, kind, o.p[0] + mid[0], o.p[2] + mid[2] + lz / 2, (b.w / 2) * o.s, ((b.z1 - b.z0) / 2) * o.s + lz / 2, yawOf(o.q)))
+  }
+  if (w.ribbon.vis > 0.5) objRect('pot', 'ribbon', w.ribbon, OBJECT_BOX.ribbon)
+  for (const o of w.objects) if (o.vis > 0.5) objRect(`${o.kind}${o.place}`, o.kind, o, OBJECT_BOX[o.kind])
   for (const st of w.stamps) {
     if (st.flat || st.alpha < 0.3 || st.k <= 0) continue
     items.push(rect(`word:${st.text}`, `word ${st.text}`, st.p[0], st.p[2] + liftZ(w, st.y0), st.size * st.aspect * 0.46, (st.size * 0.36) / S))
@@ -104,6 +122,7 @@ export function obstacles(w: World, camScale: number, potGone = false): Ob[] {
   }
   if (w.hg.vis && w.hg.c) add(w.hg.c[0], w.hg.c[2], 0.3)
   if (w.loupe.vis) add(w.loupe.p[0], w.loupe.p[2], 0.45)
+  for (const o of w.objects) if (o.vis > 0.5) add(o.p[0], o.p[2], (OBJECT_BOX[o.kind].w / 2) * o.s + 0.1)
   // the plates and medallions stand up from the rail: the felt they hide on screen lies behind them
   const S = Math.sin((w.elev * Math.PI) / 180), k = plateScale(w, camScale)
   w.geo.forEach((g, i) => {

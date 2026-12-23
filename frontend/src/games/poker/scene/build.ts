@@ -1,7 +1,7 @@
 /** The world as one frame for the renderer (the mockup's `buildFrame`, `particleList` and
  * `renderFrame`): the table, the plates and medallions, the cards (the lifted ones casting a soft
  * shadow), the chips at rest and in flight, the discs, the box, the hourglass, the side tables, the
- * loupe, gold leaf, the brass words and the glass last. */
+ * loupe, the wave 1 objects, gold leaf, the brass words and the glass last. */
 
 import { CHIP_CELL } from '../../kit/render/art'
 import type { Draw, Frame, Instance, Particle } from '../../kit/render/frame'
@@ -138,6 +138,11 @@ export function buildDraws(w: World, cam: CameraLike, size: ViewSize, lampPos: V
   } else w.cigarTip = null
   const lp = w.loupe
   if (lp.vis > 0.01) D('loupe', [{ p: lp.p, q: lp.q, s: lp.vis }])
+  // the wave 1 objects: the Rede's nets and the Degrau's steps by their owners, the Mordaça's ribbon round the
+  // pot, each growing from nothing as it comes in (the mockup's)
+  for (const kind of ['net', 'step'] as const) D(kind, w.objects.filter((o) => o.kind === kind && o.vis > 0.01).map((o) => ({ p: o.p, q: o.q, s: o.s * Math.min(1, o.vis) })))
+  const rb = w.ribbon
+  if (rb.vis > 0.01) D('ribbon', [{ p: rb.p, q: rb.q, s: rb.s * rb.vis }])
   // gold leaf
   const leaves: Instance[] = []
   for (const l of w.leaves) {

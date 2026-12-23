@@ -83,6 +83,7 @@ export function PokerTable(props: PokerTableProps) {
   const [decision, setDecision] = useState(false)
   const [streak, setStreak] = useState(0)
   const [result, setResult] = useState<HandRank | null>(null)
+  const [netPaid, setNetPaid] = useState<number | null>(null)
   const [roll, setRoll] = useState<number | null>(null)
   const [gain, setGain] = useState<{ text: string; key: number } | null>(null)
   const [sheet, setSheet] = useState<{ index: number; moment: string } | null>(null)
@@ -137,23 +138,34 @@ export function PokerTable(props: PokerTableProps) {
   }, [])
   useEffect(() => () => window.clearTimeout(noteTimer.current), [])
 
-  // my balance counts up when a pot comes to me, with the coins' ticks
-  const rollRef = useRef(0)
+  // my balance counts up when a pot comes to me, with the coins' ticks; what it counted stays until the
+  // table tells its view (the staging goes on past the count), and a view told during the count takes over
+  // once the count ends
+  const rollRef = useRef({ raf: 0, counting: false, told: false })
   const rollBalance = useCallback((from: number, to: number, ms: number) => {
-    cancelAnimationFrame(rollRef.current)
-    if (reduced || ms <= 0 || typeof requestAnimationFrame !== 'function') { setRoll(null); return }
+    const r = rollRef.current
+    cancelAnimationFrame(r.raf)
+    r.told = false
+    if (reduced || ms <= 0 || typeof requestAnimationFrame !== 'function') { r.counting = false; setRoll(to); return }
+    r.counting = true
     const t0 = performance.now()
     let lastTick = 0, n = 0
     const step = (now: number) => {
       const u = Math.min(1, (now - t0) / ms), e = 1 - (1 - u) * (1 - u)
       setRoll(Math.round(from + (to - from) * e))
       if (now - lastTick > 60) { lastTick = now; sound('coin', n++) }
-      if (u < 1) rollRef.current = requestAnimationFrame(step)
-      else setRoll(null)
+      if (u < 1) r.raf = requestAnimationFrame(step)
+      else { r.counting = false; setRoll(r.told ? null : to) }
     }
-    rollRef.current = requestAnimationFrame(step)
+    r.raf = requestAnimationFrame(step)
   }, [reduced])
-  useEffect(() => () => cancelAnimationFrame(rollRef.current), [])
+  /** The table told a view: my balance reads it, now or once the count ends. */
+  const rollTold = useCallback(() => {
+    const r = rollRef.current
+    if (r.counting) r.told = true
+    else setRoll(null)
+  }, [])
+  useEffect(() => () => cancelAnimationFrame(rollRef.current.raf), [])
 
   /** The HUD's insets for the camera's fit, measured from the HUD itself. */
   const fit = useCallback(() => {
@@ -200,8 +212,9 @@ export function PokerTable(props: PokerTableProps) {
         if (kind === 'win' && phone && to > from) setGain({ text: `+${formatRef.current(to - from)}`, key: Date.now() })
       },
       onLive: (text) => { if (live.current) live.current.textContent = text },
-      told: (v) => { setTold(v); refresh() },
+      told: (v) => { setTold(v); rollTold(); refresh() },
       onResult: setResult,
+      onRefund: setNetPaid,
     })
     sceneRef.current = scene
     ctlRef.current = ctl
@@ -408,7 +421,7 @@ export function PokerTable(props: PokerTableProps) {
               </>
             ) : undefined}>
             {hudMe && (
-              <MeLine view={hud} balance={roll ?? hudMe.chips} result={result} streak={streak} gain={gain} format={format} />
+              <MeLine view={hud} balance={roll ?? hudMe.chips} result={result} streak={streak} gain={gain} netPaid={netPaid} format={format} />
             )}
             {decision && <TurnPill deadline={myDeadline} />}
           </ActionPlates>

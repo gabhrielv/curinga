@@ -6,6 +6,7 @@ import { cellOf, waitsForBoard } from '../faces'
 import { Q, type Quat, type Vec2, type Vec3 } from '../../kit/render/math'
 import type { SeatModel, TableModel } from './model'
 import { type CardObj, faceQ, type World } from '../../kit/scene/world'
+import { DESK_SLOTS, PHONE_SLOTS } from './layout'
 
 export interface Pose { p: Vec3; q: Quat; s: number; light?: number }
 
@@ -71,6 +72,72 @@ export function halfOutPose(w: World, k: number): Pose {
 
 /** How askew a pile card lies: a swapped card a little, a burned one more (the mockup's). */
 export const PILE_ASKEW = { swap: 0.2, burn: 0.42 } as const
+
+/** The six-seat layout's place (1 to 5) a drawn place stands at: the mockup's spots are by those. */
+function sixPlace(w: World, place: number): number {
+  if (w.phone) return PHONE_SLOTS[6]!.indexOf(w.geo[place]?.slot ?? '') + 1
+  return DESK_SLOTS[w.geo.length]?.[place - 1] ?? place
+}
+
+type Kind = 'net' | 'step'
+/** Where a seat's Rede and Degrau stand (a seat holds at most one of each): swept over every seat count,
+ * button, hourglass and screen size so that neither touches anything (DESIGN.md §10). Mine on the felt
+ * itself, the net left of my cards and the step right of them on the desktop, both above them on the
+ * phone; another's from its cards, by the six-seat layout's place (on the phone the high seats' stand
+ * above their cards: on a short phone the board leaves no felt below them). */
+const SPOT: Record<'desktop' | 'phone', { me: Record<Kind, Vec2>; seat: Record<number, Record<Kind, Vec2>> }> = {
+  desktop: {
+    me: { net: [-1.17, -1.6], step: [1.67, -2.0] },
+    seat: {
+      1: { net: [0.8, 0.65], step: [1.97, -0.4] },
+      2: { net: [1.08, -0.31], step: [1.25, 0.04] },
+      3: { net: [-1.05, -0.05], step: [-1.12, 0.35] },
+      4: { net: [-0.53, -0.76], step: [-1.4, -1.61] },
+      5: { net: [-0.8, 0.65], step: [-2.07, 0.45] },
+    },
+  },
+  phone: {
+    me: { net: [2.25, -3.3], step: [-1.7, -3.5] },
+    seat: {
+      1: { net: [-0.26, -0.74], step: [-0.6, -0.64] },
+      2: { net: [0.35, 1.1], step: [-0.4, 1.15] },
+      3: { net: [1.0, 0.25], step: [0.59, 0.65] },
+      4: { net: [0, 1.25], step: [0.4, 1.3] },
+      5: { net: [0.26, -0.74], step: [0.3, -1.14] },
+    },
+  },
+}
+
+export function objectSpot(w: World, place: number, kind: Kind): Vec2 {
+  const t = SPOT[w.phone ? 'phone' : 'desktop']
+  if (place === 0 && w.me !== null) return [...t.me[kind]]
+  const g = w.geo[place]!
+  const o = t.seat[sixPlace(w, place)]?.[kind] ?? (kind === 'net' ? [0.8, 0] : [1.3, 0])
+  return [g.cards[0] + o[0], g.cards[1] + o[1]]
+}
+
+/** A stood object's size: mine read at a glance, another's small. */
+export function objectScale(w: World, place: number, kind: Kind): number {
+  if (place === 0 && w.me !== null) return (kind === 'step' ? 1.7 : 1.35) * (w.phone ? 1.05 : 0.85)
+  return kind === 'step' ? 0.95 * (w.phone ? 0.7 : 1) : 0.8 * (w.phone ? 0.78 : 1)
+}
+
+/** A stood object at rest: on the felt at its spot, turned a little toward its owner. */
+export function objectPose(w: World, kind: Kind, place: number): Pose {
+  const [x, z] = objectSpot(w, place, kind)
+  return { p: [x, 0.004, z], q: yawQ(place === 0 ? -0.18 : -(w.geo[place]?.yaw ?? 0) * 0.5), s: objectScale(w, place, kind) }
+}
+
+/** The Degrau's words leave the felt. */
+export function dropChaosWords(w: World): void {
+  for (const s of w.stamps) if (s.chaos) s.stamp.dispose()
+  w.stamps = w.stamps.filter((s) => !s.chaos)
+}
+
+/** The Mordaça's ribbon tied round the pot. */
+export function ribbonPose(w: World): Pose {
+  return { p: [w.fixed.pot[0], 0, w.fixed.pot[1]], q: Q.id(), s: w.phone ? 1.45 : 1.35 }
+}
 
 /** The k-th of a seat's n hole cards: mine large and face up; another seat's face down, side by
  * side; a shown hand turned up toward me. */
@@ -287,4 +354,13 @@ export function placeModel(w: World, m: TableModel): void {
   } else { w.loupe.vis = 0; w.loupe.lens = 1 }
   w.mint.k = m.active.length ? 0.55 : 0
   w.mint.p = [0, 1.3, w.B + 0.9]
+  // the Mordaça's ribbon round the pot while its cap holds; the Rede's nets and the Degrau's steps by their owners
+  const rp = ribbonPose(w)
+  Object.assign(w.ribbon, { p: rp.p, q: rp.q, s: rp.s, vis: m.ribbon ? 1 : 0 })
+  // the Degrau's words live as long as a step stands (a snap past a hand's end leaves none behind)
+  if (!m.objects.some((o) => o.kind === 'step')) dropChaosWords(w)
+  w.objects = m.objects.map(({ kind, place: at }) => {
+    const pose = objectPose(w, kind, at)
+    return { kind, place: at, p: pose.p, q: pose.q, s: pose.s, vis: 1 }
+  })
 }

@@ -55,3 +55,21 @@ test('my Troca asks which of my cards goes, and my card on the table takes the t
   await page.getByTestId(`key-target-hole-${out}`).click()
   await expect.poll(() => match.sent).toEqual([{ kind: 'play_card', index: 0, card: before[out] }])
 })
+
+test('my Rede pays after a lost showdown: its pill turns solid mint with what came back', async ({ page }) => {
+  await openTable(page, 'net_lost', 12) // the river, my turn: my Rede would give back 30
+  const pill = page.getByTestId('net-pill')
+  await expect(pill).toContainText('30')
+  await expect(pill).not.toHaveClass(/paid/)
+  await page.getByRole('button', { name: 'Passar', exact: true }).click()
+  // the showdown: I lose, and before the pots are paid the net gives back half of what I put in
+  await expect(pill).toHaveClass(/paid/)
+  await expect(pill).toContainText('30')
+  // my balance counts the 30 up and holds it while the table pays the pots
+  const balance = page.getByLabel('Seu saldo')
+  await expect(balance).toHaveText('970')
+  // the next deal clears the pill; until then the balance never goes back (the next blind takes it to 950)
+  const seen: string[] = []
+  await expect.poll(async () => { seen.push((await balance.textContent()) ?? ''); return pill.count() }, { intervals: [100], timeout: 15_000 }).toBe(0)
+  expect(seen).not.toContain('940')
+})

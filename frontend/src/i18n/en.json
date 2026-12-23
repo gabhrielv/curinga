@@ -818,6 +818,9 @@
         "allIn": "All-in",
         "wildOn": "Wild {{card}}",
         "swapped": "Swapped",
+        "locked": "Locked",
+        "netBack": "Safety net +{{amount}}",
+        "stepped": "{{real}} › {{up}}",
         "plus": "+{{amount}}"
       },
       "hud": {
