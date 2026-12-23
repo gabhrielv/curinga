@@ -6,12 +6,19 @@ from typing import Any
 
 import pytest
 
+from app.engine.blackjack.cards import JOKER
 from app.engine.blackjack.events import (
+    BUST_INSURANCE,
     CURSE_WINDOW,
     CURSED_CARD,
     DRUNK_DEALER,
+    FACE_UP,
+    FIVE_CARD_RULE,
+    FREE_SPLIT,
     GALA_ROUND,
+    JOKER_CARD,
     MOVING_TARGET,
+    WHITE_FLAG,
 )
 from app.engine.blackjack.rules import BlackjackRules
 from app.engine.blackjack.state import (
@@ -303,15 +310,15 @@ def test_a_curse_sits_in_the_next_15_cards_and_lasts_3_rounds_with_this_one() ->
 def test_only_one_curse_at_a_time_across_rounds() -> None:
     state = play(dealt("TS 9H 9D 6S 8C 8D", (CURSED_CARD,), (CURSED_CARD,)))
     state = act(state, "stand")
-    playable = {1: R.playable_indices(state, 1)}
+    playable = {1: 0 in R.playable_indices(state, 1)}
     state = act(state, "stand", 1)
     while state.round_no <= 4:
         round_no = state.round_no
         state = bets(rig(state, "TS 9H 9D 6S 8C 8D"))
         state = act(state, "stand")
-        playable[round_no] = R.playable_indices(state, 1)[:1]
+        playable[round_no] = 0 in R.playable_indices(state, 1)
         state = act(state, "stand", 1)
-    assert playable == {1: (), 2: (), 3: (), 4: (0,)}
+    assert playable == {1: False, 2: False, 3: False, 4: True}
 
 
 def test_the_curse_never_tells_where_it_sits() -> None:
@@ -337,3 +344,260 @@ def test_version_9_rules_are_untouched_without_the_flag() -> None:
     old = BlackjackRules()
     state = old.setup(BlackjackConfig(seats=1, events_mode=EventsMode.RANDOM), bytes(16))
     assert state.scheduler.pool and "plays" not in old.view(state, 0)
+
+
+# -------------------------------------------------------------------------- Rodada de gala
+def test_gala_doubles_only_the_chosen_hand_even_one_that_stood() -> None:
+    # 8 8 splits into 8 T and 8 K; both beat the dealer's 17
+    state = act(dealt("8S 9D 8D 8C TC KC", (GALA_ROUND,)), "split")
+    state = act(state, "stand")
+    assert R.view(state, 0)["you"]["needs"] == [{"hand": [0, 1]}]
+    refused(state, "ILLEGAL_ACTION")  # two hands: it must say which
+    refused(state, "ILLEGAL_ACTION", hand=2)
+    state = play(state, hand=0)
+    assert state.turn == (0, 1) and state.plays[0].hand == 0
+    assert [h["gala"] for h in R.view(state, None)["seats"][0]["hands"]] == [2, 1]
+    state = act(state, "stand")
+    assert results(state) == [("win", 18, 100), ("win", 18, 50)]
+    assert state.last_round is not None
+    assert [h.multiplier for h in state.last_round.seats[0].hands] == [2, 1]
+
+
+def test_gala_never_makes_a_loss_or_a_push_bigger() -> None:
+    lose = act(play(dealt("TS 9D 7D TC", (GALA_ROUND,))), "stand")
+    assert results(lose) == [("lose", 17, -50)]
+    push = act(play(dealt("TS 9D 9S TC", (GALA_ROUND,))), "stand")
+    assert results(push) == [("push", 19, 0)]
+
+
+def test_one_hand_that_can_take_it_needs_no_question() -> None:
+    state = dealt("TS 9D 9S 8C", (GALA_ROUND,))
+    assert R.view(state, 0)["you"]["needs"] == [{}]
+    assert play(state).plays[0].hand == 0 and play(state, hand=0).plays[0].hand == 0
+
+
+# ------------------------------------------------------------------------- Regra dos cinco
+def test_five_cards_win_at_once_only_on_the_chosen_hand() -> None:
+    # 2 3 + 2 4 3 = 14 in five cards beats the dealer's 20
+    state = play(dealt("2S KD 3D QC 2D 4C 3C", (FIVE_CARD_RULE,)))
+    state = act(act(act(state, "hit"), "hit"), "hit")
+    assert results(state) == [("five_card", 14, 50)]
+    without = dealt("2S KD 3D QC 2D 4C 3C", ())
+    without = act(act(act(without, "hit"), "hit"), "hit")
+    assert without.phase is Phase.PLAYING
+
+
+def test_gala_doubles_a_five_card_win_too() -> None:
+    state = dealt("2S KD 3D QC 2D 4C 3C", (FIVE_CARD_RULE, GALA_ROUND))
+    state = play(play(state))
+    state = act(act(act(state, "hit"), "hit"), "hit")
+    assert results(state) == [("five_card", 14, 100)]
+
+
+def test_five_cannot_go_to_a_hand_that_already_holds_five() -> None:
+    state = dealt("2S KD 3D QC 2D 4C 3C", (FIVE_CARD_RULE,))
+    state = act(act(state, "hit"), "hit")
+    assert R.playable_indices(state, 0) == (0,)
+    assert R.playable_indices(act(state, "hit"), 0) == ()
+
+
+# --------------------------------------------------------------------------------- Curinga
+def test_the_next_card_of_the_hand_is_a_joker_from_no_shoe() -> None:
+    state = play(dealt("TS 9D 6D 8C", (JOKER_CARD,)))
+    pos = state.shoe_pos
+    assert R.view(state, None)["seats"][0]["hands"][0]["jokers_due"] == 1
+    state = act(state, "hit")  # 16 and a joker: 21, the hand stands
+    assert state.last_round is not None and state.shoe_pos == pos
+    hand = state.last_round.seats[0].hands[0]
+    assert (hand.cards, hand.total, hand.outcome) == (("TS", "6D", JOKER), 21, "win")
+
+
+def test_the_joker_never_takes_the_cursed_card() -> None:
+    state = play(play(dealt("2S 9H 9D 2D 8C 8D", (JOKER_CARD, CURSED_CARD), ())))
+    state = act(replace(state, curse_index=state.shoe_pos), "hit")
+    assert not state.seats[0].hands[0].cursed and state.curse_index == state.shoe_pos
+
+
+def test_a_split_keeps_the_marks_on_the_first_hand() -> None:
+    state = play(play(dealt("8S 9D 8D 8C TC", (GALA_ROUND, JOKER_CARD))))
+    state = act(state, "split")
+    hands = state.seats[0].hands
+    assert hands[0].cards == ("8S", JOKER) and hands[1].cards == ("8D", "TC")
+    assert [h.gala for h in hands] == [2, 1] and [h.jokers_due for h in hands] == [0, 0]
+
+
+# ---------------------------------------------------------------------------- Carta virada
+def test_face_up_shows_the_hole_only_to_its_owner() -> None:
+    state = play(dealt("TS 9H 9D 6S 8C 8D", (FACE_UP,), ()))
+    mine, other, watcher = (R.view(state, seat)["dealer"] for seat in (0, 1, None))
+    assert mine["cards"] == ["9D", "8D"] and mine["hole_shown"] == "you"
+    for dealer in (other, watcher):
+        assert dealer["cards"] == ["9D"] and dealer["hidden"] == 1
+        assert dealer["hole_shown"] is None
+    assert "8D" not in str(R.view(state, 1)["plays"])
+
+
+# -------------------------------------------------------------------------- Bandeira branca
+def test_the_flag_gives_half_the_bet_back_and_ends_the_hand() -> None:
+    state = play(dealt("TS 9H 9D 6S 8C 8D", (WHITE_FLAG,), (), min_bet=5))
+    assert state.seats[0].hands[0].surrendered and state.turn == (1, 0)
+    assert R.view(state, 1)["seats"][0]["hands"][0]["refund"] == 25
+    state = act(state, "stand", 1)
+    assert results(state)[0] == ("surrender", 16, -25)
+
+
+def test_the_flag_is_only_for_my_first_two_cards() -> None:
+    state = act(dealt("2S 9D 3D 8C 2D", (WHITE_FLAG,)), "hit")
+    assert R.playable_indices(state, 0) == ()
+    split = act(dealt("8S 9D 8D 8C TC 3C", (WHITE_FLAG,)), "split")
+    assert R.playable_indices(split, 0) == ()
+
+
+def test_the_flag_from_the_last_seat_settles_with_the_play_in_last_round() -> None:
+    state = play(dealt("TS 9D 6S 8D", (WHITE_FLAG,)))
+    assert state.phase is Phase.BETTING and state.round_no == 2
+    view = R.view(state, 0)
+    assert view["plays"] == []
+    assert [(p["id"], p["owner"], p["hand"]) for p in view["last_round"]["plays"]] == [
+        (WHITE_FLAG, 0, 0)
+    ]
+
+
+# --------------------------------------------------------------------------- Divisão livre
+def test_free_split_splits_any_two_cards_and_opens_split_up_to_4_hands() -> None:
+    state = dealt("8S 9D TD 8C 3C 4C 5C 6C 7C 2D", (FREE_SPLIT,))
+    assert "split" not in R.legal_actions(state, 0)
+    state = play(state)
+    assert [h.cards for h in state.seats[0].hands] == [("8S", "3C"), ("TD", "4C")]
+    assert state.turn == (0, 0)
+    state = act(act(state, "split"), "split")
+    assert len(state.seats[0].hands) == 4 and "split" not in R.legal_actions(state, 0)
+    assert R.view(state, None)["plays"][0]["hand"] == 0
+
+
+def test_free_split_needs_the_chips_and_the_first_two_cards() -> None:
+    poor = bets(rig(table((FREE_SPLIT,)), "8S 9D TD 8C"), 600)
+    assert R.playable_indices(poor, 0) == ()
+    drew = act(dealt("2S 9D 3D 8C 2D", (FREE_SPLIT,)), "hit")
+    assert R.playable_indices(drew, 0) == ()
+
+
+# ------------------------------------------------------------------------ Seguro de estouro
+def test_a_bust_waits_only_for_a_seat_holding_the_insurance() -> None:
+    state = act(dealt("TS 9H 9D 6S 8C 8D KC", (BUST_INSURANCE,), ()), "hit")
+    assert state.turn == (0, 0) and state.seats[0].hands[0].bust_pending
+    assert R.legal_actions(state, 0) == ("play_card", "accept_bust")
+    assert R.playable_indices(state, 0) == (0,)
+    bare = act(dealt("TS 9H 9D 6S 8C 8D KC", (GALA_ROUND,), ()), "hit")
+    assert bare.turn == (1, 0) and bare.seats[0].hands[0].busted
+
+
+def test_the_insurance_is_playable_only_on_a_bust() -> None:
+    state = dealt("TS 9D 2S 8C 3C", (BUST_INSURANCE,))
+    assert R.playable_indices(state, 0) == ()
+    state = act(state, "hit")
+    assert R.playable_indices(state, 0) == () and "use_insurance" not in R.legal_actions(state, 0)
+
+
+def test_the_insurance_drops_the_last_card_and_the_hand_plays_on() -> None:
+    state = act(dealt("TS 9D 6S 8D KC 3C", (BUST_INSURANCE, GALA_ROUND)), "hit")
+    assert R.playable_indices(state, 0) == (0,)  # nothing else on a bust
+    state = play(state)
+    hand = state.seats[0].hands[0]
+    assert hand.cards == ("TS", "6S") and not hand.bust_pending and state.turn == (0, 0)
+    assert "double" not in R.legal_actions(state, 0)
+    assert state.seats[0].chaos_hand == (GALA_ROUND,)
+    state = act(act(state, "hit"), "stand")
+    assert results(state) == [("win", 19, 50)]
+
+
+def test_a_second_insurance_waits_for_the_next_round() -> None:
+    state = act(dealt("TS 9D 6S 8D KC QC", (BUST_INSURANCE, BUST_INSURANCE)), "hit")
+    state = act(play(state), "hit")
+    assert results(state) == [("bust", 26, -50)]
+
+
+def test_a_doubled_hand_saved_by_the_insurance_stands() -> None:
+    state = act(dealt("TS 9D 2S 8D KC", (BUST_INSURANCE,)), "double")
+    assert results(play(state)) == [("lose", 12, -100)]
+
+
+def test_a_limit_bust_is_never_offered_the_insurance() -> None:
+    state = dealt("TS TH 9D 6S KH 8D", (MOVING_TARGET,), (BUST_INSURANCE,))
+    state = act(play(state, choice=19), "stand")
+    assert results(state)[1] == ("bust", 20, -50)
+
+
+def test_timeout_on_a_bust_accepts_it() -> None:
+    state = act(dealt("TS 9D 6S 8D KC", (BUST_INSURANCE,)), "hit")
+    state = act(state, "timeout")
+    assert results(state) == [("bust", 26, -50)]
+    assert state.seats[0].chaos_hand[0] == BUST_INSURANCE
+
+
+# --------------------------------------------------------------------------- the upgrades
+def test_gala_and_five_upgraded() -> None:
+    state = dealt("2S KD 3D QC 2D 4C 3C", (FIVE_CARD_RULE + "+", GALA_ROUND + "+"))
+    state = play(play(state))
+    state = act(act(act(state, "hit"), "hit"), "hit")
+    assert results(state) == [("five_card", 14, 300)]  # 2:1, three times over
+
+
+def test_joker_upgraded_gives_the_next_two() -> None:
+    state = play(dealt("2S 9D 2D 8C", (JOKER_CARD + "+",)))
+    state = act(state, "hit")
+    assert state.seats[0].hands[0].cards == ("2S", "2D", JOKER)
+    assert state.seats[0].hands[0].jokers_due == 1
+
+
+def test_flag_upgraded_after_a_hit() -> None:
+    state = act(dealt("2S 9D 3D 8C 2D", (WHITE_FLAG + "+",)), "hit")
+    assert results(play(state)) == [("surrender", 7, -25)]
+
+
+def test_free_split_upgraded_lets_a_split_ace_draw() -> None:
+    plain = play(dealt("AS 9D 5D 8C 2C 3C", (FREE_SPLIT,)))
+    assert plain.seats[0].hands[0].stood and plain.turn == (0, 1)
+    state = play(dealt("AS 9D 5D 8C 2C 3C", (FREE_SPLIT + "+",)))
+    assert state.turn == (0, 0) and "hit" in R.legal_actions(state, 0)
+
+
+def test_face_up_upgraded_shows_the_next_card_of_the_shoe_until_it_is_dealt() -> None:
+    state = play(dealt("2S 9H 9D 3S 8C 8D 4C 5C", (FACE_UP + "+",), ()))
+    assert R.view(state, 0)["you"]["next_card"] == "4C"
+    assert R.view(state, 1)["you"]["next_card"] is None
+    state = act(state, "hit")
+    assert R.view(state, 0)["you"]["next_card"] is None
+
+
+def test_insurance_upgraded_saves_the_hand_twice() -> None:
+    state = act(dealt("TS 9D 6S 8D KC QC JC", (BUST_INSURANCE + "+",)), "hit")
+    state = act(play(state), "hit")
+    assert R.legal_actions(state, 0) == ("use_insurance", "accept_bust")
+    state = act(state, "use_insurance")
+    assert state.seats[0].hands[0].cards == ("TS", "6S")
+    assert results(act(state, "hit")) == [("bust", 26, -50)]
+
+
+def test_the_cursed_card_upgraded_pays_its_owner_when_the_dealer_takes_it() -> None:
+    state = play(dealt("TS 6D 9S TC 2D", (CURSED_CARD + "+",)))
+    state = act(replace(state, curse_index=state.shoe_pos), "stand")
+    assert state.last_round is not None
+    assert state.last_round.seats[0].bonus == 50
+
+
+# --------------------------------------------------------------------------------- the shoe
+def test_a_reshuffle_forgets_the_seen_card_and_the_curse() -> None:
+    state = play(play(dealt("2S 9H 9D 3S 8C 8D", (FACE_UP + "+", CURSED_CARD), ())))
+    state = replace(state, shoe=state.shoe[: state.shoe_pos])  # it runs out now
+    assert R.view(state, 0)["you"]["next_card"] is None
+    state = act(state, "hit")
+    assert state.curse_index is None and R.view(state, 0)["you"]["next_card"] is None
+
+
+def test_the_marks_end_with_the_round() -> None:
+    state = play(play(dealt("TS 9D 9S 8C", (GALA_ROUND, FACE_UP))))
+    state = rig(act(state, "stand"), "TS 9D 9S 8C")
+    state = bets(state)
+    assert R.view(state, 0)["dealer"]["hidden"] == 1
+    assert R.view(state, 0)["seats"][0]["hands"][0]["gala"] == 1

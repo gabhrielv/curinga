@@ -13,12 +13,19 @@ from typing import TYPE_CHECKING, Any
 
 from app.engine.blackjack.cards import hand_total
 from app.engine.blackjack.events import (
+    BUST_INSURANCE,
     COLLECTIVE,
     CURSE_WINDOW,
     CURSED_CARD,
     DRUNK_DEALER,
+    FACE_UP,
+    FIVE_CARD_RULE,
+    FREE_SPLIT,
+    GALA_ROUND,
+    JOKER_CARD,
     MOVING_TARGET,
     OWN_TURN_CARDS,
+    WHITE_FLAG,
     drunk_params,
     mark_curse,
     target_params,
@@ -46,6 +53,8 @@ HAND_CAP = 2  # a seat holding this many is dealt none
 LIMITS = (19, 25)
 LIMITS_UPGRADED = tuple(range(19, 26))
 DRUNK_STANDS = (18, 15)  # "pede até 18", "para no 15"
+
+FOR_A_HAND = frozenset({GALA_ROUND, FIVE_CARD_RULE, JOKER_CARD})  # they ask which of my hands
 
 Needs = dict[str, list[int]]
 
@@ -115,11 +124,36 @@ def _allowed(rules: BlackjackRules, state: BlackjackState, seat: SeatId, card_id
     card = base_id(card_id)
     if any(p.card_id == card and p.seat == seat for p in state.plays):
         return False
-    if _in_play(state, seat).bust_pending:
-        return False
+    hand = _in_play(state, seat)
+    if hand.bust_pending or card == BUST_INSURANCE:  # the insurance is for a bust, and only it
+        return hand.bust_pending and card == BUST_INSURANCE
     if card in COLLECTIVE:
         return all(event.card_id != card for event in state.scheduler.active)
-    return False
+    if card in FOR_A_HAND:
+        return bool(_hands_for(state, seat, card))
+    if card == WHITE_FLAG:
+        return rules.can_surrender(state, seat, late=is_upgraded(card_id))
+    if card == FREE_SPLIT:
+        return rules.can_free_split(state, seat)
+    return card == FACE_UP
+
+
+def can_save(rules: BlackjackRules, state: BlackjackState, seat: SeatId) -> bool:
+    """The seat's hand in play just went over: does it hold a way back?"""
+    return _in_play(state, seat).insured > 0 or bool(playable(rules, state, seat))
+
+
+def _hands_for(state: BlackjackState, seat: SeatId, card: str) -> list[int]:
+    """Which of my hands the card may go to: the gala any live one, even stood; the joker one that
+    still draws; the five one that still has its fifth card to come."""
+    out = []
+    for i, hand in enumerate(state.seats[seat].hands):
+        if hand.busted or hand.surrendered or (card != GALA_ROUND and hand.stood):
+            continue
+        if card == FIVE_CARD_RULE and len(hand.cards) >= 5:
+            continue
+        out.append(i)
+    return out
 
 
 def _in_play(state: BlackjackState, seat: SeatId) -> PlayerHand:
@@ -129,7 +163,7 @@ def _in_play(state: BlackjackState, seat: SeatId) -> PlayerHand:
 
 def needs(rules: BlackjackRules, state: BlackjackState, seat: SeatId, index: int) -> Needs:
     """What the card asks for when played now: ``choice`` (a Limite's number, the drunk dealer's
-    stand) or nothing."""
+    stand), ``hand`` (when more than one of mine can take it) or nothing."""
     if index not in playable(rules, state, seat):
         return {}
     card_id = state.seats[seat].chaos_hand[index]
@@ -141,6 +175,9 @@ def needs(rules: BlackjackRules, state: BlackjackState, seat: SeatId, index: int
         return {"choice": [n for n in limits if hand_total(cards, n)[0] <= n]}
     if card == DRUNK_DEALER:
         return {"choice": list(DRUNK_STANDS)}
+    if card in FOR_A_HAND:
+        hands = _hands_for(state, seat, card)
+        return {"hand": hands} if len(hands) > 1 else {}
     return {}
 
 
@@ -152,34 +189,81 @@ def play(
     seat = action.seat
     if action.index not in playable(rules, state, seat):
         raise EngineError("CARD_NOT_PLAYABLE", "that card cannot be played now")
-    _check_answers(needs(rules, state, seat, action.index), action)
     me = state.seats[seat]
     card_id, rest = remove_at(me.chaos_hand, action.index)
     card, plus = base_id(card_id), is_upgraded(card_id)
+    target = _target_hand(rules, state, action, card)
     state = rules.set_seat(state, replace(me, chaos_hand=rest))
     params: dict[str, Any] = {}
     if card == MOVING_TARGET:
         params = dict(target_params(action.choice))
     elif card == DRUNK_DEALER:
         params = dict(drunk_params(action.choice))
-    made = ChaosPlay(card, seat, params, upgraded=plus)
-    facts = [Fact("card_played", {"seat": seat, "card_id": card, "upgraded": plus, **params})]
+    made = ChaosPlay(card, seat, params, hand=target, upgraded=plus)
+    fact = {"seat": seat, "card_id": card, "hand": target, "upgraded": plus, **params}
     state = replace(state, plays=(*state.plays, made))
-    state = _collective(rules, state, made)
-    if card == MOVING_TARGET:
-        state, busted = _recount(rules, state)
-        facts += busted
-        state, more = rules.advance(state)
-        facts += more
-    return state, facts
+    state, facts = _resolve(rules, state, made)
+    return state, [Fact("card_played", fact), *facts]
 
 
-def _check_answers(asked: Needs, action: Action) -> None:
+def _target_hand(
+    rules: BlackjackRules, state: BlackjackState, action: Action, card: str
+) -> int | None:
+    """Check the player's answers against what the card asks, and name the hand it is for: the
+    chosen one, the only one that can take it, or the one in play (flag, split, insurance)."""
+    asked = needs(rules, state, action.seat, action.index)
     offered = asked.get("choice")
     if (action.choice not in offered) if offered is not None else action.choice != 0:
         raise EngineError("ILLEGAL_ACTION", "that card does not offer that choice")
+    if card in FOR_A_HAND:
+        hands = _hands_for(state, action.seat, card)
+        if action.hand == -1 and len(hands) == 1:
+            return hands[0]
+        if action.hand not in hands:
+            raise EngineError("ILLEGAL_ACTION", "choose one of your hands that can take the card")
+        return action.hand
     if action.hand != -1:
         raise EngineError("ILLEGAL_ACTION", "that card is not for one hand")
+    if card in COLLECTIVE or card == FACE_UP:
+        return None
+    assert state.turn is not None
+    return state.turn[1]
+
+
+def _resolve(
+    rules: BlackjackRules, state: BlackjackState, made: ChaosPlay
+) -> tuple[BlackjackState, list[Fact]]:
+    card, seat, plus = made.card_id, made.seat, made.upgraded
+    if card in COLLECTIVE:
+        state = _collective(rules, state, made)
+        if card != MOVING_TARGET:
+            return state, []
+        state, busted = _recount(rules, state)
+        state, more = rules.advance(state)
+        return state, busted + more
+    me = state.seats[seat]
+    if card == FACE_UP:
+        seen = state.shoe_pos if plus else None
+        return rules.set_seat(state, replace(me, sees_hole=True, next_seen=seen)), []
+    if card == FREE_SPLIT:
+        state = rules.set_seat(state, replace(me, free_split=True, split_aces_play=plus))
+        return rules.split_hand(state, seat)
+    assert made.hand is not None
+    hand = me.hands[made.hand]
+    if card == BUST_INSURANCE:
+        state = rules.set_hand(state, seat, made.hand, replace(hand, insured=1 if plus else 0))
+        return rules.drop_last_card(state, seat)
+    if card == WHITE_FLAG:
+        state = rules.set_hand(state, seat, made.hand, replace(hand, surrendered=True, stood=True))
+        state, rest = rules.advance(state)
+        return state, [Fact("hand_surrendered", {"seat": seat}), *rest]
+    if card == GALA_ROUND:
+        hand = replace(hand, gala=3 if plus else 2)
+    elif card == FIVE_CARD_RULE:
+        hand = replace(hand, five_pays=2 if plus else 1)
+    else:  # Curinga
+        hand = replace(hand, jokers_due=2 if plus else 1)
+    return rules.set_hand(state, seat, made.hand, hand), []
 
 
 def _collective(rules: BlackjackRules, state: BlackjackState, made: ChaosPlay) -> BlackjackState:
@@ -223,6 +307,12 @@ def _recount(rules: BlackjackRules, state: BlackjackState) -> tuple[BlackjackSta
                 hand = replace(hand, stood=True)
             state = rules.set_hand(state, seat.seat, index, hand)
     return state, facts
+
+
+def next_card(state: BlackjackState, seat: SeatId) -> str | None:
+    """Carta virada+: the shoe card the seat was shown, while it is still the next one."""
+    seen = state.seats[seat].next_seen
+    return state.shoe[seen] if seen == state.shoe_pos and seen < len(state.shoe) else None
 
 
 def render(play_: ChaosPlay) -> dict[str, Any]:
