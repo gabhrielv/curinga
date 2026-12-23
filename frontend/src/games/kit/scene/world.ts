@@ -215,6 +215,8 @@ export interface Fx {
   expo: number
   bloom: number
   bars: number
+  /** 0 to 1: how much the vignette leaves the bottom strip alone. */
+  vigLow: number
   spot: Vec3 | null
   spotK: number
   focus: Vec2 | null
@@ -306,7 +308,7 @@ export function createWorld(o: { phone: boolean; reduced: boolean }): World {
     signs: [],
     flyers: [], leaves: [], parts: [], stamps: [], marks: [], waves: [], rng: mulberry32(1),
     lamp: { x: 0, z: 0.3, tx: 0, tz: 0.3, i: 1, ti: 1, col: [1.0, 0.86, 0.66], tcol: [1.0, 0.86, 0.66] },
-    fx: { trauma: 0, punch: 0, zoom: 0, roll: 0, dim: 0, up: 0, sat: 1, expo: 1, bloom: 0.14, bars: 0, spot: null, spotK: 0, focus: null, focusK: 0 },
+    fx: { trauma: 0, punch: 0, zoom: 0, roll: 0, dim: 0, up: 0, sat: 1, expo: 1, bloom: 0.14, bars: 0, vigLow: 0, spot: null, spotK: 0, focus: null, focusK: 0 },
     mint: { p: [0, 1.4, 0], k: 0 },
     wildOf: [],
     camBase: { cx: 0, cy: 0, scale: 100 },
