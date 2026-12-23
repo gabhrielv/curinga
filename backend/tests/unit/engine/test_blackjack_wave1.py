@@ -443,6 +443,6 @@ def test_the_rooms_catalog_deals_the_ten_21_cards() -> None:
     cards = CATALOG.for_game("blackjack")
     assert {c.id for c in cards} == {c.id for c in (*BLACKJACK_CARDS, *WAVE1_BLACKJACK_CARDS)}
     assert Counter(c.rarity.value for c in cards) == {"common": 5, "rare": 4, "legendary": 1}
-    assert RULES_VERSION == 8
+    assert RULES_VERSION >= 8  # since rules_version 8
     config = BlackjackConfig(seats=2, total_rounds=10, events_mode=EventsMode.RANDOM)
     assert set(BlackjackRules().setup(config, bytes(16)).scheduler.pool) == {c.id for c in cards}

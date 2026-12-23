@@ -7,11 +7,13 @@ from app.engine.chess.events import CHESS_CARDS, wave1_chess_cards
 from app.engine.events.catalog import Catalog
 from app.engine.poker.events import POKER_CARDS, WAVE1_POKER_CARDS
 
-# The rooms' cards: the 21's first wave joined them with rules_version 8.
-CATALOG = Catalog((*BLACKJACK_CARDS, *WAVE1_BLACKJACK_CARDS, *POKER_CARDS, *CHESS_CARDS))
+# The rooms' cards: the 21's first wave joined them with rules_version 8, the poker's with 9.
+CATALOG = Catalog(
+    (*BLACKJACK_CARDS, *WAVE1_BLACKJACK_CARDS, *POKER_CARDS, *WAVE1_POKER_CARDS, *CHESS_CARDS)
+)
 
 # Today's cards and the first wave's (wave 1 spec): what the tests play until each game's table
-# plan moves its wave cards into ``CATALOG`` (the 21's are there already).
+# plan moves its wave cards into ``CATALOG`` (the 21's and the poker's are there already).
 WAVE1_CATALOG = Catalog(
     (
         *BLACKJACK_CARDS,

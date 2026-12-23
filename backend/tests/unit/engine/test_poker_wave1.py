@@ -158,11 +158,12 @@ def test_one_of_each_type_per_seat_and_hand() -> None:
     assert RW.playable_indices(state, 0) == ()
 
 
-def test_the_wave_cards_are_not_playable_on_the_rooms_catalog() -> None:
+def test_the_wave_cards_are_playable_on_the_rooms_catalog() -> None:
+    """Rules version 9: the rooms deal them, and they play as on ``WAVE1_CATALOG``."""
     from tests.unit.engine.poker_helpers import R
 
     state = table([1000, 1000], button=0, chaos={0: (SWAP, BURN, XRAY)}, events_mode=ON)
-    assert R.playable_indices(state, 0) == ()
+    assert R.playable_indices(state, 0) == RW.playable_indices(state, 0) == (0, 1, 2)
 
 
 @pytest.mark.parametrize("card", [SWAP, upgraded(SWAP), BURN, upgraded(BURN), XRAY, upgraded(XRAY)])

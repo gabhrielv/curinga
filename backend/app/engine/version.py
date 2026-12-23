@@ -13,4 +13,6 @@ trigger, a changed rule). Matches store it; recovery and the verify CLI refuse a
 # 7: the 21's bet has no ceiling but the stack; no double or split once a hand drew (the bust
 # insurance no longer gives them back); a split cursed card keeps its toll.
 # 8: the 21's wave 1 cards join the rooms' catalog.
-RULES_VERSION = 8
+# 9: the poker's wave 1 cards join the rooms' catalog, the Mordaça goes with the bet, the Coringa
+# from the flop.
+RULES_VERSION = 9

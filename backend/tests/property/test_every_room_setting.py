@@ -37,7 +37,7 @@ from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
 from app.engine.events.catalog import base_id
 from app.engine.events.modes import EventsMode
-from app.engine.poker.events import POKER_CARDS, WILD_CARD
+from app.engine.poker.events import POKER_CARDS, WAVE1_POKER_CARDS, WILD_CARD
 from app.engine.poker.state import HAND_CAP
 from app.engine.poker.state import Phase as PokerPhase
 from app.services.games import BLACKJACK, CHESS, POKER, GameAdapter, MatchSeats
@@ -211,7 +211,8 @@ def _check_poker(before: Any, after: Any, seats: int) -> None:
 def _person(adapter: GameAdapter, state: Any, seat: int, rng: random.Random, keeps: bool) -> Any:
     """Any legal action, as a person could send it. A chaos card goes now and then (never, for a
     keeper), so hands also reach the end of a match full and (21) a won draft forces a discard.
-    A poker card goes with a choice for what it needs: a board card or a seat to spy."""
+    A poker card goes with a choice for what it needs: a board card, a seat to spy or which of
+    my cards a Troca drops; a Mordaça goes now and then with a call, a raise or an all-in."""
     rules = adapter.rules
     legal = rules.legal_actions(state, seat)
     moves = [k for k in legal if k != "play_card"]
@@ -225,11 +226,19 @@ def _person(adapter: GameAdapter, state: Any, seat: int, rng: random.Random, kee
             for name in ("card", "target"):
                 if name in needs:
                     data[name] = rng.choice(needs[name])
+            if "card2" in needs:  # a Coringa+: another board card
+                data["card2"] = rng.choice([c for c in needs["card2"] if c != data["card"]])
+            if "hole" in needs:  # a Troca: which of my cards goes (the payload's ``card``)
+                data["card"] = rng.choice(needs["hole"])
     elif kind == "discard_card":
         data["index"] = rng.randrange(3)  # one of the three old cards
     elif kind == "raise":
         me = state.players[seat]
         data["amount"] = rng.randint(rules.min_raise_to(state), me.bet + me.chips)
+    if adapter is POKER and kind in ("call", "raise", "all_in") and not keeps:
+        gag = rules.gag_index(state, seat)
+        if gag is not None and rng.random() < 0.3:
+            data["gag"] = gag
     elif kind == "bet":
         cfg = state.config
         data["amount"] = rng.randint(cfg.min_bet, state.seats[seat].chips)  # up to the stack
@@ -295,7 +304,7 @@ def _next(
 OVER = {"blackjack": BlackjackPhase.OVER, "poker": PokerPhase.OVER, "chess": ChessPhase.OVER}
 CARDS = {
     "blackjack": (*BLACKJACK_CARDS, *WAVE1_BLACKJACK_CARDS),
-    "poker": POKER_CARDS,
+    "poker": (*POKER_CARDS, *WAVE1_POKER_CARDS),
     "chess": CHESS_CARDS,
 }
 
@@ -308,7 +317,7 @@ def play_room(
     active: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Plays a room to its end and returns its log; ``active`` gathers the 21 events that took
-    effect on the way."""
+    effect on the way, or the poker cards played."""
     rules = adapter.rules
     over = OVER[adapter.game_id]
     cards = [c.id for c in CARDS[adapter.game_id]]
@@ -341,6 +350,8 @@ def play_room(
         state = transition.state
         if adapter is POKER:
             _check_poker(before, state, room.seats)
+            if active is not None:
+                active.update(p.card_id for p in state.plays)
         elif adapter is CHESS:
             _check_chess(state)
         else:
@@ -427,6 +438,23 @@ def test_people_in_21_rooms_bet_over_500() -> None:
 @pytest.mark.parametrize("room", list(poker_rooms()), ids=_name)
 def test_every_poker_room_plays_to_the_end(room: PokerRoomConfig) -> None:
     play_room(POKER, room, _seed("poker", room), random.Random(repr(room)))
+
+
+WAVE1_POKER = frozenset(c.id for c in WAVE1_POKER_CARDS)
+
+
+def test_every_wave1_poker_card_is_dealt_and_played_in_the_rooms() -> None:
+    """The first wave's six poker cards are in every room with chaos on (rules_version 9): dealt
+    by rarity, played by the people and the bots, each match to its end. The legendary Degrau
+    comes one deal in 43 and is played in about one full table in eight: fixed seeds, until all six
+    were played (the 11th match today; every seat count plays them under the ``rooms`` marker)."""
+    room = PokerRoomConfig(seats=6, starting_chips=1000, hand_limit=30, events_mode="random")
+    played: set[str] = set()
+    for k in range(30):
+        play_room(POKER, room, _seed("poker-wave1", room, k), random.Random(f"{room!r}{k}"), played)
+        if WAVE1_POKER.issubset(played):
+            break
+    assert WAVE1_POKER.issubset(played), WAVE1_POKER - played
 
 
 @pytest.mark.rooms  # 48 settings: run with the poker ones

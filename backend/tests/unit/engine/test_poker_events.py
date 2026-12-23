@@ -11,19 +11,40 @@ from app.engine.catalog import CATALOG
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
 from app.engine.events.modes import EventsMode
-from app.engine.poker.events import INVERTED_HAND, POKER_CARDS, SPY_CARD, THREE_CARDS, WILD_CARD
+from app.engine.poker.events import (
+    INVERTED_HAND,
+    POKER_CARDS,
+    SPY_CARD,
+    THREE_CARDS,
+    WAVE1_POKER_CARDS,
+    WILD_CARD,
+)
 from app.engine.poker.hands import Category, hand_key
 from app.engine.poker.state import Action, Phase, PokerConfig, PokerState, Street
 from tests.unit.engine.poker_helpers import R, act, next_hand, play, rig, table
 
 ON = EventsMode.RANDOM
-# The deal draws over POKER_CARDS in this order, by rarity weight (common 60, rare 30).
 ORDER = (WILD_CARD, INVERTED_HAND, SPY_CARD, THREE_CARDS)
-WEIGHT = {WILD_CARD: 30, INVERTED_HAND: 30, SPY_CARD: 60, THREE_CARDS: 60}
+WAVE1 = tuple(sorted(c.id for c in WAVE1_POKER_CARDS))
+# The rooms' deal (rules_version 9) draws over POKER_CARDS in their order, then the first wave's by
+# id, by rarity weight (common 60, rare 30, legendary 10).
+DEAL = (*ORDER, *WAVE1)
+WEIGHT = {
+    WILD_CARD: 30,
+    INVERTED_HAND: 30,
+    SPY_CARD: 60,
+    THREE_CARDS: 60,
+    "poker.burn": 60,
+    "poker.gag": 60,
+    "poker.safety_net": 30,
+    "poker.step_up": 10,
+    "poker.swap": 60,
+    "poker.xray": 30,
+}
 
 
 def drawn(rng: Rng) -> str:
-    return ORDER[rng.weighted_index([WEIGHT[card] for card in ORDER])]
+    return DEAL[rng.weighted_index([WEIGHT[card] for card in DEAL])]
 
 
 def sizes(state: PokerState) -> list[int]:
@@ -59,7 +80,10 @@ def refused(state: PokerState, action: Action) -> str:
 def test_the_four_cards_match_the_spec() -> None:
     assert tuple(c.id for c in POKER_CARDS) == ORDER
     assert THREE_CARDS == "poker.three_cards"
-    assert {c.id for c in CATALOG.for_game("poker")} == set(ORDER)
+    # the rooms deal them and the first wave's six (rules_version 9)
+    assert {c.id for c in CATALOG.for_game("poker")} == set(ORDER) | {
+        c.id for c in WAVE1_POKER_CARDS
+    }
     assert {c.trigger.kind for c in POKER_CARDS} == {"never"}  # the table never draws one
     assert {c.id: c.rarity.value for c in POKER_CARDS} == {
         WILD_CARD: "rare",
@@ -102,17 +126,21 @@ def test_a_full_seat_spends_no_draw() -> None:
 
 
 def test_cards_are_drawn_by_rarity_weight() -> None:
-    """Commons 120 of 180 (0.667); the mockup drew uniformly (0.5)."""
+    """Commons 300 of 430 (0.698), the legendary Degrau 10 of 430 (0.023); the mockup drew
+    uniformly (0.5 and 0.1)."""
+    assert sorted(WEIGHT) == sorted(c.id for c in CATALOG.for_game("poker"))
     config = PokerConfig(seats=3, events_mode=ON)
-    common = total = 0
+    common = legendary = total = 0
     for n in range(600):
         s = next_hand(next_hand(R.setup(config, n.to_bytes(16, "big"))))
         assert s.hand_no == 3
         cards = [card for p in s.players for card in p.chaos_hand]
-        common += sum(card in (SPY_CARD, THREE_CARDS) for card in cards)
+        common += sum(WEIGHT[card] == 60 for card in cards)
+        legendary += sum(WEIGHT[card] == 10 for card in cards)
         total += len(cards)
     assert total == 1800
-    assert 0.62 <= common / total <= 0.71
+    assert 0.65 <= common / total <= 0.75
+    assert 0.01 <= legendary / total <= 0.04
 
 
 def test_cards_go_first_to_the_seat_after_the_button() -> None:

@@ -63,7 +63,7 @@ POKER_CARDS: tuple[ChaosCardDef, ...] = (
     ),
 )
 
-# The first wave's cards (wave 1 spec §5): out of the rooms' catalog until the table draws them.
+# The first wave's cards (wave 1 spec §5): in the rooms' catalog since rules_version 9.
 WAVE1_POKER_CARDS: tuple[ChaosCardDef, ...] = tuple(
     ChaosCardDef(
         id=card_id,
