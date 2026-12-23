@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import type { BlackjackView } from '../../net/protocol'
 import { BlackjackTable } from './BlackjackTable'
+import { OWN_SCENARIOS, type OwnScenarioName } from './scene/harness'
 
 function makeView(overrides: Partial<BlackjackView> = {}): BlackjackView {
   return {
@@ -172,5 +173,90 @@ describe('BlackjackTable', () => {
     rerender(<BlackjackTable view={open('you')} names={['Ana', 'Bot 2']} />)
     expect(dealer().getByRole('img', { name: '7 de copas' })).toBeInTheDocument()
     expect(screen.getByText('Só você vê a carta escondida')).toBeInTheDocument()
+  })
+})
+
+describe('BlackjackTable under the own-turn rules', () => {
+  const NAMES = ['Bia', 'A Rocha', 'Ana', 'O Maníaco', 'Davi', 'O Pescador']
+  const own = (name: OwnScenarioName, i: number): BlackjackView => structuredClone(OWN_SCENARIOS[name].views.at(i)!)
+  const table = (view: BlackjackView) => {
+    const onAction = vi.fn()
+    return { onAction, ...render(<BlackjackTable view={view} names={NAMES} onAction={onAction} />) }
+  }
+  const card = (name: string) => within(screen.getByRole('listitem', { name }))
+
+  it('each of my cards says its whole rule, and plays with one button on my turn', async () => {
+    const { onAction } = table(own('play_two_types', 8))
+    expect(card('Rodada de gala').getByText('Se a mão escolhida vencer, paga 2 para 1.')).toBeInTheDocument()
+    expect(card('Carta virada').getByText('Só você vê a carta escondida do dealer nesta rodada.')).toBeInTheDocument()
+    await userEvent.click(card('Rodada de gala').getByRole('button', { name: 'Jogar' }))
+    expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 1 })
+  })
+
+  it('a card I may not play says why, off my turn too', () => {
+    table(own('play_two_types', 6))
+    expect(card('Rodada de gala').getByText('Jogue na sua vez.')).toBeInTheDocument()
+    expect(card('Rodada de gala').queryByRole('button')).toBeNull()
+  })
+
+  it('a card that takes a number asks which one', async () => {
+    const { onAction } = table(own('limit_19_table', 7))
+    expect(card('Limite móvel').queryByRole('button', { name: 'Jogar' })).toBeNull()
+    await userEvent.click(card('Limite móvel').getByRole('button', { name: 'Limite 25' }))
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: 'play_card', index: 0, choice: 25 })
+  })
+
+  it('with my hand split, a card asks which hand before it goes; Voltar asks nothing', async () => {
+    const views = OWN_SCENARIOS.gala_split_choice.views
+    const at = views.findIndex((v) => (v.you?.needs?.[0]?.hand?.length ?? 0) > 1)
+    const { onAction } = table(own('gala_split_choice', at))
+    const hands = views[at]!.you!.needs![0]!.hand!
+    await userEvent.click(card('Rodada de gala').getByRole('button', { name: 'Jogar' }))
+    expect(onAction).not.toHaveBeenCalled()
+    expect(card('Rodada de gala').getByText('Para qual mão?')).toBeInTheDocument()
+    expect(card('Rodada de gala').getAllByRole('button')).toHaveLength(hands.length + 1)
+    await userEvent.click(card('Rodada de gala').getByRole('button', { name: 'Voltar' }))
+    expect(onAction).not.toHaveBeenCalled()
+    await userEvent.click(card('Rodada de gala').getByRole('button', { name: 'Jogar' }))
+    await userEvent.click(card('Rodada de gala').getByRole('button', { name: /^Mão 1 · / }))
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: 'play_card', index: 0, hand: hands[0] })
+  })
+
+  it('a bust with the Seguro in hand offers it', async () => {
+    const at = OWN_SCENARIOS.insurance_bust.views.findIndex((v) => v.you?.legal.includes('accept_bust'))
+    const { onAction } = table(own('insurance_bust', at))
+    expect(screen.getByRole('button', { name: 'Aceitar estouro' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Usar seguro de estouro' }))
+    expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0 })
+  })
+
+  it("lists the table's rules in play and this round's cards, with who played each", () => {
+    const view = own('two_collective', 11)
+    view.plays!.push({ id: 'blackjack.face_up', owner: 3, hand: null, params: {}, upgraded: false })
+    table(view)
+    const rules = within(screen.getByRole('region', { name: 'Eventos de caos' }))
+    expect(rules.getByText('Dealer bêbado')).toBeInTheDocument()
+    expect(rules.getByText('O dealer para no 15 · A Rocha')).toBeInTheDocument()
+    expect(rules.getByText('Limite 25')).toBeInTheDocument()
+    expect(rules.getByText('Para a mesa toda · você')).toBeInTheDocument()
+    const plays = within(screen.getByRole('list', { name: 'Cartas jogadas nesta rodada' })).getAllByRole('listitem')
+    expect(plays.map((p) => p.textContent)).toEqual(['Carta virada · O Maníaco: Quem jogou vê a carta escondida'])
+  })
+
+  it("a card played for one hand of a split names the hand", () => {
+    const view = own('gala_bot', 9)
+    const seat = view.seats[1]!
+    seat.hands.push(structuredClone(seat.hands[0]!))
+    view.plays = [{ id: 'blackjack.gala_round', owner: 1, hand: 1, params: {}, upgraded: false }]
+    table(view)
+    expect(screen.getByRole('listitem', { name: 'Rodada de gala · A Rocha' })).toHaveTextContent('Rodada de gala · A Rocha · Mão 2: Se esta mão vencer, paga 2 para 1')
+  })
+
+  it('two cards that reach a limit of 19 are no blackjack', () => {
+    const view = own('limit_19_table', 9)
+    const seat = view.seats.find((s) => s.seat !== view.you!.seat)!
+    seat.hands = [{ ...seat.hands[0]!, cards: ['TS', '9S'], total: 19, soft: false, busted: false, surrendered: false }]
+    table(view)
+    expect(within(screen.getByRole('region', { name: NAMES[seat.seat]! })).queryByText(/Blackjack!/)).toBeNull()
   })
 })

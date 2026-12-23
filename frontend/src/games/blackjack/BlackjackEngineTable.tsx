@@ -25,7 +25,7 @@ import { fanOpen, pillAt } from './scene/place'
 import type { Stage } from './scene/stage'
 import { type CartoucheState, MESSAGE_MS, TableController } from './scene/sync'
 import { baseId, whyNot } from './scene/why'
-import { cardFaces, makeWords } from './words'
+import { cardKey, cardFaces, makeWords } from './words'
 
 export interface BlackjackEngineTableProps {
   view: BlackjackView
@@ -56,8 +56,7 @@ const NO_DEADLINES: Record<string, number> = {}
 const BET_EARLY_MS = 1500
 /** The room a drag's label keeps from the screen's sides, in CSS px. */
 const LABEL_EDGE = 8
-const wordKey = (group: 'face' | 'rule', id: string) => `blackjack.table.${group}.${baseId(id).replace('blackjack.', '')}`
-const faceKey = (id: string) => wordKey('face', id)
+const faceKey = (id: string) => cardKey('face', id)
 const SHUT: HandLook = { open: false, picked: null, ask: null }
 
 /**
@@ -631,7 +630,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
     const why = discarding ? null : whyNot(hud, reading)
     const choices: Answer[] | undefined = needs?.choice?.map((n) => ({ value: n, label: t(`blackjack.table.choice.${baseId(id) === EVENT.moving ? 'limit' : n > 17 ? 'hits' : 'stands'}`, { n }) }))
     panel = (
-      <ReadPanel name={t(`${faceKey(id)}.name`)} rule={t(wordKey('rule', id))} at={scene?.readPanel() ?? null} discard={discarding}
+      <ReadPanel name={t(`${faceKey(id)}.name`)} rule={t(cardKey('rule', id))} at={scene?.readPanel() ?? null} discard={discarding}
         why={discarding ? t('blackjack.table.hud.discardAsk') : why && t(`blackjack.table.why.${why}`, { target: hud.target })}
         choices={choices} hands={look.ask?.map((h) => ({ value: h, label: handWords(h) }))}
         busy={!discarding && !playsNow} onPlay={why === null && onAction ? answer : undefined} onClose={stepBack} />
@@ -639,7 +638,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   }
 
   if (shared !== null && reading === null) {
-    panel = <ReadPanel name={t(`${faceKey(shared.id)}.name`)} rule={t(wordKey('rule', shared.id))} why={null} owner={shared.by} at={scene?.readPanel() ?? null} onClose={stepBack} />
+    panel = <ReadPanel name={t(`${faceKey(shared.id)}.name`)} rule={t(cardKey('rule', shared.id))} why={null} owner={shared.by} at={scene?.readPanel() ?? null} onClose={stepBack} />
   }
 
   return (
