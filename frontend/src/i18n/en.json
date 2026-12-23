@@ -147,6 +147,7 @@
     "playCard": "Play",
     "discardTitle": "Hand full: discard an older card",
     "discard": "Discard",
+    "plays": "Cards played this round",
     "chaosHand": "Your chaos cards",
     "draftStake": "At stake in the draft",
     "insurance": "Insurance: {{count}}",

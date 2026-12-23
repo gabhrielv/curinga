@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import type { ChaosFace, ChaosFigure } from '../kit/render/art'
 import type { LiveEvent, Words } from './scene/labels'
 import { CHAOS_IDS } from './scene/model'
+import { baseId } from './scene/why'
 
 const FIGURES: ChaosFigure[] = ['moving', 'cursed', 'drunk', 'insure', 'coupe', 'flag', 'blade', 'mirror', 'fan', 'jester']
 
@@ -12,6 +13,9 @@ export function cardFaces(t: TFunction): ChaosFace[] {
     return { id, figure: FIGURES[i]!, name: t(`${key}.name`), desc: [t(`${key}.line1`), t(`${key}.line2`)] }
   })
 }
+
+/** Where a chaos card's words are: its painted face's, or its whole rule. */
+export const cardKey = (group: 'face' | 'rule', id: string) => `blackjack.table.${group}.${baseId(id).replace('blackjack.', '')}`
 
 type Params = Record<string, unknown>
 const short = (id: string) => id.replace('blackjack.', '')

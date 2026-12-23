@@ -147,6 +147,7 @@
     "playCard": "Jogar",
     "discardTitle": "Mão cheia: descarte uma carta antiga",
     "discard": "Descartar",
+    "plays": "Cartas jogadas nesta rodada",
     "chaosHand": "Suas cartas de caos",
     "draftStake": "Em jogo no draft",
     "insurance": "Seguros: {{count}}",
