@@ -156,7 +156,7 @@ No grill da mesa do poker, o dono pediu que as cartas ajudem a **estratégia** d
 
 ### 11.1 Princípios (todas as ondas)
 - **Coerência:** uma carta é jogada **na decisão que ela afeta**, depois de quem joga ver as próprias cartas. Exemplo do dono: a Mordaça é escolhida junto com a aposta, e não antes dela.
-- **Individual:** no poker e no 21, **toda carta é de quem a joga e age por ele**, nesta mão. As exceções coletivas são as da lista: Mão invertida (poker), Dealer bêbado e Carta amaldiçoada (21). O xadrez tem as suas, pela natureza do jogo (terrenos e regras simétricas).
+- **Individual:** no poker e no 21, **toda carta é de quem a joga e age por ele**, nesta mão. As exceções coletivas são as da lista: Mão invertida (poker), Dealer bêbado, Carta amaldiçoada e, desde 23/12/2026, Limite móvel (21). O xadrez tem as suas, pela natureza do jogo (terrenos e regras simétricas).
 - **Sem sorteio dentro da carta:** quando uma carta tem variantes, quem joga escolhe (Limite móvel, Dealer bêbado). Sortear a variante seria sorte.
 - **Os bots seguem a mesma regra:** jogam pela própria mão e pela mesa que veem, nunca por acaso. A heurística de cada carta diz qual leitura da mão a dispara.
 - **Xadrez:** já é coerente (a carta é jogada na sua vez, antes do lance, com o tabuleiro à vista, e anunciada um lance antes para o adversário poder responder). Nada muda.
@@ -166,7 +166,7 @@ No grill da mesa do poker, o dono pediu que as cartas ajudem a **estratégia** d
 
 | Carta | Raridade | Efeito, jogada na sua vez | Melhorada (+) | Bot |
 |---|---|---|---|---|
-| **Limite móvel** | comum | Você escolhe 19 ou 25 para esta mão: estoura acima dele, e contra o dealer a mão conta como se o limite fosse 21 (no 25, o seu 24 vale 20; no 19, o seu 19 vale 21). | Escolhe qualquer limite de 19 a 25. | 25 com 12 a 16 contra carta alta do dealer; 19 com 17 a 19 quando pedir estoura fácil. |
+| **Limite móvel** | rara | **Coletiva:** você escolhe 19 ou 25 como o limite da mesa toda nesta rodada, dealer incluído (ele para em limite − 4: 15 ou 21). Toda mão da mesa passa a contar por ele na hora, também as que já pararam: com 19, um 20 parado sem Ás estoura, e numa mão com Ás ele passa a valer 1 (Ás + 9 vira 10, e um blackjack feito vira 11). | Escolhe qualquer limite de 19 a 25. | 19 com até 19 na mão, quando outra cadeira já parou com 20 ou 21 ou o dealer mostra carta de valor 10; 25 com 12 a 16 contra carta alta do dealer. |
 | **Carta amaldiçoada** | rara | **Coletiva:** uma carta secreta do sapato fica marcada por 3 rodadas; quem a recebe paga 1 aposta extra no acerto daquela mão. Se o dealer a recebe, nada acontece. | Se o dealer a recebe, quem jogou ganha 1 aposta extra. | Joga quando lidera o placar (a marca pesa mais para quem aposta alto). |
 | **Dealer bêbado** | comum | **Coletiva:** você escolhe a regra do dealer nesta rodada, para a mesa toda: "pede até 18" ou "para no 15". | Vale nesta rodada e na seguinte. | "Para no 15" com mão fraca contra carta alta do dealer; "pede até 18" parado em 18 a 20. |
 | **Seguro de estouro** | rara | A carta é o próprio uso: quando uma carta estoura a sua mão, a barra oferece o Seguro, e jogá-lo descarta essa última carta. | Vale duas vezes nesta mão. | Usa sempre que estoura. |
@@ -177,11 +177,32 @@ No grill da mesa do poker, o dono pediu que as cartas ajudem a **estratégia** d
 | **Regra dos cinco** | rara | A qualquer momento da sua vez: se esta mão chega a 5 cartas sem estourar, vence na hora, 1:1. | Paga 2:1. | Joga com 4 cartas e risco moderado, e pede a 5ª pela tabela. |
 | **Curinga** | lendária | A próxima carta que você receber nesta mão é um curinga: vale de 1 a 11, o que der o melhor total. | As duas próximas. | Joga antes de pedir com total de 10 ou mais. |
 
+**Regras fechadas no grill de 23/12/2026** (valem sobre a tabela):
+- **Várias cartas por vez:** na sua vez você joga quantas quiser, sem gastar a vez, mas nunca duas do mesmo tipo na mesma rodada.
+- **Mão dividida:** Rodada de gala, Regra dos cinco e Curinga perguntam para qual mão valem.
+  - Gala: qualquer mão sua viva (que não estourou nem rendeu), mesmo uma que já parou.
+  - Cinco e Curinga: só as mãos que ainda recebem cartas (a da vez e as que esperam).
+  - A Carta virada vale para todas as suas mãos, e o Seguro, para a que estourou. Se só uma mão pode receber a carta, não há pergunta.
+- **Limite móvel:** um por rodada na mesa. O 19 só é oferecido se a mão em jogo de quem joga tem até 19, e a carta não é jogável depois de um estouro. Uma mão que já estourou continua fora com o 25, uma mão parada não reabre, e o Seguro não salva uma mão parada que o limite derrubou. O limite não cria blackjack novo: ele se decide na distribuição, com 21.
+- **Dealer bêbado:** um por rodada na mesa; depois dele, os outros ficam apagados até a próxima. Com o Limite móvel na mesma rodada, vale a parada do Dealer bêbado.
+- **Carta amaldiçoada:** a marca cai numa das próximas 15 cartas do sapato, a partir da próxima carta dada, e esta rodada conta como a 1ª das 3. Só uma maldição por vez na mesa.
+- **Bandeira branca e Divisão livre:** jogar a carta já é a ação. Depois da Divisão livre, na mesma rodada, Dividir separa quaisquer duas cartas, até 4 mãos, sem outra carta.
+- **Rodada de gala:** dobra o que a mão escolhida ganhar, também a vitória da Regra dos cinco.
+- **Seguro de estouro:** só no estouro; sai o uso com três ou mais cartas sem estourar.
+- **Raridades do 21:** 4 comuns (Dealer bêbado, Rodada de gala, Bandeira branca, Divisão livre), 5 raras (Limite móvel, Carta amaldiçoada, Seguro de estouro, Carta virada, Regra dos cinco) e 1 lendária (Curinga).
+
 **De onde vêm as cartas (salas):** o relógio de caos sai do 21, como saiu do poker em 20/10. Cada jogador, bots inclusive, recebe cartas na mão durante a partida (1 no começo da 2ª rodada e mais 1 a cada 3 rodadas, enquanto a mão tiver menos de 2), sorteadas por raridade entre as cartas da sala: o catálogo inteiro em "Aleatórias" e "Draft", as marcadas em "Escolhidas a dedo", nenhuma em "Desligadas". O Draft continua: o vencedor leva a carta posta em jogo no terço do meio. A mão continua vivendo na série da sala, com no máximo 3 cartas e o descarte da 4ª (spec principal §5.5).
 
 **Na run:** cada jogador terá **um deck por jogo**, montado ao longo da run com cartas das lojas e das vitórias sobre elites (minibosses) e bosses. Isso revisa a F4 (a mão única de até 3 cartas de qualquer jogo). O tamanho do deck e como uma luta tira cartas dele ficam para o grill do plano da F4.
 
-**A mesa do 21** muda junto: as cartas acendem na sua vez em vez de entre as rodadas, saem o anúncio e a contagem de rodadas dos eventos, e os objetos que esperavam "enquanto o evento dura" passam a valer para a mão de quem jogou. O que muda na mesa passa por um grill e um mockup próprios, no plano das regras novas do 21.
+**A mesa do 21** muda junto (celular primeiro; o desktop segue com a mesa DOM, só na função). Fechado no mesmo grill, a mostrar no mockup:
+- **Minha mão de caos:** a pilha ao lado do saldo acende em menta na minha vez; um toque abre um leque pequeno acima da minha mão, sem cobrir as cartas; um toque numa carta a leva ao palco com Guardar / Jogar.
+- **Escolha da mão:** as mãos que podem receber a carta acendem e as outras escurecem; o painel pergunta "Para qual mão?" com uma placa por mão, e vale tocar na mão ou na placa.
+- **Onde o efeito aparece:** carta individual marca só a mão e o círculo de quem jogou. O feltro reimpresso, o mostrador do limite e os objetos junto ao sapato ficam para as coletivas.
+- **Carta de outro jogador:** sobe ao palco por cerca de 1 s com quem a joga e voa até a mão dele; enquanto o efeito dura, a etiqueta leva uma figura pequena em menta. A Carta virada mostra que foi jogada, nunca a carta vista.
+- **Cartucho:** a regra coletiva ativa e quem a jogou; uma carta individual aparece nele por cerca de 3 s; sai o "Na próxima".
+- **Carta nova (rodadas 2, 5, 8):** antes das apostas o sapato solta uma para cada um; a minha vira no palco por cerca de 1 s e vai para a pilha.
+- **Bandeira branca:** sai a placa Render; o sinal do cassino (a linha atrás da aposta) fica como atalho de quem tem a carta.
 
 ### 11.3 Poker
 - **Mordaça:** deixa de ser jogada sozinha e vai **junto com a sua aposta, aumento ou pagamento** ("Apostar 120 e travar", "Pagar 40 e travar"). O valor da mesa depois da sua ação vira o teto até o fim desta rodada de apostas: ninguém aumenta acima dele; os outros pagam ou desistem. **Melhorada:** o teto vale até o fim da mão, e nas rodadas seguintes ninguém aposta nem aumenta acima dele. **Bot:** trava quando aposta ou paga com uma mão boa, mas não a melhor pela leitura de faixas (quer o showdown sem enfrentar um novo aumento).
@@ -192,7 +213,7 @@ No grill da mesa do poker, o dono pediu que as cartas ajudem a **estratégia** d
 
 ### 11.4 Testes a mais
 - **Coerência no motor:** nenhuma carta do 21 é jogável fora da vez de quem joga, nem na fase de apostas; o Coringa nunca é jogável antes do flop; a Mordaça só sai junto com uma aposta, um aumento ou um pagamento.
-- **Individual:** uma carta individual nunca muda o resultado de outra cadeira; as coletivas mudam o da mesa toda, como a lista diz.
+- **Individual:** uma carta individual nunca muda o resultado de outra cadeira; as coletivas mudam o da mesa toda, como a lista diz. Com o Limite móvel em 19, toda mão parada acima dele estoura, inclusive outra mão de quem jogou, e um blackjack feito conta 11.
 - **Bots:** com cada carta na mão, o bot a joga quando a sua leitura manda e nunca fora dela, sobre muitas seeds.
 
 ### 11.5 Chamadas minhas nesta revisão (o dono pode trocar)
