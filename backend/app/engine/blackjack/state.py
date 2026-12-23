@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Literal
+from typing import Any, Literal
 
 from app.engine.core.rng import RngState
 from app.engine.core.types import SeatId
@@ -53,6 +54,18 @@ class BlackjackConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class ChaosPlay:
+    """A chaos card played this round (own-turn rules). Public: what it showed its owner is not
+    here."""
+
+    card_id: str  # the base id, also for an upgraded card
+    seat: SeatId
+    params: Mapping[str, Any] = field(default_factory=dict)
+    hand: int | None = None  # which hand of its owner it is for (None: the table or the seat)
+    upgraded: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class PlayerHand:
     cards: tuple[str, ...]
     bet: int
@@ -64,6 +77,7 @@ class PlayerHand:
     bust_pending: bool = False  # busted with insurance available: waiting for a decision
     drew: bool = False  # took a card after the deal; the bust insurance keeps it
     surrendered: bool = False  # Bandeira branca: gave the hand up for half its bet
+    busted: bool = False  # own-turn rules: out for good, whatever the limit becomes later
 
     @property
     def cursed(self) -> bool:
@@ -122,6 +136,7 @@ class RoundResult:
     seats: tuple[SeatOutcome, ...]
     dealer_peeked: bool = False  # the upcard could make a natural with the round's target
     win_multiplier: int = 1  # Rodada de gala: every win of the round paid this many times over
+    plays: tuple[ChaosPlay, ...] = ()  # own-turn rules: the cards played in the round
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,6 +160,7 @@ class BlackjackState:
     round_facts: tuple[str, ...] = ()  # fact names since the last boundary (for on_fact triggers)
     last_round: RoundResult | None = None
     draft_awards: tuple[tuple[SeatId, str], ...] = field(default_factory=tuple)
+    plays: tuple[ChaosPlay, ...] = ()  # own-turn rules: the cards played this round, in order
 
 
 ActionKind = Literal[
@@ -168,4 +184,5 @@ class Action:
     seat: SeatId
     amount: int = 0  # bet
     index: int = 0  # play_card / discard_card
-    choice: int = 0  # play_card: the pick an upgraded card asks for (0 = none)
+    choice: int = 0  # play_card: the pick a card asks for (0 = none)
+    hand: int = -1  # play_card: which of my hands the card is for (-1 = none named)

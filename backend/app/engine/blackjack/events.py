@@ -226,3 +226,51 @@ WAVE1_BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = (
         upgrade=Upgrade(duration=2),
     ),
 )
+
+
+# ------------------------------------------------------------------ own-turn rules (version 10)
+def target_params(target: int) -> Mapping[str, Any]:
+    return _target(target)
+
+
+def drunk_params(threshold: int) -> Mapping[str, Any]:
+    return _drunk(threshold)
+
+
+def mark_curse(state: Any, event: ActiveEvent) -> Any:
+    """Mark the card ``offset`` places into the shoe, counted from the next one dealt."""
+    return _mark_curse(state, event)
+
+
+_TARGET_HOOKS = {"blackjack.target": _target_hook}
+_THRESHOLD_HOOKS = {"blackjack.dealer_stand_threshold": _threshold_hook}
+
+# The three cards for the whole table: they last (this round counts) and bend a rule of it.
+COLLECTIVE = frozenset({MOVING_TARGET, CURSED_CARD, DRUNK_DEALER})
+
+# The ten cards as the own-turn rules deal them (spec §11.2): no trigger, ``plays.py`` resolves
+# each one at once. The deal draws over this tuple, in this order.
+OWN_TURN_CARDS: tuple[ChaosCardDef, ...] = tuple(
+    ChaosCardDef(
+        id=card_id,
+        game="blackjack",
+        rarity=rarity,
+        trigger=Trigger("never"),
+        duration=duration,
+        when_played=(WhenPlayed.SYMMETRIC if card_id in COLLECTIVE else WhenPlayed.OWNER_BENEFITS),
+        hooks=hooks,
+        upgrade=Upgrade(duration=2) if card_id == DRUNK_DEALER else Upgrade(),
+    )
+    for card_id, rarity, duration, hooks in (
+        (MOVING_TARGET, Rarity.RARE, 1, _TARGET_HOOKS),
+        (CURSED_CARD, Rarity.COMMON, 3, {}),
+        (DRUNK_DEALER, Rarity.COMMON, 1, _THRESHOLD_HOOKS),
+        (BUST_INSURANCE, Rarity.RARE, 1, {}),
+        (GALA_ROUND, Rarity.COMMON, 1, {}),
+        (FIVE_CARD_RULE, Rarity.RARE, 1, {}),
+        (WHITE_FLAG, Rarity.COMMON, 1, {}),
+        (FREE_SPLIT, Rarity.COMMON, 1, {}),
+        (FACE_UP, Rarity.RARE, 1, {}),
+        (JOKER_CARD, Rarity.LEGENDARY, 1, {}),
+    )
+)
