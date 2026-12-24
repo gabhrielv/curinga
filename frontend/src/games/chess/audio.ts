@@ -122,6 +122,16 @@ export const SFX = {
     o.connect(f); f.connect(g); g.connect(b.master); o.start(t); o.stop(t + dur + 0.2)
     for (let i = 0; i < 10; i++) noise(b, t + Math.random() * dur, 0.02, 0.06, 'highpass', 4000, 2)
   }),
+  /** Brass plates closing round a piece, or one of them cracking. */
+  metal: play((b, t, hard: number = 1) => {
+    ;[612, 1103, 1741, 2590].forEach((f, i) => tone(b, f * (0.97 + Math.random() * 0.06), t + i * 0.012, 0.42 - i * 0.07, (0.085 * hard) / (i * 0.5 + 1), 'triangle'))
+    noise(b, t, 0.05, 0.20 * hard, 'bandpass', 3100, 1.6); tone(b, 180, t, 0.09, 0.16 * hard, 'sine', 90)
+  }),
+  /** A block of stone grinding up out of the board, and its last thud. */
+  stone: play((b, t, dur: number = 0.55) => {
+    noise(b, t, dur, 0.34, 'lowpass', 420, 1.1, 190, 0.05); noise(b, t, dur, 0.10, 'bandpass', 1500, 2.2, 800, 0.05)
+    tone(b, 64, t + dur * 0.92, 0.30, 0.5, 'sine', 34); noise(b, t + dur * 0.92, 0.10, 0.28, 'lowpass', 700)
+  }),
   thud: play((b, t, i: number = 0) => { tone(b, 120 - i * 4, t, 0.16, 0.3, 'sine', 60); noise(b, t, 0.05, 0.12, 'bandpass', 700, 1.5) }),
   /** Sand running out of a crumbling piece: a soft low hiss that thins as it ends. */
   sand: play((b, t, dur: number = 1.3) => { noise(b, t, dur, 0.10, 'bandpass', 1100, 0.7, 420, 0.12); noise(b, t + 0.05, dur * 0.7, 0.05, 'highpass', 4200, 0.6, 2600, 0.08) }),

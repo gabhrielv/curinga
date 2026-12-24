@@ -39,6 +39,10 @@ export interface SpriteDraw {
   z: number
   order?: number
   glow?: Vec3
+  /** Rising out of the board: the fraction of its height still below it. */
+  sink?: number
+  /** Changed for a time: the turns it has left, and its height. */
+  mint?: Vec2
   objTex?: WebGLTexture | null
   refLen?: number
 }
@@ -65,6 +69,8 @@ export interface LinesDraw {
   z: number
   order?: number
   glowW: number
+  /** How wide the dark split is (0.85 when left out). */
+  darkW?: number
 }
 
 export interface FlatDraw {
@@ -99,6 +105,12 @@ export interface Frame {
   /** Choosing squares: one bit for each that may be chosen, and how far the rest goes down. */
   pick: [number, number]
   pickK: number
+  /** A card's own colours over the squares: the wave (how far, from which side, how much, its bright front). */
+  hue: [number, number, number, number]
+  hueDark: Vec3
+  hueLight: Vec3
+  /** Crowns let into two ranks: which, how deep, how lit. */
+  crown: [number, number, number, number]
   boardDark: number
   sweep: number
   boardDirty: boolean
@@ -416,6 +428,8 @@ export class Renderer {
     gl.uniform4fv(this.u(p, 'uMark'), f.marks.length ? f.marks : ZERO4)
     gl.uniform1i(this.u(p, 'uMarkN'), f.marks.length / 4)
     gl.uniform2ui(this.u(p, 'uPick'), f.pick[0], f.pick[1]); gl.uniform1f(this.u(p, 'uPickK'), f.pickK)
+    gl.uniform4fv(this.u(p, 'uHue'), f.hue); gl.uniform3fv(this.u(p, 'uHueDark'), f.hueDark); gl.uniform3fv(this.u(p, 'uHueLight'), f.hueLight)
+    gl.uniform4fv(this.u(p, 'uCrown'), f.crown)
     gl.uniform1f(this.u(p, 'uPx'), f.px)
     this.bindT(0, f.glyphs); gl.uniform1i(this.u(p, 'uGlyph'), 0)
     if (boardNow) this.full(p)
@@ -585,6 +599,7 @@ export class Renderer {
     gl.uniform4fv(this.u(p, 'uTint'), s.tint)
     gl.uniform1f(this.u(p, 'uAxisPx'), s.axisPx); gl.uniform1f(this.u(p, 'uLens'), 1); gl.uniform1f(this.u(p, 'uRefLen'), s.refLen ?? 2)
     gl.uniform3fv(this.u(p, 'uGlow'), s.glow ?? [0, 0, 0])
+    gl.uniform1f(this.u(p, 'uSink'), s.sink ?? 0); gl.uniform2fv(this.u(p, 'uMint'), s.mint ?? [0, 1])
     this.bindT(3, s.spr.tex2 ?? this.dummyF); this.bindT(4, s.objTex ?? this.dummy)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
@@ -617,7 +632,7 @@ export class Renderer {
     gl.uniform1f(this.u(p, 'uLift'), 0); gl.uniform1f(this.u(p, 'uDust'), 0)
     gl.uniform4fv(this.u(p, 'uTint'), [0, 0, 0, 0])
     gl.uniform1f(this.u(p, 'uAxisPx'), item.axisPx); gl.uniform1f(this.u(p, 'uLens'), 0)
-    gl.uniform3fv(this.u(p, 'uGlow'), [0, 0, 0])
+    gl.uniform3fv(this.u(p, 'uGlow'), [0, 0, 0]); gl.uniform1f(this.u(p, 'uSink'), 0); gl.uniform2fv(this.u(p, 'uMint'), [0, 1])
     const n = Math.min(item.n, MAX_SHARD_V)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.shardBuf)
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, item.data, 0, n * 6)
@@ -638,7 +653,7 @@ export class Renderer {
     // first the dark split, then a thin line of light inside it
     gl.uniform1i(this.u(p, 'uMode'), 0); gl.uniform1f(this.u(p, 'uWMul'), item.glowW)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n)
-    gl.uniform1i(this.u(p, 'uMode'), 1); gl.uniform1f(this.u(p, 'uWMul'), 0.85)
+    gl.uniform1i(this.u(p, 'uMode'), 1); gl.uniform1f(this.u(p, 'uWMul'), item.darkW ?? 0.85)
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n)
   }
 }

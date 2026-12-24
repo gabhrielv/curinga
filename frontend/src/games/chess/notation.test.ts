@@ -19,6 +19,10 @@ describe('san', () => {
     [ply({ piece: 'k', castle: 'O-O' }), 'O-O', 'O-O'],
     [ply({ from: 'a7', to: 'a8', lands: 'a8', promotion: 'n' }), 'a8=C', 'a8=N'],
     [ply({ piece: 'k', from: 'e1', to: 'e2', lands: 'e2' }), 'Re2', 'Ke2'],
+    // the pieces the chaos cards bring
+    [ply({ from: 'a7', to: 'a8', lands: 'a8', promotion: 'z', check: true }), 'a8=Am+', 'a8=Am+'],
+    [ply({ piece: 'c', from: 'a1', to: 'a5', lands: 'a5' }), 'Cha5', 'Ca5'],
+    [ply({ piece: 'a', from: 'c1', to: 'f4', lands: 'f4', capture: 'n' }), 'Arxf4', 'Axf4'],
     [ply({ piece: 'b', from: 'c1', to: 'f4', lands: 'f4' }), 'Bf4', 'Bf4'],
   ])('%#: %s', (p, pt, en) => {
     expect(san(p, 'pt-BR')).toBe(pt)

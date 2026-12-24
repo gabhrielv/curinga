@@ -288,6 +288,20 @@ def test_role_swap_takes_a_pair_of_different_kinds_and_both_go_back_together() -
     assert live(state) == [] and kind(state, "c7") == "n"  # the other was captured meanwhile
 
 
+def test_a_piece_taken_or_burnt_while_it_is_changed_counts_as_what_it_was() -> None:
+    fen = "r3k3/5b2/8/8/8/3p4/2p5/1N2K3 w - - 0 1"
+    state = card11(R, match11(R, fen, white=[SWAP]), SWAP, "a8 b1")
+    state = move11(R, state, "e1f1 e8f8 b1b7 a8c7")
+    burning = replace(state, pos=replace(state.pos, lava=frozenset({square("b7")})))
+    state = move11(R, state, "b7c7")
+    assert state.history[-1].capture == "r"
+    white = state.colors.index(WHITE)
+    assert R.view(state, None)["captured"][white] == [{"piece": "r", "burned": False}]
+    # the white knight, a rook for now, stays on the Lava until white's turn comes
+    burning = move11(R, burning, "f1f2 f8g8")
+    assert burning.burned == ((WHITE, "n"),)
+
+
 def test_role_swap_does_nothing_when_one_of_the_pair_is_gone_and_waits_when_it_would_check() -> (
     None
 ):

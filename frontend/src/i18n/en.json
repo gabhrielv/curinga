@@ -1115,6 +1115,8 @@
       "againstMe": "Your {{victim}} was taken on {{square}}",
       "queenMine": "Queen!",
       "queenTheirs": "Your queen fell",
+      "amazonMine": "Amazon!",
+      "amazonTheirs": "Your Amazon fell",
       "check": "Check",
       "promoted": "{{piece}} promoted",
       "landed": "{{piece}} landed on the lava",
@@ -1125,7 +1127,8 @@
       "freed": "{{piece}} is free",
       "fog": "Fog: their half is gone; their pieces on your half stay in sight",
       "myFog": "Your fog: they lost sight of your half",
-      "seal": "2nd turn: it burns"
+      "seal": "2nd turn: it burns",
+      "sealTen": "Burns next turn"
     },
     "end": {
       "stamp": {

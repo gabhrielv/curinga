@@ -25,7 +25,7 @@ import { FlatBoard } from './FlatBoard'
 import { clocksNow, hudData, reviewLines } from './hud'
 import { KeySquares, type KeySquare } from './KeySquares'
 import { ChessScene, fmtClock, setSceneTranslator } from './scene/Scene'
-import { type Bands, type Color, type ScenePiece } from './scene/state'
+import { type Bands, type Color, type ScenePiece, TYPE_KIND } from './scene/state'
 import { TableController, type Words } from './scene/sync'
 import { BookSheet, PromotionSheet } from './sheets'
 import { type TableView, tableView } from './tableView'
@@ -60,7 +60,6 @@ export interface ChessTableProps {
 const PHONE = '(max-width: 699px), (max-aspect-ratio: 3/4)'
 /** A low window: the cards of my hand take their lower form (scene `roomBelow`, cards.css). */
 const LOW = '(max-height: 760px)'
-const KIND_NAME: Record<string, string> = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king: 'k' }
 
 /**
  * The chess table (spec F3 §8): a real-time WebGL scene of the Salle Privée at night, from the
@@ -129,17 +128,17 @@ export function ChessTable(props: ChessTableProps) {
 
   // the scene's words: the book is drawn on a canvas outside React, the announcements go to a live region
   useEffect(() => { setSceneTranslator((key, vars) => t(key, vars)) }, [t])
-  const named = (p: ScenePiece) => t(`chess.named.${KIND_NAME[p.type]}_${p.color}`)
+  const named = (p: ScenePiece) => t(`chess.named.${TYPE_KIND[p.type]}_${p.color}`)
   const wordsRef = useRef<Words | null>(null)
   wordsRef.current = {
     capture: (a, v) => t('chess.say.capture', { attacker: named(a), victim: named(v), square: sceneRef.current?.realName(v.f, v.r) ?? '' }),
     againstMe: (v) => t('chess.say.againstMe', { victim: named(v), square: sceneRef.current?.realName(v.f, v.r) ?? '' }),
-    queenMine: t('chess.say.queenMine'), queenTheirs: t('chess.say.queenTheirs'), check: t('chess.say.check'),
+    felled: (q, mine) => t(`chess.say.${q.type === 'amazon' ? 'amazon' : 'queen'}${mine ? 'Mine' : 'Theirs'}`), check: t('chess.say.check'),
     promoted: (p) => t('chess.say.promoted', { piece: named(p) }),
     landed: (p) => t('chess.say.landed', { piece: named(p) }), burned: (p) => t('chess.say.burned', { piece: named(p) }),
     slid: (p, square, v) => (v ? t('chess.say.slidKnock', { piece: named(p), square, victim: named(v) }) : t('chess.say.slid', { piece: named(p), square })),
     held: (p) => t('chess.say.held', { piece: named(p) }), freed: (p) => t('chess.say.freed', { piece: named(p) }),
-    fog: t('chess.say.fog'), myFog: t('chess.say.myFog'), seal: t('chess.say.seal'), mate: t('chess.end.stamp.checkmate'),
+    fog: t('chess.say.fog'), myFog: t('chess.say.myFog'), seal: t(view.ten ? 'chess.say.sealTen' : 'chess.say.seal'), mate: t('chess.end.stamp.checkmate'),
     event: (kind, how) => eventWords(t, kind, how),
     end: (reason, winner, me, moves) => endWords(t, reason, winner, me, moves),
     moveSaid: (_color, san, isMine) => (isMine ? t('chess.say.youMoved', { san }) : t('chess.say.theyMoved', { san })),
@@ -178,7 +177,7 @@ export function ChessTable(props: ChessTableProps) {
       tap: (sq) => ctlRef.current?.tap(sq),
       selected: (sq, dests) => setSelection(sq ? { sq: sq.join(':'), dests: new Set(dests.map((d) => d.join(':'))) } : null),
       drop: (p, sq) => ctlRef.current?.drop(p, sq),
-    }, { reduced, phone, cards: view.ten })
+    }, { reduced, phone, cards: view.ten && view.hand.next_deal !== null })
     const ctl = new TableController({
       scene, locale: i18n.language,
       words: new Proxy({} as Words, { get: (_, key) => (wordsRef.current as unknown as Record<string | symbol, unknown>)[key] }),

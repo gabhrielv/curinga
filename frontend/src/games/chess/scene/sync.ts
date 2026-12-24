@@ -18,7 +18,8 @@ import { captureFx, checkHit, promote, type Voice } from './captures'
 import { endStamp, mateCeremony } from './ceremony'
 import { lightSquares, showChoice } from './choosing'
 import { back, type ChessScene } from './Scene'
-import { KIND_TYPE, type Color, type LegalMark, type PieceType, type ScenePiece } from './state'
+import { clearMatter, morph, showMatter } from './matter'
+import { GROUND, KIND_TYPE, ownType, TYPE_KIND, type Color, type Ground, type LegalMark, type PieceType, type ScenePiece } from './state'
 import { burnUp, clearAnnounced, fogIn, fogOut, freeze, landOnLava, markAnnounced, myFog, slideOnIce, terrainClose, terrainOpen, type TerrainVoice } from './terrain'
 
 export interface Words extends Voice, TerrainVoice {
@@ -182,13 +183,14 @@ export class TableController {
     s.orient(view.you ? colorOf(view.you.color) : 'w')
     st.pieces = []; st.lying = []; st.shards = []; st.cracks = []; st.parts = []; st.waves = []; st.piles = []
     st.sel = null; st.legal = []; st.check = null; st.terrain = []; st.lights = []
+    clearMatter(s)
     this.placeBoard(view)
     this.placeLying(view)
-    // terrain, live and announced; the pieces the Ice holds
-    for (const kind of TERRAIN_KINDS) {
-      for (const name of view.terrain[kind]) { const [f, r] = s.drawn(name); st.terrain.push({ f, r, type: kind === 'lava' ? 1 : 2, p: 1 }) }
-      for (const name of view.terrain.announced[kind]) { const [f, r] = s.drawn(name); st.terrain.push({ f, r, type: kind === 'lava' ? 3 : 4, p: 1 }) }
-    }
+    // terrain, live and announced; what the cards built; the pieces the Ice holds
+    const lay = (names: string[], type: Ground) => { for (const name of names) { const [f, r] = s.drawn(name); st.terrain.push({ f, r, type, p: 1 }) } }
+    for (const kind of TERRAIN_KINDS) lay(view.terrain[kind], GROUND[kind])
+    for (const [ground, names] of announced(view)) lay(names, ground)
+    showMatter(s, null, view)
     for (const name of view.terrain.locked) { const p = s.at(...s.drawn(name)); if (p) { p.frozen = true; p.frost = 1 } }
     for (const b of view.marks.burning) { const p = s.at(...s.drawn(b.square)); if (p) { p.smolder = true; p.burn = 0.1 } }
     st.fog.v = fogged(view) ? 1 : 0
@@ -236,13 +238,13 @@ export class TableController {
     })
     for (const [key, w] of want) {
       const [color, kind] = key.split(':') as [Color, string]
-      const l = s.st.lying.find((g) => g.color === color && kindLetter(g.type) === kind) ?? s.addLying(KIND_TYPE[kind]!, color, true)
+      const l = s.st.lying.find((g) => g.color === color && TYPE_KIND[g.type] === kind) ?? s.addLying(KIND_TYPE[kind]!, color, true)
       // what is still flying here counts when it lands
       l.count = Math.max(0, w.count - l.pending)
       if (l.count > 0) l.alpha = 1
       l.mint ||= w.mint
     }
-    for (const l of s.st.lying) if (!want.has(l.color + ':' + kindLetter(l.type))) { l.count = 0; l.pending = 0 }
+    for (const l of s.st.lying) if (!want.has(l.color + ':' + TYPE_KIND[l.type])) { l.count = 0; l.pending = 0 }
     s.st.lying = s.st.lying.filter((l) => l.count > 0 || l.pending > 0)
     s.layoutLying()
   }
@@ -262,7 +264,7 @@ export class TableController {
     // 2. what the boundary brought: terrain, held and burnt pieces, the Fog, the events
     tl.add(this.boundary(prev, next))
     // 3. the board as the view has it (hidden moves, burns, takebacks: whatever was not told)
-    tl.call(() => { this.reconcile(next); s.st.opening = openingFamily(next.opening?.family, this.o.locale) || s.st.opening; s.drawInk() })
+    tl.call(() => { this.reconcile(prev, next); s.st.opening = openingFamily(next.opening?.family, this.o.locale) || s.st.opening; s.drawInk() })
     // 4. check and the end
     if (next.result && !prev.result) tl.add(this.ending(next), '+=0.3')
     else if (next.check && (next.check !== prev.check || next.history.length !== prev.history.length)) {
@@ -284,12 +286,16 @@ export class TableController {
     tl.call(() => this.o.card(play, false))
   }
 
-  /** The mint lights: on what I chose, and on what a card on the table marks when it has no ground of its own. */
+  /** The mint lights: on what I chose, and on what a card on the table marks when nothing else there shows it. */
   private relight(): void {
     const { choice } = this, cards = this.prev?.cards ?? []
     lightSquares(this.s, [
       ...(choice?.ground === 'light' ? choice.chosen : []),
-      ...cards.filter((card) => stagingFor(card.id).ground === 'light').flatMap((card) => [...card.squares, ...card.pieces.map((p) => p.square)]),
+      ...cards.flatMap((card) => {
+        const { ground, wears } = stagingFor(card.id)
+        // a changed piece has its mint gold, and a shielded one its plates
+        return ground === 'light' ? [...card.squares, ...(wears ? [] : card.pieces.filter((p) => p.back === null).map((p) => p.square))] : []
+      }),
     ])
   }
 
@@ -337,7 +343,7 @@ export class TableController {
     return tl
   }
 
-  private boundary(prev: ChessView, next: ChessView): gsap.core.Timeline {
+  private boundary(prev: TableView, next: TableView): gsap.core.Timeline {
     const s = this.s, st = s.st, tl = gsap.timeline(), words = this.o.words
     // pieces the Lava took at the start of this turn: they were burning, are gone now, and the
     // view counts a new burnt piece of their kind. One the Fog now hides is alive, only unseen.
@@ -355,7 +361,7 @@ export class TableController {
       const p = s.at(...s.drawn(b.square))
       if (!p || next.board[squareIndex(b.square)] !== '.') continue
       if (fogged(next) && p.color !== s.me && p.r >= 4) continue
-      const i = fresh.indexOf(p.color + kindLetter(p.type))
+      const i = fresh.indexOf(p.color + TYPE_KIND[ownType(p)])
       if (i < 0) continue
       fresh.splice(i, 1)
       tl.add(burnUp(s, p, words, () => undefined))
@@ -365,17 +371,19 @@ export class TableController {
       const opened = now.filter((sq) => !was.has(sq))
       if (opened.length) {
         tl.call(() => {
-          const squares = opened.map((n) => s.drawn(n))
-          clearAnnounced(s, kind, squares)
-          terrainOpen(s, kind, squares, (p) => { if (kind === 'lava') landOnLava(s, p, words) })
+          terrainOpen(s, kind, opened.map((n) => s.drawn(n)), (p) => { if (kind === 'lava') landOnLava(s, p, words) })
           st.events.push({ after: Math.max(0, st.moves.length - 1), text: words.event(kind, 'opened') }); s.inkIn('event', 0.4)
         })
       } else if (prev.terrain[kind].length && !now.length) tl.call(() => terrainClose(s, kind, words))
-      // announced squares
-      const annWas = new Set(prev.terrain.announced[kind]), annNow = next.terrain.announced[kind]
-      const fresh = annNow.filter((sq) => !annWas.has(sq))
-      if (fresh.length) tl.call(() => markAnnounced(s, kind, fresh.map((n) => s.drawn(n))))
-      if (!annNow.length && prev.terrain.announced[kind].length && !opened.length) tl.call(() => clearAnnounced(s, kind))
+    }
+    // the squares cards are announced on: new ones come in, and those that will not open after all go
+    const before = announced(prev), after = announced(next)
+    const open = new Set([...next.terrain.lava, ...next.terrain.ice, ...next.cards.filter((card) => card.live).flatMap((card) => card.squares)])
+    for (const ground of new Set([...before.keys(), ...after.keys()])) {
+      const was = before.get(ground) ?? [], now = after.get(ground) ?? []
+      const come = now.filter((sq) => !was.includes(sq)), gone = was.filter((sq) => !now.includes(sq) && !open.has(sq))
+      if (come.length) tl.call(() => markAnnounced(s, ground, come.map((n) => s.drawn(n))))
+      if (gone.length) tl.call(() => clearAnnounced(s, ground, gone.map((n) => s.drawn(n))))
     }
     // pieces the Ice holds
     const held = next.terrain.locked.filter((sq) => !prev.terrain.locked.includes(sq))
@@ -397,7 +405,7 @@ export class TableController {
 
   /** The table matches the view exactly: what was not told (a hidden move, a piece out of the Fog,
    * a takeback) fades out or in where it stands. */
-  private reconcile(view: TableView): void {
+  private reconcile(prev: TableView, view: TableView): void {
     const s = this.s, st = s.st
     const want = new Map<string, { type: PieceType; color: Color }>()
     for (let i = 0; i < 64; i++) {
@@ -412,7 +420,7 @@ export class TableController {
       const key = p.f + ':' + p.r, w = want.get(key)
       if (w && w.color === p.color && !seen.has(key)) {
         seen.add(key)
-        if (w.type !== p.type) p.type = w.type
+        if (w.type !== p.type) morph(s, p, w.type)
         p.x = p.f + 0.5; p.z = p.r + 0.5
         continue
       }
@@ -429,6 +437,7 @@ export class TableController {
       gsap.to(p, { alpha: 1, duration: st.reduced ? 0 : 0.35 })
     }
     st.pieces = st.pieces.filter((p) => p.state !== 'gone')
+    showMatter(s, prev, view)
     // the book as the view writes it: moves the Fog hid show once it lifts
     this.syncBook(view)
     // the Ice's hold and the Lava's smoulder, as the view has them
@@ -573,4 +582,12 @@ export class TableController {
 
 function squareIndex(name: string): number { return (8 - Number(name[1])) * 8 + 'abcdefgh'.indexOf(name[0]!) }
 function pair([f, r]: [number, number]): { f: number; r: number } { return { f, r } }
-function kindLetter(t: PieceType): string { return t === 'knight' ? 'n' : t[0]! }
+/** The squares of the cards that have not begun, by the ground each is drawn with. */
+function announced(view: TableView): Map<Ground, string[]> {
+  const out = new Map<Ground, string[]>()
+  for (const card of view.cards) {
+    const { ground } = stagingFor(card.id)
+    if (!card.live && ground !== 'light') out.set(ground, [...(out.get(ground) ?? []), ...card.squares])
+  }
+  return out
+}

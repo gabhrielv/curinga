@@ -27,7 +27,7 @@ from app.engine.chess.cards import CHESS_DECK
 from app.engine.chess.events import FOG, ICE, LAVA
 from app.engine.chess.rules import ChessRules, position_key
 from app.engine.chess.rules11 import ChessRules11
-from app.engine.chess.state import Action, ChessConfig, ChessState, HandRule
+from app.engine.chess.state import Action, ChessConfig, ChessState, HandRule, Offer
 from app.engine.chess.turns import BLOCKS, TABLE_STEPS
 from app.engine.events.catalog import ActiveEvent
 from app.engine.events.modes import EventsMode
@@ -246,6 +246,11 @@ CARD_SCENARIOS: dict[str, Callable[[], CardGame]] = {
         .mv("e8e7 a4d4 e7e8 d1e1")
     ),
     "walls_two_turns": lambda: CardGame(MIDDLE, white="wall").play("wall", "e4 e5").mv("h2h3 h7h6"),
+    "walls_fall": lambda: (
+        CardGame(MIDDLE, white="wall")
+        .play("wall", "e4 e5")
+        .mv("h2h3 h7h6 g1h2 g8h8 h2g1 h8g8 g1h1")
+    ),
     "walls_save_mate": _saves,
     "walls_after_save": lambda: _saves().play("wall", "f1 d4").mv("h2h3 g8f8"),
     "coronation_announced": lambda: CardGame(
@@ -285,6 +290,7 @@ CARD_SCENARIOS: dict[str, Callable[[], CardGame]] = {
     "mutation_promotes": lambda: CardGame(RUNNER, white="mutation").play("mutation").mv("a7a8z"),
     "offers": lambda: CardGame(MIDDLE, white="metamorphosis").play("metamorphosis"),
     "changed_piece": lambda: _changed(),
+    "new_pieces": lambda: _new_pieces(),
     "fog_on_me": lambda: CardGame(MIDDLE, black="fog").mv("h2h3").play("fog").mv("f6e4 c3e4 d5e4"),
     "fog_mine": lambda: CardGame(MIDDLE, white="fog").play("fog").mv("f3e5 h7h6 h2h3"),
     "bot_plays_shield": lambda: CardGame(MIDDLE, black="shield").mv("h2h3").play("shield"),
@@ -309,6 +315,24 @@ def _changed() -> CardGame:
     game = CardGame(MIDDLE, white="metamorphosis").play("metamorphosis")
     offers = game.views[-1]["you"]["offers"]
     return game.choose(next(i for i, offer in enumerate(offers) if offer["turns"])).mv("g1h1")
+
+
+def _new_pieces() -> CardGame:
+    """A rook of white's is a Chanceler and a bishop of black's an Arcebispo, for a time; the
+    Chanceler is taken, and counts as the rook it was."""
+    game = CardGame(MIDDLE, white="metamorphosis", black="metamorphosis")
+    for offer, moves in (
+        (Offer(square("a1"), "c", 3), "a1b3 h7h6"),
+        (Offer(square("b7"), "a", 3), "b7d6 b3c5 d6c5"),
+    ):
+        if R11.seat_to_move(game.state) == 0 and offer.to == "a":
+            game.mv("h2h3")
+        game.play("metamorphosis")
+        *others, effect = game.state.effects
+        game.state = replace(game.state, effects=(*others, replace(effect, offers=(offer,))))
+        game.views[-1] = R11.view(game.state, game.seat)
+        game.choose(0).mv(moves)
+    return game
 
 
 def _dump(data: Any) -> str:

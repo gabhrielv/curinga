@@ -1,8 +1,10 @@
 /** Baking the table's sprites off the main thread: each job ray-marches one piece or object
  * (bake.worker.ts) and comes back as textures the renderer lights every frame. */
 
-/** The models the baker knows: the six pieces and the table's objects. */
-export type BakeType = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king' | 'clock' | 'book' | 'button'
+/** The models the baker knows: the pieces (the last three come with a card), what a card builds on a square,
+ * and the table's objects. */
+export type BakeType = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king' | 'chancellor' | 'archbishop' | 'amazon'
+  | 'wall' | 'armorF' | 'armorB' | 'clock' | 'book' | 'button'
 
 export interface BakeJob {
   type: BakeType

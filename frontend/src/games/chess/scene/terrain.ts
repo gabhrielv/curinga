@@ -5,13 +5,12 @@
 import gsap from 'gsap'
 import { SFX } from '../audio'
 import type { ChessScene } from './Scene'
-import type { ScenePiece, Terrain } from './state'
+import { GROUND, ownType, type Ground, type ScenePiece, type Terrain } from './state'
 
 const rnd = (a = 0, b = 1) => a + Math.random() * (b - a)
 
-/** Announced terrain fades in on its squares (type 3 Lava, 4 Ice). */
-export function markAnnounced(s: ChessScene, kind: 'lava' | 'ice', squares: [number, number][]): void {
-  const type = kind === 'lava' ? 3 : 4
+/** What a card will open fades in on its squares. */
+export function markAnnounced(s: ChessScene, type: Ground, squares: [number, number][]): void {
   for (const [f, r] of squares) {
     // a square I had marked for my card is already there: it stays
     const t: Terrain = s.st.terrain.find((t) => t.f === f && t.r === r && t.type === type) ?? { f, r, type, p: 0 }
@@ -23,13 +22,12 @@ export function markAnnounced(s: ChessScene, kind: 'lava' | 'ice', squares: [num
   }
 }
 
-/** An announced mark that will not open (the event went, or a king stands there) fades away. */
-export function clearAnnounced(s: ChessScene, kind: 'lava' | 'ice', keep: [number, number][] = []): void {
-  const type = kind === 'lava' ? 3 : 4
-  for (const t of s.st.terrain.filter((t) => t.type === type && !keep.some(([f, r]) => f === t.f && r === t.r))) fade(s, t, 0.4)
+/** An announced mark that will not open (the event went, or a piece stands there) fades away. */
+export function clearAnnounced(s: ChessScene, type: Ground, squares: [number, number][]): void {
+  for (const t of s.st.terrain.filter((t) => t.type === type && squares.some(([f, r]) => f === t.f && r === t.r))) fade(s, t, 0.4)
 }
 
-function fade(s: ChessScene, t: Terrain, duration: number): void {
+export function fade(s: ChessScene, t: Terrain, duration: number): void {
   t.dying = true
   gsap.to(t, { p: 0, duration: s.st.reduced ? 0 : duration, ease: 'power1.in', onComplete: () => { s.st.terrain = s.st.terrain.filter((x) => x !== t) } })
 }
@@ -37,11 +35,11 @@ function fade(s: ChessScene, t: Terrain, duration: number): void {
 /** Lava or Ice opens on its squares; a piece already standing there lands on it. */
 export function terrainOpen(s: ChessScene, kind: 'lava' | 'ice', squares: [number, number][], onStanding: (p: ScenePiece) => void): gsap.core.Timeline {
   const tl = gsap.timeline()
-  const type = kind === 'lava' ? 1 : 2
+  const type = GROUND[kind], next = GROUND[`${kind}Next`]
   if (kind === 'lava') { SFX.rumble(1.4); SFX.crackle(1.6, 30); s.shake(0.2) } else SFX.freeze()
   squares.forEach(([f, r], i) => {
     tl.call(() => {
-      let t = s.st.terrain.find((t) => t.f === f && t.r === r && (t.type === type || t.type === type + 2))
+      let t = s.st.terrain.find((t) => t.f === f && t.r === r && (t.type === type || t.type === next))
       if (!t) { t = { f, r, type, p: 0 }; s.st.terrain.push(t) }
       t.type = type; t.p = 0; t.dying = false
       gsap.to(t, { p: 1, duration: s.st.reduced ? 0 : kind === 'lava' ? 1.1 : 1.2, ease: 'power2.out' })
@@ -66,8 +64,7 @@ export function terrainOpen(s: ChessScene, kind: 'lava' | 'ice', squares: [numbe
 
 /** Lava or Ice melts away; what the Ice held is free. */
 export function terrainClose(s: ChessScene, kind: 'lava' | 'ice', voice: TerrainVoice): void {
-  const type = kind === 'lava' ? 1 : 2
-  for (const t of s.st.terrain.filter((t) => t.type === type)) fade(s, t, 1.0)
+  for (const t of s.st.terrain.filter((t) => t.type === GROUND[kind])) fade(s, t, 1.0)
   if (kind === 'ice') for (const p of s.st.pieces) if (p.frozen && p.state === 'board') thaw(s, p, voice)
   if (kind === 'lava') for (const p of s.st.pieces) if (p.smolder) { p.smolder = false; gsap.to(p, { burn: 0, duration: 0.6 }) }
 }
@@ -83,7 +80,7 @@ export interface TerrainVoice {
   seal: string
 }
 
-/** A piece lands on open Lava: sparks, smoke, the seal "2nd turn: it burns". */
+/** A piece lands on open Lava: sparks, smoke, and the seal that says when it burns. */
 export function landOnLava(s: ChessScene, p: ScenePiece, voice: TerrainVoice): void {
   const x = p.x, z = p.z
   SFX.land(p.color === 'w' ? 0 : 1, 1); SFX.hiss(0.9); s.shake(0.14)
@@ -107,7 +104,7 @@ export function burnUp(s: ChessScene, p: ScenePiece, voice: TerrainVoice, onGone
     p.burning = false; p.state = 'gone'
     s.burst(p.x, 0.3, p.z, 30, () => ({ x: p.x + rnd(-0.2, 0.2), y: rnd(0.05, 0.5), z: p.z + rnd(-0.15, 0.15), vx: rnd(-0.4, 0.4), vy: rnd(0.1, 0.6), vz: rnd(-0.2, 0.2), g: 0.6, drag: 2,
       life: rnd(0.8, 1.6), size: rnd(0.012, 0.02), col: [0.35, 0.33, 0.3, 0.8], kind: 0 }))
-    const l = s.addLying(p.type, p.color, false)
+    const l = s.addLying(ownType(p), p.color, false)
     const mine = p.color === s.opp // the other side's piece burnt: my gain
     s.materialize(l, true, !mine)
     s.hud.announce(voice.burned(p))

@@ -404,14 +404,14 @@ class ChessRules:
             to=move.to,
             lands=move.lands,
             board=nxt.board,
-            capture=kind_of(captured) if move.flags & CAPTURE and captured else "",
+            capture=self._counts_as(state, captured) if move.flags & CAPTURE and captured else "",
             promotion=move.promotion,
             castle=castle,
             hint=disambiguation(pos, move, legal),
             check=check,
             mate=check and not replies,
             fork=fork_targets(nxt.board, move.lands),
-            knocked=kind_of(knocked) if knocked else "",
+            knocked=self._counts_as(state, knocked) if knocked else "",
         )
         facts: list[Fact] = [
             Fact(
@@ -444,6 +444,10 @@ class ChessRules:
             state, more = self._end_match(state, result)
             facts += more
         return state, facts
+
+    def _counts_as(self, state: ChessState, piece: int) -> str:
+        """The kind a piece counts as once it is off the board."""
+        return kind_of(piece)
 
     def _after_move(
         self, before: ChessState, state: ChessState, seat: SeatId, move: Move

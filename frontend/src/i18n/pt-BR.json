@@ -1115,6 +1115,8 @@
       "againstMe": "Seu {{victim}} foi capturado em {{square}}",
       "queenMine": "Dama!",
       "queenTheirs": "A sua dama caiu",
+      "amazonMine": "Amazona!",
+      "amazonTheirs": "A sua Amazona caiu",
       "check": "Xeque",
       "promoted": "{{piece}} promovido",
       "landed": "{{piece}} pousou na lava",
@@ -1125,7 +1127,8 @@
       "freed": "{{piece}} está solta",
       "fog": "Névoa: a metade do adversário sumiu; as peças dele na sua metade continuam à vista",
       "myFog": "Sua névoa: o adversário perdeu de vista a sua metade",
-      "seal": "2º turno: queima"
+      "seal": "2º turno: queima",
+      "sealTen": "Queima na próxima vez"
     },
     "end": {
       "stamp": {
