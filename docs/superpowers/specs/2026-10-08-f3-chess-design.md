@@ -142,7 +142,7 @@ Jogar xadrez com um amigo ou contra a IA numa sala por link, com três cartas de
   - Ela não se move, mas continua atacando e pode ser capturada (a captura leva a trava junto).
   - Exceção da regra de ouro (§4.3): o lado que vai jogar nunca fica sem lance por causa da trava.
   - A peça que pousa no gelo depois, num lance, não fica presa: ela escorrega.
-- **Escorregão:** a peça que termina o lance no Gelo anda **+1 casa** na direção do lance, se a casa existir e estiver **vazia ou com uma peça adversária que não seja o rei**; senão, fica no Gelo.
+- **Escorregão:** a peça que termina o lance no Gelo anda **+1 casa** na direção do lance, se a casa existir, não tiver um muro e estiver **vazia ou com uma peça adversária que não seja o rei**; senão, fica no Gelo.
   - **Captura no escorregão:** a peça adversária da casa seguinte é derrubada e conta como capturada. Um lance pode capturar duas vezes: na casa tocada e no escorregão.
   - **Torre, bispo, dama e rei:** escorregam na direção do lance.
   - **Cavalo:** escorrega 1 casa na direção da **perna longa** do L (g1→f3 escorrega para f4).

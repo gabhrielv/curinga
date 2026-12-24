@@ -78,6 +78,8 @@ def test_an_open_position_takes_any_walls() -> None:
 @settings(max_examples=60, deadline=None)
 @given(seed=st.binary(min_size=16, max_size=16), plies=st.integers(0, 70))
 @example(seed=bytes(16), plies=0)
+# the king's only way out ends on the Ice, before a wall
+@example(seed=b"]2\xa3\xaa\xa2\x1b_\xab\xc0\xf9a\xa7\xc2\t\xb8\xb4", plies=41)
 def test_the_sets_agree_with_the_board_in_random_games(seed: bytes, plies: int) -> None:
     rng = Rng.from_seed(seed, "test")
     pos = start()
