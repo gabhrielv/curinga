@@ -263,8 +263,9 @@ def reads(self, r: Reading, need: Need) -> Wish | None    # default: the gain on
 
 **Files:** Modify `backend/scripts/chess_view_fixtures.py`, `frontend/src/net/protocol.ts`; Create `frontend/src/games/chess/fixtures/cards.json`, `deck.json` (both generated)
 
-- `deck.json`: `[{id, rarity, board, at_once, count}]` from `CHESS_DECK`: the list the frontend's tests run over.
-- Scenarios: `lava_announced`, `lava_live`, `lava_burns`, `ice_holds`, `walls_two_turns`, `walls_save_mate`, `walls_after_save`, `coronation_announced`, `coronation_live`, `swap_announced`, `swap_live`, `shield_two`, `shield_one`, `shield_breaks`, `haste_second`, `haste_over`, `mutation_waits`, `mutation_promotes`, `offers`, `changed_piece`, `fog_on_me`, `fog_mine`, `bot_plays_shield`, `three_cards`, `two_plays_one_turn`.
+- `deck.json`: `{cards: [{id, rarity, board, at_once, count}], blocks: [reason]}` from `CHESS_DECK` and `turns.BLOCKS`: what the frontend's tests run over.
+- `net/protocol.ts`: `ChessCardsView`, beside the version 10 `ChessView` until the flip; `net/protocol.chess.test.ts` checks the recorded views against it, field by field.
+- Scenarios: `lava_announced`, `lava_live`, `lava_burns`, `ice_holds`, `walls_two_turns`, `walls_save_mate`, `walls_after_save`, `coronation_announced`, `coronation_live`, `swap_announced`, `swap_live`, `shield_two`, `shield_one`, `shield_breaks`, `haste_second`, `haste_over`, `mutation_waits`, `mutation_promotes`, `offers`, `changed_piece`, `fog_on_me`, `fog_mine`, `bot_plays_shield`, `three_cards`, `two_plays_one_turn`, `drawn_by_the_table`, `new_card`, and the ends and seconds beside them (`ice_slides`, `coronation_promotes`, `swap_ends`, `haste_left_out`, `haste_by_the_other`).
 
 - [ ] **Steps:** failing test (every scenario exists, `--check` passes), implement, generate, `npm run typecheck`. **Commit** `test(chess): server views of the ten cards for the table`
 

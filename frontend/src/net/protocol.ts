@@ -324,7 +324,7 @@ export interface PokerView {
 export type Square = string
 export type ChessColor = 'white' | 'black'
 export type ChessActionKind =
-  | 'move' | 'play_card' | 'resign' | 'offer_draw' | 'accept_draw' | 'takeback'
+  | 'move' | 'play_card' | 'choose' | 'end_turn' | 'resign' | 'offer_draw' | 'accept_draw' | 'takeback'
 
 export interface ChessMoveView { from: Square; to: Square; lands: Square; capture: boolean; promotion: string | null }
 
@@ -405,6 +405,76 @@ export interface ChessView {
   } | null
 }
 
+/** A chaos card on the chess table, from the moment it is announced (wave 1 spec §12.5). Nothing here
+ * depends on which card it is: the table draws any of them from these fields. */
+export interface ChessCardView {
+  id: string
+  /** null: the table drew it. */
+  owner: number | null
+  upgraded: boolean
+  /** false: announced, and it starts within a turn. */
+  live: boolean
+  /** Turns of its side left; null when no turn ends it. */
+  turns: number | null
+  /** The ground it covers, or will cover. */
+  squares: Square[]
+  /** The pieces it marks, where they stand now; `back` is what a changed one goes back to. */
+  pieces: { square: Square; back: string | null }[]
+  /** How many pieces it marks: more than `pieces` when one is gone, or behind the Fog. */
+  marks: number
+}
+
+/** A card that was played, or drawn by the table (`seat` null), after `ply` moves of the match. */
+export interface ChessPlayView {
+  id: string
+  seat: number | null
+  ply: number
+  upgraded: boolean
+  squares: Square[]
+}
+
+/** What a card in my hand asks for: `count` squares among `options`, and one of `sets` when only
+ * some choices are valid. `suggest` comes marked. */
+export interface ChessNeed { count: number; options: Square[]; sets: Square[][] | null; suggest: Square[] }
+
+/** A Metamorfose's offer: the piece on `square` becomes `to`, for good when `turns` is null. */
+export interface ChessOffer { square: Square; from: string; to: string; turns: number | null }
+
+/** Why a card in my hand cannot be played now. */
+export const CHESS_BLOCKS = [
+  'not_your_turn', 'choosing', 'second_move', 'only_a_save', 'same_card', 'announced', 'terrain',
+  'already_on', 'no_choice', 'over',
+] as const
+export type ChessBlock = (typeof CHESS_BLOCKS)[number]
+
+/** A chess match with the ten cards (rules version 11). The rooms play version 10 until the table
+ * is done; the two views are told apart by `cards` alone. */
+export interface ChessCardsView extends Omit<ChessView, 'terrain' | 'marks' | 'events' | 'hand' | 'you'> {
+  /** The seat that may make a Pressa's second move now. */
+  second_move: number | null
+  terrain: Omit<ChessView['terrain'], 'announced'> & {
+    /** Escudo: the pieces nobody can take. */
+    shielded: Square[]
+  }
+  /** What each side's pawns may become ("qrbn", with "z" for an Amazona). */
+  promotions: Record<ChessColor, string>
+  cards: ChessCardView[]
+  plays: ChessPlayView[]
+  /** Pieces on live Lava: each burns when its side's turn comes. */
+  burning: Square[]
+  /** The full move the next card is dealt at; null with the chaos off. */
+  hand: { next_deal: number | null }
+  you: (NonNullable<ChessView['you']> & {
+    /** For each card in my hand, why not now; null when it can be played. */
+    blocked: (ChessBlock | null)[]
+    /** What each playable card asks for; null for the others. */
+    needs: (ChessNeed | null)[]
+    /** I am in checkmate, and only a card of my hand saves me. */
+    saving: boolean
+    offers: ChessOffer[]
+  }) | null
+}
+
 export type MatchView = BlackjackView | PokerView | ChessView
 
 /** A key moment of a chess match (spec F3 §6.5); the screen words it from its kind. */
@@ -460,6 +530,8 @@ export type ActionPayload = {
    * a card is for (`play_card`). */
   choice?: number
   hand?: number
+  /** Chess: the squares a card is played on (`play_card`). */
+  squares?: Square[]
   /** Poker: the chaos-hand index of the Mordaça that goes with this call, raise or all-in. */
   gag?: number
   from?: Square

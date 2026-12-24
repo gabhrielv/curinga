@@ -23,6 +23,20 @@ HAND_MOST = 3  # a card past this is lost
 TABLE_STEPS = 50  # the table's chance to draw grows by 1/50 per quiet full move
 TABLE_QUIET = 5  # and the first five full moves are always quiet
 
+# Why a card of a hand cannot be played now, by code: the table has words for each.
+BLOCKS = (
+    "not_your_turn",
+    "choosing",
+    "second_move",
+    "only_a_save",
+    "same_card",
+    "announced",
+    "terrain",
+    "already_on",
+    "no_choice",
+    "over",
+)
+
 
 class Turns:
     def __init__(self, deck: Sequence[ChessCard] = CHESS_DECK) -> None:
