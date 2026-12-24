@@ -96,6 +96,9 @@ export interface Frame {
   px: number
   ter: Float32Array
   marks: Float32Array
+  /** Choosing squares: one bit for each that may be chosen, and how far the rest goes down. */
+  pick: [number, number]
+  pickK: number
   boardDark: number
   sweep: number
   boardDirty: boolean
@@ -412,6 +415,7 @@ export class Renderer {
     gl.uniform1i(this.u(p, 'uTerN'), f.ter.length / 4)
     gl.uniform4fv(this.u(p, 'uMark'), f.marks.length ? f.marks : ZERO4)
     gl.uniform1i(this.u(p, 'uMarkN'), f.marks.length / 4)
+    gl.uniform2ui(this.u(p, 'uPick'), f.pick[0], f.pick[1]); gl.uniform1f(this.u(p, 'uPickK'), f.pickK)
     gl.uniform1f(this.u(p, 'uPx'), f.px)
     this.bindT(0, f.glyphs); gl.uniform1i(this.u(p, 'uGlyph'), 0)
     if (boardNow) this.full(p)

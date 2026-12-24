@@ -557,7 +557,8 @@
         "line": "Stop on it and burn next turn",
         "rule": "Pick 4 empty squares, none beside a king. The other side has one move to answer; then the lava opens for 4 turns. As each player's turn begins, their pieces standing on it burn. A king does not burn.",
         "desc": "A piece that ends its move on it burns on the 2nd turn",
-        "up": "6 squares instead of 4."
+        "up": "6 squares instead of 4.",
+        "ask": "Choose {{count}} free squares, away from the kings"
       },
       "ice": {
         "name": "Ice",
@@ -565,7 +566,8 @@
         "line": "Holds what it catches; stop on it and slide",
         "rule": "Pick 4 empty squares anywhere on the board, none beside a king. The other side has one move to answer; then the ice lasts 4 turns. It holds the piece it catches, and a piece that stops on it slides one square further.",
         "desc": "Holds the piece it forms under; a piece that stops on it slides",
-        "up": "6 squares instead of 4."
+        "up": "6 squares instead of 4.",
+        "ask": "Choose {{count}} free squares, away from the kings"
       },
       "fog": {
         "name": "Fog",
@@ -581,7 +583,8 @@
         "line": "The two lit pieces trade roles",
         "rule": "Pick one of your pieces and one of theirs, among knights, bishops and rooks. They have one move to answer; then the two trade roles for 3 turns.",
         "desc": "One piece on each side becomes another for 3 of its owner's turns.",
-        "up": "Lasts 5 turns."
+        "up": "Lasts 5 turns.",
+        "ask": "Choose one piece of yours and one of theirs"
       },
       "mutation": {
         "name": "Mutation",
@@ -605,7 +608,12 @@
         "line": "Nothing passes; only a knight jumps over",
         "rule": "Pick 2 empty squares anywhere, none beside the other king. The walls rise at once, for 3 turns: nothing passes them, only a knight jumps over. They even stop a check or a checkmate.",
         "desc": "2 empty squares near the fight become walls: no piece enters or crosses them; a knight jumps over.",
-        "up": "3 squares."
+        "up": "3 squares.",
+        "ask": "Choose {{count}} free squares for the walls",
+        "save": {
+          "name": "Only the Wall saves you",
+          "line": "A wall between the king and the attack"
+        }
       },
       "shield": {
         "name": "Shield",
@@ -1021,7 +1029,13 @@
       "notTurn": "A card plays on your turn, before your move",
       "theirs_one": "{{count}} card in hand",
       "read": "Read the {{card}} card",
-      "close": "Close"
+      "close": "Close",
+      "plays": "{{who}} plays {{card}}",
+      "played": "{{who}}: {{card}}",
+      "atWork_one": "Read the {{card}} card, at work for {{count}} turn",
+      "atWork_other": "Read the {{card}} card, at work for {{count}} turns",
+      "marks_mine": "Your cards at work",
+      "marks_theirs": "The other side's cards at work"
     },
     "why": {
       "not_your_turn": "A card plays on your turn, before your move",
@@ -1070,7 +1084,8 @@
       "r": "Rook",
       "b": "Bishop",
       "n": "Knight",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "z": "Amazon"
     },
     "named": {
       "p_w": "white pawn",
@@ -1084,7 +1099,13 @@
       "q_w": "white queen",
       "q_b": "black queen",
       "k_w": "white king",
-      "k_b": "black king"
+      "k_b": "black king",
+      "c_w": "white chancellor",
+      "c_b": "black chancellor",
+      "a_w": "white archbishop",
+      "a_b": "black archbishop",
+      "z_w": "white Amazon",
+      "z_b": "black Amazon"
     },
     "say": {
       "move": "{{who}}: {{san}}",
@@ -1160,6 +1181,47 @@
       "burning": "burning"
     },
     "loadFailed": "The table did not load. Reload the page to play.",
-    "reload": "Reload"
+    "reload": "Reload",
+    "kind": {
+      "p": "pawn",
+      "n": "knight",
+      "b": "bishop",
+      "r": "rook",
+      "q": "queen",
+      "k": "king",
+      "c": "chancellor",
+      "a": "archbishop",
+      "z": "Amazon"
+    },
+    "choose": {
+      "label": "Choose where to play {{card}}",
+      "count": "{{n}} of {{count}}",
+      "and": " and ",
+      "open": "{{label}}, can be chosen",
+      "chosen": "{{label}}, chosen",
+      "confirm": "Confirm",
+      "cancel": "Cancel",
+      "full": "Take a marked square out before adding another",
+      "said": "{{square}} marked, {{n}} of {{count}}",
+      "taken": "{{square}} unmarked, {{n}} of {{count}}"
+    },
+    "offers": {
+      "label": "Transformations on offer",
+      "ask": "Choose one of the transformations",
+      "one": "Choose one",
+      "becomes": "{{piece}} {{square}} becomes",
+      "turns_one": "for {{count}} turn",
+      "turns_other": "for {{count}} turns",
+      "forever": "for good"
+    },
+    "second": {
+      "name": "One more move",
+      "line": "No capture or check, or end your turn",
+      "end": "End my turn"
+    },
+    "saving": {
+      "name": "Checkmate, with a way out",
+      "line": "Only {{card}} saves the king"
+    }
   }
 }

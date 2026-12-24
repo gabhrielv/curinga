@@ -34,6 +34,8 @@ uniform sampler2D uGlyph;   // 4 x 8 cells of 256 px: rows 0-3 the engraved seri
 uniform float uPx;          // board units per device pixel: keeps hairlines at least a pixel wide
 uniform vec4 uTer[10]; uniform int uTerN;
 uniform vec4 uMark[24]; uniform int uMarkN;
+uniform uvec2 uPick;         // choosing squares: one bit per square that may be chosen
+uniform float uPickK;        // how far the rest of the board is dimmed
 uniform float uDark; uniform float uSweep; uniform float uCoordIn;
 uniform float uSE, uCE, uSR;
 #define SE uSE
@@ -300,6 +302,12 @@ void main(){
       if (tr.z == 3. && cell == tr.xy) shim = (vec2(vnoise(p*6.5 + vec2(0., uTime*2.4)), vnoise(p*6.5 + vec2(4.1, uTime*2.9))) - 0.5) * 0.026 * tr.w; }
     bool dk = false; float a = 0.5;
     if (isField) col = field(x + shim.x, zTop + shim.y, dk, a); else col = frameCol(x, zTop);
+    if (uPickK > 0.) {
+      // choosing: what may be taken keeps its light, the rest of the table goes down
+      int idx = int(cell.y)*8 + int(cell.x);
+      bool open = isField && (((idx < 32 ? uPick.x >> uint(idx) : uPick.y >> uint(idx - 32)) & 1u) == 1u);
+      col *= open ? 1. + 0.22*uPickK : 1. - 0.74*uPickK;
+    }
     for (int i = 0; i < 10; i++) {
       if (i >= uTerN) break;
       vec4 tr = uTer[i];
@@ -408,6 +416,7 @@ void main(){
       else if (mk.z == 4. && inside) { col = mix(col, vec3(0.95,0.80,0.42), 0.26*mk.w); }
       else if (mk.z == 5.) { float ring = smoothstep(0.05, 0.0, abs(r - 0.40)); float glow = exp(-max(r-0.40,0.)*9.)*smoothstep(0.0,0.40,r);
         col += vec3(1.6,0.35,0.25)*(ring*1.2 + glow*0.08)*mk.w; }
+      else if (mk.z == 6. && inside) { col = mix(col*1.25, vec3(0.10,0.80,0.62)*(0.35 + 0.5*a), 0.42*mk.w) + vec3(0.10,0.95,0.74)*exp(-e*9.)*0.10*mk.w; }   // marked by a card
     }
   } else if (inX && zTop < B0 && zTab >= B0) {
     // the frame's front face, carved like its top: lip, lacquer, a brass foot line

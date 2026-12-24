@@ -321,8 +321,8 @@ def _recorded(games: Mapping[str, Callable[[], Game | CardGame]]) -> str:
 
 
 def _deck() -> str:
-    """The cards in the engine's order, with how many squares each asks for, and every reason a
-    card may have not to be played."""
+    """The cards in the engine's order: how many squares each asks for, how many turns it lasts
+    (null: until something else ends it); and every reason a card may have not to be played."""
     state = CardGame(MIDDLE).state
     cards = [
         {
@@ -331,6 +331,7 @@ def _deck() -> str:
             "board": card.board,
             "at_once": card.at_once,
             "count": card.need(state, 0, False).count,
+            "turns": card.turns or None,
         }
         for card in CHESS_DECK
     ]

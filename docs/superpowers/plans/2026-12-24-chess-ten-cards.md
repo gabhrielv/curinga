@@ -280,20 +280,18 @@ def reads(self, r: Reading, need: Need) -> Wish | None    # default: the gain on
 
 ### Task 8: Choosing on the board, the offers and the stage
 
-**Files:** Create `cards/chooser.ts`, `cards/Pickbar.tsx`, `cards/Offers.tsx`, `cards/StageCard.tsx`, `cards/index.ts`, `cards/common.ts`; Modify `ChessTable.tsx`, `scene/sync.ts`, `scene/Scene.ts`, `KeySquares.tsx`, `book.ts`, `hud.ts`; Tests beside each
+**Files:** Create `cards/chooser.ts`, `cards/Pickbar.tsx`, `cards/Offers.tsx`, `cards/StageCard.tsx`, `cards/index.ts`, `cards/common.ts`, `cards/Marks.tsx`, `scene/choosing.ts`; Modify `ChessTable.tsx`, `scene/sync.ts`, `scene/Scene.ts`, `KeySquares.tsx`, `FlatBoard.tsx`, `squares.ts`, `render/shaders.ts`; Tests beside each
 
 **Interfaces — Produces:**
 
 ```ts
-interface Pick { count: number; options: Square[]; sets: Square[][] | null; chosen: Square[] }
+interface Pick { count: number; options: Square[]; sets: Square[][] | null; chosen: Square[]; given: Square[] }
 toggle(pick, square): Pick        ready(pick): boolean          // from the view's Need alone
-interface Staging {               // one optional file per card, registered in cards/index.ts
-  colors?: [dark: string, light: string]                         // a legendary's board
-  start?(ctx: StageCtx): gsap.core.Timeline
-  turn?(ctx: StageCtx): void
-  end?(ctx: StageCtx): gsap.core.Timeline
+interface Staging {               // a card's own line in cards/index.ts, for those that have one
+  colors: { dark: Rgb; light: Rgb } | null                       // a legendary's board
+  ground: Terrain['type'] | 'light'                              // how its squares show before it acts
 }
-stagingFor(id: string): Required<Staging>                        // common.ts fills what a card leaves out
+stagingFor(id: string): Staging                                  // common.ts fills what a card leaves out
 ```
 
 - [ ] **Step 1: Failing tests:** the suggestion comes marked, a tap takes and puts, a full choice drops nothing by itself, `ready` follows `sets`; Cancelar gives the card back; a refusal or the end of my turn closes the chooser; offers show on their pieces and send `choose`; a Pressa shows "Mais um lance" and Encerrar a vez; the other side's card stands about 1 s and a tap skips it, mine never does; two plays in one view stage in order; opening on a view in the middle of a choice stages nothing; a card without staging lights its squares and pieces; the cartouche says "Só a Muralha salva" when `you.saving`.

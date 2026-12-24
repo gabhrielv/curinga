@@ -31,6 +31,8 @@
 .chess-table .chess-plaque.idle .chess-key { color: rgb(234 255 247 / .8); cursor: default; }
 .chess-plaque.idle .chess-key::before { filter: brightness(.5) saturate(.55); }
 
+/* two lines under the name, clear of the frame */
+.chess-table[data-phone][data-ten] .chess-chaos { padding: 7px 22px 11px; }
 /* the cartouche reads its card's rule */
 .chess-chaos-read { position: absolute; inset: 0; z-index: 1; border: 0; background: transparent; pointer-events: auto; cursor: pointer; }
 
@@ -124,6 +126,89 @@
   .chess-table[data-phone][data-ten] .chess-next { font-size: .8125rem; }
 }
 
-@media (prefers-reduced-motion: reduce) { .chess-plaque, .chess-rule { animation: none; } .chess-fig { transition: none; } }
-:root[data-reduced-motion] :is(.chess-plaque, .chess-rule) { animation: none; }
+/* the personal cards at work for a side, on its plate */
+.chess-marks { display: inline-flex; flex: none; gap: 5px; align-self: center; }
+.chess-table .chess-mark { position: relative; display: inline-flex; align-items: center; gap: 3px; height: 26px; padding: 0 5px; border: 0; border-radius: 7px; background: var(--color-chaos-ink);
+  box-shadow: inset 0 0 0 1px rgb(60 255 208 / .5); cursor: pointer; pointer-events: auto; }
+.chess-mark::after { content: ""; position: absolute; inset: -9px -2px; }
+.chess-mark img { display: block; width: 22px; height: 22px; object-fit: contain; }
+.chess-mark b { padding-top: 2px; font-size: .95rem; line-height: 1; color: var(--color-chaos-mint); font-variant-numeric: tabular-nums; }
+.chess-table[data-phone] .chess-marks { gap: 4px; }
+.chess-table[data-phone] .chess-mark { height: 24px; padding: 0 4px; }
+/* the lit clock and my plate already say whose turn it is */
+.chess-table[data-phone] .chess-opp:has(.chess-marks) .think { display: none; }
+
+.chess-plaques[hidden] { display: none; }
+
+/* choosing where a card is played: the row under the board says what is marked */
+.chess-pickbar { display: flex; align-items: center; gap: 12px; }
+.chess-pickbar b { font-family: var(--font-display); font-weight: 400; font-size: 1.25rem; color: var(--color-chaos-mint); white-space: nowrap; }
+.chess-pickbar span { color: var(--color-chaos-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chess-table[data-phone] .chess-pickbar { flex: 1; gap: 8px; }
+.chess-table[data-phone] .chess-pickbar b { font-size: 1.05rem; }
+.chess-table[data-phone] .chess-pickbar span { font-size: .9rem; }
+.chess-table[data-phone] .chess-pickbar .primary { margin-left: auto; }
+.chess-table[data-phone] .chess-pickbar .chess-btn { padding: 0 14px; }
+/* pieces are named in the row, and the cartouche already names the card */
+.chess-table[data-phone] .chess-pickbar[data-pieces] b { display: none; }
+
+/* on the flat board: what may be chosen keeps its light, the rest goes down, what is marked turns mint */
+.chess-flat button.shut { filter: brightness(.36); cursor: default; }
+.chess-flat button.chosen { background-image: radial-gradient(circle, rgb(60 255 208 / .85) 0 22%, rgb(60 255 208 / .3) 70%); }
+
+/* what a card offers: three plaques, one of which must be taken */
+.chess-offers { display: flex; gap: 8px; }
+.chess-table .chess-offer { position: relative; isolation: isolate; display: grid; gap: 1px; justify-items: start; min-width: 132px; min-height: 62px; padding: 9px 14px 8px; border: 0; background: none; line-height: 1.2; text-align: left; cursor: pointer; }
+.chess-offer::before { content: ""; position: absolute; inset: 0; z-index: -1; border: 13px solid transparent; border-image: url(/cards/chess/plaque-chaos.webp) 84 fill / 13px stretch; filter: drop-shadow(0 4px 4px rgb(0 0 0 / .55)); }
+.chess-offer :is(span, i) { font-style: normal; font-size: .875rem; color: var(--color-chaos-text); }
+.chess-offer b { font-family: var(--font-display); font-weight: 400; font-size: 1.1rem; color: var(--color-chaos-mint); }
+.chess-offer[aria-checked="true"]::before { border-image: url(/cards/chess/key-mint.webp) 52 fill / 12px stretch; }
+.chess-offer[aria-checked="true"] :is(span, b, i) { color: var(--color-chaos-ink); }
+.chess-table[data-ten]:not([data-phone]) .chess-offers { order: 5; flex: 1 0 100%; }
+.chess-table[data-ten]:not([data-phone]) .chess-offer { flex: 1 1 0; min-width: 0; }
+.chess-pick-clock { display: none; }
+/* on the phone they take my plate's place, and my clock goes down beside Confirmar */
+.chess-table[data-phone]:has(.chess-offers) .chess-me { visibility: hidden; }
+.chess-table[data-phone] .chess-offers { position: absolute; left: 0; right: 0; bottom: calc(100% + 5px); gap: 6px; }
+.chess-table[data-phone] .chess-offer { flex: 1 1 0; min-width: 0; min-height: 66px; padding: 12px 11px 7px; gap: 0; }
+.chess-table[data-phone] .chess-offer b { font-size: 1rem; }
+.chess-table[data-phone] .chess-offer :is(span, i) { font-size: .8rem; }
+.chess-table[data-phone] .chess-pickbar .chess-pick-clock { display: block; font-family: var(--font-display); font-size: 1.25rem; color: #fff0b8; }
+@media (max-width: 340px) {
+  .chess-table[data-phone] .chess-offer { padding-inline: 8px; white-space: nowrap; }
+  .chess-table[data-phone] .chess-offer b { font-size: .82rem; }
+  .chess-table[data-phone] .chess-offer :is(span, i) { font-size: .7rem; }
+  .chess-table[data-phone][data-ten] .chess-next { padding-inline: 8px; font-size: .66rem; white-space: nowrap; }
+}
+.chess-table:not([data-phone]) .chess-pickbar { margin-left: auto; }
+/* a low window has no second line to spare, and the cartouche already says the card and what it asks */
+@media (max-height: 760px) { .chess-table:not([data-phone]) :is(.chess-pickbar b, .chess-offers + .chess-pickbar span) { display: none; } }
+
+/* the other side's card, large for a moment */
+.chess-table .chess-stage-card { position: absolute; inset: 0; z-index: 7; display: grid; justify-items: center; align-content: start; width: 100%; padding: calc(44vh - 190px) 0 0; border: 0;
+  perspective: 1100px; cursor: pointer; background: radial-gradient(ellipse at 50% 42%, rgb(3 6 5 / .62), rgb(3 6 5 / .18) 70%); animation: chess-stage-veil var(--stage) both; }
+.chess-stage-place { display: block; width: 232px; height: 337px; animation: chess-stage-fly var(--stage) both; }
+.chess-stage-flip { position: relative; display: block; width: 100%; height: 100%; transform-style: preserve-3d; animation: chess-stage-turn var(--stage) both; }
+.chess-stage-flip > span { position: absolute; inset: 0; overflow: hidden; border-radius: 14px; box-shadow: 0 24px 50px rgb(0 0 0 / .7); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.chess-stage-flip > .rear { transform: rotateY(180deg); }
+.chess-stage-flip canvas { display: block; width: 100%; height: 100%; }
+.chess-stage-by { margin-top: 16px; font-family: var(--font-display); font-weight: 400; font-size: 1.35rem; color: var(--color-gold-light); text-shadow: 0 2px 8px #000; animation: chess-stage-by var(--stage) both; }
+@keyframes chess-stage-veil { 0%, 100% { opacity: 0; } 8%, 88% { opacity: 1; } }
+@keyframes chess-stage-fly {
+  0% { transform: translate(var(--from-x), var(--from-y)) scale(.09) rotate(-10deg); animation-timing-function: cubic-bezier(.22, 1, .36, 1); }
+  28% { transform: none; animation-timing-function: linear; }
+  85% { transform: scale(1.03); opacity: 1; animation-timing-function: cubic-bezier(.55, .09, .68, .53); }
+  100% { transform: translateY(-30px) scale(.55); opacity: 0; }
+}
+@keyframes chess-stage-turn { 0%, 10% { transform: rotateY(180deg); animation-timing-function: cubic-bezier(.45, 0, .55, 1); } 33%, 100% { transform: rotateY(0); } }
+@keyframes chess-stage-by { 0%, 23% { opacity: 0; transform: translateY(8px); } 37%, 85% { opacity: 1; transform: none; } 96%, 100% { opacity: 0; } }
+.chess-table[data-phone] .chess-stage-card { padding-top: calc(42% + 30px); }
+@media (max-height: 700px) {
+  .chess-table .chess-stage-card, .chess-table[data-phone] .chess-stage-card { padding-top: 96px; }
+  .chess-stage-place { width: 200px; height: 291px; }
+  .chess-stage-by { margin-top: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) { .chess-plaque, .chess-rule, .chess-stage-card, .chess-stage-card * { animation: none; } .chess-fig { transition: none; } }
+:root[data-reduced-motion] :is(.chess-plaque, .chess-rule, .chess-stage-card, .chess-stage-card *) { animation: none; }
 :root[data-reduced-motion] .chess-fig { transition: none; }

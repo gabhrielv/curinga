@@ -3,15 +3,23 @@ import { useTranslation } from 'react-i18next'
 import { useMedia } from '../../design/useMedia'
 import { usePrefersReducedMotion } from '../../design/motion'
 import type { ErrorInfo } from '../../net/errors'
-import type { ActionPayload, ChessAnalysis, ChessCardsView, ChessView } from '../../net/protocol'
+import type { ActionPayload, ChessAnalysis, ChessCardsView, ChessPlayView, ChessView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
+import { SFX } from './audio'
 import { bookEvents, bookMoves, endWords, eventWords, openingEvents } from './book'
 import { BookText, type LoggedEvent } from './BookText'
+import { stagingFor } from './cards'
 import { Cartouche } from './cards/Cartouche'
 import './cards/cards.css'
-import { cardWords } from './cards/deck'
+import { type Choice, choiceOf, choiceOfOffers, openPick, type Pick, toggle } from './cards/chooser'
+import { STAGE_SECONDS } from './cards/common'
+import { baseOf, cardWords } from './cards/deck'
 import { Hand } from './cards/Hand'
+import { Marks } from './cards/Marks'
+import { Offers } from './cards/Offers'
+import { Pickbar } from './cards/Pickbar'
 import { RulePanel } from './cards/RulePanel'
+import { StageCard } from './cards/StageCard'
 import './chess.css'
 import { FlatBoard } from './FlatBoard'
 import { clocksNow, hudData, reviewLines } from './hud'
@@ -91,15 +99,25 @@ export function ChessTable(props: ChessTableProps) {
   const [toast, setToast] = useState<string | null>(null)
   /** The card whose whole rule is open: one of my hand, or one at work on the table. */
   const [reading, setReading] = useState<string | null>(null)
+  /** The card whose squares I am choosing on the board, before it is played. */
+  const [picking, setPicking] = useState<{ id: string; pick: Pick } | null>(null)
+  /** Which of the offered transformations I am looking at. */
+  const [looking, setLooking] = useState<number | null>(null)
+  /** The view my last card answered: the hand waits for the next one, so a double tap plays one card. */
+  const [answered, setAnswered] = useState<TableView | null>(null)
+  /** The other side's cards standing before me, one after the other. */
+  const [staged, setStaged] = useState<ChessPlayView[]>([])
+  /** The card just played, which the cartouche says for a moment. */
+  const [news, setNews] = useState<ChessPlayView | null>(null)
   const [clocks, setClocks] = useState<Record<Color, string>>({ w: fmtClock(0), b: fmtClock(0) })
   const [selection, setSelection] = useState<{ sq: string; dests: Set<string> } | null>(null)
   /** The history's length when my flat-board move went out: nothing moves until a view passes it. */
   const [flatSent, setFlatSent] = useState<number | null>(null)
   // the wait ends when a view goes past it, or the server refuses
   const [refusalSeen, setRefusalSeen] = useState(refused)
-  if (refused !== refusalSeen) { setRefusalSeen(refused); if (refused) setFlatSent(null) }
+  if (refused !== refusalSeen) { setRefusalSeen(refused); if (refused) { setFlatSent(null); setAnswered(null) } }
   const [wasReconnecting, setWasReconnecting] = useState(reconnecting)
-  if (reconnecting !== wasReconnecting) { setWasReconnecting(reconnecting); if (!reconnecting) setFlatSent(null) }
+  if (reconnecting !== wasReconnecting) { setWasReconnecting(reconnecting); if (!reconnecting) { setFlatSent(null); setAnswered(null) } }
   if (flatSent !== null && view.history.length !== flatSent) setFlatSent(null)
   const d = hudData(view)
   const mine = useMemo(() => ({ seat: d.mySeat, color: (d.myColor === 'white' ? 'w' : 'b') as Color }), [d.mySeat, d.myColor])
@@ -167,6 +185,8 @@ export function ChessTable(props: ChessTableProps) {
       send: (action) => sendRef.current?.(action),
       choosePromotion: (options) => new Promise((resolve) => setPromotion({ options, resolve })),
       staging: (busy) => useRewardStore.getState().setBusy(busy),
+      choose: (square) => chooseRef.current(square),
+      card: (play, standing) => { setStaged(standing ? [play] : []); if (!standing) setNews(play) },
     })
     sceneRef.current = scene
     ctlRef.current = ctl
@@ -180,6 +200,7 @@ export function ChessTable(props: ChessTableProps) {
       ctl.dispose(); scene.dispose()
       sceneRef.current = null; ctlRef.current = null
       useRewardStore.getState().setBusy(false) // no scene of the end to wait for
+      setStaged([])
       setFlat(true); setProgress(null)
     }
     // the first view reaches the controller through the effect below, once progress is null
@@ -316,6 +337,7 @@ export function ChessTable(props: ChessTableProps) {
 
   const send = (action: ActionPayload) => onAction?.(action)
   const legal = view.you?.legal ?? []
+  const secondMove = legal.includes('end_turn')
   const playable = new Set(view.you?.playable_cards ?? [])
   const cardBlock = !d.myTurn ? t('chess.hand.notTurn') : t('chess.hand.blocked')
   const myColorWord = d.myColor === 'white' ? t('chess.white') : t('chess.black')
@@ -329,6 +351,7 @@ export function ChessTable(props: ChessTableProps) {
   const myClock = clocks[mine.color], oppClock = clocks[mine.color === 'w' ? 'b' : 'w']
   const opponentCards = view.seats[d.oppSeat]?.chaos_hand_size ?? 0
   const drawOffered = view.draw_offer !== null
+  const offering = view.plays.length ? cardWords(t, view.plays.at(-1)!.id).name : '' // the card whose offers wait for me
 
   // the flat board asks for a promotion with the same sheet; a move sent waits for the server's answer
   const sendFlat = (from: string, to: string, promotion?: string) => {
@@ -343,7 +366,7 @@ export function ChessTable(props: ChessTableProps) {
     const promos = options.map((m) => m.promotion).filter((p): p is string => Boolean(p))
     if (!promos.length) { sendFlat(from, to); return }
     setPromotion({ options: promos, resolve: (p) => { if (p) sendFlat(from, to, p) } })
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
   const tapSquare = useCallback((sq: [number, number]) => ctlRef.current?.tap(sq), [])
   const playCard = (index: number) => {
     if (!view.ten) {
@@ -353,14 +376,108 @@ export function ChessTable(props: ChessTableProps) {
     }
     const block = view.you?.blocked[index], need = view.you?.needs[index]
     if (block) { showToast(t(`chess.why.${block}`, { card: cardWords(t, view.you!.chaos_hand[index]!).name })); return }
+    if (answered === view) return
     setReading(null)
-    send({ kind: 'play_card', index, ...(need?.count ? { squares: need.suggest } : {}) })
+    if (need?.count) setPicking({ id: view.you!.chaos_hand[index]!, pick: openPick(need) })
+    else answer({ kind: 'play_card', index })
+  }
+  /** What I send about cards goes once for each view: the server's next one frees the hand. */
+  const answer = (action: ActionPayload) => {
+    if (answered === view) return
+    setAnswered(view)
+    send(action)
   }
   const readCard = (id: string) => setReading((open) => (open === id ? null : id))
   // the rule stays open while its card is in my hand or on the table
   const readingAt = reading === null || d.over ? -1 : view.you?.chaos_hand.indexOf(reading) ?? -1
   const readable = reading !== null && !d.over && (readingAt >= 0 || view.cards.some((card) => card.id === reading))
   if (reading !== null && !readable) setReading(null)
+  // the choice stays open while its card can be played
+  const pickingAt = picking === null || d.over ? -1 : view.you?.chaos_hand.indexOf(picking.id) ?? -1
+  if (picking !== null && !view.you?.needs[pickingAt]?.count) setPicking(null)
+  const offers = d.over ? [] : view.you?.offers ?? []
+  if (looking !== null && !offers.length) setLooking(null)
+  const choosing = picking !== null || offers.length > 0
+  const choice = useMemo<Choice | null>(
+    () => (picking ? choiceOf(picking.pick, stagingFor(picking.id).ground) : view.phase === 'playing' && view.you?.offers.length ? choiceOfOffers(view.you.offers, looking) : null),
+    [picking, view, looking],
+  )
+  const choose = (square: string) => {
+    if (picking) {
+      const pick = toggle(picking.pick, square), { chosen, count } = pick
+      if (pick === picking.pick) {
+        SFX.thud(0)
+        if (pick.options.includes(square)) showToast(t('chess.choose.full'))
+        return
+      }
+      const put = chosen.includes(square)
+      if (put) SFX.tick(chosen.length); else SFX.lift()
+      if (live.current) live.current.textContent = t(put ? 'chess.choose.said' : 'chess.choose.taken', { square, n: chosen.length, count })
+      setPicking({ ...picking, pick })
+      return
+    }
+    const index = offers.findIndex((offer) => offer.square === square)
+    if (index < 0) SFX.thud(0); else look(index)
+  }
+  const look = (index: number) => { SFX.sparkle(); setLooking(index) }
+  const chooseRef = useRef(choose)
+  chooseRef.current = choose
+  const chooseSquare = useCallback((square: string) => chooseRef.current(square), [])
+  const confirmPick = () => {
+    if (!picking) return
+    setPicking(null)
+    answer({ kind: 'play_card', index: pickingAt, squares: [...picking.pick.chosen] })
+  }
+  useEffect(() => { if (progress === null && !flat) ctlRef.current?.choose(choice) }, [choice, progress, flat])
+  useEffect(() => { ctlRef.current?.hold(answered === view) }, [answered, view])
+
+  // the flat board has no scene to tell the cards played: they stand here, view after view
+  const playsSeen = useRef(view.plays.length)
+  useEffect(() => {
+    const fresh = view.plays.slice(playsSeen.current)
+    playsSeen.current = view.plays.length
+    if (!flatRef.current || !fresh.length) return
+    setStaged((before) => [...before, ...fresh.filter((play) => play.seat === d.oppSeat)])
+    const mine = fresh.filter((play) => play.seat === d.mySeat).at(-1)
+    if (mine) setNews(mine)
+  }, [view]) // eslint-disable-line react-hooks/exhaustive-deps
+  const [standing] = staged
+  const nextStaged = useCallback(() => {
+    if (!flatRef.current) { ctlRef.current?.skip(); return }
+    setStaged(([told, ...rest]) => { if (told) setNews(told); return rest })
+  }, [])
+  useEffect(() => {
+    if (!standing || !flat) return
+    const id = window.setTimeout(nextStaged, STAGE_SECONDS * 1000)
+    return () => window.clearTimeout(id)
+  }, [standing, flat, nextStaged])
+  useEffect(() => {
+    if (!news) return
+    const id = window.setTimeout(() => setNews(null), 3200)
+    return () => window.clearTimeout(id)
+  }, [news])
+
+  /** What the cartouche says before the chaos on the table: what is asked of me, or the card just played. */
+  const notice = ((): { name: string; line: string } | null => {
+    const event = (id: string, part: string) => `events.${baseOf(id)}.${part}`
+    if (d.over) return null
+    if (picking) return { name: cardWords(t, picking.id).name, line: t(event(picking.id, 'ask'), { count: picking.pick.count }) }
+    if (offers.length) return { name: offering, line: t('chess.offers.ask') }
+    const told = standing ?? news
+    if (told && told.seat !== null) {
+      const { name, line } = cardWords(t, told.id)
+      return { name: t('chess.hand.played', { who: told.seat === d.mySeat ? t('chess.you') : oppName, card: name }), line }
+    }
+    if (secondMove) return { name: t('chess.second.name'), line: t('chess.second.line') }
+    const saver = view.you?.saving ? view.you.chaos_hand.find((_, i) => view.you!.blocked[i] === null) : undefined
+    if (saver) {
+      return {
+        name: t(event(saver, 'save.name'), { defaultValue: t('chess.saving.name') }),
+        line: t(event(saver, 'save.line'), { defaultValue: t('chess.saving.line', { card: cardWords(t, saver).name }) }),
+      }
+    }
+    return null
+  })()
   const resign = () => {
     if (!armed) {
       setArmed(true)
@@ -386,11 +503,11 @@ export function ChessTable(props: ChessTableProps) {
 
         {/* what plays; it stands still under the pause's veil and behind a sheet */}
         <div className="chess-play" inert={blocked}>
-        {flat && <FlatBoard view={view} onMove={flatMove} disabled={paused || flatSent !== null} />}
-        {!flat && <KeySquares squares={squares} view={view} selection={selection} onTap={tapSquare} />}
+        {flat && <FlatBoard view={view} onMove={flatMove} disabled={paused || flatSent !== null || answered === view} choice={choice} onChoose={chooseSquare} />}
+        {!flat && <KeySquares squares={squares} view={view} selection={selection} choice={choice} onTap={tapSquare} />}
 
         <div ref={chaosRef} className={`chess-hud chess-chaos-wrap${toast ? ' news' : ''}`}>
-          {view.ten && <Cartouche view={view} onOpen={readCard} />}
+          {view.ten && <Cartouche view={view} notice={notice} onOpen={readCard} />}
           {!view.ten && (
             <div className="chess-chaos" data-state={active ? 'on' : 'off'} role="status">
               <div className="chess-chaos-name">{chaosName}</div>
@@ -416,6 +533,7 @@ export function ChessTable(props: ChessTableProps) {
               {Array.from({ length: opponentCards }, (_, i) => <i key={i} />)}
             </span>
           )}
+          <Marks view={view} seat={d.oppSeat} onOpen={readCard} />
           <span className="think" aria-hidden>{t('chess.thinking')}</span>
           <span className="adv">{d.advantage < 0 ? '+' + -d.advantage : ''}<span ref={popTheirs} className="chess-pop-host" /></span>
           <span className="chess-ph-clock">{view.clock ? oppClock : '—'}</span>
@@ -426,12 +544,21 @@ export function ChessTable(props: ChessTableProps) {
             <span className="who">{t('chess.you')}</span>
             <span className="what">{myColorWord}</span>
             <span className="status">{status}</span>
+            {d.mySeat !== null && <Marks view={view} seat={d.mySeat} onOpen={readCard} />}
             <span className="adv">{d.advantage > 0 ? '+' + d.advantage : ''}</span>
             <span ref={popMine} className="chess-pop-host" />
             <span className="chess-ph-clock">{view.clock ? myClock : '—'}</span>
           </div>
-          <div ref={actionsRef} className="chess-actions" data-cards={view.ten && !d.over ? view.you?.chaos_hand.length : undefined}>
-            {view.ten && !d.over && <Hand view={view} upright={phone || low} reading={reading} onOpen={readCard} onPlay={playCard} />}
+          <div ref={actionsRef} className="chess-actions" data-cards={view.ten && !d.over && !choosing && !secondMove ? view.you?.chaos_hand.length : undefined}>
+            {view.ten && !d.over && <Hand view={view} upright={phone || low} hidden={choosing || secondMove} reading={reading} onOpen={readCard} onPlay={playCard} />}
+            {picking && (
+              <Pickbar name={cardWords(t, picking.id).name} pick={picking.pick} view={view} onConfirm={confirmPick} onCancel={() => setPicking(null)} />
+            )}
+            {!picking && offers.length > 0 && (
+              <Offers offers={offers} looking={looking} clock={view.clock ? myClock : null} onLook={look}
+                onConfirm={() => { if (looking !== null) answer({ kind: 'choose', index: looking }) }} />
+            )}
+            {secondMove && <button type="button" className="chess-btn primary" data-act="end-turn" onClick={() => answer({ kind: 'end_turn' })}>{t('chess.second.end')}</button>}
             {!view.ten && !d.over && (view.you?.chaos_hand.length ?? 0) > 0 && (
               <div className="chess-hand" role="group" aria-label={t('chess.hand.label')}>
                 {view.you!.chaos_hand.map((card, i) => (
@@ -445,23 +572,23 @@ export function ChessTable(props: ChessTableProps) {
                 ))}
               </div>
             )}
-            {!d.over && legal.includes('takeback') && (
+            {!d.over && !choosing && !secondMove && legal.includes('takeback') && (
               <button type="button" className="chess-btn" data-act="takeback" aria-label={t('chess.actions.takeback')} onClick={() => send({ kind: 'takeback' })}>
                 <span className="long">{t('chess.actions.takeback')}</span><span className="short">{t('chess.actions.takebackShort')}</span>
               </button>
             )}
-            {!d.over && legal.includes('accept_draw') && (
+            {!d.over && !choosing && legal.includes('accept_draw') && (
               <button type="button" className="chess-btn primary" aria-label={t('chess.actions.acceptDraw')} onClick={() => send({ kind: 'accept_draw' })}>
                 <span className="long">{t('chess.actions.acceptDraw')}</span><span className="short">{t('chess.actions.acceptDrawShort')}</span>
               </button>
             )}
-            {!d.over && legal.includes('offer_draw') && (
+            {!d.over && !choosing && legal.includes('offer_draw') && (
               <button type="button" className="chess-btn" data-act="draw" aria-label={t('chess.actions.offerDraw')} onClick={() => send({ kind: 'offer_draw' })}>
                 <span className="long">{t('chess.actions.offerDraw')}</span><span className="short">{t('chess.actions.offerDrawShort')}</span>
               </button>
             )}
-            {!d.over && drawOffered && view.draw_offer === d.mySeat && <span className="chess-btn" aria-disabled>{t('chess.actions.drawOffered')}</span>}
-            {!d.over && legal.includes('resign') && (
+            {!d.over && !choosing && drawOffered && view.draw_offer === d.mySeat && <span className="chess-btn" aria-disabled>{t('chess.actions.drawOffered')}</span>}
+            {!d.over && !choosing && legal.includes('resign') && (
               <button type="button" className="chess-btn danger" data-act="resign" data-armed={armed} onClick={resign}>{t('chess.actions.resign')}</button>
             )}
             {d.over && onRematch && <button type="button" className="chess-btn primary" onClick={onRematch}>{t('chess.actions.rematch')}</button>}
@@ -471,6 +598,10 @@ export function ChessTable(props: ChessTableProps) {
 
         {readable && !blocked && (
           <RulePanel id={reading!} index={readingAt} view={view} onPlay={playCard} onClose={() => setReading(null)} />
+        )}
+        {standing && (
+          <StageCard key={`${standing.id}:${standing.ply}`} id={standing.id} who={oppName} onSkip={nextStaged}
+            from={() => (oppRef.current?.querySelector('.chess-backs') ?? oppRef.current)?.getBoundingClientRect()} />
         )}
 
         <div ref={cornerRef} className="chess-corner">

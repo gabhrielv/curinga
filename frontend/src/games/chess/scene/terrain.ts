@@ -13,9 +13,12 @@ const rnd = (a = 0, b = 1) => a + Math.random() * (b - a)
 export function markAnnounced(s: ChessScene, kind: 'lava' | 'ice', squares: [number, number][]): void {
   const type = kind === 'lava' ? 3 : 4
   for (const [f, r] of squares) {
-    if (s.st.terrain.some((t) => t.f === f && t.r === r && t.type === type)) continue
-    const t: Terrain = { f, r, type, p: 0 }
-    s.st.terrain.push(t)
+    // a square I had marked for my card is already there: it stays
+    const t: Terrain = s.st.terrain.find((t) => t.f === f && t.r === r && t.type === type) ?? { f, r, type, p: 0 }
+    if (!s.st.terrain.includes(t)) s.st.terrain.push(t)
+    else if (!t.preview) continue
+    t.preview = t.dying = false
+    gsap.killTweensOf(t)
     gsap.to(t, { p: 1, duration: s.st.reduced ? 0 : 0.8 })
   }
 }

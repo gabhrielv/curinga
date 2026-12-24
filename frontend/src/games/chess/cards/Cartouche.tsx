@@ -3,8 +3,9 @@ import type { TableView } from '../tableView'
 import { cardWords, isBoard } from './deck'
 
 /** The cartouche over the table: the board card at work, or the one announced, and when the next card is
- * dealt. What a personal card does is marked on its player's plate instead. A tap reads the card's rule. */
-export function Cartouche({ view, onOpen }: { view: TableView; onOpen: (id: string) => void }) {
+ * dealt. What a personal card does is marked on its player's plate instead. A tap reads the card's rule.
+ * `notice` takes its place for as long as it is there: what the table asks of me, or a card just played. */
+export function Cartouche({ view, notice, onOpen }: { view: TableView; notice: { name: string; line: string } | null; onOpen: (id: string) => void }) {
   const { t } = useTranslation()
   const live = view.cards.filter((card) => card.live && isBoard(card.id)), coming = view.cards.find((card) => !card.live)
   const shown = live[0] ?? coming
@@ -18,10 +19,10 @@ export function Cartouche({ view, onOpen }: { view: TableView; onOpen: (id: stri
   const when = !coming || coming.owner === null ? 'next' : coming.owner === view.you?.seat ? 'myNext' : 'theirNext'
   return (
     <>
-      <div className="chess-chaos" data-state={shown ? 'on' : 'off'} role="status">
-        <div className="chess-chaos-name">{name}</div>
-        <div className="chess-chaos-desc">{line}</div>
-        {shown && (
+      <div className="chess-chaos" data-state={notice || shown ? 'on' : 'off'} role="status">
+        <div className="chess-chaos-name">{notice?.name ?? name}</div>
+        <div className="chess-chaos-desc">{notice?.line ?? line}</div>
+        {!notice && shown && (
           <button type="button" className="chess-chaos-read" onClick={() => onOpen(shown.id)}
             aria-label={t('chess.hand.read', { card: cardWords(t, shown.id).name })} />
         )}

@@ -41,6 +41,12 @@ function box(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: nu
   g.closePath()
 }
 
+function sheet(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = FACE.w * SCALE; canvas.height = FACE.h * SCALE
+  return canvas
+}
+
 function paint(canvas: HTMLCanvasElement, legendary: boolean, words: { name: string; line: string }, figure: HTMLImageElement): void {
   const g = canvas.getContext('2d')
   if (!g) return
@@ -71,13 +77,30 @@ function paint(canvas: HTMLCanvasElement, legendary: boolean, words: { name: str
 
 /** The painted card. It is painted at once, and again when its figure and the fonts have arrived. */
 export function cardFace(id: string, words: { name: string; line: string }): HTMLCanvasElement {
-  const canvas = document.createElement('canvas')
-  canvas.width = FACE.w * SCALE; canvas.height = FACE.h * SCALE
+  const canvas = sheet()
   const figure = new Image()
   const draw = () => paint(canvas, isLegendary(id), words, figure)
   figure.onload = draw
   figure.src = figureOf(id)
   draw()
   if (document.fonts) void Promise.all([document.fonts.load(`400 50px ${DISPLAY}`), document.fonts.load(`700 24px ${BODY}`)]).then(draw, () => undefined)
+  return canvas
+}
+
+/** The back every chaos card has. */
+export function cardBack(): HTMLCanvasElement {
+  const canvas = sheet(), g = canvas.getContext('2d'), { w, h } = FACE
+  if (!g) return canvas
+  g.setTransform(SCALE, 0, 0, SCALE, 0, 0)
+  box(g, 0, 0, w, h, 20); g.clip()
+  g.fillStyle = CHAOS.to; g.fillRect(0, 0, w, h)
+  g.strokeStyle = 'rgba(82,0,255,.85)'; g.lineWidth = 2
+  for (let x = -h; x < w + h; x += 22) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + h, h); g.moveTo(x, h); g.lineTo(x + h, 0); g.stroke() }
+  g.strokeStyle = CHAOS.ink; g.lineWidth = 3; box(g, 13, 13, w - 26, h - 26, 12); g.stroke()
+  g.beginPath()
+  for (let i = 0; i < 6; i++) g.lineTo(w / 2 + Math.cos((i * Math.PI) / 3) * 70, h / 2 + Math.sin((i * Math.PI) / 3) * 70)
+  g.closePath(); g.fillStyle = CHAOS.to; g.fill(); g.stroke()
+  g.fillStyle = CHAOS.ink; g.font = `400 84px ${DISPLAY}`; g.textAlign = 'center'; g.textBaseline = 'middle'
+  g.fillText('C', w / 2 + 2, h / 2 + 6)
   return canvas
 }

@@ -557,7 +557,8 @@
         "line": "Parou nela, queima na próxima vez",
         "rule": "Escolha 4 casas vazias, menos ao lado de um rei. O adversário tem um lance para responder; depois a lava abre por 4 turnos. No começo da vez de cada jogador, as peças dele que estiverem nela queimam. O rei não queima.",
         "desc": "Quem terminar o lance nela queima no 2º turno",
-        "up": "6 casas em vez de 4."
+        "up": "6 casas em vez de 4.",
+        "ask": "Escolha {{count}} casas livres, longe dos reis"
       },
       "ice": {
         "name": "Gelo",
@@ -565,7 +566,8 @@
         "line": "Prende quem pega; quem para escorrega",
         "rule": "Escolha 4 casas vazias em qualquer lugar do tabuleiro, menos ao lado de um rei. O adversário tem um lance para responder; depois o gelo dura 4 turnos. Ele prende a peça que pega, e quem parar nele escorrega mais uma casa.",
         "desc": "Prende a peça que pega; quem parar nele escorrega",
-        "up": "6 casas em vez de 4."
+        "up": "6 casas em vez de 4.",
+        "ask": "Escolha {{count}} casas livres, longe dos reis"
       },
       "fog": {
         "name": "Névoa",
@@ -581,7 +583,8 @@
         "line": "As duas peças acesas trocam de papel",
         "rule": "Escolha uma peça sua e uma do adversário, entre cavalos, bispos e torres. Ele tem um lance para responder; depois as duas trocam de papel por 3 turnos.",
         "desc": "Uma peça de cada lado vira outra por 3 turnos do dono.",
-        "up": "Dura 5 turnos."
+        "up": "Dura 5 turnos.",
+        "ask": "Escolha uma peça sua e uma do adversário"
       },
       "mutation": {
         "name": "Mutação",
@@ -605,7 +608,12 @@
         "line": "Nada passa; só o cavalo salta por cima",
         "rule": "Escolha 2 casas vazias em qualquer lugar, menos ao lado do rei adversário. Os muros sobem na hora, por 3 turnos: nada passa por eles, só o cavalo salta por cima. Tapam até xeque e xeque-mate.",
         "desc": "2 casas vazias perto da luta viram muralha: nenhuma peça entra nem atravessa; o cavalo salta por cima.",
-        "up": "3 casas."
+        "up": "3 casas.",
+        "ask": "Escolha {{count}} casas livres para os muros",
+        "save": {
+          "name": "Só a Muralha salva",
+          "line": "Um muro entre o rei e o ataque"
+        }
       },
       "shield": {
         "name": "Escudo",
@@ -1021,7 +1029,13 @@
       "notTurn": "A carta entra na sua vez, antes do lance",
       "theirs_one": "{{count}} carta na mão",
       "read": "Ler a carta {{card}}",
-      "close": "Fechar"
+      "close": "Fechar",
+      "plays": "{{who}} joga {{card}}",
+      "played": "{{who}}: {{card}}",
+      "atWork_one": "Ler a carta {{card}}, em jogo por {{count}} turno",
+      "atWork_other": "Ler a carta {{card}}, em jogo por {{count}} turnos",
+      "marks_mine": "Suas cartas em jogo",
+      "marks_theirs": "Cartas do adversário em jogo"
     },
     "why": {
       "not_your_turn": "A carta entra na sua vez, antes do lance",
@@ -1070,7 +1084,8 @@
       "r": "Torre",
       "b": "Bispo",
       "n": "Cavalo",
-      "cancel": "Cancelar"
+      "cancel": "Cancelar",
+      "z": "Amazona"
     },
     "named": {
       "p_w": "peão branco",
@@ -1084,7 +1099,13 @@
       "q_w": "dama branca",
       "q_b": "dama preta",
       "k_w": "rei branco",
-      "k_b": "rei preto"
+      "k_b": "rei preto",
+      "c_w": "chanceler branco",
+      "c_b": "chanceler preto",
+      "a_w": "arcebispo branco",
+      "a_b": "arcebispo preto",
+      "z_w": "Amazona branca",
+      "z_b": "Amazona preta"
     },
     "say": {
       "move": "{{who}}: {{san}}",
@@ -1160,6 +1181,47 @@
       "burning": "queimando"
     },
     "loadFailed": "A mesa não carregou. Recarregue a página para jogar.",
-    "reload": "Recarregar"
+    "reload": "Recarregar",
+    "kind": {
+      "p": "peão",
+      "n": "cavalo",
+      "b": "bispo",
+      "r": "torre",
+      "q": "dama",
+      "k": "rei",
+      "c": "chanceler",
+      "a": "arcebispo",
+      "z": "Amazona"
+    },
+    "choose": {
+      "label": "Escolher onde jogar {{card}}",
+      "count": "{{n}} de {{count}}",
+      "and": " e ",
+      "open": "{{label}}, pode ser escolhida",
+      "chosen": "{{label}}, escolhida",
+      "confirm": "Confirmar",
+      "cancel": "Cancelar",
+      "full": "Tire uma casa marcada antes de pôr outra",
+      "said": "{{square}} marcada, {{n}} de {{count}}",
+      "taken": "{{square}} desmarcada, {{n}} de {{count}}"
+    },
+    "offers": {
+      "label": "Transformações oferecidas",
+      "ask": "Escolha uma das transformações",
+      "one": "Escolha uma",
+      "becomes": "{{piece}} {{square}} vira",
+      "turns_one": "por {{count}} turno",
+      "turns_other": "por {{count}} turnos",
+      "forever": "para sempre"
+    },
+    "second": {
+      "name": "Mais um lance",
+      "line": "Sem captura nem xeque, ou encerre a vez",
+      "end": "Encerrar a vez"
+    },
+    "saving": {
+      "name": "Xeque-mate, com uma saída",
+      "line": "Só {{card}} salva o rei"
+    }
   }
 }

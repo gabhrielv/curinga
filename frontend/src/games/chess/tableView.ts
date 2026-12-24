@@ -14,6 +14,7 @@ const seen = new WeakMap<ChessView | ChessCardsView, TableView>()
 
 /** The same object for the same view, so effects that watch it run once. */
 export function tableView(view: ChessView | ChessCardsView): TableView {
+  if ('ten' in view) return view as TableView
   let out = seen.get(view)
   if (!out) seen.set(view, out = 'cards' in view ? fromTen(view) : fromThree(view))
   return out

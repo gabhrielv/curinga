@@ -8,6 +8,7 @@ import { SFX } from '../audio'
 import { bakeAll, type BakeJob } from '../render/bake'
 import { camera, DESK_ELEV, PHONE_DEPTH, PHONE_ELEV, setElevation, TABLE } from '../render/camera'
 import { Renderer, type Blob, type Frame, type Draw, type Ring, type Shadow, type Sprite, type SpriteDraw, type Vec3 } from '../render/Renderer'
+import { stepChoice } from './choosing'
 import { fracture } from './fracture'
 import {
   BOOK_AT, CELLS, CLOCK_AT, createState, FILES, GOLD, H_TYPE, ORDER,
@@ -209,7 +210,10 @@ export class ChessScene {
     st.spr = set
   }
 
-  pieceSprite(p: ScenePiece): Sprite { return this.st.spr[p.type + ':' + p.pose]! }
+  pieceSprite(p: ScenePiece): Sprite {
+    const { look, spr } = this.st, looked = look && p.state === 'board' && look.f === p.f && look.r === p.r
+    return spr[(looked ? look.type : p.type) + ':' + p.pose]!
+  }
 
   /* ---------------------------------------------------------------- layout and camera */
   layout(): void {
@@ -318,7 +322,7 @@ export class ChessScene {
   makePiece(type: PieceType, color: Color, f: number, r: number): ScenePiece {
     return {
       id: ++this.pid, type, color, f, r, x: f + 0.5, z: r + 0.5, y: 0, alpha: 1, vis: 1, burn: 0, gray: 0, lift: 0, dust: 0, frost: 0, frozen: false,
-      tintCol: [1, 1, 1], tintA: 0, rot: 0, sx: 1, sy: 1, dx: 0, state: 'board', pose: 'stand',
+      tintCol: [1, 1, 1], tintA: 0, rot: 0, sx: 1, sy: 1, dx: 0, dim: 0, state: 'board', pose: 'stand',
     }
   }
   at(f: number, r: number): ScenePiece | undefined {
@@ -541,7 +545,10 @@ export class ChessScene {
     const ter: number[] = []
     for (const t of st.terrain) ter.push(t.f, t.r, t.type, t.p)
     const mk: number[] = []
-    if (st.last) mk.push(st.last[0][0], st.last[0][1], 4, 1, st.last[1][0], st.last[1][1], 4, 1)
+    // while choosing, the last move's squares go down like the rest
+    const calm = 1 - st.pick.k
+    if (st.last) mk.push(st.last[0][0], st.last[0][1], 4, calm, st.last[1][0], st.last[1][1], 4, calm)
+    for (const l of st.lights) mk.push(l.f, l.r, 6, l.k)
     if (st.sel) mk.push(st.sel.f, st.sel.r, 1, 1)
     for (const m of st.legal) if (m.cap && !this.fogHides(m.r)) mk.push(m.f, m.r, 3, 1)
     if (st.check) mk.push(st.check.f, st.check.r, 5, st.check.k)
@@ -550,13 +557,13 @@ export class ChessScene {
     // and every other frame while lava or announced terrain is alive
     const q = (v: number, s: number) => Math.round(v / s)
     const key = AFF.map((v) => v.toFixed(2)).join(',') + '|' + st.dpr + '|' + q(lamp[0], 0.02) + ',' + q(lamp[2], 0.02) + ',' + q(st.lamp.i, 0.01) + '|' +
-      mk.join(',') + '|' + ter.map((v) => v.toFixed(3)).join(',') + '|' + st.post.dark.toFixed(3) + st.post.sweep.toFixed(3)
+      mk.join(',') + '|' + ter.map((v) => v.toFixed(3)).join(',') + '|' + st.post.dark.toFixed(3) + st.post.sweep.toFixed(3) + '|' + st.pick.bits.join(',') + ',' + st.pick.k.toFixed(2)
     const boardDirty = key !== st.boardKey
     st.boardKey = key
 
     const items: Draw[] = []
     const shadows: Shadow[] = [], blobs: Blob[] = [], reflections: SpriteDraw[] = [], rings: Ring[] = []
-    type Placed = { x: number; y: number; z: number; sx: number; sy: number; rot: number; alpha: number; dx?: number; k?: number; burn?: number; gray?: number; lift?: number; dust?: number; frost?: number; tintCol?: Vec3; tintA?: number }
+    type Placed = { x: number; y: number; z: number; sx: number; sy: number; rot: number; alpha: number; dx?: number; k?: number; burn?: number; gray?: number; lift?: number; dust?: number; frost?: number; dim?: number; tintCol?: Vec3; tintA?: number }
     const addPiece = (p: Placed, spr: Sprite, mat: number, extra: Partial<SpriteDraw> = {}): SpriteDraw => {
       const [u, v] = this.uvOf(p.x + (p.dx ?? 0), p.y, p.z)
       const cr = Math.cos(p.rot), sr = Math.sin(p.rot), k = (p.k ?? 1) / spr.scale
@@ -565,7 +572,7 @@ export class ChessScene {
       return {
         kind: 'sprite', spr, anchor: [u, v], axU: [cr * k * p.sx, sr * k * p.sx], axV: [-sr * k * p.sy, cr * k * p.sy], mat, light,
         alpha: p.alpha, burn: p.burn ?? 0, gray: p.gray ?? 0, lift: p.lift ?? 0, dust: p.dust ?? 0, frost: p.frost ?? 0,
-        tint: p.tintCol ? [...p.tintCol, p.tintA ?? 0] : [0, 0, 0, 0], axisPx, z: p.z, ...extra,
+        tint: p.dim ? [0.010, 0.020, 0.016, 0.66 * p.dim] : p.tintCol ? [...p.tintCol, p.tintA ?? 0] : [0, 0, 0, 0], axisPx, z: p.z, ...extra,
       }
     }
     const FR = st.fr
@@ -734,7 +741,7 @@ export class ChessScene {
     return {
       cam, inv, time: st.time, lamp, lampI: st.lamp.i, glyphs: this.glyphTex!,
       px: 1 / (Math.hypot(AFF[0]!, AFF[1]!) * st.dpr),
-      ter: new Float32Array(ter), marks, boardDark: P.dark, sweep: P.sweep, boardDirty,
+      ter: new Float32Array(ter), marks, pick: st.pick.bits, pickK: st.pick.k, boardDark: P.dark, sweep: P.sweep, boardDirty,
       boardAnim: st.terrain.some((t) => t.type !== 2), boardEvery: st.lowFx ? 3 : 2,
       flatsA, draws: items, blobs, shadows, reflections, rings, dots, piles,
       fog, fogHalf: fog > 0 ? 4.0 : -9, holes: new Float32Array(holes.slice(0, 64)), ice: new Float32Array(ice.slice(0, 24)),
@@ -796,6 +803,7 @@ export class ChessScene {
       const target = fogOn && p.color === this.opp && p.z >= 4 ? 0 : 1
       p.vis += (target - p.vis) * (st.reduced ? 1 : Math.min(1, rawDt * 5))
     }
+    stepChoice(this, rdt)
     if (!st.reduced) this.pieceEffects()
     if (this.r && st.layout && this.glyphTex) this.r.render(this.buildFrame())
     const dim = Math.max(st.post.spotK * 0.85, st.cere.v)
@@ -1139,6 +1147,12 @@ export class ChessScene {
     const onBoard = bx >= 0 && bx < 8 && bz >= 0 && bz < 8
     const fq: [number, number] | null = onBoard ? [Math.floor(bx), Math.floor(bz)] : null
     const occ = fq ? this.at(fq[0], fq[1]) : undefined
+    if (st.pick.on) {
+      const lit = (q: ScenePiece) => st.pick.lit.has(q.f + ':' + q.r)
+      const p = fq && st.pick.lit.has(fq.join(':')) ? undefined : this.pickPiece(X, Y, lit)
+      this.hud.tap(p ? [p.f, p.r] : fq)
+      return
+    }
     if (st.sel && fq && st.legal.some((m) => m.f === fq[0] && m.r === fq[1])) { this.hud.tap(fq); return }
     let p = occ && this.pickable(occ) ? occ : undefined
     if (!p && !occ) p = this.pickPiece(X, Y)
@@ -1190,12 +1204,12 @@ export class ChessScene {
     s.removeEventListener('pointerup', this.onUp)
     s.removeEventListener('pointercancel', this.onUp)
   }
-  /** The piece under the pointer by its sprite, front-most first (only where its image hangs over
-   * an empty square). */
-  private pickPiece(X: number, Y: number): ScenePiece | undefined {
+  /** The piece under the pointer by its sprite, front-most first, among those that `may` be taken (only
+   * where its image hangs over a square that is not one of them). */
+  private pickPiece(X: number, Y: number, may = this.pickable): ScenePiece | undefined {
     const L = this.st.layout
     if (!L) return undefined
-    const cands = this.st.pieces.filter((p) => p.state === 'board' && p.alpha > 0.5 && this.pickable(p)).sort((a, b) => a.z - b.z)
+    const cands = this.st.pieces.filter((p) => p.state === 'board' && p.alpha > 0.5 && may(p)).sort((a, b) => a.z - b.z)
     for (const p of cands) {
       const spr = this.pieceSprite(p)
       const S = L.S * this.st.cam.zoom
