@@ -9,6 +9,7 @@ from dataclasses import replace
 from app.engine.chess.board import BLACK, WHITE, Position
 from app.engine.chess.cards.base import ChessCard, Need, Step, update
 from app.engine.chess.movegen import attacked
+from app.engine.chess.sight import nameable, seen_board
 from app.engine.chess.state import ChessState, Effect
 from app.engine.core.rng import Rng
 from app.engine.core.types import SeatId
@@ -24,9 +25,11 @@ def near(a: int, b: int) -> bool:
     return max(abs(a // 8 - b // 8), abs(a % 8 - b % 8)) <= 1
 
 
-def open_squares(state: ChessState, beside: int | None = None) -> tuple[int, ...]:
-    """Empty squares with no terrain on them, live or announced, and never next to a king, but
-    for the king of colour ``beside``."""
+def open_squares(
+    state: ChessState, seat: SeatId | None = None, beside: int | None = None
+) -> tuple[int, ...]:
+    """The squares ``seat`` may cover: empty, seen by it, with no terrain on them, live or
+    announced, and never next to a king, but for the king of colour ``beside``."""
     pos = state.pos
     taken = set(pos.ice | pos.lava | pos.walls)
     for effect in state.effects:
@@ -35,7 +38,7 @@ def open_squares(state: ChessState, beside: int | None = None) -> tuple[int, ...
     kings = [k for color, k in enumerate(pos.kings) if k >= 0 and color != beside]
     return tuple(
         sq
-        for sq in range(64)
+        for sq in sorted(nameable(state, seat))
         if not pos.board[sq] and sq not in taken and not any(near(sq, k) for k in kings)
     )
 
@@ -91,8 +94,9 @@ class Ground(ChessCard):
 
     def need(self, state: ChessState, seat: SeatId | None, up: bool) -> Need:
         count = self.count_up if up else self.count
-        options = open_squares(state)
-        return Need(count, options, None, nearest(contest(state.pos, options), count))
+        options = open_squares(state, seat)
+        seen = replace(state.pos, board=seen_board(state, seat))
+        return Need(count, options, None, nearest(contest(seen, options), count))
 
     def draw(self, state: ChessState, rng: Rng) -> tuple[int, ...] | None:
         return draw_near_the_fight(state, rng, (self.count // 2, self.count - self.count // 2))

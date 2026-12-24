@@ -11,7 +11,7 @@ import pytest
 from app.engine.chess.board import WHITE, Position
 from app.engine.chess.cards.base import ChessCard, Need
 from app.engine.chess.rules11 import ChessRules11
-from app.engine.chess.state import Action, ChessState, Effect
+from app.engine.chess.state import Action, ChessState, Effect, Veil
 from app.engine.chess.turns import pick
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError, SeatId
@@ -180,6 +180,16 @@ def test_the_table_waits_while_a_board_card_is_on() -> None:
     state = replace(match11(G, fen, black=[BANNER]), chaos_steps=50)
     state = move11(G, card11(G, state, BANNER, "a4"), "h7h6")
     assert [e.owner for e in state.effects] == [1]
+
+
+def test_the_table_waits_while_a_seat_is_in_the_fog() -> None:
+    """It draws near the fight, so what it draws would tell where the hidden pieces are."""
+    fen = QUIET.replace("0 1", "0 8").replace(" w ", " b ")
+    state = replace(match11(G, fen), chaos_steps=50)
+    fogged = replace(state, veils=(Veil(0, 0, state.pos.board),))
+    assert [e.owner for e in move11(G, state, "h7h6").effects] == [None]
+    waits = move11(G, fogged, "h7h6")
+    assert waits.effects == () and waits.chaos_steps == 50
 
 
 def test_a_room_without_chaos_deals_and_draws_nothing() -> None:

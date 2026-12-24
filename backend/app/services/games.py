@@ -282,17 +282,19 @@ def _chess_clock_left(state: ChessState, seat: int) -> int | None:
 
 
 def _chess_stamp(action: ChessAction, seconds: float) -> ChessAction:
-    """Moves and flags carry the time since the turn began (rounded up, so a flag at the instant
+    """What ends a turn carries the time since it began (rounded up, so a flag at the instant
     the clock reaches zero is never a millisecond short); a client never sends it."""
-    if action.kind in ("move", "flag"):
+    if action.kind in ("move", "end_turn", "flag"):
         return replace(action, elapsed_ms=math.ceil(seconds * 1000))
     return action
 
 
 _CHESS_FIELDS: dict[str, tuple[str, ...]] = {
     "move": ("from", "to", "promotion", "elapsed_ms"),
+    "end_turn": ("elapsed_ms",),
     "flag": ("elapsed_ms",),
-    "play_card": ("index",),
+    "play_card": ("index", "squares"),
+    "choose": ("index",),
     "discard_card": ("index",),
 }
 
@@ -304,6 +306,9 @@ def _chess_to_json(action: ChessAction) -> dict[str, Any]:
             out["from"] = square_name(action.frm)
         elif name == "to":
             out["to"] = square_name(action.to)
+        elif name == "squares":
+            if action.squares:  # most cards ask for none
+                out["squares"] = [square_name(sq) for sq in action.squares]
         else:
             out[name] = getattr(action, name)
     return out
@@ -312,9 +317,12 @@ def _chess_to_json(action: ChessAction) -> dict[str, Any]:
 def _stored_square(data: Mapping[str, Any], name: str) -> int:
     if name not in data:
         return -1
-    text = _stored(data, name, str)
+    return _square(_stored(data, name, str), name)
+
+
+def _square(text: object, name: str) -> int:
     try:
-        return square(text)
+        return square(str(text))
     except ValueError:
         raise LogDecodeError(f"the stored {name!r} is not a square") from None
 
@@ -328,6 +336,9 @@ def _chess_from_json(data: Mapping[str, Any]) -> ChessAction:
         to=_stored_square(data, "to"),
         promotion=_stored(data, "promotion", str) if "promotion" in data else "",
         index=_stored(data, "index", int) if "index" in data else 0,
+        squares=tuple(_square(name, "squares") for name in _stored(data, "squares", list))
+        if "squares" in data
+        else (),
         elapsed_ms=_stored(data, "elapsed_ms", int) if "elapsed_ms" in data else 0,
     )
 
@@ -347,6 +358,7 @@ CHESS = GameAdapter(
     turn_key=lambda state: (
         state.phase is ChessPhase.PLAYING,
         len(state.history),
+        state.turns,  # the second move of a Pressa may be left out: no move, a new turn
         state.takebacks_used,
     ),
     clock_left=_chess_clock_left,

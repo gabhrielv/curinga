@@ -133,7 +133,9 @@ class Turns:
             squares=tuple(sorted(squares)),
             uids=tuple(uid for sq in sorted(squares) if (uid := board[sq] >> 6)),
         )
-        play = CardPlay(card.id, owner, len(state.history), effect.squares, up)
+        play = CardPlay(
+            card.id, owner, len(state.history), effect.squares, up, pieces=bool(effect.uids)
+        )
         state = replace(state, effects=(*state.effects, effect), plays=(*state.plays, play))
         if at > state.turns:
             where = [square_name(sq) for sq in effect.squares]
@@ -248,10 +250,11 @@ class Turns:
 
     def _draw(self, state: ChessState) -> Step:
         """The table's own card: only one that changes the board for both, with one move of
-        warning for each side, none while another is on, and never the same twice running."""
-        if state.pos.fullmove <= TABLE_QUIET or any(
-            self.card(e.card_id).board for e in state.effects
-        ):
+        warning for each side, none while another is on, and never the same twice running. It
+        waits for the Fog too: it draws near the fight, which would tell where the hidden
+        pieces are."""
+        on = any(self.card(e.card_id).board for e in state.effects)
+        if state.pos.fullmove <= TABLE_QUIET or on or state.veils:
             return state, ()
         rng = Rng.from_state(state.events_rng)
         steps = state.chaos_steps + 1

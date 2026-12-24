@@ -11,6 +11,7 @@ from app.engine.chess.cards.base import ChessCard, Need, Step, update
 from app.engine.chess.cards.ground import contest, draw_near_the_fight, nearest, open_squares
 from app.engine.chess.movegen import in_check, legal_moves
 from app.engine.chess.shelter import bits, lines_on, wall_sets, ways
+from app.engine.chess.sight import seen_board
 from app.engine.chess.state import ChessState, Effect
 from app.engine.core.rng import Rng
 from app.engine.core.types import SeatId
@@ -31,10 +32,11 @@ class Wall(ChessCard):
         count = 3 if up else 2
         pos = state.pos
         mine = None if seat is None else state.colors[seat]
-        options = open_squares(state, beside=mine)
+        options = open_squares(state, seat, beside=mine)
         if len(options) < count:
             return Need(count, options)
-        scores = contest(pos, options)
+        seen = replace(pos, board=seen_board(state, seat))
+        scores = contest(seen, options)
         if mine != pos.turn:
             return Need(count, options, None, nearest(scores, count))
         sets = wall_sets(pos, options, count)
@@ -44,7 +46,7 @@ class Wall(ChessCard):
                 sorted(sorted(options, key=lambda sq: (not useful >> sq & 1, -scores[sq]))[:MANY])
             )
             sets = wall_sets(pos, options, count)
-        return Need(count, options, sets, _suggest(pos, options, sets, scores, count))
+        return Need(count, options, sets, _suggest(seen, options, sets, scores, count))
 
     def draw(self, state: ChessState, rng: Rng) -> tuple[int, ...] | None:
         return draw_near_the_fight(state, rng, (1, 1))
@@ -80,7 +82,8 @@ def _suggest(
     scores: dict[int, int],
     count: int,
 ) -> tuple[int, ...]:
-    """The set nearest the fight; in check, first of all one that stops the check."""
+    """The set nearest the fight; in check, first of all one that stops the check. ``pos`` is
+    what the player sees of the board."""
     checks = lines_on(pos, pos.kings[pos.turn], 1 - pos.turn) if in_check(pos) else ()
     if sets is None:
         if not checks:
