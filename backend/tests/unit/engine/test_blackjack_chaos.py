@@ -274,7 +274,7 @@ def test_one_limit_a_round_for_the_table_and_it_ends_with_the_round() -> None:
     state = act(play(state, choice=25), "stand")
     assert R.playable_indices(state, 1) == ()
     state = act(state, "stand", 1)
-    assert R.target(state) == 21 and state.plays == () and state.scheduler.active == ()
+    assert R.target(state) == 21 and state.plays == () and state.active == ()
     assert state.last_round is not None
     assert [p.card_id for p in state.last_round.plays] == [MOVING_TARGET]
 
@@ -313,7 +313,7 @@ def test_a_curse_sits_in_the_next_15_cards_and_lasts_3_rounds_with_this_one() ->
     state = act(state, "stand")
     left = {}
     while state.round_no <= 4:
-        left[state.round_no] = [e.remaining for e in state.scheduler.active]
+        left[state.round_no] = [e.remaining for e in state.active]
         state = quick_round(state)
     assert left == {2: [2], 3: [1], 4: []}
 

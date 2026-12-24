@@ -1,7 +1,7 @@
 """The 21's chaos cards on their owner's own turn (wave 1 spec §11.2).
 
 Each seat is dealt cards during the match and plays them on its own turn: they act at once, spend
-no turn and are never announced. The collective ones (``COLLECTIVE``) stay in the scheduler's
+no turn and are never announced. The collective ones (``COLLECTIVE``) stay in the state's
 ``active`` events while they last and bend the table's rules through their hooks; the others mark
 only their owner's hand or seat.
 """
@@ -63,14 +63,14 @@ def start_round(
     """Before the bets of ``round_no``: the collective cards count down, then the deal."""
     facts: list[Fact] = []
     active: list[ActiveEvent] = []
-    for event in state.scheduler.active:
+    for event in state.active:
         if event.remaining > 1:
             active.append(replace(event, remaining=event.remaining - 1))
             continue
         facts.append(Fact("event_expired", {"card_id": event.card_id}))
         if event.card_id == CURSED_CARD:
             state = replace(state, curse_index=None)
-    state = replace(state, scheduler=replace(state.scheduler, active=tuple(active)), plays=())
+    state = replace(state, active=tuple(active), plays=())
     state, dealt = _deal_cards(rules, state, round_no)
     return state, facts + dealt
 
@@ -125,7 +125,7 @@ def _allowed(rules: BlackjackRules, state: BlackjackState, seat: SeatId, card_id
     if hand.bust_pending or card == BUST_INSURANCE:  # the insurance is for a bust, and only it
         return hand.bust_pending and card == BUST_INSURANCE
     if card in COLLECTIVE:
-        return all(event.card_id != card for event in state.scheduler.active)
+        return all(event.card_id != card for event in state.active)
     if card in FOR_A_HAND:
         return bool(_hands_for(state, seat, card))
     if card == WHITE_FLAG:
@@ -279,8 +279,7 @@ def _collective(rules: BlackjackRules, state: BlackjackState, made: ChaosPlay) -
         secret=secret,
         upgraded=made.upgraded,
     )
-    active = (*state.scheduler.active, event)
-    state = replace(state, scheduler=replace(state.scheduler, active=active))
+    state = replace(state, active=(*state.active, event))
     if made.card_id == CURSED_CARD:
         at = state.shoe_pos + secret["offset"]  # counted from the next card dealt
         if at < len(state.shoe):  # with fewer cards left the curse misses

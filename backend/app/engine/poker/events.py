@@ -1,14 +1,13 @@
 """The four poker chaos cards (spec F2 §4, revised 20/10/2026).
 
-Poker chaos is personal: the table never draws a card (trigger ``never``) and nothing goes through
-the scheduler. Each player is dealt cards into their own hand and plays them on their own turn;
-``rules.py`` resolves each one at once. These definitions are the catalog, the rarity the deal
-weighs and the i18n keys.
+Poker chaos is personal: the table never draws a card. Each player is dealt cards into their own
+hand and plays them on their own turn; ``rules.py`` resolves each one at once. These definitions
+are the catalog, the rarity the deal weighs and the i18n keys.
 """
 
 from __future__ import annotations
 
-from app.engine.events.catalog import ChaosCardDef, Rarity, Trigger, Upgrade, WhenPlayed
+from app.engine.events.catalog import ChaosCardDef, Rarity, Upgrade, WhenPlayed
 
 WILD_CARD = "poker.wild_card"
 INVERTED_HAND = "poker.inverted_hand"
@@ -27,7 +26,6 @@ POKER_CARDS: tuple[ChaosCardDef, ...] = (
         id=WILD_CARD,
         game="poker",
         rarity=Rarity.RARE,
-        trigger=Trigger("never"),
         duration=1,
         when_played=WhenPlayed.OWNER_BENEFITS,
         incompatible_with=frozenset({INVERTED_HAND}),
@@ -37,7 +35,6 @@ POKER_CARDS: tuple[ChaosCardDef, ...] = (
         id=INVERTED_HAND,
         game="poker",
         rarity=Rarity.RARE,
-        trigger=Trigger("never"),
         duration=1,
         when_played=WhenPlayed.SYMMETRIC,
         incompatible_with=frozenset({WILD_CARD}),
@@ -47,7 +44,6 @@ POKER_CARDS: tuple[ChaosCardDef, ...] = (
         id=SPY_CARD,
         game="poker",
         rarity=Rarity.COMMON,
-        trigger=Trigger("never"),
         duration=1,
         when_played=WhenPlayed.OWNER_BENEFITS,
         upgrade=Upgrade(),  # its behaviour is in rules.py
@@ -56,7 +52,6 @@ POKER_CARDS: tuple[ChaosCardDef, ...] = (
         id=THREE_CARDS,
         game="poker",
         rarity=Rarity.COMMON,
-        trigger=Trigger("never"),
         duration=1,
         when_played=WhenPlayed.OWNER_BENEFITS,
         upgrade=Upgrade(),  # its behaviour is in rules.py
@@ -69,7 +64,6 @@ WAVE1_POKER_CARDS: tuple[ChaosCardDef, ...] = tuple(
         id=card_id,
         game="poker",
         rarity=rarity,
-        trigger=Trigger("never"),
         duration=1,
         when_played=WhenPlayed.OWNER_BENEFITS,
         upgrade=Upgrade(),  # its behaviour is in rules.py

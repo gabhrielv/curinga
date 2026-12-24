@@ -51,7 +51,7 @@ def check_down(state: PokerState) -> PokerState:
 def test_the_three_cards_match_the_spec() -> None:
     rarities = {card: CATALOG.get(card).rarity.value for card in (SWAP, BURN, XRAY)}
     assert rarities == {SWAP: "common", BURN: "common", XRAY: "rare"}
-    assert all(CATALOG.get(card).trigger.kind == "never" for card in rarities)
+    assert not any(CATALOG.get(card).drawn for card in rarities)
     assert all(CATALOG.has(upgraded(card)) for card in rarities)
 
 

@@ -228,7 +228,7 @@ def deal(
             )
             for s in state.seats
         ),
-        scheduler=replace(state.scheduler, active=tuple(events)),
+        active=tuple(events),
     )
     if draft_turn:
         state = replace(state, draft=DraftState(turn=draft_turn))

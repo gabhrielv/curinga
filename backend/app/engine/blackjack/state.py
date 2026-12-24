@@ -9,9 +9,9 @@ from typing import Any, Literal
 
 from app.engine.core.rng import RngState
 from app.engine.core.types import SeatId
+from app.engine.events.catalog import ActiveEvent
 from app.engine.events.draft import DraftState
 from app.engine.events.modes import EventsMode as EventsMode  # re-exported for the 21
-from app.engine.events.scheduler import SchedulerState
 
 MAX_DECKS = 8  # bounds the shoe built on every reshuffle
 
@@ -160,7 +160,7 @@ class BlackjackState:
     shoe: tuple[str, ...]
     shoe_pos: int
     turn: tuple[SeatId, int] | None
-    scheduler: SchedulerState
+    active: tuple[ActiveEvent, ...]  # the collective cards at work, oldest first
     draft: DraftState
     deck_rng: RngState
     events_rng: RngState

@@ -84,7 +84,7 @@ def test_the_four_cards_match_the_spec() -> None:
     assert {c.id for c in CATALOG.for_game("poker")} == set(ORDER) | {
         c.id for c in WAVE1_POKER_CARDS
     }
-    assert {c.trigger.kind for c in POKER_CARDS} == {"never"}  # the table never draws one
+    assert not any(c.drawn for c in POKER_CARDS)  # the table never draws one
     assert {c.id: c.rarity.value for c in POKER_CARDS} == {
         WILD_CARD: "rare",
         INVERTED_HAND: "rare",
@@ -486,7 +486,7 @@ def test_the_view_hides_other_seats_cards_and_shows_counts() -> None:
 
 def test_the_view_has_no_legacy_keys() -> None:
     """Decision 6 is done: the table reads ``seats[].wild``, ``spies`` and ``events.active``, so
-    nothing of the scheduler (``events.pending``), the Draft, the doubled blinds, the discard, the
+    no announced event (``events.pending``), the Draft, the doubled blinds, the discard, the
     single Espiã or the table-wide wild is left anywhere in the view, a finished hand's included."""
     s = table([1000, 1000, 1000], button=0, chaos={1: (SPY_CARD,)}, events_mode=ON)
     s = play(act(s, 0, "call"), 1, target=2)  # SB 1 spies seat 2
