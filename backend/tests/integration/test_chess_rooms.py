@@ -45,12 +45,12 @@ async def seated(
 
 
 def my_turn(room: RoomRuntime, seat: int) -> bool:
-    """Whether the seat has something to do now: a move or a Metamorfose offer."""
+    """Whether the seat has something to do now: a move."""
     match = room.match
     if match is None or match.finished:
         return False
     legal = match.adapter.rules.legal_actions(match.state, seat)
-    return bool({"move", "metamorph"} & set(legal))
+    return "move" in legal
 
 
 async def move(
@@ -88,11 +88,7 @@ async def test_a_room_against_the_ai_plays_to_the_end(app: FastAPI, services: An
         await eventually(lambda: my_turn(room, 0) or bool(room.match and room.match.finished))
         if my_turn(room, 0):
             match = room.match
-            if "metamorph" in match.adapter.rules.legal_actions(match.state, 0):
-                await rooms.submit(
-                    conn, me, match.id, match.version, {"kind": "metamorph", "index": 0}
-                )
-            elif "discard_card" in match.adapter.rules.legal_actions(match.state, 0):
+            if "discard_card" in match.adapter.rules.legal_actions(match.state, 0):
                 await rooms.submit(
                     conn, me, match.id, match.version, {"kind": "discard_card", "index": 0}
                 )

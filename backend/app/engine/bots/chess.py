@@ -1,5 +1,5 @@
 """The chess bot's own brain (spec F3 §6): the opening book, then the minimax search, plus the
-choices around a move (Metamorfose offers, chaos cards). Stockfish, which plays the
+choice around a move (a chaos card). Stockfish, which plays the
 clean positions, is the service's job (it is I/O); this module stays pure: ``plan`` leaves a
 clean position out of the book to Stockfish, ``decide`` plays everything with our own search.
 
@@ -16,14 +16,9 @@ from app.engine.bots.chess_eval import LAVA_RISK, LOCK_COST, evaluate
 from app.engine.bots.chess_search import MATE, Pending, Searcher, Seen
 from app.engine.chess.analysis import Line
 from app.engine.chess.board import (
-    BISHOP,
     BK,
     BLACK,
     BQ,
-    KNIGHT,
-    MUTANT_PROMOTIONS,
-    ROOK,
-    STANDARD_PROMOTIONS,
     WHITE,
     WK,
     WQ,
@@ -34,7 +29,7 @@ from app.engine.chess.board import (
     square_name,
     to_fen,
 )
-from app.engine.chess.events import FOG, ICE, LAVA, METAMORPHOSIS, MUTATION, ROLE_SWAP
+from app.engine.chess.events import FOG, ICE, LAVA
 from app.engine.chess.movegen import Move, legal_moves, move_from_uci, pseudo_moves
 from app.engine.chess.openings import book_moves
 from app.engine.core.rng import Rng
@@ -65,7 +60,6 @@ LEVELS = {
 DEFAULT_LEVEL = "club"
 START_BOARD = "rnbqkbnrpppppppp" + "." * 32 + "PPPPPPPPRNBQKBNR"
 _RIGHTS = {"K": WK, "Q": WQ, "k": BK, "q": BQ}
-_ATOMS = {"n": KNIGHT, "b": BISHOP, "r": ROOK}
 
 
 def position_from_view(view: dict[str, Any]) -> Position:
@@ -84,18 +78,8 @@ def position_from_view(view: dict[str, Any]) -> Position:
             if remembered != color and not (memory[i] == their_king and king_seen):
                 ch = memory[i]
         board.append(0 if ch == "." else piece(WHITE if ch.isupper() else BLACK, ch.lower()))
-    for graft in view["marks"]["grafts"]:
-        sq = square(graft["square"])
-        extra = sum(_ATOMS[letter] for letter in graft["extra"])
-        p = board[sq]
-        board[sq] = piece(WHITE if (p >> 1) & 1 == WHITE else BLACK, _kind(p), 0, extra)
     cells = tuple(board)
     terrain = view["terrain"]
-    promotions = [STANDARD_PROMOTIONS, STANDARD_PROMOTIONS]
-    promotions[color] = me["promotions"]
-    for event in view["events"]["active"]:
-        if event["id"] == MUTATION and event["owner"] != me["seat"]:
-            promotions[1 - color] = MUTANT_PROMOTIONS
     return Position(
         board=cells,
         turn=color,
@@ -106,11 +90,9 @@ def position_from_view(view: dict[str, Any]) -> Position:
         kings=find_kings(cells),
         ice=frozenset(square(s) for s in terrain["ice"]),
         lava=frozenset(square(s) for s in terrain["lava"]),
-        promotions=(promotions[0], promotions[1]),
         locked=frozenset(square(s) for s in terrain.get("locked", ())),
         walls=frozenset(square(s) for s in terrain.get("walls", ())),
         promo_rows=_promo_rows(terrain),
-        shielded=frozenset(square(s) for s in view["marks"].get("shielded", ())),
     )
 
 
@@ -118,10 +100,6 @@ def _promo_rows(terrain: dict[str, Any]) -> tuple[int, int]:
     """The rows each side promotes on, from the ranks the view gives (Coroação moves them)."""
     ranks = terrain.get("promotion_ranks") or {"white": 8, "black": 1}
     return 8 - int(ranks["white"]), 8 - int(ranks["black"])
-
-
-def _kind(p: int) -> str:
-    return "pnbrqkca"[(p >> 2) & 7]
 
 
 def _board(text: str) -> tuple[int, ...]:
@@ -191,7 +169,7 @@ class AskStockfish:
 
 def is_clean(view: dict[str, Any]) -> bool:
     """What any chess engine understands: no event active or announced, no terrain, only the six
-    classical pieces with nothing grafted or temporary, and nobody in the Fog."""
+    classical pieces, and nobody in the Fog."""
     terrain, marks = view["terrain"], view["marks"]
     return (
         not view["events"]["active"]
@@ -199,7 +177,7 @@ def is_clean(view: dict[str, Any]) -> bool:
         and not view["fog"]["seats"]
         and not (terrain["lava"] or terrain["ice"])
         and not (terrain["announced"]["lava"] or terrain["announced"]["ice"])
-        and not (marks["burning"] or marks["temporary"] or marks["grafts"])
+        and not marks["burning"]
         and all(ch in ".pnbrqkPNBRQK" for ch in view["board"])
     )
 
@@ -243,12 +221,6 @@ def _search(view: dict[str, Any], pos: Position, level: str, rng: Rng) -> Move:
         lock_cost=LOCK_COST if spec.sees_ice else 0.0,
     )
     roots = _roots(view, seen_pos)
-    seat = view["you"]["seat"]
-    if view.get("haste", (False, False))[seat] and view.get("second_move") != seat:
-        # Pressa: the first move is chosen with the best second move after it
-        paired = Searcher(spec.budget, pending, seen=_seen(view)).best_pair(seen_pos, roots)
-        if paired is not None:
-            return paired
     move, score, ranked = searcher.best(seen_pos, roots)
     if spec.wobble and rng.randbelow(100) < spec.wobble:
         near = [m for m, s in ranked[:4] if s >= score - spec.margin]
@@ -256,45 +228,13 @@ def _search(view: dict[str, Any], pos: Position, level: str, rng: Rng) -> Move:
     return move
 
 
-def _choose_offer(view: dict[str, Any], level: str) -> int:
-    """Each offer is tried on the board and searched; the best one wins."""
-    pos = position_from_view(view)
-    offers = view["you"]["offers"]
-    budget = max(200, LEVELS.get(level, LEVELS[DEFAULT_LEVEL]).budget // max(1, len(offers)))
-    best, best_score = 0, -(10**9)
-    for i, offer in enumerate(offers):
-        sq = square(offer["square"])
-        extra = sum(_ATOMS[letter] for letter in offer["extra"])
-        board = list(pos.board)
-        board[sq] = piece(pos.turn, offer["to"], 0, extra)
-        trial = replace(pos, board=tuple(board))
-        moves = legal_moves(trial)
-        if not moves:
-            continue
-        _, score, _ = Searcher(budget, _pending(view)).best(trial, moves)
-        if score > best_score:
-            best, best_score = i, score
-    return best
-
-
 def _card_to_play(view: dict[str, Any], pos: Position, rng: Rng) -> int | None:
     """Card by card heuristics: chaos helps the side that is behind."""
     me = view["you"]
     standing = evaluate(pos)
-    pawns_near = any(
-        ch == ("P" if pos.turn == WHITE else "p")
-        and (i // 8 in (1, 2) if pos.turn == WHITE else i // 8 in (5, 6))
-        for i, ch in enumerate(view["board"])
-    )
     for index in me["playable_cards"]:
         card = me["chaos_hand"][index]
-        if (
-            (card == FOG and standing < -150)
-            or (card in (LAVA, ICE) and rng.randbelow(100) < 25)
-            or (card == MUTATION and pawns_near)
-            or (card == METAMORPHOSIS and standing < 0)
-            or (card == ROLE_SWAP and standing < -300)
-        ):
+        if (card == FOG and standing < -150) or (card in (LAVA, ICE) and rng.randbelow(100) < 25):
             return int(index)
     return None
 
@@ -320,8 +260,6 @@ def _decide(
         return None
     legal: list[str] = me["legal"]
     name = level or DEFAULT_LEVEL
-    if "metamorph" in legal:
-        return {"kind": "metamorph", "index": _choose_offer(view, name)}
     if "move" not in legal:
         return None
     pos = position_from_view(view)

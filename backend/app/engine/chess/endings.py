@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.engine.chess.board import color_of, extra_of, is_light, kind_of
+from app.engine.chess.board import color_of, is_light, kind_of
 
 
 def _others(board: tuple[int, ...]) -> list[tuple[int, int]]:
@@ -10,7 +10,7 @@ def _others(board: tuple[int, ...]) -> list[tuple[int, int]]:
 
 
 def _plain_minor(p: int) -> bool:
-    return kind_of(p) in "nb" and not extra_of(p)
+    return kind_of(p) in "nb"
 
 
 def insufficient(board: tuple[int, ...]) -> bool:
@@ -21,7 +21,7 @@ def insufficient(board: tuple[int, ...]) -> bool:
         return True
     if len(others) == 1 and _plain_minor(others[0][1]):
         return True
-    bishops = all(kind_of(p) == "b" and not extra_of(p) for _, p in others)
+    bishops = all(kind_of(p) == "b" for _, p in others)
     return bishops and len({is_light(sq) for sq, _ in others}) == 1
 
 

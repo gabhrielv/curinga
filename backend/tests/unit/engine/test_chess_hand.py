@@ -12,11 +12,7 @@ from app.engine.catalog import CATALOG
 from app.engine.chess.events import (
     FOG,
     ICE,
-    LATER_CHESS_CARDS,
     LAVA,
-    METAMORPHOSIS,
-    MUTATION,
-    ROLE_SWAP,
 )
 from app.engine.chess.rules import ChessRules
 from app.engine.chess.state import Action, ChessConfig, ChessState, HandRule
@@ -50,8 +46,6 @@ def test_chess_plays_only_lava_ice_and_fog() -> None:
     cards = {c.id: c for c in CATALOG.for_game("chess")}
     assert set(cards) == CARDS
     assert cards[LAVA].incompatible_with == {ICE}
-    assert {c.id for c in LATER_CHESS_CARDS} == {ROLE_SWAP, MUTATION, METAMORPHOSIS}
-    assert not any(CATALOG.has(c.id) for c in LATER_CHESS_CARDS)
 
 
 def test_chess_has_no_draft_and_no_chosen_events() -> None:

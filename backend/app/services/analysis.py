@@ -17,7 +17,7 @@ from app.core.config import Settings
 from app.db.repositories import rooms as repo
 from app.db.session import Database
 from app.engine.chess.analysis import PlyRecord, PositionEval, review
-from app.engine.chess.board import Position, extra_of, kind_of, square_name, to_fen
+from app.engine.chess.board import Position, kind_of, square_name, to_fen
 from app.engine.chess.state import ChessState
 from app.services.bots import BotRunner
 from app.services.runtime import RoomRuntime
@@ -159,4 +159,4 @@ def _clean(state: ChessState) -> bool:
     pos = state.pos
     if pos.lava or pos.ice or state.scheduler.active or state.scheduler.pending:
         return False
-    return all(not p or (kind_of(p) in "pnbrqk" and not extra_of(p)) for p in pos.board)
+    return all(not p or kind_of(p) in "pnbrqk" for p in pos.board)

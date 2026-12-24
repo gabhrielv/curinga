@@ -1,24 +1,17 @@
-"""The chess chaos cards and the golden rule (spec F3 §4). The three cards that wait for later
-(spec F3 §14) are played through a catalog that holds them."""
+"""The chess chaos cards and the golden rule (spec F3 §4)."""
 
 from __future__ import annotations
 
 from dataclasses import replace
 from typing import Any
 
-import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from app.engine.catalog import CATALOG
-from app.engine.chess import chaos
 from app.engine.chess.board import (
-    BISHOP,
     BLACK,
-    MUTANT_PROMOTIONS,
-    STANDARD_PROMOTIONS,
     WHITE,
-    atoms_of,
     from_fen,
     kind_of,
     square,
@@ -27,22 +20,16 @@ from app.engine.chess.board import (
 from app.engine.chess.events import (
     FOG,
     ICE,
-    LATER_CHESS_CARDS,
     LAVA,
-    METAMORPHOSIS,
-    MUTATION,
-    ROLE_SWAP,
     terrain_scores,
 )
 from app.engine.chess.movegen import legal_moves
 from app.engine.chess.rules import ChessRules, position_key
-from app.engine.chess.state import Action, ChessConfig, ChessState, Temp
+from app.engine.chess.state import Action, ChessConfig, ChessState
 from app.engine.core.rng import Rng
-from app.engine.core.types import EngineError
-from app.engine.events.catalog import ActiveEvent, Catalog
+from app.engine.events.catalog import ActiveEvent
 
-FULL = Catalog((*CATALOG.all(), *LATER_CHESS_CARDS))
-R = ChessRules(FULL)
+R = ChessRules()
 
 
 def at(fen: str, **config: Any) -> ChessState:
@@ -55,7 +42,7 @@ def announce(
     state: ChessState, card_id: str, owner: int | None = None, **params: Any
 ) -> ChessState:
     """Put an announced event in line: it activates at the next boundary (after black moves)."""
-    event = ActiveEvent(card_id, params, owner, FULL.get(card_id).duration)
+    event = ActiveEvent(card_id, params, owner, CATALOG.get(card_id).duration)
     return replace(
         state, scheduler=replace(state.scheduler, pending=(*state.scheduler.pending, event))
     )
@@ -76,21 +63,6 @@ def play(state: ChessState, moves: str) -> ChessState:
 def kind_at(state: ChessState, name: str) -> str:
     p = state.pos.board[square(name)]
     return kind_of(p) if p else ""
-
-
-def test_the_six_cards_of_08_10_keep_their_incompatibilities() -> None:
-    cards = {c.id: c for c in FULL.for_game("chess")}
-    assert set(cards) == {LAVA, ICE, ROLE_SWAP, FOG, MUTATION, METAMORPHOSIS}
-    assert cards[LAVA].incompatible_with == {ICE}
-    assert cards[ROLE_SWAP].incompatible_with == {METAMORPHOSIS}
-    assert [cards[c].duration for c in (LAVA, ICE, ROLE_SWAP, FOG, MUTATION, METAMORPHOSIS)] == [
-        4,
-        4,
-        3,
-        1,
-        6,
-        1,
-    ]
 
 
 # ----------------------------------------------------------------------------------------- Lava
@@ -277,43 +249,6 @@ def test_locked_pieces_belong_to_the_repetition_key() -> None:
     assert position_key(state.pos, state.scheduler) != position_key(locked.pos, state.scheduler)
 
 
-def test_a_role_swap_changes_black_at_the_boundary_and_white_one_ply_later() -> None:
-    state = announce(at("r3k3/8/8/8/8/8/8/4K2R w - - 0 1"), ROLE_SWAP, rolls=[0, 0, 0, 0])
-    state = play(state, "e1d1 e8d8")
-    assert kind_at(state, "a8") == "n" and kind_at(state, "h1") == "r"
-    state = play(state, "d1c1")  # the start of black's turn: now white's piece changes
-    assert kind_at(state, "h1") == "n"
-    assert R.view(state, 0)["marks"]["temporary"] == [
-        {"square": "a8", "turns": 3, "back": "r"},
-        {"square": "h1", "turns": 3, "back": "r"},
-    ]
-    state = play(state, "d8e8 c1d1 e8d8 d1c1 d8e8")  # three black turns: black's piece goes back
-    assert kind_at(state, "a8") == "r" and kind_at(state, "h1") == "n"
-    state = play(state, "c1d1")
-    assert kind_at(state, "h1") == "r"
-
-
-def test_a_role_swap_never_gives_check() -> None:
-    state = announce(at("4b2k/7p/8/8/8/8/P7/4K3 w - - 0 1"), ROLE_SWAP, rolls=[0, 1, 0, 0])
-    state = play(state, "e1e2 h8g8")
-    assert kind_at(state, "e8") == "n"  # a rook or queen on e8 would check the white king
-
-
-def test_a_temporary_piece_goes_back_and_a_pawn_on_the_last_rank_becomes_a_queen() -> None:
-    state = at("4k3/1B6/8/8/8/8/8/1B2K3 w - - 0 1")
-    up, home = (uid_of(state.pos.board[square(s)]) for s in ("b7", "b1"))
-    state = replace(state, temps=(Temp(up, "p", 0, 0), Temp(home, "p", 0, 0)))
-    back = state
-    for temp in state.temps:
-        back, _ = chaos.revert(back, temp)
-    assert kind_at(back, "b7") == "p" and kind_at(back, "b1") == "p"
-    on_top = at("1B2k3/8/8/8/8/8/8/4K3 w - - 0 1")
-    uid = uid_of(on_top.pos.board[square("b8")])
-    crowned, _ = chaos.revert(replace(on_top, temps=(Temp(uid, "p", 0, 0),)), Temp(uid, "p", 0, 0))
-    assert kind_at(crowned, "b8") == "q"
-
-
-# ---------------------------------------------------------------------------------------- Fog
 def test_in_the_fog_each_side_loses_only_the_other_side_s_half() -> None:
     state = announce(R.setup(ChessConfig(white=0), bytes(16)), FOG)
     state = play(state, "e2e4 d7d5")  # the Fog comes
@@ -378,66 +313,3 @@ def test_a_fog_played_from_a_hand_blinds_only_the_opponent() -> None:
 
 
 # ------------------------------------------------------------------------------------ Mutação
-def test_mutation_turns_promotions_into_two_of_rook_bishop_and_knight() -> None:
-    state = announce(at("4k3/1P6/8/8/8/8/8/4K3 w - - 0 1"), MUTATION)
-    state = play(state, "e1d1 e8d8")
-    assert state.pos.promotions == (MUTANT_PROMOTIONS, MUTANT_PROMOTIONS)
-    assert {m["promotion"] for m in R.view(state, 0)["you"]["moves"] if m["from"] == "b7"} == {
-        "c",
-        "a",
-        "q",
-    }
-    state = mv(state, "b7b8c")
-    assert kind_at(state, "b8") == "c"
-    mine = announce(at("4k3/1P6/8/8/8/8/8/4K3 w - - 0 1"), MUTATION, owner=1)
-    mine = play(mine, "e1d1 e8d8")
-    assert mine.pos.promotions == (STANDARD_PROMOTIONS, MUTANT_PROMOTIONS)
-
-
-# -------------------------------------------------------------------------------- Metamorfose
-def test_metamorphosis_deals_offers_that_must_be_chosen_before_moving() -> None:
-    state = announce(at("4k3/8/8/8/8/8/8/1NB1K3 w - - 0 1"), METAMORPHOSIS, rolls=[0] * 6)
-    state = play(state, "e1d1 e8d8")
-    offers = R.view(state, 0)["you"]["offers"]
-    assert [(o["kind"], o["square"], o["to"], o["extra"]) for o in offers] == [
-        ("swap", "b1", "b", ""),
-        ("graft", "b1", "n", "b"),
-        ("graft", "b1", "n", "r"),
-    ]
-    assert R.legal_actions(state, 0) == ("metamorph", "resign")
-    with pytest.raises(EngineError):
-        mv(state, "d1e1")
-    state = R.apply(state, Action("metamorph", 0, index=1)).state
-    knight = state.pos.board[square("b1")]
-    assert atoms_of(knight) & BISHOP and kind_of(knight) == "n"
-    state = mv(state, "b1a2")  # the grafted bishop's step
-    assert R.legal_actions(state, 1)[0] == "move"  # black had nothing to transform
-    state = play(state, "d8e8 a2b4 e8d8")
-    assert kind_at(state, "b4") == "n" and not atoms_of(state.pos.board[square("b4")]) & BISHOP
-
-
-def test_metamorphosis_never_offers_a_form_that_gives_check() -> None:
-    state = at("4k3/8/8/8/4N3/8/8/4K3 w - - 0 1")
-    offers = chaos.offers_for(state, WHITE)
-    assert ("graft", square("e4"), "n", 8) not in [
-        (o.kind, o.square, o.to, o.extra) for o in offers
-    ]
-    assert offers  # the other offers stay
-
-
-def test_a_metamorphosis_played_from_a_hand_serves_only_its_owner() -> None:
-    state = announce(
-        at("1n2k3/8/8/8/8/8/8/1NB1K3 w - - 0 1"), METAMORPHOSIS, owner=1, rolls=[0] * 6
-    )
-    state = play(state, "e1d1 e8d8")
-    assert R.view(state, 0)["you"]["offers"] == []
-    state = mv(state, "d1e1")
-    assert R.view(state, 1)["you"]["offers"]
-
-
-def test_a_temporary_pawn_that_promotes_keeps_its_promotion() -> None:
-    state = at("4k3/1P6/8/8/8/8/8/4K3 w - - 0 1")
-    uid = uid_of(state.pos.board[square("b7")])
-    state = replace(state, temps=(Temp(uid, "r", 0, 50),))
-    state = mv(state, "b7b8q")
-    assert state.temps == ()

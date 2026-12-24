@@ -324,7 +324,7 @@ export interface PokerView {
 export type Square = string
 export type ChessColor = 'white' | 'black'
 export type ChessActionKind =
-  | 'move' | 'metamorph' | 'play_card' | 'resign' | 'offer_draw' | 'accept_draw' | 'takeback'
+  | 'move' | 'play_card' | 'resign' | 'offer_draw' | 'accept_draw' | 'takeback'
 
 export interface ChessMoveView { from: Square; to: Square; lands: Square; capture: boolean; promotion: string | null }
 
@@ -349,8 +349,6 @@ export type ChessPly =
     fork: Square[]
     board: string
   }
-
-export interface ChessOfferView { kind: string; square: Square; from: string; to: string; extra: string; turns: number }
 
 export interface ChessView {
   game: 'chess'
@@ -379,38 +377,27 @@ export interface ChessView {
     locked: Square[]
     /** Muralha: squares no piece enters nor crosses (a knight jumps over them). */
     walls: Square[]
-    announced: { lava: Square[]; ice: Square[]; wall: Square[] }
+    announced: { lava: Square[]; ice: Square[] }
     /** The rank each side's pawns promote on: 8 and 1, or nearer under a Coroação. */
     promotion_ranks: { white: number; black: number }
   }
   marks: {
     burning: { square: Square; turns: number }[]
-    temporary: { square: Square; turns: number; back: string }[]
-    grafts: { square: Square; extra: string }[]
-    /** Escudo: pieces that cannot be captured. */
-    shielded: Square[]
   }
   fog: { seats: number[]; since: number | null }
-  /** Escudo: whose next moved piece gets shielded, by seat. */
-  shield_next: [boolean, boolean]
-  /** Pressa: whose next move is followed by a second one, by seat. */
-  haste: [boolean, boolean]
-  /** The seat making the second move of its Pressa now (it moves again), or null. */
-  second_move: number | null
   events: { active: ChaosEventView[]; pending: ChaosEventView[] }
   /** How cards reach a hand (spec F3 §4.1): dealt to two people every 15 full moves, one Ice card
    * for a person facing the AI, or none with the chaos off; ``next_deal`` is the full move. */
   hand: { rule: 'deal' | 'ice' | 'none'; next_deal: number | null }
   draw_offer: number | null
   result: { winners: number[]; reason: string } | null
-  seats: { seat: number; color: ChessColor; chaos_hand_size: number; chaos_hand: null; choosing: boolean }[]
+  seats: { seat: number; color: ChessColor; chaos_hand_size: number; chaos_hand: null }[]
   you: {
     seat: number
     color: ChessColor
     legal: ChessActionKind[]
     moves: ChessMoveView[]
     promotions: string
-    offers: ChessOfferView[]
     memory: string | null
     takeback: boolean
     chaos_hand: string[]
