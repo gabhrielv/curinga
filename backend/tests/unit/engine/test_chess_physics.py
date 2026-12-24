@@ -64,6 +64,32 @@ def test_a_pawn_cannot_step_or_double_step_through_a_wall() -> None:
     assert set(targets(walled("4k3/8/8/8/8/8/4P3/4K3 w - - 0 1", "e4"), "e2")) == {"e3"}
 
 
+def test_a_piece_on_the_ice_stops_before_a_wall() -> None:
+    """The slide needs a square to go to: without one the piece stays on the Ice, as at the edge
+    of the board or before a piece of its own (F3 spec §4.5)."""
+
+    def iced(fen: str, ice: str, wall: str) -> Position:
+        return replace(position(fen, ice=ice), walls=frozenset({square(wall)}))
+
+    rook = iced("4k3/8/8/8/8/8/8/R3K3 w - - 0 1", "a4", "a5")
+    assert targets(rook, "a1")["a4"] == "a4" and "a5" not in targets(rook, "a1")
+    assert targets(replace(rook, walls=frozenset()), "a1")["a4"] == "a5"
+    knight = iced("4k3/8/8/8/8/8/8/4K1N1 w - - 0 1", "f3", "f4")
+    assert targets(knight, "g1")["f3"] == "f3"
+    king = iced("4k3/8/8/8/8/8/8/4K3 w - - 0 1", "e2", "e3")
+    assert targets(king, "e1")["e2"] == "e2"
+    # a pawn that stops before the last row does not promote
+    pawn = iced("4k3/8/P7/8/8/8/8/4K3 w - - 0 1", "a7", "a8")
+    assert targets(pawn, "a6") == {"a7": "a7"}
+
+
+def test_the_ice_before_a_wall_may_be_the_kings_way_out_of_a_mate() -> None:
+    iced = position("3Rk3/3P1P2/8/B1N5/8/8/8/3QKR2 b - - 0 1", ice="e7")
+    assert in_check(iced) and not legal_moves(iced)  # the slide ends on e6, the knight's square
+    stopped = replace(iced, walls=frozenset({square("e6")}))
+    assert targets(stopped, "e8") == {"e7": "e7"}
+
+
 def test_a_king_never_steps_onto_a_wall_nor_castles_through_one() -> None:
     pos = walled("4k3/8/8/8/8/8/8/4K2R w K - 0 1", "f1 d2")
     assert set(targets(pos, "e1")) == {"d1", "e2", "f2"}
