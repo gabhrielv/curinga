@@ -9,9 +9,9 @@ from dataclasses import replace
 
 from app.engine.chess.board import BLACK, WHITE, color_of, kind_of, square_name
 from app.engine.chess.cards import CHESS_DECK, ChessCard, Need, Step
-from app.engine.chess.cards.base import drop, square_of, update
-from app.engine.chess.movegen import Move, burn, exposed, in_check, legal_moves
-from app.engine.chess.state import FOREVER, CardPlay, ChessState, Effect
+from app.engine.chess.cards.base import drop, update
+from app.engine.chess.movegen import Move, burn, exposed, in_check, keep_shields, legal_moves
+from app.engine.chess.state import FOREVER, CardPlay, ChessState, Effect, Offer
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError, Fact, SeatId
 from app.engine.events.catalog import RARITY_WEIGHT, base_id, is_upgraded
@@ -64,6 +64,10 @@ class Turns:
         card = self.card(card_id)
         if self.seat_to_move(state) != seat:
             return "not_your_turn"
+        if self.offers(state):
+            return "choosing"
+        if state.pos.second:
+            return "second_move"
         if self.mated(state) and not card.saves:
             return "only_a_save"
         if card.id in state.played:
@@ -119,13 +123,12 @@ class Turns:
         up: bool = False,
     ) -> Step:
         """The card is on the table: announced, or acting now when its turn is this one."""
-        lasts = card.lasts(up)
         board = state.pos.board
         effect = Effect(
             card_id=card.id,
             owner=owner,
             at=at,
-            until=at + 2 * lasts if lasts else FOREVER,
+            until=card.until(at, up),
             upgraded=up,
             squares=tuple(sorted(squares)),
             uids=tuple(uid for sq in sorted(squares) if (uid := board[sq] >> 6)),
@@ -154,14 +157,27 @@ class Turns:
             if effect in state.effects:
                 state, more = self.card(effect.card_id).moved(state, effect, move, seat)
                 facts += more
-        return self._forget_lost(state), tuple(facts)
+        return self._settle(state), tuple(facts)
 
-    def _forget_lost(self, state: ChessState) -> ChessState:
-        """A live card that marks pieces is over when none of them is left."""
+    def _settle(self, state: ChessState) -> ChessState:
+        """Shields break on pieces that now give check, and the cards that are done leave."""
+        if state.pos.shielded:
+            state = replace(state, pos=keep_shields(state.pos))
         for effect in self.live(state):
-            if effect.uids and all(square_of(state.pos, uid) < 0 for uid in effect.uids):
+            if self.card(effect.card_id).over(state, effect):
                 state = drop(state, effect)
         return state
+
+    # ------------------------------------------------------------------- picking an offer
+    def offers(self, state: ChessState) -> tuple[Offer, ...]:
+        """What the side to move has to pick from before it moves."""
+        return next((e.offers for e in state.effects if e.offers), ())
+
+    def choose(self, state: ChessState, index: int) -> Step:
+        effect = next((e for e in state.effects if e.offers), None)
+        if effect is None or not 0 <= index < len(effect.offers):
+            raise EngineError("ILLEGAL_ACTION", "no such offer")
+        return self.card(effect.card_id).chosen(state, effect, index)
 
     # ------------------------------------------------------------------- the turn begins
     def begin_turn(self, state: ChessState) -> Step:
@@ -180,6 +196,7 @@ class Turns:
             if effect.at == state.turns:
                 state, more = self._start(state, effect)
                 facts += more
+        state = self._settle(state)
         if state.pos.turn == WHITE and state.config.events_mode is not EventsMode.OFF:
             state, more = self._draw(state)
             facts += more
@@ -209,7 +226,7 @@ class Turns:
             Fact("piece_burned", {"color": color, "piece": kind, "square": sq})
             for sq, (color, kind) in zip(gone, lost, strict=True)
         )
-        return self._forget_lost(replace(state, pos=pos, burned=(*state.burned, *lost))), facts
+        return replace(state, pos=pos, burned=(*state.burned, *lost)), facts
 
     # --------------------------------------------------------------- where cards come from
     def deal(self, state: ChessState, count: int = 1) -> Step:

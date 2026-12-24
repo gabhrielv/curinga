@@ -133,7 +133,7 @@ class ChessCard:
 - `cards.CHESS_DECK: tuple[ChessCard, ...]`.
 - A start or an end that would give check by itself waits for the next turn of its side. `Turns` applies this rule to every card, so no card writes it.
 - `turns.py`, class `Turns(deck)`: `card(card_id) -> ChessCard`, `begin_turn(state) -> Step` (decision 2), `play(state, seat, index, squares) -> Step`, `after_move(state, seat, move) -> Step`, `blocked(state, seat, index) -> str | None`, `needs(state, seat) -> tuple[Need, ...]`, `rescue(state) -> bool`, `deal(state, count) -> Step`, `turns_left(state, effect) -> int`.
-- Reasons, in this order: `not_your_turn`, `second_move`, `only_a_save` (checkmate: only a card with `saves`), `same_card` (this turn), `announced`, `terrain`, `already_on` (this card is live: for both sides when it is announced, else my own), `no_choice`, then the card's own.
+- Reasons, in this order: `not_your_turn`, `choosing` (offers wait for a pick), `second_move`, `only_a_save` (checkmate: only a card with `saves`), `same_card` (this turn), `announced`, `terrain`, `already_on` (this card is live: for both sides when it is announced, else my own), `no_choice`, then the card's own.
 - `ChessState.effects: tuple[Effect, ...]`, `played: tuple[str, ...]` (this turn), `plays: tuple[CardPlay, ...]` with `CardPlay(card_id, seat, ply, squares, upgraded)`, `chaos_steps: int`, `last_drawn: str`.
 - `Action.squares: tuple[int, ...]`; `play_card` takes `"squares": ["e4", …]`; a set the card does not offer is `CARD_NOT_PLAYABLE`.
 - `ChessRules11(deck: tuple[ChessCard, ...] = CHESS_DECK)`.
@@ -182,9 +182,14 @@ def test_upgrades()                                                          # t
 
 ### Task 3: The five personal cards
 
-**Files:** Create `cards/shield.py`, `haste.py`, `mutation.py`, `metamorphosis.py`, `fog.py`; Modify `turns.py`, `rules11.py`, `state.py`; Test: `backend/tests/unit/engine/test_chess_personal_cards.py`
+**Files:** Create `cards/shield.py`, `haste.py`, `mutation.py`, `metamorphosis.py`, `fog.py`; Modify `turns.py`, `rules11.py`, `state.py`; Test: `backend/tests/unit/engine/test_chess_personal_cards.py`, `backend/tests/property/test_chess_deck_properties.py`
 
-**Interfaces — Produces:** `ChessState.offers: tuple[Offer, ...]` with `Offer(square, to, turns)` and the action `choose {index}`; the action `end_turn` (between the two moves of a Pressa only); `state.hasting: SeatId | None`. A card asks for offers by returning them from `start` in `state.offers`, so another card may do it too.
+**Interfaces — Produces:**
+- `Effect.offers: tuple[Offer, ...]` with `Offer(square, to, turns)`, and the action `choose {index}`, which must come before the move. A card asks for offers by putting them in its effect in `start`, and gets the pick in the hook `chosen(state, effect, index) -> Step`; `Turns.offers(state)` reads them.
+- `Position.second: int` (0, `QUIET_SECOND`, `FREE_SECOND`): the side to move plays the second of its two moves. The move generator applies its limits, so every reader of `legal_moves` does too. The action `end_turn` exists only then.
+- `Position.early: tuple[int, int]`: the promotion row of one colour's next promotion (Mutação upgraded).
+- `ChessState.veils: tuple[Veil, ...]` with `Veil(seat, since, board)`: who does not see the other half, and from which move on. Both sides may have one.
+- Two more hooks with defaults: `until(at, up) -> int` (when it ends) and `over(state, effect) -> bool` (done before its time).
 
 - [ ] **Step 1: Write the failing tests**, each for both colours:
 
@@ -209,7 +214,7 @@ def test_upgrades()
 
 ### Task 4: The view and the tests every card passes
 
-**Files:** Create `backend/app/engine/chess/view11.py`; Modify `rules11.py`, `backend/app/services/games.py` (`_CHESS_FIELDS`, squares to and from JSON); Test: `backend/tests/unit/engine/test_chess_deck.py`, `backend/tests/property/test_chess_deck_properties.py`, `backend/tests/adversarial/test_hidden_info.py`
+**Files:** Create `backend/app/engine/chess/view11.py`; Modify `rules11.py`, `backend/app/services/games.py` (`_CHESS_FIELDS`, squares to and from JSON); Test: `backend/tests/unit/engine/test_chess_deck.py`, the properties of Task 3, `backend/tests/adversarial/test_hidden_info.py`
 
 **Interfaces — Produces**, on top of today's view without `events`, `haste`, `shield_next`, `marks` and `terrain.announced`:
 

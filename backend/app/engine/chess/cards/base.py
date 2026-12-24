@@ -15,7 +15,7 @@ from typing import Any, ClassVar
 
 from app.engine.chess.board import Position, uid_of, with_kind
 from app.engine.chess.movegen import Move
-from app.engine.chess.state import ChessState, Effect
+from app.engine.chess.state import FOREVER, ChessState, Effect
 from app.engine.core.rng import Rng
 from app.engine.core.types import Fact, SeatId
 from app.engine.events.catalog import Rarity
@@ -77,7 +77,7 @@ class ChessCard:
 
     # ------------------------------------------------------------------- what it changes
     def change(self, pos: Position, effect: Effect) -> Position:
-        """The board with the card acting on it."""
+        """The board with the card acting on it, as its player's turn begins or goes on."""
         return pos
 
     def undo(self, pos: Position, effect: Effect) -> Position:
@@ -92,11 +92,22 @@ class ChessCard:
         """After each move while it is live."""
         return state, ()
 
+    def chosen(self, state: ChessState, effect: Effect, index: int) -> Step:
+        """Its player picked one of ``effect.offers``."""
+        return drop(state, effect), ()
+
     def end(self, state: ChessState, effect: Effect) -> Step:
         return replace(state, pos=self.undo(state.pos, effect)), ()
 
-    def lasts(self, up: bool) -> int:
-        return self.turns if not up or self.turns_up is None else self.turns_up
+    # -------------------------------------------------------------------- how long it lasts
+    def until(self, at: int, up: bool) -> int:
+        """The turn at whose start it ends, for a card that starts at ``at``."""
+        turns = self.turns if not up or self.turns_up is None else self.turns_up
+        return at + 2 * turns if turns else FOREVER
+
+    def over(self, state: ChessState, effect: Effect) -> bool:
+        """Is it done before its time? A card that marks pieces is, once none of them is left."""
+        return bool(effect.uids) and all(square_of(state.pos, uid) < 0 for uid in effect.uids)
 
 
 # ------------------------------------------------------------------ what the cards share

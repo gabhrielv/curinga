@@ -99,6 +99,9 @@ def is_light(sq: int) -> bool:
     return (sq // 8 + sq % 8) % 2 == 0
 
 
+QUIET_SECOND, FREE_SECOND = 1, 2  # Position.second
+
+
 @dataclass(frozen=True, slots=True)
 class Position:
     """What the move generator needs: pieces, the side to move, castling, en passant, the
@@ -121,6 +124,11 @@ class Position:
     # the row each colour's pawn promotes on, white at or before it (row 0 = rank 8), black at
     # or after it; Coroação moves them in
     promo_rows: tuple[int, int] = (0, 7)
+    # the same row for one colour's next promotion alone (Mutação upgraded)
+    early: tuple[int, int] = (0, 7)
+    # Pressa: the side to move plays the second of its two moves, which gives no check and, but
+    # for ``FREE_SECOND``, takes nothing
+    second: int = 0
     # Escudo: squares of pieces that cannot be captured (they still attack and give check)
     shielded: frozenset[int] = field(default_factory=frozenset)
 
