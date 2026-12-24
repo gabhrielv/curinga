@@ -80,27 +80,27 @@ def test_perft_is_unchanged()                                      # the existin
 ### Task 2: The contract, the turn and the board cards
 
 **Files:**
-- Create: `backend/app/engine/chess/cards/__init__.py` (the list), `cards/base.py`, `cards/lava.py`, `ice.py`, `wall.py`, `coronation.py`, `role_swap.py`; `backend/app/engine/chess/turns.py`; `backend/app/engine/chess/rules11.py`; `backend/tests/unit/engine/test_chess_deck.py`, `test_chess_turns.py`, `test_chess_board_cards.py`
+- Create: `backend/app/engine/chess/cards/__init__.py` (the list), `cards/base.py`, `cards/ground.py` (what Lava and Gelo share), `cards/lava.py`, `ice.py`, `wall.py`, `coronation.py`, `role_swap.py`; `backend/app/engine/chess/shelter.py` (which walls leave a move); `backend/app/engine/chess/turns.py`; `backend/app/engine/chess/rules11.py`; `backend/tests/unit/engine/test_chess_shelter.py`, `test_chess_turns.py`, `test_chess_board_cards.py`
 - Modify: `chess/rules.py` (only to give the chaos seams a method each), `chess/state.py`
 
 **Interfaces — Produces:**
 
 ```python
-# cards/base.py
+# state.py (Effect and CardPlay live with the state, so that the cards can import it)
 FOREVER = 1 << 30
 
 @dataclass(frozen=True, slots=True)
 class Effect:
     card_id: str                    # always the base id
     owner: SeatId | None            # None: drawn by the table
-    color: int                      # whose turns it counts (white's for the table's)
-    at: int                         # plies at which it starts; announced until then
+    at: int                         # the turn it starts at (ChessState.turns); announced until then
     until: int = FOREVER
     upgraded: bool = False
     squares: tuple[int, ...] = ()   # what was picked, or drawn by the table
     uids: tuple[int, ...] = ()      # the pieces it marks
     data: tuple[int, ...] = ()      # the card's own
 
+# cards/base.py
 @dataclass(frozen=True, slots=True)
 class Need:
     count: int = 0                                      # squares to pick; 0 asks nothing
@@ -117,20 +117,23 @@ class ChessCard:
     at_once: ClassVar[bool] = True      # played from a hand, it acts in this move
     terrain: ClassVar[bool] = False     # refuses another live terrain that is not a wall
     saves: ClassVar[bool] = False       # may answer a checkmate
+    uncovers: ClassVar[bool] = False    # its end may uncover a check on the side to move
     turns: ClassVar[int] = 0            # 0: no expiry
     turns_up: ClassVar[int | None] = None
     def need(self, state: ChessState, seat: SeatId | None, up: bool) -> Need
     def blocked(self, state: ChessState, seat: SeatId) -> str | None    # the card's own reason
+    def draw(self, state: ChessState, rng: Rng) -> tuple[int, ...] | None   # the table's own pick
     def change(self, pos: Position, effect: Effect) -> Position         # its physics
     def undo(self, pos: Position, effect: Effect) -> Position
     def start(self, state: ChessState, effect: Effect, rng: Rng) -> Step   # default: change()
     def moved(self, state: ChessState, effect: Effect, move: Move, seat: SeatId) -> Step
-    def end(self, state: ChessState, effect: Effect) -> Step | None     # default: undo(); None waits a turn
+    def end(self, state: ChessState, effect: Effect) -> Step            # default: undo()
 ```
 
-- `cards.CHESS_DECK: tuple[ChessCard, ...]`; `cards.card(card_id: str) -> ChessCard`; `cards.definitions() -> tuple[ChaosCardDef, ...]` for the global catalog.
-- `turns.py`: `begin_turn(state) -> Step` (decision 2), `play(state, seat, index, squares) -> Step`, `after_move(state, seat, move) -> Step`, `blocked(state, seat, index) -> str | None`, `needs(state, seat) -> tuple[Need, ...]`, `rescue(state) -> bool`, `deal(state, count) -> Step`, `turns_left(state, effect) -> int`.
-- Reasons, in this order: `not_your_turn`, `second_move`, `only_a_save` (checkmate: only a card with `saves`), `same_card` (this turn), `announced`, `terrain`, `own_up` (my own of this card still live), `no_choice`, then the card's own.
+- `cards.CHESS_DECK: tuple[ChessCard, ...]`.
+- A start or an end that would give check by itself waits for the next turn of its side. `Turns` applies this rule to every card, so no card writes it.
+- `turns.py`, class `Turns(deck)`: `card(card_id) -> ChessCard`, `begin_turn(state) -> Step` (decision 2), `play(state, seat, index, squares) -> Step`, `after_move(state, seat, move) -> Step`, `blocked(state, seat, index) -> str | None`, `needs(state, seat) -> tuple[Need, ...]`, `rescue(state) -> bool`, `deal(state, count) -> Step`, `turns_left(state, effect) -> int`.
+- Reasons, in this order: `not_your_turn`, `second_move`, `only_a_save` (checkmate: only a card with `saves`), `same_card` (this turn), `announced`, `terrain`, `already_on` (this card is live: for both sides when it is announced, else my own), `no_choice`, then the card's own.
 - `ChessState.effects: tuple[Effect, ...]`, `played: tuple[str, ...]` (this turn), `plays: tuple[CardPlay, ...]` with `CardPlay(card_id, seat, ply, squares, upgraded)`, `chaos_steps: int`, `last_drawn: str`.
 - `Action.squares: tuple[int, ...]`; `play_card` takes `"squares": ["e4", …]`; a set the card does not offer is `CARD_NOT_PLAYABLE`.
 - `ChessRules11(deck: tuple[ChessCard, ...] = CHESS_DECK)`.
@@ -173,7 +176,7 @@ def test_upgrades()                                                          # t
 ```
 
 - [ ] **Step 2:** run → FAIL.
-- [ ] **Step 3: Implement.** For the Muralha's `sets`: out of check, each square stops the legal moves that land on it or cross it, so a pair needs a full test only when together they stop them all; `None` when no pair does. In check, only pairs with a square between my king and an attacker can help, each tested up to its first legal move. Budget: 0.2 s for the worst position of the property run.
+- [ ] **Step 3: Implement.** For the Muralha's `sets`, one pass over the moves answers for every set of walls: a move is legal behind the walls when none stands in its way and each line of attack left on the king has one (`shelter.py`), checked against the board itself in random positions; `None` when every set leaves a move. Budget: 0.2 s for the worst position.
 - [ ] **Step 4:** run → PASS; version 10 untouched.
 - [ ] **Step 5: Commit** `feat(chess): cards that describe themselves, the turn that runs them and the five board cards`
 

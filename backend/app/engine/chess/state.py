@@ -83,6 +83,36 @@ class Result:
     # | agreement | time_vs_material
 
 
+FOREVER = 1 << 30
+
+
+@dataclass(frozen=True, slots=True)
+class Effect:
+    """A chaos card on the board, announced or live (wave 1 spec §12). Time is counted in turns
+    begun by either side (``ChessState.turns``), and both ends are the start of a turn of the
+    side whose turns the card counts."""
+
+    card_id: str  # always the base id
+    owner: SeatId | None  # None: drawn by the table
+    at: int  # the turn it starts at: announced until then
+    until: int = FOREVER  # the turn it ends at
+    upgraded: bool = False
+    squares: tuple[int, ...] = ()  # what was picked, or drawn by the table
+    uids: tuple[int, ...] = ()  # the pieces it marks
+    data: tuple[int, ...] = ()  # the card's own
+
+
+@dataclass(frozen=True, slots=True)
+class CardPlay:
+    """A card as it entered the match, for the score book and the table."""
+
+    card_id: str
+    seat: SeatId | None  # None: the table drew it
+    ply: int  # the moves made before it
+    squares: tuple[int, ...] = ()
+    upgraded: bool = False
+
+
 @dataclass(frozen=True, slots=True)
 class ChessState:
     config: ChessConfig
@@ -109,6 +139,14 @@ class ChessState:
     fog: tuple[SeatId, ...] = ()  # seats in the Fog
     fog_since: int = -1  # plies when the Fog came
     fog_board: tuple[int, ...] = ()  # the board as everyone last saw it before the Fog
+    # Rules version 11 (wave 1 spec §12): the ten cards.
+    turns: int = 0  # turns begun by either side since the first (a Pressa's two moves are one)
+    effects: tuple[Effect, ...] = ()
+    played: tuple[str, ...] = ()  # the cards played this turn, by base id
+    plays: tuple[CardPlay, ...] = ()
+    chaos_steps: int = 0  # full moves the table has waited to draw
+    last_drawn: str = ""  # the last card the table drew
+    began: ChessState | None = None  # this turn's start, for the takeback
 
 
 ActionKind = Literal[
@@ -131,4 +169,5 @@ class Action:
     to: int = -1
     promotion: str = ""
     index: int = 0  # a chaos card in my hand
+    squares: tuple[int, ...] = ()  # what I picked for it
     elapsed_ms: int = 0  # set by the server from its own clock, never by a client

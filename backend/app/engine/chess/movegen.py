@@ -160,7 +160,7 @@ def _attacked_walled(board: tuple[int, ...], sq: int, by: int, walls: frozenset[
     return False
 
 
-def _between(frm: int, to: int) -> range:
+def between(frm: int, to: int) -> range:
     """The squares strictly between two squares on one rank, file or diagonal."""
     dr, df = _sign(to // 8 - frm // 8), _sign(to % 8 - frm % 8)
     step = dr * 8 + df
@@ -179,7 +179,7 @@ def _walled(pos: Position, moves: list[Move]) -> list[Move]:
             empty = next(c[5] for c in CASTLES if c[1] == m.frm and c[2] == m.to)
             if walls.intersection(empty):
                 continue
-        elif not m.flags & JUMP and any(t in walls for t in _between(m.frm, m.to)):
+        elif not m.flags & JUMP and any(t in walls for t in between(m.frm, m.to)):
             continue
         out.append(m)
     return out
@@ -445,7 +445,7 @@ def _hits(board: tuple[int, ...], sq: int, target: int, walls: frozenset[int]) -
     straight = dr == 0 or df == 0
     if not atoms & (ROOK if straight else BISHOP) or not (straight or abs(dr) == abs(df)):
         return False
-    return not any(board[t] or t in walls for t in _between(sq, target))
+    return not any(board[t] or t in walls for t in between(sq, target))
 
 
 def make(pos: Position, move: Move) -> Position:
