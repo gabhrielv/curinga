@@ -22,10 +22,11 @@ class Shield(ChessCard):
     def moved(self, state: ChessState, effect: Effect, move: Move, seat: SeatId) -> Step:
         if effect.uids:
             return state, ()  # it is on a piece already, and goes with it
-        pos = state.pos
-        state, _ = update(state, effect, uids=(uid_of(pos.board[move.lands]),))
-        pos = replace(pos, shielded=pos.shielded | {move.lands})
-        return replace(state, pos=keep_shields(pos)), ()
+        state, _ = update(state, effect, uids=(uid_of(state.pos.board[move.lands]),))
+        return replace(state, pos=self.carry(state.pos, move, effect.upgraded)), ()
+
+    def carry(self, pos: Position, move: Move, up: bool) -> Position:
+        return keep_shields(replace(pos, shielded=pos.shielded | {move.lands}))
 
     def undo(self, pos: Position, effect: Effect) -> Position:
         return replace(pos, shielded=pos.shielded - {square_of(pos, uid) for uid in effect.uids})

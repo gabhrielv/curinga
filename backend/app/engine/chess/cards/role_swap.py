@@ -8,7 +8,9 @@ from app.engine.chess.board import KINDS, VALUES, Position, color_of, kind_of, u
 from app.engine.chess.cards.base import (
     ChessCard,
     Need,
+    Reading,
     Step,
+    Wish,
     drop,
     marked,
     square_of,
@@ -23,6 +25,7 @@ from app.engine.core.types import Fact, SeatId
 from app.engine.events.catalog import Rarity
 
 FORMS = "nbr"
+TRIED = 4  # how many pairs the AI compares
 
 
 class RoleSwap(ChessCard):
@@ -84,6 +87,19 @@ class RoleSwap(ChessCard):
             for sq, was, now in zip(found, forms, reversed(forms), strict=True)
         )
         return replace(state, pos=self.change(pos, effect)), facts
+
+    def reads(self, r: Reading, need: Need) -> Wish | None:
+        """Of the pairs that trade up, the one that is still best after their answer. It lasts a
+        few turns only, so it counts for half."""
+        board = r.pos.board
+
+        def trade(pair: tuple[int, ...]) -> int:
+            ours, theirs = pair if color_of(board[pair[0]]) == r.color else pair[::-1]
+            return VALUES[kind_of(board[theirs])] - VALUES[kind_of(board[ours])]
+
+        up = sorted((p for p in need.sets or () if trade(p) > 0), key=trade, reverse=True)
+        wishes = [Wish(r.gain(self, pair) // 2, pair) for pair in up[:TRIED]]
+        return max(wishes, key=lambda wish: wish.gain, default=None)
 
 
 def _swapped(pos: Position, a: int, b: int) -> Position:

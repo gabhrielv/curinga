@@ -452,7 +452,7 @@ def _hits(board: tuple[int, ...], sq: int, target: int, walls: frozenset[int]) -
     straight = dr == 0 or df == 0
     if not atoms & (ROOK if straight else BISHOP) or not (straight or abs(dr) == abs(df)):
         return False
-    return not any(board[t] or t in walls for t in between(sq, target))
+    return sq != target and not any(board[t] or t in walls for t in between(sq, target))
 
 
 def make(pos: Position, move: Move) -> Position:

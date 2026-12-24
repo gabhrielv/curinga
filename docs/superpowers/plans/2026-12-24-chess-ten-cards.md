@@ -219,7 +219,7 @@ def test_upgrades()
 **Interfaces — Produces**, on top of today's view without `events`, `haste`, `shield_next`, `marks` and `terrain.announced`:
 
 ```
-cards: [{id, owner, upgraded, live, turns, squares, pieces: [{square, back}]}]     squares: ground only; turns, back: null without
+cards: [{id, owner, upgraded, live, turns, squares, pieces: [{square, back}], marks}]     squares: ground only; turns, back: null without; marks: how many pieces, seen or not
 plays: [{id, seat, ply, upgraded, squares}]                                        for the book and the stage
 burning: [square]                                                                  pieces on live lava waiting for their owner's turn
 second_move: seat | null
@@ -240,18 +240,21 @@ you.offers: [{square, from, to, turns}]
 **Interfaces — Produces:**
 
 ```python
-class Reading(Protocol):                       # what a card may ask the bot
-    pos: Position; color: int; level: str; margin: int
-    def best(self, pos: Position | None = None, later: Position | None = None) -> int
-    # my best score from this position; ``later``: the change applies when the turn comes back
+class Reading(Protocol):                       # what a card may ask the bot (cards/base.py)
+    pos: Position; color: int; up: bool
+    def best(self) -> int                      # what the position is worth without the card
+    def move(self) -> Move | None              # the move that goes with it
+    def gain(self, card, squares) -> int       # how much more it is worth with the card on these squares
 @dataclass(frozen=True, slots=True)
 class Wish: gain: int; squares: tuple[int, ...] = ()
 # ChessCard
-def reads(self, r: Reading, need: Need) -> Wish | None    # default: best with change() minus best without
+def carry(self, pos, move, up) -> Position                # the board right after the move the card was played for
+def reads(self, r: Reading, need: Need) -> Wish | None    # default: the gain on the suggested squares
 ```
 
 - `Searcher(pending=...)` becomes a map of plies to position changes, so the search meets any announced card; it burns at each turn's start and stops when the Lava ends.
-- Own readings, all from spec §12.4: Muralha, Névoa, Metamorfose, Mutação, Pressa (`best_pair`), Troca.
+- Own readings, all from spec §12.4: Lava and Gelo (`Ground`), Muralha, Névoa, Metamorfose, Mutação, Troca. The Escudo, the Pressa and the Coroação are read by the default, through `carry` and `change`.
+- The view gains `terrain.shielded` and `promotions`. The level sets the margin (260, 130 and 80 centipawns), the depth and one budget of positions for the whole hand.
 
 - [ ] **Step 1: Failing tests:** one parametrised test per card with a position that plays it and one that keeps it; any level saves itself from a mate; the beginner needs the wider margin; a fake card with only `change()` is played when it wins material; `is_clean` is false with any card live or announced; every level finishes 20 whole matches against itself; the strong level's card decision takes at most 2.5 s on the development machine.
 - [ ] **Steps 2–4:** FAIL, implement, PASS; `-m slow` strength test green. **Step 5: Commit** `feat(bots): the chess AI reads its cards from the board`

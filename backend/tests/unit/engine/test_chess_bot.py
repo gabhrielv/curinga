@@ -9,7 +9,7 @@ import pytest
 
 from app.engine.bots.chess import LEVELS, decide, position_from_view, understood
 from app.engine.bots.chess_eval import evaluate
-from app.engine.bots.chess_search import Pending, Searcher
+from app.engine.bots.chess_search import Coming, Searcher, opening
 from app.engine.chess.board import WHITE, Position, from_fen, square, square_name
 from app.engine.chess.events import FOG
 from app.engine.chess.movegen import Move, in_check, legal_moves, make
@@ -27,8 +27,8 @@ def rng(n: int = 0) -> Rng:
     return Rng.from_seed(bytes(16), f"bots:{n}")
 
 
-def searched(pos: Position, budget: int = 5_000, pending: Pending | None = None) -> Move:
-    move, _, _ = Searcher(budget, pending).best(pos, legal_moves(pos))
+def searched(pos: Position, budget: int = 5_000, coming: Coming | None = None) -> Move:
+    move, _, _ = Searcher(budget, coming).best(pos, legal_moves(pos))
     return move
 
 
@@ -82,7 +82,8 @@ QUIET = "4k3/pppppppp/8/8/3N4/8/PPPPPPPP/4K3 w - - 0 1"
 def test_it_takes_a_piece_off_a_square_where_the_lava_opens_next_turn() -> None:
     pos = from_fen(QUIET)
     assert searched(pos).frm != square("d4")  # left alone, the knight stays in the centre
-    assert searched(pos, pending=Pending(lava=frozenset({square("d4")}))).frm == square("d4")
+    lava = opening(pos, lava=frozenset({square("d4")}), ice=frozenset())
+    assert searched(pos, coming=lava).frm == square("d4")
 
 
 def test_stepping_onto_the_lava_weighs_against_a_move() -> None:
@@ -97,8 +98,9 @@ def test_the_ice_that_opens_inside_the_search_holds_what_stands_on_it() -> None:
     there, and a locked piece weighs against its owner."""
     pos = replace(from_fen(QUIET), turn=1)
     reply = next(m for m in legal_moves(pos) if uci(m) == "e8d8")
-    child, rest = Searcher(1_000)._child(pos, reply, Pending(ice=frozenset({square("d4")})))
-    assert rest is None and child.locked == {square("d4")}
+    ice = opening(pos, lava=frozenset(), ice=frozenset({square("d4")}))
+    child = Searcher(1_000, ice)._begin(make(pos, reply), 1)
+    assert child.locked == {square("d4")}
     free = from_fen(QUIET)
     assert evaluate(replace(free, locked=frozenset({square("d4")}))) < evaluate(free)
 
