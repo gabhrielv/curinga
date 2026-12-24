@@ -10,8 +10,7 @@ import views from '../fixtures/views.json'
 import type { BakeType } from '../render/bake'
 import type { Sprite } from '../render/Renderer'
 import { ChessScene, type SceneHud } from './Scene'
-import type { TableView } from '../tableView'
-import { KIND_TYPE, type Color, type PieceType } from './state'
+import { CELLS, KIND_TYPE, type Color, type ModelType, type PieceType } from './state'
 import { TableController, type Words } from './sync'
 
 export type Scenario = keyof typeof views
@@ -28,7 +27,7 @@ function sprite(type: BakeType, pose: 'stand' | 'lie'): Sprite {
 }
 
 export const WORDS: Words = {
-  capture: () => 'capture', againstMe: () => 'against me', queenMine: 'Dama!', queenTheirs: 'queen lost', check: 'Xeque',
+  capture: () => 'capture', againstMe: () => 'against me', felled: (q, mine) => (mine ? (q.type === 'amazon' ? 'Amazona!' : 'Dama!') : 'queen lost'), check: 'Xeque',
   promoted: () => 'promoted', landed: () => 'landed', burned: () => 'burned', slid: () => 'slid', held: () => 'held', freed: () => 'freed',
   fog: 'fog', myFog: 'my fog', seal: 'seal', mate: 'Xeque-mate',
   event: (kind, how) => `${how}:${kind}`,
@@ -57,19 +56,21 @@ export interface Table {
   staging: boolean[]
   /** The squares tapped while something was chosen. */
   chosen: string[]
+  /** The pieces tapped that moved nothing. */
+  touched: string[]
   /** The cards told, each with whether it stood before me. */
   cards: [string, boolean][]
   told: ((id: string, standing: boolean) => void) | null
   promotion: { options: string[]; answer: string | null }
   /** Plays every animation in flight to its end (and the timers they set). */
   settle(): void
-  feed(views: TableView[] | ChessView[], each?: () => void): void
+  feed(views: (ChessView | ChessCardsView)[], each?: () => void): void
 }
 
 export function makeTable(opts: { reduced?: boolean } = {}): Table {
   const hud = makeHud()
   const scene = new ChessScene(hud as unknown as SceneHud, { reduced: opts.reduced ?? false, phone: false })
-  for (const t of ['pawn', 'knight', 'bishop', 'rook', 'queen', 'king'] as const) for (const pose of ['stand', 'lie'] as const) scene.st.spr[t + ':' + pose] = sprite(t, pose)
+  for (const t of Object.keys(CELLS) as ModelType[]) for (const pose of ['stand', 'lie'] as const) scene.st.spr[t + ':' + pose] = sprite(t, pose)
   // Hit-stop and slow motion change GSAP's global time scale; with every animation forced to its end
   // at once, that rewinds what is forced. Tests keep real time.
   scene.hitStop = () => undefined
@@ -77,6 +78,7 @@ export function makeTable(opts: { reduced?: boolean } = {}): Table {
   const sent: ActionPayload[] = []
   const staging: boolean[] = []
   const chosen: string[] = []
+  const touched: string[] = []
   const cards: Table['cards'] = []
   const promotion = { options: [] as string[], answer: 'q' as string | null }
   const ctl = new TableController({
@@ -85,6 +87,7 @@ export function makeTable(opts: { reduced?: boolean } = {}): Table {
     choosePromotion: (options) => { promotion.options = options; return Promise.resolve(promotion.answer) },
     staging: (b) => staging.push(b),
     choose: (square) => chosen.push(square),
+    touched: (square) => touched.push(square),
     card: (play, standing) => { cards.push([play.id, standing]); table.told?.(play.id, standing) },
   })
   const settle = () => {
@@ -97,7 +100,7 @@ export function makeTable(opts: { reduced?: boolean } = {}): Table {
     vi.runOnlyPendingTimers()
   }
   const table: Table = {
-    scene, ctl, hud, sent, staging, chosen, cards, told: null, promotion, settle,
+    scene, ctl, hud, sent, staging, chosen, touched, cards, told: null, promotion, settle,
     feed(views, each) {
       for (const v of views) { ctl.apply(v, null); settle(); each?.() }
     },

@@ -63,6 +63,14 @@ describe('bakeAll', () => {
     expect(progress).toEqual([]) // nothing reported after the stop
   })
 
+  // Found while measuring (24/12/2026): six workers baking behind an open table took its frames.
+  it('takes no more workers than it is told', async () => {
+    vi.stubGlobal('Worker', FakeWorker)
+    vi.stubGlobal('navigator', { hardwareConcurrency: 8 })
+    expect(Object.keys(await bakeAll(many(), undefined, undefined, 2))).toHaveLength(6)
+    expect(FakeWorker.all).toHaveLength(2)
+  })
+
   it('bakes nothing for a table already gone', async () => {
     vi.stubGlobal('Worker', FakeWorker)
     const gone = new AbortController()

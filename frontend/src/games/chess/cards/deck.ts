@@ -38,3 +38,6 @@ export function cardWords(t: (key: string) => string, id: string): CardWords {
   const words = { name: say('name'), short: say('short'), line: say('line'), rule: say('rule') }
   return id === baseOf(id) ? words : { ...words, name: `${words.name}+`, short: `${words.short}+`, rule: `${words.rule} ${say('up')}` }
 }
+
+/** A piece's name at the start of a line. */
+export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)

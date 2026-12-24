@@ -15,6 +15,8 @@ export interface FlatBoardProps {
   /** What is being chosen on the board: a tap goes to `onChoose` and no piece moves. */
   choice?: Choice | null
   onChoose?: (square: string) => void
+  /** A tap on the piece of this square, that moves nothing there. */
+  onTouch?: (square: string) => void
 }
 
 /**
@@ -22,7 +24,7 @@ export interface FlatBoardProps {
  * a flat board, playable by tap and by keyboard (one stop in the tab order, arrows between squares).
  * My side is at the bottom.
  */
-export const FlatBoard = memo(function FlatBoard({ view, onMove, disabled = false, choice = null, onChoose }: FlatBoardProps) {
+export const FlatBoard = memo(function FlatBoard({ view, onMove, disabled = false, choice = null, onChoose, onTouch }: FlatBoardProps) {
   const { t } = useTranslation()
   const [sel, setSel] = useState<string | null>(null)
   const black = view.you?.color === 'black'
@@ -48,6 +50,7 @@ export const FlatBoard = memo(function FlatBoard({ view, onMove, disabled = fals
       setSel(null)
       return
     }
+    if (pieceOn(view, name)) onTouch?.(name)
     setSel(moves.some((m) => m.from === name) && sel !== name ? name : null)
   }
 

@@ -13,7 +13,7 @@ import { Cartouche } from './cards/Cartouche'
 import './cards/cards.css'
 import { type Choice, choiceOf, choiceOfOffers, openPick, type Pick, toggle } from './cards/chooser'
 import { STAGE_SECONDS } from './cards/common'
-import { baseOf, cardWords } from './cards/deck'
+import { baseOf, capital, cardWords } from './cards/deck'
 import { Hand } from './cards/Hand'
 import { Marks } from './cards/Marks'
 import { Offers } from './cards/Offers'
@@ -25,9 +25,10 @@ import { FlatBoard } from './FlatBoard'
 import { clocksNow, hudData, reviewLines } from './hud'
 import { KeySquares, type KeySquare } from './KeySquares'
 import { ChessScene, fmtClock, setSceneTranslator } from './scene/Scene'
-import { type Bands, type Color, type ScenePiece } from './scene/state'
+import { type Bands, type Color, type ScenePiece, TYPE_KIND } from './scene/state'
 import { TableController, type Words } from './scene/sync'
 import { BookSheet, PromotionSheet } from './sheets'
+import { changedPiece } from './squares'
 import { type TableView, tableView } from './tableView'
 
 export interface ChessTableProps {
@@ -60,7 +61,6 @@ export interface ChessTableProps {
 const PHONE = '(max-width: 699px), (max-aspect-ratio: 3/4)'
 /** A low window: the cards of my hand take their lower form (scene `roomBelow`, cards.css). */
 const LOW = '(max-height: 760px)'
-const KIND_NAME: Record<string, string> = { pawn: 'p', knight: 'n', bishop: 'b', rook: 'r', queen: 'q', king: 'k' }
 
 /**
  * The chess table (spec F3 §8): a real-time WebGL scene of the Salle Privée at night, from the
@@ -109,6 +109,8 @@ export function ChessTable(props: ChessTableProps) {
   const [staged, setStaged] = useState<ChessPlayView[]>([])
   /** The card just played, which the cartouche says for a moment. */
   const [news, setNews] = useState<ChessPlayView | null>(null)
+  /** The piece just touched: the cartouche says for a moment what it goes back to, if a card changed it. */
+  const [touched, setTouched] = useState<string | null>(null)
   const [clocks, setClocks] = useState<Record<Color, string>>({ w: fmtClock(0), b: fmtClock(0) })
   const [selection, setSelection] = useState<{ sq: string; dests: Set<string> } | null>(null)
   /** The history's length when my flat-board move went out: nothing moves until a view passes it. */
@@ -129,17 +131,17 @@ export function ChessTable(props: ChessTableProps) {
 
   // the scene's words: the book is drawn on a canvas outside React, the announcements go to a live region
   useEffect(() => { setSceneTranslator((key, vars) => t(key, vars)) }, [t])
-  const named = (p: ScenePiece) => t(`chess.named.${KIND_NAME[p.type]}_${p.color}`)
+  const named = (p: ScenePiece) => t(`chess.named.${TYPE_KIND[p.type]}_${p.color}`)
   const wordsRef = useRef<Words | null>(null)
   wordsRef.current = {
     capture: (a, v) => t('chess.say.capture', { attacker: named(a), victim: named(v), square: sceneRef.current?.realName(v.f, v.r) ?? '' }),
     againstMe: (v) => t('chess.say.againstMe', { victim: named(v), square: sceneRef.current?.realName(v.f, v.r) ?? '' }),
-    queenMine: t('chess.say.queenMine'), queenTheirs: t('chess.say.queenTheirs'), check: t('chess.say.check'),
+    felled: (q, mine) => t(`chess.say.${q.type === 'amazon' ? 'amazon' : 'queen'}${mine ? 'Mine' : 'Theirs'}`), check: t('chess.say.check'),
     promoted: (p) => t('chess.say.promoted', { piece: named(p) }),
     landed: (p) => t('chess.say.landed', { piece: named(p) }), burned: (p) => t('chess.say.burned', { piece: named(p) }),
     slid: (p, square, v) => (v ? t('chess.say.slidKnock', { piece: named(p), square, victim: named(v) }) : t('chess.say.slid', { piece: named(p), square })),
     held: (p) => t('chess.say.held', { piece: named(p) }), freed: (p) => t('chess.say.freed', { piece: named(p) }),
-    fog: t('chess.say.fog'), myFog: t('chess.say.myFog'), seal: t('chess.say.seal'), mate: t('chess.end.stamp.checkmate'),
+    fog: t('chess.say.fog'), myFog: t('chess.say.myFog'), seal: t(view.ten ? 'chess.say.sealTen' : 'chess.say.seal'), mate: t('chess.end.stamp.checkmate'),
     event: (kind, how) => eventWords(t, kind, how),
     end: (reason, winner, me, moves) => endWords(t, reason, winner, me, moves),
     moveSaid: (_color, san, isMine) => (isMine ? t('chess.say.youMoved', { san }) : t('chess.say.theyMoved', { san })),
@@ -178,7 +180,7 @@ export function ChessTable(props: ChessTableProps) {
       tap: (sq) => ctlRef.current?.tap(sq),
       selected: (sq, dests) => setSelection(sq ? { sq: sq.join(':'), dests: new Set(dests.map((d) => d.join(':'))) } : null),
       drop: (p, sq) => ctlRef.current?.drop(p, sq),
-    }, { reduced, phone, cards: view.ten })
+    }, { reduced, phone, cards: view.ten && view.hand.next_deal !== null })
     const ctl = new TableController({
       scene, locale: i18n.language,
       words: new Proxy({} as Words, { get: (_, key) => (wordsRef.current as unknown as Record<string | symbol, unknown>)[key] }),
@@ -186,6 +188,7 @@ export function ChessTable(props: ChessTableProps) {
       choosePromotion: (options) => new Promise((resolve) => setPromotion({ options, resolve })),
       staging: (busy) => useRewardStore.getState().setBusy(busy),
       choose: (square) => chooseRef.current(square),
+      touched: setTouched,
       card: (play, standing) => { setStaged(standing ? [play] : []); if (!standing) setNews(play) },
     })
     sceneRef.current = scene
@@ -204,7 +207,7 @@ export function ChessTable(props: ChessTableProps) {
       setFlat(true); setProgress(null)
     }
     // the first view reaches the controller through the effect below, once progress is null
-    scene.start((k) => { if (!cancelled) setProgress(k) })
+    scene.start((k) => { if (!cancelled) setProgress(k) }, toFlat)
       .then(() => { if (!cancelled) setProgress(null) })
       .catch(toFlat)
     window.addEventListener('resize', onResize)
@@ -457,12 +460,21 @@ export function ChessTable(props: ChessTableProps) {
     return () => window.clearTimeout(id)
   }, [news])
 
-  /** What the cartouche says before the chaos on the table: what is asked of me, or the card just played. */
+  useEffect(() => {
+    if (!touched) return
+    const id = window.setTimeout(() => setTouched(null), 3200)
+    return () => window.clearTimeout(id)
+  }, [touched])
+
+  /** What the cartouche says before the chaos on the table: what is asked of me, the changed piece I touched, or
+   * the card just played. */
   const notice = ((): { name: string; line: string } | null => {
     const event = (id: string, part: string) => `events.${baseOf(id)}.${part}`
     if (d.over) return null
     if (picking) return { name: cardWords(t, picking.id).name, line: t(event(picking.id, 'ask'), { count: picking.pick.count }) }
     if (offers.length) return { name: offering, line: t('chess.offers.ask') }
+    const changed = touched ? changedPiece(view, touched) : null
+    if (changed) return { name: capital(t(`chess.kind.${changed.kind}`)), line: t('chess.back', { piece: t(`chess.kind.${changed.back}`), count: changed.turns }) }
     const told = standing ?? news
     if (told && told.seat !== null) {
       const { name, line } = cardWords(t, told.id)
@@ -503,7 +515,7 @@ export function ChessTable(props: ChessTableProps) {
 
         {/* what plays; it stands still under the pause's veil and behind a sheet */}
         <div className="chess-play" inert={blocked}>
-        {flat && <FlatBoard view={view} onMove={flatMove} disabled={paused || flatSent !== null || answered === view} choice={choice} onChoose={chooseSquare} />}
+        {flat && <FlatBoard view={view} onMove={flatMove} disabled={paused || flatSent !== null || answered === view} choice={choice} onChoose={chooseSquare} onTouch={setTouched} />}
         {!flat && <KeySquares squares={squares} view={view} selection={selection} choice={choice} onTap={tapSquare} />}
 
         <div ref={chaosRef} className={`chess-hud chess-chaos-wrap${toast ? ' news' : ''}`}>

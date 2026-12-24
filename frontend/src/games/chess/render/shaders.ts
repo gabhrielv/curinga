@@ -32,10 +32,13 @@ uniform mat3 uInv; uniform vec2 uRes; uniform float uTime;
 uniform vec3 uLamp; uniform float uLampI;
 uniform sampler2D uGlyph;   // 4 x 8 cells of 256 px: rows 0-3 the engraved serif (a-h, 1-8), rows 4-7 the sans for the phone
 uniform float uPx;          // board units per device pixel: keeps hairlines at least a pixel wide
-uniform vec4 uTer[10]; uniform int uTerN;
+uniform vec4 uTer[20]; uniform int uTerN;
 uniform vec4 uMark[24]; uniform int uMarkN;
 uniform uvec2 uPick;         // choosing squares: one bit per square that may be chosen
 uniform float uPickK;        // how far the rest of the board is dimmed
+uniform vec4 uHue;           // a card's own colours over the squares: how far the wave has come, from which side (1 bottom, -1 top), how much, its bright front
+uniform vec3 uHueDark, uHueLight;
+uniform vec4 uCrown;         // crowns let into two ranks: which ranks, how deep they are cut, the light in them
 uniform float uDark; uniform float uSweep; uniform float uCoordIn;
 uniform float uSE, uCE, uSR;
 #define SE uSE
@@ -110,6 +113,9 @@ vec3 field(float x, float z, out bool dark, out float a){
   vec3 Ln; a = lampAt(vec3(x,0.,z), Ln);
   float fx = floor(x), fz = floor(z); float f = x - fx, g = z - fz;
   dark = mod(fx + fz, 2.) < 0.5;
+  float hue = 0., front = 0.;
+  if (uHue.z > 0.) { float far = (uHue.y > 0. ? z : 8. - z) + (vnoise(vec2(x*1.3, z*1.3)) - 0.5)*0.9;
+    hue = uHue.z * smoothstep(uHue.x, uHue.x - 0.7, far); front = uHue.w * exp(-abs(far - uHue.x + 0.2)*4.5); }
   float e = min(min(f,1.-f), min(g,1.-g));
   vec3 N = vec3(0,1,0);
   float bw = 0.028;
@@ -118,7 +124,7 @@ vec3 field(float x, float z, out bool dark, out float a){
   vec3 H = normalize(Ln + V);
   vec3 col;
   if (dark) {
-    vec3 base = vec3(0.060, 0.155, 0.118);
+    vec3 base = mix(vec3(0.060, 0.155, 0.118), uHueDark, hue);
     // orange peel in the lacquer, only where its cells are large on screen (a close camera). Smaller cells break the
     // lamp's glint into glitter, so there the lacquer is a clean mirror, on a 3x phone too. The cell's short side runs
     // along the depth, foreshortened by the camera
@@ -128,13 +134,14 @@ vec3 field(float x, float z, out bool dark, out float a){
     float depth = vnoise(vec2(x,z)*3.1)*0.25;
     col = base*(0.22 + ndl*a*0.9)*(0.9+depth) + LAMPC*spec*a + vec3(0.02,0.03,0.025)*(1.-N.y)*8.;
   } else {
-    vec3 base = vec3(0.80, 0.60, 0.27);
+    vec3 base = mix(vec3(0.80, 0.60, 0.27), uHueLight, hue);
     float bf = min(190., 0.45 / uPx);
     float brush = vnoise(vec2(x*bf, z*6.))*0.6 + vnoise(vec2(x*min(55., bf), z*2.2))*0.4;
     float th = H.x;
     float aniso = pow(sqrt(max(1.-th*th,0.)), 220.)*(0.35+brush);
     col = base*(0.14 + ndl*a*0.66)*(0.84+0.26*brush) + vec3(1.,0.84,0.52)*aniso*a*0.35;
   }
+  col += uHueLight * 1.6 * front;
   float hw = max(0.0045, uPx * 0.55);                      // the joint between tiles, at least a pixel
   col *= 1. - 0.65 * smoothstep(hw + uPx * 0.5, hw - uPx * 0.5, e) * min(1., 0.0045 / hw * 1.6);
   if (uCoordIn > 0.5) {
@@ -145,6 +152,24 @@ vec3 field(float x, float z, out bool dark, out float a){
     col = mix(col, dark ? vec3(0.95,0.78,0.42)*(0.4 + ndl*a*0.7) : vec3(0.025,0.07,0.055), clamp(Lm*1.15, 0., 1.));
   }
   return col;
+}
+
+// the crown inlaid in a square of the promotion ranks: its distance, from the square's centre
+float seg(vec2 p, vec2 a, vec2 b){ vec2 q = p - a, d = b - a; return length(q - d*clamp(dot(q, d)/dot(d, d), 0., 1.)); }
+float crownSd(vec2 p){
+  p.x = abs(p.x);
+  float d = min(seg(p, vec2(0., -0.215), vec2(0.235, -0.215)), seg(p, vec2(0., -0.145), vec2(0.247, -0.145)));
+  d = min(d, min(seg(p, vec2(0.235, -0.215), vec2(0.300, 0.130)), seg(p, vec2(0.300, 0.130), vec2(0.135, -0.030))));
+  d = min(d, seg(p, vec2(0.135, -0.030), vec2(0., 0.215)));
+  return min(d, min(abs(length(p - vec2(0., 0.258)) - 0.026), abs(length(p - vec2(0.312, 0.170)) - 0.022)));
+}
+// one course of dressed stone under or on a square: tone per block, joints, a chiselled face
+vec3 ashlar(vec2 l, vec2 sq, float a, out float joint){
+  float row = floor(l.y*4.), sh = mod(row, 2.)*0.5; vec2 c = vec2(l.x*2.5 + sh, l.y*4.), i = floor(c), q = c - i;
+  float d = min(min(q.x, 1.-q.x)/2.5, min(q.y, 1.-q.y)/4.);
+  joint = smoothstep(max(0.016, uPx*1.6), 0.004, d);
+  vec3 tone = vec3(0.135,0.140,0.146) * (0.72 + 0.50*hash12(i + sq*7.)) * (0.80 + 0.36*vnoise(l*38. + sq*3.));
+  return tone * (0.30 + a*1.15) + vec3(0.30,0.27,0.22)*smoothstep(0.045, 0.018, d)*(1. - joint)*a*0.22;
 }
 
 // carved black lacquer frame: a rounded lip, a cove, a flat band with brass plates, a brass filet, a bevel down to the field
@@ -298,17 +323,28 @@ void main(){
     vec2 cell = floor(p);
     bool isField = x >= 0. && x <= 8. && zTop >= 0. && zTop <= 8.;
     vec2 shim = vec2(0.);
-    for (int i = 0; i < 10; i++) { if (i >= uTerN) break; vec4 tr = uTer[i];
+    for (int i = 0; i < 20; i++) { if (i >= uTerN) break; vec4 tr = uTer[i];
       if (tr.z == 3. && cell == tr.xy) shim = (vec2(vnoise(p*6.5 + vec2(0., uTime*2.4)), vnoise(p*6.5 + vec2(4.1, uTime*2.9))) - 0.5) * 0.026 * tr.w; }
     bool dk = false; float a = 0.5;
     if (isField) col = field(x + shim.x, zTop + shim.y, dk, a); else col = frameCol(x, zTop);
+    if (isField && uCrown.z > 0. && (cell.y == uCrown.x || cell.y == uCrown.y)) {
+      // a thin brass crown let into the lacquer. Announced it is only a cut; live it is brass with mint light under it
+      vec2 c = p - cell - 0.5; float cd = crownSd(c), w = max(0.0115, uPx*0.9);
+      float cut = smoothstep(w + uPx, w - uPx*0.5, cd) * uCrown.z;
+      float lipL = smoothstep(w + uPx, w - uPx*0.5, crownSd(c + vec2(0.010, 0.014))) * uCrown.z * (1. - cut);
+      col = mix(col, col*0.22, cut); col += vec3(1.0,0.84,0.52)*lipL*(0.10 + a*0.16);
+      vec3 inlay = vec3(0.92,0.70,0.34)*(0.26 + a*0.75) + LAMPC*0.10;
+      col = mix(col, inlay, cut*smoothstep(0., 0.12, uCrown.w));
+      float body = smoothstep(0.02, -0.02, max(abs(c.x) - 0.245 - 0.18*(c.y + 0.215), max(-0.215 - c.y, c.y - 0.02)));
+      col += vec3(0.10,1.05,0.80) * uCrown.w * (exp(-cd*26.)*0.42 + exp(-cd*7.)*0.13 + body*0.05) * (0.88 + 0.12*sin(uTime*1.7 + cell.x));
+    }
     if (uPickK > 0.) {
       // choosing: what may be taken keeps its light, the rest of the table goes down
       int idx = int(cell.y)*8 + int(cell.x);
       bool open = isField && (((idx < 32 ? uPick.x >> uint(idx) : uPick.y >> uint(idx - 32)) & 1u) == 1u);
       col *= open ? 1. + 0.22*uPickK : 1. - 0.74*uPickK;
     }
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 20; i++) {
       if (i >= uTerN) break;
       vec4 tr = uTer[i];
       vec2 sq = tr.xy;
@@ -343,6 +379,14 @@ void main(){
           col = mix(col, col*vec3(1.1,0.55,0.35), smoothstep(0.30, 0.0, e)*0.25*tr.w);   // a heat tint toward the edges
           col *= 1. - 0.55*crack*tr.w;
           col += (vec3(1.8,0.48,0.07)*seam + vec3(0.55,0.12,0.01)*halo*0.6) * pulse * tr.w; }
+      } else if (tr.z == 5.) {
+        // a wall next turn: the joints of its stones show through the square, from the middle out
+        if (inside) { float j; vec3 st = ashlar(l, sq, a, j); float e = max(abs(l.x - 0.5), abs(l.y - 0.5))*2.;
+          float k = tr.w * smoothstep(1.15, 0.55, e - 0.35*tr.w);
+          col = mix(col, st*1.5, 0.62*k); col *= 1. - 0.80*j*k; col += vec3(0.95,0.72,0.34)*smoothstep(0.035, 0.0, abs(e - 0.93))*0.20*tr.w*(0.4 + a); }
+      } else if (tr.z == 6.) {
+        // the square a wall stands on: laid stone
+        if (inside) { float j; vec3 st = ashlar(l, sq, a, j); col = mix(col, st*(1. - 0.75*j)*(0.45 + 0.55*smoothstep(0.0, 0.42, abs(l.y - 0.5))), tr.w); }
       } else if (tr.z == 4.) {
         // ice next turn: rime creeps in from the edges with a crisp bright front; the rest of the tile goes cold
         if (inside) { float e = min(min(l.x, 1.-l.x), min(l.y, 1.-l.y));
@@ -362,7 +406,7 @@ void main(){
     }
     // ice slabs, with real thickness
     float kz = CE / SE;
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0; i < 20; i++) {
       if (i >= uTerN) break; vec4 tr = uTer[i]; if (tr.z != 2.) continue;
       if (x < tr.x - 0.22 || x > tr.x + 1.22 || zTop < tr.y - 0.22 || zTop > tr.y + 1.22 + ICEH*kz) continue;
       float yPrev = ICEH + 0.01, yHit = -1.;
@@ -478,6 +522,8 @@ vec3 env(vec3 R){
   return col;
 }
 uniform float uDust;         // the defeated army crumbling into sand, from the top down
+uniform float uSink;         // rising out of the board: the height fraction still below it
+uniform vec2 uMint;          // a piece changed for a time: the turns it has left, and its height in board units
 uniform float uFrost;        // a piece locked in ice: a frosted shell, thicker toward the foot
 vec4 shade(vec2 tc, vec2 fragPx, float rot){
   // sprite texels per screen pixel, taken before any branch so the derivatives are defined
@@ -499,6 +545,8 @@ vec4 shade(vec2 tc, vec2 fragPx, float rot){
   vec3 N = normalize(A.rgb*2. - 1.);
   if (rot != 0.) { float c = cos(rot), s = sin(rot); N.xy = mat2(c,-s,s,c)*N.xy; }
   float thick = B.r, gold = B.g, ao = B.b, hf = B.a;
+  float hfc = clamp(hf / max(cov, 0.05), 0., 1.);                                 // the height without the empty texels the filter mixes in
+  if (uSink > 0. && hfc < uSink) return vec4(0.);
   vec3 V = vec3(0,0,1);
   vec3 L = normalize(uL);
   vec3 H = normalize(L + V);
@@ -542,6 +590,12 @@ vec4 shade(vec2 tc, vec2 fragPx, float rot){
                 + vec3(1.0,0.9,0.7) * smoothstep(0.05, 0.0, abs(Rp.x - 0.30 - Rp.y*0.25)) * 0.45;
     col = mix(col, brassC, gold);
     col *= mix(0.55, 1., ao);
+  } else if (uMat == 4) {          // dressed stone (the wall): dark, matt, chipped along its edges
+    float grit = vnoise(tc*tsz*0.42)*0.55 + vnoise(tc*tsz*0.12)*0.45, vein = vnoise(tc*vec2(9., 7.) + 3.);
+    vec3 stoneC = mix(vec3(0.125,0.128,0.134), vec3(0.205,0.196,0.182), vein) * (0.62 + 0.62*grit);
+    col = stoneC * (0.20 + ndl*1.35*lampC) + lampC*pow(ndh, 18.)*0.045*grit + env(R)*0.030;
+    col += stoneC * rimIn * 0.55;
+    col *= mix(0.30, 1., ao);
   } else if (uMat == 2) {          // bordeaux lacquer (the clock)
     float F = 0.05 + 0.95*fres;
     col = vec3(0.30,0.035,0.065)*(0.10 + ndl*0.95) + env(R)*F*1.25 + lampC*lobe(ndh, 130.)*2.2;
@@ -598,6 +652,18 @@ vec4 shade(vec2 tc, vec2 fragPx, float rot){
     vec3 g = vec3(0.98,0.76,0.34);
     vec3 gc = (g*(env(R)*0.85 + ndl*0.45*lampC + 0.03) + g*lampC*lobe(ndh, 70.)*1.6) * mix(0.6, 1., ao);
     col = mix(col, gc, gold);
+  }
+  // changed for a time: the gold turns mint, and the steps of the base light up, one for each turn left
+  if (uMint.x > 0. && uReflect == 0) {
+    float y = hfc * uMint.y;
+    float a1 = smoothstep(0.100, 0.107, y) * smoothstep(0.140, 0.133, y) * clamp(uMint.x, 0., 1.);
+    float a2 = smoothstep(0.044, 0.050, y) * smoothstep(0.066, 0.060, y) * clamp(uMint.x - 1., 0., 1.);
+    float a3 = smoothstep(0.034, 0.026, y) * clamp(uMint.x - 2., 0., 1.);
+    float up = gold * step(0.16, y) * clamp(uMint.x, 0., 1.);
+    vec3 mintC = vec3(0.10,0.92,0.72);
+    col = mix(col, mintC*(0.28 + ndl*0.75) + env(R)*0.30, up*0.85);
+    float on = max(a1, max(a2, a3)) * smoothstep(0.25, 0.75, cov);
+    col = mix(col, mintC*1.55 + env(R)*0.12, on*0.92);
   }
   // lava nearby lights the piece from below
   // lava nearby: an orange rim and a hot reflection from below; obsidian stays black

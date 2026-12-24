@@ -11,88 +11,24 @@
    The renderer lights those textures every frame, so the lamp can move. */
 
 import type { BakeJob, BakedSprite, BakeType } from './bake'
-
-type V3 = [number, number, number]
-type Sdf = (x: number, y: number, z: number) => number
-
-const C8 = Math.cos(Math.PI / 8), S8 = Math.sin(Math.PI / 8)
-const R2 = Math.SQRT1_2
-
-// octagonal radius, rotated 22.5 degrees so a ridge faces the camera
-function rho8(x: number, z: number): number {
-  const a = x * C8 - z * S8, b = x * S8 + z * C8
-  const ax = Math.abs(a), bz = Math.abs(b)
-  const d1 = Math.abs(a + b) * R2, d2 = Math.abs(a - b) * R2
-  return Math.max(ax, bz, d1, d2)
-}
-
-// signed distance to a closed 2D polygon (flat array x0,y0,x1,y1...)
-function sdPoly(px: number, py: number, p: readonly number[]): number {
-  const n = p.length >> 1
-  let d = (px - p[0]!) ** 2 + (py - p[1]!) ** 2
-  let s = 1
-  for (let i = 0, j = n - 1; i < n; j = i, i++) {
-    const xi = p[2 * i]!, yi = p[2 * i + 1]!, xj = p[2 * j]!, yj = p[2 * j + 1]!
-    const ex = xj - xi, ey = yj - yi, wx = px - xi, wy = py - yi
-    let t = (wx * ex + wy * ey) / (ex * ex + ey * ey)
-    t = t < 0 ? 0 : t > 1 ? 1 : t
-    const bx = wx - ex * t, by = wy - ey * t
-    const dd = bx * bx + by * by
-    if (dd < d) d = dd
-    const c1 = py >= yi, c2 = py < yj, c3 = ex * wy > ey * wx
-    if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s
-  }
-  return s * Math.sqrt(d)
-}
-
-// gem: convex polyhedron from icosahedron + dodecahedron directions (32 facets)
-const GEM: number[] = (() => {
-  const t = (1 + Math.sqrt(5)) / 2, out: number[] = []
-  const add = (x: number, y: number, z: number) => { const l = Math.hypot(x, y, z); out.push(x / l, y / l, z / l) }
-  for (const [x, y, z] of [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t],
-    [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]] as V3[]) add(x, y, z)
-  const it = 1 / t
-  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) add(sx, sy, sz)
-  for (const a of [-1, 1]) for (const b of [-1, 1]) { add(0, a * it, b * t); add(a * it, b * t, 0); add(a * t, 0, b * it) }
-  // tilt so a facet, not a vertex, meets the lamp
-  const r: number[] = [], ca = Math.cos(0.31), sa = Math.sin(0.31)
-  for (let i = 0; i < out.length; i += 3) {
-    const x = out[i]!, y = out[i + 1]!, z = out[i + 2]!
-    r.push(x * ca - z * sa, y, x * sa + z * ca)
-  }
-  return r
-})()
-function gem(x: number, y: number, z: number, cx: number, cy: number, cz: number, r: number, sy = 1): number {
-  const qx = x - cx, qy = (y - cy) / sy, qz = z - cz
-  let m = -1e9
-  for (let i = 0; i < GEM.length; i += 3) {
-    const d = qx * GEM[i]! + qy * GEM[i + 1]! + qz * GEM[i + 2]!
-    if (d > m) m = d
-  }
-  return (m - r) * Math.min(1, sy)
-}
-function box(x: number, y: number, z: number, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number): number {
-  const qx = Math.abs(x - cx) - hx, qy = Math.abs(y - cy) - hy, qz = Math.abs(z - cz) - hz
-  const ox = Math.max(qx, 0), oy = Math.max(qy, 0), oz = Math.max(qz, 0)
-  return Math.hypot(ox, oy, oz) + Math.min(Math.max(qx, qy, qz), 0)
-}
-function smin(a: number, b: number, k: number): number {
-  const h = Math.max(k - Math.abs(a - b), 0) / k
-  return Math.min(a, b) - h * h * k * 0.25
-}
+import { HATTED, isHatted, isObject, OBJECTS, sdHat } from './chaosModels'
+import { HEIGHT } from './models'
+import { box, C8, clamp01, gem, R2, rbox, rho8, S8, type Sdf, sdPoly, smin, type V3 } from './sdf'
 
 // shared stepped base, in (r, y)
 const BASE = [0.30, 0, 0.312, 0.014, 0.312, 0.056, 0.276, 0.056, 0.276, 0.100,
   0.258, 0.100, 0.258, 0.132, 0.228, 0.132, 0.228, 0.162]
 const profile = (rest: number[]): number[] => [0, 0, ...BASE, ...rest]
 
-type PieceKind = Exclude<BakeType, 'clock' | 'book' | 'button'>
+type PieceKind = Exclude<BakeType, 'clock' | 'book' | 'button' | keyof typeof OBJECTS>
 
+const KNIGHT = profile([0.205, 0.176, 0.150, 0.215, 0, 0.215])
 const P: Record<PieceKind, number[]> = {
   pawn: profile([0.190, 0.172, 0.150, 0.330, 0.108, 0.500, 0.172, 0.515, 0.172, 0.566, 0.118, 0.582, 0.092, 0.625, 0, 0.625]),
   rook: profile([0.205, 0.176, 0.186, 0.420, 0.166, 0.790, 0.214, 0.808, 0.214, 0.858, 0.226, 0.872, 0.226, 1.080,
     0.150, 1.080, 0.150, 1.035, 0, 1.035]),
-  knight: profile([0.205, 0.176, 0.150, 0.215, 0, 0.215]),
+  knight: KNIGHT, chancellor: KNIGHT, archbishop: KNIGHT,
+  amazon: profile([0.216, 0.176, 0.176, 0.300, 0.150, 0.372, 0.196, 0.388, 0.196, 0.440, 0.150, 0.456, 0, 0.456]),
   bishop: profile([0.196, 0.176, 0.150, 0.420, 0.102, 0.655, 0.162, 0.672, 0.162, 0.722, 0.108, 0.740, 0.084, 0.790, 0, 0.790]),
   queen: profile([0.212, 0.176, 0.160, 0.420, 0.118, 0.625, 0.168, 0.640, 0.168, 0.700, 0.120, 0.716, 0.104, 0.960,
     0.140, 1.010, 0.205, 1.205, 0.205, 1.262, 0, 1.262]),
@@ -106,14 +42,6 @@ const HORSE = [0.205, 0.200, 0.226, 0.420, 0.206, 0.610, 0.246, 0.652, 0.196, 0.
   -0.150, 1.010, -0.268, 0.872, -0.305, 0.808, -0.296, 0.748, -0.205, 0.722, -0.170, 0.668,
   -0.080, 0.646, -0.060, 0.540, -0.120, 0.380, -0.178, 0.200]
 
-export const BOUND: Record<BakeType, number> = {
-  pawn: 0.92, rook: 1.12, knight: 1.25, bishop: 1.30, queen: 1.50, king: 1.72, clock: 1.56, button: 0.3, book: 0.2,
-}
-const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
-
-function rbox(x: number, y: number, z: number, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, r: number): number {
-  return box(x, y, z, cx, cy, cz, hx - r, hy - r, hz - r) - r
-}
 function box2(x: number, z: number, hx: number, hz: number): number {
   const qx = Math.abs(x) - hx, qz = Math.abs(z) - hz
   return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0)
@@ -214,7 +142,17 @@ function objMat(type: BakeType, x: number, y: number, z: number): V3 | null {
   if (type === 'book') return matBook(x * BYc - z * BYs, y, x * BYs + z * BYc)
   return null
 }
+// the horse's head and neck, chamfered; under a hat it loses its ears
+function sdHorse(x: number, y: number, z: number, hat: boolean): number {
+  const d2 = sdPoly(x, y, HORSE), dz = Math.abs(z) - 0.118
+  let k = Math.max(d2, dz, (d2 + dz + 0.042) * R2) // chamfered extrusion
+  k = Math.max(k, -(Math.hypot(x + 0.085, y - 0.955, Math.abs(z) - 0.118) - 0.026)) // the eye
+  k = Math.max(k, -(Math.hypot(x + 0.262, y - 0.800, Math.abs(z) - 0.118) - 0.016)) // the nostril
+  return hat ? Math.max(k, y - 1.075) : k
+}
+
 function sdPiece(type: BakeType, x: number, y: number, z: number): number {
+  if (isObject(type)) return OBJECTS[type].sd(x, y, z)
   if (type === 'clock') return sdClock(x * CYc - z * CYs, y, x * CYs + z * CYc)
   if (type === 'book') return sdBook(x * BYc - z * BYs, y, x * BYs + z * BYc)
   if (type === 'button') return sdButton(x, y, z)
@@ -233,17 +171,12 @@ function sdPiece(type: BakeType, x: number, y: number, z: number): number {
       }
       break
     }
-    case 'knight': {
-      const d2 = sdPoly(x, y, HORSE)
-      const dz = Math.abs(z) - 0.118
-      let k = Math.max(d2, dz, (d2 + dz + 0.042) * R2) // chamfered extrusion
-      const eye = Math.hypot(x + 0.085, y - 0.955, Math.abs(z) - 0.118) - 0.026
-      k = Math.max(k, -eye)
-      const nostril = Math.hypot(x + 0.262, y - 0.800, Math.abs(z) - 0.118) - 0.016
-      k = Math.max(k, -nostril)
-      d = smin(d, k, 0.03)
+    case 'knight':
+      d = smin(d, sdHorse(x, y, z, false), 0.03)
       break
-    }
+    case 'chancellor': case 'archbishop': case 'amazon':
+      d = Math.min(smin(d, sdHorse(x, y - HATTED[type].lift, z, true), 0.03), sdHat(type, x, y, z))
+      break
     case 'bishop': {
       let m = gem(x, y, z, 0, 0.990, 0, 0.142, 1.62)
       const sx = x + 0.02, sy = y - 1.02
@@ -279,9 +212,11 @@ function sdPiece(type: BakeType, x: number, y: number, z: number): number {
 function isGold(type: BakeType, x: number, y: number, z: number): number {
   if (type === 'clock' || type === 'book') { const m = objMat(type, x, y, z); return m && m[0] === 1 ? 1 : 0 }
   if (type === 'button') return 1
+  if (isObject(type)) return OBJECTS[type].gold(x, y, z)
   // the base's gold collar: the riser and the ledge on top of it. Its limits stay clear of the two
   // flat ledges (y 0.100 and 0.132): a limit at a ledge's own height made a dotted ring
   if (y > 0.103 && y < 0.135) return 1
+  if (isHatted(type)) return HATTED[type].gold(y, y - HATTED[type].at[1]) ? 1 : 0
   switch (type) {
     case 'pawn': return y > 0.512 && y < 0.570 ? 1 : 0
     case 'rook': return y > 0.805 && y < 0.862 ? 1 : 0
@@ -295,7 +230,7 @@ function isGold(type: BakeType, x: number, y: number, z: number): number {
 // pose transform: standing, or lying on its side (captured pieces on the table)
 function makeSdf(type: BakeType, pose: 'stand' | 'lie'): Sdf {
   if (pose === 'stand') return (x, y, z) => sdPiece(type, x, y, z)
-  const L = BOUND[type], R = 0.312
+  const L = HEIGHT[type], R = 0.312
   const ca = Math.cos(0.42), sa = Math.sin(0.42)
   return (x, y, z) => {
     const rx = x * ca - z * sa, rz = x * sa + z * ca // turned a little toward the camera
@@ -304,25 +239,26 @@ function makeSdf(type: BakeType, pose: 'stand' | 'lie'): Sdf {
 }
 function makeGold(type: BakeType, pose: 'stand' | 'lie'): Sdf {
   if (pose === 'stand') return (x, y, z) => isGold(type, x, y, z)
-  const L = BOUND[type], R = 0.312, ca = Math.cos(0.42), sa = Math.sin(0.42)
+  const L = HEIGHT[type], R = 0.312, ca = Math.cos(0.42), sa = Math.sin(0.42)
   return (x, y, z) => { const rx = x * ca - z * sa, rz = x * sa + z * ca; return isGold(type, R - y, rx + L / 2, rz) }
 }
 
 export function bake(job: BakeJob): BakedSprite {
   const { type, pose } = job
   // a job is the page's own, but a bad one must not take the tab's memory: a known model, a sane size
-  if (!Object.hasOwn(BOUND, type) || (pose !== 'stand' && pose !== 'lie')) throw new Error('bake: unknown model ' + String(type))
+  if (!Object.hasOwn(HEIGHT, type) || (pose !== 'stand' && pose !== 'lie')) throw new Error('bake: unknown model ' + String(type))
   const scale = Math.min(400, Math.max(1, Number(job.scale) || 1))
   const elev = Math.min(80, Math.max(10, Number(job.elev) || 46))
   const EE = (elev * Math.PI) / 180, SEj = Math.sin(EE), CEj = Math.cos(EE)
   const DX = 0, DY = -SEj, DZ = CEj, UX = 0, UY = CEj, UZ = SEj
   const sdf = makeSdf(type, pose), gold = makeGold(type, pose)
-  const H = BOUND[type]
+  const H = HEIGHT[type]
   // world bounding box
   let bx0: number, bx1: number, by0: number, by1: number, bz0: number, bz1: number
   if (type === 'clock') { bx0 = -2.05; bx1 = 2.05; bz0 = -1.40; bz1 = 1.40; by0 = 0; by1 = 1.58 }
   else if (type === 'book') { bx0 = -2.55; bx1 = 2.55; bz0 = -4.15; bz1 = 3.70; by0 = 0; by1 = 0.20 }
   else if (type === 'button') { bx0 = -0.30; bx1 = 0.30; bz0 = -0.30; bz1 = 0.30; by0 = 0; by1 = 0.36 }
+  else if (isObject(type)) { const [hx, hz] = OBJECTS[type].half; bx0 = -hx; bx1 = hx; bz0 = -hz; bz1 = hz; by0 = 0; by1 = H }
   else if (pose === 'stand') { bx0 = -0.36; bx1 = 0.36; bz0 = -0.36; bz1 = 0.36; by0 = 0; by1 = H + 0.02 }
   else { bx0 = -H / 2 - 0.42; bx1 = H / 2 + 0.42; bz0 = -0.62; bz1 = 0.62; by0 = 0; by1 = 0.66 }
   // screen extent of the box

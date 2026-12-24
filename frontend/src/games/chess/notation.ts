@@ -5,8 +5,8 @@
 import type { ChessPly } from '../../net/protocol'
 
 const LETTERS: Record<string, Record<string, string>> = {
-  'pt-BR': { k: 'R', q: 'D', r: 'T', b: 'B', n: 'C', p: '' },
-  en: { k: 'K', q: 'Q', r: 'R', b: 'B', n: 'N', p: '' },
+  'pt-BR': { k: 'R', q: 'D', r: 'T', b: 'B', n: 'C', c: 'Ch', a: 'Ar', z: 'Am', p: '' },
+  en: { k: 'K', q: 'Q', r: 'R', b: 'B', n: 'N', c: 'C', a: 'A', z: 'Am', p: '' },
 }
 
 export function letters(locale: string): Record<string, string> {

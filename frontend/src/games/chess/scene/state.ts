@@ -3,20 +3,49 @@
  * viewer's side): for Black the board turns half a turn, and `V` maps a drawn square to a real one
  * and back (it is its own inverse). */
 
-import type { Sprite } from '../render/Renderer'
+import { HEIGHT } from '../render/models'
+import type { Sprite, Vec3 } from '../render/Renderer'
 
 export type Color = 'w' | 'b'
-export type PieceType = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king'
+/** The last three come with a card: they also leap as the knight does. */
+export type PieceType = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen' | 'king' | 'chancellor' | 'archbishop' | 'amazon'
+export type ModelType = PieceType | 'wall' | 'armorF' | 'armorB'
 
-export interface ScenePiece {
-  id: number
-  type: PieceType
+/** What can crack and break: a piece, or something a card built. */
+export interface Body {
+  type: ModelType
   color: Color
-  f: number // drawn file
-  r: number // drawn rank
   x: number
   y: number
   z: number
+  sx: number
+  sy: number
+  dx: number
+  k?: number
+  state: 'board' | 'flying' | 'gone'
+  pose: 'stand' | 'lie'
+  frac?: Fracture
+  /** Its material (a piece's comes from its colour), and the light in its cracks. */
+  mat?: number
+  crackCol?: Vec3
+  crackW?: number
+  /** The piece it goes with (a plate of its armour). */
+  on?: ScenePiece
+}
+
+/** Something a card built on a square: it rises out of the board over its own floor, cracks as its turns run
+ * out (`cracks`: how many times it has), and falls. */
+export interface Prop extends Body { f: number; r: number; type: 'wall'; floor: Ground; rise: number; left: number; cracks: number }
+
+/** The plates round a shielded piece: how far they have closed, the replies left, and the near half once it
+ * has cracked. */
+export interface Armor { k: number; left: number; split: Body | null }
+
+export interface ScenePiece extends Body {
+  id: number
+  type: PieceType
+  f: number // drawn file
+  r: number // drawn rank
   alpha: number
   vis: number // eased toward 0 while the Fog hides it
   burn: number
@@ -28,18 +57,14 @@ export interface ScenePiece {
   tintCol: [number, number, number]
   tintA: number
   rot: number
-  sx: number
-  sy: number
-  dx: number
+  /** Changed for a time: what it goes back to, and in how many turns. */
+  temp: { back: PieceType; left: number } | null
+  armor: Armor | null
   /** How far it went down while something else is chosen (0 to 1). */
   dim: number
-  k?: number
-  state: 'board' | 'flying' | 'gone'
-  pose: 'stand' | 'lie'
   smolder?: boolean
   burning?: boolean
   dusting?: boolean
-  frac?: Fracture
 }
 
 export interface Lying {
@@ -57,9 +82,11 @@ export interface Lying {
   bump: number
 }
 
-/** type: 1 Lava, 2 Ice, 3 Lava announced, 4 Ice announced. p: how far it has come in (0 to 1). preview:
- * a square I marked for my card, not announced yet. */
-export interface Terrain { f: number; r: number; type: 1 | 2 | 3 | 4; p: number; dying?: boolean; preview?: boolean }
+/** The grounds of the board's shader. A card announces one (the first three), and it becomes the other. */
+export const GROUND = { lavaNext: 3, iceNext: 4, wallNext: 5, lava: 1, ice: 2, stone: 6 } as const
+export type Ground = (typeof GROUND)[keyof typeof GROUND]
+/** p: how far it has come in (0 to 1). preview: a square I marked for my card, not announced yet. */
+export interface Terrain { f: number; r: number; type: Ground; p: number; dying?: boolean; preview?: boolean }
 /** A mint light on a square: chosen for a card, or marked by one on the table. */
 export interface Light { f: number; r: number; k: number; dying: boolean }
 
@@ -94,7 +121,7 @@ export interface Shard {
   sc: number
 }
 export interface ShardGroup { spr: Sprite; mat: number; color: Color; gray: number; list: Shard[]; z: number }
-export interface Crack { p: ScenePiece; spr: Sprite; prog: number }
+export interface Crack { p: Body; spr: Sprite; lines: FractureLine[]; prog: number }
 export interface Wave { x: number; y: number; r: number; s: number }
 export interface GroundRing { x: number; z: number; ground: number; r: number; a: number; col: [number, number, number] }
 export interface SandPile { x: number; z: number; r: number; a: number; col: [number, number, number] }
@@ -130,6 +157,12 @@ export interface SceneState {
   rings: GroundRing[]
   terrain: Terrain[]
   lights: Light[]
+  props: Prop[]
+  /** A card's own colours over the squares, a wave from the side (1 mine, -1 theirs) of whoever played it. */
+  hue: { front: number; dir: 1 | -1; k: number; edge: number; dark: Vec3; light: Vec3; colors: object | null }
+  /** Crowns let into two ranks (as drawn): how deep they are cut, the light in them, and the light they are
+   * going to (null: they are going away). */
+  crown: { ranks: [number, number]; cut: number; lit: number; goal: number | null }
   /** What may be chosen on the board ("f:r", and as one bit a square for the shader), and how far the rest is dimmed. */
   pick: { on: boolean; lit: Set<string>; bits: [number, number]; k: number }
   /** A piece drawn as another while I look at what a card offers. */
@@ -187,7 +220,9 @@ export function createState(reduced: boolean, phone: boolean): SceneState {
     cam: { zoom: 1, fx: 0, fy: 0, roll: 0 },
     lamp: { x: 4.0, y: 7.6, z: 3.5, lean: 3.5, i: 1.25 },
     post: { bloom: 0.9, sat: 1.0, expo: 1.12, bars: 0, vig: 0.55, spotK: 0, spot: [0, 0, 100], fl: { r: 1, g: 0.95, b: 0.85, a: 0, decay: 2 }, dark: 0, sweep: 0, grayAll: 0 },
-    waves: [], parts: [], shards: [], cracks: [], rings: [], terrain: [], lights: [], pick: { on: false, lit: new Set(), bits: [0, 0], k: 0 }, look: null, piles: [], fog: { v: 0 }, cere: { v: 0 },
+    waves: [], parts: [], shards: [], cracks: [], rings: [], terrain: [], lights: [], props: [],
+    hue: { front: -1, dir: 1, k: 0, edge: 0, dark: [0, 0, 0], light: [0, 0, 0], colors: null }, crown: { ranks: [-1, -1], cut: 0, lit: 0, goal: null },
+    pick: { on: false, lit: new Set(), bits: [0, 0], k: 0 }, look: null, piles: [], fog: { v: 0 }, cere: { v: 0 },
     buttons: { w: 0, b: 0.11 }, ck: { hit: 0, side: 'w' },
     clock: { w: 0, b: 0 }, running: null,
     moves: [], hidden: new Set(), events: [], opening: '', result: null, review: null, verified: null, ink: 1, inkTarget: 'move',
@@ -198,12 +233,19 @@ export function createState(reduced: boolean, phone: boolean): SceneState {
 }
 
 export const FILES = 'abcdefgh'
-/** Each piece's height in board units (the head of a piece reaches this high). */
-export const H_TYPE: Record<PieceType, number> = { pawn: 0.92, rook: 1.12, knight: 1.25, bishop: 1.30, queen: 1.50, king: 1.72 }
-export const VAL: Record<PieceType, number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 0 }
-export const KIND_TYPE: Record<string, PieceType> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }
-export const ORDER: PieceType[] = ['pawn', 'knight', 'bishop', 'rook', 'queen']
-export const CELLS: Record<PieceType, number> = { king: 14, queen: 11, rook: 9, bishop: 9, knight: 9, pawn: 7 }
+export const H_TYPE = HEIGHT
+export const VAL: Record<PieceType, number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 0, chancellor: 8, archbishop: 7, amazon: 12 }
+export const KIND_TYPE: Record<string, PieceType> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king', c: 'chancellor', a: 'archbishop', z: 'amazon' }
+/** The letter the server gives each kind of piece. */
+export const TYPE_KIND = Object.fromEntries(Object.entries(KIND_TYPE).map(([kind, type]) => [type, kind])) as Record<PieceType, string>
+/** What a piece is for good: one a card changed for a time counts as what it was once it is off the board. */
+export const ownType = (p: Pick<ScenePiece, 'type' | 'temp'>): PieceType => p.temp?.back ?? p.type
+/** How the captured pieces lie on the table (a Chanceler or an Arcebispo is one only for a time: neither ever does). */
+export const ORDER: PieceType[] = ['pawn', 'knight', 'bishop', 'rook', 'queen', 'amazon']
+/** How many pieces of glass (or stone, or brass) each breaks into. */
+export const CELLS: Record<ModelType, number> = {
+  king: 14, queen: 11, rook: 9, bishop: 9, knight: 9, pawn: 7, chancellor: 10, archbishop: 10, amazon: 12, wall: 8, armorF: 9, armorB: 6,
+}
 export const GOLD: [number, number, number] = [1.0, 0.78, 0.36]
 export const CLOCK_AT = { x: 11.05, z: 4.55 }
 export const BOOK_AT = { cx: -3.30, cz: 4.02, hw: 2.36, hd: 3.52 }

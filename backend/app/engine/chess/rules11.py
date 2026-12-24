@@ -114,6 +114,9 @@ class ChessRules11(ChessRules):
             facts += more
         return state, facts
 
+    def _counts_as(self, state: ChessState, piece: int) -> str:
+        return self.turns.own_kind(state, piece)
+
     def view(self, state: ChessState, seat: SeatId | None) -> View:
         return view(self, state, seat)
 

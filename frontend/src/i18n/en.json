@@ -1115,6 +1115,8 @@
       "againstMe": "Your {{victim}} was taken on {{square}}",
       "queenMine": "Queen!",
       "queenTheirs": "Your queen fell",
+      "amazonMine": "Amazon!",
+      "amazonTheirs": "Your Amazon fell",
       "check": "Check",
       "promoted": "{{piece}} promoted",
       "landed": "{{piece}} landed on the lava",
@@ -1125,7 +1127,8 @@
       "freed": "{{piece}} is free",
       "fog": "Fog: their half is gone; their pieces on your half stay in sight",
       "myFog": "Your fog: they lost sight of your half",
-      "seal": "2nd turn: it burns"
+      "seal": "2nd turn: it burns",
+      "sealTen": "Burns next turn"
     },
     "end": {
       "stamp": {
@@ -1219,6 +1222,8 @@
       "line": "No capture or check, or end your turn",
       "end": "End my turn"
     },
+    "back_one": "Turns back into a {{piece}} in {{count}} turn",
+    "back_other": "Turns back into a {{piece}} in {{count}} turns",
     "saving": {
       "name": "Checkmate, with a way out",
       "line": "Only {{card}} saves the king"

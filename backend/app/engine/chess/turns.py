@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import replace
 
-from app.engine.chess.board import BLACK, WHITE, color_of, kind_of, square_name
+from app.engine.chess.board import BLACK, KINDS, WHITE, color_of, kind_of, square_name, uid_of
 from app.engine.chess.cards import CHESS_DECK, ChessCard, Need, Step
 from app.engine.chess.cards.base import drop, update
 from app.engine.chess.movegen import Move, burn, exposed, in_check, keep_shields, legal_moves
@@ -61,6 +61,14 @@ class Turns:
         if effect.until >= FOREVER:
             return 0
         return (effect.until - max(state.turns, effect.at) + 1) // 2
+
+    def own_kind(self, state: ChessState, piece: int) -> str:
+        """What a piece is for good: one a card changed for a time counts as what it was."""
+        uid = uid_of(piece)
+        for effect in state.effects:
+            if uid in effect.uids and effect.data:
+                return KINDS[effect.data[effect.uids.index(uid)]]
+        return kind_of(piece)
 
     def mated(self, state: ChessState) -> bool:
         return in_check(state.pos) and not legal_moves(state.pos)
@@ -237,7 +245,7 @@ class Turns:
             return state, ()
         board = state.pos.board
         pos, gone = burn(state.pos)
-        lost = tuple((color_of(board[sq]), kind_of(board[sq])) for sq in gone)
+        lost = tuple((color_of(board[sq]), self.own_kind(state, board[sq])) for sq in gone)
         facts = tuple(
             Fact("piece_burned", {"color": color, "piece": kind, "square": sq})
             for sq, (color, kind) in zip(gone, lost, strict=True)

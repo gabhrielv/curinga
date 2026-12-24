@@ -340,7 +340,7 @@ Uma lendária traz também as suas duas cores para o tabuleiro, numa linha da li
 
 **Dois padrões para quem não quiser escrever mais nada:**
 - **A IA** joga qualquer carta comparando o seu melhor lance com e sem ela, pela mesma busca que escolhe os lances. Uma carta só ganha leitura própria quando esse padrão não basta (a Névoa, a Metamorfose).
-- **A mesa** encena qualquer carta com um efeito comum: a carta no palco, luz menta nas casas e peças que ela marca, o som do caos. Uma encenação própria é um arquivo a mais, em `frontend/src/games/chess/cards/`.
+- **A mesa** encena qualquer carta com um efeito comum: a carta no palco, luz menta nas casas e peças que ela marca, o som do caos. Para usar uma encenação que já existe (um muro na casa, coroas nas fileiras, a armadura na peça, as cores do tabuleiro), basta uma linha em `frontend/src/games/chess/cards/index.ts`. Uma encenação inédita pede também o seu desenho.
 
 **Testes prontos:** uma bateria roda sobre todas as cartas da lista, sem escrever nada por carta: nenhuma posição ilegal, nenhum xeque dado só pelo caos, igual nas duas cores, some no prazo, a visão não vaza nada, a IA sabe jogá-la, partidas inteiras terminam; e no frontend, texto, figura e encenação existem. Faltou uma peça, o teste diz qual.
 
