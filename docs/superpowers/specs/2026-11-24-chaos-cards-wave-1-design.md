@@ -342,7 +342,9 @@ Uma lendária traz também as suas duas cores para o tabuleiro, numa linha da li
 - **A IA** joga qualquer carta comparando o seu melhor lance com e sem ela, pela mesma busca que escolhe os lances. Uma carta só ganha leitura própria quando esse padrão não basta (a Névoa, a Metamorfose).
 - **A mesa** encena qualquer carta com um efeito comum: a carta no palco, luz menta nas casas e peças que ela marca, o som do caos. Para usar uma encenação que já existe (um muro na casa, coroas nas fileiras, a armadura na peça, as cores do tabuleiro), basta uma linha em `frontend/src/games/chess/cards/index.ts`. Uma encenação inédita pede também o seu desenho.
 
-**Testes prontos:** uma bateria roda sobre todas as cartas da lista, sem escrever nada por carta: nenhuma posição ilegal, nenhum xeque dado só pelo caos, igual nas duas cores, some no prazo, a visão não vaza nada, a IA sabe jogá-la, partidas inteiras terminam; e no frontend, texto, figura e encenação existem. Faltou uma peça, o teste diz qual.
+**Testes prontos:** uma bateria roda sobre todas as cartas da lista, sem escrever nada por carta: nenhuma posição ilegal, nenhum xeque dado só pelo caos, quem joga a carta sempre fica com um lance, igual nas duas cores, some no prazo, a visão não vaza nada, a IA sabe jogá-la, partidas inteiras terminam; e no frontend, texto, figura e encenação existem. Faltou uma peça, o teste diz qual.
+
+**Ao entrar no jogo,** a carta muda as entregas de toda partida, então `RULES_VERSION` sobe um, como em qualquer mudança de regra, e `python -m scripts.chess_view_fixtures` regrava as partidas de exemplo que os testes do frontend leem.
 
 **Onde o custo continua maior:** uma carta com um **tipo novo de regra de movimento** (uma peça que teleporta, uma casa que gira) também precisa ensinar essa regra ao gerador de lances e à avaliação da IA. As dez cartas deixam prontos: terreno que impede a passagem, que queima, que escorrega e que prende; peça que muda por um tempo ou de vez; peça que não pode ser capturada; lance extra; fileira de promoção; e metade escondida.
 

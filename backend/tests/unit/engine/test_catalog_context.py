@@ -100,9 +100,9 @@ WAVE1_IDS = {
 }  # fmt: skip
 
 
-def test_the_catalog_has_ten_cards_per_game_each_with_an_upgrade() -> None:
-    """Wave 1 spec §3-§6: ten cards per game, 5 common, 4 rare and 1 legendary, every one with its
-    upgrade (the catalog refuses a card without one)."""
+def test_the_catalog_has_wave_1_ten_cards_per_game_and_every_card_an_upgrade() -> None:
+    """Wave 1 spec §3-§6: ten cards per game, 5 common, 4 rare and 1 legendary. Later cards join
+    them, and every one has its upgrade (the catalog refuses a card without one)."""
     from collections import Counter
     from dataclasses import replace
 
@@ -111,8 +111,9 @@ def test_the_catalog_has_ten_cards_per_game_each_with_an_upgrade() -> None:
 
     for game, ids in WAVE1_IDS.items():
         cards = CATALOG.for_game(game)
-        assert {c.id.removeprefix(f"{game}.") for c in cards} == ids
-        assert Counter(c.rarity.value for c in cards) == {"common": 5, "rare": 4, "legendary": 1}
+        wave1 = [c for c in cards if c.id.removeprefix(f"{game}.") in ids]
+        assert len(wave1) == len(ids) == 10
+        assert Counter(c.rarity.value for c in wave1) == {"common": 5, "rare": 4, "legendary": 1}
         assert all(c.upgrade is not None for c in cards)
     bare = replace(CATALOG.get("poker.step_up"), upgrade=None)
     others: list[ChaosCardDef] = [c for c in CATALOG.all() if c.id != "poker.step_up"]
