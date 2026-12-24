@@ -344,10 +344,11 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
 - A moving background, a CRT film, neon outer glows, anything that loops at rest (except the
   poker table's smoke, plate sheen, running hourglass and open mint chooser, §10, with `main`'s
   oval table keeping its five loops until then, §6 status; the chess
-  table's lamp, dust and live terrain, §11; and the phone 21's plate sheen, cursed shoe's smoke
+  table's lamp, dust, live terrain and lit crowns, §11; and the phone 21's plate sheen, cursed shoe's smoke
   and the ice in the drunk dealer's glass, §12).
 - Mint or ultraviolet on anything that is not chaos. (Chess terrain is matter, not chaos ink:
-  Lava orange, Ice blue, Fog smoke, §11.) Black + `#ffc000` on anything that is
+  Lava orange, Ice blue, Fog smoke, stone walls, §11; mint there only counts turns or marks what
+  a card changed.) Black + `#ffc000` on anything that is
   not victory, boss or ascension.
 - Fan ornaments on the points of the chaos cartouche.
 - Soft blurred drop shadows on plates, glassmorphism, `backdrop-blur` on scrolling content.
@@ -762,11 +763,65 @@ spec F3 §8, contract `.impeccable/surfaces/frontend-src-games-chess.md`). Code:
   and orange light on the pieces near it; Ice is a thick slab with cold mist, and the piece it
   holds frosts over; the Fog covers the other side's half under the pieces, and each of my
   pieces keeps its square clear. Announced terrain is marked on its squares one turn ahead.
+- **The ten cards** (rules version 11, spec wave 1 §12; mockup `xadrez-motor`, `cards.js`,
+  `index.html`, `cards/`; approved 24/12/2026). **Status:** the target of the chess plan; `main`
+  still shows Lava, Ice and Fog as text buttons until its tasks merge.
+  - **My cards are plaques.** Each is a lacquer plaque (ultraviolet, `plaque-chaos`; bordeaux and
+    gold for a legendary, `plaque-legend`) with the card's **modelled and rendered figure**
+    standing out of its top edge and the name in Limelight under it. Never a line icon on a flat
+    box. Plaques and keys are nine-slice images (`border-image` 84 and 52 px of the source), so
+    any width keeps its corners. A card that cannot be played dims (0.7, its figure 0.74) and
+    still opens. Three fit side by side at 390 px.
+
+    | | phone | short phone (≤ 760 px) | desktop |
+    |---|---|---|---|
+    | plaque height | 92 px | 62 px | 84 px |
+    | figure, 2 cards / 3 cards | 80 / 74 px | 50 / 50 px | 82 px |
+    | name, 2 cards / 3 cards | 1.05 / 0.9 rem | 0.95 / 0.86 rem | 1 rem |
+    | playing it | tap opens the rule, the rule plays it | the same | the name opens the rule, a mint key plays it |
+
+  - **The whole rule, any time.** A chaos panel with the painted card on the left and the name,
+    rarity, full rule, why it cannot be played now (gold), Jogar and Voltar on the right. On the
+    phone it opens just above the plaques. From 1200 px wide it opens beside the board, under the
+    clock, and covers no square.
+  - **The card's face** (330 × 480): chaos ink with a double mint rule (bordeaux with gold for a
+    legendary), a pool of light, the figure at 224 px, the name up to 50 px in Limelight, the short
+    line at 24 px. It is the same face in the panel and on the stage.
+  - **Choosing on the board.** The board darkens but for the squares or pieces that count; the
+    suggestion is already marked; a tap takes or puts one. The bar under the board says
+    "Lava · 4 de 4" with Confirmar and Cancelar; Confirmar stays dim while the choice is short or
+    would leave me no move, and the bar says which. For Metamorfose, three plaques name the
+    offers, and a tap shows the new piece on its square before Confirmar.
+  - **The other side's card** flies from the backs beside its name, turns, stands 232 × 337 px
+    (200 × 291 on a short phone) for about 1 s and gives way to the effect; a tap skips it.
+  - **A legendary recolours the board.** Pressa: the green squares go bordeaux and the gold ones
+    warm brass, the clock's colours, in a wave from the side of whoever played, with a bright
+    front; it lasts both moves and flows back. Each future legendary brings its own two colours.
+  - **Marks are matter, and count.** Escudo: brass plates rise from the base and close round the
+    body with mint light in the seams and the head free; one plate cracks when one reply is left;
+    they burst at the end or on a check. Muralha: a low wall of dark dressed stone with brass
+    filets and three merlons, lower than a pawn, one more crack each turn, then it crumbles;
+    announced by the table, its square shows the joints. Coroação: a thin brass crown let into
+    every square of both ranks, a cut when announced, lit mint when live, dimmer each turn. A
+    piece changed for a time: its gold turns mint and its base steps light up, one for each turn
+    left. A piece on live lava smoulders until its owner's turn, then burns.
+  - **New pieces** are a knight's head wearing the other piece's top: the Chanceler the rook's
+    battlements, the Arcebispo the bishop's mitre, the Amazona the queen's gold crown on a taller
+    body.
+  - **Mate that a wall can stop:** the cartouche says "Só a Muralha salva" and "Um muro entre o
+    rei e o ataque", and the Muralha is the only lit plaque. The mate scene waits for its answer.
+  - **A new card needs no design work beyond its figure.** The plaque, the panel, the face, the
+    chooser, the stage, the cartouche and the plate's mark are drawn from the card's own data. A
+    card without a staging of its own gets the common one: the card on the stage, then mint light
+    on the squares and pieces it marks, with the chaos sound. Figures are modelled with the studio
+    in `tools/card-art/` (Blender, one function per card, the same lamp, lens and materials for
+    all) and shipped as 512 px webp with their own shadow, under 64 KB each.
 - **The end.** The result, the review (White's winning chance as a gold line over the 50% rule,
   up to four key moments, the marks ?? ? ! beside the moves) and "✓ partida verificada" are
   written in the book.
-- **Reduced motion.** No travel, shake, hit stop, shards or particles; terrain appears in place;
-  the result and the values still show.
+- **Reduced motion.** No travel, shake, hit stop, shards or particles; terrain, walls and armour
+  appear in place, the recolour is a cut, the other side's card is a still for 1 s; the result and
+  the values still show.
 
 ## 12. Mesa de 21 (celular)
 

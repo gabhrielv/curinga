@@ -120,6 +120,8 @@ Jogar xadrez com um amigo ou contra a IA numa sala por link, com três cartas de
 - **O gelo que prende** não prende as peças de quem vai jogar se isso o deixaria sem nenhum lance legal (o caos não afoga nem dá mate).
 
 ### 4.4 Lava
+*Revisado em 24/12/2026 (onda 1, §12.3, versão de regras 11):* jogada da mão, quem joga escolhe 4 casas em qualquer lugar; e a peça queima no começo da **próxima** vez do dono, não na segunda.
+
 - **Onde o terreno cai (Lava e Gelo).** No anúncio, entre as casas **vazias** das fileiras 3 a 6 que não têm terreno ativo nem anunciado e **não são vizinhas de nenhum rei**:
   - **duas** nas fileiras 3 e 4 e **duas** nas fileiras 5 e 6;
   - em cada metade, cada casa ganha uma nota de disputa: 300 se as duas cores a atacam, 120 se só uma, mais 60 por peça nas 8 casas em volta, mais um sorteio de 0 a 80 (fluxo `events`);
