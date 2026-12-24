@@ -10,6 +10,8 @@ from app.engine.chess.board import Position, find_kings, from_fen, piece, square
 from app.engine.chess.movegen import legal_moves
 from app.engine.chess.rules11 import ChessRules11
 from app.engine.chess.state import Action, ChessConfig, ChessState
+from app.engine.core.rng import Rng
+from app.engine.core.types import Transition
 from app.engine.events.modes import EventsMode
 
 KINGS_ONLY = "k7/8/8/8/8/8/8/7K w - - 0 1"
@@ -82,3 +84,38 @@ def card11(rules: ChessRules11, state: ChessState, card_id: str, names: str = ""
     index = state.hands[seat].index(card_id)
     action = Action("play_card", seat, index=index, squares=squares(names))
     return rules.apply(state, action).state
+
+
+def mirrored(fen: str) -> str:
+    """The same position with the colours changed over, top to bottom."""
+    board, turn, rights, ep, half, full = fen.split()
+    rows = "/".join(row.swapcase() for row in reversed(board.split("/")))
+    passed = ep if ep == "-" else ep[0] + str(9 - int(ep[1]))
+    return " ".join([rows, "b" if turn == "w" else "w", rights.swapcase(), passed, half, full])
+
+
+def random_step(rules: ChessRules11, state: ChessState, rng: Rng) -> Transition[ChessState]:
+    """Anything the side to move may do, at random: cards and captures more often, so that much
+    happens in a short match."""
+    seat = rules.seat_to_move(state)
+    offers = rules.turns.offers(state)
+    if offers:
+        return rules.apply(state, Action("choose", seat, index=rng.randbelow(len(offers))))
+    if state.pos.second and rng.randbelow(4) == 0:
+        return rules.apply(state, Action("end_turn", seat))
+    ready = rules.playable_indices(state, seat)
+    if ready and (rules.saving(state) or rng.randbelow(3) == 0):
+        index = ready[rng.randbelow(len(ready))]
+        need = rules.turns.needs(state, seat)[index]
+        if need.sets is not None:
+            picked = need.sets[rng.randbelow(len(need.sets))]
+        else:
+            left = list(need.options)
+            picked = tuple(left.pop(rng.randbelow(len(left))) for _ in range(need.count))
+        return rules.apply(state, Action("play_card", seat, index=index, squares=picked))
+    moves = legal_moves(state.pos)
+    captures = [m for m in moves if state.pos.board[m.to]]
+    if captures and rng.randbelow(2):
+        moves = captures
+    move = moves[rng.randbelow(len(moves))]
+    return rules.apply(state, Action("move", seat, move.frm, move.to, move.promotion))

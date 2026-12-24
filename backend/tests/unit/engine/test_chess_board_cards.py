@@ -6,8 +6,6 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
-from hypothesis import given, settings
-from hypothesis import strategies as st
 
 from app.engine.chess.board import BLACK, WHITE, kind_of, square, square_name
 from app.engine.chess.cards.base import Need, marked
@@ -325,49 +323,3 @@ def test_upgrades() -> None:
     state = card11(R, match11(R, fen, white=[f"{SWAP}+"]), f"{SWAP}+", "b1 a8")
     assert R.turns.turns_left(state, state.effects[0]) == 5
     assert state.plays[0].upgraded and state.plays[0].card_id == SWAP
-
-
-# ------------------------------------------------------------------------ whole matches at random
-def step(state: ChessState, rng: Rng) -> tuple[ChessState, set[str]]:
-    seat = R.seat_to_move(state)
-    ready = R.playable_indices(state, seat)
-    if ready and (R.saving(state) or rng.randbelow(3) == 0):
-        index = ready[rng.randbelow(len(ready))]
-        asked = R.turns.needs(state, seat)[index]
-        if asked.sets is not None:
-            picked = asked.sets[rng.randbelow(len(asked.sets))]
-        else:
-            left = list(asked.options)
-            picked = tuple(left.pop(rng.randbelow(len(left))) for _ in range(asked.count))
-        done = R.apply(state, Action("play_card", seat, index=index, squares=picked))
-    else:
-        moves = legal_moves(state.pos)
-        captures = [m for m in moves if state.pos.board[m.to]]
-        move = (captures or moves)[rng.randbelow(len(captures or moves))]
-        done = R.apply(state, Action("move", seat, move.frm, move.to, move.promotion))
-    return done.state, {fact.name for fact in done.facts}
-
-
-@settings(max_examples=30, deadline=None)
-@given(seed=st.binary(min_size=16, max_size=16))
-def test_random_matches_keep_the_golden_rule(seed: bytes) -> None:
-    """Never a king left in check by the side that moved, never a piece in a wall, never a side
-    with nothing to do; and only a move, a burn or a falling wall gives check."""
-    rng = Rng.from_seed(seed, "test")
-    state = match11(R, seed=seed)
-    for _ in range(160):
-        if state.phase is not Phase.PLAYING:
-            break
-        checked = in_check(state.pos)
-        state, facts = step(state, rng)
-        pos = state.pos
-        assert not exposed(pos)
-        assert all(k >= 0 for k in pos.kings)
-        assert not any(pos.board[sq] for sq in pos.walls)
-        assert not set(pos.kings) & pos.walls
-        if state.phase is Phase.PLAYING:
-            assert legal_moves(pos) or R.saving(state)
-        if in_check(pos) and not checked and "card_played" in facts:
-            raise AssertionError("a card gave check by itself")
-        held = {sq for e in R.turns.live(state) if e.card_id == WALL for sq in e.squares}
-        assert pos.walls == held

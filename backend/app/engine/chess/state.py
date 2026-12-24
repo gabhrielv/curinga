@@ -87,6 +87,24 @@ FOREVER = 1 << 30
 
 
 @dataclass(frozen=True, slots=True)
+class Offer:
+    """One form a card offers for one piece."""
+
+    square: int
+    to: str  # the kind it would become
+    turns: int  # for how many of its owner's turns; 0: for good
+
+
+@dataclass(frozen=True, slots=True)
+class Veil:
+    """What hides one side's half from the other (Névoa)."""
+
+    seat: SeatId  # who does not see
+    since: int  # the moves made before it came: every later one of the hidden half is masked
+    board: tuple[int, ...]  # the board as that seat last saw it
+
+
+@dataclass(frozen=True, slots=True)
 class Effect:
     """A chaos card on the board, announced or live (wave 1 spec §12). Time is counted in turns
     begun by either side (``ChessState.turns``), and both ends are the start of a turn of the
@@ -99,7 +117,8 @@ class Effect:
     upgraded: bool = False
     squares: tuple[int, ...] = ()  # what was picked, or drawn by the table
     uids: tuple[int, ...] = ()  # the pieces it marks
-    data: tuple[int, ...] = ()  # the card's own
+    data: tuple[int, ...] = ()  # the card's own; with it, the pieces marked are in another form
+    offers: tuple[Offer, ...] = ()  # its player picks one of these before moving
 
 
 @dataclass(frozen=True, slots=True)
@@ -146,12 +165,15 @@ class ChessState:
     plays: tuple[CardPlay, ...] = ()
     chaos_steps: int = 0  # full moves the table has waited to draw
     last_drawn: str = ""  # the last card the table drew
+    veils: tuple[Veil, ...] = ()
     began: ChessState | None = None  # this turn's start, for the takeback
 
 
 ActionKind = Literal[
     "move",
     "play_card",
+    "choose",
+    "end_turn",
     "resign",
     "offer_draw",
     "accept_draw",

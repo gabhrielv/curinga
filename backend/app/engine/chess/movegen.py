@@ -21,6 +21,7 @@ from app.engine.chess.board import (
     KING,
     KNIGHT,
     PAWN,
+    QUIET_SECOND,
     ROOK,
     SHAPE,
     STANDARD_PROMOTIONS,
@@ -292,6 +293,8 @@ def pseudo_moves(pos: Position) -> list[Move]:
             _ray_moves(pos, out, sq, ORTHOGONAL_RAYS[sq], mine)
     if pos.walls:
         out = _walled(pos, out)
+    if pos.second == QUIET_SECOND:
+        out = [m for m in out if not m.flags & (CAPTURE | KNOCK)]
     return _unshielded(pos, out) if pos.shielded else out
 
 
@@ -408,7 +411,11 @@ def _pawn_add(pos: Position, out: list[Move], frm: int, to: int, flags: int) -> 
     flags = _slid(pos, to, lands, flags)
     row = lands // 8
     # the last row, or Coroação's
-    if row <= pos.promo_rows[0] if pos.turn == WHITE else row >= pos.promo_rows[1]:
+    if (
+        row <= pos.promo_rows[0] or row <= pos.early[0]
+        if pos.turn == WHITE
+        else row >= pos.promo_rows[1] or row >= pos.early[1]
+    ):
         for kind in pos.promotions[pos.turn]:
             out.append(Move(frm, to, lands, kind, flags))
     else:
@@ -428,7 +435,7 @@ def _castles(pos: Position, sq: int, out: list[Move]) -> None:
         out.append(Move(sq, king_to, king_to, "", CASTLE))
 
 
-def _with(pair: tuple[str, str], color: int, value: str) -> tuple[str, str]:
+def _with[T](pair: tuple[T, T], color: int, value: T) -> tuple[T, T]:
     return (value, pair[1]) if color == WHITE else (pair[0], value)
 
 
@@ -488,18 +495,12 @@ def make(pos: Position, move: Move) -> Position:
             for _, king_from, king_to, rook_from, rook_to, _ in CASTLES:
                 if king_from == move.frm and king_to == move.to and rook_from in marks:
                     marks = (marks - {rook_from}) | {rook_to}
-        cells = tuple(board)
-        king = kings[1 - me]
-        shielded = frozenset(
-            s
-            for s in marks
-            # Escudo: a shielded piece that gives check loses its shield, so it never mates
-            if cells[s] and not (color_of(cells[s]) == me and _hits(cells, s, king, pos.walls))
-        )
-    promotions = pos.promotions
+        shielded = frozenset(s for s in marks if board[s])
+    promotions, early = pos.promotions, pos.early
     if move.promotion and promotions[me] != STANDARD_PROMOTIONS:  # Mutação serves one promotion
         promotions = _with(promotions, me, STANDARD_PROMOTIONS)
-    return Position(
+        early = _with(early, me, (0, 7)[me])
+    nxt = Position(
         board=tuple(board),
         turn=1 - me,
         castling=rights,
@@ -514,7 +515,19 @@ def make(pos: Position, move: Move) -> Position:
         walls=pos.walls,
         promo_rows=pos.promo_rows,
         shielded=shielded,
+        early=early,
     )
+    return keep_shields(nxt) if shielded else nxt
+
+
+def keep_shields(pos: Position) -> Position:
+    """Escudo: a shielded piece that gives check loses its shield, so it never mates."""
+    kept = frozenset(
+        s
+        for s in pos.shielded
+        if not _hits(pos.board, s, pos.kings[1 - color_of(pos.board[s])], pos.walls)
+    )
+    return pos if kept == pos.shielded else replace(pos, shielded=kept)
 
 
 def exposed(pos: Position) -> bool:
@@ -566,6 +579,8 @@ def is_legal(pos: Position, move: Move, after: Position | None = None) -> bool:
         return False
     nxt = after if after is not None else make(pos, move)
     king = nxt.kings[me]
+    if pos.second and in_check(nxt):
+        return False
     if king == move.lands and king in pos.lava:  # the king never ends a move on Lava
         return False
     return not attacked(nxt.board, king, them, pos.walls)
