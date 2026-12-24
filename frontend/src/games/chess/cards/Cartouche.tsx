@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import type { TableView } from '../tableView'
+import type { ChessView } from '../../../net/protocol'
 import { cardWords, isBoard } from './deck'
 
 export interface Notice {
@@ -12,7 +12,7 @@ export interface Notice {
 /** The cartouche over the table: the board card at work, or the one announced, and when the next card is
  * dealt. What a personal card does is marked on its player's plate instead. A tap reads the card's rule.
  * `notice` takes its place for as long as it is there: what the table asks of me, or a card just played. */
-export function Cartouche({ view, notice, onOpen }: { view: TableView; notice: Notice | null; onOpen: (id: string) => void }) {
+export function Cartouche({ view, notice, onOpen }: { view: ChessView; notice: Notice | null; onOpen: (id: string) => void }) {
   const { t } = useTranslation()
   const live = view.cards.filter((card) => card.live && isBoard(card.id)), coming = view.cards.find((card) => !card.live)
   const shown = live[0] ?? coming

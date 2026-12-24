@@ -1,10 +1,10 @@
 import { useTranslation } from 'react-i18next'
-import type { TableView } from '../tableView'
+import type { ChessView } from '../../../net/protocol'
 import { cardWords, figureOf, isBoard, turnsOf } from './deck'
 
 /** The personal cards at work for one side, as small figures on its plate, with the turns left of one
  * that lasts. A tap reads the card's rule. */
-export function Marks({ view, seat, onOpen }: { view: TableView; seat: number; onOpen: (id: string) => void }) {
+export function Marks({ view, seat, onOpen }: { view: ChessView; seat: number; onOpen: (id: string) => void }) {
   const { t } = useTranslation()
   const cards = view.cards.filter((card) => card.live && card.owner === seat && !isBoard(card.id))
   if (!cards.length) return null

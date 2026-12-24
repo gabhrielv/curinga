@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next'
-import type { TableView } from '../tableView'
+import type { ChessView } from '../../../net/protocol'
 import { cardWords, figureOf, isLegendary } from './deck'
 
 /** My chaos cards: lacquered plaques on the table, each with its card's figure standing out of it. A tap
  * reads the whole rule at any time, also on the other side's turn. With room, the plaque has its own Jogar;
  * upright (the phone, a low window), only the rule has it. */
 export function Hand({ view, upright, hidden = false, reading, onOpen, onPlay }: {
-  view: TableView
+  view: ChessView
   /** Out of sight, while something else is asked of me: it comes back as it was, the focus included. */
   hidden?: boolean
   /** The figure over the name, in a narrow plaque. */

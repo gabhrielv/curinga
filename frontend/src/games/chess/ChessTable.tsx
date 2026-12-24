@@ -3,14 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { useMedia } from '../../design/useMedia'
 import { usePrefersReducedMotion } from '../../design/motion'
 import type { ErrorInfo } from '../../net/errors'
-import type { ActionPayload, ChessAnalysis, ChessCardsView, ChessPlayView, ChessView } from '../../net/protocol'
+import type { ActionPayload, ChessAnalysis, ChessPlayView, ChessView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
 import { SFX } from './audio'
-import { bookEvents, bookMoves, chaosNotes, endWords, eventWords, noteWords, openingEvents, type BookEvent } from './book'
+import { chaosNotes, endWords, noteWords } from './book'
 import { BookText } from './BookText'
 import { stagingFor } from './cards'
 import { Cartouche, type Notice } from './cards/Cartouche'
-import './cards/cards.css'
 import { type Choice, choiceOf, choiceOfOffers, openPick, type Pick, toggle } from './cards/chooser'
 import { STAGE_SECONDS } from './cards/common'
 import { baseOf, capital, cardWords } from './cards/deck'
@@ -21,6 +20,7 @@ import { Pickbar } from './cards/Pickbar'
 import { RulePanel } from './cards/RulePanel'
 import { StageCard } from './cards/StageCard'
 import './chess.css'
+import './cards/cards.css'
 import { FlatBoard } from './FlatBoard'
 import { clocksNow, hudData, reviewLines } from './hud'
 import { KeySquares, type KeySquare } from './KeySquares'
@@ -29,10 +29,9 @@ import { type Bands, type Color, type ScenePiece, TYPE_KIND } from './scene/stat
 import { TableController, type Words } from './scene/sync'
 import { BookSheet, PromotionSheet } from './sheets'
 import { changedPiece } from './squares'
-import { type TableView, tableView } from './tableView'
 
 export interface ChessTableProps {
-  view: ChessView | ChessCardsView
+  view: ChessView
   names: string[]
   /** seat -> epoch ms when that seat's clock falls (the server decides). */
   deadlines?: Record<string, number>
@@ -68,8 +67,7 @@ const LOW = '(max-height: 760px)'
  * the match is on. Without WebGL it is a flat board with the same plates.
  */
 export function ChessTable(props: ChessTableProps) {
-  const { names, deadlines = {}, botLevel, onAction, toolbar, veil, onRematch, onLobby, pausedAt = null, analysis = null, verified = null, refused = null, reconnecting = false } = props
-  const view = tableView(props.view)
+  const { view, names, deadlines = {}, botLevel, onAction, toolbar, veil, onRematch, onLobby, pausedAt = null, analysis = null, verified = null, refused = null, reconnecting = false } = props
   const paused = pausedAt !== null
   const { t, i18n } = useTranslation()
   const phone = useMedia(PHONE)
@@ -104,7 +102,7 @@ export function ChessTable(props: ChessTableProps) {
   /** Which of the offered transformations I am looking at. */
   const [looking, setLooking] = useState<number | null>(null)
   /** The view my last card answered: the hand waits for the next one, so a double tap plays one card. */
-  const [answered, setAnswered] = useState<TableView | null>(null)
+  const [answered, setAnswered] = useState<ChessView | null>(null)
   /** The other side's cards standing before me, one after the other. */
   const [staged, setStaged] = useState<ChessPlayView[]>([])
   /** The card just played, which the cartouche says for a moment. */
@@ -141,8 +139,8 @@ export function ChessTable(props: ChessTableProps) {
     landed: (p) => t('chess.say.landed', { piece: named(p) }), burned: (p) => t('chess.say.burned', { piece: named(p) }),
     slid: (p, square, v) => (v ? t('chess.say.slidKnock', { piece: named(p), square, victim: named(v) }) : t('chess.say.slid', { piece: named(p), square })),
     held: (p) => t('chess.say.held', { piece: named(p) }), freed: (p) => t('chess.say.freed', { piece: named(p) }),
-    fog: t('chess.say.fog'), myFog: t('chess.say.myFog'), seal: t(view.ten ? 'chess.say.sealTen' : 'chess.say.seal'), mate: t('chess.end.stamp.checkmate'),
-    event: (kind, how) => eventWords(t, kind, how), note: (play) => noteWords(t, view, play),
+    fog: t('chess.say.fog'), myFog: t('chess.say.myFog'), seal: t('chess.say.seal'), mate: t('chess.end.stamp.checkmate'),
+    note: (play) => noteWords(t, view, play),
     end: (reason, winner, me, moves) => endWords(t, reason, winner, me, moves),
     moveSaid: (_color, san, isMine) => (isMine ? t('chess.say.youMoved', { san }) : t('chess.say.theyMoved', { san })),
   }
@@ -180,7 +178,7 @@ export function ChessTable(props: ChessTableProps) {
       tap: (sq) => ctlRef.current?.tap(sq),
       selected: (sq, dests) => setSelection(sq ? { sq: sq.join(':'), dests: new Set(dests.map((d) => d.join(':'))) } : null),
       drop: (p, sq) => ctlRef.current?.drop(p, sq),
-    }, { reduced, phone, cards: view.ten && view.hand.next_deal !== null })
+    }, { reduced, phone, cards: view.hand.next_deal !== null })
     const ctl = new TableController({
       scene, locale: i18n.language,
       words: new Proxy({} as Words, { get: (_, key) => (wordsRef.current as unknown as Record<string | symbol, unknown>)[key] }),
@@ -294,18 +292,6 @@ export function ChessTable(props: ChessTableProps) {
     return () => window.clearInterval(id)
   }, [])
 
-  // the chaos the book notes (the flat board's book and the screen readers'): version 10's, view after view
-  const [bookLog, setBookLog] = useState<(BookEvent & { after: number })[]>([])
-  const loggedView = useRef<TableView | null>(null)
-  useEffect(() => {
-    const prev = loggedView.current
-    loggedView.current = view
-    const evs = prev ? bookEvents(prev, view) : openingEvents(view)
-    if (!evs.length) return
-    const after = Math.max(0, bookMoves(view, i18n.language).rows.length - 1)
-    setBookLog((log) => [...log, ...evs.map((e) => ({ ...e, after }))])
-  }, [view, i18n.language])
-
   // the flat board: the plates sit around it as they sit around the 3D board
   useLayoutEffect(() => {
     if (!flat) return
@@ -341,16 +327,11 @@ export function ChessTable(props: ChessTableProps) {
   const send = (action: ActionPayload) => onAction?.(action)
   const legal = view.you?.legal ?? []
   const secondMove = legal.includes('end_turn')
-  const playable = new Set(view.you?.playable_cards ?? [])
-  const cardBlock = !d.myTurn ? t('chess.hand.notTurn') : t('chess.hand.blocked')
   const myColorWord = d.myColor === 'white' ? t('chess.white') : t('chess.black')
   const oppColorWord = d.oppColor === 'white' ? t('chess.white') : t('chess.black')
   const engine = d.clean ? t('chess.engineStockfish') : t('chess.engineChaos')
   const status = d.over ? (d.draw ? t('chess.draw') : d.iWon ? t('chess.won') : t('chess.lost'))
     : d.myTurn ? t('chess.yourTurn') : oppIsBot ? t('chess.botTurn') : t('chess.theirTurn')
-  const active = d.active, pending = d.pending
-  const chaosName = d.pure ? t('chess.chaos.pure') : active ? `${t(`events.${active.id}.name`)} · ${t('chess.chaos.turns', { count: active.remaining })}` : t('chess.chaos.none')
-  const chaosDesc = d.pure ? t('chess.chaos.pureDesc') : active ? t(`events.${active.id}.desc`) : t('chess.chaos.noneDesc')
   const myClock = clocks[mine.color], oppClock = clocks[mine.color === 'w' ? 'b' : 'w']
   const opponentCards = view.seats[d.oppSeat]?.chaos_hand_size ?? 0
   const drawOffered = view.draw_offer !== null
@@ -372,11 +353,6 @@ export function ChessTable(props: ChessTableProps) {
   }, [])
   const tapSquare = useCallback((sq: [number, number]) => ctlRef.current?.tap(sq), [])
   const playCard = (index: number) => {
-    if (!view.ten) {
-      if (!playable.has(index)) { showToast(cardBlock); return }
-      send({ kind: 'play_card', index })
-      return
-    }
     const block = view.you?.blocked[index], need = view.you?.needs[index]
     if (block) { showToast(t(`chess.why.${block}`, { card: cardWords(t, view.you!.chaos_hand[index]!).name })); return }
     if (answered === view) return
@@ -505,13 +481,13 @@ export function ChessTable(props: ChessTableProps) {
   const closeSheet = useCallback(() => setSheet(false), [])
   const reviewOf = view.phase === 'over' ? analysis : null, seedOf = view.phase === 'over' ? verified : null
   const notes = useMemo(
-    () => (view.ten ? chaosNotes(view).map(({ play, after }) => ({ after, ...noteWords(t, view, play) })) : bookLog.map(({ kind, how, after }) => ({ after, text: eventWords(t, kind, how) }))),
-    [view, bookLog, t],
+    () => chaosNotes(view).map(({ play, after }) => ({ after, ...noteWords(t, view, play) })),
+    [view, t],
   )
   const book = (className: string) => <BookText view={view} events={notes} analysis={reviewOf} verified={seedOf} className={className} />
 
   return (
-    <div ref={root} className="chess-table" data-phone={phone ? '' : undefined} data-ten={view.ten ? '' : undefined} data-flat={flat ? '' : undefined} role="region" aria-label={t('chess.board')}>
+    <div ref={root} className="chess-table" data-phone={phone ? '' : undefined} data-flat={flat ? '' : undefined} role="region" aria-label={t('chess.board')}>
       <div ref={stage} className="chess-stage">
         <canvas ref={canvas} aria-hidden hidden={flat} />
         <div ref={overlay} className="chess-overlay" aria-hidden />
@@ -523,18 +499,7 @@ export function ChessTable(props: ChessTableProps) {
         {!flat && <KeySquares squares={squares} view={view} selection={selection} choice={choice} onTap={tapSquare} />}
 
         <div ref={chaosRef} className={`chess-hud chess-chaos-wrap${toast ? ' news' : ''}`}>
-          {view.ten && <Cartouche view={view} notice={notice} onOpen={readCard} />}
-          {!view.ten && (
-            <div className="chess-chaos" data-state={active ? 'on' : 'off'} role="status">
-              <div className="chess-chaos-name">{chaosName}</div>
-              <div className="chess-chaos-desc">{chaosDesc}</div>
-            </div>
-          )}
-          {!view.ten && !d.pure && (
-            <div className="chess-next">
-              {t('chess.chaos.next')} <b>{pending ? t(`events.${pending.id}.name`) : t('chess.chaos.nothing')}</b>
-            </div>
-          )}
+          <Cartouche view={view} notice={notice} onOpen={readCard} />
           {reconnecting
             ? <div className="chess-toast" role="status">{t('room.reconnecting')}</div>
             : toast && <div className="chess-toast" role="status">{toast}</div>}
@@ -565,8 +530,8 @@ export function ChessTable(props: ChessTableProps) {
             <span ref={popMine} className="chess-pop-host" />
             <span className="chess-ph-clock">{view.clock ? myClock : '—'}</span>
           </div>
-          <div ref={actionsRef} className="chess-actions" data-cards={view.ten && !d.over && !choosing && !secondMove ? view.you?.chaos_hand.length : undefined}>
-            {view.ten && !d.over && <Hand view={view} upright={phone || low} hidden={choosing || secondMove} reading={reading} onOpen={readCard} onPlay={playCard} />}
+          <div ref={actionsRef} className="chess-actions" data-cards={!d.over && !choosing && !secondMove ? view.you?.chaos_hand.length : undefined}>
+            {!d.over && <Hand view={view} upright={phone || low} hidden={choosing || secondMove} reading={reading} onOpen={readCard} onPlay={playCard} />}
             {picking && (
               <Pickbar name={cardWords(t, picking.id).name} pick={picking.pick} view={view} onConfirm={confirmPick} onCancel={() => setPicking(null)} />
             )}
@@ -575,19 +540,6 @@ export function ChessTable(props: ChessTableProps) {
                 onConfirm={() => { if (looking !== null) answer({ kind: 'choose', index: looking }) }} />
             )}
             {secondMove && <button type="button" className="chess-btn primary" data-act="end-turn" onClick={() => answer({ kind: 'end_turn' })}>{t('chess.second.end')}</button>}
-            {!view.ten && !d.over && (view.you?.chaos_hand.length ?? 0) > 0 && (
-              <div className="chess-hand" role="group" aria-label={t('chess.hand.label')}>
-                {view.you!.chaos_hand.map((card, i) => (
-                  <div key={i} className={`chess-card${playable.has(i) ? '' : ' idle'}`}>
-                    <span className="card-name">{t(`events.${card}.name`)}</span>
-                    <button type="button" className="chess-btn" aria-disabled={!playable.has(i)} onClick={() => playCard(i)}
-                      aria-label={t('chess.actions.playCard', { card: t(`events.${card}.name`) })}>
-                      <span className="long">{t('chess.actions.play')}</span><span className="short">{t(`events.${card}.name`)}</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
             {!d.over && !choosing && !secondMove && legal.includes('takeback') && (
               <button type="button" className="chess-btn" data-act="takeback" aria-label={t('chess.actions.takeback')} onClick={() => send({ kind: 'takeback' })}>
                 <span className="long">{t('chess.actions.takeback')}</span><span className="short">{t('chess.actions.takebackShort')}</span>

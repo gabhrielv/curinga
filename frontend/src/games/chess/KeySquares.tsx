@@ -1,8 +1,8 @@
 import { memo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { ChessView } from '../../net/protocol'
 import type { Choice } from './cards/chooser'
 import { choiceMark, squareLabel } from './squares'
-import type { TableView } from './tableView'
 
 const FILES = 'abcdefgh'
 
@@ -11,7 +11,7 @@ export interface KeySquare { f: number; r: number; x: number; y: number; w: numb
 
 export interface KeySquaresProps {
   squares: KeySquare[]
-  view: TableView
+  view: ChessView
   /** The lifted piece's drawn square and its moves ("f:r"). */
   selection: { sq: string; dests: Set<string> } | null
   /** What is being chosen on the board. */

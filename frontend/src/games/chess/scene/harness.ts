@@ -4,7 +4,7 @@
 
 import gsap from 'gsap'
 import { vi } from 'vitest'
-import type { ActionPayload, ChessCardsView, ChessView } from '../../../net/protocol'
+import type { ActionPayload, ChessView } from '../../../net/protocol'
 import cards from '../fixtures/cards.json'
 import views from '../fixtures/views.json'
 import type { BakeType } from '../render/bake'
@@ -15,9 +15,9 @@ import { TableController, type Words } from './sync'
 
 export type Scenario = keyof typeof views
 export const SCENARIOS = views as unknown as Record<Scenario, { seat: number; views: ChessView[] }>
-/** Matches with the ten cards (rules version 11). */
+/** Matches with the chaos cards. */
 export type CardScenario = keyof typeof cards
-export const CARD_SCENARIOS = cards as unknown as Record<CardScenario, { seat: number; views: ChessCardsView[] }>
+export const CARD_SCENARIOS = cards as unknown as Record<CardScenario, { seat: number; views: ChessView[] }>
 
 /** A tiny opaque sprite: enough for the glass to break along it. */
 function sprite(type: BakeType, pose: 'stand' | 'lie'): Sprite {
@@ -30,7 +30,7 @@ export const WORDS: Words = {
   capture: () => 'capture', againstMe: () => 'against me', felled: (q, mine) => (mine ? (q.type === 'amazon' ? 'Amazona!' : 'Dama!') : 'queen lost'), check: 'Xeque',
   promoted: () => 'promoted', landed: () => 'landed', burned: () => 'burned', slid: () => 'slid', held: () => 'held', freed: () => 'freed',
   fog: 'fog', myFog: 'my fog', seal: 'seal', mate: 'Xeque-mate',
-  event: (kind, how) => `${how}:${kind}`, note: ({ seat, id }) => ({ text: id, who: String(seat) }),
+  note: ({ seat, id }) => ({ text: id, who: String(seat) }),
   end: (reason, winner, me) => ({ stamp: `stamp:${reason}`, why: `${reason}:${winner === null ? 'draw' : winner === me ? 'won' : 'lost'}` }),
   moveSaid: (_c, san) => san,
 }
@@ -64,7 +64,7 @@ export interface Table {
   promotion: { options: string[]; answer: string | null }
   /** Plays every animation in flight to its end (and the timers they set). */
   settle(): void
-  feed(views: (ChessView | ChessCardsView)[], each?: () => void): void
+  feed(views: (ChessView | ChessView)[], each?: () => void): void
 }
 
 export function makeTable(opts: { reduced?: boolean } = {}): Table {

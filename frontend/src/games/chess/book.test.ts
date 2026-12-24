@@ -1,8 +1,7 @@
 import gsap from 'gsap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../../i18n'
-import { bookEvents, bookMoves, chaosNotes, endWords, eventWords, noteBy, noteWords, openingEvents, score, type Side } from './book'
-import { tableView } from './tableView'
+import { bookMoves, chaosNotes, endWords, noteBy, noteWords, score, type Side } from './book'
 import { CARD_SCENARIOS, makeTable, SCENARIOS, WORDS, type CardScenario, type Scenario } from './scene/harness'
 
 beforeEach(() => { vi.useFakeTimers() })
@@ -15,31 +14,19 @@ afterEach(() => {
 
 const NAMES = Object.keys(SCENARIOS) as Scenario[]
 
-/** The flat board's book, kept view after view the way ChessTable keeps it. */
-function flatLog(views: (typeof SCENARIOS)[Scenario]['views']) {
-  const log: { after: number; text: string }[] = []
-  views.forEach((v, i) => {
-    const rows = bookMoves(v, 'pt-BR').rows.length
-    const evs = i === 0 ? openingEvents(v) : bookEvents(views[i - 1]!, v)
-    for (const e of evs) log.push({ after: Math.max(0, rows - 1), text: WORDS.event(e.kind, e.how) })
-  })
-  return log
-}
-
 describe('the book read from the views alone (the flat board) says what the table inks', () => {
-  it.each(NAMES)('%s: the same moves, hidden moves and chaos notes', (name) => {
+  it.each(NAMES)('%s: the same moves and hidden moves, and no chaos', (name) => {
     const t = makeTable()
-    const views = SCENARIOS[name].views
-    t.feed(views, () => {
+    t.feed(SCENARIOS[name].views, () => {
       const book = bookMoves(t.ctl.view!, 'pt-BR')
       expect(book.rows).toEqual(t.scene.st.moves)
       expect(book.hidden).toEqual(t.scene.st.hidden)
     })
-    expect(flatLog(views)).toEqual(t.scene.st.events)
+    expect(t.scene.st.events).toEqual([])
   })
 })
 
-describe('the chaos of a match with the ten cards, read from the cards played', () => {
+describe('the chaos of a match, read from the cards played', () => {
   const pt = i18n.getFixedT('pt-BR'), en = i18n.getFixedT('en')
   const last = (name: CardScenario) => CARD_SCENARIOS[name].views.at(-1)!
   const notes = (name: CardScenario) => chaosNotes(last(name)).map(({ play, after }) => { const { text, who } = noteWords(pt, last(name), play); return [text, noteBy(pt, { text, who, after })] })
@@ -47,9 +34,11 @@ describe('the chaos of a match with the ten cards, read from the cards played', 
   it.each(Object.keys(CARD_SCENARIOS) as CardScenario[])('%s: the table inks the same notes, view after view', (name) => {
     const t = makeTable()
     t.feed(CARD_SCENARIOS[name].views, () => {
-      const view = tableView(t.ctl.view!)
+      const view = t.ctl.view!
       expect(t.scene.st.events).toEqual(chaosNotes(view).map(({ play, after }) => ({ after, ...WORDS.note(play) })))
-      expect(bookMoves(view, 'pt-BR').rows).toEqual(t.scene.st.moves)
+      const book = bookMoves(view, 'pt-BR')
+      expect(book.rows).toEqual(t.scene.st.moves)
+      expect(book.hidden).toEqual(t.scene.st.hidden)
     })
   })
 
@@ -102,11 +91,5 @@ describe('the end in words', () => {
     expect(score(SCENARIOS.resign.views.at(-1)!)).toEqual({ score: '1-0', winner: 'w' }) // black resigned
     expect(score(SCENARIOS.stalemate.views.at(-1)!)).toEqual({ score: '½-½', winner: null })
     expect(score(SCENARIOS.opening.views.at(-1)!)).toBeNull()
-  })
-
-  it('words every chaos note', () => {
-    expect(eventWords(pt, 'ice', 'card')).not.toMatch(/^chess\./)
-    expect(eventWords(pt, 'fog', 'mine')).not.toMatch(/^chess\./)
-    for (const kind of ['lava', 'ice', 'fog'] as const) expect(eventWords(en, kind, 'opened')).not.toMatch(/^chess\./)
   })
 })

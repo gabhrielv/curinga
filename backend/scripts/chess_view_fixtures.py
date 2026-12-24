@@ -2,10 +2,9 @@
 
 Every kind of move, chaos effect and ending the table must tell is played here on the real engine,
 and the views one seat receives after each action are written down: the table's controller is
-tested on exactly what the server sends. ``cards.json`` holds the ten chaos cards, and
-``cards/deck.json`` lists those cards as the engine has them: the table reads each one's rarity
-there. ``views.json`` holds plain chess and the three cards of rules version 10, as that version
-sent them; it is not written here again until the table stops reading them. Run from backend/:
+tested on exactly what the server sends. ``views.json`` holds plain chess, ``cards.json`` the ten
+chaos cards, and ``cards/deck.json`` lists those cards as the engine has them: the table reads each
+one's rarity there. Run from backend/:
 
     uv run python -m scripts.chess_view_fixtures [--check]
 
@@ -166,12 +165,31 @@ CARD_SCENARIOS: dict[str, Callable[[], CardGame]] = {
     "lava_burns": lambda: (
         CardGame(ROOKS, white="lava").play("lava", LINE).mv("e1d1 e8d8 a1a4 d8c8")
     ),
+    # white's rook goes onto the Lava and off it with a Pressa, as black's burns there
+    "lava_crossed": lambda: (
+        CardGame(ROOKS, white="lava haste")
+        .play("lava", LINE)
+        .mv("e1e2 e8d8 a1h1 a8a4")
+        .play("haste")
+        .mv("h1h3 h3g3")
+    ),
     "ice_slides": lambda: CardGame(ROOKS, white="ice").play("ice", LINE).mv("e1d1 e8d8 a1a4"),
     "ice_holds": lambda: (
         CardGame("4k3/8/8/8/R7/8/8/4K3 w - - 0 1", black="ice")
         .mv("e1d1")
         .play("ice", "b5 c6 h3 d4")
         .mv("e8e7 a4d4 e7e8 d1e1")
+    ),
+    "ice_knocks_out": lambda: (
+        CardGame(ROOKS.replace("/8/8/8/8/8/8/", "/8/8/n7/8/8/8/"), white="ice")
+        .play("ice", LINE)
+        .mv("e1d1 e8d8 a1a4")
+    ),
+    "ice_melts": lambda: (
+        CardGame("4k3/8/8/8/R7/8/8/4K3 w - - 0 1", black="ice")
+        .mv("e1d1")
+        .play("ice", "b5 c6 h3 d4")
+        .mv("e8e7 a4d4 e7e8 d1e1 e8e7 e1d1 e7e8 d1e1 e8e7 e1d1")
     ),
     "walls_two_turns": lambda: CardGame(MIDDLE, white="wall").play("wall", "e4 e5").mv("h2h3 h7h6"),
     "walls_fall": lambda: (
@@ -220,6 +238,8 @@ CARD_SCENARIOS: dict[str, Callable[[], CardGame]] = {
     "changed_piece": lambda: _changed(),
     "new_pieces": lambda: _new_pieces(),
     "fog_on_me": lambda: CardGame(MIDDLE, black="fog").mv("h2h3").play("fog").mv("f6e4 c3e4 d5e4"),
+    # my knight stands in the half the Fog hides, and takes a pawn there
+    "fog_entered": lambda: CardGame(MIDDLE, black="fog").mv("f3e5").play("fog").mv("h7h6 e5f7"),
     "fog_mine": lambda: CardGame(MIDDLE, white="fog").play("fog").mv("f3e5 h7h6 h2h3"),
     "bot_plays_shield": lambda: CardGame(MIDDLE, black="shield").mv("h2h3").play("shield"),
     "three_cards": lambda: (
@@ -291,6 +311,7 @@ def _deck() -> str:
 
 
 FILES: dict[Path, Callable[[], str]] = {
+    OUT: lambda: _recorded(SCENARIOS),
     CARDS: lambda: _recorded(CARD_SCENARIOS),
     DECK: _deck,
 }

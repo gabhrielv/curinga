@@ -5,15 +5,14 @@
  * snapped. The scene never decides a rule: legal moves and every result come from the server. */
 
 import gsap from 'gsap'
-import type { ActionPayload, ChessCardsView, ChessColor, ChessMoveView, ChessPlayView, ChessView } from '../../../net/protocol'
+import type { ActionPayload, ChessColor, ChessMoveView, ChessPlayView, ChessView } from '../../../net/protocol'
 import { stagingFor } from '../cards'
 import type { Choice } from '../cards/chooser'
 import { STAGE_SECONDS } from '../cards/common'
-import { bookMoves, chaosKind, chaosNotes, fogged, fullMoves, oppFogged, openingEvents, score, type BookNote } from '../book'
+import { bookMoves, chaosNotes, fogged, fullMoves, oppFogged, score, type BookNote } from '../book'
 import { clocksNow, runningSide } from '../hud'
 import { san } from '../notation'
 import { openingFamily } from '../openings'
-import { type TableView, tableView } from '../tableView'
 import { captureFx, checkHit, promote, type Voice } from './captures'
 import { endStamp, mateCeremony } from './ceremony'
 import { lightSquares, showChoice } from './choosing'
@@ -23,8 +22,6 @@ import { GROUND, KIND_TYPE, ownType, TYPE_KIND, type Color, type Ground, type Le
 import { burnUp, clearAnnounced, fogIn, fogOut, freeze, landOnLava, markAnnounced, myFog, slideOnIce, terrainClose, terrainOpen, type TerrainVoice } from './terrain'
 
 export interface Words extends Voice, TerrainVoice {
-  /** The book's chaos column: "Lava abriu", "Gelo formou", "Névoa", "Carta: Gelo"… */
-  event(kind: 'lava' | 'ice' | 'fog', how: 'opened' | 'card' | 'mine'): string
   /** A card played, as the book says it. */
   note(play: ChessPlayView): Omit<BookNote, 'after'>
   /** The word stamped at the end and the result inked in the book. */
@@ -51,7 +48,7 @@ export interface ControllerOpts {
   card(play: ChessPlayView, standing: boolean): void
 }
 
-interface Step { view: TableView; deadline: number | null }
+interface Step { view: ChessView; deadline: number | null }
 
 const colorOf = (c: ChessColor): Color => (c === 'white' ? 'w' : 'b')
 const TERRAIN_KINDS = ['lava', 'ice'] as const
@@ -59,7 +56,7 @@ const TERRAIN_KINDS = ['lava', 'ice'] as const
 export class TableController {
   private readonly s: ChessScene
   private readonly o: ControllerOpts
-  private prev: TableView | null = null
+  private prev: ChessView | null = null
   private readonly queue: Step[] = []
   private busy = false
   /** The moves of the view being told have landed: my pieces may be picked up while the rest
@@ -86,8 +83,8 @@ export class TableController {
   }
 
   /** A new view from the server (with the epoch ms at which the running clock falls). */
-  apply(view: ChessView | ChessCardsView, deadline: number | null): void {
-    this.queue.push({ view: tableView(view), deadline })
+  apply(view: ChessView, deadline: number | null): void {
+    this.queue.push({ view, deadline })
     if (!this.busy) this.next()
   }
 
@@ -181,7 +178,7 @@ export class TableController {
   }
 
   /* ---------------------------------------------------------------- the whole table at once */
-  private setup(view: TableView, deadline: number | null): void {
+  private setup(view: ChessView, deadline: number | null): void {
     const s = this.s, st = s.st
     this.tl?.kill()
     s.orient(view.you ? colorOf(view.you.color) : 'w')
@@ -196,12 +193,12 @@ export class TableController {
     for (const [ground, names] of announced(view)) lay(names, ground)
     showMatter(s, null, view)
     for (const name of view.terrain.locked) { const p = s.at(...s.drawn(name)); if (p) { p.frozen = true; p.frost = 1 } }
-    for (const b of view.marks.burning) { const p = s.at(...s.drawn(b.square)); if (p) { p.smolder = true; p.burn = 0.1 } }
+    for (const name of view.burning) { const p = s.at(...s.drawn(name)); if (p) { p.smolder = true; p.burn = 0.1 } }
     st.fog.v = fogged(view) ? 1 : 0
     // the book
     const book = bookMoves(view, this.o.locale)
     st.moves = book.rows; st.hidden = book.hidden
-    st.events = view.ten ? this.notes(view) : openingEvents(view).map((e) => ({ after: Math.max(0, st.moves.length - 1), text: this.o.words.event(e.kind, e.how) }))
+    st.events = this.notes(view)
     st.opening = openingFamily(view.opening?.family, this.o.locale)
     st.result = view.result ? this.resultText(view) : null
     st.ink = 1
@@ -254,7 +251,7 @@ export class TableController {
   }
 
   /* ---------------------------------------------------------------- one view after another */
-  private transition(prev: TableView, next: TableView, landed: () => void): gsap.core.Timeline {
+  private transition(prev: ChessView, next: ChessView, landed: () => void): gsap.core.Timeline {
     const s = this.s, tl = gsap.timeline()
     if (s.st.sel) s.select(null)
     // 1. the moves made since, and the cards played between them
@@ -279,7 +276,7 @@ export class TableController {
   }
 
   /** A card played: the other side's stands before me first, and the table waits for it. */
-  private tell(tl: gsap.core.Timeline, play: ChessPlayView, view: TableView): void {
+  private tell(tl: gsap.core.Timeline, play: ChessPlayView, view: ChessView): void {
     if (play.seat !== null && play.seat !== view.you?.seat) {
       const stand = gsap.timeline()
       stand.call(() => { this.stand = stand; this.o.card(play, true) })
@@ -295,7 +292,7 @@ export class TableController {
   }
 
   /** The cards played so far, as the book writes them. */
-  private notes(view: TableView): BookNote[] {
+  private notes(view: ChessView): BookNote[] {
     return chaosNotes(view).map(({ play, after }) => ({ after, ...this.o.words.note(play) }))
   }
 
@@ -356,13 +353,8 @@ export class TableController {
     return tl
   }
 
-  private boundary(prev: TableView, next: TableView): gsap.core.Timeline {
-    const s = this.s, st = s.st, tl = gsap.timeline(), words = this.o.words
-    // the ten cards are noted as they are played (tell)
-    const note = (kind: 'lava' | 'ice' | 'fog', how: 'opened' | 'card' | 'mine') => {
-      if (next.ten) return
-      st.events.push({ after: Math.max(0, st.moves.length - 1), text: words.event(kind, how) }); s.inkIn('event', 0.4)
-    }
+  private boundary(prev: ChessView, next: ChessView): gsap.core.Timeline {
+    const s = this.s, tl = gsap.timeline(), words = this.o.words
     // pieces the Lava took at the start of this turn: they were burning, are gone now, and the
     // view counts a new burnt piece of their kind. One the Fog now hides is alive, only unseen.
     // keyed by the burnt piece's colour: a seat's captures are the other colour's pieces
@@ -374,10 +366,10 @@ export class TableController {
     for (const k of burnt(prev)) { const i = fresh.indexOf(k); if (i >= 0) fresh.splice(i, 1) }
     // a piece that left its square this turn escaped (the moves play before the boundary)
     const left = new Set(next.history.slice(prev.history.length).flatMap((ply) => (ply.hidden ? [] : [ply.from])))
-    for (const b of prev.marks.burning) {
-      if (left.has(b.square)) continue
-      const p = s.at(...s.drawn(b.square))
-      if (!p || next.board[squareIndex(b.square)] !== '.') continue
+    for (const name of prev.burning) {
+      if (left.has(name)) continue
+      const p = s.at(...s.drawn(name))
+      if (!p || next.board[squareIndex(name)] !== '.') continue
       if (fogged(next) && p.color !== s.me && p.r >= 4) continue
       const i = fresh.indexOf(p.color + TYPE_KIND[ownType(p)])
       if (i < 0) continue
@@ -388,10 +380,7 @@ export class TableController {
       const was = new Set(prev.terrain[kind]), now = next.terrain[kind]
       const opened = now.filter((sq) => !was.has(sq))
       if (opened.length) {
-        tl.call(() => {
-          terrainOpen(s, kind, opened.map((n) => s.drawn(n)), (p) => { if (kind === 'lava') landOnLava(s, p, words) })
-          note(kind, 'opened')
-        })
+        tl.call(() => terrainOpen(s, kind, opened.map((n) => s.drawn(n)), (p) => { if (kind === 'lava') landOnLava(s, p, words) }))
       } else if (prev.terrain[kind].length && !now.length) tl.call(() => terrainClose(s, kind, words))
     }
     // the squares cards are announced on: new ones come in, and those that will not open after all go
@@ -409,23 +398,17 @@ export class TableController {
     // the Fog
     const fogBefore = fogged(prev), fogNow = fogged(next)
     const theirsBefore = oppFogged(prev), theirsNow = oppFogged(next)
-    if (fogNow && !fogBefore) tl.call(() => { fogIn(s, words); note('fog', 'opened') })
+    if (fogNow && !fogBefore) tl.call(() => fogIn(s, words))
     else if (!fogNow && fogBefore) tl.call(() => fogOut(s))
-    if (theirsNow && !theirsBefore && !fogNow) tl.call(() => { myFog(s, words); note('fog', 'mine') })
-    // a card played: the book notes it
-    const played = next.events.pending.filter((e) => e.owner !== null && !prev.events.pending.some((p) => p.id === e.id && p.owner === e.owner))
-    for (const e of played) {
-      const kind = chaosKind(e.id)
-      if (kind) tl.call(() => note(kind, 'card'))
-    }
+    if (theirsNow && !theirsBefore && !fogNow) tl.call(() => myFog(s, words))
     return tl
   }
 
   /** The table matches the view exactly: what was not told (a hidden move, a piece out of the Fog,
    * a takeback) fades out or in where it stands. */
-  private reconcile(prev: TableView, view: TableView): void {
+  private reconcile(prev: ChessView, view: ChessView): void {
     const s = this.s, st = s.st
-    if (view.ten) st.events = this.notes(view)
+    st.events = this.notes(view)
     const want = new Map<string, { type: PieceType; color: Color }>()
     for (let i = 0; i < 64; i++) {
       const ch = view.board[i]!
@@ -461,7 +444,7 @@ export class TableController {
     this.syncBook(view)
     // the Ice's hold and the Lava's smoulder, as the view has them
     const locked = new Set(view.terrain.locked.map((n) => s.drawn(n).join(':')))
-    const burning = new Set(view.marks.burning.map((b) => s.drawn(b.square).join(':')))
+    const burning = new Set(view.burning.map((n) => s.drawn(n).join(':')))
     for (const p of st.pieces) {
       if (p.state !== 'board') continue
       const key = p.f + ':' + p.r
@@ -603,7 +586,7 @@ export class TableController {
 function squareIndex(name: string): number { return (8 - Number(name[1])) * 8 + 'abcdefgh'.indexOf(name[0]!) }
 function pair([f, r]: [number, number]): { f: number; r: number } { return { f, r } }
 /** The squares of the cards that have not begun, by the ground each is drawn with. */
-function announced(view: TableView): Map<Ground, string[]> {
+function announced(view: ChessView): Map<Ground, string[]> {
   const out = new Map<Ground, string[]>()
   for (const card of view.cards) {
     const { ground } = stagingFor(card.id)

@@ -1,6 +1,6 @@
 import gsap from 'gsap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ChessCardsView } from '../../../net/protocol'
+import type { ChessView } from '../../../net/protocol'
 import { SFX } from '../audio'
 import { HEIGHT } from '../render/models'
 import { boardOf, CARD_SCENARIOS, type CardScenario, makeTable, piecesOf, type Table } from './harness'
@@ -16,14 +16,14 @@ afterEach(() => {
 })
 
 const EVERY = Object.keys(CARD_SCENARIOS) as CardScenario[]
-const viewsOf = (name: CardScenario): ChessCardsView[] => CARD_SCENARIOS[name].views
+const viewsOf = (name: CardScenario): ChessView[] => CARD_SCENARIOS[name].views
 const at = (name: CardScenario, index: number) => viewsOf(name)[index]!
 const LIGHT = [0, 0.36, 0.66, 1]
-const live = (view: ChessCardsView, id: string) => view.cards.filter((card) => card.live && card.id === `chess.${id}`)
+const live = (view: ChessView, id: string) => view.cards.filter((card) => card.live && card.id === `chess.${id}`)
 
 /** What the server's view says there is on the board, read from its rules' own fields (never from how a card
  * is staged). */
-function wanted(view: ChessCardsView) {
+function wanted(view: ChessView) {
   const [white, black] = [view.terrain.promotion_ranks.white, view.terrain.promotion_ranks.black]
   const crowns = view.cards.find((card) => card.id === 'chess.coronation'), haste = live(view, 'haste')[0]
   const next = (id: string) => view.cards.filter((card) => !card.live && card.id === `chess.${id}`).flatMap((card) => card.squares)
@@ -70,7 +70,7 @@ describe.each([
   ['told', {}, () => undefined],
   ['told with reduced motion', { reduced: true }, () => undefined],
   ['told, the other side\'s card skipped', {}, (t: Table) => { t.ctl.skip() }],
-] as const)('every scenario of the ten cards, %s', (_how, opts, during) => {
+] as const)('every scenario of the cards, %s', (_how, opts, during) => {
   it.each(EVERY)('%s: after every view the table stands as the view says', (name) => {
     const t = makeTable(opts)
     for (const view of viewsOf(name)) {
@@ -85,7 +85,7 @@ describe.each([
   })
 })
 
-describe('every scenario of the ten cards, opened on any of its views', () => {
+describe('every scenario of the cards, opened on any of its views', () => {
   it.each(EVERY)('%s: at once as the view says, with no sound', (name) => {
     const stone = vi.spyOn(SFX, 'stone'), metal = vi.spyOn(SFX, 'metal'), chord = vi.spyOn(SFX, 'chord')
     for (const view of viewsOf(name)) {
@@ -199,7 +199,7 @@ describe('a changed piece', () => {
     t.feed([{
       ...now, board, history: [...now.history, { ...prev, color: 'white', piece: 'b', from: 'b2', to: 'f8', lands: 'f8', capture: 'r' }],
       captured: [[{ piece: 'r', burned: false }], []], cards: [{ ...now.cards[0]!, pieces: [{ square: 'c3', back: 'n' }] }],
-    } as ChessCardsView])
+    } as ChessView])
     expect(t.scene.st.lying).toMatchObject([{ type: 'rook', color: 'b', count: 1 }])
   })
 })

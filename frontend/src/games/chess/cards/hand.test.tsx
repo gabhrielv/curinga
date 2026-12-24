@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ptBR from '../../../i18n/pt-BR.json'
-import type { ActionPayload, ChessCardsView } from '../../../net/protocol'
+import type { ActionPayload, ChessView } from '../../../net/protocol'
 import { useRewardStore } from '../../../rewards/store'
 import { ChessTable } from '../ChessTable'
 import { CARD_SCENARIOS, type CardScenario } from '../scene/harness'
@@ -14,12 +14,12 @@ afterEach(() => useRewardStore.getState().reset())
 const at = (name: CardScenario, index: number) => CARD_SCENARIOS[name].views.at(index)!
 const TEXT = ptBR.events.chess
 
-async function table(view: ChessCardsView) {
+async function table(view: ChessView) {
   const sent: ActionPayload[] = []
-  const ui = (v: ChessCardsView) => <StrictMode><ChessTable view={v} names={['Ana', 'Bia']} botLevel="club" onAction={(a) => sent.push(a)} /></StrictMode>
+  const ui = (v: ChessView) => <StrictMode><ChessTable view={v} names={['Ana', 'Bia']} botLevel="club" onAction={(a) => sent.push(a)} /></StrictMode>
   const utils = render(ui(view))
   await waitFor(() => expect(screen.queryByText('Preparando a mesa')).not.toBeInTheDocument())
-  return { sent, user: userEvent.setup(), again: (v: ChessCardsView) => utils.rerender(ui(v)) }
+  return { sent, user: userEvent.setup(), again: (v: ChessView) => utils.rerender(ui(v)) }
 }
 const hand = () => screen.getByRole('group', { name: 'Suas cartas de caos' })
 const read = (name: string) => within(hand()).getByRole('button', { name: `Ler a carta ${name}` })

@@ -355,6 +355,8 @@ export interface ChessView {
   phase: 'playing' | 'over'
   colors: [ChessColor, ChessColor]
   to_act: number | null
+  /** The seat that may make a Pressa's second move now. */
+  second_move: number | null
   board: string
   /** In the Fog (the other side's half hidden): only my side's rights, no en passant square and
    * no 50-move count. */
@@ -370,25 +372,27 @@ export interface ChessView {
   material: [number, number] | null
   opening: { eco: string; name: string; family: string } | null
   in_book: boolean
-  /** ``locked``: pieces the Ice holds in place until it melts. */
   terrain: {
     lava: Square[]
     ice: Square[]
+    /** Pieces the Ice holds in place until it melts. */
     locked: Square[]
     /** Muralha: squares no piece enters nor crosses (a knight jumps over them). */
     walls: Square[]
-    announced: { lava: Square[]; ice: Square[] }
+    /** Escudo: the pieces nobody can take. */
+    shielded: Square[]
     /** The rank each side's pawns promote on: 8 and 1, or nearer under a Coroação. */
     promotion_ranks: { white: number; black: number }
   }
-  marks: {
-    burning: { square: Square; turns: number }[]
-  }
+  /** Pieces on live Lava: each burns when its side's turn comes. */
+  burning: Square[]
+  /** What each side's pawns may become ("qrbn", with "z" for an Amazona). */
+  promotions: Record<ChessColor, string>
   fog: { seats: number[]; since: number | null }
-  events: { active: ChaosEventView[]; pending: ChaosEventView[] }
-  /** How cards reach a hand (spec F3 §4.1): dealt to two people every 15 full moves, one Ice card
-   * for a person facing the AI, or none with the chaos off; ``next_deal`` is the full move. */
-  hand: { rule: 'deal' | 'ice' | 'none'; next_deal: number | null }
+  cards: ChessCardView[]
+  plays: ChessPlayView[]
+  /** The full move the next card is dealt at; null with the chaos off. */
+  hand: { next_deal: number | null }
   draw_offer: number | null
   result: { winners: number[]; reason: string } | null
   seats: { seat: number; color: ChessColor; chaos_hand_size: number; chaos_hand: null }[]
@@ -402,6 +406,13 @@ export interface ChessView {
     takeback: boolean
     chaos_hand: string[]
     playable_cards: number[]
+    /** For each card in my hand, why not now; null when it can be played. */
+    blocked: (ChessBlock | null)[]
+    /** What each playable card asks for; null for the others. */
+    needs: (ChessNeed | null)[]
+    /** I am in checkmate, and only a card of my hand saves me. */
+    saving: boolean
+    offers: ChessOffer[]
   } | null
 }
 
@@ -447,35 +458,7 @@ export const CHESS_BLOCKS = [
 ] as const
 export type ChessBlock = (typeof CHESS_BLOCKS)[number]
 
-/** A chess match with the ten cards (rules version 11). The rooms play version 10 until the table
- * is done; the two views are told apart by `cards` alone. */
-export interface ChessCardsView extends Omit<ChessView, 'terrain' | 'marks' | 'events' | 'hand' | 'you'> {
-  /** The seat that may make a Pressa's second move now. */
-  second_move: number | null
-  terrain: Omit<ChessView['terrain'], 'announced'> & {
-    /** Escudo: the pieces nobody can take. */
-    shielded: Square[]
-  }
-  /** What each side's pawns may become ("qrbn", with "z" for an Amazona). */
-  promotions: Record<ChessColor, string>
-  cards: ChessCardView[]
-  plays: ChessPlayView[]
-  /** Pieces on live Lava: each burns when its side's turn comes. */
-  burning: Square[]
-  /** The full move the next card is dealt at; null with the chaos off. */
-  hand: { next_deal: number | null }
-  you: (NonNullable<ChessView['you']> & {
-    /** For each card in my hand, why not now; null when it can be played. */
-    blocked: (ChessBlock | null)[]
-    /** What each playable card asks for; null for the others. */
-    needs: (ChessNeed | null)[]
-    /** I am in checkmate, and only a card of my hand saves me. */
-    saving: boolean
-    offers: ChessOffer[]
-  }) | null
-}
-
-export type MatchView = BlackjackView | PokerView | ChessView | ChessCardsView
+export type MatchView = BlackjackView | PokerView | ChessView
 
 /** A key moment of a chess match (spec F3 §6.5); the screen words it from its kind. */
 export interface ChessMoment {

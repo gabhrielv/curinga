@@ -1,19 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ChessCardsView } from '../../../net/protocol'
+import type { ChessView } from '../../../net/protocol'
 import { type Choice, choiceOf, choiceOfOffers, openPick, toggle } from '../cards/chooser'
-import { tableView } from '../tableView'
 import { CARD_SCENARIOS, type CardScenario, makeTable } from './harness'
 
 beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
-const at = (name: CardScenario, index: number): ChessCardsView => CARD_SCENARIOS[name].views.at(index)!
+const at = (name: CardScenario, index: number): ChessView => CARD_SCENARIOS[name].views.at(index)!
 /** Starts telling a view and stops a moment later, with nothing yet at its end. */
-function begin(t: ReturnType<typeof makeTable>, view: ChessCardsView): void {
+function begin(t: ReturnType<typeof makeTable>, view: ChessView): void {
   t.ctl.apply(view, null)
   ;(t.ctl as unknown as { tl: gsap.core.Timeline }).tl.time(0.1, false)
 }
-const upTo = (name: CardScenario, last: number) => CARD_SCENARIOS[name].views.slice(0, last + 1).map(tableView)
+const upTo = (name: CardScenario, last: number) => CARD_SCENARIOS[name].views.slice(0, last + 1)
 /** The squares under a drawn light or a terrain of this type, by name. */
 const lit = (t: ReturnType<typeof makeTable>) => t.scene.st.lights.map((l) => t.scene.realName(l.f, l.r)).sort()
 const ground = (t: ReturnType<typeof makeTable>, type: number) => t.scene.st.terrain.filter((x) => x.type === type && !x.dying).map((x) => t.scene.realName(x.f, x.r)).sort()
@@ -63,7 +62,7 @@ describe('choosing on the 3D board', () => {
   it('the marks I chose are the ones the announced card keeps', () => {
     const t = open(lava())
     t.ctl.choose(null) // Confirmar
-    t.feed([tableView(at('lava_announced', 1))])
+    t.feed([at('lava_announced', 1)])
     expect(ground(t, 3)).toEqual([...at('lava_announced', 1).cards[0]!.squares].sort())
     expect(t.scene.st.terrain.every((x) => x.p === 1)).toBe(true)
   })
@@ -139,10 +138,10 @@ describe("the other side's card on the 3D table", () => {
 
   it('a card played before a move is told before it, one played after it after', () => {
     const t = makeTable()
-    t.feed([tableView(at('haste_by_the_other', 1))])
+    t.feed([at('haste_by_the_other', 1)])
     const seen: string[] = []
     t.told = (id, standing) => { if (standing) seen.push(`${id}@${t.scene.st.moves.flat().filter(Boolean).length}`) }
-    t.feed([tableView(at('haste_by_the_other', 3))]) // the card and the move in one view
+    t.feed([at('haste_by_the_other', 3)]) // the card and the move in one view
     expect(seen).toEqual(['chess.haste@1'])
   })
 
@@ -157,7 +156,7 @@ describe("the other side's card on the 3D table", () => {
 
   it('a table set again (a reconnection) tells none', () => {
     const t = makeTable()
-    t.feed([tableView(at('bot_plays_shield', 2))])
+    t.feed([at('bot_plays_shield', 2)])
     expect(t.cards).toEqual([])
   })
 })
