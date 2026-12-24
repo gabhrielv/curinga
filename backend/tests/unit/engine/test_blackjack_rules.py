@@ -42,7 +42,7 @@ def bet_all(state: BlackjackState, amount: int = 10) -> BlackjackState:
 
 def with_event(state: BlackjackState, card_id: str, **params: object) -> BlackjackState:
     event = ActiveEvent(card_id, params, None, 1)
-    return replace(state, scheduler=replace(state.scheduler, active=(event,)))
+    return replace(state, active=(event,))
 
 
 def test_hand_totals_respect_the_target() -> None:

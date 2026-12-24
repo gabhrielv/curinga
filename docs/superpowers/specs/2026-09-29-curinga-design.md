@@ -62,7 +62,7 @@ curinga/
 │  ├─ app/
 │  │  ├─ engine/          PURO: sem I/O, sem FastAPI, sem banco, sem relógio de parede
 │  │  │  ├─ core/         RNG (SHA-256 em modo contador), commit-reveal, tipos base, RuleContext, Fact
-│  │  │  ├─ events/       registro de cartas de caos, agendador, draft, mão de cartas
+│  │  │  ├─ events/       registro de cartas de caos, draft, mão de cartas
 │  │  │  ├─ blackjack/    regras + modificadores do 21
 │  │  │  ├─ poker/        (F2)
 │  │  │  ├─ chess/        (F3)
@@ -158,6 +158,8 @@ class GameRules(Protocol[S, A]):
 ## 5. Sistema de eventos (o núcleo)
 
 ### 5.1 Carta de caos = metadados + modificador
+> *Revisado em 24/12/2026 (versão de regras 11):* o **agendador saiu do código**, com os gatilhos, o relógio de caos, a fila e o limite de 2 ativos. No 21 e no poker a carta vem sempre da mão e age na hora. No xadrez, as cartas do tabuleiro também são sorteadas pela mesa, com regras próprias (spec das cartas da leva 1, §12). O registro diz isso no campo `drawn` (a mesa também sorteia esta carta), no lugar de `trigger`. O que segue sobre gatilhos e a §5.3 ficam como história.
+
 > *Revisado em 20/10 (F2):* as cartas do poker usam o gatilho `never`: no poker não há relógio de caos, nem limite de 2 ativos, nem fila (§5.3); cada carta vale na hora, só na mão em que é jogada (spec F2 §3.5).
 
 
@@ -185,6 +187,8 @@ O **comportamento** é uma classe Python `Modifier` inscrita em pontos de regra.
 | Xadrez | um lance completo (brancas + pretas) |
 
 ### 5.3 Ciclo de vida (agendador)
+> *Revisado em 24/12/2026:* não existe mais (ver §5.1).
+
 A cada fronteira de turno de evento `B_k`, dentro de `apply`:
 1. **Expira** os eventos ativos cuja duração acabou.
 2. **Ativa** o evento anunciado em `B_{k-1}`, se houver vaga. O máximo é **2 ativos**; sem vaga, ele fica na fila, visível como "próximo".

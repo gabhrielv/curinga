@@ -34,19 +34,13 @@ class RoomSummary(BaseModel):
     match_in_progress: bool
 
 
-class TriggerOut(BaseModel):
-    kind: str
-    n: int
-    fact: str
-
-
 class EventCardOut(BaseModel):
     id: str
     game: str
     rarity: str
-    trigger: TriggerOut
     duration: int
     when_played: str
+    drawn: bool
     incompatible_with: list[str]
     i18n_key: str
 

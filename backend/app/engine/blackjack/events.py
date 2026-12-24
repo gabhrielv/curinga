@@ -1,5 +1,5 @@
 """The 21's ten chaos cards (wave 1 spec §11.2): dealt to each hand and played on their owner's
-own turn. ``plays.py`` resolves each one at once; none has a trigger."""
+own turn. ``plays.py`` resolves each one at once."""
 
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ from app.engine.events.catalog import (
     ActiveEvent,
     ChaosCardDef,
     Rarity,
-    Trigger,
     Upgrade,
     WhenPlayed,
 )
@@ -49,7 +48,6 @@ BLACKJACK_CARDS: tuple[ChaosCardDef, ...] = tuple(
         id=card_id,
         game="blackjack",
         rarity=rarity,
-        trigger=Trigger("never"),
         duration=duration,
         when_played=(WhenPlayed.SYMMETRIC if card_id in COLLECTIVE else WhenPlayed.OWNER_BENEFITS),
         hooks=hooks,

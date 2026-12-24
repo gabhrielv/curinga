@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from app.engine.blackjack.events import BLACKJACK_CARDS
 from app.engine.chess.cards import CHESS_DECK, ChessCard
-from app.engine.events.catalog import Catalog, ChaosCardDef, Trigger, Upgrade, WhenPlayed
+from app.engine.events.catalog import Catalog, ChaosCardDef, Upgrade, WhenPlayed
 from app.engine.poker.events import POKER_CARDS, WAVE1_POKER_CARDS
 
 
@@ -14,9 +14,9 @@ def _listed(card: ChessCard) -> ChaosCardDef:
         id=card.id,
         game="chess",
         rarity=card.rarity,
-        trigger=Trigger("random" if card.board else "never"),
         duration=card.turns,
         when_played=WhenPlayed.SYMMETRIC if card.board else WhenPlayed.OWNER_BENEFITS,
+        drawn=card.board,
         upgrade=Upgrade(duration=card.turns_up),
     )
 

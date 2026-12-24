@@ -114,9 +114,7 @@ def test_the_cursed_card_position_stays_secret_until_dealt() -> None:
     state = replace(
         state,
         curse_index=5,
-        scheduler=replace(
-            state.scheduler, active=(ActiveEvent(CURSED_CARD, {}, None, 3, {"offset": 5}),)
-        ),
+        active=(ActiveEvent(CURSED_CARD, {}, None, 3, {"offset": 5}),),
     )
     view = R.view(state, 0)
     assert view["events"]["active"][0] == {
@@ -139,7 +137,7 @@ def _cursed_round(seed: int) -> Iterator[BlackjackState]:
     state = replace(
         state,
         curse_index=state.shoe_pos + event.secret["offset"],
-        scheduler=replace(state.scheduler, active=(event,)),
+        active=(event,),
     )
     while state.round_no == 1 and state.phase is not Phase.OVER:
         yield state

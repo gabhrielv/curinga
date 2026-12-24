@@ -199,6 +199,10 @@
       },
       "EventCardOut": {
         "properties": {
+          "drawn": {
+            "title": "Drawn",
+            "type": "boolean"
+          },
           "duration": {
             "title": "Duration",
             "type": "integer"
@@ -226,9 +230,6 @@
             "title": "Rarity",
             "type": "string"
           },
-          "trigger": {
-            "$ref": "#/components/schemas/TriggerOut"
-          },
           "when_played": {
             "title": "When Played",
             "type": "string"
@@ -238,9 +239,9 @@
           "id",
           "game",
           "rarity",
-          "trigger",
           "duration",
           "when_played",
+          "drawn",
           "incompatible_with",
           "i18n_key"
         ],
@@ -502,29 +503,6 @@
           }
         },
         "title": "SettingsIn",
-        "type": "object"
-      },
-      "TriggerOut": {
-        "properties": {
-          "fact": {
-            "title": "Fact",
-            "type": "string"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "n": {
-            "title": "N",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "kind",
-          "n",
-          "fact"
-        ],
-        "title": "TriggerOut",
         "type": "object"
       },
       "ValidationError": {

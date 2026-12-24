@@ -32,7 +32,10 @@ async def test_events_catalog_lists_the_ten_21_cards(client: AsyncClient) -> Non
         1,
     )
     assert cards["blackjack.bust_insurance"]["when_played"] == "owner_benefits"
-    assert cards["blackjack.moving_target"]["trigger"] == {"kind": "never", "n": 0, "fact": ""}
+    assert not any(card["drawn"] for card in cards.values())  # the table never draws a 21 card
+    chess = (await client.get("/api/events", params={"game": "chess"})).json()
+    drawn = {card["id"] for card in chess if card["drawn"]}
+    assert "chess.lava" in drawn and "chess.shield" not in drawn
 
 
 async def test_events_catalog_filters_by_game(client: AsyncClient) -> None:

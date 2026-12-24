@@ -285,6 +285,8 @@ export interface components {
         };
         /** EventCardOut */
         EventCardOut: {
+            /** Drawn */
+            drawn: boolean;
             /** Duration */
             duration: number;
             /** Game */
@@ -297,7 +299,6 @@ export interface components {
             incompatible_with: string[];
             /** Rarity */
             rarity: string;
-            trigger: components["schemas"]["TriggerOut"];
             /** When Played */
             when_played: string;
         };
@@ -413,15 +414,6 @@ export interface components {
             reduced_motion?: boolean | null;
             /** Volume */
             volume?: number | null;
-        };
-        /** TriggerOut */
-        TriggerOut: {
-            /** Fact */
-            fact: string;
-            /** Kind */
-            kind: string;
-            /** N */
-            n: number;
         };
         /** ValidationError */
         ValidationError: {

@@ -28,7 +28,6 @@ from app.engine.core.types import EngineError, Fact, Outcome, SeatId, Transition
 from app.engine.events.catalog import Catalog
 from app.engine.events.draft import DraftState, plan_turn, reveal
 from app.engine.events.hand import HAND_LIMIT, award, discard_old
-from app.engine.events.scheduler import SchedulerState
 
 GAME = "blackjack"
 BASE_TARGET = 21
@@ -87,7 +86,7 @@ class BlackjackRules:
             shoe=shoe,
             shoe_pos=0,
             turn=None,
-            scheduler=SchedulerState(pool=()),
+            active=(),
             draft=draft_state,
             deck_rng=deck.snapshot(),
             events_rng=events.snapshot(),
@@ -113,7 +112,7 @@ class BlackjackRules:
 
     # ------------------------------------------------------------ rule values
     def ctx(self, state: BlackjackState) -> RuleContext:
-        return RuleContext(state.scheduler.active, self.catalog)
+        return RuleContext(state.active, self.catalog)
 
     def target(self, state: BlackjackState) -> int:
         return int(self.ctx(state).transform("blackjack.target", BASE_TARGET))
@@ -329,7 +328,7 @@ class BlackjackRules:
     def _curse_on_dealer(self, state: BlackjackState) -> BlackjackState:
         """The dealer was dealt the cursed card. An upgraded curse pays its owner one more bet
         of the round when it settles (wave 1 spec §4.1, Carta amaldiçoada+)."""
-        for event in state.scheduler.active:
+        for event in state.active:
             if event.card_id == CURSED_CARD and event.upgraded and event.owner is not None:
                 owner = state.seats[event.owner]
                 state = self.set_seat(state, replace(owner, curse_bonus=owner.bet or 0))
@@ -847,7 +846,7 @@ class BlackjackRules:
             },
             "seats": [self._render_seat(state, s, target) for s in state.seats],
             "turn": {"seat": state.turn[0], "hand": state.turn[1]} if state.turn else None,
-            "events": {"active": [self._render_event(e) for e in state.scheduler.active]},
+            "events": {"active": [self._render_event(e) for e in state.active]},
             "plays": [plays.render(p) for p in state.plays],
             "draft": {"enabled": state.draft.turn > 0, "stake": state.draft.stake},
             "shoe_remaining": len(state.shoe) - state.shoe_pos,

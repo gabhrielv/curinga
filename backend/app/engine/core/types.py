@@ -12,10 +12,10 @@ View = dict[str, Any]
 
 @dataclass(frozen=True, slots=True)
 class Fact:
-    """Something that happened. Feeds event triggers, missions and achievements.
+    """Something that happened. Feeds missions and achievements.
 
     ``public=False`` marks a fact derived from still-hidden state (e.g. about the dealer's hole
-    card). Private facts never feed event triggers: an announcement would leak them.
+    card): nothing shown to a player may come from it while the match goes on.
     """
 
     name: str

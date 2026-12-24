@@ -1,14 +1,12 @@
 import pytest
 
 from app.engine.core.context import RuleContext
-from app.engine.core.types import Fact
 from app.engine.events.catalog import (
     ActiveEvent,
     Catalog,
     CatalogError,
     ChaosCardDef,
     Rarity,
-    Trigger,
     WhenPlayed,
 )
 
@@ -18,19 +16,11 @@ def card(card_id: str, **kw: object) -> ChaosCardDef:
         "id": card_id,
         "game": "test",
         "rarity": Rarity.COMMON,
-        "trigger": Trigger("every_n_turns", n=2),
         "duration": 1,
         "when_played": WhenPlayed.SYMMETRIC,
     }
     base.update(kw)
     return ChaosCardDef(**base)  # type: ignore[arg-type]
-
-
-def test_trigger_kinds() -> None:
-    assert Trigger("every_n_turns", n=3).fires(6, [])
-    assert not Trigger("every_n_turns", n=3).fires(4, [])
-    assert Trigger("on_fact", fact="player_busted").fires(1, [Fact("player_busted")])
-    assert not Trigger("never").fires(3, [Fact("x")])
 
 
 def test_catalog_rejects_duplicates_and_asymmetric_incompatibility() -> None:
@@ -66,7 +56,7 @@ def test_rule_context_applies_hooks_in_activation_order() -> None:
 def test_metadata_is_public_and_json_friendly() -> None:
     meta = card("a").metadata()
     assert meta["id"] == "a" and meta["i18n_key"] == "events.a"
-    assert "hooks" not in meta
+    assert "hooks" not in meta and meta["drawn"] is False
 
 
 def test_a_chess_card_is_listed_with_its_own_rarity_and_turns() -> None:
@@ -79,12 +69,14 @@ def test_a_chess_card_is_listed_with_its_own_rarity_and_turns() -> None:
         better = mine.turns if mine.turns_up is None else mine.turns_up
         assert listed.duration_for(upgraded=True) == better
         # the table draws the board cards only
-        assert (listed.trigger.kind == "random") is mine.board
+        assert listed.drawn is mine.board
 
 
-def test_catalog_rejects_unknown_trigger_kind() -> None:
-    with pytest.raises(CatalogError, match="trigger kind"):
-        Catalog([card("a", trigger=Trigger("sometimes"))])  # type: ignore[arg-type]
+def test_the_21_and_the_poker_never_draw_a_card() -> None:
+    """Their cards are dealt into hands and played on a turn (rules versions 9 and 10)."""
+    from app.engine.catalog import CATALOG
+
+    assert not any(c.drawn for game in ("blackjack", "poker") for c in CATALOG.for_game(game))
 
 
 def test_catalog_rejects_self_incompatibility() -> None:
