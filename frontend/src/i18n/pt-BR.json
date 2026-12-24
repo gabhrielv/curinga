@@ -1222,6 +1222,8 @@
       "line": "Sem captura nem xeque, ou encerre a vez",
       "end": "Encerrar a vez"
     },
+    "back_one": "Volta a ser {{piece}} em {{count}} turno",
+    "back_other": "Volta a ser {{piece}} em {{count}} turnos",
     "saving": {
       "name": "Xeque-mate, com uma saída",
       "line": "Só {{card}} salva o rei"

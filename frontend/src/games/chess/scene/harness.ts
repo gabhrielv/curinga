@@ -56,6 +56,8 @@ export interface Table {
   staging: boolean[]
   /** The squares tapped while something was chosen. */
   chosen: string[]
+  /** The pieces tapped that moved nothing. */
+  touched: string[]
   /** The cards told, each with whether it stood before me. */
   cards: [string, boolean][]
   told: ((id: string, standing: boolean) => void) | null
@@ -76,6 +78,7 @@ export function makeTable(opts: { reduced?: boolean } = {}): Table {
   const sent: ActionPayload[] = []
   const staging: boolean[] = []
   const chosen: string[] = []
+  const touched: string[] = []
   const cards: Table['cards'] = []
   const promotion = { options: [] as string[], answer: 'q' as string | null }
   const ctl = new TableController({
@@ -84,6 +87,7 @@ export function makeTable(opts: { reduced?: boolean } = {}): Table {
     choosePromotion: (options) => { promotion.options = options; return Promise.resolve(promotion.answer) },
     staging: (b) => staging.push(b),
     choose: (square) => chosen.push(square),
+    touched: (square) => touched.push(square),
     card: (play, standing) => { cards.push([play.id, standing]); table.told?.(play.id, standing) },
   })
   const settle = () => {
@@ -96,7 +100,7 @@ export function makeTable(opts: { reduced?: boolean } = {}): Table {
     vi.runOnlyPendingTimers()
   }
   const table: Table = {
-    scene, ctl, hud, sent, staging, chosen, cards, told: null, promotion, settle,
+    scene, ctl, hud, sent, staging, chosen, touched, cards, told: null, promotion, settle,
     feed(views, each) {
       for (const v of views) { ctl.apply(v, null); settle(); each?.() }
     },

@@ -40,6 +40,8 @@ export interface ControllerOpts {
   choosePromotion(options: string[]): Promise<string | null>
   /** The end of the match plays on the table (the victory screen waits for it). */
   staging?(busy: boolean): void
+  /** A tap on the piece of this square, that moves nothing there. */
+  touched: (square: string) => void
   /** A tap on this square while something is chosen on the board. */
   choose(square: string): void
   /** A card played, in its place among the moves: `standing` while the other side's stands before me and
@@ -541,6 +543,7 @@ export class TableController {
     const target = st.legal.find((m) => m.f === f && m.r === r)
     if (st.sel && target) { void this.move(st.sel, target.to); return }
     const p = s.at(f, r)
+    if (p) this.o.touched(s.realName(f, r))
     if (p && p === st.sel) { s.select(null); return }
     if (p && this.movesOf(p).length) { s.select(p, this.marks(p)); return }
     if (p && p.frozen && p.color === s.me) { s.refuse(p); s.hud.announce(this.o.words.held(p)); return }

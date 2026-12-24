@@ -13,7 +13,7 @@ import { Cartouche } from './cards/Cartouche'
 import './cards/cards.css'
 import { type Choice, choiceOf, choiceOfOffers, openPick, type Pick, toggle } from './cards/chooser'
 import { STAGE_SECONDS } from './cards/common'
-import { baseOf, cardWords } from './cards/deck'
+import { baseOf, capital, cardWords } from './cards/deck'
 import { Hand } from './cards/Hand'
 import { Marks } from './cards/Marks'
 import { Offers } from './cards/Offers'
@@ -28,6 +28,7 @@ import { ChessScene, fmtClock, setSceneTranslator } from './scene/Scene'
 import { type Bands, type Color, type ScenePiece, TYPE_KIND } from './scene/state'
 import { TableController, type Words } from './scene/sync'
 import { BookSheet, PromotionSheet } from './sheets'
+import { changedPiece } from './squares'
 import { type TableView, tableView } from './tableView'
 
 export interface ChessTableProps {
@@ -108,6 +109,8 @@ export function ChessTable(props: ChessTableProps) {
   const [staged, setStaged] = useState<ChessPlayView[]>([])
   /** The card just played, which the cartouche says for a moment. */
   const [news, setNews] = useState<ChessPlayView | null>(null)
+  /** The piece just touched: the cartouche says for a moment what it goes back to, if a card changed it. */
+  const [touched, setTouched] = useState<string | null>(null)
   const [clocks, setClocks] = useState<Record<Color, string>>({ w: fmtClock(0), b: fmtClock(0) })
   const [selection, setSelection] = useState<{ sq: string; dests: Set<string> } | null>(null)
   /** The history's length when my flat-board move went out: nothing moves until a view passes it. */
@@ -185,6 +188,7 @@ export function ChessTable(props: ChessTableProps) {
       choosePromotion: (options) => new Promise((resolve) => setPromotion({ options, resolve })),
       staging: (busy) => useRewardStore.getState().setBusy(busy),
       choose: (square) => chooseRef.current(square),
+      touched: setTouched,
       card: (play, standing) => { setStaged(standing ? [play] : []); if (!standing) setNews(play) },
     })
     sceneRef.current = scene
@@ -203,7 +207,7 @@ export function ChessTable(props: ChessTableProps) {
       setFlat(true); setProgress(null)
     }
     // the first view reaches the controller through the effect below, once progress is null
-    scene.start((k) => { if (!cancelled) setProgress(k) })
+    scene.start((k) => { if (!cancelled) setProgress(k) }, toFlat)
       .then(() => { if (!cancelled) setProgress(null) })
       .catch(toFlat)
     window.addEventListener('resize', onResize)
@@ -456,12 +460,21 @@ export function ChessTable(props: ChessTableProps) {
     return () => window.clearTimeout(id)
   }, [news])
 
-  /** What the cartouche says before the chaos on the table: what is asked of me, or the card just played. */
+  useEffect(() => {
+    if (!touched) return
+    const id = window.setTimeout(() => setTouched(null), 3200)
+    return () => window.clearTimeout(id)
+  }, [touched])
+
+  /** What the cartouche says before the chaos on the table: what is asked of me, the changed piece I touched, or
+   * the card just played. */
   const notice = ((): { name: string; line: string } | null => {
     const event = (id: string, part: string) => `events.${baseOf(id)}.${part}`
     if (d.over) return null
     if (picking) return { name: cardWords(t, picking.id).name, line: t(event(picking.id, 'ask'), { count: picking.pick.count }) }
     if (offers.length) return { name: offering, line: t('chess.offers.ask') }
+    const changed = touched ? changedPiece(view, touched) : null
+    if (changed) return { name: capital(t(`chess.kind.${changed.kind}`)), line: t('chess.back', { piece: t(`chess.kind.${changed.back}`), count: changed.turns }) }
     const told = standing ?? news
     if (told && told.seat !== null) {
       const { name, line } = cardWords(t, told.id)
@@ -502,7 +515,7 @@ export function ChessTable(props: ChessTableProps) {
 
         {/* what plays; it stands still under the pause's veil and behind a sheet */}
         <div className="chess-play" inert={blocked}>
-        {flat && <FlatBoard view={view} onMove={flatMove} disabled={paused || flatSent !== null || answered === view} choice={choice} onChoose={chooseSquare} />}
+        {flat && <FlatBoard view={view} onMove={flatMove} disabled={paused || flatSent !== null || answered === view} choice={choice} onChoose={chooseSquare} onTouch={setTouched} />}
         {!flat && <KeySquares squares={squares} view={view} selection={selection} choice={choice} onTap={tapSquare} />}
 
         <div ref={chaosRef} className={`chess-hud chess-chaos-wrap${toast ? ' news' : ''}`}>

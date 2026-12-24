@@ -13,7 +13,7 @@ import { fracture } from './fracture'
 import { redrawCracks } from './matter'
 import {
   BOOK_AT, CELLS, CLOCK_AT, createState, FILES, GOLD, GROUND, H_TYPE, ORDER,
-  type Bands, type Body, type Color, type FractureLine, type Lying, type ParticleInit, type PieceType, type SceneState, type ScenePiece, type Particle,
+  type Bands, type Body, type Color, type FractureLine, type Lying, type ModelType, type ParticleInit, type PieceType, type SceneState, type ScenePiece, type Particle,
 } from './state'
 
 export interface SceneHud {
@@ -49,6 +49,9 @@ export const back = (tl: gsap.core.Timeline, s: number) => Math.max(0, tl.durati
 const STAND_TYPES: PieceType[] = ['pawn', 'rook', 'knight', 'bishop', 'queen', 'king']
 /** What only the chaos cards bring: baked for a match that has them. */
 const CARD_MODELS: BakeType[] = ['chancellor', 'archbishop', 'amazon', 'wall', 'armorF', 'armorB']
+/** They are baked once the table is open, so nobody waits for them. Until they are there (a second or two) a
+ * piece shows as the one it resembles, and what a card builds has only its floor. */
+const STAND_IN: Partial<Record<ModelType, PieceType>> = { chancellor: 'rook', archbishop: 'bishop', amazon: 'queen' }
 /** The most squares of terrain the board's shader draws. */
 const TERRAIN_MOST = 20
 /** The grounds that move by themselves. */
@@ -119,8 +122,10 @@ export class ChessScene {
 
   /* ---------------------------------------------------------------- start and stop */
   /** Bakes the sprites (progress 0..1), uploads the textures and starts the frame loop. Throws when
-   * the browser has no WebGL2: the table then falls back to the flat board. */
-  async start(onProgress?: (k: number) => void): Promise<void> {
+   * the browser has no WebGL2: the table then falls back to the flat board, as it does when `onBroken` tells it
+   * that a model baked later has failed. */
+  async start(onProgress?: (k: number) => void, onBroken?: () => void): Promise<void> {
+    this.broken = onBroken
     this.r = new Renderer(this.hud.canvas)
     await Promise.all([
       document.fonts.load('64px Limelight'), document.fonts.load('700 44px "Josefin Sans"'), document.fonts.load('600 30px "Josefin Sans"'),
@@ -197,6 +202,7 @@ export class ChessScene {
     return { piece: step(2), obj: Math.round(step(1.1) * 0.95) }
   }
 
+  private broken: (() => void) | undefined
   private async ensureSprites(elev: number, onProgress?: (k: number) => void): Promise<void> {
     const st = this.st
     if (st.sprBy[elev]) { st.spr = st.sprBy[elev]!; return }
@@ -207,8 +213,7 @@ export class ChessScene {
     const jobs: BakeJob[] = [
       ...(phone ? [] : [{ type: 'book', pose: 'stand', scale: obj, elev } as BakeJob, { type: 'clock', pose: 'stand', scale: obj, elev } as BakeJob]),
       ...STAND_TYPES.map((t): BakeJob => ({ type: t, pose: 'stand', scale: sc, elev })),
-      ...[...STAND_TYPES, ...(this.cards ? ['amazon' as const] : [])].map((t): BakeJob => ({ type: t, pose: 'lie', scale: Math.round(sc * 0.67), elev })),
-      ...(this.cards ? CARD_MODELS : []).map((t): BakeJob => ({ type: t, pose: 'stand', scale: sc, elev })),
+      ...STAND_TYPES.map((t): BakeJob => ({ type: t, pose: 'lie', scale: Math.round(sc * 0.67), elev })),
       ...(phone ? [] : [{ type: 'button', pose: 'stand', scale: sc, elev } as BakeJob]),
     ]
     const baked = await bakeAll(jobs, onProgress, this.baking.signal)
@@ -218,12 +223,31 @@ export class ChessScene {
     for (const [k, s] of Object.entries(baked)) set[k] = r.addSprite(s)
     st.sprBy[elev] = set
     st.spr = set
+    if (!this.cards) return
+    void bakeAll([
+      ...CARD_MODELS.map((t): BakeJob => ({ type: t, pose: 'stand', scale: sc, elev })),
+      { type: 'amazon', pose: 'lie', scale: Math.round(sc * 0.67), elev },
+    ], undefined, this.baking.signal).then((late) => {
+      if (this.disposed) return
+      this.addModels(set, Object.fromEntries(Object.entries(late).map(([k, s]) => [k, r.addSprite(s)])))
+    }).catch(() => { if (!this.disposed) this.broken?.() })
   }
 
-  bodySprite(p: Body): Sprite { return this.st.spr[p.type + ':' + p.pose]! }
+  /** The cards' models join a camera's sprites; what they should already have cracked is cracked. */
+  addModels(set: Record<string, Sprite>, late: Record<string, Sprite>): void {
+    Object.assign(set, late)
+    if (set === this.st.spr) redrawCracks(this)
+  }
+
+  private spriteOf(type: ModelType, pose: Body['pose']): Sprite | undefined {
+    const { spr } = this.st, like = STAND_IN[type]
+    return spr[type + ':' + pose] ?? (like && spr[like + ':' + pose])
+  }
+  /** What a body is drawn with (none while its model is still baking). */
+  bodySprite(p: Body): Sprite | undefined { return this.spriteOf(p.type, p.pose) }
   pieceSprite(p: ScenePiece): Sprite {
-    const { look, spr } = this.st, looked = look && p.state === 'board' && look.f === p.f && look.r === p.r
-    return spr[(looked ? look.type : p.type) + ':' + p.pose]!
+    const { look } = this.st, looked = look && p.state === 'board' && look.f === p.f && look.r === p.r
+    return this.spriteOf(looked ? look.type : p.type, p.pose)!
   }
 
   /* ---------------------------------------------------------------- layout and camera */
@@ -502,6 +526,7 @@ export class ChessScene {
    * stands, so they show with reduced motion too; `keep`: only these of its lines; `now`: already cracked. */
   cracksOn(p: Body, impact: [number, number], dur = 0.6, opts: { stay?: boolean; now?: boolean; keep?: (l: FractureLine) => boolean } = {}): gsap.core.Timeline {
     const spr = this.bodySprite(p), full = 1.25, still = opts.now || this.st.reduced
+    if (!spr) return gsap.timeline()
     p.frac = (opts.stay && p.frac) || fracture(spr, impact, CELLS[p.type])
     if (this.st.reduced && !opts.stay) return gsap.timeline()
     const cr = { p, spr, lines: opts.keep ? p.frac.lines.filter(opts.keep) : p.frac.lines, prog: still ? full : 0 }
@@ -510,10 +535,10 @@ export class ChessScene {
   }
   shatter(p: Body, dir: [number, number] = [0, 1], power = 1, opts: { gray?: number; crown?: boolean } = {}): void {
     const spr = this.bodySprite(p)
-    const frac = p.frac ?? fracture(spr, [spr.w * 0.5, spr.h * 0.42], CELLS[p.type])
     this.st.cracks = this.st.cracks.filter((c) => c.p !== p)
     p.state = 'gone'
-    if (this.st.reduced) return
+    if (this.st.reduced || !spr) return
+    const frac = p.frac ?? fracture(spr, [spr.w * 0.5, spr.h * 0.42], CELLS[p.type])
     const group = { spr, mat: p.mat ?? (p.color === 'w' ? 0 : 1), color: p.color, gray: opts.gray ?? 0, list: [] as SceneState['shards'][number]['list'], z: p.z }
     for (const cell of frac.cells) {
       const [wx, wy, wz] = this.spritePxToWorld(p, spr, cell.c[0], cell.c[1])
@@ -630,7 +655,8 @@ export class ChessScene {
       it.glow = [glow[0] + 0.05 * up, glow[1] + 0.62 * up, glow[2] + 0.48 * up]
       for (const [type, dz] of [['armorB', 0.003], ['armorF', -0.003]] as const) {
         const half: Placed = { x: q.x, z: q.z, dx: q.dx, sy: q.sy, rot: q.rot, alpha: q.alpha, k: PK, dim: q.dim, sx: q.sx * open, y: q.y - (1 - up) * H_TYPE[type] * PK, sink: 1 - up }
-        items.push(addPiece(half, st.spr[type + ':stand']!, 1, { glow: [0.04, 0.30, 0.24], z: p.z + dz }))
+        const spr = st.spr[type + ':stand']
+        if (spr) items.push(addPiece(half, spr, 1, { glow: [0.04, 0.30, 0.24], z: p.z + dz }))
       }
       if (split) Object.assign(split, { x: p.x, y: q.y, z: p.z, dx: p.dx, sx: p.sx, sy: p.sy, k: PK })
     }
@@ -652,6 +678,7 @@ export class ChessScene {
     for (const w of st.props) {
       if (w.state === 'gone' || w.rise <= 0.01) continue
       const spr = this.bodySprite(w)
+      if (!spr) continue
       const q: Placed = { x: w.x, z: w.z, sx: w.sx, sy: w.sy, dx: w.dx, rot: 0, alpha: 1, dim: 0.5 * st.pick.k, y: -(1 - w.rise) * H_TYPE[w.type], sink: Math.max(0, 1 - w.rise) }
       const it = addPiece(q, spr, w.mat ?? 0)
       items.push(it)
@@ -677,7 +704,7 @@ export class ChessScene {
     // captured pieces: one of each kind, a counter on its corner
     for (const l of st.lying) {
       if (l.alpha <= 0.002) continue
-      const spr = st.spr[l.type + ':lie']
+      const spr = this.spriteOf(l.type, 'lie')
       if (!spr) continue
       const s = 0.82 * (1 + 0.14 * l.bump)
       const o: Placed = { x: l.x, y: l.y, z: l.z, sx: s, sy: s, rot: l.rot, alpha: l.alpha }
@@ -898,7 +925,7 @@ export class ChessScene {
     Array.from(host.children).forEach((node, i) => {
       const e = node as HTMLElement
       const l = lying[i]
-      const spr = l ? this.st.spr[l.type + ':lie'] : undefined
+      const spr = l && this.spriteOf(l.type, 'lie')
       if (!l || !spr || l.count < 2 || l.alpha < 0.5) { e.hidden = true; return }
       e.hidden = false
       const text = '×' + l.count

@@ -5,6 +5,7 @@
 import type { ChessView } from '../../net/protocol'
 import { fogged } from './book'
 import type { Choice } from './cards/chooser'
+import type { TableView } from './tableView'
 
 type Translate = (key: string, vars?: Record<string, unknown>) => string
 
@@ -15,6 +16,16 @@ export function pieceOn(view: ChessView, name: string): { kind: string; white: b
   const ch = view.board[(8 - Number(name[1])) * 8 + FILES.indexOf(name[0]!)]
   if (!ch || ch === '.') return null
   return { kind: ch.toLowerCase(), white: ch === ch.toUpperCase() }
+}
+
+/** What a card made of the piece on a square for a time: what it is now, what it goes back to, in how many turns. */
+export function changedPiece(view: TableView, name: string): { kind: string; back: string; turns: number } | null {
+  const piece = pieceOn(view, name)
+  for (const card of view.cards) {
+    const back = card.pieces.find((p) => p.square === name)?.back
+    if (piece && back) return { kind: piece.kind, back, turns: card.turns ?? 0 }
+  }
+  return null
 }
 
 /** In the Fog, the other side's half is hidden from me. */

@@ -1222,6 +1222,8 @@
       "line": "No capture or check, or end your turn",
       "end": "End my turn"
     },
+    "back_one": "Turns back into a {{piece}} in {{count}} turn",
+    "back_other": "Turns back into a {{piece}} in {{count}} turns",
     "saving": {
       "name": "Checkmate, with a way out",
       "line": "Only {{card}} saves the king"

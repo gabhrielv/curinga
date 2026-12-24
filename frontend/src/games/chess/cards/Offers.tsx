@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { ChessOffer } from '../../../net/protocol'
-
-const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+import { capital } from './deck'
 
 /** The transformations a card offers, one of which must be taken: each says its piece, what it becomes and
  * for how long. A tap shows the new piece where it stands; Confirmar takes it. */

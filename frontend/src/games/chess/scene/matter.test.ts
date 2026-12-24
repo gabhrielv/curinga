@@ -2,6 +2,7 @@ import gsap from 'gsap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChessCardsView } from '../../../net/protocol'
 import { SFX } from '../audio'
+import { HEIGHT } from '../render/models'
 import { boardOf, CARD_SCENARIOS, type CardScenario, makeTable, piecesOf, type Table } from './harness'
 import { GROUND, KIND_TYPE } from './state'
 
@@ -178,6 +179,17 @@ describe('a changed piece', () => {
     expect(made).not.toHaveBeenCalled()
   })
 
+  it('is asked about at a tap, mine or theirs; choosing squares or moving there is no question', () => {
+    const t = makeTable()
+    t.feed(viewsOf('new_pieces').slice(0, 9))
+    const at = (sq: string) => { t.ctl.tap(t.scene.drawn(sq)) }
+    at('b3'); at('d6'); at('c3'); at('e5')
+    expect(t.touched).toEqual(['b3', 'd6', 'c3'])
+    at('b3'); at('c5') // the Chanceler goes there: a move, though a pawn could stand on it
+    expect(t.touched).toEqual(['b3', 'd6', 'c3', 'b3'])
+    expect(t.sent).toEqual([{ kind: 'move', from: 'b3', to: 'c5' }])
+  })
+
   it('lies on the table as what it was when it is taken', () => {
     const t = makeTable()
     t.feed(viewsOf('swap_ends').slice(0, 4))
@@ -243,5 +255,40 @@ describe('the pieces that come with a card', () => {
     t.feed(viewsOf('mutation_promotes').slice(2))
     expect(t.scene.at(0, 7)).toMatchObject({ type: 'amazon', color: 'w' })
     expect(fanfare).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the models that come with a card, baked after the table opens', () => {
+  const models = Object.keys(HEIGHT).filter((t) => ['chancellor', 'archbishop', 'amazon', 'wall', 'armorF', 'armorB'].includes(t))
+  /** A table whose card models are not there yet, and what puts them there. */
+  function early(): { t: Table; arrive: () => void } {
+    const t = makeTable(), { spr } = t.scene.st, late: typeof spr = {}
+    for (const k of Object.keys(spr)) if (models.includes(k.split(':')[0]!)) { late[k] = spr[k]!; delete spr[k] }
+    return { t, arrive: () => t.scene.addModels(spr, late) }
+  }
+
+  it.each(EVERY)('%s: told before they arrive, the table stands as the view says once they have', (name) => {
+    const { t, arrive } = early()
+    t.feed(viewsOf(name))
+    arrive()
+    expect(piecesOf(t.scene)).toEqual(boardOf(t.ctl.view!, t.scene.me))
+    expect(shown(t)).toEqual(wanted(viewsOf(name).at(-1)!))
+    clean(t)
+  })
+
+  it('draws a piece as the one it resembles until then, and never a wall that has no model', () => {
+    const { t, arrive } = early()
+    t.feed(viewsOf('new_pieces').slice(0, 9))
+    const chancellor = t.scene.at(1, 2)!, own = () => t.scene.pieceSprite(chancellor)
+    expect(chancellor.type).toBe('chancellor')
+    expect(own()).toBe(t.scene.st.spr['rook:stand'])
+    arrive()
+    expect(own()).toBe(t.scene.st.spr['chancellor:stand'])
+    const walls = early()
+    walls.t.feed(viewsOf('walls_two_turns'))
+    expect(walls.t.scene.bodySprite(walls.t.scene.st.props[0]!)).toBeUndefined()
+    expect(walls.t.scene.st.cracks).toEqual([])
+    walls.arrive()
+    expect(walls.t.scene.st.cracks).toHaveLength(2)
   })
 })

@@ -299,7 +299,9 @@ stagingFor(id: string): Staging                                  // common.ts fi
 
 ### Task 9: The new matter
 
-**Files:** Modify `render/bakeSprite.ts`, `render/shaders.ts`, `render/Renderer.ts`, `scene/Scene.ts`, `scene/terrain.ts`, `scene/captures.ts`, `scene/ceremony.ts`, `audio.ts`; Create one staging file per card that has its own: `cards/lava.ts`, `ice.ts`, `wall.ts`, `coronation.ts`, `roleSwap.ts`, `shield.ts`, `haste.ts`, `mutation.ts`, `metamorphosis.ts`, `fog.ts`; Tests beside each
+**Files:** Modify `render/bakeSprite.ts`, `render/shaders.ts`, `render/Renderer.ts`, `scene/Scene.ts`, `scene/state.ts`, `scene/sync.ts`, `scene/terrain.ts`, `scene/captures.ts`, `audio.ts`, `cards/common.ts`, `cards/index.ts`; Create `render/sdf.ts`, `render/models.ts`, `render/chaosModels.ts`, `scene/matter.ts`; Test: `scene/matter.test.ts`
+
+No file per card: one function, `showMatter(scene, prev, next)`, brings the table to what the view's cards say, and a card's staging is a line of `cards/index.ts` (what stands on its squares, the crowns' ranks, whether its pieces wear plates, its two colours). The changed pieces' mint gold needs no line at all.
 
 Port from the mockup's `engine.js`, `scene.js` and `cards.js`: the three new pieces, `sdWall`, `sdArmor`, `uCrown`, `uMint`, `uHue`, the burn at a turn's start. Bakes stay in the workers.
 

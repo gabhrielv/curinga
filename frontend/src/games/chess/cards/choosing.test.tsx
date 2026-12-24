@@ -249,3 +249,30 @@ describe('the personal cards at work', () => {
     expect(screen.queryByRole('group', { name: 'Suas cartas em jogo' })).not.toBeInTheDocument()
   })
 })
+
+describe('a piece that is something else for a time', () => {
+  it('says what it goes back to, and when, at a tap', async () => {
+    const { user, again } = await table(at('new_pieces', 8))
+    await user.click(square(/^b3/)) // my Chanceler, a rook for good
+    expect(cartouche()).toHaveTextContent('Chanceler')
+    expect(cartouche()).toHaveTextContent('Volta a ser torre em 1 turno')
+    await user.click(square(/^d6/)) // the other side's Arcebispo
+    expect(cartouche()).toHaveTextContent('Volta a ser bispo em 3 turnos')
+    again(at('new_pieces', 9)) // it is still there, one turn later
+    expect(cartouche()).toHaveTextContent('Volta a ser bispo em 2 turnos')
+    again(at('new_pieces', 10)) // it moved away: the square has nothing more to say
+    expect(cartouche()).not.toHaveTextContent('Volta a ser')
+  })
+
+  it('has nothing to say of a piece that is what it is', async () => {
+    const { user } = await table(at('new_pieces', 8))
+    await user.click(square(/^c3/))
+    expect(cartouche()).not.toHaveTextContent('Volta a ser')
+  })
+
+  it('goes quiet after a moment', async () => {
+    const { user } = await table(at('new_pieces', 8))
+    await user.click(square(/^b3/))
+    await waitFor(() => expect(cartouche()).not.toHaveTextContent('Volta a ser'), { timeout: 4500 })
+  })
+})

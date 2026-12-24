@@ -43,13 +43,13 @@ export function clearMatter(s: ChessScene): void {
   Object.assign(st.crown, { cut: 0, lit: 0, goal: null })
 }
 
-/** The cracks are lines over a sprite: drawn again over the ones of another camera. */
+/** The cracks are lines over a sprite: drawn again over the ones of another camera, or over a model that has
+ * just arrived. */
 export function redrawCracks(s: ChessScene): void {
-  const st = s.st, stay = new Set<Body>(st.props)
-  for (const p of st.pieces) if (p.armor?.split) stay.add(p.armor.split)
-  st.cracks = st.cracks.filter((c) => !stay.has(c.p))
+  const st = s.st
+  st.cracks = st.cracks.filter((c) => !c.p.on && !st.props.some((p) => p === c.p))
   for (const p of st.props) { p.frac = undefined; p.cracks = 0; crackProp(s, p, true) }
-  for (const p of st.pieces) if (p.armor?.split) { p.armor.split = null; crackPlates(s, p, true) }
+  for (const p of st.pieces) if (p.armor?.left === 1) { p.armor.split = null; crackPlates(s, p, true) }
 }
 
 const seconds = (s: ChessScene, quiet: boolean, d: number) => (quiet || s.st.reduced ? 0 : d)
@@ -102,10 +102,11 @@ function raise(s: ChessScene, f: number, r: number, w: { type: Prop['type']; flo
 
 /** One half of it with two turns left, the other with one. */
 function crackProp(s: ChessScene, p: Prop, quiet: boolean): void {
-  if (p.rise < 1 || p.state !== 'board') return
+  const spr = s.bodySprite(p)
+  if (!spr || p.rise < 1 || p.state !== 'board') return
   const steps = p.left === 2 ? 1 : p.left === 1 ? 2 : 0
   while (p.cracks < steps) {
-    const left = p.cracks++ === 0, spr = s.bodySprite(p)
+    const left = p.cracks++ === 0
     if (!quiet) { SFX.creak(0.35); s.dust(p.x, p.z, 6, 0, [0.42, 0.40, 0.37]) }
     s.cracksOn(p, [spr.w * 0.3, spr.h * 0.5], 0.5, { stay: true, now: quiet, keep: (l) => l.p0[0] < spr.w * 0.52 === left })
   }
@@ -206,7 +207,9 @@ const plate = (s: ChessScene, p: ScenePiece, type: 'armorF' | 'armorB'): Body =>
 })
 
 function crackPlates(s: ChessScene, p: ScenePiece, quiet: boolean): void {
-  const split = p.armor!.split = plate(s, p, 'armorF'), spr = s.bodySprite(split)
+  const split = plate(s, p, 'armorF'), spr = s.bodySprite(split)
+  if (!spr) return
+  p.armor!.split = split
   if (!quiet) { SFX.metal(0.6); SFX.creak(0.3); s.shake(0.06) }
   const near = (l: FractureLine) => l.p0[0] > spr.w * 0.54 && l.p1[0] > spr.w * 0.54
   s.cracksOn(split, [spr.w * 0.72, spr.h * 0.42], 0.45, { stay: true, now: quiet, keep: near })
