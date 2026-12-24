@@ -174,7 +174,7 @@ def _walled(pos: Position, moves: list[Move]) -> list[Move]:
     walls = pos.walls
     out = []
     for m in moves:
-        if m.to in walls or m.lands in walls:
+        if m.to in walls:
             continue
         if m.flags & CASTLE:
             empty = next(c[5] for c in CASTLES if c[1] == m.frm and c[2] == m.to)
@@ -233,9 +233,9 @@ def _sign(x: int) -> int:
 
 def slide(pos: Position, frm: int, to: int, jump: bool) -> int:
     """Where a piece played from ``frm`` to ``to`` ends. On Ice it goes one square further in the
-    direction of its move (a knight along the long leg of its L) if that square is on the board
-    and empty or holds an enemy piece other than the king, which it knocks out; it never
-    chains."""
+    direction of its move (a knight along the long leg of its L) if that square is on the board,
+    has no wall, and is empty or holds an enemy piece other than the king, which it knocks out;
+    it never chains."""
     if to not in pos.ice:
         return to
     dr, df = to // 8 - frm // 8, to % 8 - frm % 8
@@ -246,6 +246,8 @@ def slide(pos: Position, frm: int, to: int, jump: bool) -> int:
     if not _on(r, f):
         return to
     nxt = r * 8 + f
+    if nxt in pos.walls:
+        return to
     q = pos.board[nxt]
     if q == 0 or ((q >> 1) & 1 != pos.turn and q & KIND_BITS != _KING_KIND):
         # a shielded piece is never knocked out: the slide stops before it (Escudo)
