@@ -29,7 +29,8 @@ function wanted(view: ChessView) {
   const next = (id: string) => view.cards.filter((card) => !card.live && card.id === `chess.${id}`).flatMap((card) => card.squares)
   const ground: Record<string, number> = {}
   const cover = (squares: string[], type: number) => { for (const sq of squares) ground[sq] = type }
-  cover(view.terrain.lava, GROUND.lava); cover(view.terrain.ice, GROUND.ice); cover(view.terrain.walls, GROUND.stone)
+  cover(view.terrain.lava, GROUND.lava); cover(view.terrain.ice, GROUND.ice)
+  cover(live(view, 'wall').flatMap((card) => card.squares), GROUND.stone)
   cover(next('lava'), GROUND.lavaNext); cover(next('ice'), GROUND.iceNext); cover(next('wall'), GROUND.wallNext)
   return {
     walls: Object.fromEntries(live(view, 'wall').flatMap((card) => card.squares.map((sq) => [sq, card.turns]))),
@@ -53,6 +54,13 @@ function shown(t: Table): ReturnType<typeof wanted> {
     crowns: st.crown.cut === 1 ? { ranks: st.crown.ranks.map((r) => t.scene.V(0, r)[1] + 1), lit: st.crown.lit } : null,
     colours: st.hue.k === 1 && st.hue.front > 8 ? st.hue.dir : 0,
   }
+}
+
+/** The squares nothing may enter, whichever card holds them, that show nothing on the table: no ground and no light. */
+function unseen(t: Table, view: ChessView): string[] {
+  const { st } = t.scene, name = (o: { f: number; r: number }) => t.scene.realName(o.f, o.r)
+  const seen = new Set([...st.terrain.filter((x) => x.p === 1), ...st.lights.filter((x) => x.k === 1 && !x.dying)].map(name))
+  return view.terrain.walls.filter((sq) => !seen.has(sq))
 }
 
 /** Nothing of a card that is over stays behind: half risen, half faded, or a crack in the air. */
@@ -80,6 +88,7 @@ describe.each([
       t.settle()
       expect(piecesOf(t.scene)).toEqual(boardOf(t.ctl.view!, t.scene.me))
       expect(shown(t)).toEqual(wanted(view))
+      expect(unseen(t, view)).toEqual([])
       clean(t)
     }
   })
