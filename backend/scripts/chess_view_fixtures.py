@@ -1,10 +1,10 @@
-"""Real server views for the chess table's tests (frontend/src/games/chess/fixtures/).
+"""Real server views for the chess table's tests (frontend/src/games/chess/fixtures/), and the deck.
 
 Every kind of move, chaos effect and ending the table must tell is played here on the real engine,
 and the views one seat receives after each action are written down: the table's controller is
 tested on exactly what the server sends. ``views.json`` holds what the rooms play now (rules
-version 10), ``cards.json`` the ten cards of version 11, and ``deck.json`` those cards as the engine
-lists them, for the table's own tests to run over. Run from backend/:
+version 10) and ``cards.json`` the ten cards of version 11. ``cards/deck.json`` lists those cards as
+the engine has them: the table reads each one's rarity there. Run from backend/:
 
     uv run python -m scripts.chess_view_fixtures [--check]
 
@@ -32,8 +32,9 @@ from app.engine.chess.turns import BLOCKS, TABLE_STEPS
 from app.engine.events.catalog import ActiveEvent
 from app.engine.events.modes import EventsMode
 
-FIXTURES = Path(__file__).resolve().parents[2] / "frontend/src/games/chess/fixtures"
-OUT, CARDS, DECK = (FIXTURES / name for name in ("views.json", "cards.json", "deck.json"))
+CHESS = Path(__file__).resolve().parents[2] / "frontend/src/games/chess"
+OUT, CARDS = CHESS / "fixtures/views.json", CHESS / "fixtures/cards.json"
+DECK = CHESS / "cards/deck.json"
 R = ChessRules()
 R11 = ChessRules11()
 SEED = bytes(16)

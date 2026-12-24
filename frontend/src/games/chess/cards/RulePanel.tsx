@@ -1,0 +1,40 @@
+import { useEffect, useId, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { TableView } from '../tableView'
+import { usePanelFocus } from '../usePanelFocus'
+import { cardWords, isLegendary, rarityOf } from './deck'
+import { cardFace } from './face'
+
+/** A card's whole rule: the card itself, and beside it the words, why it cannot be played now, and Jogar
+ * when it can. It covers part of the table but does not stop it: the match goes on around it. */
+export function RulePanel({ id, index, view, onPlay, onClose }: {
+  id: string
+  /** Where the card is in my hand; -1 for one that is on the table. */
+  index: number
+  view: TableView
+  onPlay: (index: number) => void
+  onClose: () => void
+}) {
+  const { t } = useTranslation()
+  const art = useRef<HTMLDivElement>(null), close = useRef<HTMLButtonElement>(null)
+  const title = useId(), text = useId()
+  usePanelFocus(close, onClose)
+  const words = cardWords(t, id), { name, line } = words
+  useEffect(() => { art.current?.replaceChildren(cardFace(id, { name, line })) }, [id, name, line])
+  const block = index < 0 ? null : view.you?.blocked[index] ?? null
+  return (
+    <section className={`chess-rule${isLegendary(id) ? ' legend' : ''}`} role="dialog" aria-labelledby={title} aria-describedby={text}>
+      <div ref={art} className="chess-rule-card" aria-hidden />
+      <div className="chess-rule-words">
+        <h3 id={title}>{name}</h3>
+        <p className="chess-rule-rarity">{t(`chess.rarity.${rarityOf(id)}`)}</p>
+        <p id={text} className="chess-rule-text">{words.rule}</p>
+        {block && <p className="chess-rule-why" role="status">{t(`chess.why.${block}`, { card: name })}</p>}
+        <div className="chess-rule-row">
+          {index >= 0 && !block && <button type="button" className="chess-key" onClick={() => onPlay(index)}>{t('chess.actions.play')}</button>}
+          <button ref={close} type="button" className="chess-btn" onClick={onClose}>{t('chess.hand.close')}</button>
+        </div>
+      </div>
+    </section>
+  )
+}

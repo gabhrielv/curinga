@@ -46,6 +46,10 @@ export const back = (tl: gsap.core.Timeline, s: number) => Math.max(0, tl.durati
 
 const STAND_TYPES: PieceType[] = ['pawn', 'rook', 'knight', 'bishop', 'queen', 'king']
 
+/** What stands under the board on a desktop, in CSS px: my plate, and the row of my chaos cards (lower on
+ * a low window, as cards.css draws them). */
+export const roomBelow = (height: number, cards: boolean): number => (!cards ? 128 : height <= 760 ? 146 : 168)
+
 export class ChessScene {
   readonly st: SceneState
   readonly hud: SceneHud
@@ -81,8 +85,12 @@ export class ChessScene {
   /** The pieces a tap may pick up (mine, when it is my turn and the table is still). */
   pickable: (p: ScenePiece) => boolean = () => false
 
-  constructor(hud: SceneHud, opts: { reduced: boolean; phone: boolean }) {
+  private readonly cards: boolean
+
+  /** `cards`: my chaos cards stand in a row under my plate, and the board leaves them room. */
+  constructor(hud: SceneHud, opts: { reduced: boolean; phone: boolean; cards?: boolean }) {
     this.hud = hud
+    this.cards = opts.cards ?? false
     this.st = createState(opts.reduced, opts.phone)
     this.ink.width = 1600; this.ink.height = 2406
     this.disp.width = 1024; this.disp.height = 256
@@ -220,7 +228,7 @@ export class ChessScene {
     st.bands = null
     const m = st.phone ? this.hud.measure() : null
     if (!st.phone || !m) {
-      const top = 160, bottom = 128
+      const top = 160, bottom = roomBelow(H, this.cards)
       // the table spans from the book (x -5.7) to the clock and the captured pieces (x 13.1)
       S = Math.min((W - 48) / 19.4, (H - top - bottom) / (vTop - vBot))
       ox = W / 2 + 0.3 * S

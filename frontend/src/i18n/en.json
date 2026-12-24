@@ -553,51 +553,81 @@
     "chess": {
       "lava": {
         "name": "Lava",
+        "short": "Lava",
+        "line": "Stop on it and burn next turn",
+        "rule": "Pick 4 empty squares, none beside a king. The other side has one move to answer; then the lava opens for 4 turns. As each player's turn begins, their pieces standing on it burn. A king does not burn.",
         "desc": "A piece that ends its move on it burns on the 2nd turn",
         "up": "6 squares instead of 4."
       },
       "ice": {
         "name": "Ice",
+        "short": "Ice",
+        "line": "Holds what it catches; stop on it and slide",
+        "rule": "Pick 4 empty squares anywhere on the board, none beside a king. The other side has one move to answer; then the ice lasts 4 turns. It holds the piece it catches, and a piece that stops on it slides one square further.",
         "desc": "Holds the piece it forms under; a piece that stops on it slides",
         "up": "6 squares instead of 4."
       },
       "fog": {
         "name": "Fog",
+        "short": "Fog",
+        "line": "The half of whoever plays it disappears",
+        "rule": "Your half of the board, this move included, disappears for the other side during their next reply.",
         "desc": "The other side's half disappears in the fog",
         "up": "Lasts 2 turns."
       },
       "role_swap": {
         "name": "Role swap",
+        "short": "Swap",
+        "line": "The two lit pieces trade roles",
+        "rule": "Pick one of your pieces and one of theirs, among knights, bishops and rooks. They have one move to answer; then the two trade roles for 3 turns.",
         "desc": "One piece on each side becomes another for 3 of its owner's turns.",
         "up": "Lasts 5 turns."
       },
       "mutation": {
         "name": "Mutation",
+        "short": "Mutation",
+        "line": "Your next pawn to promote becomes an Amazon",
+        "rule": "Your next pawn to promote may become an Amazon, which moves as a queen and also as a knight. The card stays on until that promotion.",
         "desc": "Pawns may also promote to a chancellor (rook + knight) or an archbishop (bishop + knight).",
-        "up": "Lasts 10 turns."
+        "up": "That pawn promotes one rank sooner."
       },
       "metamorphosis": {
         "name": "Metamorphosis",
+        "short": "Morph",
+        "line": "A piece changes form before the move",
+        "rule": "3 transformations of your pieces appear. Pick one: it counts in this very move, and the new piece may capture and give check.",
         "desc": "Pick 1 of 3 transformations for one of your pieces.",
         "up": "4 offers instead of 3."
       },
       "wall": {
         "name": "Wall",
+        "short": "Wall",
+        "line": "Nothing passes; only a knight jumps over",
+        "rule": "Pick 2 empty squares anywhere, none beside the other king. The walls rise at once, for 3 turns: nothing passes them, only a knight jumps over. They even stop a check or a checkmate.",
         "desc": "2 empty squares near the fight become walls: no piece enters or crosses them; a knight jumps over.",
         "up": "3 squares."
       },
       "shield": {
         "name": "Shield",
+        "short": "Shield",
+        "line": "The piece you move is safe for 2 replies",
+        "rule": "The piece you move now cannot be captured during the other side's next 2 replies. If it gives check, the shield breaks.",
         "desc": "The next piece you move is shielded: it cannot be captured.",
-        "up": "Lasts 3 turns."
+        "up": "Lasts 3 replies."
       },
       "coronation": {
         "name": "Coronation",
+        "short": "Coronation",
+        "line": "Pawns promote on the 6th rank (black, the 3rd)",
+        "rule": "The other side has one move to answer. Then, for 3 turns, the pawns of both sides promote as soon as the 6th rank (the 3rd for black). You are the first who can use it.",
         "desc": "A pawn promotes when it ends its move on the 6th rank (the 3rd for black).",
         "up": "The 5th rank (the 4th for black)."
       },
       "haste": {
         "name": "Haste",
+        "short": "Haste",
+        "line": "Two moves; the 2nd takes nothing, gives no check",
+        "rule": "You make two moves now. The 2nd neither captures nor gives check, and you may leave it out. If the 1st gives check, the turn passes.",
         "desc": "Two moves in a row on your turn; the 2nd neither captures nor gives check. If the 1st gives check, there is no 2nd.",
         "up": "The 2nd move may capture."
       }
@@ -956,7 +986,13 @@
       "turns_other": "{{count}} turns",
       "byYou": "your card",
       "byThem": "their card",
-      "turns_one": "{{count}} turn"
+      "turns_one": "{{count}} turn",
+      "announced": "Announced: {{card}}",
+      "more": "And {{list}}",
+      "myNext": "On your next turn:",
+      "theirNext": "On their next turn:",
+      "nextDeal": "Next card on move {{n}}",
+      "quiet": "No chaos on the board"
     },
     "actions": {
       "resign": "Resign",
@@ -983,8 +1019,26 @@
       "newCard": "New card in hand: {{card}}",
       "blocked": "A card plays on a board with no Lava, no Ice and nothing announced",
       "notTurn": "A card plays on your turn, before your move",
-      "nextDeal": "new card on move {{n}}",
-      "theirs_one": "{{count}} card in hand"
+      "theirs_one": "{{count}} card in hand",
+      "read": "Read the {{card}} card",
+      "close": "Close"
+    },
+    "why": {
+      "not_your_turn": "A card plays on your turn, before your move",
+      "choosing": "First pick one of the transformations",
+      "second_move": "No card goes in between the two moves",
+      "only_a_save": "Checkmate: this card does not save the king",
+      "same_card": "One card of each kind per move",
+      "announced": "A card is already announced: one board card at a time",
+      "terrain": "Another card's terrain is still on the board",
+      "already_on": "{{card}} is already on",
+      "no_choice": "Nothing on the board suits this card now",
+      "over": "The match is over"
+    },
+    "rarity": {
+      "common": "Common card",
+      "rare": "Rare card",
+      "legendary": "Legendary card"
     },
     "book": {
       "match": "Match",
