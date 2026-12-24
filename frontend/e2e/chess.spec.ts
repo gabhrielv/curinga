@@ -44,6 +44,14 @@ async function expectHudClear(page: Page): Promise<void> {
     return line.left < frame.left || line.right > frame.right || line.top < frame.top || line.bottom > frame.bottom
   }).map((e) => e.textContent))
   expect(cut, 'names cut').toEqual([])
+  // Bug found while testing (24/12/2026): "Branco · bot do…" on the phone, once the other side held cards.
+  // What has no room there is left out, never cut.
+  const short = await page.locator('.chess-opp .what').evaluateAll((els) => els.filter((e) => {
+    const text = document.createRange(), box = e.getBoundingClientRect()
+    text.selectNodeContents(e)
+    return [...text.getClientRects()].some((r) => r.width > 0 && r.top < box.bottom - 1 && r.right > box.right + 1)
+  }).map((e) => e.textContent))
+  expect(short, 'the other side\'s plate is cut').toEqual([])
   /** Two parts of one thing: the cartouche and its tab, the row and the plaques in it. */
   const joined = (a: string, b: string) => /chess-(chaos|next)/.test(a) && /chess-(chaos|next)/.test(b) || /chess-actions/.test(a + b) && /chess-plaque/.test(a + b)
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
@@ -77,7 +85,13 @@ async function playOneMove(page: Page): Promise<void> {
       if (await dest.count()) {
         await dest.first().focus()
         await page.keyboard.press('Enter')
-        await expect.poll(() => plies(page)).toBeGreaterThan(before)
+        // Bug found while testing (24/12/2026): with the Coroação a pawn may promote on its first steps, and
+        // the table waits for the piece.
+        const promote = page.getByRole('dialog', { name: 'Promover o peão a' }).getByRole('button', { name: 'Dama', exact: true })
+        await expect.poll(async () => {
+          if (await promote.count()) await promote.click()
+          return plies(page)
+        }).toBeGreaterThan(before)
         return
       }
     }

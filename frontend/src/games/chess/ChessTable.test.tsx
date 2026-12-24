@@ -374,6 +374,16 @@ describe('ChessTable on the phone, found in review', () => {
     } finally { restore() }
   })
 
+  // Bug found while testing (24/12/2026): "Branco · bot do…", cut by the cards beside it.
+  it("says on the AI's plate who plays, and leaves the colour to the board", async () => {
+    const restore = phone()
+    try {
+      const { container } = table(first('opening'))
+      await screen.findByText('Bot Clube')
+      expect(container.querySelector('.chess-opp .what')).toHaveTextContent(/^Stockfish$/)
+    } finally { restore() }
+  })
+
   it("the 3D table's book sheet carries the moves for screen readers", with3d(async () => {
     const restore = phone()
     try {
