@@ -71,6 +71,8 @@ def view(rules: ChessRules11, state: ChessState, seat: SeatId | None) -> View:
         else {"eco": opening[0], "name": opening[1], "family": family(opening[1])},
         "in_book": not veil and in_book(pos),
         "terrain": _terrain(state, hidden),
+        # what each side's pawns may become
+        "promotions": dict(zip(COLOR_NAMES, pos.promotions, strict=True)),
         "cards": [_render_effect(rules, state, effect, hidden) for effect in state.effects],
         "plays": [_render_play(play, veil, hidden) for play in state.plays],
         "burning": [
@@ -180,6 +182,7 @@ def _render_effect(
         # the ground it covers; the squares of pieces go in ``pieces``, where they are now
         "squares": [] if effect.uids else _names(effect.squares),
         "pieces": pieces,
+        "marks": len(effect.uids),  # more than ``pieces`` when one is gone, or out of sight
     }
 
 
@@ -206,8 +209,15 @@ def _terrain(state: ChessState, hidden: int | None) -> dict[str, Any]:
         "locked": _names(
             tuple(sq for sq in sorted(pos.locked) if not unseen(pos.board, sq, hidden))
         ),
+        # the pieces nobody can take (Escudo)
+        "shielded": _names(
+            tuple(sq for sq in sorted(pos.shielded) if not unseen(pos.board, sq, hidden))
+        ),
         # the rank each side's pawns promote on (Coroação brings them in)
-        "promotion_ranks": {"white": 8 - pos.promo_rows[0], "black": 8 - pos.promo_rows[1]},
+        "promotion_ranks": {
+            "white": 8 - max(pos.promo_rows[0], pos.early[0]),
+            "black": 8 - min(pos.promo_rows[1], pos.early[1]),
+        },
     }
 
 

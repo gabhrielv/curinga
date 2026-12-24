@@ -7,8 +7,8 @@ from collections.abc import Iterable
 from dataclasses import replace
 
 from app.engine.chess.board import BLACK, WHITE, Position
-from app.engine.chess.cards.base import ChessCard, Need, Step, update
-from app.engine.chess.movegen import attacked
+from app.engine.chess.cards.base import ChessCard, Need, Reading, Step, Wish, update
+from app.engine.chess.movegen import Move, attacked, pseudo_moves
 from app.engine.chess.sight import nameable, seen_board
 from app.engine.chess.state import ChessState, Effect
 from app.engine.core.rng import Rng
@@ -19,6 +19,7 @@ HALVES = (tuple(range(40, 48)) + tuple(range(32, 40)), tuple(range(24, 32)) + tu
 SHORTLIST = 5  # the most contested squares of a half...
 PICK_AMONG = 3  # ...of which each pick takes one of the first three
 CONTESTED, ATTACKED, NEIGHBOUR, DRAW = 300, 120, 60, 81
+COVERED_MOVE = 26  # what each move it spoils is worth to the AI, in centipawns
 
 
 def near(a: int, b: int) -> bool:
@@ -83,6 +84,11 @@ def draw_near_the_fight(
     return tuple(sorted(picked))
 
 
+def moves_of(pos: Position, color: int) -> list[Move]:
+    """Every move a side has on the board, whoever is to move."""
+    return pseudo_moves(pos if pos.turn == color else replace(pos, turn=color, ep=-1, second=0))
+
+
 class Ground(ChessCard):
     """A card that covers squares for some turns: Lava, Gelo, and any that comes later."""
 
@@ -106,3 +112,13 @@ class Ground(ChessCard):
         kept = tuple(sq for sq in effect.squares if sq not in state.pos.kings)
         state, effect = update(state, effect, squares=kept)
         return replace(state, pos=self.change(state.pos, effect)), ()
+
+    def reads(self, r: Reading, need: Need) -> Wish:
+        """The squares the other side goes to more than I do."""
+        worth = dict.fromkeys(need.options, 0)
+        for color, sign in ((r.color, -1), (1 - r.color, 1)):
+            for move in moves_of(r.pos, color):
+                if move.lands in worth:
+                    worth[move.lands] += sign
+        best = sorted(worth, key=lambda sq: (-worth[sq], sq))[: need.count]
+        return Wish(COVERED_MOVE * sum(worth[sq] for sq in best), tuple(best))

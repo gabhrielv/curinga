@@ -4,19 +4,21 @@ Iterative deepening under a budget of positions (the engine reads no clock, so t
 bounds the time); quiescence on captures so a search never stops in the middle of an exchange;
 moves ordered by the transposition table's best move, then valuable captures, then killer moves.
 The search uses the engine's own move generator, so the Ice's slides and the Lava's rule for the
-king hold inside it. An announced terrain opens when the search crosses the next boundary.
+king hold inside it. What the cards on the table will still do is a map of moves from the root to
+changes of the board: they happen as the search gets there.
 """
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import replace
 
 from app.engine.bots.chess_eval import LAVA_RISK, LOCK_COST, evaluate, value
-from app.engine.chess.board import BLACK, Position, kind_of
+from app.engine.chess.board import WHITE, Position, kind_of
 from app.engine.chess.movegen import (
     CAPTURE,
     Move,
+    burn,
     in_check,
     is_legal,
     make,
@@ -28,6 +30,7 @@ MATE = 100_000
 EXACT, LOWER, UPPER = 0, 1, 2  # what a stored score is: the value, or a bound on it
 MAX_DEPTH = 8
 QUIESCENCE_DEPTH = 6
+SECONDS = 4  # of the second moves of a turn, how many are looked at any deeper
 LAVA_STEP = 40  # landing on the Lava costs a tempo: the piece must leave it next turn
 
 TTKey = tuple[object, ...]
@@ -40,12 +43,22 @@ class _OutOfBudget(Exception):
     pass
 
 
-@dataclass(frozen=True, slots=True)
-class Pending:
-    """What opens at the next boundary (after black's next move), as far as the search knows."""
+# What happens to the board as a turn begins, by how many moves from the root that turn is.
+Change = Callable[[Position], Position]
+Coming = Mapping[int, tuple[Change, ...]]
+# What the board becomes right after the root's move, for a card played for that move.
+Carry = Callable[[Position, Move], Position]
 
-    lava: frozenset[int] = frozenset()
-    ice: frozenset[int] = frozenset()
+
+def opening(pos: Position, lava: frozenset[int], ice: frozenset[int]) -> Coming:
+    """Rules version 10: the announced terrain opens after black's next move."""
+
+    def opens(p: Position) -> Position:
+        # the Ice holds what stands on it (the search skips the golden rule's guard)
+        held = frozenset(sq for sq in ice if p.board[sq] and kind_of(p.board[sq]) != "k")
+        return replace(p, lava=p.lava | lava, ice=p.ice | ice, locked=p.locked | held)
+
+    return {2 if pos.turn == WHITE else 1: (opens,)}
 
 
 def _key(pos: Position) -> TTKey:
@@ -60,6 +73,9 @@ def _key(pos: Position) -> TTKey:
         pos.walls,
         pos.shielded,
         pos.promo_rows,
+        pos.promotions,
+        pos.early,
+        pos.second,
     )
 
 
@@ -67,15 +83,20 @@ class Searcher:
     def __init__(
         self,
         budget: int,
-        pending: Pending | None = None,
+        coming: Coming | None = None,
         *,
+        carries: Sequence[Carry] = (),
+        burns: bool = False,
         exact: bool = False,
         seen: Seen = frozenset(),
         lava_risk: float = LAVA_RISK,
         lock_cost: float = LOCK_COST,
     ) -> None:
         self.budget = budget
-        self.pending = pending
+        self.coming = coming or {}
+        self.last_change = max(self.coming, default=0)
+        self.carries = tuple(carries)
+        self.burns = burns  # the live Lava takes what stands on it as its owner's turn begins
         self.lava_risk = lava_risk
         self.lock_cost = lock_cost
         # A position the game already had, or one earlier on the line being searched, is a draw:
@@ -86,23 +107,26 @@ class Searcher:
         # who picks among the near-best moves needs to know how far below the best each one is.
         self.exact = exact
         self.nodes = 0
+        self.depth = 0  # the last one searched to the end
         self.table: dict[TTKey, tuple[int, int, int, Move | None]] = {}
         self.killers: dict[int, Move] = {}
+        self.seconds: dict[tuple[int, ...], list[Move]] = {}
 
     # ---------------------------------------------------------------- the root
     def best(
-        self, pos: Position, roots: Sequence[Move]
+        self, pos: Position, roots: Sequence[Move], deepest: int = MAX_DEPTH
     ) -> tuple[Move, int, list[tuple[Move, int]]]:
         """The best of ``roots`` (the moves the server allows) and the last full iteration's score
         for each root, best first."""
         if not roots:
             raise ValueError("no move to choose from")
         ranked: list[tuple[Move, int]] = [(m, 0) for m in roots]
-        for depth in range(1, MAX_DEPTH + 1):
+        for depth in range(1, deepest + 1):
             try:
                 ranked = self._root(pos, [m for m, _ in ranked], depth)
             except _OutOfBudget:
                 break
+            self.depth = depth
             if abs(ranked[0][1]) >= MATE - MAX_DEPTH * 2:
                 break
         move, score = ranked[0]
@@ -112,32 +136,56 @@ class Searcher:
         scored: list[tuple[Move, int]] = []
         alpha = -MATE * 2
         for move in roots:
-            child, pending = self._child(pos, move, self.pending)
+            child = make(pos, move)
+            for carry in self.carries:
+                child = carry(child, move)
             window = -MATE * 2 if self.exact else alpha
-            score = -self._alphabeta(child, depth - 1, -MATE * 2, -window, 1, pending)
-            score -= _stepped(pos, move)
+            if child.turn == pos.turn:
+                score = self._again(child, depth, window)
+            else:
+                score = self._after(child, depth, window)
+            score -= self._stepped(pos, move)
             scored.append((move, score))
             alpha = max(alpha, score)
         scored.sort(key=lambda item: -item[1])
         return scored
 
+    def _after(self, child: Position, depth: int, alpha: int) -> int:
+        """What a position is worth to the side that just moved into it from the root."""
+        return -self._alphabeta(self._begin(child, 1), depth - 1, -MATE * 2, -alpha, 1)
+
+    def _again(self, pos: Position, depth: int, alpha: int) -> int:
+        """The same side moves once more, or leaves its second move out. There are too many
+        pairs to look at them all again: past the first depth, only the best of each move."""
+        best = self._after(passed(pos), depth, alpha)
+        scored: list[tuple[int, Move]] = []
+        for move in self.seconds.get(pos.board) or self._ordered(pos, pseudo_moves(pos), None, 0):
+            child = make(pos, move)
+            if is_legal(pos, move, child):
+                score = self._after(child, depth, max(alpha, best))
+                scored.append((score, move))
+                best = max(best, score)
+        scored.sort(key=lambda item: -item[0])
+        self.seconds[pos.board] = [move for _, move in scored[:SECONDS]]
+        return best
+
+    def passing(self, pos: Position) -> int:
+        """What leaving the second move out is worth, as deep as the last full search."""
+        try:
+            return self._after(passed(pos), max(1, self.depth), -MATE * 2)
+        except _OutOfBudget:
+            return -MATE
+
     # ------------------------------------------------------------- the search
-    def _child(
-        self, pos: Position, move: Move, pending: Pending | None
-    ) -> tuple[Position, Pending | None]:
-        child = make(pos, move)
-        if pending is not None and pos.turn == BLACK:  # the boundary: the terrain opens
-            board = child.board
-            # the Ice holds what stands on it (the search skips the golden rule's guard)
-            held = frozenset(sq for sq in pending.ice if board[sq] and kind_of(board[sq]) != "k")
-            child = replace(
-                child,
-                lava=child.lava | pending.lava,
-                ice=child.ice | pending.ice,
-                locked=child.locked | held,
-            )
-            pending = None
-        return child, pending
+    def _begin(self, pos: Position, ply: int) -> Position:
+        """The turn that begins ``ply`` moves from the root: what the cards on the table do then."""
+        for change in self.coming.get(ply, ()):
+            pos = change(pos)
+        return burn(pos)[0] if self.burns and pos.lava else pos
+
+    def _stepped(self, pos: Position, move: Move) -> int:
+        """Rules version 10: a piece on the Lava loses a tempo leaving it."""
+        return LAVA_STEP if not self.burns and pos.lava and move.lands in pos.lava else 0
 
     def _count(self) -> None:
         self.nodes += 1
@@ -167,7 +215,6 @@ class Searcher:
         alpha: int,
         beta: int,
         ply: int,
-        pending: Pending | None,
     ) -> int:
         repeat = (pos.board, pos.turn)
         if repeat in self.seen or repeat in self.path:
@@ -177,7 +224,7 @@ class Searcher:
         self._count()
         self.path.add(repeat)
         try:
-            return self._node(pos, depth, alpha, beta, ply, pending)
+            return self._node(pos, depth, alpha, beta, ply)
         finally:
             self.path.discard(repeat)
 
@@ -188,9 +235,9 @@ class Searcher:
         alpha: int,
         beta: int,
         ply: int,
-        pending: Pending | None,
     ) -> int:
-        key = _key(pos)
+        # the same position is another one while the table still has something to do
+        key = (*_key(pos), ply if ply < self.last_change else -1)
         entry = self.table.get(key)
         best_move: Move | None = None
         if entry is not None:
@@ -205,12 +252,13 @@ class Searcher:
         legal = 0
         best_score = -MATE * 2
         for move in self._ordered(pos, pseudo_moves(pos), best_move, ply):
-            child, child_pending = self._child(pos, move, pending)
+            child = make(pos, move)
             if not is_legal(pos, move, child):
                 continue
             legal += 1
-            score = -self._alphabeta(child, depth - 1, -beta, -alpha, ply + 1, child_pending)
-            score -= _stepped(pos, move)
+            child = self._begin(child, ply + 1)
+            score = -self._alphabeta(child, depth - 1, -beta, -alpha, ply + 1)
+            score -= self._stepped(pos, move)
             if score > best_score:
                 best_score, best_move = score, move
             alpha = max(alpha, score)
@@ -237,6 +285,7 @@ class Searcher:
             child = make(pos, move)
             if not is_legal(pos, move, child):
                 continue
+            child = self._begin(child, ply + 1)
             score = -self._quiesce(child, -beta, -alpha, depth - 1, ply + 1)
             if score >= beta:
                 return score
@@ -253,6 +302,7 @@ class Searcher:
                 continue
             if depth == 0:
                 return evaluate(pos, self.lava_risk, self.lock_cost)  # not mated: stop here
+            child = self._begin(child, ply + 1)
             score = -self._quiesce(child, -beta, -alpha, depth - 1, ply + 1)
             if score >= beta:
                 return score
@@ -261,5 +311,6 @@ class Searcher:
         return best
 
 
-def _stepped(pos: Position, move: Move) -> int:
-    return LAVA_STEP if pos.lava and move.lands in pos.lava else 0
+def passed(pos: Position) -> Position:
+    """The position with the other side to move."""
+    return replace(pos, turn=1 - pos.turn, ep=-1, second=0)

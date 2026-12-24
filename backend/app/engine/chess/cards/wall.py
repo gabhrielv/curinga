@@ -7,8 +7,14 @@ from dataclasses import replace
 from itertools import combinations
 
 from app.engine.chess.board import Position
-from app.engine.chess.cards.base import ChessCard, Need, Step, update
-from app.engine.chess.cards.ground import contest, draw_near_the_fight, nearest, open_squares
+from app.engine.chess.cards.base import ChessCard, Need, Reading, Step, Wish, update
+from app.engine.chess.cards.ground import (
+    contest,
+    draw_near_the_fight,
+    moves_of,
+    nearest,
+    open_squares,
+)
 from app.engine.chess.movegen import in_check, legal_moves
 from app.engine.chess.shelter import bits, lines_on, wall_sets, ways
 from app.engine.chess.sight import seen_board
@@ -17,6 +23,9 @@ from app.engine.core.rng import Rng
 from app.engine.core.types import SeatId
 from app.engine.events.catalog import Rarity
 
+TRIED = 12  # how many ways out of danger the AI compares
+LOST = 90_000  # a mate against me is in sight
+SPOILED_MOVE = 19  # what each move a wall takes away is worth to the AI, in centipawns
 MANY = 24  # the options offered when three walls are not free to go anywhere
 
 
@@ -70,6 +79,30 @@ class Wall(ChessCard):
         state, effect = update(state, effect, squares=kept)
         return replace(state, pos=self.change(state.pos, effect)), ()
 
+    def reads(self, r: Reading, need: Need) -> Wish | None:
+        """In danger, the walls that leave me best; otherwise the ones that take more moves from
+        the other side than from me."""
+        pos, mine, theirs = r.pos, r.color, 1 - r.color
+        before = _moves(pos, theirs) - _moves(pos, mine)
+
+        def spoils(sq: int) -> int:
+            walled = replace(pos, walls=pos.walls | {sq})
+            return before - _moves(walled, theirs) + _moves(walled, mine)
+
+        worth = {sq: spoils(sq) for sq in need.options}
+        order = sorted(worth, key=lambda sq: (-worth[sq], sq))
+        if not in_check(pos) and r.best() > -LOST:
+            best = tuple(order[: need.count])
+            if need.sets is not None and tuple(sorted(best)) not in need.sets:
+                return None
+            return Wish(SPOILED_MOVE * sum(worth[sq] for sq in best), best)
+        wishes = [Wish(r.gain(self, s), s) for s in _shelters(pos, need, order)[:TRIED]]
+        return max(wishes, key=lambda wish: wish.gain, default=None)
+
+
+def _moves(pos: Position, color: int) -> int:
+    return len(moves_of(pos, color))
+
 
 def _on(line: int) -> list[int]:
     return [sq for sq in range(64) if line >> sq & 1]
@@ -97,3 +130,22 @@ def _suggest(
         return stops, sum(scores[sq] for sq in squares)
 
     return max(sets, key=worth, default=())
+
+
+def _shelters(pos: Position, need: Need, order: list[int]) -> list[tuple[int, ...]]:
+    """The walls that may save me, the ones that hinder the other side most first: on the lines
+    of the check, or around my king when the mate is still to come."""
+    king = pos.kings[pos.turn]
+    lines = lines_on(pos, king, 1 - pos.turn) if in_check(pos) else ()
+    rank = {sq: i for i, sq in enumerate(order)}
+    if need.sets is not None:
+        sets = list(need.sets)
+    else:
+        spots = {sq for line in lines or () for sq in _on(line)}
+        if not lines:
+            spots = {sq for sq in order if abs(sq // 8 - king // 8) < 3 > abs(sq % 8 - king % 8)}
+        few = sorted({*order[: need.count], *sorted(spots & {*order}, key=rank.__getitem__)[:8]})
+        sets = list(combinations(few, need.count))
+    if lines:
+        sets = [s for s in sets if all(bits(s) & line for line in lines)] or sets
+    return sorted(sets, key=lambda s: sum(rank[sq] for sq in s))

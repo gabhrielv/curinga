@@ -12,13 +12,15 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from typing import Any
 
+from app.engine.bots.chess_cards import Table, card_to_play, offer_to_take, table_from_view
 from app.engine.bots.chess_eval import LAVA_RISK, LOCK_COST, evaluate
-from app.engine.bots.chess_search import MATE, Pending, Searcher, Seen
+from app.engine.bots.chess_search import MATE, Coming, Searcher, Seen, opening
 from app.engine.chess.analysis import Line
 from app.engine.chess.board import (
     BK,
     BLACK,
     BQ,
+    STANDARD_PROMOTIONS,
     WHITE,
     WK,
     WQ,
@@ -57,6 +59,8 @@ LEVELS = {
     "club": Level(budget=5_000, wobble=0, plans_ahead=False),
     "strong": Level(budget=16_000, wobble=0),
 }
+# A move with a card behind it may be one of over a thousand pairs: every level sees them all once.
+CARRY_BUDGET = 6_000
 DEFAULT_LEVEL = "club"
 START_BOARD = "rnbqkbnrpppppppp" + "." * 32 + "PPPPPPPPRNBQKBNR"
 _RIGHTS = {"K": WK, "Q": WQ, "k": BK, "q": BQ}
@@ -80,6 +84,7 @@ def position_from_view(view: dict[str, Any]) -> Position:
         board.append(0 if ch == "." else piece(WHITE if ch.isupper() else BLACK, ch.lower()))
     cells = tuple(board)
     terrain = view["terrain"]
+    promotions = view.get("promotions") or dict.fromkeys(("white", "black"), STANDARD_PROMOTIONS)
     return Position(
         board=cells,
         turn=color,
@@ -93,6 +98,8 @@ def position_from_view(view: dict[str, Any]) -> Position:
         locked=frozenset(square(s) for s in terrain.get("locked", ())),
         walls=frozenset(square(s) for s in terrain.get("walls", ())),
         promo_rows=_promo_rows(terrain),
+        shielded=frozenset(square(s) for s in terrain.get("shielded", ())),
+        promotions=(promotions["white"], promotions["black"]),
     )
 
 
@@ -118,11 +125,12 @@ def _seen(view: dict[str, Any]) -> Seen:
     return frozenset(seen)
 
 
-def _pending(view: dict[str, Any]) -> Pending | None:
+def _pending(view: dict[str, Any], pos: Position) -> Coming | None:
     announced = view["terrain"]["announced"]
     if not announced["lava"] and not announced["ice"]:
         return None
-    return Pending(
+    return opening(
+        pos,
         lava=frozenset(square(s) for s in announced["lava"]),
         ice=frozenset(square(s) for s in announced["ice"]),
     )
@@ -170,7 +178,15 @@ class AskStockfish:
 def is_clean(view: dict[str, Any]) -> bool:
     """What any chess engine understands: no event active or announced, no terrain, only the six
     classical pieces, and nobody in the Fog."""
-    terrain, marks = view["terrain"], view["marks"]
+    terrain = view["terrain"]
+    if "cards" in view:
+        return (
+            not view["cards"]
+            and not view["fog"]["seats"]
+            and view["second_move"] is None
+            and all(ch in ".pnbrqkPNBRQK" for ch in view["board"])
+        )
+    marks = view["marks"]
     return (
         not view["events"]["active"]
         and not view["events"]["pending"]
@@ -192,7 +208,7 @@ def engine_payload(view: dict[str, Any], uci: str | None) -> Payload | None:
     return None
 
 
-def choose_move(view: dict[str, Any], level: str, rng: Rng) -> Move:
+def choose_move(view: dict[str, Any], level: str, rng: Rng) -> Move | None:
     """The book move if there is one, otherwise the search's (a beginner sometimes slips)."""
     pos = position_from_view(view)
     book = _book(view, pos, rng)
@@ -201,27 +217,43 @@ def choose_move(view: dict[str, Any], level: str, rng: Rng) -> Move:
     return _search(view, pos, level, rng)
 
 
-def understood(view: dict[str, Any], pos: Position, spec: Level) -> tuple[Position, Pending | None]:
+def understood(view: dict[str, Any], pos: Position, spec: Level) -> tuple[Position, Coming | None]:
     """The position and the coming terrain as a level grasps them. The moves it may choose still
     come from the server, so a move picked on a partial view is always legal."""
     if not spec.sees_ice:
         pos = replace(pos, ice=frozenset())
-    return pos, _pending(view) if spec.plans_ahead else None
+    return pos, _pending(view, pos) if spec.plans_ahead else None
 
 
-def _search(view: dict[str, Any], pos: Position, level: str, rng: Rng) -> Move:
+def _table(view: dict[str, Any], pos: Position, spec: Level) -> Table:
+    """The board and what the cards on it will do, as a level grasps them."""
+    if "cards" in view:
+        if not spec.sees_ice:
+            pos = replace(pos, ice=frozenset())
+        return table_from_view(view, pos, spec.plans_ahead)
+    pos, coming = understood(view, pos, spec)
+    return Table(pos, coming or {})
+
+
+def _search(view: dict[str, Any], pos: Position, level: str, rng: Rng) -> Move | None:
+    """The move, or None to leave a second one out."""
     spec = LEVELS.get(level, LEVELS[DEFAULT_LEVEL])
-    seen_pos, pending = understood(view, pos, spec)
+    table, burns = _table(view, pos, spec), "cards" in view
+    seen_pos = table.pos
     searcher = Searcher(
-        spec.budget,
-        pending,
+        max(spec.budget, CARRY_BUDGET) if table.carries else spec.budget,
+        table.coming,
+        carries=table.carries,
+        burns=burns,
         exact=spec.wobble > 0,
         seen=_seen(view),
-        lava_risk=spec.lava_risk,
+        lava_risk=1.0 if burns else spec.lava_risk,
         lock_cost=LOCK_COST if spec.sees_ice else 0.0,
     )
     roots = _roots(view, seen_pos)
     move, score, ranked = searcher.best(seen_pos, roots)
+    if "end_turn" in view["you"]["legal"] and searcher.passing(seen_pos) >= score:
+        return None
     if spec.wobble and rng.randbelow(100) < spec.wobble:
         near = [m for m, s in ranked[:4] if s >= score - spec.margin]
         move = near[rng.randbelow(len(near))]
@@ -259,11 +291,19 @@ def _decide(
     if not me or not me["legal"]:
         return None
     legal: list[str] = me["legal"]
-    name = level or DEFAULT_LEVEL
-    if "move" not in legal:
+    name = level if level in LEVELS else DEFAULT_LEVEL
+    if not {"move", "play_card", "choose"} & {*legal}:
         return None
     pos = position_from_view(view)
-    if "play_card" in legal:
+    if "cards" in view:
+        table = _table(view, pos, LEVELS[name])
+        if "choose" in legal:
+            return offer_to_take(view, table, name)
+        if "play_card" in legal:
+            card = card_to_play(view, table, name)
+            if card is not None:
+                return card
+    elif "play_card" in legal:
         index = _card_to_play(view, pos, rng)
         if index is not None:
             return {"kind": "play_card", "index": index}
@@ -272,7 +312,8 @@ def _decide(
         return _payload(book)
     if ask and is_clean(view):
         return AskStockfish(to_fen(pos), name)
-    return _payload(_search(view, pos, name, rng))
+    move = _search(view, pos, name, rng)
+    return {"kind": "end_turn"} if move is None else _payload(move)
 
 
 def review_lines(pos: Position, budget: int) -> list[Line]:

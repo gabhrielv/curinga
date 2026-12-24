@@ -11,7 +11,7 @@ Everything has a default. The least a card writes is ``id``, ``rarity`` and ``ch
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Protocol
 
 from app.engine.chess.board import Position, uid_of, with_kind
 from app.engine.chess.movegen import Move
@@ -43,6 +43,31 @@ class Need:
             and chosen <= set(self.options)
             and (self.sets is None or any(chosen == set(s) for s in self.sets))
         )
+
+
+@dataclass(frozen=True, slots=True)
+class Wish:
+    """What a card is worth to the AI now, in centipawns, and the squares it would play it on."""
+
+    gain: int
+    squares: tuple[int, ...] = ()
+
+
+class Reading(Protocol):
+    """What a card may ask the AI that holds it (``bots/chess_cards.py``)."""
+
+    pos: Position  # the board as this player sees it, with its turn begun
+    color: int
+    up: bool  # the card in hand is the upgraded one
+
+    def best(self) -> int:
+        """What the position is worth without the card."""
+
+    def move(self) -> Move | None:
+        """The move that goes with it."""
+
+    def gain(self, card: ChessCard, squares: tuple[int, ...]) -> int:
+        """How much more the best move is worth with the card played on these squares."""
 
 
 class ChessCard:
@@ -84,6 +109,10 @@ class ChessCard:
         """The board once the card is over."""
         return pos
 
+    def carry(self, pos: Position, move: Move, up: bool) -> Position:
+        """The board right after the move the card was played for, for one that acts through it."""
+        return pos
+
     # --------------------------------------------------------------- moments of the match
     def start(self, state: ChessState, effect: Effect, rng: Rng) -> Step:
         return replace(state, pos=self.change(state.pos, effect)), ()
@@ -108,6 +137,13 @@ class ChessCard:
     def over(self, state: ChessState, effect: Effect) -> bool:
         """Is it done before its time? A card that marks pieces is, once none of them is left."""
         return bool(effect.uids) and all(square_of(state.pos, uid) < 0 for uid in effect.uids)
+
+    # ------------------------------------------------------------------------ for the AI
+    def reads(self, r: Reading, need: Need) -> Wish | None:
+        """What the card is worth to the AI now; None: not worth a thought. By default, how much
+        better its best move is with the card on the board, which is enough for any card whose
+        whole effect is in ``change`` or ``carry`` and shows within a move or two."""
+        return Wish(r.gain(self, need.suggest), need.suggest)
 
 
 # ------------------------------------------------------------------ what the cards share

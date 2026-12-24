@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from app.engine.chess.board import KINDS, Position, color_of, kind_of, uid_of
+from app.engine.chess.board import KINDS, WHITE, Position, color_of, kind_of, uid_of
 from app.engine.chess.cards.base import (
     ChessCard,
+    Need,
+    Reading,
     Step,
+    Wish,
     drop,
     marked,
     square_of,
@@ -27,6 +30,8 @@ FORMS: dict[str, tuple[tuple[str, int], ...]] = {
     "r": (("c", 3),),
     "p": (("b", 3),),
 }
+
+IMPROVES = 150  # what a better piece near the fight is worth to the AI, in centipawns
 
 
 class Metamorphosis(ChessCard):
@@ -76,6 +81,17 @@ class Metamorphosis(ChessCard):
         if form == "p" and sq // 8 == (0, 7)[color_of(pos.board[sq])]:
             form = "q"
         return turned(pos, {sq: form})
+
+    def reads(self, r: Reading, need: Need) -> Wish:
+        """When I am worse, or have two pieces near the fight that an offer may improve. What is
+        offered is drawn, so there is nothing to search yet."""
+        near = sum(
+            1
+            for sq, p in enumerate(r.pos.board)
+            if p and color_of(p) == r.color and kind_of(p) in "nbr"
+            if (sq // 8 <= 4 if r.color == WHITE else sq // 8 >= 3)
+        )
+        return Wish(max(-r.best(), IMPROVES if near >= 2 else 0))
 
 
 def _changes(state: ChessState) -> list[Offer]:

@@ -5,9 +5,12 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from app.engine.bots.chess import LEVELS, decide
+from app.engine.bots.chess_cards import CARD_BUDGET
 from app.engine.chess.board import uid_of
 from app.engine.chess.cards.base import square_of
 from app.engine.chess.movegen import exposed, in_check, keep_shields, legal_moves
@@ -82,6 +85,31 @@ def test_what_a_seat_reads_is_right_and_never_tells_the_other_hand(seed: bytes) 
             hands = (state.hands[0], theirs) if me == 0 else (theirs, state.hands[1])
             assert R.view(state, me) == R.view(replace(state, hands=hands), me)
         state = random_step(R, state, rng).state
+
+
+@settings(max_examples=6, deadline=None)
+@given(seed=st.binary(min_size=16, max_size=16))
+def test_the_ai_answers_every_position_with_something_the_server_takes(seed: bytes) -> None:
+    """Whatever the cards made of the board, whatever the Fog hides, at every level."""
+    rng, hands = Rng.from_seed(seed, "test"), [card.id for card in R.turns.deck]
+    state = R.setup(match11(R).config, seed)
+    with pytest.MonkeyPatch.context() as patch:
+        for level in LEVELS:  # what it may stand in matters here, not how far it sees
+            patch.setitem(LEVELS, level, replace(LEVELS[level], budget=150))
+            patch.setitem(CARD_BUDGET, level, 600)
+        patch.setattr("app.engine.bots.chess.CARRY_BUDGET", 300)
+        for i in range(90):
+            if state.phase is not Phase.PLAYING:
+                break
+            seat = R.seat_to_move(state)
+            if i % 6 == 0 and not R.turns.offers(state):
+                drawn = [hands[rng.randbelow(len(hands))] for _ in range(6)]
+                state = replace(state, hands=(tuple(drawn[:3]), tuple(drawn[3:])))
+            level = ("beginner", "club", "strong")[rng.randbelow(3)]
+            payload = decide(R.view(state, seat), level, rng)
+            assert payload is not None
+            R.apply(state, R.parse_action(seat, payload))
+            state = random_step(R, state, rng).state
 
 
 @settings(max_examples=15, deadline=None)
