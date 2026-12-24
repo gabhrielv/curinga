@@ -27,10 +27,10 @@ export interface BakedSprite {
   t2: Float32Array | null
 }
 
-/** Bakes every job across a few workers; resolves to { 'king:stand': sprite, ... }. A failed bake
- * or the signal's abort (the table left mid-bake) stops every worker and rejects. */
-export function bakeAll(jobs: BakeJob[], onProgress?: (done: number) => void, signal?: AbortSignal): Promise<Record<string, BakedSprite>> {
-  const n = Math.max(1, Math.min(jobs.length, (navigator.hardwareConcurrency || 4) - 1, 6))
+/** Bakes every job across a few workers (`most` at once); resolves to { 'king:stand': sprite, ... }. A failed
+ * bake or the signal's abort (the table left mid-bake) stops every worker and rejects. */
+export function bakeAll(jobs: BakeJob[], onProgress?: (done: number) => void, signal?: AbortSignal, most = 6): Promise<Record<string, BakedSprite>> {
+  const n = Math.max(1, Math.min(jobs.length, (navigator.hardwareConcurrency || 4) - 1, most))
   const out: Record<string, BakedSprite> = {}
   const workers: Worker[] = []
   let next = 0, done = 0, stopped = false

@@ -52,6 +52,8 @@ const CARD_MODELS: BakeType[] = ['chancellor', 'archbishop', 'amazon', 'wall', '
 /** They are baked once the table is open, so nobody waits for them. Until they are there (a second or two) a
  * piece shows as the one it resembles, and what a card builds has only its floor. */
 const STAND_IN: Partial<Record<ModelType, PieceType>> = { chancellor: 'rook', archbishop: 'bishop', amazon: 'queen' }
+/** The table is already moving while they bake: they leave it most of the processor. */
+const LATE_WORKERS = 2
 /** The most squares of terrain the board's shader draws. */
 const TERRAIN_MOST = 20
 /** The grounds that move by themselves. */
@@ -227,7 +229,7 @@ export class ChessScene {
     void bakeAll([
       ...CARD_MODELS.map((t): BakeJob => ({ type: t, pose: 'stand', scale: sc, elev })),
       { type: 'amazon', pose: 'lie', scale: Math.round(sc * 0.67), elev },
-    ], undefined, this.baking.signal).then((late) => {
+    ], undefined, this.baking.signal, LATE_WORKERS).then((late) => {
       if (this.disposed) return
       this.addModels(set, Object.fromEntries(Object.entries(late).map(([k, s]) => [k, r.addSprite(s)])))
     }).catch(() => { if (!this.disposed) this.broken?.() })
