@@ -64,13 +64,17 @@ _CLIENT_KINDS = frozenset(
 )
 
 
-def fork_targets(board: tuple[int, ...], sq: int) -> tuple[int, ...]:
+def fork_targets(pos: Position, sq: int) -> tuple[int, ...]:
     """The squares the piece on ``sq`` forks: two or more enemy pieces worth more than it, or
-    the king and one more piece (spec F3 §6.5). Empty when it is no fork."""
+    the king and one more piece (spec F3 §6.5). Empty when it is no fork. A shielded piece cannot
+    be taken, so it is no target."""
+    board = pos.board
     me = board[sq]
     value = VALUES[kind_of(me)]
     targets = sorted(
-        {t for t in attacks_from(board, sq) if board[t] and color_of(board[t]) != color_of(me)}
+        t
+        for t in {*attacks_from(pos, sq)} - pos.shielded
+        if board[t] and color_of(board[t]) != color_of(me)
     )
     king = any(kind_of(board[t]) == "k" for t in targets)
     greater = [t for t in targets if kind_of(board[t]) != "k" and VALUES[kind_of(board[t])] > value]
@@ -339,7 +343,7 @@ class ChessRules:
             hint=disambiguation(pos, move, legal),
             check=check,
             mate=check and not replies,
-            fork=fork_targets(nxt.board, move.lands),
+            fork=fork_targets(nxt, move.lands),
             knocked=self.turns.own_kind(state, knocked) if knocked else "",
         )
         facts: list[Fact] = [
