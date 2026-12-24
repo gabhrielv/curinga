@@ -21,8 +21,9 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from app.engine.chess.board import from_fen, square
+from app.engine.chess.board import from_fen, square, square_name
 from app.engine.chess.cards import CHESS_DECK
+from app.engine.chess.movegen import CAPTURE, legal_moves, uci
 from app.engine.chess.rules import ChessRules
 from app.engine.chess.state import Action, ChessConfig, ChessState, Offer
 from app.engine.chess.turns import BLOCKS, TABLE_STEPS
@@ -287,9 +288,30 @@ def _dump(data: Any) -> str:
     return json.dumps(data, separators=(",", ":"), sort_keys=True) + "\n"
 
 
-def _recorded(games: Mapping[str, Callable[[], Game | CardGame]]) -> str:
-    made = {name: make() for name, make in games.items()}
-    return _dump({name: {"seat": game.seat, "views": game.views} for name, game in made.items()})
+def _recorded(games: Mapping[str, Game | CardGame]) -> str:
+    return _dump({name: {"seat": game.seat, "views": game.views} for name, game in games.items()})
+
+
+def with_every_card(games: dict[str, CardGame]) -> dict[str, CardGame]:
+    """These matches, and one more for each card none of them plays: a new card is on the table's
+    tests before anyone writes a scenario for it (wave 1 spec §12.8)."""
+    played = {play.card_id for game in games.values() for play in game.state.plays}
+    new = [card.id.removeprefix("chess.") for card in CHESS_DECK if card.id not in played]
+    return games | {f"first_{name}": _first(name) for name in new}
+
+
+def _first(name: str) -> CardGame:
+    """The card played on what it suggests, and then two quiet moves of each side."""
+    game = CardGame(MIDDLE, white=name)
+    need = R.turns.needs(game.state, 0)[0]
+    game.play(name, " ".join(square_name(sq) for sq in need.suggest))
+    if R.turns.offers(game.state):
+        game.choose(0)
+    for _ in range(4):
+        moves = legal_moves(game.state.pos)
+        quiet = [move for move in moves if not move.flags & CAPTURE and not move.promotion]
+        game.mv(uci((quiet or moves)[0]))
+    return game
 
 
 def _deck() -> str:
@@ -311,8 +333,8 @@ def _deck() -> str:
 
 
 FILES: dict[Path, Callable[[], str]] = {
-    OUT: lambda: _recorded(SCENARIOS),
-    CARDS: lambda: _recorded(CARD_SCENARIOS),
+    OUT: lambda: _recorded({name: make() for name, make in SCENARIOS.items()}),
+    CARDS: lambda: _recorded(with_every_card({n: make() for n, make in CARD_SCENARIOS.items()})),
     DECK: _deck,
 }
 
