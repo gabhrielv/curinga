@@ -227,18 +227,22 @@ No grill da mesa do poker, o dono pediu que as cartas ajudem a **estratégia** d
 
 ## 12. Revisão de 24/12/2026: o xadrez com dez cartas
 
-Do grill da mesa do xadrez. Substitui, no xadrez, o que a §6 e a spec F3 (§4.1, §4.2 e §4.7) dizem sobre os mesmos pontos.
+Do grill da mesa do xadrez. Substitui, no xadrez, o que a §6 e a spec F3 (§4.1, §4.2, §4.4, §4.5 e §4.7) dizem sobre os mesmos pontos.
+
+Atualizada no mesmo dia, depois de o dono jogar a maquete: mais cartas nas mãos, terreno em qualquer casa, a Muralha na hora e contra o xeque-mate, a Lava mais forte e o custo de uma carta nova (§12.8).
 
 ### 12.1 Pessoais e de tabuleiro
 - **Cartas pessoais: Escudo, Pressa, Mutação, Metamorfose e Névoa.** Só saem da mão de alguém. Agem **na hora**, já no lance que quem jogou vai fazer, iguais para brancas e pretas.
-- **Cartas de tabuleiro: Lava, Gelo, Muralha, Coroação e Troca de papéis.** Mudam o jogo dos dois. São **anunciadas**: quem joga faz o seu lance, o adversário tem uma resposta com o anúncio à vista, e a carta começa a agir **quando a vez volta para quem jogou**. A espera a mais das pretas acaba.
+- **A Muralha também age na hora** quando sai da mão: anunciada, ela chegaria tarde para um xeque. Sorteada pela mesa, é anunciada como as outras de tabuleiro.
+- **Cartas de tabuleiro: Lava, Gelo, Coroação e Troca de papéis.** Mudam o jogo dos dois. São **anunciadas**: quem joga faz o seu lance, o adversário tem uma resposta com o anúncio à vista, e a carta começa a agir **quando a vez volta para quem jogou**. A espera a mais das pretas acaba.
 - **Quando se joga:** na própria vez, antes de mover, sem gastar o lance. **Quantas cartas a pessoa tiver, de tipos diferentes**, no mesmo lance.
-  - Uma carta pessoal pode ser jogada com qualquer terreno ativo ou anunciado.
-  - Uma carta de tabuleiro só pode ser jogada sem outra de tabuleiro anunciada; e um terreno (Lava, Gelo, Muralha), só sem outro terreno ativo.
+  - Uma carta pessoal ou uma Muralha pode ser jogada com qualquer terreno ativo ou anunciado.
+  - Uma carta anunciada só pode ser jogada sem outra anunciada; Lava e Gelo, só sem Lava nem Gelo ativos.
+  - Ninguém joga uma Muralha com outra **sua** ainda de pé.
   - Nunca entre os dois lances de uma Pressa.
 
 ### 12.2 De onde vêm
-- **A mão:** 1 carta no começo e mais 1 nos lances completos 10, 20, 30…, no máximo 2. A carta que passaria disso se perde. O sorteio segue a raridade (pesos 60/30/10 por carta, como no 21), e não mais a mesma chance para todas.
+- **A mão:** **2 cartas no começo e mais 1 nos lances completos 5, 10, 15…, no máximo 3**. Em 40 lances são de 8 a 10 por lado. A carta que passaria do máximo se perde. O sorteio segue a raridade (pesos 60/30/10 por carta, como no 21), e não mais a mesma chance para todas.
 - **Contra a IA é igual a dois amigos:** a pessoa e a IA recebem no mesmo ritmo, e a pessoa vê só o verso das cartas da IA. Sai a carta única de Gelo.
 - **O sorteio da mesa** continua, com um lance de aviso para cada um e começando na vez das brancas, mas **só com as cartas de tabuleiro**. O relógio fica mais lento: 50 passos em vez de 20 (uns 4 eventos em 40 lances, em vez de 6), e ainda nenhum nas 5 primeiras fronteiras.
 - **Voltar o lance** devolve a carta jogada nele.
@@ -246,8 +250,9 @@ Do grill da mesa do xadrez. Substitui, no xadrez, o que a §6 e a spec F3 (§4.1
 ### 12.3 As cartas que mudam
 | Carta | Como fica |
 |---|---|
-| **Lava, Gelo** | Jogada da mão, **quem joga escolhe as 4 casas**, duas em cada metade, com os limites de hoje (vazias, fileiras 3 a 6, nunca ao lado de um rei). Sorteada pela mesa, continua perto da luta. |
-| **Muralha** | O mesmo, com 2 casas, em qualquer metade. |
+| **Lava, Gelo** | Jogada da mão, **quem joga escolhe as 4 casas, em qualquer lugar do tabuleiro**: vazias, sem terreno e nunca ao lado de um rei. Sorteada pela mesa, continua perto da luta, duas em cada metade. |
+| **Lava** | **No começo da vez de cada lado, toda peça desse lado que estiver na Lava ativa queima.** Sai o prazo do 2º turno. Parar nela ainda captura e dá xeque, mas custa a peça. |
+| **Muralha** | **Na hora**, em 2 casas vazias de qualquer lugar, inclusive ao lado do próprio rei, **nunca ao lado do rei adversário**. Dura 3 turnos de quem jogou. Ver "Xeque-mate" abaixo. |
 | **Troca de papéis** | Quem joga **escolhe o par**: uma peça sua e uma do adversário, entre cavalos, bispos e torres, de tipos diferentes. As duas trocam de tipo por 3 turnos. O par aparece no anúncio. Se uma das duas for capturada antes, nada acontece. Sorteada pela mesa, a mesa escolhe o par e o mostra do mesmo jeito. |
 | **Escudo** | A peça que faz **este lance** não pode ser capturada nas **2 próximas respostas** do adversário. O escudo anda com a peça. **Se ela dá xeque, o escudo quebra na hora** e ela pode ser capturada: o Escudo nunca dá mate. |
 | **Pressa** | Vale neste lance. **O 2º lance é opcional** ("Encerrar a vez"). O resto fica: ele não captura nem dá xeque, e não existe se o 1º deu xeque. |
@@ -256,6 +261,13 @@ Do grill da mesa do xadrez. Substitui, no xadrez, o que a §6 e a spec F3 (§4.1
 | **Névoa** | Esconde a metade de quem jogou durante a próxima resposta do adversário, a começar por este lance. |
 | **Coroação** | A regra fica; quem joga é o primeiro a poder promover com ela. |
 
+- **Xeque-mate com a Muralha na mão:** se quem levou o mate tem uma Muralha e existem 2 casas que lhe devolvem um lance legal, **a partida continua**. Nessa vez só se pode subir a Muralha ou abandonar, e os muros têm de deixar ao menos um lance. Vale para a pessoa e para a IA. Afogamento continua empate.
+- **A virada da vez**, nesta ordem, para o lado que vai jogar: caem os muros e apaga a Lava cujo prazo acabou; depois, a Lava ativa queima as peças desse lado; por fim, começa a carta anunciada dele. O resultado da partida se julga depois da virada. Assim, a Lava que abre agora só queima na virada seguinte.
+  - Um muro que cai, ou uma queima, que abriria uma linha até o rei de quem acabou de jogar espera a próxima vez.
+  - O xeque de uma peça que está na Lava é xeque: tem de ser respondido.
+  - Com o muro caindo, o mate que ele tapava pode voltar, e a partida acaba ali.
+- **O roque** não atravessa nem termina num muro.
+- **Na Névoa,** quem não vê a metade do adversário só escolhe casas e peças que vê, e nunca na fileira encostada na névoa: as casas proibidas ao lado de um rei escondido diriam onde ele está.
 - **Regra de ouro:** continua. Uma Troca que daria xeque ao começar espera a próxima vez de quem jogou. Uma peça temporária não entra numa Troca nem numa oferta da Metamorfose, então as duas cartas deixam de ser incompatíveis.
 - **Melhorada (só na run):** a da Mutação passa a ser "promove já na 7ª fileira (2ª para as pretas)", porque ela não tem mais prazo; a do Escudo, "3 respostas". As outras ficam como na §6.
 
@@ -263,16 +275,20 @@ Do grill da mesa do xadrez. Substitui, no xadrez, o que a §6 e a spec F3 (§4.1
 - Escudo no motor de hoje: o das brancas cobre 2 respostas, o das pretas cobre 1 e começa dois lances depois.
 - Escudo sem a regra do xeque: 1.e4 e5 2.Dh5 Cc6 3.Dxf7 era mate no 3º lance.
 - Metamorfose, em 1.039 posições de 30 partidas entre bots: só por causa da carta, dá mate na hora em 1,8% e ganha uma dama de graça em 4,3%.
+- Muralha, em 3.814 posições de partidas simuladas na maquete: na hora e em qualquer casa, ela salva de 51% dos xeques-mates (com as casas antigas, 5%). Podendo encostar no rei adversário, criaria um mate imediato em 8% das posições; sem poder, em 0,7%.
+- Cartas por lado em 40 lances, por simulação: 5 no ritmo antigo, de 8 a 10 no novo.
 - Mutação antiga: só 36% dos lados promoviam em 18 partidas, e a dama já valia mais que o Chanceler e o Arcebispo.
 
 ### 12.4 A IA
 - Joga as suas cartas **pela leitura do tabuleiro, nunca por acaso** (sai o sorteio de 25% da Lava e do Gelo). O nível decide o quanto ela enxerga: a Iniciante só joga quando o ganho é evidente, a Forte compara o melhor lance com e sem a carta.
 - **Escudo:** quando a peça que vai mover pousa numa casa atacada e, blindada, fica melhor que o melhor lance sem a carta. **Pressa:** quando o melhor par de lances vale mais que o melhor lance sozinho por uma margem. **Mutação:** com um peão a caminho de promover. **Metamorfose:** quando está pior, ou tem peças perto da luta que as ofertas podem melhorar. **Névoa:** quando o seu lance cria uma ameaça na própria metade.
+- **Muralha em perigo:** em xeque-mate, a IA de qualquer nível sobe os muros que salvam. Em xeque, ou com um mate à vista, a Clube e a Forte comparam o melhor lance com e sem os muros.
 - **Lava, Gelo e Muralha:** escolhe as casas que mais atrapalham as respostas do adversário e menos as suas. **Troca:** o par que mais ganha para ela e que uma resposta não desfaz. **Coroação:** quando ela promove primeiro.
 - **O Stockfish** continua jogando só as posições sem nenhum caos.
 
 ### 12.5 A mesa
-- **As minhas cartas são botões** embaixo do tabuleiro, como hoje. Um toque no nome abre a regra inteira a qualquer momento, também na vez do adversário.
+- **As minhas cartas são botões** embaixo do tabuleiro: placas de laca com a figura da carta em 3D saindo delas (lendária em bordô e ouro). Cabem três no celular. Um toque abre a regra inteira a qualquer momento, também na vez do adversário.
+- **No xeque-mate com saída,** o letreiro diz "Só a Muralha salva", as outras cartas ficam apagadas e o motivo de cada uma se lê na regra.
 - **Uma carta lendária muda as cores do tabuleiro conforme o seu efeito.** Na Pressa, as casas verdes viram bordô e as de ouro, latão quente, as cores do relógio, em onda a partir de quem jogou; dura os dois lances e volta. Cada lendária futura ganha as suas cores.
 - **Escolher casas ou peças:** no próprio tabuleiro, que escurece menos onde vale. Uma sugestão perto da luta já vem marcada; um toque tira ou põe. Embaixo, "Lava · 4 de 4", Confirmar e Cancelar.
 - **Metamorfose:** as peças oferecidas acesas no tabuleiro e três placas embaixo ("Torre a1 vira Chanceler · 3 turnos"). O toque mostra a forma nova no lugar; depois, confirmar.
@@ -281,6 +297,7 @@ Do grill da mesa do xadrez. Substitui, no xadrez, o que a §6 e a spec F3 (§4.1
 - **Coroação:** uma coroa fina de latão incrustada em cada casa das duas fileiras, no nível do tabuleiro: só gravada no anúncio, acesa em menta quando age, mais fraca a cada turno.
 - **Peças novas:** a cabeça do cavalo com o topo da outra peça. Chanceler com as ameias da torre, Arcebispo com a mitra do bispo, Amazona com a coroa de ouro da dama e o corpo mais alto.
 - **Peças temporárias:** os filetes de ouro da peça viram menta, um por turno que falta. Um toque diz por escrito quando ela volta.
+- **Peça na Lava:** enquanto o dono espera a vez, ela arde na base; na vez dele, queima.
 - **Carta do adversário:** um dos versos ao lado do nome voa, vira grande por cerca de 1 s com figura, nome e regra curta, e o efeito começa; um toque pula. O letreiro guarda a regra enquanto ela dura.
 - **O letreiro** mostra a carta de tabuleiro ativa ou anunciada e o último lance de carta; os efeitos pessoais ficam marcados na placa de quem jogou, como no 21.
 - **Sem WebGL,** o tabuleiro plano joga as mesmas regras, com as mesmas palavras e marcas simples.
@@ -288,13 +305,45 @@ Do grill da mesa do xadrez. Substitui, no xadrez, o que a §6 e a spec F3 (§4.1
 ### 12.6 Testes a mais
 - Cada carta pessoal age no próprio lance, igual para as duas cores; cada carta de tabuleiro começa na vez de quem jogou, depois de exatamente uma resposta.
 - Nenhuma posição ilegal, nenhum xeque dado só pelo caos e **nenhum mate com uma peça blindada**, sobre muitas seeds.
+- A virada da vez: cada regra da §12.3 nas duas cores, com a ordem fixa. O mate com uma Muralha que salva não acaba a partida, com uma que não salva acaba, e sem ela acaba.
 - A visão: as cartas da IA e do amigo nunca chegam ao navegador; a Névoa esconde também o lance em que foi jogada.
 - A IA joga cada carta quando a leitura manda e nunca fora dela, e partidas inteiras terminam nos três níveis.
-- E2E: uma carta com escolha de casas, a Pressa e a Metamorfose, no celular e no desktop.
+- E2E: o salvamento do mate, uma carta com escolha de casas, a Pressa e a Metamorfose, no celular e no desktop.
 
 ### 12.7 Chamadas minhas nesta revisão (o dono pode trocar)
 - As combinações da §12.1 (o que pode ser jogado com o que ativo).
 - O Escudo por 2 respostas, a Névoa por 1 e a Mutação sem prazo.
 - As melhoradas da Mutação e do Escudo, e as leituras da IA.
+- O limite da Muralha longe do rei adversário, a exceção de só ela salvar do mate (a Metamorfose, que é sorteada, não salva) e o ritmo exato da mão.
+- A Muralha continua comum. Se salvar mates demais nas partidas de verdade, passa a rara, sem mudar o efeito.
 - As salas continuam com o caos do xadrez ligado ou desligado, sem escolher cartas a dedo.
 - **A versão:** o xadrez novo sobe o `RULES_VERSION` para a **11**.
+
+### 12.8 Uma carta nova custa pouco
+Pedido do dono: dar para adicionar mais cartas no futuro com custo mínimo. Hoje uma carta de xadrez mexe em uns 12 arquivos (motor, estado, regras, visão, bot, e no frontend o livro, as casas, o tabuleiro plano, o terreno e a sincronia). Com a versão 11, passa a custar **três peças**:
+
+| Peça | Onde |
+|---|---|
+| **A carta** | Um arquivo em `backend/app/engine/chess/cards/`, mais uma linha na lista de cartas |
+| **Os textos** | Um bloco no arquivo de tradução: nome, nome curto, frase, regra inteira e melhoria |
+| **A figura** | Uma função no estúdio de figuras (`tools/card-art/`) e a imagem que ele gera |
+
+**A carta se descreve sozinha,** e o resto do jogo só lê a descrição:
+- raridade, duração, se age na hora ou é anunciada, se a mesa pode sorteá-la, com o que não combina;
+- **o que ela pede a quem joga:** nada, N casas, um par de peças ou uma entre N ofertas; quais valem e qual é a sugestão;
+- o que faz ao agir, na virada da vez, depois de um lance e ao acabar; e se pode salvar de um xeque-mate;
+- as marcas que deixa à vista (casas, peças com contagem).
+
+Uma lendária traz também as suas duas cores para o tabuleiro, numa linha da lista de encenações do frontend.
+
+**Sai de graça para toda carta:** entrega e raridade, o botão, a leitura da regra, a escolha no tabuleiro com sugestão, o motivo de não poder jogar, o anúncio, o letreiro, a carta do adversário no palco, a marca na placa, a gravação da partida, a verificação e o voltar o lance.
+
+**Dois padrões para quem não quiser escrever mais nada:**
+- **A IA** joga qualquer carta comparando o seu melhor lance com e sem ela, pela mesma busca que escolhe os lances. Uma carta só ganha leitura própria quando esse padrão não basta (a Névoa, a Metamorfose).
+- **A mesa** encena qualquer carta com um efeito comum: a carta no palco, luz menta nas casas e peças que ela marca, o som do caos. Uma encenação própria é um arquivo a mais, em `frontend/src/games/chess/cards/`.
+
+**Testes prontos:** uma bateria roda sobre todas as cartas da lista, sem escrever nada por carta: nenhuma posição ilegal, nenhum xeque dado só pelo caos, igual nas duas cores, some no prazo, a visão não vaza nada, a IA sabe jogá-la, partidas inteiras terminam; e no frontend, texto, figura e encenação existem. Faltou uma peça, o teste diz qual.
+
+**Onde o custo continua maior:** uma carta com um **tipo novo de regra de movimento** (uma peça que teleporta, uma casa que gira) também precisa ensinar essa regra ao gerador de lances e à avaliação da IA. As dez cartas deixam prontos: terreno que impede a passagem, que queima, que escorrega e que prende; peça que muda por um tempo ou de vez; peça que não pode ser capturada; lance extra; fileira de promoção; e metade escondida.
+
+**Vale para o xadrez agora.** O 21 e o pôquer já têm as suas cartas prontas e ficam como estão; os testes de texto e figura do frontend passam a cobrir os três jogos quando a arte nova chegar a eles.
