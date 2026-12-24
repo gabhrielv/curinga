@@ -20,4 +20,5 @@ trigger, a changed rule). Matches store it; recovery and the verify CLI refuse a
 # 11: chess has ten chaos cards, each a file of its own: both sides are dealt the same (the AI too),
 # the personal ones act at once, and the Lava burns at its owner's next turn (wave 1 spec §12).
 # 12: a piece on the Ice stops before a wall; the move used to be refused.
-RULES_VERSION = 12
+# 13: the Areia joins the chess deck.
+RULES_VERSION = 13

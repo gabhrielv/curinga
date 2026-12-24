@@ -638,6 +638,15 @@
         "rule": "Você faz dois lances agora. O 2º não captura nem dá xeque, e é opcional. Se o 1º der xeque, a vez passa.",
         "desc": "Dois lances seguidos na sua vez; o 2º não captura nem dá xeque. Se o 1º dá xeque, não há 2º.",
         "up": "O 2º lance pode capturar."
+      },
+      "sand": {
+        "name": "Areia",
+        "short": "Areia",
+        "line": "Ninguém pisa nem cruza a areia",
+        "rule": "Escolha 1 casa vazia, longe dos reis. A areia cai na hora, por 1 turno: nenhuma peça para nela nem passa por ela, só o cavalo salta por cima.",
+        "desc": "1 casa vazia vira areia por 1 turno: ninguém entra nem atravessa.",
+        "up": "Dura 2 turnos.",
+        "ask": "Escolha {{count}} casa livre para a areia"
       }
     }
   },

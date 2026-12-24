@@ -1104,6 +1104,38 @@ def coronation():
 
 
 # One figure per card, by the end of its id: `chess.ice` is drawn by `ice`.
+def sand():
+    grain = bump(mat("sand", "#d9a24e", 0.85, Sheen_Weight=0.3), 60, 0.5, 0.012, 8, 0.1)
+
+    def dune(P):
+        r = np.sqrt(P[0] ** 2 + (P[1] * 1.1) ** 2)
+        hill = 0.52 * np.exp(-3.4 * r * r) + 0.018 * np.sin(24 * r + 2 * P[0])
+        return smax((P[2] - hill) * 0.6 - 0.02 * noise(P, 3, 2, 3), r - 0.80, 0.10)
+
+    sdf_mesh(
+        "dune",
+        lambda P: smax(dune(P), -P[2] - 0.08, 0.04),
+        (-0.95, -0.9, -0.14),
+        (0.95, 0.9, 0.75),
+        0.014,
+        grain,
+    )
+    # a crystal pawn sunk to its waist
+    pawn = [
+        lathe(
+            "body",
+            [(0, 0), (0.30, 0), (0.24, 0.12), (0.13, 0.40), (0.11, 0.62), (0, 0.62)],
+            M("crystal"),
+            48,
+        ),
+        torus("collar", (0, 0, 0.62), 0.135, 0.035, M("gold")),
+        ball("head", (0, 0, 0.82), 0.20, M("crystal")),
+    ]
+    group(pawn, loc=(0.04, -0.04, 0.26), rot=(8, 17, 0), scale=1.1)
+    lights(1.15, 1.0, 1.0)
+    camera((0, 0, 0.52), 5.2, 17, 0, 88)
+
+
 FIGURES = (
     lava,
     ice,
@@ -1115,4 +1147,5 @@ FIGURES = (
     mutation,
     metamorphosis,
     fog,
+    sand,
 )

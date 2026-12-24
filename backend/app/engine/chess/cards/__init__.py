@@ -11,6 +11,7 @@ from app.engine.chess.cards.lava import Lava
 from app.engine.chess.cards.metamorphosis import Metamorphosis
 from app.engine.chess.cards.mutation import Mutation
 from app.engine.chess.cards.role_swap import RoleSwap
+from app.engine.chess.cards.sand import Sand
 from app.engine.chess.cards.shield import Shield
 from app.engine.chess.cards.wall import Wall
 
@@ -25,6 +26,7 @@ CHESS_DECK: tuple[ChessCard, ...] = (
     Mutation(),
     Metamorphosis(),
     Fog(),
+    Sand(),
 )
 
 __all__ = ["CHESS_DECK", "ChessCard", "Need", "Step"]

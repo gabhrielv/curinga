@@ -638,6 +638,15 @@
         "rule": "You make two moves now. The 2nd neither captures nor gives check, and you may leave it out. If the 1st gives check, the turn passes.",
         "desc": "Two moves in a row on your turn; the 2nd neither captures nor gives check. If the 1st gives check, there is no 2nd.",
         "up": "The 2nd move may capture."
+      },
+      "sand": {
+        "name": "Sand",
+        "short": "Sand",
+        "line": "Nobody stands on the sand nor crosses it",
+        "rule": "Pick 1 empty square, away from the kings. The sand drops at once, for 1 turn: no piece stops on it nor passes over it, only a knight jumps over.",
+        "desc": "1 empty square turns to sand for 1 turn: no piece enters or crosses it.",
+        "up": "Lasts 2 turns.",
+        "ask": "Choose {{count}} free square for the sand"
       }
     }
   },
