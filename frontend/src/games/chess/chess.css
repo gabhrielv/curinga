@@ -18,7 +18,8 @@
 
 /* ---------- HUD ---------- */
 .chess-hud { position: absolute; z-index: 2; }
-.chess-chaos-wrap { left: 50%; top: 16px; transform: translateX(-50%); display: grid; justify-items: center; gap: 8px; pointer-events: none;
+/* the cartouche and its tab end above the other side's plate, which never starts over 122px */
+.chess-chaos-wrap { left: 50%; top: 12px; transform: translateX(-50%); display: grid; justify-items: center; gap: 3px; pointer-events: none;
   grid-template-areas: "c" "n"; opacity: calc(1 - var(--hud-dim)); }
 .chess-chaos { grid-area: c; width: 430px; max-width: calc(100vw - 32px); background: var(--color-chaos-ink); padding: 10px 40px 11px; text-align: center;
   clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%); position: relative; box-sizing: border-box; }
@@ -26,7 +27,9 @@
   clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%,
     2px 50%, 17px calc(100% - 2px), calc(100% - 17px) calc(100% - 2px), calc(100% - 2px) 50%, calc(100% - 17px) 2px, 17px 2px, 2px 50%); }
 .chess-chaos::after { content: ""; position: absolute; inset: 5px 8px; border-top: 1px solid rgb(60 255 208 / .35); border-bottom: 1px solid rgb(60 255 208 / .35); }
-.chess-chaos-name { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; color: var(--color-chaos-mint); line-height: 1.15; }
+.chess-chaos-name { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; color: var(--color-chaos-mint); line-height: 1.15; display: flex; justify-content: center; }
+.chess-chaos-name .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a long name gives way, never the card's */
+.chess-chaos-name .who ~ span { flex: none; white-space: nowrap; }
 .chess-chaos-desc { font-size: .9rem; color: var(--color-chaos-text); margin-top: 2px; }
 .chess-chaos[data-state="off"] { background: rgb(12 22 18 / .82); }
 .chess-chaos[data-state="off"]::before { background: rgb(212 175 55 / .55); }
@@ -133,8 +136,8 @@
 .chess-load-bar { height: 100%; background: var(--color-gold-light); transform-origin: left; transition: transform .2s; }
 
 /* ---------- phone ---------- */
-.chess-table[data-phone] .chess-chaos-wrap { top: 8px; gap: 0; left: 12px; right: calc(var(--corner-w, 86px) + 20px); width: auto; transform: none; }
-.chess-table[data-phone] .chess-chaos { width: 100%; padding: 3px 22px 15px; display: grid; align-content: center; height: calc(1.05rem * 1.15 + .72rem * 1.2 * 2 + 21px); }
+.chess-table[data-phone] .chess-chaos-wrap { top: 8px; gap: 0; left: 12px; right: calc(var(--corner-w, 86px) + 20px); width: auto; transform: none; grid-template-columns: minmax(0, 1fr); }
+.chess-table[data-phone] .chess-chaos { width: 100%; padding: 3px 22px 15px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; height: calc(1.05rem * 1.15 + .72rem * 1.2 * 2 + 21px); }
 .chess-table[data-phone] .chess-chaos-name { font-size: 1.05rem; line-height: 1.1; }
 .chess-table[data-phone] .chess-chaos-desc { font-size: .72rem; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .chess-table[data-phone] .chess-next { font-size: .75rem; padding: 2px 12px; margin-top: -11px; position: relative; z-index: 1; }
@@ -161,6 +164,9 @@
 .chess-table[data-phone] .chess-btn .short { display: inline; }
 .chess-table[data-phone] .chess-btn .long { display: none; }
 .chess-table[data-phone] .chess-jogadas { display: block; min-height: 44px; min-width: 0; padding: 0 12px; font-size: .8125rem; }
+/* beside Jogadas, the pause is its sign: the cartouche needs the width */
+.chess-table[data-phone] .chess-corner > button:not(.chess-jogadas) { position: relative; width: 44px; min-width: 0; height: 44px; padding: 0; font-size: 0; }
+.chess-table[data-phone] .chess-corner > button:not(.chess-jogadas)::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 16px; margin: -8px -7px; background: linear-gradient(90deg, currentColor 5px, transparent 5px 9px, currentColor 9px); }
 .chess-table[data-phone] .chess-mult { font-size: .8rem; border-width: 1px; }
 .chess-table[data-phone] .chess-backs i { width: 11px; height: 16px; }
 .chess-table[data-phone] .chess-stamp { font-size: 2.6rem; }

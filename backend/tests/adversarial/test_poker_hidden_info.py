@@ -9,7 +9,7 @@ import re
 from collections.abc import Iterator
 from typing import Any
 
-from app.engine.catalog import WAVE1_CATALOG
+from app.engine.catalog import CATALOG
 from app.engine.core.types import Fact
 from app.engine.events.catalog import upgraded
 from app.engine.events.modes import EventsMode
@@ -239,12 +239,12 @@ def test_spy_plus_sees_both_cards() -> None:
 def test_xray_shows_the_next_card_to_its_owner_only() -> None:
     """Raio-X+: the owner sees the next two board cards; no other seat nor a spectator sees either
     anywhere in its view, until they are dealt."""
-    from app.engine.catalog import WAVE1_CATALOG
+    from app.engine.catalog import CATALOG
     from app.engine.events.catalog import upgraded
     from app.engine.poker.events import XRAY
     from tests.unit.engine.poker_helpers import table
 
-    rules = PokerRules(WAVE1_CATALOG)
+    rules = PokerRules(CATALOG)
     state = table(
         [1000, 1000, 1000],
         button=2,
@@ -288,7 +288,7 @@ def test_xray_face_never_reaches_another_seat_until_dealt() -> None:
     """Wave 1 spec §5.2: the cards a Raio-X shows (one, two upgraded) are for its owner alone. For
     every other seat and a spectator no view holds those codes until the board does, and their
     ``you.xray`` stays empty."""
-    rw = PokerRules(WAVE1_CATALOG)
+    rw = PokerRules(CATALOG)
     for card in (XRAY, upgraded(XRAY)):
         state = table(
             [1000, 1000, 1000],

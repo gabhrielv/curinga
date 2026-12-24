@@ -8,17 +8,14 @@ from dataclasses import replace
 import pytest
 
 from app.engine.bots.chess import LEVELS, decide, position_from_view, understood
-from app.engine.bots.chess_eval import evaluate
-from app.engine.bots.chess_search import Coming, Searcher, opening
+from app.engine.bots.chess_search import Searcher
 from app.engine.chess.board import WHITE, Position, from_fen, square, square_name
-from app.engine.chess.events import FOG
 from app.engine.chess.movegen import Move, in_check, legal_moves, make
 from app.engine.chess.openings import book_moves
 from app.engine.chess.rules import ChessRules
-from app.engine.chess.state import Action, ChessConfig, Phase
+from app.engine.chess.state import Action, ChessConfig, ChessState, Phase
 from app.engine.core.rng import Rng
-from tests.unit.engine.chess_helpers import position
-from tests.unit.engine.test_chess_events import announce, play
+from tests.unit.engine.chess_helpers import chaos_match, play_card, play_moves, position
 
 R = ChessRules()
 
@@ -27,8 +24,8 @@ def rng(n: int = 0) -> Rng:
     return Rng.from_seed(bytes(16), f"bots:{n}")
 
 
-def searched(pos: Position, budget: int = 5_000, coming: Coming | None = None) -> Move:
-    move, _, _ = Searcher(budget, coming).best(pos, legal_moves(pos))
+def searched(pos: Position, budget: int = 5_000) -> Move:
+    move, _, _ = Searcher(budget).best(pos, legal_moves(pos))
     return move
 
 
@@ -79,13 +76,6 @@ def test_it_mates_in_two(name: str) -> None:
 QUIET = "4k3/pppppppp/8/8/3N4/8/PPPPPPPP/4K3 w - - 0 1"
 
 
-def test_it_takes_a_piece_off_a_square_where_the_lava_opens_next_turn() -> None:
-    pos = from_fen(QUIET)
-    assert searched(pos).frm != square("d4")  # left alone, the knight stays in the centre
-    lava = opening(pos, lava=frozenset({square("d4")}), ice=frozenset())
-    assert searched(pos, coming=lava).frm == square("d4")
-
-
 def test_stepping_onto_the_lava_weighs_against_a_move() -> None:
     develop = from_fen("4k3/pppppppp/8/8/8/8/PPPPPPPP/1N2K3 w - - 0 1")
     assert uci(searched(develop)) == "b1c3"
@@ -93,41 +83,27 @@ def test_stepping_onto_the_lava_weighs_against_a_move() -> None:
     assert searched(replace(develop, lava=lava)).lands not in lava
 
 
-def test_the_ice_that_opens_inside_the_search_holds_what_stands_on_it() -> None:
-    """The strong level plans for the announced Ice: at the boundary it locks the pieces standing
-    there, and a locked piece weighs against its owner."""
-    pos = replace(from_fen(QUIET), turn=1)
-    reply = next(m for m in legal_moves(pos) if uci(m) == "e8d8")
-    ice = opening(pos, lava=frozenset(), ice=frozenset({square("d4")}))
-    child = Searcher(1_000, ice)._begin(make(pos, reply), 1)
-    assert child.locked == {square("d4")}
-    free = from_fen(QUIET)
-    assert evaluate(replace(free, locked=frozenset({square("d4")}))) < evaluate(free)
-
-
 ICE_KNOCK = "7k/8/8/8/5q2/8/8/K5N1 w - - 0 1"  # g1-f3 slides into f4 and knocks the queen out
 
 
-def _iced_view(fen: str, ice: str, announced_lava: str = "") -> dict[str, object]:
-    state = R.setup(ChessConfig(white=0), bytes(16))
-    pos = from_fen(fen)
-    state = replace(state, pos=replace(pos, ice=frozenset(square(s) for s in ice.split())))
-    if announced_lava:
-        state = announce(state, "chess.lava", squares=announced_lava.split())
-    return R.view(state, 0)
+def _iced_view(fen: str, ice: str) -> dict[str, object]:
+    state = chaos_match(R, fen)
+    pos = replace(state.pos, ice=frozenset(square(s) for s in ice.split()))
+    return R.view(replace(state, pos=pos), 0)
 
 
 def test_each_level_understands_its_share_of_the_chaos() -> None:
-    """Spec F3 §6.2: the beginner sees neither the Ice's slide nor what is announced and fears the
-    Lava little; the club level sees the live Lava and Ice; the strong level also plans for the
-    announced terrain."""
-    view = _iced_view(ICE_KNOCK, "f3", announced_lava="a3 b4 c6 d6")
+    """Spec F3 §6.2: the beginner sees neither the Ice's slide nor what is announced; the club level
+    sees what is live; the strong level also plans for the announced cards."""
+    state = play_moves(R, chaos_match(R, black=["chess.lava"]), "a2a3")
+    state = play_moves(R, play_card(R, state, "chess.lava", "b3 b4 c6 d6"), "h7h6")
+    state = replace(state, pos=replace(state.pos, ice=frozenset({square("f3")})))
+    view = R.view(state, 0)
     pos = position_from_view(view)
     beginner, club, strong = (understood(view, pos, LEVELS[name]) for name in LEVELS)
-    assert beginner[0].ice == frozenset() and beginner[1] is None
-    assert club[0].ice == {square("f3")} and club[1] is None
-    assert strong[0].ice == {square("f3")} and strong[1] is not None
-    assert LEVELS["beginner"].lava_risk < LEVELS["club"].lava_risk == LEVELS["strong"].lava_risk
+    assert beginner.pos.ice == frozenset() and not beginner.coming
+    assert club.pos.ice == {square("f3")} and not club.coming
+    assert strong.pos.ice == {square("f3")} and strong.coming
 
 
 def test_only_a_level_that_sees_the_ice_knocks_the_queen_out() -> None:
@@ -161,15 +137,22 @@ def test_the_opening_comes_from_the_book() -> None:
 
 
 def test_the_same_view_and_stream_give_the_same_decision() -> None:
-    state = play(R.setup(ChessConfig(white=0), bytes(16)), "a2a3 h7h6 h2h3 a7a6")  # out of the book
+    state = play_moves(
+        R, R.setup(ChessConfig(white=0), bytes(16)), "a2a3 h7h6 h2h3 a7a6"
+    )  # out of the book
     view = R.view(state, 0)
     assert not view["in_book"]
     assert decide(view, "club", rng(3)) == decide(view, "club", rng(3))
 
 
+def _fogged(moves: str, then: str) -> ChessState:
+    """White plays its Fog after these moves, and moves: black answers in the Fog."""
+    state = play_moves(R, chaos_match(R, white=["chess.fog"]), moves)
+    return play_moves(R, play_card(R, state, "chess.fog"), then)
+
+
 def test_in_the_fog_the_bot_plays_against_the_pieces_it_remembers() -> None:
-    state = announce(R.setup(ChessConfig(white=0), bytes(16)), FOG)
-    state = play(state, "e2e4 e7e5 g1f3")
+    state = _fogged("e2e4 e7e5", "g1f3")
     view = R.view(state, 1)
     assert not any(ch.isupper() for ch in view["board"])
     pos = position_from_view(view)
@@ -183,8 +166,7 @@ def test_in_the_fog_the_bot_plays_against_the_pieces_it_remembers() -> None:
 def test_in_the_fog_the_bot_remembers_only_the_hidden_half() -> None:
     """What stands on my own half is in sight: a piece remembered there that has gone is gone, and
     a king seen in my half is not also remembered on its old square."""
-    state = announce(R.setup(ChessConfig(white=0), bytes(16)), FOG)
-    state = play(state, "e2e4 d7d5")  # the Fog comes
+    state = _fogged("e2e4 d7d5", "a2a3")
     view = R.view(state, 1)
     memory = view["you"]["memory"]
     e6, e5 = square("e6"), square("e5")
@@ -197,10 +179,8 @@ def test_in_the_fog_the_bot_remembers_only_the_hidden_half() -> None:
 
 
 def test_the_bot_knows_which_pieces_the_ice_holds() -> None:
-    state = announce(
-        R.setup(ChessConfig(white=0), bytes(16)), "chess.ice", squares=["e4", "b5", "c6", "h3"]
-    )
-    state = play(state, "e2e4 e7e5")  # the Ice forms under the pawn on e4
+    state = play_card(R, chaos_match(R, white=["chess.ice"]), "chess.ice", "e4 b5 c6 h3")
+    state = play_moves(R, state, "e2e4 e7e5")  # the Ice forms under the pawn on e4
     pos = position_from_view(R.view(state, 0))
     assert pos.locked == {square("e4")}
 
@@ -211,7 +191,7 @@ def test_a_bot_with_nothing_to_decide_sends_nothing() -> None:
 
 
 def test_a_beginner_s_slip_is_one_of_the_four_best_moves_and_never_far_below_the_best() -> None:
-    state = play(R.setup(ChessConfig(white=0), bytes(16)), "a2a3 h7h6 h2h3 a7a6")
+    state = play_moves(R, R.setup(ChessConfig(white=0), bytes(16)), "a2a3 h7h6 h2h3 a7a6")
     view = R.view(state, 0)
     level = LEVELS["beginner"]
     pos = position_from_view(view)

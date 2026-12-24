@@ -32,7 +32,9 @@
 .chess-plaque.idle .chess-key::before { filter: brightness(.5) saturate(.55); }
 
 /* two lines under the name, clear of the frame */
-.chess-table[data-phone][data-ten] .chess-chaos { padding: 7px 22px 11px; }
+.chess-table[data-phone][data-ten] .chess-chaos { padding: 7px 16px 11px; }
+.chess-table[data-phone][data-ten] .chess-chaos-name { font-size: min(1.05rem, 4.4vw); }
+.chess-table[data-phone][data-ten] .chess-next { padding-inline: 9px; font-size: min(.75rem, 3.2vw); }
 /* the cartouche reads its card's rule */
 .chess-chaos-read { position: absolute; inset: 0; z-index: 1; border: 0; background: transparent; pointer-events: auto; cursor: pointer; }
 
@@ -68,14 +70,23 @@
 /* desktop: my plate and the match's buttons on one line, my cards on the next, both within the board's width */
 .chess-table[data-ten]:not([data-phone]) .chess-bottom { max-width: var(--b-w); gap: 10px; }
 .chess-table[data-ten]:not([data-phone]) .chess-actions { display: contents; }
+/* a second line of buttons would push my cards off the screen: short words, and with cards at work on my plate the
+   colour I play gives them its place */
+.chess-table[data-ten]:not([data-phone]) .chess-btn .long { display: none; }
+.chess-table[data-ten]:not([data-phone]) .chess-btn .short { display: inline; }
+.chess-table[data-ten]:not([data-phone]) .chess-me:has(.chess-marks) .what { display: none; }
 .chess-table[data-ten][data-flat]:not([data-phone]) .chess-flat { width: min(56vw, calc(100dvh - 168px - 172px)); }
 /* the flat board is narrower than three plaques, and the room to its right is free: the row goes past it, and the
    rule stands above the row */
-.chess-table[data-ten][data-flat]:not([data-phone]) .chess-bottom { min-width: max(var(--b-w), 480px); max-width: max(var(--b-w), 660px); }
+.chess-table[data-ten][data-flat]:not([data-phone]) .chess-bottom { min-width: max(var(--b-w), 480px); max-width: min(max(var(--b-w), 760px), calc(100% - var(--b-left) - 16px)); }
 .chess-table[data-flat]:not([data-phone]) .chess-rule { bottom: calc(100% - var(--b-bot)); }
 .chess-table[data-ten]:not([data-phone]) .chess-me { margin-right: auto; }
 .chess-table[data-ten]:not([data-phone]) .chess-plaques { order: 5; flex: 1 0 100%; }
 .chess-table[data-ten]:not([data-phone]) .chess-plaques:not(.upright) .chess-plaque { flex: 0 1 214px; min-width: 0; }
+/* three of them share the board's width: smaller figures, so the longest name stays on its plaque */
+.chess-table:not([data-phone]) [data-cards="3"] .chess-plaques:not(.upright) .chess-fig { width: 66px; height: 66px; margin: 4px 0 0 4px; }
+.chess-table:not([data-phone]) [data-cards="3"] .chess-plaques:not(.upright) .chess-plaque-read span { margin-left: 2px; font-size: .9rem; }
+.chess-table:not([data-phone]) [data-cards="3"] .chess-plaques:not(.upright) .chess-key { left: 72px; }
 
 /* the phone: up to three plaques side by side, and the two table buttons stacked beside them. The row keeps its
    height with an empty hand, so the board never moves when a card is dealt or played. */
@@ -120,10 +131,11 @@
 }
 /* a tall one has room for a taller cartouche, and words that read at arm's length */
 @media (min-height: 760px) {
-  .chess-table[data-phone][data-ten] .chess-chaos { height: 88px; padding: 8px 22px 17px; }
-  .chess-table[data-phone][data-ten] .chess-chaos-name { font-size: 1.2rem; }
+  .chess-table[data-phone][data-ten] .chess-chaos { height: 88px; padding: 8px 16px 17px; }
+  .chess-table[data-phone][data-ten] .chess-chaos-name { font-size: min(1.2rem, 4.4vw); }
   .chess-table[data-phone][data-ten] .chess-chaos-desc { font-size: .85rem; margin-top: 3px; }
-  .chess-table[data-phone][data-ten] .chess-next { font-size: .8125rem; }
+  .chess-table[data-phone][data-ten] .chess-next { font-size: min(.8125rem, 3.2vw); }
+  .chess-table[data-phone][data-ten][data-flat] .chess-opp { top: 130px; } /* a tab of two lines ends above it */
 }
 
 /* the personal cards at work for a side, on its plate */
@@ -178,7 +190,7 @@
   .chess-table[data-phone] .chess-offer { padding-inline: 8px; white-space: nowrap; }
   .chess-table[data-phone] .chess-offer b { font-size: .82rem; }
   .chess-table[data-phone] .chess-offer :is(span, i) { font-size: .7rem; }
-  .chess-table[data-phone][data-ten] .chess-next { padding-inline: 8px; font-size: .66rem; white-space: nowrap; }
+  .chess-table[data-phone][data-ten] .chess-next { padding-inline: 8px; font-size: .66rem; line-height: 1.15; }
 }
 .chess-table:not([data-phone]) .chess-pickbar { margin-left: auto; }
 /* a low window has no second line to spare, and the cartouche already says the card and what it asks */

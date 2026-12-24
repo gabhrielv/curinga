@@ -14,12 +14,12 @@ from app.engine.bots.chess_cards import CARD_BUDGET
 from app.engine.chess.board import uid_of
 from app.engine.chess.cards.base import square_of
 from app.engine.chess.movegen import exposed, in_check, keep_shields, legal_moves
-from app.engine.chess.rules11 import ChessRules11
+from app.engine.chess.rules import ChessRules
 from app.engine.chess.state import FOREVER, ChessState, Phase
 from app.engine.core.rng import Rng
-from tests.unit.engine.chess_helpers import match11, random_step
+from tests.unit.engine.chess_helpers import chaos_match, random_step
 
-R = ChessRules11()
+R = ChessRules()
 STEPS = 200
 
 
@@ -52,7 +52,7 @@ def books(state: ChessState) -> None:
 @given(seed=st.binary(min_size=16, max_size=16))
 def test_random_matches_keep_the_golden_rule_and_the_books(seed: bytes) -> None:
     rng = Rng.from_seed(seed, "test")
-    state = R.setup(match11(R).config, seed)
+    state = R.setup(chaos_match(R).config, seed)
     books(state)
     for _ in range(STEPS):
         if state.phase is not Phase.PLAYING:
@@ -71,7 +71,7 @@ def test_random_matches_keep_the_golden_rule_and_the_books(seed: bytes) -> None:
 @given(seed=st.binary(min_size=16, max_size=16))
 def test_what_a_seat_reads_is_right_and_never_tells_the_other_hand(seed: bytes) -> None:
     rng = Rng.from_seed(seed, "test")
-    state = R.setup(match11(R).config, seed)
+    state = R.setup(chaos_match(R).config, seed)
     ids = [card.id for card in R.turns.deck]
     for _ in range(80):
         if state.phase is not Phase.PLAYING:
@@ -92,7 +92,7 @@ def test_what_a_seat_reads_is_right_and_never_tells_the_other_hand(seed: bytes) 
 def test_the_ai_answers_every_position_with_something_the_server_takes(seed: bytes) -> None:
     """Whatever the cards made of the board, whatever the Fog hides, at every level."""
     rng, hands = Rng.from_seed(seed, "test"), [card.id for card in R.turns.deck]
-    state = R.setup(match11(R).config, seed)
+    state = R.setup(chaos_match(R).config, seed)
     with pytest.MonkeyPatch.context() as patch:
         for level in LEVELS:  # what it may stand in matters here, not how far it sees
             patch.setitem(LEVELS, level, replace(LEVELS[level], budget=150))
@@ -117,7 +117,7 @@ def test_the_ai_answers_every_position_with_something_the_server_takes(seed: byt
 def test_the_same_seed_and_actions_give_the_same_match(seed: bytes) -> None:
     def play() -> ChessState:
         rng = Rng.from_seed(seed, "test")
-        state = R.setup(match11(R).config, seed)
+        state = R.setup(chaos_match(R).config, seed)
         for _ in range(60):
             if state.phase is Phase.PLAYING:
                 state = random_step(R, state, rng).state
@@ -132,7 +132,7 @@ def test_every_card_is_met_in_the_random_matches() -> None:
     for n in range(40):
         seed = bytes([n]) * 16
         rng = Rng.from_seed(seed, "test")
-        state = R.setup(match11(R).config, seed)
+        state = R.setup(chaos_match(R).config, seed)
         for _ in range(STEPS):
             if state.phase is not Phase.PLAYING:
                 break

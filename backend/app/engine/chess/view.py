@@ -1,8 +1,9 @@
-"""What each seat sees of a version 11 match (spec F3 §4.7, wave 1 spec §12.5). Like the turn, it
+"""What each seat sees of a chess match (spec F3 §4.7, wave 1 spec §12.5). Like the turn, it
 names no card: a card shows by its effect, the ground it covers and the pieces it marks."""
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from app.engine.chess.board import (
@@ -10,6 +11,7 @@ from app.engine.chess.board import (
     BQ,
     KINDS,
     VALUES,
+    WHITE,
     WK,
     WQ,
     color_of,
@@ -20,7 +22,6 @@ from app.engine.chess.cards import Need
 from app.engine.chess.cards.base import square_of
 from app.engine.chess.movegen import CAPTURE, in_check
 from app.engine.chess.openings import family, in_book
-from app.engine.chess.rules import COLOR_NAMES, board_text, castling_text
 from app.engine.chess.sight import HALF, hidden_from, masked, unseen, veil_of
 from app.engine.chess.state import CardPlay, ChessState, Effect, Phase, Ply, Veil
 from app.engine.chess.turns import HAND_EVERY
@@ -28,12 +29,30 @@ from app.engine.core.types import SeatId, View
 from app.engine.events.modes import EventsMode
 
 if TYPE_CHECKING:
-    from app.engine.chess.rules11 import ChessRules11
+    from app.engine.chess.rules import ChessRules
 
+COLOR_NAMES = ("white", "black")
 _RIGHTS = (WK | WQ, BK | BQ)  # each colour's castling rights
 
 
-def view(rules: ChessRules11, state: ChessState, seat: SeatId | None) -> View:
+def castling_text(rights: int) -> str:
+    letters = ((WK, "K"), (WQ, "Q"), (BK, "k"), (BQ, "q"))
+    return "".join(letter for bit, letter in letters if rights & bit)
+
+
+def board_text(board: Sequence[int]) -> str:
+    """64 characters, a8 first: '.' for an empty square, a kind letter (upper case for white)."""
+    out = []
+    for p in board:
+        if not p:
+            out.append(".")
+        else:
+            kind = kind_of(p)
+            out.append(kind.upper() if color_of(p) == WHITE else kind)
+    return "".join(out)
+
+
+def view(rules: ChessRules, state: ChessState, seat: SeatId | None) -> View:
     """In the Fog a seat loses the other side's half: that side's pieces there, its moves that
     start or end there and its material never leave the server until the Fog lifts, and no other
     field tells what they did."""
@@ -104,7 +123,7 @@ def view(rules: ChessRules11, state: ChessState, seat: SeatId | None) -> View:
 
 
 def _render_you(
-    rules: ChessRules11, state: ChessState, seat: SeatId, veil: Veil | None
+    rules: ChessRules, state: ChessState, seat: SeatId, veil: Veil | None
 ) -> dict[str, Any]:
     color = state.colors[seat]
     playing, mine = state.phase is Phase.PLAYING, rules.seat_to_move(state) == seat
@@ -162,7 +181,7 @@ def _names(squares: tuple[int, ...]) -> list[str]:
 
 # --------------------------------------------------------------------------------- the cards
 def _render_effect(
-    rules: ChessRules11, state: ChessState, effect: Effect, hidden: int | None
+    rules: ChessRules, state: ChessState, effect: Effect, hidden: int | None
 ) -> dict[str, Any]:
     board = state.pos.board
     pieces = []

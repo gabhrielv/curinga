@@ -9,7 +9,7 @@ import { SFX } from './audio'
 import { bookEvents, bookMoves, chaosNotes, endWords, eventWords, noteWords, openingEvents, type BookEvent } from './book'
 import { BookText } from './BookText'
 import { stagingFor } from './cards'
-import { Cartouche } from './cards/Cartouche'
+import { Cartouche, type Notice } from './cards/Cartouche'
 import './cards/cards.css'
 import { type Choice, choiceOf, choiceOfOffers, openPick, type Pick, toggle } from './cards/chooser'
 import { STAGE_SECONDS } from './cards/common'
@@ -468,7 +468,7 @@ export function ChessTable(props: ChessTableProps) {
 
   /** What the cartouche says before the chaos on the table: what is asked of me, the changed piece I touched, or
    * the card just played. */
-  const notice = ((): { name: string; line: string } | null => {
+  const notice = ((): Notice | null => {
     const event = (id: string, part: string) => `events.${baseOf(id)}.${part}`
     if (d.over) return null
     if (picking) return { name: cardWords(t, picking.id).name, line: t(event(picking.id, 'ask'), { count: picking.pick.count }) }
@@ -477,8 +477,8 @@ export function ChessTable(props: ChessTableProps) {
     if (changed) return { name: capital(t(`chess.kind.${changed.kind}`)), line: capital(t('chess.back', { piece: t(`chess.kind.${changed.back}`), count: changed.turns })) }
     const told = standing ?? news
     if (told && told.seat !== null) {
-      const { name, line } = cardWords(t, told.id)
-      return { name: t('chess.hand.played', { who: told.seat === d.mySeat ? t('chess.you') : oppName, card: name }), line }
+      const { short, line } = cardWords(t, told.id)
+      return { who: told.seat === d.mySeat ? t('chess.you') : oppName, name: short, line }
     }
     if (secondMove) return { name: t('chess.second.name'), line: t('chess.second.line') }
     const saver = view.you?.saving ? view.you.chaos_hand.find((_, i) => view.you!.blocked[i] === null) : undefined

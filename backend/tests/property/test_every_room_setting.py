@@ -1,11 +1,11 @@
 """Every room setting the API accepts, played to the end through the room's game adapter.
 
 Each setting gets one seeded match whose seats mix the ways a seat is played in a room: a person
-choosing any legal action (chaos cards included: in the 21 and in poker on the turn, with an
-answer for what the card asks, and a preflop Coringa's card when the flop comes), a
+choosing any legal action (chaos cards included, on the turn, with an answer for what the card
+asks), a
 person who keeps every chaos card, a bot of the room's rotation, the bot that takes over a
 disconnected person (chess: a person who leaves and loses by abandonment), and the turn clock
-running out (chess: the flag; poker: a pending Coringa's choice too).
+running out (chess: the flag).
 After every action the engine's invariants hold; at the end the match has an outcome, and its
 action log, sent through the adapter's JSON codec as the event store keeps it, replays to the
 same final state.
@@ -28,11 +28,13 @@ from hypothesis import strategies as st
 from app.engine.blackjack.events import BLACKJACK_CARDS
 from app.engine.blackjack.state import Phase as BlackjackPhase
 from app.engine.bots import chess as chess_bot
+from app.engine.bots import chess_cards
 from app.engine.chess.board import BLACK, WHITE, kind_of
-from app.engine.chess.events import CHESS_CARDS
+from app.engine.chess.cards import CHESS_DECK
 from app.engine.chess.movegen import in_check
-from app.engine.chess.rules import HALF
+from app.engine.chess.sight import HALF
 from app.engine.chess.state import Phase as ChessPhase
+from app.engine.chess.turns import HAND_MOST, HAND_START
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
 from app.engine.events.catalog import base_id
@@ -60,6 +62,7 @@ CHESS_SEAT_KINDS = ("person", "keeper", "bot", "leaves")
 MAX_ACTIONS = 40_000
 # The chess bot's levels differ by their search budget; a few dozen positions keep 24 settings fast.
 TINY_LEVELS = {name: replace(level, budget=40) for name, level in chess_bot.LEVELS.items()}
+TINY_CARDS = dict.fromkeys(chess_cards.CARD_BUDGET, 400)
 CHESS_SECRETS = frozenset(
     {"rng", "key", "buffer", "counter", "seed", "chaos_rng", "draft_rng", "deal_rng"}
 )
@@ -119,7 +122,7 @@ def _check_chess(after: Any) -> None:
     secret, never another seat's chaos hand, and none of the other side's pieces in the Fog while
     the match is played."""
     pos = after.pos
-    if after.phase is not ChessPhase.OVER:
+    if after.phase is ChessPhase.PLAYING:
         assert not in_check(replace(pos, turn=1 - pos.turn)), "the chaos left a king in check"
     for seat in (0, 1):
         view = CHESS.rules.view(after, seat)
@@ -128,7 +131,8 @@ def _check_chess(after: Any) -> None:
         assert not _keys(mine) & CHESS_SECRETS
         assert all(s["chaos_hand"] is None for s in view["seats"])  # hands show only in "you"
         assert view["you"]["chaos_hand"] == list(after.hands[seat])
-        if seat in after.fog and after.phase is ChessPhase.PLAYING:  # the end lifts the Fog
+        in_fog = any(veil.seat == seat for veil in after.veils)
+        if in_fog and after.phase is ChessPhase.PLAYING:  # the end lifts the Fog
             hidden = 1 - after.colors[seat]  # the other side, on its own half
             theirs = str.islower if after.colors[seat] == WHITE else str.isupper
             board = view["board"]
@@ -147,31 +151,40 @@ def _chess_person(state: Any, seat: int, rng: random.Random, keeps: bool, leaves
     if leaves and rng.random() < 0.01:
         return CHESS.abandon_action(seat)  # type: ignore[misc]
     roll = rng.random()
-    if "metamorph" in legal:
-        offers = CHESS.rules.view(state, seat)["you"]["offers"]
-        return rules.parse_action(seat, {"kind": "metamorph", "index": rng.randrange(len(offers))})
-    if "play_card" in legal and not keeps and roll < 0.08:
-        index = rng.choice(rules.playable_indices(state, seat))
-        return rules.parse_action(seat, {"kind": "play_card", "index": index})
+    if "choose" in legal:
+        offers = rules.view(state, seat)["you"]["offers"]
+        return rules.parse_action(seat, {"kind": "choose", "index": rng.randrange(len(offers))})
+    saving = "play_card" in legal and "move" not in legal  # in checkmate, unless a card saves
+    if "play_card" in legal and not keeps and (roll < 0.08 or saving):
+        me = rules.view(state, seat)["you"]
+        index = rng.choice(me["playable_cards"])
+        need = me["needs"][index]
+        sets, options = need["sets"], need["options"]
+        picked = rng.choice(sets) if sets is not None else rng.sample(options, need["count"])
+        return rules.parse_action(seat, {"kind": "play_card", "index": index, "squares": picked})
+    if "end_turn" in legal and roll > 0.7:  # a Pressa's second move is left out
+        return _timed(state, seat, {"kind": "end_turn"}, rng)
     for kind, chance in (
         ("accept_draw", 0.3),
         ("takeback", 0.05),
         ("offer_draw", 0.01),
-        ("resign", 0.002),
+        ("resign", 0.001),
     ):
         if kind in legal and rng.random() < chance:
             return rules.parse_action(seat, {"kind": kind})
-    if "move" not in legal:
+    if "move" not in legal:  # a keeper in checkmate with a card that would save it
         return rules.parse_action(seat, {"kind": "resign"})
-    move = rng.choice(CHESS.rules.view(state, seat)["you"]["moves"])
+    move = rng.choice(rules.view(state, seat)["you"]["moves"])
     payload = {"kind": "move", "from": move["from"], "to": move["to"]}
-    options = move["promotion"]
-    if options:
-        payload["promotion"] = rng.choice(options) if isinstance(options, list) else options
-    action = rules.parse_action(seat, payload)
+    if move["promotion"]:
+        payload["promotion"] = move["promotion"]
+    return _timed(state, seat, payload, rng)
+
+
+def _timed(state: Any, seat: int, payload: dict[str, Any], rng: random.Random) -> Any:
     left = CHESS.clock_left(state, seat)  # type: ignore[misc]
     spent = rng.uniform(0, 30) if left is None else rng.uniform(0, min(left / 1000 * 1.02, 30))
-    return CHESS.stamp(action, spent)  # type: ignore[misc]
+    return CHESS.stamp(CHESS.rules.parse_action(seat, payload), spent)  # type: ignore[misc]
 
 
 def _chips(state: Any) -> int:
@@ -295,7 +308,7 @@ OVER = {"blackjack": BlackjackPhase.OVER, "poker": PokerPhase.OVER, "chess": Che
 CARDS = {
     "blackjack": BLACKJACK_CARDS,
     "poker": (*POKER_CARDS, *WAVE1_POKER_CARDS),
-    "chess": CHESS_CARDS,
+    "chess": CHESS_DECK,
 }
 
 
@@ -305,9 +318,10 @@ def play_room(
     seed: bytes,
     rng: random.Random,
     active: set[str] | None = None,
+    kinds: list[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Plays a room to its end and returns its log; ``active`` gathers the 21 or poker cards
-    played on the way."""
+    """Plays a room to its end and returns its log; ``active`` gathers the chaos cards played on
+    the way, and ``kinds`` says how each seat is played (else drawn)."""
     rules = adapter.rules
     over = OVER[adapter.game_id]
     cards = [c.id for c in CARDS[adapter.game_id]]
@@ -315,7 +329,7 @@ def play_room(
     # draft won there brings a 4th card and its discard.
     sizes = (0, 1, 2, 3, 3, 3)
     hands = tuple(tuple(rng.choices(cards, k=rng.choice(sizes))) for _ in range(room.seats))
-    kinds = [
+    kinds = kinds or [
         rng.choice(CHESS_SEAT_KINDS if adapter is CHESS else SEAT_KINDS) for _ in range(room.seats)
     ]
     # A bot sits as a bot; everyone else is a person, even one a bot later plays for.
@@ -327,6 +341,9 @@ def play_room(
     state = rules.setup(adapter.build_config(room, seats), seed)
     if adapter is POKER:  # a poker match starts with empty hands: nothing carries from the room
         assert all(not p.chaos_hand for p in state.players)
+    if adapter is CHESS:  # both sides are dealt the same, the AI too (wave 1 spec §12.1)
+        first = 0 if room.events_mode == "off" else HAND_START
+        assert [len(hand) for hand in state.hands] == [first, first]
     log: list[dict[str, Any]] = []
     for step in range(MAX_ACTIONS):
         if state.phase is over:
@@ -344,16 +361,18 @@ def play_room(
                 active.update(p.card_id for p in state.plays)
         elif adapter is CHESS:
             _check_chess(state)
+            if active is not None:
+                active.update(p.card_id for p in state.plays if p.seat is not None)
         else:
             check_transition(before, transition)
             check_views(state)
             if active is not None:
                 active.update(base_id(p.card_id) for p in state.plays)
         # 21: at most 3 chaos cards, a 4th only while its owner picks which old one to discard.
-        # Chess holds 2 at most, dealt to people only (spec F3 §4.1); poker holds HAND_CAP.
+        # Chess holds HAND_MOST, or none with the chaos off; poker holds HAND_CAP.
         if adapter is CHESS:
-            assert all(len(state.hands[s]) <= 2 for s in (0, 1))
-            assert all(not state.hands[s] for s in (0, 1) if seats.kinds[s] == "bot")
+            most = 0 if room.events_mode == "off" else HAND_MOST
+            assert all(len(hand) <= most for hand in state.hands)
         elif adapter is POKER:
             assert all(len(p.chaos_hand) <= HAND_CAP for p in state.players)
         else:
@@ -460,13 +479,32 @@ def test_every_wave1_poker_card_is_dealt_and_played_in_the_rooms() -> None:
     assert WAVE1_POKER.issubset(played), WAVE1_POKER - played
 
 
-@pytest.mark.rooms  # 48 settings: run with the poker ones
-@pytest.mark.parametrize("room", list(chess_rooms()), ids=_name)
-def test_every_chess_room_plays_to_the_end(
-    room: ChessRoomConfig, monkeypatch: pytest.MonkeyPatch
-) -> None:
+@pytest.fixture
+def quick_ai(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(chess_bot, "LEVELS", TINY_LEVELS)
-    play_room(CHESS, room, _seed("chess", room), random.Random(repr(room)))
+    monkeypatch.setattr(chess_cards, "CARD_BUDGET", TINY_CARDS)
+
+
+@pytest.mark.rooms  # 24 settings, each against the AI and between two people
+@pytest.mark.usefixtures("quick_ai")
+@pytest.mark.parametrize("other", ["bot", "person"])
+@pytest.mark.parametrize("room", list(chess_rooms()), ids=_name)
+def test_every_chess_room_plays_to_the_end(room: ChessRoomConfig, other: str) -> None:
+    kinds = random.Random(repr(room)).choice([["person", other], [other, "person"]])
+    play_room(CHESS, room, _seed("chess", room), random.Random(repr(room)), kinds=kinds)
+
+
+def test_every_chess_card_is_dealt_and_played_in_the_rooms() -> None:
+    """The ten are in every room with chaos on (rules_version 11), and each match with them
+    replays from its log: fixed seeds, until all ten were played."""
+    room = ChessRoomConfig(clock="none", events_mode="random")
+    ten, played = {card.id for card in CHESS_DECK}, set[str]()
+    for k in range(30):
+        rng = random.Random(f"{room!r}{k}")
+        play_room(CHESS, room, _seed("chess-cards", k), rng, played, ["person", "person"])
+        if ten <= played:
+            break
+    assert ten <= played, ten - played
 
 
 @settings(max_examples=40, deadline=None)
@@ -497,4 +535,5 @@ def test_any_chess_room_with_any_seed_plays_to_the_end(
     rooms = list(chess_rooms())
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(chess_bot, "LEVELS", TINY_LEVELS)
+        patch.setattr(chess_cards, "CARD_BUDGET", TINY_CARDS)
         play_room(CHESS, rooms[index % len(rooms)], seed, random.Random(choices))

@@ -1,10 +1,10 @@
-"""The first wave's poker cards (wave 1 spec §5.2), played on ``WAVE1_CATALOG``."""
+"""The first wave's poker cards (wave 1 spec §5.2), played on ``CATALOG``."""
 
 from __future__ import annotations
 
 import pytest
 
-from app.engine.catalog import WAVE1_CATALOG
+from app.engine.catalog import CATALOG
 from app.engine.core.types import EngineError
 from app.engine.events.catalog import base_id, upgraded
 from app.engine.events.modes import EventsMode
@@ -14,7 +14,7 @@ from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action, Phase, PokerState, Street
 from tests.unit.engine.poker_helpers import rig, table
 
-RW = PokerRules(WAVE1_CATALOG)
+RW = PokerRules(CATALOG)
 ON = EventsMode.RANDOM
 
 
@@ -49,10 +49,10 @@ def check_down(state: PokerState) -> PokerState:
 
 # ---------------------------------------------------------------------------------------- Troca
 def test_the_three_cards_match_the_spec() -> None:
-    rarities = {card: WAVE1_CATALOG.get(card).rarity.value for card in (SWAP, BURN, XRAY)}
+    rarities = {card: CATALOG.get(card).rarity.value for card in (SWAP, BURN, XRAY)}
     assert rarities == {SWAP: "common", BURN: "common", XRAY: "rare"}
-    assert all(WAVE1_CATALOG.get(card).trigger.kind == "never" for card in rarities)
-    assert all(WAVE1_CATALOG.has(upgraded(card)) for card in rarities)
+    assert all(CATALOG.get(card).trigger.kind == "never" for card in rarities)
+    assert all(CATALOG.has(upgraded(card)) for card in rarities)
 
 
 def test_swap_replaces_the_named_hole_card_with_the_next_of_the_deck() -> None:
@@ -159,7 +159,7 @@ def test_one_of_each_type_per_seat_and_hand() -> None:
 
 
 def test_the_wave_cards_are_playable_on_the_rooms_catalog() -> None:
-    """Rules version 9: the rooms deal them, and they play as on ``WAVE1_CATALOG``."""
+    """Rules version 9: the rooms deal them."""
     from tests.unit.engine.poker_helpers import R
 
     state = table([1000, 1000], button=0, chaos={0: (SWAP, BURN, XRAY)}, events_mode=ON)

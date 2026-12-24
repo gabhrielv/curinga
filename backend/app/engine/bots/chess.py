@@ -13,14 +13,13 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from app.engine.bots.chess_cards import Table, card_to_play, offer_to_take, table_from_view
-from app.engine.bots.chess_eval import LAVA_RISK, LOCK_COST, evaluate
-from app.engine.bots.chess_search import MATE, Coming, Searcher, Seen, opening
+from app.engine.bots.chess_eval import LOCK_COST
+from app.engine.bots.chess_search import MATE, Searcher, Seen
 from app.engine.chess.analysis import Line
 from app.engine.chess.board import (
     BK,
     BLACK,
     BQ,
-    STANDARD_PROMOTIONS,
     WHITE,
     WK,
     WQ,
@@ -31,7 +30,6 @@ from app.engine.chess.board import (
     square_name,
     to_fen,
 )
-from app.engine.chess.events import FOG, ICE, LAVA
 from app.engine.chess.movegen import Move, legal_moves, move_from_uci, pseudo_moves
 from app.engine.chess.openings import book_moves
 from app.engine.core.rng import Rng
@@ -46,16 +44,15 @@ class Level:
     margin: int = 150  # how far below the best a "near-best" move may be, in centipawns
     # How much of the chaos the level understands (spec F3 §6.2):
     sees_ice: bool = True  # the Ice's slide, its knock-outs and the pieces it holds
-    lava_risk: float = LAVA_RISK  # how much of a piece left on the Lava counts as lost
-    plans_ahead: bool = True  # the terrain announced for the next turn
+    plans_ahead: bool = True  # what is announced, and when each card ends
 
 
 # Budgets measured on the development machine (about 9,000 positions a second): the strong
 # level fits in about 2 s. The calibration script (scripts/calibrate_chess.py) tunes them against
-# Stockfish's levels. The beginner sees neither the slide nor what is announced and fears the Lava
-# little; the club level sees the live terrain only; the strong level sees it all.
+# Stockfish's levels. The beginner sees neither the slide nor what is announced; the club level sees
+# what is live only; the strong level sees it all.
 LEVELS = {
-    "beginner": Level(budget=600, wobble=35, sees_ice=False, lava_risk=0.25, plans_ahead=False),
+    "beginner": Level(budget=600, wobble=35, sees_ice=False, plans_ahead=False),
     "club": Level(budget=5_000, wobble=0, plans_ahead=False),
     "strong": Level(budget=16_000, wobble=0),
 }
@@ -84,7 +81,7 @@ def position_from_view(view: dict[str, Any]) -> Position:
         board.append(0 if ch == "." else piece(WHITE if ch.isupper() else BLACK, ch.lower()))
     cells = tuple(board)
     terrain = view["terrain"]
-    promotions = view.get("promotions") or dict.fromkeys(("white", "black"), STANDARD_PROMOTIONS)
+    ranks, promotions = terrain["promotion_ranks"], view["promotions"]
     return Position(
         board=cells,
         turn=color,
@@ -95,18 +92,12 @@ def position_from_view(view: dict[str, Any]) -> Position:
         kings=find_kings(cells),
         ice=frozenset(square(s) for s in terrain["ice"]),
         lava=frozenset(square(s) for s in terrain["lava"]),
-        locked=frozenset(square(s) for s in terrain.get("locked", ())),
-        walls=frozenset(square(s) for s in terrain.get("walls", ())),
-        promo_rows=_promo_rows(terrain),
-        shielded=frozenset(square(s) for s in terrain.get("shielded", ())),
+        locked=frozenset(square(s) for s in terrain["locked"]),
+        walls=frozenset(square(s) for s in terrain["walls"]),
+        promo_rows=(8 - ranks["white"], 8 - ranks["black"]),
+        shielded=frozenset(square(s) for s in terrain["shielded"]),
         promotions=(promotions["white"], promotions["black"]),
     )
-
-
-def _promo_rows(terrain: dict[str, Any]) -> tuple[int, int]:
-    """The rows each side promotes on, from the ranks the view gives (Coroação moves them)."""
-    ranks = terrain.get("promotion_ranks") or {"white": 8, "black": 1}
-    return 8 - int(ranks["white"]), 8 - int(ranks["black"])
 
 
 def _board(text: str) -> tuple[int, ...]:
@@ -123,17 +114,6 @@ def _seen(view: dict[str, Any]) -> Seen:
         if entry.get("board"):
             seen.add((_board(entry["board"]), BLACK if entry["color"] == "white" else WHITE))
     return frozenset(seen)
-
-
-def _pending(view: dict[str, Any], pos: Position) -> Coming | None:
-    announced = view["terrain"]["announced"]
-    if not announced["lava"] and not announced["ice"]:
-        return None
-    return opening(
-        pos,
-        lava=frozenset(square(s) for s in announced["lava"]),
-        ice=frozenset(square(s) for s in announced["ice"]),
-    )
 
 
 def _roots(view: dict[str, Any], pos: Position) -> list[Move]:
@@ -176,24 +156,12 @@ class AskStockfish:
 
 
 def is_clean(view: dict[str, Any]) -> bool:
-    """What any chess engine understands: no event active or announced, no terrain, only the six
-    classical pieces, and nobody in the Fog."""
-    terrain = view["terrain"]
-    if "cards" in view:
-        return (
-            not view["cards"]
-            and not view["fog"]["seats"]
-            and view["second_move"] is None
-            and all(ch in ".pnbrqkPNBRQK" for ch in view["board"])
-        )
-    marks = view["marks"]
+    """What any chess engine understands: no card on the table, live or announced, no second move
+    to make, only the six classical pieces, and nobody in the Fog."""
     return (
-        not view["events"]["active"]
-        and not view["events"]["pending"]
+        not view["cards"]
         and not view["fog"]["seats"]
-        and not (terrain["lava"] or terrain["ice"])
-        and not (terrain["announced"]["lava"] or terrain["announced"]["ice"])
-        and not marks["burning"]
+        and view["second_move"] is None
         and all(ch in ".pnbrqkPNBRQK" for ch in view["board"])
     )
 
@@ -217,37 +185,25 @@ def choose_move(view: dict[str, Any], level: str, rng: Rng) -> Move | None:
     return _search(view, pos, level, rng)
 
 
-def understood(view: dict[str, Any], pos: Position, spec: Level) -> tuple[Position, Coming | None]:
-    """The position and the coming terrain as a level grasps them. The moves it may choose still
-    come from the server, so a move picked on a partial view is always legal."""
-    if not spec.sees_ice:
+def understood(view: dict[str, Any], pos: Position, level: Level) -> Table:
+    """The board and what the cards on it will do, as a level grasps them. The moves it may choose
+    still come from the server, so a move picked on a partial view is always legal."""
+    if not level.sees_ice:
         pos = replace(pos, ice=frozenset())
-    return pos, _pending(view, pos) if spec.plans_ahead else None
-
-
-def _table(view: dict[str, Any], pos: Position, spec: Level) -> Table:
-    """The board and what the cards on it will do, as a level grasps them."""
-    if "cards" in view:
-        if not spec.sees_ice:
-            pos = replace(pos, ice=frozenset())
-        return table_from_view(view, pos, spec.plans_ahead)
-    pos, coming = understood(view, pos, spec)
-    return Table(pos, coming or {})
+    return table_from_view(view, pos, level.plans_ahead)
 
 
 def _search(view: dict[str, Any], pos: Position, level: str, rng: Rng) -> Move | None:
     """The move, or None to leave a second one out."""
     spec = LEVELS.get(level, LEVELS[DEFAULT_LEVEL])
-    table, burns = _table(view, pos, spec), "cards" in view
+    table = understood(view, pos, spec)
     seen_pos = table.pos
     searcher = Searcher(
         max(spec.budget, CARRY_BUDGET) if table.carries else spec.budget,
         table.coming,
         carries=table.carries,
-        burns=burns,
         exact=spec.wobble > 0,
         seen=_seen(view),
-        lava_risk=1.0 if burns else spec.lava_risk,
         lock_cost=LOCK_COST if spec.sees_ice else 0.0,
     )
     roots = _roots(view, seen_pos)
@@ -258,17 +214,6 @@ def _search(view: dict[str, Any], pos: Position, level: str, rng: Rng) -> Move |
         near = [m for m, s in ranked[:4] if s >= score - spec.margin]
         move = near[rng.randbelow(len(near))]
     return move
-
-
-def _card_to_play(view: dict[str, Any], pos: Position, rng: Rng) -> int | None:
-    """Card by card heuristics: chaos helps the side that is behind."""
-    me = view["you"]
-    standing = evaluate(pos)
-    for index in me["playable_cards"]:
-        card = me["chaos_hand"][index]
-        if (card == FOG and standing < -150) or (card in (LAVA, ICE) and rng.randbelow(100) < 25):
-            return int(index)
-    return None
 
 
 def decide(view: dict[str, Any], level: str | None, rng: Rng) -> Payload | None:
@@ -295,18 +240,13 @@ def _decide(
     if not {"move", "play_card", "choose"} & {*legal}:
         return None
     pos = position_from_view(view)
-    if "cards" in view:
-        table = _table(view, pos, LEVELS[name])
-        if "choose" in legal:
-            return offer_to_take(view, table, name)
-        if "play_card" in legal:
-            card = card_to_play(view, table, name)
-            if card is not None:
-                return card
-    elif "play_card" in legal:
-        index = _card_to_play(view, pos, rng)
-        if index is not None:
-            return {"kind": "play_card", "index": index}
+    table = understood(view, pos, LEVELS[name])
+    if "choose" in legal:
+        return offer_to_take(view, table, name)
+    if "play_card" in legal:
+        card = card_to_play(view, table, name)
+        if card is not None:
+            return card
     book = _book(view, pos, rng)
     if book is not None:
         return _payload(book)

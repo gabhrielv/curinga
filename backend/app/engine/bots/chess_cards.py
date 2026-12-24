@@ -171,7 +171,7 @@ class BoardReading:
         moves = legal_moves(pos)
         if not moves:
             return (-MATE if in_check(pos) else 0), None
-        searcher = Searcher(self.left, coming, carries=carries, burns=True, lava_risk=1.0)
+        searcher = Searcher(self.left, coming, carries=carries)
         move, score, _ = searcher.best(pos, moves, self.depth)
         self.left -= searcher.nodes
         if self.left <= 0:

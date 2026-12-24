@@ -45,12 +45,40 @@ async def seated(
 
 
 def my_turn(room: RoomRuntime, seat: int) -> bool:
-    """Whether the seat has something to do now: a move."""
+    """Whether the seat has something to do now: a move, a choice, or a card that saves it."""
     match = room.match
     if match is None or match.finished:
         return False
     legal = match.adapter.rules.legal_actions(match.state, seat)
-    return "move" in legal
+    return any(kind in legal for kind in ("move", "choose", "play_card"))
+
+
+async def act(
+    rooms: RoomService, room: RoomRuntime, conn: FakeConnection, user: User, rng: random.Random
+) -> None:
+    """Anything a client may send on my turn: every card as soon as it can be played, on squares
+    the view offers, then an offer or a move."""
+    match = room.match
+    assert match is not None
+    seat = match.seat_of(user.id)
+    assert seat is not None
+    me = match.adapter.rules.view(match.state, seat)["you"]
+    if me["offers"]:
+        payload = {"kind": "choose", "index": rng.randrange(len(me["offers"]))}
+    elif me["playable_cards"]:
+        index = rng.choice(me["playable_cards"])
+        need = me["needs"][index]
+        squares = (
+            rng.sample(need["options"], need["count"])
+            if need["sets"] is None
+            else rng.choice(need["sets"])
+        )
+        payload = {"kind": "play_card", "index": index, "squares": squares}
+    elif "end_turn" in me["legal"] and rng.random() < 0.5:
+        payload = {"kind": "end_turn"}
+    else:
+        return await move(rooms, room, conn, user, rng)
+    await rooms.submit(conn, user, match.id, match.version, payload)
 
 
 async def move(
@@ -87,13 +115,7 @@ async def test_a_room_against_the_ai_plays_to_the_end(app: FastAPI, services: An
     while room.match is not None and not room.match.finished:
         await eventually(lambda: my_turn(room, 0) or bool(room.match and room.match.finished))
         if my_turn(room, 0):
-            match = room.match
-            if "discard_card" in match.adapter.rules.legal_actions(match.state, 0):
-                await rooms.submit(
-                    conn, me, match.id, match.version, {"kind": "discard_card", "index": 0}
-                )
-            else:
-                await move(rooms, room, conn, me, rng)
+            await act(rooms, room, conn, me, rng)
     assert room.match is not None
     over = conn.last("match_over")
     assert over is not None and over["result"]["data"]["reason"]
@@ -138,16 +160,37 @@ async def test_the_flag_falls_when_my_time_runs_out(
     assert flag.action["elapsed_ms"] >= 1000
 
 
-async def test_a_chess_room_deals_the_mockup_s_hand(app: FastAPI, services: Any) -> None:
-    """Spec F3 §4.1: a person facing the AI starts with one Ice card and the AI with none; two
-    friends each start with one card; nothing carries into the rematch, and no draft."""
+async def test_a_match_between_two_people_with_their_cards_verifies(
+    app: FastAPI, services: Any
+) -> None:
+    rooms, _ = services
+    config = ChessRoomConfig(events_mode="random", clock="none")
+    room, conn, me, other = await seated(app, rooms, "ch_cards", config, friend=True)
+    assert other is not None and room.match is not None
+    rng, players = random.Random(5), ((conn, me), other)
+    for _ in range(80):
+        if room.match.finished:
+            break
+        seat = room.match.adapter.rules.pending_seats(room.match.state)[0]
+        await act(rooms, room, *players[seat], rng)
+    if not room.match.finished:
+        await rooms.submit(conn, me, room.match.id, room.match.version, {"kind": "resign"})
+    await eventually(lambda: bool(room.match and room.match.finished))
+    kinds = [row.action["kind"] for row in await logged(app, room)]
+    assert kinds.count("play_card") >= 2
+    assert (await verify_match(app.state.db, room.match.id)).message == "verificado"
+
+
+async def test_a_chess_room_deals_both_sides_the_same(app: FastAPI, services: Any) -> None:
+    """Wave 1 spec §12.1: two cards each at the start, the AI too; nothing carries into the
+    rematch, and no card with the chaos off."""
     rooms, _ = services
     room, _, _, _ = await seated(app, rooms, "ch_hand_ai", ChessRoomConfig())
     assert room.match is not None
-    assert room.match.state.hands == (("chess.ice",), ())
+    assert [len(hand) for hand in room.match.state.hands] == [2, 2]
     room, _, _, other = await seated(app, rooms, "ch_hand_fr", ChessRoomConfig(), friend=True)
     assert other is not None and room.match is not None
-    assert [len(hand) for hand in room.match.state.hands] == [1, 1]
+    assert [len(hand) for hand in room.match.state.hands] == [2, 2]
     await rooms.submit(*other, room.match.id, room.match.version, {"kind": "resign"})
     await eventually(lambda: bool(room.match and room.match.finished))
     assert all(hand == () for hand in room.hands.values())

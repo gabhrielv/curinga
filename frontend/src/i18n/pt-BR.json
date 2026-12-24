@@ -1031,7 +1031,6 @@
       "read": "Ler a carta {{card}}",
       "close": "Fechar",
       "plays": "{{who}} joga {{card}}",
-      "played": "{{who}}: {{card}}",
       "atWork_one": "Ler a carta {{card}}, em jogo por {{count}} turno",
       "atWork_other": "Ler a carta {{card}}, em jogo por {{count}} turnos",
       "marks_mine": "Suas cartas em jogo",

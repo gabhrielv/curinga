@@ -27,15 +27,28 @@ const plies = async (page: Page) => (await book(page).getByRole('cell').allTextC
 
 const squares = (page: Page) => page.locator('.chess-sq, .chess-flat [role="gridcell"]')
 
-/** Nothing on the table covers anything else: plates, cartouche, actions, corner, board, book. */
+/** Nothing on the table covers anything else (plates, cartouche, actions, corner, board, book), leaves the
+ * screen, or is cut. */
 async function expectHudClear(page: Page): Promise<void> {
-  const boxes = await page.locator('.chess-chaos, .chess-opp, .chess-me, .chess-actions, .chess-corner, .chess-flat, .chess-flat-book')
+  const boxes = await page.locator('.chess-chaos, .chess-next, .chess-opp, .chess-me, .chess-actions, .chess-corner, .chess-flat, .chess-flat-book, .chess-plaque')
     .evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0).map((e) => {
       const r = e.getBoundingClientRect()
       return { name: e.className, x0: r.left, y0: r.top, x1: r.right, y1: r.bottom }
     }))
+  // Bugs found while testing (24/12/2026): with the pause button beside it the phone's cartouche cut the card's
+  // name, a third card's name left its plaque, and the flat board's row of cards went under the screen.
+  const { width, height } = page.viewportSize()!
+  for (const box of boxes) expect(box.x0 >= -1 && box.y0 >= -1 && box.x1 <= width + 1 && box.y1 <= height + 1, `${box.name} leaves the screen`).toBe(true)
+  const cut = await page.locator('.chess-chaos-name > span:last-child, .chess-plaque-read span').evaluateAll((els) => els.filter((e) => {
+    const line = e.getBoundingClientRect(), frame = e.closest('.chess-chaos, .chess-plaque')!.getBoundingClientRect()
+    return line.left < frame.left || line.right > frame.right || line.top < frame.top || line.bottom > frame.bottom
+  }).map((e) => e.textContent))
+  expect(cut, 'names cut').toEqual([])
+  /** Two parts of one thing: the cartouche and its tab, the row and the plaques in it. */
+  const joined = (a: string, b: string) => /chess-(chaos|next)/.test(a) && /chess-(chaos|next)/.test(b) || /chess-actions/.test(a + b) && /chess-plaque/.test(a + b)
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
     const a = boxes[i]!, b = boxes[j]!
+    if (joined(a.name, b.name)) continue
     const overlap = a.x0 < b.x1 - 1 && b.x0 < a.x1 - 1 && a.y0 < b.y1 - 1 && b.y0 < a.y1 - 1
     expect(overlap, `${a.name} covers ${b.name}`).toBe(false)
   }
@@ -73,6 +86,53 @@ async function playOneMove(page: Page): Promise<void> {
   throw new Error('no legal move found')
 }
 
+/** Plays the first chaos card of mine that can be played now, and says which. The desktop's plaque has its
+ * own Jogar; the phone's opens the rule, where Jogar is. A card that asks for squares comes with a
+ * suggestion: one of its squares is changed by hand before confirming, as a player would. */
+async function playACard(page: Page): Promise<string | null> {
+  await expect(page.locator('.chess-me .status')).toHaveText('Sua vez')
+  const card = page.locator('.chess-plaque:not(.idle)').first()
+  if (!(await card.count())) return null
+  const hand = await page.locator('.chess-plaque').count()
+  const read = card.locator('.chess-plaque-read')
+  const name = (await read.getAttribute('aria-label'))!.replace('Ler a carta ', '')
+  if (await card.locator('.chess-key').count()) await card.locator('.chess-key').click()
+  else {
+    await read.click()
+    await page.getByRole('dialog', { name, exact: true }).getByRole('button', { name: 'Jogar', exact: true }).click()
+  }
+  const picking = page.getByRole('group', { name: `Escolher onde jogar ${name}` })
+  const offers = page.getByRole('radiogroup', { name: 'Transformações oferecidas' })
+  const noted = book(page).getByRole('listitem').filter({ hasText: name })
+  await expect(picking.or(offers).or(noted).first()).toBeAttached()
+  if (await picking.count()) {
+    const confirm = picking.getByRole('button', { name: 'Confirmar' })
+    const count = /^(\d) de \1$/.exec((await picking.locator('span').textContent())!)?.[1]
+    if (count) { // plain squares, counted: Lava, Gelo, Muralha
+      const chosen = page.locator('[aria-label$=", escolhida"]')
+      await expect(chosen).toHaveCount(Number(count))
+      await chosen.first().focus()
+      await page.keyboard.press('Enter')
+      await expect(picking).toContainText(`${Number(count) - 1} de ${count}`)
+      await expect(confirm).toHaveAttribute('aria-disabled', 'true')
+      await page.locator('[aria-label$=", pode ser escolhida"]').last().focus()
+      await page.keyboard.press('Enter')
+      await expect(picking).toContainText(`${count} de ${count}`)
+    }
+    await confirm.click()
+    await expect(picking).toHaveCount(0)
+  }
+  await expect(offers.or(noted).first()).toBeAttached()
+  if (await offers.count()) {
+    await offers.getByRole('radio').first().click()
+    await page.getByRole('button', { name: 'Confirmar' }).click()
+    await expect(offers).toHaveCount(0)
+  }
+  await expect(noted.first()).toBeAttached()
+  await expect(page.locator('.chess-plaque')).toHaveCount(hand - 1)
+  return name
+}
+
 test('a match against the AI with chaos: moves on the table, a resignation, the seed verified', async ({ page }, testInfo) => {
   await signInAsGuest(page)
   await createChessRoom(page, { chaos: true, level: 'Iniciante' })
@@ -82,14 +142,12 @@ test('a match against the AI with chaos: moves on the table, a resignation, the 
   await expect(page.locator('.chess-opp .who')).toHaveText('Bot Iniciante')
   const phone = testInfo.project.name === 'phone'
   await expectHudClear(page)
-  // my Gelo card on my first turn (no chaos is drawn in the first five moves, so it is playable):
-  // announced for the next turn and noted in the book
+  // two cards each at the start, the AI's face down
   await expect(page.locator('.chess-me .status')).toHaveText('Sua vez')
-  await expect(page.locator('.chess-card:not(.idle)')).toHaveCount(1)
-  await page.getByRole('button', { name: 'Jogar a carta Gelo' }).click()
-  await expect(page.locator('.chess-next')).toContainText('Gelo')
-  await expect(book(page).getByRole('listitem').filter({ hasText: 'Carta: Gelo' })).toHaveCount(1)
+  await expect(page.locator('.chess-plaque')).toHaveCount(2)
+  await expect(page.locator('.chess-opp .chess-backs, .chess-opp .chess-marks').first()).toBeVisible()
   for (let n = 0; n < 6; n++) {
+    await playACard(page)
     await playOneMove(page)
     await expectHudClear(page)
     if (phone) {
@@ -134,10 +192,10 @@ test('a match against the AI with chaos: moves on the table, a resignation, the 
   }, { timeout: 20_000 }).toBe(true)
   await page.getByRole('button', { name: 'Continuar' }).click()
   await expect(page.locator('.chess-me .status')).toHaveText('Sua vez')
-  // a move taken back against the AI: its reply and mine come off the book
+  // a move taken back against the AI: its reply and mine come off the book (a Pressa makes either two)
   const before = await plies(page)
   await page.getByRole('button', { name: 'Voltar lance' }).click()
-  await expect.poll(() => plies(page)).toBe(before - 2)
+  await expect.poll(() => plies(page)).toBeLessThanOrEqual(before - 2)
   await expect(page.locator('.chess-me .status')).toHaveText('Sua vez')
   await expectHudClear(page)
   await page.getByRole('button', { name: 'Abandonar' }).click()
@@ -169,5 +227,51 @@ test('two friends play without chaos and agree a draw', async ({ page, browser }
   await white.getByRole('button', { name: 'Aceitar empate' }).click()
   await expect(page.locator('.chess-me .status')).toHaveText('Empate')
   await expect(friend.locator('.chess-me .status')).toHaveText('Empate')
+  await friendContext.close()
+})
+
+test('two friends play the chaos cards they are dealt, and read them on the other\'s turn', async ({ page, browser }, testInfo) => {
+  await signInAsGuest(page)
+  const roomPath = await createChessRoom(page, { chaos: true })
+  await page.getByRole('button', { name: 'Sentar' }).first().click()
+  const friendContext = await newPlayer(browser, testInfo)
+  const friend = await friendContext.newPage()
+  const friendName = await signInAsGuest(friend)
+  await friend.goto(roomPath)
+  await friend.getByRole('button', { name: 'Sentar' }).first().click()
+  await expect(page.getByText(friendName)).toBeVisible()
+  await page.getByRole('button', { name: 'Começar', exact: true }).click()
+  await Promise.all([tableReady(page), tableReady(friend)])
+  const white = (await page.locator('.chess-me .what').textContent())?.trim() === 'Branco' ? page : friend
+  const black = white === page ? friend : page
+  await expect(white.locator('.chess-plaque')).toHaveCount(2)
+  await expect(black.locator('.chess-plaque')).toHaveCount(2)
+  // black reads a card while white thinks: the whole rule, and why it waits
+  await black.locator('.chess-plaque-read').first().click()
+  const rule = black.getByRole('dialog')
+  await expect(rule).toContainText('A carta entra na sua vez, antes do lance')
+  await expect(rule.getByRole('button', { name: 'Jogar', exact: true })).toHaveCount(0)
+  await rule.getByRole('button', { name: 'Fechar' }).click()
+  const played: string[] = []
+  for (let n = 0; n < 6; n++) for (const side of [white, black]) {
+    for (let card = await playACard(side); card !== null; card = await playACard(side)) {
+      played.push(card)
+      // the other side sees whose card it was, and its book has it too
+      await expect(book(side === white ? black : white).getByRole('listitem').filter({ hasText: card }).first()).toBeAttached()
+    }
+    await playOneMove(side)
+    // a Pressa asks for a second move, unless the first gave check: it is left out here
+    const other = side === white ? black : white, stop = side.getByRole('button', { name: 'Encerrar a vez' })
+    await expect(async () => {
+      if (await stop.count()) await stop.click()
+      await expect(other.locator('.chess-me .status')).toHaveText('Sua vez', { timeout: 500 })
+    }).toPass()
+    // Bug found while testing (24/12/2026): on the phone, the name of whoever played a card pushed the
+    // cartouche over the corner's buttons.
+    await expectHudClear(side)
+    await expectHudClear(other)
+  }
+  expect(played.length, played.join(', ')).toBeGreaterThanOrEqual(4)
+  testInfo.annotations.push({ type: 'cards', description: played.join(', ') })
   await friendContext.close()
 })

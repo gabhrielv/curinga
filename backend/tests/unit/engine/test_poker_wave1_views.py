@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from app.engine.catalog import WAVE1_CATALOG
+from app.engine.catalog import CATALOG
 from app.engine.core.types import Fact
 from app.engine.events.catalog import upgraded
 from app.engine.events.modes import EventsMode
@@ -15,7 +15,7 @@ from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action, Phase, PokerState
 from tests.unit.engine.poker_helpers import rig, table
 
-RW = PokerRules(WAVE1_CATALOG)
+RW = PokerRules(CATALOG)
 ON = EventsMode.RANDOM
 
 

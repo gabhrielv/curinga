@@ -2,9 +2,10 @@
 
 Every kind of move, chaos effect and ending the table must tell is played here on the real engine,
 and the views one seat receives after each action are written down: the table's controller is
-tested on exactly what the server sends. ``views.json`` holds what the rooms play now (rules
-version 10) and ``cards.json`` the ten cards of version 11. ``cards/deck.json`` lists those cards as
-the engine has them: the table reads each one's rarity there. Run from backend/:
+tested on exactly what the server sends. ``cards.json`` holds the ten chaos cards, and
+``cards/deck.json`` lists those cards as the engine has them: the table reads each one's rarity
+there. ``views.json`` holds plain chess and the three cards of rules version 10, as that version
+sent them; it is not written here again until the table stops reading them. Run from backend/:
 
     uv run python -m scripts.chess_view_fixtures [--check]
 
@@ -21,22 +22,17 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from app.engine.catalog import CATALOG
 from app.engine.chess.board import from_fen, square
 from app.engine.chess.cards import CHESS_DECK
-from app.engine.chess.events import FOG, ICE, LAVA
-from app.engine.chess.rules import ChessRules, position_key
-from app.engine.chess.rules11 import ChessRules11
-from app.engine.chess.state import Action, ChessConfig, ChessState, HandRule, Offer
+from app.engine.chess.rules import ChessRules
+from app.engine.chess.state import Action, ChessConfig, ChessState, Offer
 from app.engine.chess.turns import BLOCKS, TABLE_STEPS
-from app.engine.events.catalog import ActiveEvent
 from app.engine.events.modes import EventsMode
 
 CHESS = Path(__file__).resolve().parents[2] / "frontend/src/games/chess"
 OUT, CARDS = CHESS / "fixtures/views.json", CHESS / "fixtures/cards.json"
 DECK = CHESS / "cards/deck.json"
 R = ChessRules()
-R11 = ChessRules11()
 SEED = bytes(16)
 
 
@@ -59,32 +55,17 @@ class Game:
             self.act(Action("move", seat, square(text[:2]), square(text[2:4]), text[4:]))
         return self
 
-    def announce(self, card_id: str, owner: int | None = None, **params: Any) -> Game:
-        """Puts an event in line, as the chaos clock would (the next view shows it announced)."""
-        event = ActiveEvent(card_id, params, owner, CATALOG.get(card_id).duration)
-        scheduler = replace(self.state.scheduler, pending=(*self.state.scheduler.pending, event))
-        self.state = replace(self.state, scheduler=scheduler)
-        self.views.append(R.view(self.state, self.seat))
-        return self
-
 
 def start(seat: int = 0, *, fen: str | None = None, **config: Any) -> Game:
     state = R.setup(ChessConfig(white=0, **config), SEED)
     if fen:
         pos = from_fen(fen)
-        state = replace(state, pos=pos, seen=(position_key(pos, state.scheduler),))
+        state = replace(state, pos=pos)
+        state = replace(state, seen=(R._key(state),))
     return Game(state, seat)
 
 
-def quiet(game: Game) -> Game:
-    """No random announcement in the way (the chaos clock stays out)."""
-    game.state = replace(game.state, scheduler=replace(game.state.scheduler, pool=()))
-    return game
-
-
 CASTLES = "r3k2r/pppqbppp/2np1n2/4p3/4P3/2NP1N2/PPPQBPPP/R3K2R w KQkq - 0 1"
-TERRAIN = ["a4", "b5", "c6", "h3"]
-SHUFFLE = "e1d1 e8d8 d1e1 d8e8 e1d1 e8d8 d1e1 d8e8 e1d1 e8d8"
 
 
 def _draw() -> Game:
@@ -119,70 +100,17 @@ SCENARIOS: dict[str, Callable[[], Game]] = {
     "forfeit": lambda: start().mv("e2e4").act(Action("forfeit", 1)),
     "takeback": lambda: start(takeback_seats=(0,)).mv("e2e4 e7e5").act(Action("takeback", 0)),
     "as_black": lambda: start(1).mv("d2d4 g8f6 c2c4"),
-    "ice_slide": lambda: (
-        quiet(start(fen="4k3/8/8/8/8/8/8/R3K3 w - - 0 1"))
-        .announce(ICE, squares=TERRAIN)
-        .mv("e1d1 e8d8 a1a4")
-    ),
-    "ice_knock_out": lambda: (
-        quiet(start(fen="4k3/8/8/n7/8/8/8/R3K3 w - - 0 1"))
-        .announce(ICE, squares=TERRAIN)
-        .mv("e1d1 e8d8 a1a4")
-    ),
-    "ice_holds_and_melts": lambda: (
-        quiet(start(fen="4k3/8/8/8/R7/8/8/4K3 w - - 0 1"))
-        .announce(ICE, squares=TERRAIN)
-        .mv(SHUFFLE)
-    ),
-    "lava_burns": lambda: (
-        quiet(start(fen="r3k3/8/8/8/8/8/8/R3K3 w - - 0 1"))
-        .announce(LAVA, squares=TERRAIN)
-        .mv("e1d1 e8d8 a1a4 d8c8 d1c1 c8b8")
-    ),
-    # black's rook leaves the Lava on the turn white's burns there
-    "lava_escape_while_other_burns": lambda: (
-        quiet(start(fen="1r2k3/8/8/8/8/8/8/R3K3 w - - 0 1"))
-        .announce(LAVA, squares=TERRAIN)
-        .mv("e1d1 e8d8 a1a4 b8b5 d1c1 b5b8")
-    ),
-    "lava_escape": lambda: (
-        quiet(start(fen="r3k3/8/8/8/8/8/8/R3K3 w - - 0 1"))
-        .announce(LAVA, squares=TERRAIN)
-        .mv("e1d1 e8d8 a1a4 d8c8 a4a2 c8b8")
-    ),
-    "fog_drawn_black_sees": lambda: quiet(start(1)).announce(FOG).mv("e2e4 d7d5 e4d5 g8f6"),
-    "fog_drawn_white_sees": lambda: quiet(start(0)).announce(FOG).mv("e2e4 d7d5 e4d5 g8f6"),
-    "fog_by_my_card": lambda: quiet(start(0)).announce(FOG, owner=0).mv("e2e4 e7e5 g1f3 b8c6"),
-    "card_by_white": lambda: (
-        quiet(start(events_mode=EventsMode.RANDOM, hand=HandRule.ICE, hand_seats=(0, 1)))
-        .act(Action("play_card", 0, index=0))
-        .mv("g1f3 g8f6 b1c3")
-    ),
-    "card_by_black": lambda: (
-        quiet(start(events_mode=EventsMode.RANDOM, hand=HandRule.ICE, hand_seats=(0, 1)))
-        .mv("g1f3")
-        .act(Action("play_card", 1, index=0))
-        .mv("g8f6 b1c3 b8c6")
-    ),
-    "deal": lambda: _deal(),
     "no_clock": lambda: start(clock_ms=0).mv("e2e4 e7e5"),
 }
 
 
-def _deal() -> Game:
-    game = quiet(start(events_mode=EventsMode.RANDOM, hand=HandRule.DEAL, hand_seats=(0, 1)))
-    game.state = replace(game.state, scheduler=replace(game.state.scheduler, turn=14))
-    game.views[-1] = R.view(game.state, game.seat)
-    return game.mv("g1f3 g8f6")
-
-
-# ------------------------------------------------------------------ the ten cards (version 11)
+# ------------------------------------------------------------------ the ten cards
 class CardGame:
-    """One scenario of version 11, from a position and the two hands. The table draws nothing by
+    """One scenario of the cards, from a position and the two hands. The table draws nothing by
     itself, unless the scenario is about that."""
 
     def __init__(self, fen: str, seat: int = 0, *, draws: bool = False, **hands: str) -> None:
-        state = R11.setup(ChessConfig(white=0, events_mode=EventsMode.RANDOM), SEED)
+        state = R.setup(ChessConfig(white=0, events_mode=EventsMode.RANDOM), SEED)
         white, black = (
             tuple(f"chess.{name}" for name in hands.get(side, "").split())
             for side in ("white", "black")
@@ -194,30 +122,30 @@ class CardGame:
             chaos_steps=TABLE_STEPS if draws else -TABLE_STEPS * 100,
         )
         # as if the turn had just begun here
-        self.state = R11._mark_turn(replace(state, seen=(R11._key(state),)))
+        self.state = R._mark_turn(replace(state, seen=(R._key(state),)))
         self.seat = seat
-        self.views: list[dict[str, Any]] = [R11.view(self.state, seat)]
+        self.views: list[dict[str, Any]] = [R.view(self.state, seat)]
 
     def act(self, action: Action) -> CardGame:
-        self.state = R11.apply(self.state, action).state
-        self.views.append(R11.view(self.state, self.seat))
+        self.state = R.apply(self.state, action).state
+        self.views.append(R.view(self.state, self.seat))
         return self
 
     def mv(self, moves: str) -> CardGame:
         for text in moves.split():
-            seat = R11.seat_to_move(self.state)
+            seat = R.seat_to_move(self.state)
             self.act(Action("move", seat, square(text[:2]), square(text[2:4]), text[4:]))
         return self
 
     def play(self, name: str, squares: str = "") -> CardGame:
         """The side to move plays a card of its hand, on these squares."""
-        seat = R11.seat_to_move(self.state)
+        seat = R.seat_to_move(self.state)
         index = self.state.hands[seat].index(f"chess.{name}")
         chosen = tuple(square(text) for text in squares.split())
         return self.act(Action("play_card", seat, index=index, squares=chosen))
 
     def choose(self, index: int) -> CardGame:
-        return self.act(Action("choose", R11.seat_to_move(self.state), index=index))
+        return self.act(Action("choose", R.seat_to_move(self.state), index=index))
 
 
 ROOKS = "r3k3/8/8/8/8/8/8/R3K3 w - - 0 1"
@@ -325,12 +253,12 @@ def _new_pieces() -> CardGame:
         (Offer(square("a1"), "c", 3), "a1b3 h7h6"),
         (Offer(square("b7"), "a", 3), "b7d6 b3c5 d6c5"),
     ):
-        if R11.seat_to_move(game.state) == 0 and offer.to == "a":
+        if R.seat_to_move(game.state) == 0 and offer.to == "a":
             game.mv("h2h3")
         game.play("metamorphosis")
         *others, effect = game.state.effects
         game.state = replace(game.state, effects=(*others, replace(effect, offers=(offer,))))
-        game.views[-1] = R11.view(game.state, game.seat)
+        game.views[-1] = R.view(game.state, game.seat)
         game.choose(0).mv(moves)
     return game
 
@@ -363,7 +291,6 @@ def _deck() -> str:
 
 
 FILES: dict[Path, Callable[[], str]] = {
-    OUT: lambda: _recorded(SCENARIOS),
     CARDS: lambda: _recorded(CARD_SCENARIOS),
     DECK: _deck,
 }

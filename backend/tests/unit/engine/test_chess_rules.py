@@ -1,5 +1,5 @@
 """The chess match: colours, the clock, moves and their history, every ending, takebacks, draw
-offers, the event-turn boundary and the views (spec F3 §3, §5)."""
+offers and the views (spec F3 §3, §5)."""
 
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ from dataclasses import replace
 import pytest
 
 from app.engine.chess.board import BLACK, WHITE, from_fen, square
-from app.engine.chess.events import ICE
-from app.engine.chess.rules import ChessRules, position_key
-from app.engine.chess.state import Action, ChessConfig, ChessState, HandRule, Phase, Result
+from app.engine.chess.rules import ChessRules
+from app.engine.chess.state import Action, ChessConfig, ChessState, Phase, Result
 from app.engine.core.types import EngineError
 from app.engine.events.modes import EventsMode
+from tests.unit.engine.chess_helpers import settle
 
 R = ChessRules()
 SEED = bytes(16)
@@ -35,9 +35,7 @@ def play(state: ChessState, moves: str) -> ChessState:
 
 
 def at(fen: str, **config: object) -> ChessState:
-    state = game(**config)
-    pos = from_fen(fen)
-    return replace(state, pos=pos, seen=(position_key(pos, state.scheduler),))
+    return settle(R, replace(game(**config), pos=from_fen(fen)))
 
 
 # ------------------------------------------------------------------------------------- setup
@@ -47,10 +45,9 @@ def test_the_seed_draws_who_plays_white_unless_the_room_says() -> None:
     assert R.setup(ChessConfig(white=1), SEED).colors == (BLACK, WHITE)
 
 
-def test_setup_starts_both_clocks_and_a_slow_chaos_clock() -> None:
+def test_setup_starts_both_clocks() -> None:
     state = game(clock_ms=300_000, increment_ms=3_000)
     assert state.clocks == (300_000, 300_000) and state.phase is Phase.PLAYING
-    assert (state.scheduler.clock_steps, state.scheduler.grace) == (20, 5)
     assert R.pending_seats(state) == (0,)
 
 
@@ -223,42 +220,15 @@ def test_only_a_takeback_seat_may_take_back() -> None:
         R.apply(state, Action("takeback", 1))
 
 
-# -------------------------------------------------------------------------- the boundary
-def test_one_event_turn_is_one_full_move() -> None:
-    state = play(game(), "e2e4")
-    assert state.scheduler.turn == 0
-    state = play(state, "e7e5")
-    assert state.scheduler.turn == 1
-    state = play(state, "g1f3 b8c6")
-    assert state.scheduler.turn == 2
-
-
-def test_chaos_cards_are_played_on_my_turn_before_i_move() -> None:
-    config = ChessConfig(
-        white=0, events_mode=EventsMode.RANDOM, hand=HandRule.ICE, hand_seats=(0, 1)
-    )
-    state = R.setup(config, SEED)
-    assert state.hands == ((ICE,), (ICE,))
-    assert R.playable_indices(state, 0) == (0,) and R.playable_indices(state, 1) == ()
-    with pytest.raises(EngineError):
-        R.apply(state, Action("play_card", 1, index=0))
-    state = R.apply(state, Action("play_card", 0, index=0)).state
-    assert state.hands[0] == () and [e.card_id for e in state.scheduler.pending] == [ICE]
-    assert R.seat_to_move(state) == 0  # playing a card spends no move
-    state = R.apply(state, Action("move", 0, square("e2"), square("e4"))).state
-    state = R.apply(state, Action("move", 1, square("e7"), square("e5"))).state
-    assert [e.card_id for e in state.scheduler.active] == [ICE]
-
-
 # ------------------------------------------------------------------------------------ views
 def test_views_show_my_moves_only_and_never_a_chaos_hand() -> None:
-    state = game(events_mode=EventsMode.RANDOM, hand=HandRule.DEAL, hand_seats=(0, 1))
+    state = game(events_mode=EventsMode.RANDOM)
     mine = R.view(state, 0)
     assert mine["board"][:8] == "rnbqkbnr" and mine["board"][-8:] == "RNBQKBNR"
     assert len(mine["you"]["moves"]) == 20 and mine["you"]["color"] == "white"
     assert R.view(state, 1)["you"]["moves"] == []
     assert all(seat["chaos_hand"] is None for seat in mine["seats"])
-    assert len(mine["you"]["chaos_hand"]) == 1 and mine["seats"][1]["chaos_hand_size"] == 1
+    assert len(mine["you"]["chaos_hand"]) == 2 and mine["seats"][1]["chaos_hand_size"] == 2
     assert R.view(state, None)["you"] is None
 
 

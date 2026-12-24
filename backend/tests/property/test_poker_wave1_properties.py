@@ -7,7 +7,7 @@ from hypothesis import event, given, settings
 from hypothesis import strategies as st
 
 from app.engine.bots.poker import ROTATION, decide
-from app.engine.catalog import WAVE1_CATALOG
+from app.engine.catalog import CATALOG
 from app.engine.core.rng import Rng
 from app.engine.events.catalog import upgraded
 from app.engine.events.modes import EventsMode
@@ -15,8 +15,8 @@ from app.engine.poker.events import GAG
 from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import HAND_CAP, Action, Phase, PokerConfig, PokerState
 
-RW = PokerRules(WAVE1_CATALOG)
-BASE = tuple(card.id for card in WAVE1_CATALOG.for_game("poker"))
+RW = PokerRules(CATALOG)
+BASE = tuple(card.id for card in CATALOG.for_game("poker"))
 HAND_CARDS = BASE + tuple(upgraded(card) for card in BASE)
 MAX_ACTIONS = 20_000
 NO_LIMIT_HANDS = 40  # a match with no hand limit is followed this far
