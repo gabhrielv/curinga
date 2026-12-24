@@ -30,7 +30,7 @@ export const WORDS: Words = {
   capture: () => 'capture', againstMe: () => 'against me', felled: (q, mine) => (mine ? (q.type === 'amazon' ? 'Amazona!' : 'Dama!') : 'queen lost'), check: 'Xeque',
   promoted: () => 'promoted', landed: () => 'landed', burned: () => 'burned', slid: () => 'slid', held: () => 'held', freed: () => 'freed',
   fog: 'fog', myFog: 'my fog', seal: 'seal', mate: 'Xeque-mate',
-  event: (kind, how) => `${how}:${kind}`,
+  event: (kind, how) => `${how}:${kind}`, note: ({ seat, id }) => ({ text: id, who: String(seat) }),
   end: (reason, winner, me) => ({ stamp: `stamp:${reason}`, why: `${reason}:${winner === null ? 'draw' : winner === me ? 'won' : 'lost'}` }),
   moveSaid: (_c, san) => san,
 }

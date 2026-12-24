@@ -109,6 +109,9 @@
   box-shadow: inset 0 0 0 8px rgb(20 3 7 / .55), inset 0 0 0 9.5px #b8902e, inset 0 0 0 10.5px rgb(0 0 0 / .55), 0 0 0 1px #110205, 0 26px 60px rgb(0 0 0 / .7); }
 .chess-panel h2 { font-family: var(--font-display); font-weight: 400; font-size: 1.8rem; color: var(--color-gold-light); margin: 0 0 14px; line-height: 1.1; text-shadow: 0 2px 0 rgb(0 0 0 / .45); }
 .chess-promos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+/* the piece a card added stands on a row of its own, first */
+.chess-promo[data-card] { grid-column: 1 / -1; grid-auto-flow: column; justify-content: center; align-items: center; gap: 14px; }
+.chess-promo[data-card] span:last-child { font-size: 1.35rem; }
 .chess-promo { display: grid; justify-items: center; gap: 4px; padding: 8px 4px 10px; border-radius: 6px; cursor: pointer; border: 0;
   background: linear-gradient(180deg, #17040a, #2a0811); box-shadow: inset 0 2px 5px rgb(0 0 0 / .7), 0 0 0 1px rgb(212 175 55 / .38); }
 .chess-promo:hover, .chess-promo:focus-visible { background: linear-gradient(180deg, #2a0811, #3d0d19); }
@@ -179,17 +182,33 @@
   grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
   border: 10px solid #111; box-shadow: 0 0 0 2px #b8902e, 0 20px 50px rgb(0 0 0 / .6); }
 .chess-flat button { border: 0; padding: 0; display: grid; place-items: center; font-size: clamp(1.4rem, 6vmin, 3rem); line-height: 1; cursor: pointer; position: relative; }
-.chess-flat .light { background: #c9b27a; }
-.chess-flat .dark { background: #163428; }
+.chess-flat .light { background-color: var(--sq-light, #c9b27a); transition: background-color .5s; }
+.chess-flat .dark { background-color: var(--sq-dark, #163428); transition: background-color .5s; }
 .chess-flat .w { color: #fdfbf6; text-shadow: 0 1px 0 #000, 0 0 3px #000; }
 .chess-flat .b { color: #0b0b0e; text-shadow: 0 0 2px #f3dd92; }
 .chess-flat .sel { box-shadow: inset 0 0 0 4px var(--color-gold-light); }
 .chess-flat .dest::after { content: ""; position: absolute; width: 26%; height: 26%; border-radius: 50%; background: rgb(243 221 146 / .75); }
 .chess-flat .lava { background-image: radial-gradient(circle, #ff7a1a 0 35%, #8a1a04 70%); }
 .chess-flat .ice { background-image: linear-gradient(135deg, #d8ecff, #8fb7d8); }
+.chess-flat .wall { background-image: linear-gradient(#b8902e, #b8902e), repeating-linear-gradient(90deg, #6d6a61 0 22%, transparent 22% 39%), linear-gradient(#57544c, #35332e);
+  background-size: 76% 6%, 76% 20%, 76% 52%; background-position: 50% 42%, 50% 24%, 50% 78%; background-repeat: no-repeat; }
+.chess-flat .crowned::before { content: "♛"; position: absolute; left: 6%; bottom: 4%; font-size: .5em; line-height: 1; color: var(--color-chaos-mint); text-shadow: 0 0 2px #000, 0 0 2px #000; }
 .chess-flat .ann { outline: 2px dashed var(--color-chaos-mint); outline-offset: -4px; }
+/* what a chaos card has on a square, whatever the card: a mint light on the piece or the ground, and the turns left */
+.chess-flat .worn .piece { text-shadow: 0 0 5px var(--color-chaos-mint), 0 0 12px var(--color-chaos-mint), 0 1px 0 #000; }
+.chess-flat .marked:not(.lava, .ice, .wall):not(:has(.piece)) { background-image: radial-gradient(circle, color-mix(in srgb, var(--color-chaos-mint) 55%, transparent), transparent 70%); }
+.chess-flat .turns { position: absolute; right: 0; bottom: 0; min-width: 1.35em; padding: .2em .25em .1em; border-radius: 6px 0 0 0; background: var(--color-chaos-ink); color: var(--color-chaos-mint);
+  font: 700 clamp(.75rem, 1.9vmin, .95rem)/1 var(--font-body); text-align: center; text-shadow: none; }
+/* the knight's head with the top of the other piece */
+.piece.topped { position: relative; display: inline-block; }
+.piece.topped i { position: absolute; left: 50%; top: -.34em; transform: translateX(-42%); font-size: .56em; font-style: normal; }
+.chess-promo .piece { font-size: 2.6rem; line-height: 1; }
+.chess-promo .w { color: #fdfbf6; text-shadow: 0 1px 0 #000; }
+.chess-promo .b { color: #0b0b0e; text-shadow: 0 0 2px #f3dd92; }
 .chess-flat [data-last] { box-shadow: inset 0 0 0 999px rgb(243 221 146 / .28); }
 .chess-flat [data-check] { background-image: radial-gradient(circle, rgb(255 70 50 / .85) 0 30%, rgb(140 20 20 / .0) 72%); }
+/* a short phone: the board stays below the other side's plate */
+.chess-table[data-flat][data-phone] .chess-flat { top: max(50%, calc(152px + min(46vw, 35vh))); }
 /* desktop: the board leaves the cartouche and the other side's plate above it, mine below, the book beside */
 .chess-table[data-flat]:not([data-phone]) .chess-flat { top: 168px; transform: translateX(-50%); width: min(56vw, calc(100dvh - 168px - 84px)); }
 .chess-table[data-flat]:not([data-phone]) .chess-ph-clock { display: block; flex: none; font-family: var(--font-display); font-weight: 400; font-size: 1.35rem; line-height: 1; color: #8f8772;

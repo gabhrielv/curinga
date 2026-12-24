@@ -1063,6 +1063,7 @@
       "noEvents": "No events\nyet",
       "after": "move {{n}}",
       "label": "Score book with the moves and the chaos events",
+      "table": "Table",
       "review": "Review",
       "analysing": "analysing…",
       "whiteChance": "white's chance",
@@ -1176,12 +1177,15 @@
     },
     "fogSquare": "{{square}}, in the Fog",
     "terrain": {
-      "lava": "Lava",
-      "ice": "Ice",
-      "annLava": "Lava announced",
-      "annIce": "Ice announced",
       "held": "held by the Ice",
-      "burning": "burning"
+      "burning": "burning",
+      "promotes_w": "white pawns promote here",
+      "promotes_b": "black pawns promote here"
+    },
+    "mark": {
+      "on_one": "{{card}} for {{count}} more turn",
+      "on_other": "{{card}} for {{count}} more turns",
+      "next": "{{card}} next turn"
     },
     "loadFailed": "The table did not load. Reload the page to play.",
     "reload": "Reload",
@@ -1222,8 +1226,8 @@
       "line": "No capture or check, or end your turn",
       "end": "End my turn"
     },
-    "back_one": "Turns back into a {{piece}} in {{count}} turn",
-    "back_other": "Turns back into a {{piece}} in {{count}} turns",
+    "back_one": "turns back into a {{piece}} in {{count}} turn",
+    "back_other": "turns back into a {{piece}} in {{count}} turns",
     "saving": {
       "name": "Checkmate, with a way out",
       "line": "Only {{card}} saves the king"

@@ -24,9 +24,9 @@ describe('the score book as text (the flat board, and screen readers on the 3D t
 
   it('lists the chaos with the move it came after, or says there was none', () => {
     const view = SCENARIOS.card_by_white.views.at(-1)!
-    const { rerender } = render(<BookText view={view} events={[{ kind: 'ice', how: 'card', after: 0 }, { kind: 'ice', how: 'opened', after: 1 }]} analysis={null} verified={null} />)
+    const { rerender } = render(<BookText view={view} events={[{ text: 'Carta: Gelo', after: 0 }, { text: 'Escudo', who: 'Pretas', after: 1 }]} analysis={null} verified={null} />)
     const items = within(book()).getAllByRole('listitem').map((li) => li.textContent)
-    expect(items).toEqual(['Carta: Gelo lance 1', 'Gelo formou lance 2'])
+    expect(items).toEqual(['Carta: Gelo lance 1', 'Escudo Pretas · lance 2'])
     rerender(<BookText view={view} events={[]} analysis={null} verified={null} />)
     expect(within(book()).getByText('Nenhum evento ainda')).toBeInTheDocument()
   })

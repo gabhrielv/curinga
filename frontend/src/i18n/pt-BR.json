@@ -1063,6 +1063,7 @@
       "noEvents": "Nenhum evento\nainda",
       "after": "lance {{n}}",
       "label": "Caderno com as jogadas e os eventos de caos",
+      "table": "Mesa",
       "review": "Análise",
       "analysing": "analisando…",
       "whiteChance": "chance das brancas",
@@ -1176,12 +1177,15 @@
     },
     "fogSquare": "{{square}}, na Névoa",
     "terrain": {
-      "lava": "Lava",
-      "ice": "Gelo",
-      "annLava": "Lava anunciada",
-      "annIce": "Gelo anunciado",
       "held": "presa no Gelo",
-      "burning": "queimando"
+      "burning": "queimando",
+      "promotes_w": "peão branco promove aqui",
+      "promotes_b": "peão preto promove aqui"
+    },
+    "mark": {
+      "on_one": "{{card}} por mais {{count}} turno",
+      "on_other": "{{card}} por mais {{count}} turnos",
+      "next": "{{card}} no próximo turno"
     },
     "loadFailed": "A mesa não carregou. Recarregue a página para jogar.",
     "reload": "Recarregar",
@@ -1222,8 +1226,8 @@
       "line": "Sem captura nem xeque, ou encerre a vez",
       "end": "Encerrar a vez"
     },
-    "back_one": "Volta a ser {{piece}} em {{count}} turno",
-    "back_other": "Volta a ser {{piece}} em {{count}} turnos",
+    "back_one": "volta a ser {{piece}} em {{count}} turno",
+    "back_other": "volta a ser {{piece}} em {{count}} turnos",
     "saving": {
       "name": "Xeque-mate, com uma saída",
       "line": "Só {{card}} salva o rei"

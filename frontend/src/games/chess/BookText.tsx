@@ -1,16 +1,14 @@
 import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChessAnalysis, ChessView } from '../../net/protocol'
-import { bookMoves, endWords, eventWords, score, type BookEvent } from './book'
+import { bookMoves, endWords, noteBy, score, type BookNote } from './book'
 import { reviewLines } from './hud'
 import { openingFamily } from './openings'
 
-export type LoggedEvent = BookEvent & { after: number }
-
 export interface BookTextProps {
   view: ChessView
-  /** The chaos noted so far, with the move row each came after. */
-  events: LoggedEvent[]
+  /** The chaos noted so far. */
+  events: BookNote[]
   analysis: ChessAnalysis | null
   verified: boolean | null
   className?: string
@@ -59,7 +57,7 @@ export const BookText = memo(function BookText({ view, events, analysis, verifie
       {events.length
         ? (
           <ul className="chess-bt-list">
-            {events.map((e, i) => <li key={i}>{eventWords(t, e.kind, e.how)} <span className="chess-bt-faint">{t('chess.book.after', { n: e.after + 1 })}</span></li>)}
+            {events.map((e, i) => <li key={i}>{e.text} <span className="chess-bt-faint">{noteBy(t, e)}</span></li>)}
           </ul>
         )
         : <p className="chess-bt-faint">{t('chess.book.noEvents').replace('\n', ' ')}</p>}

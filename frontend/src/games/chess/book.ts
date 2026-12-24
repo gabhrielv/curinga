@@ -2,8 +2,10 @@
  * the chaos it notes between two views and the words of the end. The table inks it on the book
  * model; the flat board writes the same book as text. */
 
-import type { ChessView } from '../../net/protocol'
+import type { ChessPlayView, ChessView } from '../../net/protocol'
+import { cardWords } from './cards/deck'
 import { san } from './notation'
+import type { TableView } from './tableView'
 
 export type Side = 'w' | 'b'
 export type Translate = (key: string, vars?: Record<string, unknown>) => string
@@ -15,19 +17,44 @@ export interface BookMoves {
   hidden: Set<string>
 }
 
+/** The row each move is written on: white's opens one and black's closes it, so the two of a Pressa take two. */
+function rowsOf(colors: string[]): number[] {
+  let row = -1, open = false
+  return colors.map((color) => {
+    if (color === 'white' || !open) row++
+    open = color === 'white'
+    return row
+  })
+}
+
 export function bookMoves(view: Pick<ChessView, 'history'>, locale: string): BookMoves {
-  const rows: BookMoves['rows'] = [], hidden = new Set<string>()
-  for (const ply of view.history) {
-    const text = san(ply, locale)
-    if (ply.color === 'white') rows.push([text, null])
-    else {
-      const row = rows[rows.length - 1]
-      if (!row || row[1] !== null) rows.push([null, text]); else row[1] = text
-    }
-    if (ply.hidden) hidden.add(rows.length - 1 + ':' + (ply.color === 'white' ? 0 : 1))
-  }
+  const rows: BookMoves['rows'] = [], hidden = new Set<string>(), at = rowsOf(view.history.map((ply) => ply.color))
+  view.history.forEach((ply, i) => {
+    const row = at[i]!, side = ply.color === 'white' ? 0 : 1
+    rows[row] ??= [null, null]
+    rows[row][side] = san(ply, locale)
+    if (ply.hidden) hidden.add(row + ':' + side)
+  })
   return { rows, hidden }
 }
+
+/** A line of the book's chaos: the card, whose it was, and the row of the move it goes with. */
+export interface BookNote { after: number; text: string; who?: string }
+
+/** Every card played so far, with the row of the move it was played at (that move may still be to come). */
+export function chaosNotes(view: Pick<TableView, 'plays' | 'history' | 'colors' | 'to_act'>): { play: ChessPlayView; after: number }[] {
+  return view.plays.map((play) => {
+    const mover = view.history[play.ply]?.color ?? view.colors[play.seat ?? view.to_act ?? 0] ?? 'white'
+    return { play, after: rowsOf([...view.history.slice(0, play.ply).map((ply) => ply.color), mover]).at(-1)! }
+  })
+}
+
+/** A card played as the book says it: its name, and whose it was. */
+export function noteWords(t: Translate, view: Pick<ChessView, 'colors'>, play: Pick<ChessPlayView, 'id' | 'seat'>): Required<Omit<BookNote, 'after'>> {
+  return { text: cardWords(t, play.id).name, who: t(`chess.book.${play.seat === null ? 'table' : view.colors[play.seat]}`) }
+}
+/** The small line under a note: "Brancas · lance 3". */
+export const noteBy = (t: Translate, { who, after }: BookNote): string => [who, t('chess.book.after', { n: after + 1 })].filter(Boolean).join(' · ')
 
 export type ChaosKind = 'lava' | 'ice' | 'fog'
 export interface BookEvent { kind: ChaosKind; how: 'opened' | 'card' | 'mine' }

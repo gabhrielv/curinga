@@ -55,6 +55,19 @@ describe('choosing the squares of a card', () => {
     expect(sent).toEqual([{ kind: 'play_card', index: 0, squares: ['e5', 'b4', 'e4', 'h6'] }])
   })
 
+  it('chooses with the keyboard alone: arrows between the squares, Enter to take one out and put another in', async () => {
+    const { sent, user } = await table(at('three_cards', 0))
+    play('Lava').focus()
+    await user.keyboard('{Enter}')
+    square(/^e4, /).focus()
+    await user.keyboard('{Enter}{ArrowUp}{ArrowRight}')
+    expect(document.activeElement).toHaveAttribute('data-square', 'f5')
+    await user.keyboard('{Enter}')
+    button('Confirmar').focus()
+    await user.keyboard('{Enter}')
+    expect(sent).toEqual([{ kind: 'play_card', index: 0, squares: ['b5', 'e5', 'b4', 'f5'] }])
+  })
+
   it('no piece moves while I choose', async () => {
     const { sent, user } = await table(at('three_cards', 0))
     await user.click(play('Lava'))
@@ -274,5 +287,17 @@ describe('a piece that is something else for a time', () => {
     const { user } = await table(at('new_pieces', 8))
     await user.click(square(/^b3/))
     await waitFor(() => expect(cartouche()).not.toHaveTextContent('Volta a ser'), { timeout: 4500 })
+  })
+})
+
+describe('what a card adds to a promotion', () => {
+  it('offers the Amazona first, then the usual four, and sends the one picked', async () => {
+    const { sent, user } = await table(at('mutation_promotes', 1))
+    await user.click(square(/^a7, /))
+    await user.click(square(/^a8, /))
+    const sheet = screen.getByRole('dialog', { name: 'Promover o peão a' })
+    expect(within(sheet).getAllByRole('button').map((b) => b.lastElementChild?.textContent ?? b.textContent)).toEqual(['Amazona', 'Dama', 'Torre', 'Bispo', 'Cavalo', 'Cancelar'])
+    await user.click(within(sheet).getByRole('button', { name: 'Amazona' }))
+    expect(sent).toEqual([{ kind: 'move', from: 'a7', to: 'a8', promotion: 'z' }])
   })
 })
