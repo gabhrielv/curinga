@@ -1,7 +1,8 @@
 import { memo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChessView } from '../../net/protocol'
-import { squareLabel } from './squares'
+import type { Choice } from './cards/chooser'
+import { choiceMark, squareLabel } from './squares'
 
 const FILES = 'abcdefgh'
 
@@ -13,6 +14,8 @@ export interface KeySquaresProps {
   view: ChessView
   /** The lifted piece's drawn square and its moves ("f:r"). */
   selection: { sq: string; dests: Set<string> } | null
+  /** What is being chosen on the board. */
+  choice?: Choice | null
   onTap: (square: [number, number]) => void
 }
 
@@ -21,7 +24,7 @@ export interface KeySquaresProps {
  * named from the server's view (not from the scene, which may still be moving), one stop in the tab
  * order and the arrows between squares (up is towards the other side).
  */
-export const KeySquares = memo(function KeySquares({ squares, view, selection, onTap }: KeySquaresProps) {
+export const KeySquares = memo(function KeySquares({ squares, view, selection, choice = null, onTap }: KeySquaresProps) {
   const { t } = useTranslation()
   const black = view.you?.color === 'black'
   const real = (f: number, r: number) => (black ? FILES[7 - f]! + (8 - r) : FILES[f]! + (r + 1))
@@ -42,7 +45,7 @@ export const KeySquares = memo(function KeySquares({ squares, view, selection, o
     <div ref={group} className="chess-squares" role="group" aria-label={t('chess.squares')}>
       {squares.map((s) => {
         const k = s.f + ':' + s.r
-        const mark = selection?.sq === k ? 'selected' : selection?.dests.has(k) ? 'dest' : undefined
+        const mark = choice ? choiceMark(choice, real(s.f, s.r)) : selection?.sq === k ? 'selected' : selection?.dests.has(k) ? 'dest' : undefined
         return (
           <button key={k} type="button" className="chess-sq" data-f={s.f} data-r={s.r} tabIndex={k === focus ? 0 : -1}
             aria-label={squareLabel(view, real(s.f, s.r), t, mark)}

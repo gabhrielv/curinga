@@ -10,6 +10,7 @@ import views from '../fixtures/views.json'
 import type { BakeType } from '../render/bake'
 import type { Sprite } from '../render/Renderer'
 import { ChessScene, type SceneHud } from './Scene'
+import type { TableView } from '../tableView'
 import { KIND_TYPE, type Color, type PieceType } from './state'
 import { TableController, type Words } from './sync'
 
@@ -54,10 +55,15 @@ export interface Table {
   hud: ReturnType<typeof makeHud>
   sent: ActionPayload[]
   staging: boolean[]
+  /** The squares tapped while something was chosen. */
+  chosen: string[]
+  /** The cards told, each with whether it stood before me. */
+  cards: [string, boolean][]
+  told: ((id: string, standing: boolean) => void) | null
   promotion: { options: string[]; answer: string | null }
   /** Plays every animation in flight to its end (and the timers they set). */
   settle(): void
-  feed(views: ChessView[], each?: () => void): void
+  feed(views: TableView[] | ChessView[], each?: () => void): void
 }
 
 export function makeTable(opts: { reduced?: boolean } = {}): Table {
@@ -70,12 +76,16 @@ export function makeTable(opts: { reduced?: boolean } = {}): Table {
   scene.slowMo = (v) => { scene.st.slow = v }
   const sent: ActionPayload[] = []
   const staging: boolean[] = []
+  const chosen: string[] = []
+  const cards: Table['cards'] = []
   const promotion = { options: [] as string[], answer: 'q' as string | null }
   const ctl = new TableController({
     scene, words: WORDS, locale: 'pt-BR',
     send: (a) => sent.push(a),
     choosePromotion: (options) => { promotion.options = options; return Promise.resolve(promotion.answer) },
     staging: (b) => staging.push(b),
+    choose: (square) => chosen.push(square),
+    card: (play, standing) => { cards.push([play.id, standing]); table.told?.(play.id, standing) },
   })
   const settle = () => {
     for (let i = 0; i < 400; i++) {
@@ -86,12 +96,13 @@ export function makeTable(opts: { reduced?: boolean } = {}): Table {
     }
     vi.runOnlyPendingTimers()
   }
-  return {
-    scene, ctl, hud, sent, staging, promotion, settle,
+  const table: Table = {
+    scene, ctl, hud, sent, staging, chosen, cards, told: null, promotion, settle,
     feed(views, each) {
       for (const v of views) { ctl.apply(v, null); settle(); each?.() }
     },
   }
+  return table
 }
 
 /** The pieces standing on the board as the view's board names them, by drawn square. */

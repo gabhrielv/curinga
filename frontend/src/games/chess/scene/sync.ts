@@ -5,13 +5,18 @@
  * snapped. The scene never decides a rule: legal moves and every result come from the server. */
 
 import gsap from 'gsap'
-import type { ActionPayload, ChessColor, ChessMoveView, ChessView } from '../../../net/protocol'
+import type { ActionPayload, ChessCardsView, ChessColor, ChessMoveView, ChessPlayView, ChessView } from '../../../net/protocol'
+import { stagingFor } from '../cards'
+import type { Choice } from '../cards/chooser'
+import { STAGE_SECONDS } from '../cards/common'
 import { bookMoves, chaosKind, fogged, fullMoves, oppFogged, openingEvents, score } from '../book'
 import { clocksNow, runningSide } from '../hud'
 import { san } from '../notation'
 import { openingFamily } from '../openings'
+import { type TableView, tableView } from '../tableView'
 import { captureFx, checkHit, promote, type Voice } from './captures'
 import { endStamp, mateCeremony } from './ceremony'
+import { lightSquares, showChoice } from './choosing'
 import { back, type ChessScene } from './Scene'
 import { KIND_TYPE, type Color, type LegalMark, type PieceType, type ScenePiece } from './state'
 import { burnUp, clearAnnounced, fogIn, fogOut, freeze, landOnLava, markAnnounced, myFog, slideOnIce, terrainClose, terrainOpen, type TerrainVoice } from './terrain'
@@ -34,9 +39,14 @@ export interface ControllerOpts {
   choosePromotion(options: string[]): Promise<string | null>
   /** The end of the match plays on the table (the victory screen waits for it). */
   staging?(busy: boolean): void
+  /** A tap on this square while something is chosen on the board. */
+  choose(square: string): void
+  /** A card played, in its place among the moves: `standing` while the other side's stands before me and
+   * the table waits (`STAGE_SECONDS`, or until `skip`), then once more when it is told. */
+  card(play: ChessPlayView, standing: boolean): void
 }
 
-interface Step { view: ChessView; deadline: number | null }
+interface Step { view: TableView; deadline: number | null }
 
 const colorOf = (c: ChessColor): Color => (c === 'white' ? 'w' : 'b')
 const TERRAIN_KINDS = ['lava', 'ice'] as const
@@ -44,7 +54,7 @@ const TERRAIN_KINDS = ['lava', 'ice'] as const
 export class TableController {
   private readonly s: ChessScene
   private readonly o: ControllerOpts
-  private prev: ChessView | null = null
+  private prev: TableView | null = null
   private readonly queue: Step[] = []
   private busy = false
   /** The moves of the view being told have landed: my pieces may be picked up while the rest
@@ -59,6 +69,10 @@ export class TableController {
   /** The piece I dropped on its target (drawn there until the server answers). */
   private dropped: ScenePiece | null = null
   private tl: gsap.core.Timeline | null = null
+  /** The other side's card while it stands before me. */
+  private stand: gsap.core.Timeline | null = null
+  private choice: Choice | null = null
+  private held = false // a card I sent has no answer yet
 
   constructor(opts: ControllerOpts) {
     this.s = opts.scene
@@ -67,8 +81,8 @@ export class TableController {
   }
 
   /** A new view from the server (with the epoch ms at which the running clock falls). */
-  apply(view: ChessView, deadline: number | null): void {
-    this.queue.push({ view, deadline })
+  apply(view: ChessView | ChessCardsView, deadline: number | null): void {
+    this.queue.push({ view: tableView(view), deadline })
     if (!this.busy) this.next()
   }
 
@@ -80,6 +94,25 @@ export class TableController {
     this.refreshPickable()
   }
 
+  /** What is being chosen on the board (null: nothing). Meanwhile a tap chooses, and no piece moves. */
+  choose(choice: Choice | null): void {
+    this.choice = choice
+    this.refreshPickable()
+    showChoice(this.s, choice)
+    this.relight()
+  }
+
+  /** Holds my pieces while a card I sent waits for its answer. */
+  hold(on: boolean): void {
+    this.held = on
+    this.refreshPickable()
+  }
+
+  /** The other side's card has stood long enough for me: the table goes on. */
+  skip(): void {
+    if (this.stand) this.tl?.seek(this.stand.startTime() + this.stand.duration(), false)
+  }
+
   dispose(): void { this.tl?.kill() }
 
   get view(): ChessView | null { return this.prev }
@@ -87,7 +120,7 @@ export class TableController {
   /** My pieces may be picked up now (my turn, the moves told have landed, nothing pending). */
   get canPlay(): boolean {
     const v = this.prev
-    return Boolean(v?.you && this.settled && !this.queue.length && !this.waiting && !this.paused && v.phase === 'playing' && v.to_act === v.you.seat)
+    return Boolean(v?.you && this.settled && !this.queue.length && !this.waiting && !this.held && !this.choice && !this.paused && v.phase === 'playing' && v.to_act === v.you.seat)
   }
 
   /* ---------------------------------------------------------------- the queue */
@@ -143,12 +176,12 @@ export class TableController {
   }
 
   /* ---------------------------------------------------------------- the whole table at once */
-  private setup(view: ChessView, deadline: number | null): void {
+  private setup(view: TableView, deadline: number | null): void {
     const s = this.s, st = s.st
     this.tl?.kill()
     s.orient(view.you ? colorOf(view.you.color) : 'w')
     st.pieces = []; st.lying = []; st.shards = []; st.cracks = []; st.parts = []; st.waves = []; st.piles = []
-    st.sel = null; st.legal = []; st.check = null; st.terrain = []
+    st.sel = null; st.legal = []; st.check = null; st.terrain = []; st.lights = []
     this.placeBoard(view)
     this.placeLying(view)
     // terrain, live and announced; the pieces the Ice holds
@@ -171,6 +204,8 @@ export class TableController {
     st.check = view.check ? { ...pair(s.drawn(view.check)), k: 0.55 } : null
     this.prev = view
     this.answered(view)
+    showChoice(s, this.choice)
+    this.relight()
     this.setClocks(view, deadline)
     st.buttons = view.to_act === null ? { w: 0.11, b: 0.11 } : this.colorOfSeat(view, view.to_act) === 'w' ? { w: 0, b: 0.11 } : { w: 0.11, b: 0 }
     s.leanTo(view.to_act === null ? s.me : this.colorOfSeat(view, view.to_act))
@@ -213,11 +248,16 @@ export class TableController {
   }
 
   /* ---------------------------------------------------------------- one view after another */
-  private transition(prev: ChessView, next: ChessView, landed: () => void): gsap.core.Timeline {
+  private transition(prev: TableView, next: TableView, landed: () => void): gsap.core.Timeline {
     const s = this.s, tl = gsap.timeline()
     if (s.st.sel) s.select(null)
-    // 1. the moves made since
-    for (let i = prev.history.length; i < next.history.length; i++) tl.add(this.playPly(i, next))
+    // 1. the moves made since, and the cards played between them
+    const plays = next.plays.slice(prev.plays.length)
+    for (let i = prev.history.length; i < next.history.length; i++) {
+      while (plays[0] && plays[0].ply <= i) this.tell(tl, plays.shift()!, next)
+      tl.add(this.playPly(i, next))
+    }
+    for (const play of plays) this.tell(tl, play, next)
     tl.call(landed)
     // 2. what the boundary brought: terrain, held and burnt pieces, the Fog, the events
     tl.add(this.boundary(prev, next))
@@ -230,6 +270,27 @@ export class TableController {
       if (k) tl.add(checkHit(s, k, k.color !== s.me, this.o.words), '+=0.05')
     } else if (!next.check) tl.call(() => { s.st.check = null })
     return tl
+  }
+
+  /** A card played: the other side's stands before me first, and the table waits for it. */
+  private tell(tl: gsap.core.Timeline, play: ChessPlayView, view: TableView): void {
+    if (play.seat !== null && play.seat !== view.you?.seat) {
+      const stand = gsap.timeline()
+      stand.call(() => { this.stand = stand; this.o.card(play, true) })
+      stand.to({}, { duration: STAGE_SECONDS })
+      stand.call(() => { this.stand = null })
+      tl.add(stand)
+    }
+    tl.call(() => this.o.card(play, false))
+  }
+
+  /** The mint lights: on what I chose, and on what a card on the table marks when it has no ground of its own. */
+  private relight(): void {
+    const { choice } = this, cards = this.prev?.cards ?? []
+    lightSquares(this.s, [
+      ...(choice?.ground === 'light' ? choice.chosen : []),
+      ...cards.filter((card) => stagingFor(card.id).ground === 'light').flatMap((card) => [...card.squares, ...card.pieces.map((p) => p.square)]),
+    ])
   }
 
   private playPly(index: number, view: ChessView): gsap.core.Timeline {
@@ -336,7 +397,7 @@ export class TableController {
 
   /** The table matches the view exactly: what was not told (a hidden move, a piece out of the Fog,
    * a takeback) fades out or in where it stands. */
-  private reconcile(view: ChessView): void {
+  private reconcile(view: TableView): void {
     const s = this.s, st = s.st
     const want = new Map<string, { type: PieceType; color: Color }>()
     for (let i = 0; i < 64; i++) {
@@ -384,6 +445,7 @@ export class TableController {
     if (st.sealPiece && !st.sealPiece.smolder) { s.seal.hidden = true; st.sealPiece = null }
     this.placeLying(view)
     st.last = view.last_move ? [s.drawn(view.last_move[0]), s.drawn(view.last_move[1])] : st.last && fogged(view) ? null : st.last
+    this.relight()
   }
 
   private ending(view: ChessView): gsap.core.Timeline {
@@ -439,7 +501,7 @@ export class TableController {
   /** My legal moves from this piece's square (none unless it is my turn and the table is still). */
   private movesOf(p: ScenePiece): ChessMoveView[] {
     const v = this.prev
-    if (!v?.you || !this.settled || this.queue.length || this.waiting || this.paused || v.phase !== 'playing' || p.color !== this.s.me) return []
+    if (!v?.you || !this.settled || this.queue.length || this.waiting || this.held || this.choice || this.paused || v.phase !== 'playing' || p.color !== this.s.me) return []
     const name = this.s.realName(p.f, p.r)
     return v.you.moves.filter((m) => m.from === name)
   }
@@ -464,6 +526,7 @@ export class TableController {
   /** A tap on a drawn square (null off the board). */
   tap(square: [number, number] | null): void {
     const s = this.s, st = s.st
+    if (this.choice) { if (square) this.o.choose(s.realName(...square)); return }
     if (!square) { if (st.sel) s.select(null); return }
     const [f, r] = square
     const target = st.legal.find((m) => m.f === f && m.r === r)

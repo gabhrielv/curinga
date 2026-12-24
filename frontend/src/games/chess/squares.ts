@@ -4,6 +4,7 @@
 
 import type { ChessView } from '../../net/protocol'
 import { fogged } from './book'
+import type { Choice } from './cards/chooser'
 
 type Translate = (key: string, vars?: Record<string, unknown>) => string
 
@@ -23,7 +24,15 @@ export function inTheFog(view: ChessView, name: string): boolean {
   return view.you?.color === 'black' ? rank <= 4 : rank >= 5
 }
 
-export function squareLabel(view: ChessView, name: string, t: Translate, mark?: 'selected' | 'dest'): string {
+/** What a tap on a square would do: the piece picked up, where it may go, a square a card may cover, one
+ * marked for it. */
+export type SquareMark = 'selected' | 'dest' | 'open' | 'chosen'
+
+/** A square's mark while something is chosen on the board. */
+export const choiceMark = (choice: Choice, name: string): SquareMark | undefined =>
+  choice.chosen.has(name) ? 'chosen' : choice.lit.has(name) ? 'open' : undefined
+
+export function squareLabel(view: ChessView, name: string, t: Translate, mark?: SquareMark): string {
   const piece = pieceOn(view, name)
   let label: string
   if (piece) label = t('chess.square', { square: name, piece: t(`chess.named.${piece.kind}_${piece.white ? 'w' : 'b'}`) })
@@ -39,5 +48,7 @@ export function squareLabel(view: ChessView, name: string, t: Translate, mark?: 
   label = [label, ...extra].join(', ')
   if (mark === 'selected') return t('chess.selected', { label })
   if (mark === 'dest') return t('chess.dest', { label })
+  if (mark === 'open') return t('chess.choose.open', { label })
+  if (mark === 'chosen') return t('chess.choose.chosen', { label })
   return label
 }

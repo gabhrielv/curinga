@@ -266,6 +266,7 @@ def test_metamorphosis_offers_3_at_once_and_the_new_piece_may_take_and_check_now
     assert len(offers) == 3 and len({o.square for o in offers}) == 3
     seat = R.seat_to_move(side.state)
     assert R.legal_actions(side.state, seat) == ("choose", "resign")
+    assert R.legal_moves(side.state, seat) == [] == R.view(side.state, seat)["you"]["moves"]
     with pytest.raises(EngineError):
         side.move("a2a3")  # first the choice
     assert refused(side, "choose", 3) and refused(side, "choose", -1)

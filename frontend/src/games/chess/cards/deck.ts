@@ -14,6 +14,8 @@ export interface DeckCard {
   at_once: boolean
   /** How many squares it asks for. */
   count: number
+  /** How many turns it lasts; null: until something else ends it. */
+  turns: number | null
 }
 
 export const DECK = deck.cards as DeckCard[]
@@ -23,6 +25,7 @@ const BY_ID = new Map(DECK.map((card) => [card.id, card]))
 export const baseOf = (id: string): string => id.replace(/\+$/, '')
 export const rarityOf = (id: string): Rarity => BY_ID.get(baseOf(id))?.rarity ?? 'common'
 export const isBoard = (id: string): boolean => BY_ID.get(baseOf(id))?.board ?? false
+export const turnsOf = (id: string): number | null => BY_ID.get(baseOf(id))?.turns ?? null
 export const isLegendary = (id: string): boolean => rarityOf(id) === 'legendary'
 /** The picture of a card's figure, named as the end of its id. */
 export const figureOf = (id: string): string => `/cards/chess/${baseOf(id).replace('chess.', '')}.webp`

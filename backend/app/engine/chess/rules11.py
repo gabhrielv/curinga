@@ -52,6 +52,10 @@ class ChessRules11(ChessRules):
         """The side to move is in checkmate, and only a card of its hand takes it out."""
         return state.phase is Phase.PLAYING and self.turns.mated(state)
 
+    def legal_moves(self, state: ChessState, seat: SeatId) -> list[Move]:
+        """None while an offer waits: first the choice."""
+        return [] if self.turns.offers(state) else super().legal_moves(state, seat)
+
     def playable_indices(self, state: ChessState, seat: SeatId) -> tuple[int, ...]:
         if state.phase is not Phase.PLAYING:
             return ()

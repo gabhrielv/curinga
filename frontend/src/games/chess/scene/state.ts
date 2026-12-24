@@ -31,6 +31,8 @@ export interface ScenePiece {
   sx: number
   sy: number
   dx: number
+  /** How far it went down while something else is chosen (0 to 1). */
+  dim: number
   k?: number
   state: 'board' | 'flying' | 'gone'
   pose: 'stand' | 'lie'
@@ -55,8 +57,11 @@ export interface Lying {
   bump: number
 }
 
-/** type: 1 Lava, 2 Ice, 3 Lava announced, 4 Ice announced. p: how far it has come in (0 to 1). */
-export interface Terrain { f: number; r: number; type: 1 | 2 | 3 | 4; p: number; dying?: boolean }
+/** type: 1 Lava, 2 Ice, 3 Lava announced, 4 Ice announced. p: how far it has come in (0 to 1). preview:
+ * a square I marked for my card, not announced yet. */
+export interface Terrain { f: number; r: number; type: 1 | 2 | 3 | 4; p: number; dying?: boolean; preview?: boolean }
+/** A mint light on a square: chosen for a card, or marked by one on the table. */
+export interface Light { f: number; r: number; k: number; dying: boolean }
 
 export interface Particle {
   x: number; y: number; z: number
@@ -124,6 +129,11 @@ export interface SceneState {
   cracks: Crack[]
   rings: GroundRing[]
   terrain: Terrain[]
+  lights: Light[]
+  /** What may be chosen on the board ("f:r", and as one bit a square for the shader), and how far the rest is dimmed. */
+  pick: { on: boolean; lit: Set<string>; bits: [number, number]; k: number }
+  /** A piece drawn as another while I look at what a card offers. */
+  look: { f: number; r: number; type: PieceType } | null
   piles: SandPile[]
   fog: { v: number }
   cere: { v: number }
@@ -177,7 +187,7 @@ export function createState(reduced: boolean, phone: boolean): SceneState {
     cam: { zoom: 1, fx: 0, fy: 0, roll: 0 },
     lamp: { x: 4.0, y: 7.6, z: 3.5, lean: 3.5, i: 1.25 },
     post: { bloom: 0.9, sat: 1.0, expo: 1.12, bars: 0, vig: 0.55, spotK: 0, spot: [0, 0, 100], fl: { r: 1, g: 0.95, b: 0.85, a: 0, decay: 2 }, dark: 0, sweep: 0, grayAll: 0 },
-    waves: [], parts: [], shards: [], cracks: [], rings: [], terrain: [], piles: [], fog: { v: 0 }, cere: { v: 0 },
+    waves: [], parts: [], shards: [], cracks: [], rings: [], terrain: [], lights: [], pick: { on: false, lit: new Set(), bits: [0, 0], k: 0 }, look: null, piles: [], fog: { v: 0 }, cere: { v: 0 },
     buttons: { w: 0, b: 0.11 }, ck: { hit: 0, side: 'w' },
     clock: { w: 0, b: 0 }, running: null,
     moves: [], hidden: new Set(), events: [], opening: '', result: null, review: null, verified: null, ink: 1, inkTarget: 'move',
