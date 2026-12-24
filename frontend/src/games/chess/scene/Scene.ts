@@ -5,6 +5,7 @@
 
 import gsap from 'gsap'
 import { SFX } from '../audio'
+import { noteBy } from '../book'
 import { bakeAll, type BakeJob, type BakeType } from '../render/bake'
 import { camera, DESK_ELEV, PHONE_DEPTH, PHONE_ELEV, setElevation, TABLE } from '../render/camera'
 import { Renderer, type Blob, type Frame, type Draw, type Ring, type Shadow, type Sprite, type SpriteDraw, type Vec3 } from '../render/Renderer'
@@ -1044,7 +1045,7 @@ export class ChessScene {
       g.strokeStyle = '#0a7d68'; g.lineWidth = 7; roundRect(g, -24, -104, tw + 52, 144, 12); g.stroke()
       g.fillStyle = '#0a7d68'; g.fillText(e.text, 2, 4)
       g.restore()
-      g.fillStyle = FAINT; g.font = '700 66px "Josefin Sans", sans-serif'; g.fillText(t('chess.book.after', { n: e.after + 1 }), R0 + 8, y + 110)
+      g.fillStyle = FAINT; g.font = '700 66px "Josefin Sans", sans-serif'; g.fillText(noteBy(t, e), R0 + 8, y + 110)
     })
     if (this.inkTex && this.r) this.r.updateCanvasTex(this.inkTex, this.ink)
   }

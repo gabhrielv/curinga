@@ -3,6 +3,8 @@
 
 import { type ReactNode, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import { noteBy } from './book'
+import { PieceGlyph } from './PieceGlyph'
 import { drawPieceIcon } from './pieceIcon'
 import type { Sprite } from './render/Renderer'
 import type { ChessScene } from './scene/Scene'
@@ -110,35 +112,33 @@ function drawSheet(cv: HTMLCanvasElement, scene: ChessScene, t: (k: string, v?: 
     const tw = g.measureText(e.text).width
     g.strokeStyle = '#0a7d68'; g.lineWidth = 2 * u; g.strokeRect(-8 * u, -22 * u, tw + 16 * u, 30 * u)
     g.fillStyle = '#0a7d68'; g.fillText(e.text, 0, 0); g.restore()
-    g.fillStyle = FAINT; g.font = `700 ${13 * u}px "Josefin Sans", sans-serif`; g.fillText(t('chess.book.after', { n: e.after + 1 }), 50 * u + tw, yy)
+    g.fillStyle = FAINT; g.font = `700 ${13 * u}px "Josefin Sans", sans-serif`; g.fillText(noteBy(t, e), 50 * u + tw, yy)
   })
 }
-
-const GLYPH: Record<string, string> = { q: '♛', r: '♜', b: '♝', n: '♞', c: '♜', a: '♝' }
 
 /** The promotion's piece as it stands on the table (its baked sprite), or a glyph without WebGL. */
 function PieceIcon({ kind, color, sprite }: { kind: string; color: Color; sprite?: Sprite }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => { if (ref.current && sprite) drawPieceIcon(ref.current, sprite, color) }, [sprite, color])
   if (!sprite) {
-    return <span aria-hidden style={{ fontSize: '2.6rem', color: color === 'w' ? '#fdfbf6' : '#0b0b0e', textShadow: color === 'w' ? '0 1px 0 #000' : '0 0 2px #f3dd92' }}>{GLYPH[kind] ?? '♛'}</span>
+    return <PieceGlyph kind={kind} white={color === 'w'} />
   }
   return <canvas ref={ref} aria-hidden />
 }
 
-/** Which piece the pawn becomes (spec F3 §8.4): Queen, Rook, Bishop, Knight. */
+/** Which piece the pawn becomes (spec F3 §8.4): Queen, Rook, Bishop, Knight, after what a card added. */
 export function PromotionSheet({ options, color, sprites, onPick }: { options: string[]; color: Color; sprites?: Record<string, Sprite>; onPick: (p: string | null) => void }) {
   const { t } = useTranslation()
   const first = useRef<HTMLButtonElement>(null)
   usePanelFocus(first, () => onPick(null))
-  const order = ['q', 'r', 'b', 'n'].filter((p) => options.includes(p)).concat(options.filter((p) => !['q', 'r', 'b', 'n'].includes(p)))
+  const usual = ['q', 'r', 'b', 'n'], order = [...options.filter((p) => !usual.includes(p)), ...usual.filter((p) => options.includes(p))]
   return (
     <div className="chess-panel" role="dialog" aria-modal="true" aria-labelledby="chess-promote-title">
       <div className="chess-panel-box">
         <h2 id="chess-promote-title">{t('chess.promote.title')}</h2>
         <div className="chess-promos">
           {order.map((p, i) => (
-            <button key={p} ref={i === 0 ? first : undefined} type="button" className="chess-promo" onClick={() => onPick(p)}>
+            <button key={p} ref={i === 0 ? first : undefined} type="button" className="chess-promo" data-card={usual.includes(p) ? undefined : ''} onClick={() => onPick(p)}>
               <PieceIcon kind={p} color={color} sprite={sprites?.[(KIND_TYPE[p] ?? 'queen') + ':stand']} />
               <span>{t(`chess.promote.${p}`, { defaultValue: KIND_TYPE[p] ?? p })}</span>
             </button>

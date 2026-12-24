@@ -3,6 +3,7 @@
  * viewer's side): for Black the board turns half a turn, and `V` maps a drawn square to a real one
  * and back (it is its own inverse). */
 
+import type { BookNote } from '../book'
 import { HEIGHT } from '../render/models'
 import type { Sprite, Vec3 } from '../render/Renderer'
 
@@ -131,7 +132,6 @@ export interface Bands { oppTop: number; capOpp: number; capMe: number; meTop: n
 
 /** One row of the score book: white's and black's moves (null: not played yet; '…': hidden). */
 export type BookRow = [string | null, string | null]
-export interface BookEvent { after: number; text: string }
 
 export interface SceneState {
   spr: Record<string, Sprite>
@@ -176,7 +176,7 @@ export interface SceneState {
   running: Color | null
   moves: BookRow[]
   hidden: Set<string> // "row:col" of moves hidden by the Fog
-  events: BookEvent[]
+  events: BookNote[]
   opening: string
   result: { score: string; why: string } | null
   /** The end-of-match review, as the book writes it (null: none yet). */

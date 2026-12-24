@@ -9,7 +9,7 @@ import type { ActionPayload, ChessCardsView, ChessColor, ChessMoveView, ChessPla
 import { stagingFor } from '../cards'
 import type { Choice } from '../cards/chooser'
 import { STAGE_SECONDS } from '../cards/common'
-import { bookMoves, chaosKind, fogged, fullMoves, oppFogged, openingEvents, score } from '../book'
+import { bookMoves, chaosKind, chaosNotes, fogged, fullMoves, oppFogged, openingEvents, score, type BookNote } from '../book'
 import { clocksNow, runningSide } from '../hud'
 import { san } from '../notation'
 import { openingFamily } from '../openings'
@@ -25,6 +25,8 @@ import { burnUp, clearAnnounced, fogIn, fogOut, freeze, landOnLava, markAnnounce
 export interface Words extends Voice, TerrainVoice {
   /** The book's chaos column: "Lava abriu", "Gelo formou", "Névoa", "Carta: Gelo"… */
   event(kind: 'lava' | 'ice' | 'fog', how: 'opened' | 'card' | 'mine'): string
+  /** A card played, as the book says it. */
+  note(play: ChessPlayView): Omit<BookNote, 'after'>
   /** The word stamped at the end and the result inked in the book. */
   end(reason: string, winner: Color | null, me: Color, moves: number): { stamp: string; why: string }
   mate: string
@@ -199,7 +201,7 @@ export class TableController {
     // the book
     const book = bookMoves(view, this.o.locale)
     st.moves = book.rows; st.hidden = book.hidden
-    st.events = openingEvents(view).map((e) => ({ after: Math.max(0, st.moves.length - 1), text: this.o.words.event(e.kind, e.how) }))
+    st.events = view.ten ? this.notes(view) : openingEvents(view).map((e) => ({ after: Math.max(0, st.moves.length - 1), text: this.o.words.event(e.kind, e.how) }))
     st.opening = openingFamily(view.opening?.family, this.o.locale)
     st.result = view.result ? this.resultText(view) : null
     st.ink = 1
@@ -285,7 +287,16 @@ export class TableController {
       stand.call(() => { this.stand = null })
       tl.add(stand)
     }
-    tl.call(() => this.o.card(play, false))
+    tl.call(() => {
+      this.o.card(play, false)
+      this.s.st.events = this.notes(view).slice(0, view.plays.indexOf(play) + 1)
+      this.s.inkIn('event', 0.4)
+    })
+  }
+
+  /** The cards played so far, as the book writes them. */
+  private notes(view: TableView): BookNote[] {
+    return chaosNotes(view).map(({ play, after }) => ({ after, ...this.o.words.note(play) }))
   }
 
   /** The mint lights: on what I chose, and on what a card on the table marks when nothing else there shows it. */
@@ -347,6 +358,11 @@ export class TableController {
 
   private boundary(prev: TableView, next: TableView): gsap.core.Timeline {
     const s = this.s, st = s.st, tl = gsap.timeline(), words = this.o.words
+    // the ten cards are noted as they are played (tell)
+    const note = (kind: 'lava' | 'ice' | 'fog', how: 'opened' | 'card' | 'mine') => {
+      if (next.ten) return
+      st.events.push({ after: Math.max(0, st.moves.length - 1), text: words.event(kind, how) }); s.inkIn('event', 0.4)
+    }
     // pieces the Lava took at the start of this turn: they were burning, are gone now, and the
     // view counts a new burnt piece of their kind. One the Fog now hides is alive, only unseen.
     // keyed by the burnt piece's colour: a seat's captures are the other colour's pieces
@@ -374,7 +390,7 @@ export class TableController {
       if (opened.length) {
         tl.call(() => {
           terrainOpen(s, kind, opened.map((n) => s.drawn(n)), (p) => { if (kind === 'lava') landOnLava(s, p, words) })
-          st.events.push({ after: Math.max(0, st.moves.length - 1), text: words.event(kind, 'opened') }); s.inkIn('event', 0.4)
+          note(kind, 'opened')
         })
       } else if (prev.terrain[kind].length && !now.length) tl.call(() => terrainClose(s, kind, words))
     }
@@ -393,14 +409,14 @@ export class TableController {
     // the Fog
     const fogBefore = fogged(prev), fogNow = fogged(next)
     const theirsBefore = oppFogged(prev), theirsNow = oppFogged(next)
-    if (fogNow && !fogBefore) tl.call(() => { fogIn(s, words); st.events.push({ after: Math.max(0, st.moves.length - 1), text: words.event('fog', 'opened') }); s.inkIn('event', 0.4) })
+    if (fogNow && !fogBefore) tl.call(() => { fogIn(s, words); note('fog', 'opened') })
     else if (!fogNow && fogBefore) tl.call(() => fogOut(s))
-    if (theirsNow && !theirsBefore && !fogNow) tl.call(() => { myFog(s, words); st.events.push({ after: Math.max(0, st.moves.length - 1), text: words.event('fog', 'mine') }); s.inkIn('event', 0.4) })
+    if (theirsNow && !theirsBefore && !fogNow) tl.call(() => { myFog(s, words); note('fog', 'mine') })
     // a card played: the book notes it
     const played = next.events.pending.filter((e) => e.owner !== null && !prev.events.pending.some((p) => p.id === e.id && p.owner === e.owner))
     for (const e of played) {
       const kind = chaosKind(e.id)
-      if (kind) tl.call(() => { st.events.push({ after: Math.max(0, st.moves.length - 1), text: words.event(kind, 'card') }); s.inkIn('event', 0.4) })
+      if (kind) tl.call(() => note(kind, 'card'))
     }
     return tl
   }
@@ -409,6 +425,7 @@ export class TableController {
    * a takeback) fades out or in where it stands. */
   private reconcile(prev: TableView, view: TableView): void {
     const s = this.s, st = s.st
+    if (view.ten) st.events = this.notes(view)
     const want = new Map<string, { type: PieceType; color: Color }>()
     for (let i = 0; i < 64; i++) {
       const ch = view.board[i]!

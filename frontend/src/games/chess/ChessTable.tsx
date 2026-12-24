@@ -6,8 +6,8 @@ import type { ErrorInfo } from '../../net/errors'
 import type { ActionPayload, ChessAnalysis, ChessCardsView, ChessPlayView, ChessView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
 import { SFX } from './audio'
-import { bookEvents, bookMoves, endWords, eventWords, openingEvents } from './book'
-import { BookText, type LoggedEvent } from './BookText'
+import { bookEvents, bookMoves, chaosNotes, endWords, eventWords, noteWords, openingEvents, type BookEvent } from './book'
+import { BookText } from './BookText'
 import { stagingFor } from './cards'
 import { Cartouche } from './cards/Cartouche'
 import './cards/cards.css'
@@ -142,7 +142,7 @@ export function ChessTable(props: ChessTableProps) {
     slid: (p, square, v) => (v ? t('chess.say.slidKnock', { piece: named(p), square, victim: named(v) }) : t('chess.say.slid', { piece: named(p), square })),
     held: (p) => t('chess.say.held', { piece: named(p) }), freed: (p) => t('chess.say.freed', { piece: named(p) }),
     fog: t('chess.say.fog'), myFog: t('chess.say.myFog'), seal: t(view.ten ? 'chess.say.sealTen' : 'chess.say.seal'), mate: t('chess.end.stamp.checkmate'),
-    event: (kind, how) => eventWords(t, kind, how),
+    event: (kind, how) => eventWords(t, kind, how), note: (play) => noteWords(t, view, play),
     end: (reason, winner, me, moves) => endWords(t, reason, winner, me, moves),
     moveSaid: (_color, san, isMine) => (isMine ? t('chess.say.youMoved', { san }) : t('chess.say.theyMoved', { san })),
   }
@@ -294,8 +294,8 @@ export function ChessTable(props: ChessTableProps) {
     return () => window.clearInterval(id)
   }, [])
 
-  // the chaos the book notes, view after view (the flat board's book and the screen readers')
-  const [bookLog, setBookLog] = useState<LoggedEvent[]>([])
+  // the chaos the book notes (the flat board's book and the screen readers'): version 10's, view after view
+  const [bookLog, setBookLog] = useState<(BookEvent & { after: number })[]>([])
   const loggedView = useRef<TableView | null>(null)
   useEffect(() => {
     const prev = loggedView.current
@@ -474,7 +474,7 @@ export function ChessTable(props: ChessTableProps) {
     if (picking) return { name: cardWords(t, picking.id).name, line: t(event(picking.id, 'ask'), { count: picking.pick.count }) }
     if (offers.length) return { name: offering, line: t('chess.offers.ask') }
     const changed = touched ? changedPiece(view, touched) : null
-    if (changed) return { name: capital(t(`chess.kind.${changed.kind}`)), line: t('chess.back', { piece: t(`chess.kind.${changed.back}`), count: changed.turns }) }
+    if (changed) return { name: capital(t(`chess.kind.${changed.kind}`)), line: capital(t('chess.back', { piece: t(`chess.kind.${changed.back}`), count: changed.turns })) }
     const told = standing ?? news
     if (told && told.seat !== null) {
       const { name, line } = cardWords(t, told.id)
@@ -504,7 +504,11 @@ export function ChessTable(props: ChessTableProps) {
   const blocked = paused || sheet || promotion !== null
   const closeSheet = useCallback(() => setSheet(false), [])
   const reviewOf = view.phase === 'over' ? analysis : null, seedOf = view.phase === 'over' ? verified : null
-  const book = (className: string) => <BookText view={view} events={bookLog} analysis={reviewOf} verified={seedOf} className={className} />
+  const notes = useMemo(
+    () => (view.ten ? chaosNotes(view).map(({ play, after }) => ({ after, ...noteWords(t, view, play) })) : bookLog.map(({ kind, how, after }) => ({ after, text: eventWords(t, kind, how) }))),
+    [view, bookLog, t],
+  )
+  const book = (className: string) => <BookText view={view} events={notes} analysis={reviewOf} verified={seedOf} className={className} />
 
   return (
     <div ref={root} className="chess-table" data-phone={phone ? '' : undefined} data-ten={view.ten ? '' : undefined} data-flat={flat ? '' : undefined} role="region" aria-label={t('chess.board')}>

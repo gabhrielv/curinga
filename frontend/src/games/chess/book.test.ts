@@ -1,8 +1,9 @@
 import gsap from 'gsap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '../../i18n'
-import { bookEvents, bookMoves, endWords, eventWords, openingEvents, score, type Side } from './book'
-import { makeTable, SCENARIOS, WORDS, type Scenario } from './scene/harness'
+import { bookEvents, bookMoves, chaosNotes, endWords, eventWords, noteBy, noteWords, openingEvents, score, type Side } from './book'
+import { tableView } from './tableView'
+import { CARD_SCENARIOS, makeTable, SCENARIOS, WORDS, type CardScenario, type Scenario } from './scene/harness'
 
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => {
@@ -35,6 +36,40 @@ describe('the book read from the views alone (the flat board) says what the tabl
       expect(book.hidden).toEqual(t.scene.st.hidden)
     })
     expect(flatLog(views)).toEqual(t.scene.st.events)
+  })
+})
+
+describe('the chaos of a match with the ten cards, read from the cards played', () => {
+  const pt = i18n.getFixedT('pt-BR'), en = i18n.getFixedT('en')
+  const last = (name: CardScenario) => CARD_SCENARIOS[name].views.at(-1)!
+  const notes = (name: CardScenario) => chaosNotes(last(name)).map(({ play, after }) => { const { text, who } = noteWords(pt, last(name), play); return [text, noteBy(pt, { text, who, after })] })
+
+  it.each(Object.keys(CARD_SCENARIOS) as CardScenario[])('%s: the table inks the same notes, view after view', (name) => {
+    const t = makeTable()
+    t.feed(CARD_SCENARIOS[name].views, () => {
+      const view = tableView(t.ctl.view!)
+      expect(t.scene.st.events).toEqual(chaosNotes(view).map(({ play, after }) => ({ after, ...WORDS.note(play) })))
+      expect(bookMoves(view, 'pt-BR').rows).toEqual(t.scene.st.moves)
+    })
+  })
+
+  it('says whose card it was, with the move it was played at', () => {
+    expect(notes('shield_two')).toEqual([['Escudo', 'Brancas · lance 1']])
+    expect(notes('new_pieces')).toEqual([['Metamorfose', 'Brancas · lance 1'], ['Metamorfose', 'Pretas · lance 2']])
+    expect(notes('two_plays_one_turn')).toEqual([['Muralha', 'Pretas · lance 1'], ['Escudo', 'Pretas · lance 1']])
+    expect(notes('drawn_by_the_table')).toEqual([['Muralha', 'Mesa · lance 2']]) // the move it came before, not made yet
+  })
+
+  it('counts the rows as the moves are written: the two of a Pressa take two', () => {
+    const view = last('haste_over'), black = 1 - CARD_SCENARIOS.haste_over.seat
+    const plays = [...view.plays, { ...view.plays[0]!, id: 'chess.shield', seat: black, ply: view.history.length }]
+    expect(chaosNotes({ ...view, plays }).map(({ after }) => after)).toEqual([0, 1])
+  })
+
+  it('writes an upgraded card and one the table drew, in both languages', () => {
+    const view = last('shield_two'), play = { ...view.plays[0]!, id: 'chess.shield+' }
+    expect(noteWords(pt, view, play)).toEqual({ text: 'Escudo+', who: 'Brancas' })
+    expect(noteWords(en, view, { ...play, seat: null })).toEqual({ text: 'Shield+', who: 'Table' })
   })
 })
 
