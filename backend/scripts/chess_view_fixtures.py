@@ -1,12 +1,14 @@
-"""Real server views for the chess table's tests (frontend/src/games/chess/fixtures/views.json).
+"""Real server views for the chess table's tests (frontend/src/games/chess/fixtures/).
 
 Every kind of move, chaos effect and ending the table must tell is played here on the real engine,
 and the views one seat receives after each action are written down: the table's controller is
-tested on exactly what the server sends. Run from backend/:
+tested on exactly what the server sends. ``views.json`` holds what the rooms play now (rules
+version 10), ``cards.json`` the ten cards of version 11, and ``deck.json`` those cards as the engine
+lists them, for the table's own tests to run over. Run from backend/:
 
     uv run python -m scripts.chess_view_fixtures [--check]
 
-``--check`` fails when the file on disk differs from what the engine produces now (CI keeps the
+``--check`` fails when a file on disk differs from what the engine produces now (CI keeps the
 fixtures honest).
 """
 
@@ -14,21 +16,26 @@ from __future__ import annotations
 
 import json
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from app.engine.catalog import CATALOG
 from app.engine.chess.board import from_fen, square
+from app.engine.chess.cards import CHESS_DECK
 from app.engine.chess.events import FOG, ICE, LAVA
 from app.engine.chess.rules import ChessRules, position_key
+from app.engine.chess.rules11 import ChessRules11
 from app.engine.chess.state import Action, ChessConfig, ChessState, HandRule
+from app.engine.chess.turns import BLOCKS, TABLE_STEPS
 from app.engine.events.catalog import ActiveEvent
 from app.engine.events.modes import EventsMode
 
-OUT = Path(__file__).resolve().parents[2] / "frontend/src/games/chess/fixtures/views.json"
+FIXTURES = Path(__file__).resolve().parents[2] / "frontend/src/games/chess/fixtures"
+OUT, CARDS, DECK = (FIXTURES / name for name in ("views.json", "cards.json", "deck.json"))
 R = ChessRules()
+R11 = ChessRules11()
 SEED = bytes(16)
 
 
@@ -168,23 +175,183 @@ def _deal() -> Game:
     return game.mv("g1f3 g8f6")
 
 
-def build() -> str:
-    data: dict[str, Any] = {}
-    for name, make in SCENARIOS.items():
-        game = make()
-        data[name] = {"seat": game.seat, "views": game.views}
+# ------------------------------------------------------------------ the ten cards (version 11)
+class CardGame:
+    """One scenario of version 11, from a position and the two hands. The table draws nothing by
+    itself, unless the scenario is about that."""
+
+    def __init__(self, fen: str, seat: int = 0, *, draws: bool = False, **hands: str) -> None:
+        state = R11.setup(ChessConfig(white=0, events_mode=EventsMode.RANDOM), SEED)
+        white, black = (
+            tuple(f"chess.{name}" for name in hands.get(side, "").split())
+            for side in ("white", "black")
+        )
+        state = replace(
+            state,
+            pos=from_fen(fen),
+            hands=(white, black),
+            chaos_steps=TABLE_STEPS if draws else -TABLE_STEPS * 100,
+        )
+        # as if the turn had just begun here
+        self.state = R11._mark_turn(replace(state, seen=(R11._key(state),)))
+        self.seat = seat
+        self.views: list[dict[str, Any]] = [R11.view(self.state, seat)]
+
+    def act(self, action: Action) -> CardGame:
+        self.state = R11.apply(self.state, action).state
+        self.views.append(R11.view(self.state, self.seat))
+        return self
+
+    def mv(self, moves: str) -> CardGame:
+        for text in moves.split():
+            seat = R11.seat_to_move(self.state)
+            self.act(Action("move", seat, square(text[:2]), square(text[2:4]), text[4:]))
+        return self
+
+    def play(self, name: str, squares: str = "") -> CardGame:
+        """The side to move plays a card of its hand, on these squares."""
+        seat = R11.seat_to_move(self.state)
+        index = self.state.hands[seat].index(f"chess.{name}")
+        chosen = tuple(square(text) for text in squares.split())
+        return self.act(Action("play_card", seat, index=index, squares=chosen))
+
+    def choose(self, index: int) -> CardGame:
+        return self.act(Action("choose", R11.seat_to_move(self.state), index=index))
+
+
+ROOKS = "r3k3/8/8/8/8/8/8/R3K3 w - - 0 1"
+LINE = "a4 b5 c6 h3"
+MIDDLE = "r4rk1/1b3ppp/p1n2n2/3p4/3P4/P1N2N2/1B3PPP/R4RK1 w - - 0 11"
+BACK_RANK = "4r1k1/5ppp/8/8/8/8/5PPP/6K1 b - - 0 11"  # Re1 is mate
+RUNNER = "4k3/P7/8/8/8/8/7p/4K3 w - - 0 1"
+
+
+def _saves() -> CardGame:
+    return CardGame(BACK_RANK, white="wall").mv("e8e1")
+
+
+CARD_SCENARIOS: dict[str, Callable[[], CardGame]] = {
+    "lava_announced": lambda: CardGame(MIDDLE, white="lava").play("lava", "b5 e4 f5 g5"),
+    "lava_live": lambda: CardGame(MIDDLE, white="lava").play("lava", "b5 e4 f5 g5").mv("h2h3 h7h6"),
+    # the rook goes onto the live Lava and burns when its side's turn comes
+    "lava_burns": lambda: (
+        CardGame(ROOKS, white="lava").play("lava", LINE).mv("e1d1 e8d8 a1a4 d8c8")
+    ),
+    "ice_slides": lambda: CardGame(ROOKS, white="ice").play("ice", LINE).mv("e1d1 e8d8 a1a4"),
+    "ice_holds": lambda: (
+        CardGame("4k3/8/8/8/R7/8/8/4K3 w - - 0 1", black="ice")
+        .mv("e1d1")
+        .play("ice", "b5 c6 h3 d4")
+        .mv("e8e7 a4d4 e7e8 d1e1")
+    ),
+    "walls_two_turns": lambda: CardGame(MIDDLE, white="wall").play("wall", "e4 e5").mv("h2h3 h7h6"),
+    "walls_save_mate": _saves,
+    "walls_after_save": lambda: _saves().play("wall", "f1 d4").mv("h2h3 g8f8"),
+    "coronation_announced": lambda: CardGame(
+        "4k3/8/8/P7/7p/8/8/4K3 w - - 0 1", white="coronation"
+    ).play("coronation"),
+    "coronation_live": lambda: (
+        CardGame("4k3/8/8/P7/7p/8/8/4K3 w - - 0 1", white="coronation")
+        .play("coronation")
+        .mv("e1d1 e8d8")
+    ),
+    "coronation_promotes": lambda: (
+        CardGame("4k3/8/8/P7/7p/8/8/4K3 w - - 0 1", white="coronation")
+        .play("coronation")
+        .mv("e1d1 e8d8 a5a6q h4h3q")
+    ),
+    "swap_announced": lambda: CardGame(MIDDLE, white="role_swap").play("role_swap", "c3 f8"),
+    "swap_live": lambda: (
+        CardGame(MIDDLE, white="role_swap").play("role_swap", "c3 f8").mv("h2h3 h7h6")
+    ),
+    "swap_ends": lambda: (
+        CardGame(MIDDLE, white="role_swap")
+        .play("role_swap", "c3 f8")
+        .mv("h2h3 h7h6 g1h2 g8h8 h2g1 h8g8 g1h2 g8h8")
+    ),
+    "shield_two": lambda: CardGame(MIDDLE, white="shield").play("shield").mv("f3e5"),
+    "shield_one": lambda: CardGame(MIDDLE, white="shield").play("shield").mv("f3e5 h7h6 h2h3"),
+    "shield_breaks": lambda: CardGame(MIDDLE, white="shield").play("shield").mv("c3d5 h7h6 d5e7"),
+    "haste_second": lambda: CardGame(MIDDLE, white="haste").play("haste").mv("f3e5"),
+    "haste_over": lambda: CardGame(MIDDLE, white="haste").play("haste").mv("f3e5 h2h3"),
+    "haste_left_out": lambda: (
+        CardGame(MIDDLE, white="haste").play("haste").mv("f3e5").act(Action("end_turn", 0))
+    ),
+    "haste_by_the_other": lambda: (
+        CardGame(MIDDLE, black="haste").mv("h2h3").play("haste").mv("f6e4 h7h6")
+    ),
+    "mutation_waits": lambda: CardGame(RUNNER, white="mutation").play("mutation"),
+    "mutation_promotes": lambda: CardGame(RUNNER, white="mutation").play("mutation").mv("a7a8z"),
+    "offers": lambda: CardGame(MIDDLE, white="metamorphosis").play("metamorphosis"),
+    "changed_piece": lambda: _changed(),
+    "fog_on_me": lambda: CardGame(MIDDLE, black="fog").mv("h2h3").play("fog").mv("f6e4 c3e4 d5e4"),
+    "fog_mine": lambda: CardGame(MIDDLE, white="fog").play("fog").mv("f3e5 h7h6 h2h3"),
+    "bot_plays_shield": lambda: CardGame(MIDDLE, black="shield").mv("h2h3").play("shield"),
+    "three_cards": lambda: (
+        CardGame(MIDDLE, white="lava shield metamorphosis", black="lava")
+        .mv("h2h3")
+        .play("lava", "b5 e4 f5 g5")
+        .mv("h7h6")
+    ),
+    "two_plays_one_turn": lambda: (
+        CardGame(MIDDLE, black="shield wall").mv("h2h3").play("wall", "e3 e5").play("shield")
+    ),
+    "drawn_by_the_table": lambda: CardGame(MIDDLE, draws=True).mv("h2h3 h7h6"),
+    "new_card": lambda: CardGame(MIDDLE.replace(" 11", " 14"), white="shield", black="wall").mv(
+        "h2h3 h7h6"
+    ),
+}
+
+
+def _changed() -> CardGame:
+    """Of what is offered, a change that wears off."""
+    game = CardGame(MIDDLE, white="metamorphosis").play("metamorphosis")
+    offers = game.views[-1]["you"]["offers"]
+    return game.choose(next(i for i, offer in enumerate(offers) if offer["turns"])).mv("g1h1")
+
+
+def _dump(data: Any) -> str:
     return json.dumps(data, separators=(",", ":"), sort_keys=True) + "\n"
 
 
+def _recorded(games: Mapping[str, Callable[[], Game | CardGame]]) -> str:
+    made = {name: make() for name, make in games.items()}
+    return _dump({name: {"seat": game.seat, "views": game.views} for name, game in made.items()})
+
+
+def _deck() -> str:
+    """The cards in the engine's order, with how many squares each asks for, and every reason a
+    card may have not to be played."""
+    state = CardGame(MIDDLE).state
+    cards = [
+        {
+            "id": card.id,
+            "rarity": card.rarity.value,
+            "board": card.board,
+            "at_once": card.at_once,
+            "count": card.need(state, 0, False).count,
+        }
+        for card in CHESS_DECK
+    ]
+    return _dump({"cards": cards, "blocks": BLOCKS})
+
+
+FILES: dict[Path, Callable[[], str]] = {
+    OUT: lambda: _recorded(SCENARIOS),
+    CARDS: lambda: _recorded(CARD_SCENARIOS),
+    DECK: _deck,
+}
+
+
 def main() -> None:
-    text = build()
-    if "--check" in sys.argv:
-        if not OUT.exists() or OUT.read_text() != text:
-            sys.exit(f"{OUT} is out of date: run `uv run python -m scripts.chess_view_fixtures`")
-        return
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(text)
-    print(f"wrote {OUT} ({len(SCENARIOS)} scenarios)")
+    for path, build in FILES.items():
+        text = build()
+        if "--check" not in sys.argv:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+            print(f"wrote {path} ({len(text) // 1024} KB)")
+        elif not path.exists() or path.read_text() != text:
+            sys.exit(f"{path} is out of date: run `uv run python -m scripts.chess_view_fixtures`")
 
 
 if __name__ == "__main__":
