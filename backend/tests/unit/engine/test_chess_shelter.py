@@ -3,8 +3,8 @@ on the board and list the moves."""
 
 from __future__ import annotations
 
-import time
 from dataclasses import replace
+from functools import partial
 from itertools import combinations
 
 import pytest
@@ -16,6 +16,7 @@ from app.engine.chess.movegen import in_check, legal_moves, make
 from app.engine.chess.shelter import wall_sets
 from app.engine.core.rng import Rng
 from tests.unit.engine.chess_helpers import position, squares
+from tests.unit.engine.timing import cpu_seconds
 
 BACK_RANK = "6k1/8/8/8/8/8/5PPP/4r1K1 w - - 0 1"
 
@@ -113,6 +114,4 @@ def test_the_worst_positions_answer_within_the_budget() -> None:
     for fen in (BACK_RANK, "k7/8/8/8/8/2b5/2r5/K7 w - - 0 1", "4k3/8/8/8/8/8/8/K6r w - - 0 1"):
         pos = position(fen)
         options = empty(pos)
-        began = time.perf_counter()
-        wall_sets(pos, options, 2)
-        assert time.perf_counter() - began < 0.2
+        assert cpu_seconds(partial(wall_sets, pos, options, 2)) < 0.2
