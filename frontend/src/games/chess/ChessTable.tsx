@@ -508,7 +508,7 @@ export function ChessTable(props: ChessTableProps) {
         <div ref={oppRef} className={`chess-hud chess-plate chess-opp${!d.myTurn && !d.over ? ' on' : ''}${oppIsBot && !d.myTurn && !d.over ? ' thinking' : ''}`}
           style={phone && bands ? { top: bands.oppTop } : undefined}>
           <span className="who">{oppName}</span>
-          <span className="what">{oppIsBot ? (phone ? `${oppColorWord} · ${engine}` : `${oppColorWord} · ${t('chess.level', { level: t(`chess.levels.${botLevel}`) })} · ${engine}`) : oppColorWord}</span>
+          <span className="what">{oppIsBot ? (phone ? engine : `${oppColorWord} · ${t('chess.level', { level: t(`chess.levels.${botLevel}`) })} · ${engine}`) : oppColorWord}</span>
           {opponentCards > 0 && (
             <span className="chess-backs" role="img" aria-label={t('chess.hand.theirs', { count: opponentCards })}>
               {Array.from({ length: opponentCards }, (_, i) => <i key={i} />)}
