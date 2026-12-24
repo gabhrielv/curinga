@@ -8,6 +8,7 @@ import { ChessTable, type ChessTableProps } from './ChessTable'
 import { ChessScene } from './scene/Scene'
 import { TableController } from './scene/sync'
 import { SCENARIOS } from './scene/harness'
+import { tableView } from './tableView'
 
 afterEach(() => useRewardStore.getState().reset())
 
@@ -239,7 +240,7 @@ describe('ChessTable, found in review', () => {
   it('tells the controller the first view once', with3d(async ({ apply }) => {
     table(first('opening'))
     await up()
-    const told = () => (apply.mock.calls as unknown[][]).filter(([v]) => v === first('opening'))
+    const told = () => (apply.mock.calls as unknown[][]).filter(([v]) => v === tableView(first('opening')))
     await waitFor(() => expect(told()).not.toHaveLength(0)) // the veil lifts a moment before the view is told
     expect(told()).toHaveLength(1)
   }))

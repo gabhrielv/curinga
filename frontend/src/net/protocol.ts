@@ -475,7 +475,7 @@ export interface ChessCardsView extends Omit<ChessView, 'terrain' | 'marks' | 'e
   }) | null
 }
 
-export type MatchView = BlackjackView | PokerView | ChessView
+export type MatchView = BlackjackView | PokerView | ChessView | ChessCardsView
 
 /** A key moment of a chess match (spec F3 §6.5); the screen words it from its kind. */
 export interface ChessMoment {

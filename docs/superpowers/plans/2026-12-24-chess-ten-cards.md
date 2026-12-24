@@ -271,11 +271,11 @@ def reads(self, r: Reading, need: Need) -> Wish | None    # default: the gain on
 
 ### Task 7: The cards in the hand: figures, plaques, reading
 
-**Files:** Create `tools/card-art/` (`studio.py`, `figures.py`, `plaque.py`, `README.md` with the one command that renders a card), `frontend/public/cards/chess/*.webp`, `frontend/src/games/chess/cards/face.ts`, `Hand.tsx`, `RulePanel.tsx`; Modify `ChessTable.tsx`, `chess.css`, `i18n/pt-BR.json`; Tests beside each, and `cards/deck.test.ts`
+**Files:** Create `tools/card-art/` (`studio.py`, `figures.py`, `plaque.py`, `render.py`: the one command that renders a card, `README.md`), `frontend/public/cards/chess/*.webp`, `frontend/src/games/chess/tableView.ts`, `cards/deck.ts` (over `cards/deck.json`, moved from the fixtures: the table reads each card's rarity there), `cards/face.ts`, `cards/cards.css`, `Hand.tsx`, `RulePanel.tsx`, `Cartouche.tsx`, `dev/DevChess.tsx`; Modify `ChessTable.tsx`, `scene/Scene.ts` (`roomBelow`), `i18n/*.json`; Tests beside each, `cards/deck.test.ts` and `scripts/chess-cards.test.mjs`
 
-**Interfaces — Produces:** `cardFace(id, words): HTMLCanvasElement`; `<Hand view onOpen onPlay />`; `<RulePanel id index view onPlay onClose />`. Texts: `events.chess.<id>` gains `short` and `rule`; `chess.why.<reason>` for every reason of Task 2.
+**Interfaces — Produces:** `tableView(view): TableView`, one view with the fields of versions 10 and 11 (`ten` tells which; Task 11 deletes it); `cardWords(t, id)`, `rarityOf(id)`, `isBoard(id)`, `figureOf(id)`; `cardFace(id, words): HTMLCanvasElement`; `<Hand view upright reading onOpen onPlay />`; `<RulePanel id index view onPlay onClose />`; `<Cartouche view onOpen />`. Until Task 8's chooser, a card that asks for squares is played on the view's suggestion. Texts: `events.chess.<id>` gains `short` and `rule`; `chess.why.<reason>` for every reason of Task 2.
 
-- [ ] **Step 1: Failing tests.** `deck.test.ts` over `deck.json`, no line per card: name, short name, line, rule and upgrade exist in pt-BR; the figure exists, is webp and under 64 KB; a legendary has its two colours. The hand: three plaques fit 390 px; a tap opens the rule on the other side's turn too; the reason shows; Jogar sends `play_card` or opens the chooser.
+- [ ] **Step 1: Failing tests.** `deck.test.ts` over `deck.json`, no line per card: name, short name, line, rule and upgrade exist in pt-BR; the figure exists, is webp and under 64 KB (a legendary's two colours come with the stagings, Task 8). The hand: three plaques fit 390 px; a tap opens the rule on the other side's turn too; the reason shows; Jogar sends `play_card`.
 - [ ] **Steps 2–4:** FAIL, port `cards.js` (`CARD_ART`, `hands`, `openRule`) and its CSS, PASS; screenshots. **Step 5: Commit** `feat(chess): chaos cards as rendered plaques, with their whole rule at any time`
 
 ### Task 8: Choosing on the board, the offers and the stage

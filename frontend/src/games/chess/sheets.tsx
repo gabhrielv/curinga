@@ -1,26 +1,13 @@
 /** The table's sheets: the score book in full screen (the phone) and the promotion choice. Both
  * take the focus when they open, close on Escape and give the focus back when they close. */
 
-import { type ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { drawPieceIcon } from './pieceIcon'
 import type { Sprite } from './render/Renderer'
 import type { ChessScene } from './scene/Scene'
 import { KIND_TYPE, type Color } from './scene/state'
-
-/** A modal sheet's focus: on its first control when it opens, Escape closes it, and the control
- * that opened it gets the focus back. */
-function useSheetFocus(first: React.RefObject<HTMLElement | null>, onClose: () => void): void {
-  const closeRef = useRef(onClose)
-  useLayoutEffect(() => { closeRef.current = onClose })
-  useEffect(() => {
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    first.current?.focus()
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); closeRef.current() } }
-    window.addEventListener('keydown', onKey)
-    return () => { window.removeEventListener('keydown', onKey); if (opener?.isConnected) opener.focus() }
-  }, [first])
-}
+import { usePanelFocus } from './usePanelFocus'
 
 /** The score book in full screen (the phone): both clocks in the corners; no play while it is open. */
 export function BookSheet({ scene, onClose, myClock, oppClock, oppName, children }: {
@@ -31,7 +18,7 @@ export function BookSheet({ scene, onClose, myClock, oppClock, oppName, children
   const { t } = useTranslation()
   const page = useRef<HTMLCanvasElement>(null)
   const close = useRef<HTMLButtonElement>(null)
-  useSheetFocus(close, onClose)
+  usePanelFocus(close, onClose)
   // the page is drawn when it opens and again only when the book changes (a move landed, the end,
   // the review): drawn on every clock tick, its paper grain shimmered
   useEffect(() => {
@@ -143,7 +130,7 @@ function PieceIcon({ kind, color, sprite }: { kind: string; color: Color; sprite
 export function PromotionSheet({ options, color, sprites, onPick }: { options: string[]; color: Color; sprites?: Record<string, Sprite>; onPick: (p: string | null) => void }) {
   const { t } = useTranslation()
   const first = useRef<HTMLButtonElement>(null)
-  useSheetFocus(first, () => onPick(null))
+  usePanelFocus(first, () => onPick(null))
   const order = ['q', 'r', 'b', 'n'].filter((p) => options.includes(p)).concat(options.filter((p) => !['q', 'r', 'b', 'n'].includes(p)))
   return (
     <div className="chess-panel" role="dialog" aria-modal="true" aria-labelledby="chess-promote-title">

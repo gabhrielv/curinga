@@ -1,19 +1,23 @@
 /** Test harness for the chess table without WebGL: a scene with stand-in sprites, a controller fed
- * the server's own views (fixtures/views.json, written by backend/scripts/chess_view_fixtures.py),
+ * the server's own views (fixtures/, written by backend/scripts/chess_view_fixtures.py),
  * and a way to play every animation to its end at once. */
 
 import gsap from 'gsap'
 import { vi } from 'vitest'
-import type { ActionPayload, ChessView } from '../../../net/protocol'
-import fixtures from '../fixtures/views.json'
+import type { ActionPayload, ChessCardsView, ChessView } from '../../../net/protocol'
+import cards from '../fixtures/cards.json'
+import views from '../fixtures/views.json'
 import type { BakeType } from '../render/bake'
 import type { Sprite } from '../render/Renderer'
 import { ChessScene, type SceneHud } from './Scene'
 import { KIND_TYPE, type Color, type PieceType } from './state'
 import { TableController, type Words } from './sync'
 
-export type Scenario = keyof typeof fixtures
-export const SCENARIOS = fixtures as unknown as Record<Scenario, { seat: number; views: ChessView[] }>
+export type Scenario = keyof typeof views
+export const SCENARIOS = views as unknown as Record<Scenario, { seat: number; views: ChessView[] }>
+/** Matches with the ten cards (rules version 11). */
+export type CardScenario = keyof typeof cards
+export const CARD_SCENARIOS = cards as unknown as Record<CardScenario, { seat: number; views: ChessCardsView[] }>
 
 /** A tiny opaque sprite: enough for the glass to break along it. */
 function sprite(type: BakeType, pose: 'stand' | 'lie'): Sprite {

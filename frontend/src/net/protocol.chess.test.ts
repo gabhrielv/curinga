@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import recorded from '../games/chess/fixtures/cards.json'
-import deck from '../games/chess/fixtures/deck.json'
+import deck from '../games/chess/cards/deck.json'
 import { CHESS_BLOCKS, type ChessCardsView } from './protocol'
 
 /** The protocol's chess types against what the server really sends (cards.json, written by

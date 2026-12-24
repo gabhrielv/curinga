@@ -553,51 +553,81 @@
     "chess": {
       "lava": {
         "name": "Lava",
+        "short": "Lava",
+        "line": "Parou nela, queima na próxima vez",
+        "rule": "Escolha 4 casas vazias, menos ao lado de um rei. O adversário tem um lance para responder; depois a lava abre por 4 turnos. No começo da vez de cada jogador, as peças dele que estiverem nela queimam. O rei não queima.",
         "desc": "Quem terminar o lance nela queima no 2º turno",
         "up": "6 casas em vez de 4."
       },
       "ice": {
         "name": "Gelo",
+        "short": "Gelo",
+        "line": "Prende quem pega; quem para escorrega",
+        "rule": "Escolha 4 casas vazias em qualquer lugar do tabuleiro, menos ao lado de um rei. O adversário tem um lance para responder; depois o gelo dura 4 turnos. Ele prende a peça que pega, e quem parar nele escorrega mais uma casa.",
         "desc": "Prende a peça que pega; quem parar nele escorrega",
         "up": "6 casas em vez de 4."
       },
       "fog": {
         "name": "Névoa",
+        "short": "Névoa",
+        "line": "A metade de quem joga some",
+        "rule": "A sua metade do tabuleiro, com este lance, some para o adversário durante a próxima resposta dele.",
         "desc": "A metade do adversário some na névoa",
         "up": "Dura 2 turnos."
       },
       "role_swap": {
         "name": "Troca de papéis",
+        "short": "Troca",
+        "line": "As duas peças acesas trocam de papel",
+        "rule": "Escolha uma peça sua e uma do adversário, entre cavalos, bispos e torres. Ele tem um lance para responder; depois as duas trocam de papel por 3 turnos.",
         "desc": "Uma peça de cada lado vira outra por 3 turnos do dono.",
         "up": "Dura 5 turnos."
       },
       "mutation": {
         "name": "Mutação",
+        "short": "Mutação",
+        "line": "O próximo peão a promover vira Amazona",
+        "rule": "O seu próximo peão a promover pode virar Amazona, que anda como a dama e também como o cavalo. A carta fica valendo até essa promoção.",
         "desc": "Os peões também podem promover a chanceler (torre + cavalo) ou arcebispo (bispo + cavalo).",
-        "up": "Dura 10 turnos."
+        "up": "Esse peão promove uma fileira antes."
       },
       "metamorphosis": {
         "name": "Metamorfose",
+        "short": "Metamorfose",
+        "line": "Uma peça muda de forma antes do lance",
+        "rule": "Aparecem 3 transformações das suas peças. Escolha uma: ela vale já neste lance, e a peça nova pode capturar e dar xeque.",
         "desc": "Escolha 1 de 3 transformações para uma das suas peças.",
         "up": "4 ofertas em vez de 3."
       },
       "wall": {
         "name": "Muralha",
+        "short": "Muralha",
+        "line": "Nada passa; só o cavalo salta por cima",
+        "rule": "Escolha 2 casas vazias em qualquer lugar, menos ao lado do rei adversário. Os muros sobem na hora, por 3 turnos: nada passa por eles, só o cavalo salta por cima. Tapam até xeque e xeque-mate.",
         "desc": "2 casas vazias perto da luta viram muralha: nenhuma peça entra nem atravessa; o cavalo salta por cima.",
         "up": "3 casas."
       },
       "shield": {
         "name": "Escudo",
+        "short": "Escudo",
+        "line": "A peça que mover fica a salvo por 2 respostas",
+        "rule": "A peça que você mover agora não pode ser capturada nas 2 próximas respostas do adversário. Se ela der xeque, o escudo quebra.",
         "desc": "A próxima peça que você mover fica blindada: não pode ser capturada.",
-        "up": "Dura 3 turnos."
+        "up": "Vale por 3 respostas."
       },
       "coronation": {
         "name": "Coroação",
+        "short": "Coroação",
+        "line": "Peões promovem na 6ª fileira (pretas, na 3ª)",
+        "rule": "O adversário tem um lance para responder. Depois, por 3 turnos, os peões dos dois lados promovem já na 6ª fileira (3ª para as pretas). Você é o primeiro a aproveitar.",
         "desc": "O peão promove ao terminar o lance na 6ª fileira (3ª para as pretas).",
         "up": "5ª fileira (4ª para as pretas)."
       },
       "haste": {
         "name": "Pressa",
+        "short": "Pressa",
+        "line": "Dois lances; o 2º não captura nem dá xeque",
+        "rule": "Você faz dois lances agora. O 2º não captura nem dá xeque, e é opcional. Se o 1º der xeque, a vez passa.",
         "desc": "Dois lances seguidos na sua vez; o 2º não captura nem dá xeque. Se o 1º dá xeque, não há 2º.",
         "up": "O 2º lance pode capturar."
       }
@@ -956,7 +986,13 @@
       "turns_other": "{{count}} turnos",
       "byYou": "sua carta",
       "byThem": "carta do adversário",
-      "turns_one": "{{count}} turno"
+      "turns_one": "{{count}} turno",
+      "announced": "Anunciada: {{card}}",
+      "more": "E {{list}}",
+      "myNext": "Na sua próxima vez:",
+      "theirNext": "Na próxima vez do adversário:",
+      "nextDeal": "Próxima carta no lance {{n}}",
+      "quiet": "Sem caos no tabuleiro"
     },
     "actions": {
       "resign": "Abandonar",
@@ -983,8 +1019,26 @@
       "newCard": "Nova carta na mão: {{card}}",
       "blocked": "A carta entra com o tabuleiro sem Lava, sem Gelo e sem anúncio",
       "notTurn": "A carta entra na sua vez, antes do lance",
-      "nextDeal": "nova carta no lance {{n}}",
-      "theirs_one": "{{count}} carta na mão"
+      "theirs_one": "{{count}} carta na mão",
+      "read": "Ler a carta {{card}}",
+      "close": "Fechar"
+    },
+    "why": {
+      "not_your_turn": "A carta entra na sua vez, antes do lance",
+      "choosing": "Escolha primeiro uma das transformações",
+      "second_move": "Entre os dois lances não entra carta",
+      "only_a_save": "Xeque-mate: esta carta não salva o rei",
+      "same_card": "Uma carta de cada tipo por lance",
+      "announced": "Já há uma carta anunciada: uma de tabuleiro por vez",
+      "terrain": "O terreno de outra carta ainda está no tabuleiro",
+      "already_on": "{{card}} já está valendo",
+      "no_choice": "Nada no tabuleiro serve para esta carta agora",
+      "over": "A partida acabou"
+    },
+    "rarity": {
+      "common": "Carta comum",
+      "rare": "Carta rara",
+      "legendary": "Carta lendária"
     },
     "book": {
       "match": "Partida",
