@@ -267,7 +267,7 @@ Atualizada no mesmo dia, depois de o dono jogar a maquete: mais cartas nas mãos
   - O xeque de uma peça que está na Lava é xeque: tem de ser respondido.
   - Com o muro caindo, o mate que ele tapava pode voltar, e a partida acaba ali.
 - **O roque** não atravessa nem termina num muro.
-- **Na Névoa,** quem não vê a metade do adversário só escolhe casas e peças que vê, e nunca na fileira encostada na névoa: as casas proibidas ao lado de um rei escondido diriam onde ele está.
+- **Na Névoa,** quem não vê a metade do adversário só escolhe casas e peças que vê, e nunca na fileira encostada na névoa: as casas proibidas ao lado de um rei escondido diriam onde ele está. A mesa não sorteia nada enquanto houver Névoa: ela sorteia perto da luta, e as casas diriam onde estão as peças escondidas. O que uma carta já anunciada faz na sua vez continua à vista de todos.
 - **Regra de ouro:** continua. Uma Troca que daria xeque ao começar espera a próxima vez de quem jogou. Uma peça temporária não entra numa Troca nem numa oferta da Metamorfose, então as duas cartas deixam de ser incompatíveis.
 - **Melhorada (só na run):** a da Mutação passa a ser "promove já na 7ª fileira (2ª para as pretas)", porque ela não tem mais prazo; a do Escudo, "3 respostas". As outras ficam como na §6.
 

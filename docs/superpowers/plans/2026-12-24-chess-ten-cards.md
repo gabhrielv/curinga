@@ -214,21 +214,21 @@ def test_upgrades()
 
 ### Task 4: The view and the tests every card passes
 
-**Files:** Create `backend/app/engine/chess/view11.py`; Modify `rules11.py`, `backend/app/services/games.py` (`_CHESS_FIELDS`, squares to and from JSON); Test: `backend/tests/unit/engine/test_chess_deck.py`, the properties of Task 3, `backend/tests/adversarial/test_hidden_info.py`
+**Files:** Create `backend/app/engine/chess/view11.py`, `backend/app/engine/chess/sight.py` (what a seat sees; the cards ask it too); Modify `rules11.py`, `backend/app/services/games.py` (`_CHESS_FIELDS`, squares to and from JSON); Test: `backend/tests/unit/engine/test_chess_deck.py`, the properties of Task 3, `backend/tests/adversarial/test_chess_hidden_info.py`
 
 **Interfaces — Produces**, on top of today's view without `events`, `haste`, `shield_next`, `marks` and `terrain.announced`:
 
 ```
-cards: [{id, owner, live, turns, squares, pieces: [square], back: kind | null}]    turns: left if live, null without expiry
-plays: [{id, seat, ply, squares}]                                                  for the book and the stage
+cards: [{id, owner, upgraded, live, turns, squares, pieces: [{square, back}]}]     squares: ground only; turns, back: null without
+plays: [{id, seat, ply, upgraded, squares}]                                        for the book and the stage
 burning: [square]                                                                  pieces on live lava waiting for their owner's turn
 second_move: seat | null
 hand: {next_deal}
-you.needs: [{count, options, sets, suggest}]    you.blocked: [reason | null]    you.saving: bool
+you.needs: [{count, options, sets, suggest} | null]    you.blocked: [reason | null]    you.saving: bool
 you.offers: [{square, from, to, turns}]
 ```
 
-- `needs` with a `count` are filled only on my turn; in the Fog, options are the squares on ranks 1 to 3 of my side, and pairs use visible pieces only.
+- `needs` are filled only for the cards I can play now; in the Fog, options are the squares on ranks 1 to 3 of my side, pairs use visible pieces only, and the suggestion counts only what I see. The table draws nothing while a seat is in the Fog.
 
 - [ ] **Step 1: Write the failing tests.** `test_chess_deck.py` runs over `CHESS_DECK` with no line per card: metadata valid, an upgrade that differs, `need` always offers its own suggestion, a played card leaves the hand and enters `plays`, the state after it is a legal position, the same play mirrored gives the mirrored result, it is gone when its turns are over, JSON round trip. Properties over 300 seeds of whole random matches, each card seeded into both hands: no illegal position, no check given by chaos alone, no king burned, no mate by a shielded piece, the view of one seat never changes with the other's hand, the same seed and actions give the same state. Hidden information: for a fogged seat, moving any hidden piece leaves `needs`, `cards` and `plays` equal.
 - [ ] **Steps 2–4:** FAIL, implement, PASS. **Step 5: Commit** `feat(chess): the view of the cards, and one battery of tests for every card`

@@ -46,6 +46,7 @@ from app.engine.chess.movegen import (
     make,
 )
 from app.engine.chess.openings import family, in_book, opening_at
+from app.engine.chess.sight import HALF
 from app.engine.chess.state import (
     CHESS_CLOCK_GRACE,
     CHESS_CLOCK_STEPS,
@@ -83,8 +84,6 @@ _CLIENT_KINDS = frozenset(
 )
 COLOR_NAMES = ("white", "black")
 _RIGHTS = (WK | WQ, BK | BQ)  # each colour's castling rights
-# Each colour's half of the board: what the Fog hides of that colour (spec F3 §4.7).
-HALF = (frozenset(range(32, 64)), frozenset(range(0, 32)))  # white: ranks 1-4; black: 5-8
 
 
 def position_key(pos: Position, scheduler: SchedulerState) -> tuple[object, ...]:

@@ -19,7 +19,7 @@ class Fog(ChessCard):
 
     def start(self, state: ChessState, effect: Effect, rng: Rng) -> Step:
         assert effect.owner is not None  # a personal card
-        veil = Veil(1 - effect.owner, len(state.history), state.pos.board)
+        veil = Veil(1 - effect.owner, len(state.history), state.pos.board, len(state.burned))
         return replace(state, veils=(*state.veils, veil)), ()
 
     def end(self, state: ChessState, effect: Effect) -> Step:

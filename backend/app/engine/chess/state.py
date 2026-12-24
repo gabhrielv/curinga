@@ -102,6 +102,7 @@ class Veil:
     seat: SeatId  # who does not see
     since: int  # the moves made before it came: every later one of the hidden half is masked
     board: tuple[int, ...]  # the board as that seat last saw it
+    burned: int = 0  # the pieces the Lava had taken by then
 
 
 @dataclass(frozen=True, slots=True)
@@ -130,6 +131,7 @@ class CardPlay:
     ply: int  # the moves made before it
     squares: tuple[int, ...] = ()
     upgraded: bool = False
+    pieces: bool = False  # the squares were those of pieces, not ground
 
 
 @dataclass(frozen=True, slots=True)

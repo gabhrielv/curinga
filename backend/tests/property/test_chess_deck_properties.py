@@ -3,6 +3,8 @@ books hold at every step, whatever is played."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -60,6 +62,26 @@ def test_random_matches_keep_the_golden_rule_and_the_books(seed: bytes) -> None:
         if in_check(state.pos) and not checked and "piece_moved" not in names:
             # only a move, or what its end uncovers, gives check: never a card played or chosen
             assert "card_played" not in names and state.pos.turn != before.pos.turn
+
+
+@settings(max_examples=25, deadline=None)
+@given(seed=st.binary(min_size=16, max_size=16))
+def test_what_a_seat_reads_is_right_and_never_tells_the_other_hand(seed: bytes) -> None:
+    rng = Rng.from_seed(seed, "test")
+    state = R.setup(match11(R).config, seed)
+    ids = [card.id for card in R.turns.deck]
+    for _ in range(80):
+        if state.phase is not Phase.PLAYING:
+            break
+        seat = R.seat_to_move(state)
+        for card in R.turns.deck:
+            need = card.need(state, seat, False)
+            assert not need.possible or need.allows(need.suggest)
+        for me in (0, 1):
+            theirs = tuple(ids[rng.randbelow(len(ids))] for _ in state.hands[1 - me])
+            hands = (state.hands[0], theirs) if me == 0 else (theirs, state.hands[1])
+            assert R.view(state, me) == R.view(replace(state, hands=hands), me)
+        state = random_step(R, state, rng).state
 
 
 @settings(max_examples=15, deadline=None)

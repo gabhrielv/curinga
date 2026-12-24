@@ -14,7 +14,8 @@ from app.engine.chess.movegen import Move
 from app.engine.chess.rules import ChessRules, Handler, Step, position_key
 from app.engine.chess.state import Action, ChessConfig, ChessState, Phase, Ply, Result
 from app.engine.chess.turns import HAND_START, Turns
-from app.engine.core.types import EngineError, Fact, SeatId
+from app.engine.chess.view11 import view
+from app.engine.core.types import EngineError, Fact, SeatId, View
 from app.engine.events.modes import EventsMode
 
 
@@ -108,6 +109,9 @@ class ChessRules11(ChessRules):
             state, more = self._end_match(state, result)
             facts += more
         return state, facts
+
+    def view(self, state: ChessState, seat: SeatId | None) -> View:
+        return view(self, state, seat)
 
     # --------------------------------------------------------------------------- actions
     def parse_action(self, seat: SeatId, data: Mapping[str, Any]) -> Action:

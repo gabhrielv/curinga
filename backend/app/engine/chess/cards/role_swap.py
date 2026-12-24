@@ -16,6 +16,7 @@ from app.engine.chess.cards.base import (
     update,
 )
 from app.engine.chess.movegen import gives_check
+from app.engine.chess.sight import seen_board
 from app.engine.chess.state import ChessState, Effect
 from app.engine.core.rng import Rng
 from app.engine.core.types import Fact, SeatId
@@ -38,7 +39,7 @@ class RoleSwap(ChessCard):
         pos, held = state.pos, marked(state)
         mine = pos.turn if seat is None else state.colors[seat]
         sides: tuple[list[int], list[int]] = ([], [])
-        for sq, p in enumerate(pos.board):
+        for sq, p in enumerate(seen_board(state, seat)):
             if p and kind_of(p) in FORMS and uid_of(p) not in held:
                 sides[color_of(p) != mine].append(sq)
         pairs = [
