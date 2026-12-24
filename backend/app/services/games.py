@@ -292,7 +292,6 @@ def _chess_stamp(action: ChessAction, seconds: float) -> ChessAction:
 _CHESS_FIELDS: dict[str, tuple[str, ...]] = {
     "move": ("from", "to", "promotion", "elapsed_ms"),
     "flag": ("elapsed_ms",),
-    "metamorph": ("index",),
     "play_card": ("index",),
     "discard_card": ("index",),
 }

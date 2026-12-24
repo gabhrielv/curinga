@@ -7,7 +7,6 @@ from dataclasses import replace
 
 from app.engine.chess.board import (
     BLACK,
-    MUTANT_PROMOTIONS,
     WHITE,
     from_fen,
     kind_of,
@@ -83,13 +82,9 @@ def test_en_passant_and_its_pin() -> None:
     assert "d6" not in targets(pinned, "e5")
 
 
-def test_promotion_offers_four_pieces_or_the_mutant_three() -> None:
+def test_promotion_offers_four_pieces() -> None:
     pos = position("8/1P6/8/8/8/8/8/k6K w - - 0 1")
     assert set(targets(pos, "b7")) == {"b8q", "b8r", "b8b", "b8n"}
-    mutant = replace(pos, promotions=(MUTANT_PROMOTIONS, "qrbn"))
-    assert set(targets(mutant, "b7")) == {"b8c", "b8a", "b8q"}
-    after = make(mutant, Move(square("b7"), square("b8"), square("b8"), "c"))
-    assert kind_of(after.board[square("b8")]) == "c"
 
 
 # ----------------------------------------------------------------------------------------- Ice

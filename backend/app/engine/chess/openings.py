@@ -7,7 +7,7 @@ and only standard pieces. The book is generated (openings_data.py), never built 
 
 from __future__ import annotations
 
-from app.engine.chess.board import Position, extra_of, kind_of
+from app.engine.chess.board import Position, kind_of
 from app.engine.chess.book import book_key
 from app.engine.chess.openings_data import NAMED, NEXT
 
@@ -15,7 +15,7 @@ from app.engine.chess.openings_data import NAMED, NEXT
 def _clean(pos: Position) -> bool:
     if pos.ice or pos.lava:
         return False
-    return all(not p or (kind_of(p) in "pnbrqk" and not extra_of(p)) for p in pos.board)
+    return all(not p or kind_of(p) in "pnbrqk" for p in pos.board)
 
 
 def opening_at(pos: Position) -> tuple[str, str] | None:

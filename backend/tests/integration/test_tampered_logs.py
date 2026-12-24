@@ -129,7 +129,6 @@ def test_the_chess_log_decodes_as_before_and_refuses_tampered_rows() -> None:
     rows: list[dict[str, Any]] = [
         move,
         {"kind": "flag", "seat": 1, "elapsed_ms": 300_000},
-        {"kind": "metamorph", "seat": 0, "index": 1},
         {"kind": "play_card", "seat": 1, "index": 0},
         {"kind": "resign", "seat": 0},
     ]
@@ -142,7 +141,7 @@ def test_the_chess_log_decodes_as_before_and_refuses_tampered_rows() -> None:
         {**move, "to": 36},
         {**move, "elapsed_ms": 1.5},
         {**move, "promotion": None},
-        {"kind": "metamorph", "seat": 0, "index": "1"},
+        {"kind": "play_card", "seat": 0, "index": "1"},
         {"kind": "resign"},
     ):
         with pytest.raises(LogDecodeError):

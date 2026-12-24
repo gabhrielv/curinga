@@ -5,13 +5,12 @@ when empty, or a piece packed in a small int, so the search copies boards cheapl
 
     bit 0       1 (an occupied square is never 0)
     bit 1       colour: 0 white, 1 black
-    bits 2-4    kind: index into KINDS ("pnbrqkca")
-    bits 5-9    grafted movement atoms (Metamorfose), on top of the kind's own
-    bits 10+    the piece's id, stable across moves (timers of temporary pieces follow it)
+    bits 2-5    kind: index into KINDS ("pnbrqkcaz")
+    bits 6+     the piece's id, stable across moves (what a card marks follows it)
 
 A piece moves by its **atoms** (pawn, knight, bishop, rook, king): the queen is bishop + rook, the
-Chancellor rook + knight and the Archbishop bishop + knight, so every combined piece needs no
-special case.
+Chancellor rook + knight, the Archbishop bishop + knight and the Amazon all three, so no combined
+piece needs a special case.
 """
 
 from __future__ import annotations
@@ -21,22 +20,34 @@ from dataclasses import dataclass, field
 WHITE, BLACK = 0, 1
 
 PAWN, KNIGHT, BISHOP, ROOK, KING = 1, 2, 4, 8, 16
-KINDS = "pnbrqkca"  # c = Chancellor (rook + knight), a = Archbishop (bishop + knight)
-KIND_ATOMS = (PAWN, KNIGHT, BISHOP, ROOK, BISHOP | ROOK, KING, ROOK | KNIGHT, BISHOP | KNIGHT)
-VALUES = {"p": 1, "n": 3, "b": 3, "r": 5, "q": 9, "k": 0, "c": 8, "a": 7}
+# c = Chancellor (rook + knight), a = Archbishop (bishop + knight), z = Amazon (queen + knight)
+KINDS = "pnbrqkcaz"
+KIND_ATOMS = (
+    PAWN,
+    KNIGHT,
+    BISHOP,
+    ROOK,
+    BISHOP | ROOK,
+    KING,
+    ROOK | KNIGHT,
+    BISHOP | KNIGHT,
+    BISHOP | ROOK | KNIGHT,
+)
+VALUES = {"p": 1, "n": 3, "b": 3, "r": 5, "q": 9, "k": 0, "c": 8, "a": 7, "z": 12}
 STANDARD_PROMOTIONS = "qrbn"
-MUTANT_PROMOTIONS = "caq"  # Mutação: two of {rook, bishop, knight}
+AMAZON_PROMOTIONS = "z" + STANDARD_PROMOTIONS  # Mutação: a colour's next promotion
 
 _KIND_INDEX = {kind: i for i, kind in enumerate(KINDS)}
-_SHAPE = 0x3FF  # everything but the id: what a position "looks like"
+KIND_BITS = 0x3C
+SHAPE = 0x3F  # everything but the id: what a position "looks like"
 
 # Castling rights, one bit each.
 WK, WQ, BK, BQ = 1, 2, 4, 8
 FILES = "abcdefgh"
 
 
-def piece(color: int, kind: str, uid: int = 0, extra: int = 0) -> int:
-    return 1 | (color << 1) | (_KIND_INDEX[kind] << 2) | (extra << 5) | (uid << 10)
+def piece(color: int, kind: str, uid: int = 0) -> int:
+    return 1 | (color << 1) | (_KIND_INDEX[kind] << 2) | (uid << 6)
 
 
 def color_of(p: int) -> int:
@@ -44,28 +55,24 @@ def color_of(p: int) -> int:
 
 
 def kind_of(p: int) -> str:
-    return KINDS[(p >> 2) & 7]
-
-
-def extra_of(p: int) -> int:
-    return (p >> 5) & 31
+    return KINDS[(p >> 2) & 15]
 
 
 def atoms_of(p: int) -> int:
-    return KIND_ATOMS[(p >> 2) & 7] | ((p >> 5) & 31)
+    return KIND_ATOMS[(p >> 2) & 15]
 
 
 def uid_of(p: int) -> int:
-    return p >> 10
+    return p >> 6
 
 
 def shape_of(p: int) -> int:
     """The piece without its id: two positions that look the same compare equal."""
-    return p & _SHAPE
+    return p & SHAPE
 
 
-def with_kind(p: int, kind: str, extra: int = 0) -> int:
-    return piece(color_of(p), kind, uid_of(p), extra)
+def with_kind(p: int, kind: str) -> int:
+    return piece(color_of(p), kind, uid_of(p))
 
 
 def square(name: str) -> int:
@@ -180,7 +187,7 @@ def to_fen(pos: Position) -> str:
                 empty += 1
                 continue
             kind = kind_of(p)
-            if kind not in _FEN_KINDS or extra_of(p):
+            if kind not in _FEN_KINDS:
                 raise ValueError("this position holds a piece FEN cannot write")
             if empty:
                 out, empty = out + str(empty), 0

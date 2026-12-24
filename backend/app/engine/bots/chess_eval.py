@@ -11,13 +11,14 @@ from app.engine.chess.board import (
     KNIGHT,
     PAWN,
     ROOK,
+    SHAPE,
     WHITE,
     Position,
     atoms_of,
 )
 
-# Material by atoms, so a grafted knight is worth what its moves make it (a knight + bishop is an
-# Archbishop). Chancellor and Archbishop sit between the rook and the queen.
+# Material by atoms: the Chancellor and the Archbishop sit between the rook and the queen, the
+# Amazon above it.
 ATOM_VALUE = {
     PAWN: 100,
     KNIGHT: 320,
@@ -26,6 +27,7 @@ ATOM_VALUE = {
     BISHOP | ROOK: 900,
     ROOK | KNIGHT: 850,
     BISHOP | KNIGHT: 800,
+    BISHOP | ROOK | KNIGHT: 1220,
     KING: 0,
 }
 LAVA_RISK = 0.6  # a piece standing on the Lava is mostly lost
@@ -111,10 +113,10 @@ def _table(atoms: int) -> tuple[int, ...]:
         return _PAWN
     if atoms & KING:
         return _KING_MIDDLE
-    if atoms & KNIGHT and atoms & (ROOK | BISHOP):
-        return _KNIGHT  # combined pieces want the centre like a knight
     if atoms & BISHOP and atoms & ROOK:
-        return _QUEEN
+        return _QUEEN  # the Amazon too
+    if atoms & KNIGHT and atoms & (ROOK | BISHOP):
+        return _KNIGHT  # the Chancellor and the Archbishop want the centre like a knight
     if atoms & ROOK:
         return _ROOK
     if atoms & BISHOP:
@@ -143,7 +145,7 @@ def evaluate(pos: Position, lava_risk: float = LAVA_RISK, lock_cost: float = LOC
     for sq, p in enumerate(board):
         if not p:
             continue
-        worth, table, king, pawn = _info(p & 0x3FF)
+        worth, table, king, pawn = _info(p & SHAPE)
         if king:
             kings.append((sq, p))
             continue

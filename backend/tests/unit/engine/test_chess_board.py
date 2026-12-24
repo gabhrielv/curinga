@@ -40,8 +40,9 @@ def test_a_piece_is_its_colour_kind_atoms_and_id() -> None:
     assert (color_of(chancellor), kind_of(chancellor), uid_of(chancellor)) == (BLACK, "c", 7)
     assert atoms_of(chancellor) == ROOK | KNIGHT
     assert atoms_of(piece(WHITE, "a")) == BISHOP | KNIGHT
-    grafted = piece(WHITE, "n", 3, extra=BISHOP)
-    assert atoms_of(grafted) == KNIGHT | BISHOP and kind_of(grafted) == "n"
+    amazon = piece(WHITE, "z", 200)
+    assert atoms_of(amazon) == BISHOP | ROOK | KNIGHT
+    assert (color_of(amazon), kind_of(amazon), uid_of(amazon)) == (WHITE, "z", 200)
     promoted = with_kind(piece(WHITE, "p", 12), "q")
     assert kind_of(promoted) == "q" and uid_of(promoted) == 12  # the id survives promotion
     assert shape_of(piece(WHITE, "p", 1)) == shape_of(piece(WHITE, "p", 2))

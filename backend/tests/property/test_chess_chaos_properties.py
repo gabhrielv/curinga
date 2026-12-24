@@ -1,5 +1,4 @@
-"""Random games with every chaos card (the three that wait for later included, through a catalog
-that holds them): the golden rule holds after every action, the side to move
+"""Random games with the rooms' chaos cards: the golden rule holds after every action, the side to move
 always has a move or the match is over, the Fog never shows the other side's pieces on its half,
 the Ice never holds a king, and the same seed and log replay the same match (spec F3 §4.3)."""
 
@@ -10,25 +9,19 @@ from dataclasses import replace
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
-from app.engine.catalog import CATALOG
 from app.engine.chess.board import WHITE, kind_of
 from app.engine.chess.events import (
     FOG,
     ICE,
-    LATER_CHESS_CARDS,
     LAVA,
-    METAMORPHOSIS,
-    MUTATION,
-    ROLE_SWAP,
 )
 from app.engine.chess.movegen import attacked, legal_moves
 from app.engine.chess.rules import HALF, ChessRules
 from app.engine.chess.state import Action, ChessConfig, ChessState, Phase
-from app.engine.events.catalog import Catalog
 from app.engine.events.modes import EventsMode
 
-RULES = ChessRules(Catalog((*CATALOG.all(), *LATER_CHESS_CARDS)))
-HANDS = ((FOG, LAVA, METAMORPHOSIS), (ROLE_SWAP, ICE, MUTATION))
+RULES = ChessRules()
+HANDS = ((FOG, LAVA, ICE), (ICE, FOG, LAVA))
 # a match that ends in mate while the Fog is still on (the end shows the whole board)
 MATED_IN_THE_FOG = (
     b",x\xcc\xf5\xc6\xc2\xae~\xa3\x00>\x86\xe7\xca\x7f\xf0",
@@ -42,8 +35,6 @@ MATED_IN_THE_FOG = (
 
 def _next(state: ChessState, pick: int) -> Action:
     seat = RULES.seat_to_move(state)
-    if state.offers[seat]:
-        return Action("metamorph", seat, index=pick % len(state.offers[seat]))
     playable = RULES.playable_indices(state, seat)
     if playable and pick % 7 == 0:
         return Action("play_card", seat, index=playable[pick % len(playable)])

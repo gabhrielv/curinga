@@ -77,38 +77,6 @@ class Ply:
 
 
 @dataclass(frozen=True, slots=True)
-class Temp:
-    """A piece the chaos changed for a while (Troca de papéis, Metamorfose): it goes back to
-    ``kind`` (with ``extra`` grafted atoms) when the history reaches ``at`` plies."""
-
-    uid: int
-    kind: str
-    extra: int
-    at: int
-
-
-@dataclass(frozen=True, slots=True)
-class Swap:
-    """One side's half of a Troca de papéis, waiting for the start of the other side's turn."""
-
-    color: int
-    rolls: tuple[int, int]
-    at: int
-
-
-@dataclass(frozen=True, slots=True)
-class Offer:
-    """A Metamorfose offer: the piece on ``square`` becomes ``kind`` (+ ``extra`` atoms) for
-    ``turns`` of its owner's turns, or for good when ``turns`` is 0."""
-
-    kind: str  # swap | upgrade | graft
-    square: int
-    to: str
-    extra: int
-    turns: int
-
-
-@dataclass(frozen=True, slots=True)
 class Result:
     winners: tuple[SeatId, ...]  # both seats on a draw
     reason: str  # checkmate | resign | time | forfeit | stalemate | repetition | fifty | material
@@ -138,27 +106,13 @@ class ChessState:
     # Chaos (spec F3 §4): what the cards left on the board, keyed by piece id and history length.
     burning: tuple[tuple[int, int], ...] = ()  # (piece id, plies at which the Lava takes it)
     burned: tuple[tuple[int, str], ...] = ()  # (colour, kind) of every piece the Lava took
-    temps: tuple[Temp, ...] = ()
-    swaps: tuple[Swap, ...] = ()
-    offers: tuple[tuple[Offer, ...], tuple[Offer, ...]] = ((), ())  # pending, per seat
-    offer_at: tuple[int, int] = (-1, -1)  # plies at which each seat gets its offers
-    offer_rolls: tuple[int, ...] = ()
-    offer_count: int = 3  # offers per seat: 4 for a Metamorfose+
     fog: tuple[SeatId, ...] = ()  # seats in the Fog
     fog_since: int = -1  # plies when the Fog came
     fog_board: tuple[int, ...] = ()  # the board as everyone last saw it before the Fog
-    # Escudo: the next piece each seat moves gets shielded (the marks live in ``pos.shielded``)
-    shield_next: tuple[bool, bool] = (False, False)
-    # Pressa: each seat's next move is followed by a second one, which may capture if upgraded
-    haste: tuple[bool, bool] = (False, False)
-    haste_captures: tuple[bool, bool] = (False, False)
-    hasting: SeatId | None = None  # the seat making the second move of its Pressa now
-    hasted: int = 0  # first moves that kept the turn: the chaos counts plies by turn
 
 
 ActionKind = Literal[
     "move",
-    "metamorph",
     "play_card",
     "resign",
     "offer_draw",
@@ -176,5 +130,5 @@ class Action:
     frm: int = -1
     to: int = -1
     promotion: str = ""
-    index: int = 0  # a chaos card in my hand, or a Metamorfose offer
+    index: int = 0  # a chaos card in my hand
     elapsed_ms: int = 0  # set by the server from its own clock, never by a client

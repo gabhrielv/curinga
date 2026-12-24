@@ -15,20 +15,16 @@ from typing import Any, ClassVar
 from app.engine.catalog import CATALOG
 from app.engine.chess import chaos
 from app.engine.chess.board import (
-    BISHOP,
+    AMAZON_PROMOTIONS,
     BK,
     BLACK,
     BQ,
-    KINDS,
-    KNIGHT,
-    ROOK,
     VALUES,
     WHITE,
     WK,
     WQ,
     Position,
     color_of,
-    extra_of,
     kind_of,
     shape_of,
     square,
@@ -37,7 +33,7 @@ from app.engine.chess.board import (
     uid_of,
 )
 from app.engine.chess.endings import can_mate, insufficient
-from app.engine.chess.events import ICE, LAVA, WALL
+from app.engine.chess.events import ICE, LAVA
 from app.engine.chess.movegen import (
     CAPTURE,
     CASTLE,
@@ -76,7 +72,6 @@ FIFTY_MOVES = 100  # plies without a capture or a pawn move
 _CLIENT_KINDS = frozenset(
     {
         "move",
-        "metamorph",
         "play_card",
         "resign",
         "offer_draw",
@@ -91,8 +86,8 @@ HALF = (frozenset(range(32, 64)), frozenset(range(0, 32)))  # white: ranks 1-4; 
 
 
 def position_key(pos: Position, scheduler: SchedulerState) -> tuple[object, ...]:
-    """What makes two positions "the same" for repetition: the pieces (with their kind and
-    grafts, not their ids), the side to move, castling, en passant, terrain, the pieces the Ice
+    """What makes two positions "the same" for repetition: the pieces (with their kind,
+    not their ids), the side to move, castling, en passant, terrain, the pieces the Ice
     holds and active events."""
     return (
         tuple(shape_of(p) for p in pos.board),
@@ -124,13 +119,6 @@ def board_text(board: Sequence[int]) -> str:
             kind = kind_of(p)
             out.append(kind.upper() if color_of(p) == WHITE else kind)
     return "".join(out)
-
-
-def _atom_letters(extra: int) -> str:
-    """Grafted atoms as letters: 'n' knight, 'b' bishop, 'r' rook."""
-    return "".join(
-        letter for atom, letter in ((KNIGHT, "n"), (BISHOP, "b"), (ROOK, "r")) if extra & atom
-    )
 
 
 def fork_targets(board: tuple[int, ...], sq: int) -> tuple[int, ...]:
@@ -167,10 +155,6 @@ def disambiguation(pos: Position, move: Move, legal: Sequence[Move]) -> str:
     if all(r // 8 != move.frm // 8 for r in rivals):
         return name[1]
     return name
-
-
-def _unset(flags: tuple[bool, bool], seat: SeatId) -> tuple[bool, bool]:
-    return (False, flags[1]) if seat == 0 else (flags[0], False)
 
 
 class ChessRules:
@@ -251,14 +235,9 @@ class ChessRules:
         return state.colors.index(state.pos.turn)
 
     def legal_moves(self, state: ChessState, seat: SeatId) -> list[Move]:
-        """My moves now: none off turn, and none while a Metamorfose offer waits for my choice;
-        a Pressa's second move never checks, nor captures unless upgraded."""
+        """My moves now: none off turn."""
         if state.phase is not Phase.PLAYING or self.seat_to_move(state) != seat:
             return []
-        if state.offers[seat]:
-            return []
-        if state.hasting == seat:
-            return chaos.haste_moves(state.pos, state.haste_captures[seat])
         return legal_moves(state.pos)
 
     def can_take_back(self, state: ChessState, seat: SeatId) -> bool:
@@ -272,15 +251,14 @@ class ChessRules:
 
     def playable_indices(self, state: ChessState, seat: SeatId) -> tuple[int, ...]:
         """Chess timing for chaos cards (spec F3 §4.1): on my turn, before I move, on a board
-        without Lava, Ice or a Muralha, and with nothing announced."""
+        without Lava or Ice, and with nothing announced."""
         scheduler = state.scheduler
         if (
             state.phase is not Phase.PLAYING
             or state.config.events_mode is EventsMode.OFF
             or self.seat_to_move(state) != seat
             or scheduler.pending
-            or state.hasting is not None  # never between the two moves of a Pressa
-            or any(e.card_id in (LAVA, ICE, WALL) for e in scheduler.active)
+            or any(e.card_id in (LAVA, ICE) for e in scheduler.active)
         ):
             return ()
         return playable_indices(
@@ -308,7 +286,7 @@ class ChessRules:
             except ValueError as exc:
                 raise EngineError("ILLEGAL_ACTION", "from and to must be squares") from exc
             promotion = data.get("promotion") or ""
-            if not isinstance(promotion, str) or (promotion and promotion not in KINDS[1:5] + "ca"):
+            if not isinstance(promotion, str) or (promotion and promotion not in AMAZON_PROMOTIONS):
                 raise EngineError("ILLEGAL_ACTION", "unknown promotion")
         return Action(kind=kind, seat=seat, frm=frm, to=to, promotion=promotion, index=index)  # type: ignore[arg-type]
 
@@ -319,8 +297,6 @@ class ChessRules:
             return ()
         kinds: list[str] = []
         mine = self.seat_to_move(state) == seat
-        if mine and state.offers[seat]:
-            return ("metamorph", "resign")
         if mine and self.legal_moves(state, seat):
             kinds.append("move")
         if self.playable_indices(state, seat):
@@ -342,7 +318,6 @@ class ChessRules:
             state.draw_offer,
             state.hands[seat],
             state.takebacks_used,
-            state.offers[seat],
         )
 
     def pending_seats(self, state: ChessState) -> tuple[SeatId, ...]:
@@ -362,7 +337,6 @@ class ChessRules:
             "offer_draw": self._offer_draw,
             "accept_draw": self._accept_draw,
             "takeback": self._takeback,
-            "metamorph": self._metamorph,
             "flag": self._flag,
             "forfeit": self._forfeit,
         }.get(action.kind)
@@ -381,8 +355,6 @@ class ChessRules:
     # ------------------------------------------------------------------ moves
     def _move(self, state: ChessState, action: Action) -> tuple[ChessState, list[Fact]]:
         self._my_turn(state, action.seat)
-        if state.offers[action.seat]:
-            raise EngineError("ILLEGAL_ACTION", "choose a Metamorfose offer first")
         legal = self.legal_moves(state, action.seat)
         options = [m for m in legal if m.frm == action.frm and m.to == action.to]
         if not options:
@@ -409,22 +381,7 @@ class ChessRules:
             captured = pos.board[move.to + (8 if pos.turn == WHITE else -8)]
         knocked = pos.board[move.lands] if move.flags & KNOCK else 0
         nxt = make(pos, move)
-        shield_next = state.shield_next
-        if shield_next[seat]:  # Escudo: the piece moved now is shielded
-            nxt = replace(nxt, shielded=nxt.shielded | {move.lands})
-            shield_next = _unset(shield_next, seat)
         check = in_check(nxt)
-        haste, captures = state.haste, state.haste_captures
-        again = False  # Pressa: the seat moves again, unless this move gives check
-        if state.hasting == seat:
-            captures = _unset(captures, seat)
-        elif haste[seat]:
-            haste = _unset(haste, seat)
-            kept = replace(nxt, turn=pos.turn, ep=-1, fullmove=pos.fullmove)
-            if not check and chaos.haste_moves(kept, captures[seat]):
-                nxt, again = kept, True
-            else:
-                captures = _unset(captures, seat)
         replies = legal_moves(nxt)
         castle = ""
         if move.flags & CASTLE:
@@ -474,18 +431,11 @@ class ChessRules:
             undo=undo,
             opening=named if named is not None else state.opening,
             burning=tuple(b for b in state.burning if b[0] != uid),
-            # a temporary pawn that promotes keeps its promotion for good
-            temps=tuple(t for t in state.temps if not (t.uid == uid and move.promotion)),
-            shield_next=shield_next,
-            haste=haste,
-            haste_captures=captures,
-            hasting=seat if again else None,
-            hasted=state.hasted + again,
         )
         if move.lands in nxt.lava:
             state = chaos.mark_burning(state, move.lands)
         result = self._status(state)
-        if result is None and not again:  # a Pressa's first move keeps the turn: nothing begins
+        if result is None:
             if pos.turn == BLACK:  # a full move ends: the event-turn boundary
                 state, more = self._boundary(state)
                 facts += more
@@ -546,44 +496,13 @@ class ChessRules:
         return replace(state, events_rng=live.snapshot()), facts
 
     def _turn_start(self, state: ChessState) -> tuple[ChessState, list[Fact]]:
-        """What the chaos does when a turn begins (spec F3 §4.3): temporary pieces whose time ran
-        out go back, a waiting role swap happens, the Lava takes what stayed, a Muralha that
-        outlived its event to keep a king safe falls once it can, and the seat to move receives
-        its Metamorfose offers."""
+        """What the chaos does when a turn begins (spec F3 §4.3): the Lava takes what stayed."""
         now = chaos.plies(state)
         facts: list[Fact] = []
-        if state.pos.walls and not any(e.card_id == WALL for e in state.scheduler.active):
-            state = chaos.lift_walls(state)
-        for temp in [t for t in state.temps if t.at == now]:
-            state, more = chaos.revert(state, temp)
-            facts += more
-        for swap in [s for s in state.swaps if s.at == now]:
-            state = replace(state, swaps=tuple(s for s in state.swaps if s is not swap))
-            state, more = chaos.apply_swap(state, swap.color, swap.rolls)
-            facts += more
         for uid, _ in [b for b in state.burning if b[1] == now]:
             state, more = chaos.burn(state, uid)
             facts += more
-        seat = self.seat_to_move(state)
-        if state.offer_at[seat] == now:
-            n = state.offer_count
-            rolls = state.offer_rolls[n * seat : n * seat + n]
-            picked = chaos.pick_offers(chaos.offers_for(state, state.colors[seat]), rolls, n=n)
-            offers = (picked, state.offers[1]) if seat == 0 else (state.offers[0], picked)
-            dealt = (-1, state.offer_at[1]) if seat == 0 else (state.offer_at[0], -1)
-            state = replace(state, offers=offers, offer_at=dealt)
-            if picked:
-                facts.append(Fact("offers_dealt", {"seat": seat, "count": len(picked)}))
         return state, facts
-
-    def _metamorph(self, state: ChessState, action: Action) -> tuple[ChessState, list[Fact]]:
-        self._my_turn(state, action.seat)
-        offers = state.offers[action.seat]
-        if not 0 <= action.index < len(offers):
-            raise EngineError("ILLEGAL_ACTION", "no such offer")
-        state, facts = chaos.transform(state, offers[action.index])
-        cleared = ((), state.offers[1]) if action.seat == 0 else (state.offers[0], ())
-        return replace(state, offers=cleared), facts
 
     # ------------------------------------------------------------- the end
     def _end_match(self, state: ChessState, result: Result) -> tuple[ChessState, list[Fact]]:
@@ -743,11 +662,6 @@ class ChessRules:
             "terrain": self._terrain(state, hidden),
             "marks": self._marks(state, hidden),
             "fog": {"seats": list(state.fog), "since": state.fog_since if state.fog else None},
-            # Escudo: whose next moved piece gets shielded; Pressa: whose next move is doubled,
-            # and the seat making its second move now
-            "shield_next": list(state.shield_next),
-            "haste": list(state.haste),
-            "second_move": state.hasting,
             "events": {
                 "active": [self._render_event(e) for e in state.scheduler.active],
                 "pending": [self._render_event(e) for e in state.scheduler.pending],
@@ -763,7 +677,6 @@ class ChessRules:
                     "color": COLOR_NAMES[state.colors[s]],
                     "chaos_hand_size": len(state.hands[s]),
                     "chaos_hand": None,
-                    "choosing": bool(state.offers[s]),
                 }
                 for s in (0, 1)
             ],
@@ -820,7 +733,7 @@ class ChessRules:
         return material
 
     def _terrain(self, state: ChessState, hidden: int | None) -> dict[str, Any]:
-        announced: dict[str, list[str]] = {"lava": [], "ice": [], "wall": []}
+        announced: dict[str, list[str]] = {"lava": [], "ice": []}
         for event in state.scheduler.pending:
             kind = event.card_id.removeprefix("chess.")
             if kind in announced:
@@ -844,8 +757,8 @@ class ChessRules:
         }
 
     def _marks(self, state: ChessState, hidden: int | None) -> dict[str, list[Any]]:
-        """Badges on pieces: how many of its owner's turns a piece has before the Lava takes it
-        or before it goes back to what it was, and the atoms grafted onto it."""
+        """Badges on pieces: how many of its owner's turns a piece has before the Lava takes
+        it."""
         board = state.pos.board
         burning: list[dict[str, Any]] = []
         for uid, at in state.burning:
@@ -853,29 +766,7 @@ class ChessRules:
             if sq >= 0 and not self._unseen(board, sq, hidden):
                 turns = chaos.turns_until(state, color_of(board[sq]), at)
                 burning.append({"square": square_name(sq), "turns": turns})
-        temporary: list[dict[str, Any]] = []
-        for temp in state.temps:
-            sq = chaos.find(board, temp.uid)
-            if sq >= 0 and not self._unseen(board, sq, hidden):
-                turns = chaos.turns_until(state, color_of(board[sq]), temp.at + 1)
-                temporary.append({"square": square_name(sq), "turns": turns, "back": temp.kind})
-        grafts = [
-            {"square": square_name(sq), "extra": _atom_letters(extra_of(p))}
-            for sq, p in enumerate(board)
-            if p and extra_of(p) and not self._unseen(board, sq, hidden)
-        ]
-        # Escudo: the pieces that cannot be captured (the hidden ones stay hidden in the Fog)
-        shielded = [
-            square_name(sq)
-            for sq in sorted(state.pos.shielded)
-            if not self._unseen(board, sq, hidden)
-        ]
-        return {
-            "burning": burning,
-            "temporary": temporary,
-            "grafts": grafts,
-            "shielded": shielded,
-        }
+        return {"burning": burning}
 
     def _render_you(self, state: ChessState, seat: SeatId, fogged: bool) -> dict[str, Any]:
         color = state.colors[seat]
@@ -895,17 +786,6 @@ class ChessRules:
                 for m in self.legal_moves(state, seat)
             ],
             "promotions": state.pos.promotions[color],
-            "offers": [
-                {
-                    "kind": o.kind,
-                    "square": square_name(o.square),
-                    "from": kind_of(state.pos.board[o.square]),
-                    "to": o.to,
-                    "extra": _atom_letters(o.extra),
-                    "turns": o.turns,
-                }
-                for o in state.offers[seat]
-            ],
             # The position this seat saw before the Fog: what a human keeps in mind (for bots).
             "memory": board_text(fog_board) if fog_board else None,
             "takeback": self.can_take_back(state, seat),

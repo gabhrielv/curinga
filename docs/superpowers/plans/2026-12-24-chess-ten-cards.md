@@ -74,7 +74,7 @@ def test_a_check_from_a_piece_on_lava_must_be_answered()
 def test_perft_is_unchanged()                                      # the existing perft counts
 ```
 
-- [ ] **Steps 2–4:** FAIL, implement, PASS; the version 10 fixtures (`chess_view_fixtures.py --check`) do not change.
+- [ ] **Steps 2–4:** FAIL, implement, PASS; the version 10 fixtures lose only the retired cards' fields, always empty in rooms, and change in nothing else.
 - [ ] **Step 5: Commit** `refactor(chess): the board's physics without grafts, with the Amazona and the burn`
 
 ### Task 2: The contract, the turn and the board cards

@@ -55,8 +55,8 @@ def test_setup_starts_both_clocks_and_a_slow_chaos_clock() -> None:
 
 
 def test_parse_action_takes_squares_and_refuses_the_server_s_kinds() -> None:
-    action = R.parse_action(0, {"kind": "move", "from": "e7", "to": "e8", "promotion": "c"})
-    assert (action.frm, action.to, action.promotion) == (square("e7"), square("e8"), "c")
+    action = R.parse_action(0, {"kind": "move", "from": "e7", "to": "e8", "promotion": "z"})
+    assert (action.frm, action.to, action.promotion) == (square("e7"), square("e8"), "z")
     assert (
         R.parse_action(0, {"kind": "move", "from": "e2", "to": "e4", "elapsed_ms": 9}).elapsed_ms
         == 0
@@ -66,6 +66,7 @@ def test_parse_action_takes_squares_and_refuses_the_server_s_kinds() -> None:
         {"kind": "forfeit"},
         {"kind": "move", "from": "e9", "to": "e4"},
         {"kind": "move", "from": "e2", "to": "e4", "promotion": "k"},
+        {"kind": "move", "from": "e7", "to": "e8", "promotion": "c"},
         {"kind": "play_card", "index": "0"},
         {"kind": "warp"},
     ):
