@@ -6,15 +6,13 @@ from __future__ import annotations
 from typing import Any
 
 from app.engine.bots import chess as chess_bot
-from app.engine.chess.events import FOG
 from app.engine.chess.openings import book_moves
 from app.engine.chess.rules import ChessRules
-from app.engine.chess.state import ChessConfig
 from app.engine.core.rng import Rng
 from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import PokerConfig
 from app.services.bots import BotRunner
-from tests.unit.engine.test_chess_events import announce, play
+from tests.unit.engine.chess_helpers import chaos_match, play_card, play_moves
 
 R = ChessRules()
 SEED = bytes(16)
@@ -38,11 +36,8 @@ def runner(stockfish: FakeStockfish | None) -> BotRunner:
     return BotRunner(0, stockfish)  # type: ignore[arg-type]
 
 
-def chess_view(moves: str, **events: Any) -> dict[str, Any]:
-    state = R.setup(ChessConfig(white=0), SEED)
-    if events.get("fog"):
-        state = announce(state, FOG)
-    state = play(state, moves)
+def chess_view(moves: str) -> dict[str, Any]:
+    state = play_moves(R, chaos_match(R), moves)
     return R.view(state, R.seat_to_move(state))
 
 
@@ -66,7 +61,9 @@ async def test_the_book_comes_before_stockfish() -> None:
 
 async def test_a_position_with_chaos_never_goes_to_stockfish() -> None:
     stockfish = FakeStockfish("e2e4")
-    view = chess_view("e2e4 e7e5 g1f3", fog=True)  # black is in the Fog
+    state = play_moves(R, chaos_match(R, white=["chess.fog"]), "e2e4 e7e5")
+    state = play_moves(R, play_card(R, state, "chess.fog"), "g1f3")
+    view = R.view(state, 1)  # black is in the Fog
     payload = await runner(stockfish).decide("chess", view, "club", SEED, "bots:1:1")
     assert payload is not None and stockfish.asked == []
 

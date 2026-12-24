@@ -1,9 +1,9 @@
 # Curinga
 
 **21 (blackjack), Texas Hold'em and chess with a layer of chaos cards** that bend the rules
-mid-match. Chaos is strategy, not just luck: in 21 and poker the cards are dealt to each player's
-hand and played **on their own turn**, at the decision they affect; in chess the table's events are
-**announced one turn ahead**. Friends play in private rooms opened by link; a Slay-the-Spire-style
+mid-match. Chaos is strategy, not just luck: the cards are dealt to each player's hand and played
+**on their own turn**, at the decision they affect; in chess, the ones that change the board for
+both sides are **announced one turn ahead**. Friends play in private rooms opened by link; a Slay-the-Spire-style
 solo run comes later.
 
 This repository is a portfolio project: the interesting parts are a server-authoritative design,
@@ -34,7 +34,7 @@ reconnection, rematches and a seed every player can verify when the match ends.
 - **Pure engine.** `app/engine` is a set of reducers over frozen dataclasses with no I/O, clock or
   `random`; import-linter and an AST check enforce it. Chaos cards that change a table's rules are
   modifiers on named rule points (`blackjack.target`, `blackjack.dealer_stand_threshold`, ...); in
-  21 and poker a card acts the moment it is played, and only chess has a clock that schedules them.
+  chess, each card is one file that describes itself, and nothing else in the engine names it.
 - **Event sourcing.** Every accepted action is stored before the in-memory state changes. On boot
   the server rebuilds open rooms and running matches by re-applying the log to the seed.
 - **One error envelope** for REST and WebSocket: `{"error": {"CODE": {"message": "..."}}}`. The

@@ -222,10 +222,8 @@ def test_a_drawn_card_is_never_upgraded() -> None:
     assert seen > 0
 
 
-def test_the_wave_catalog_holds_every_card_rooms_play() -> None:
-    """The wave's cards stay out of ``CATALOG`` until each game's table can draw them; the wave
-    catalog, which the tests play, holds today's cards too."""
-    from app.engine.catalog import CATALOG, WAVE1_CATALOG
+def test_the_catalog_lists_base_cards_only() -> None:
+    from app.engine.catalog import CATALOG
 
-    assert {c.id for c in CATALOG.all()} <= {c.id for c in WAVE1_CATALOG.all()}
-    assert not any(is_upgraded(c.id) for c in WAVE1_CATALOG.all())
+    assert not any(is_upgraded(c.id) for c in CATALOG.all())
+    assert all(CATALOG.has(upgraded(c.id)) for c in CATALOG.all())

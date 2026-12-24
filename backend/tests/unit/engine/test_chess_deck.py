@@ -11,14 +11,14 @@ import pytest
 from app.engine.chess.board import Position, color_of, kind_of
 from app.engine.chess.cards import CHESS_DECK, ChessCard, Need
 from app.engine.chess.movegen import CAPTURE, KNOCK, Move, exposed, legal_moves
-from app.engine.chess.rules11 import ChessRules11
+from app.engine.chess.rules import ChessRules
 from app.engine.chess.state import FOREVER, Action, ChessState, Phase
 from app.engine.core.rng import Rng
 from app.engine.events.catalog import Rarity
 from app.services.games import CHESS, LogDecodeError
-from tests.unit.engine.chess_helpers import match11, mirrored, settle
+from tests.unit.engine.chess_helpers import chaos_match, mirrored, settle
 
-R = ChessRules11()
+R = ChessRules()
 EVERY = pytest.mark.parametrize("card", CHESS_DECK, ids=lambda card: card.id)
 # An open middlegame with everything a card may ask for on both sides: all kinds, a pawn about to
 # promote, room for terrain, both kings castled and neither in check.
@@ -28,7 +28,7 @@ SCENE = "r4rk1/1b3ppp/p1n2n2/3p4/3P4/P1N2N2/1B3PPP/R4RK1 w - - 0 12"
 def scene(card: ChessCard, up: bool = False, black: bool = False) -> ChessState:
     card_id = card.id + "+" * up
     fen = mirrored(SCENE) if black else SCENE
-    return match11(R, fen, white=[card_id], black=[card_id])
+    return chaos_match(R, fen, white=[card_id], black=[card_id])
 
 
 def need_of(state: ChessState) -> Need:
@@ -95,7 +95,7 @@ def turned_over(move: Move) -> Move:
     return move._replace(frm=move.frm ^ 56, to=move.to ^ 56, lands=move.lands ^ 56)
 
 
-CLEAN = rules_of(match11(R, SCENE).pos)
+CLEAN = rules_of(chaos_match(R, SCENE).pos)
 
 
 # --------------------------------------------------------------------------------- the deck
@@ -289,7 +289,7 @@ def test_the_view_names_who_holds_a_changed_piece() -> None:
 
 
 def test_the_scene_is_a_fair_one() -> None:
-    state = settle(R, match11(R, SCENE))
+    state = settle(R, chaos_match(R, SCENE))
     pos = state.pos
     assert legal_moves(pos) and not exposed(pos)
     assert plain(pos) == flipped(pos)  # the same for both sides

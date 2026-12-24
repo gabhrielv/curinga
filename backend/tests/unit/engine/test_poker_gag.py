@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from app.engine.catalog import WAVE1_CATALOG
+from app.engine.catalog import CATALOG
 from app.engine.core.types import EngineError
 from app.engine.events.catalog import upgraded
 from app.engine.events.modes import EventsMode
@@ -17,7 +17,7 @@ from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action, Phase, PokerState, Street
 from tests.unit.engine.poker_helpers import table
 
-RW = PokerRules(WAVE1_CATALOG)
+RW = PokerRules(CATALOG)
 ON = EventsMode.RANDOM
 
 

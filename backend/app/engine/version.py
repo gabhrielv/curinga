@@ -17,4 +17,6 @@ trigger, a changed rule). Matches store it; recovery and the verify CLI refuse a
 # from the flop.
 # 10: the 21's chaos cards are dealt to each hand and played on their owner's own turn, acting at
 # once; no scheduler in the 21; a split ace is judged by its own card.
-RULES_VERSION = 10
+# 11: chess has ten chaos cards, each a file of its own: both sides are dealt the same (the AI too),
+# the personal ones act at once, and the Lava burns at its owner's next turn (wave 1 spec §12).
+RULES_VERSION = 11

@@ -3,6 +3,7 @@ import uuid
 from fastapi import FastAPI
 from httpx import AsyncClient
 
+from app.engine.chess.cards import CHESS_DECK
 from tests.conftest import MakeApp, MakeClient
 
 CONFIG = {"config": {"game": "blackjack", "seats": 2}}
@@ -57,9 +58,9 @@ async def test_events_catalog_filters_by_game(client: AsyncClient) -> None:
     )
     everything = (await client.get("/api/events")).json()
     games = [card["game"] for card in everything]
-    assert (games.count("blackjack"), games.count("poker"), games.count("chess")) == (10, 10, 3)
+    assert (games.count("blackjack"), games.count("poker"), games.count("chess")) == (10, 10, 10)
     chess = (await client.get("/api/events", params={"game": "chess"})).json()
-    assert {card["id"] for card in chess} == {"chess.lava", "chess.ice", "chess.fog"}
+    assert {card["id"] for card in chess} == {card.id for card in CHESS_DECK}
     assert (await client.get("/api/events", params={"game": "go"})).status_code == 422
 
 

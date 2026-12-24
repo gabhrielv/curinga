@@ -14,8 +14,7 @@ The file maps each scenario's name to ``{"about", "seat", "steps", "views"}``: `
 ``play_card``, e.g. ``"1:play_card:poker.spy_card"``, the amount of a raise and ``:gag`` for a bet
 a Mordaça goes with), so a test can pick a view by its step.
 
-The wave 1 scenarios (``WAVE1``) run on ``PokerRules(WAVE1_CATALOG)``: the rooms do not deal those
-cards before the flip, and the table is built on these views first.
+The wave 1 scenarios (``WAVE1``) are the cards that came with rules version 9.
 
 The states are pinned: a real match is folded to hand 3 (the first chaos hand), then its hole
 cards, the next cards of the deck and the chaos hands are set, so no seed has to be searched.
@@ -30,7 +29,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
-from app.engine.catalog import WAVE1_CATALOG
+from app.engine.catalog import CATALOG
 from app.engine.events.modes import EventsMode
 from app.engine.poker.events import (
     BURN,
@@ -50,7 +49,7 @@ from app.engine.poker.state import CARD_FIRST_HAND, Action, ActionKind, PokerCon
 
 OUT = Path(__file__).resolve().parents[2] / "frontend/src/games/poker/fixtures/views.json"
 R = PokerRules()
-RW = PokerRules(WAVE1_CATALOG)
+RW = PokerRules(CATALOG)
 SEED = bytes(16)
 
 

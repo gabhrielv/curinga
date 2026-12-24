@@ -12,21 +12,21 @@ from hypothesis import strategies as st
 from app.engine.chess.board import BLACK, WHITE, color_of, kind_of, square, uid_of
 from app.engine.chess.cards.base import marked, square_of
 from app.engine.chess.movegen import exposed, in_check, legal_moves, make
-from app.engine.chess.rules11 import ChessRules11
+from app.engine.chess.rules import ChessRules
 from app.engine.chess.state import Action, Effect, Offer, Phase
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
 from tests.unit.engine.chess_helpers import (
-    card11,
-    match11,
+    chaos_match,
     mirrored,
-    move11,
+    play_card,
+    play_moves,
     settle,
     squares,
     targets,
 )
 
-R = ChessRules11()
+R = ChessRules()
 SHIELD, HASTE, MUTATION = "chess.shield", "chess.haste", "chess.mutation"
 CHANGE, FOG, LAVA, WALL = "chess.metamorphosis", "chess.fog", "chess.lava", "chess.wall"
 SIDES = [WHITE, BLACK]
@@ -39,7 +39,9 @@ class Side:
         self.color = color
         hands = (mine, theirs or [])
         white, black = hands if color == WHITE else hands[::-1]
-        self.state = match11(R, fen if color == WHITE else mirrored(fen), white=white, black=black)
+        self.state = chaos_match(
+            R, fen if color == WHITE else mirrored(fen), white=white, black=black
+        )
 
     def name(self, names: str) -> str:
         if self.color == WHITE:
@@ -49,11 +51,11 @@ class Side:
         )
 
     def card(self, card_id: str, names: str = "") -> Side:
-        self.state = card11(R, self.state, card_id, self.name(names))
+        self.state = play_card(R, self.state, card_id, self.name(names))
         return self
 
     def move(self, moves: str) -> Side:
-        self.state = move11(R, self.state, self.name(moves))
+        self.state = play_moves(R, self.state, self.name(moves))
         return self
 
     def act(self, kind: str, index: int = 0) -> Side:
@@ -110,24 +112,24 @@ def test_a_shield_breaks_when_its_piece_checks(color: int) -> None:
 
 def test_no_mate_is_ever_given_by_a_shielded_piece() -> None:
     scholar = "r1bqkbnr/pppp1ppp/2n5/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 0 3"
-    state = card11(R, match11(R, scholar, white=[SHIELD]), SHIELD)
-    state = move11(R, state, "h5f7")
+    state = play_card(R, chaos_match(R, scholar, white=[SHIELD]), SHIELD)
+    state = play_moves(R, state, "h5f7")
     assert state.phase is Phase.PLAYING and "f7" in targets(state.pos, "e8")
 
 
 def test_a_shield_breaks_when_a_wall_falls_and_its_piece_checks() -> None:
     """What the turn uncovers is a check too: the shield never makes it unanswerable."""
     fen = "6k1/5ppp/8/8/8/8/P7/K3R3 w - - 0 1"
-    state = match11(R, fen, white=[SHIELD])
+    state = chaos_match(R, fen, white=[SHIELD])
     walls = Effect(WALL, 1, 0, 1, squares=squares("e8 h1"))
     pos = replace(state.pos, walls=frozenset(walls.squares))
     state = settle(R, replace(state, pos=pos, effects=(walls,)))
-    state = move11(R, card11(R, state, SHIELD), "e1e7")
+    state = play_moves(R, play_card(R, state, SHIELD), "e1e7")
     assert state.pos.walls == frozenset() and state.pos.shielded
-    behind = settle(R, replace(match11(R, "4k3/8/8/8/8/8/P7/K2R4 w - - 0 1", white=[SHIELD])))
+    behind = settle(R, replace(chaos_match(R, "4k3/8/8/8/8/8/P7/K2R4 w - - 0 1", white=[SHIELD])))
     walls = Effect(WALL, 1, 0, 1, squares=squares("e4 h1"))
     behind = replace(behind, pos=replace(behind.pos, walls=frozenset(walls.squares)))
-    behind = move11(R, card11(R, replace(behind, effects=(walls,)), SHIELD), "d1e1")
+    behind = play_moves(R, play_card(R, replace(behind, effects=(walls,)), SHIELD), "d1e1")
     assert in_check(behind.pos) and not behind.pos.shielded
 
 
@@ -208,8 +210,8 @@ def test_haste_passes_the_turn_when_no_second_move_is_left() -> None:
 
 
 def test_the_clock_runs_through_both_moves() -> None:
-    state = match11(R, QUICK, white=[HASTE], clock_ms=60_000, increment_ms=0)
-    state = card11(R, state, HASTE)
+    state = chaos_match(R, QUICK, white=[HASTE], clock_ms=60_000, increment_ms=0)
+    state = play_card(R, state, HASTE)
     first = Action("move", 0, square("a2"), square("a3"), elapsed_ms=10_000)
     state = R.apply(state, first).state
     late = R.apply(state, Action("end_turn", 0, elapsed_ms=50_001)).state
@@ -219,8 +221,8 @@ def test_the_clock_runs_through_both_moves() -> None:
 
 
 def test_a_takeback_between_the_two_moves_gives_the_card_back() -> None:
-    state = match11(R, QUICK, white=[HASTE], takeback_seats=(0,))
-    state = move11(R, card11(R, state, HASTE), "a2a3")
+    state = chaos_match(R, QUICK, white=[HASTE], takeback_seats=(0,))
+    state = play_moves(R, play_card(R, state, HASTE), "a2a3")
     back = R.apply(state, Action("takeback", 0)).state
     assert back.hands[0] == (HASTE,) and back.pos.second == 0 and back.history == ()
 
@@ -318,7 +320,7 @@ def test_an_offer_never_checks_by_itself_and_never_takes_a_changed_piece(
     seed: bytes, plies: int
 ) -> None:
     rng = Rng.from_seed(seed, "test")
-    state = match11(R, seed=seed)
+    state = chaos_match(R, seed=seed)
     pos = state.pos
     for _ in range(plies):
         moves = legal_moves(pos)
@@ -332,7 +334,7 @@ def test_an_offer_never_checks_by_itself_and_never_takes_a_changed_piece(
     state = settle(R, replace(state, pos=pos, hands=hands, effects=(other,)))
     if not legal_moves(pos) or R.turns.blocked(state, seat, 0) == "no_choice":
         return
-    state = card11(R, state, CHANGE)
+    state = play_card(R, state, CHANGE)
     offers = R.turns.offers(state)
     assert offers
     for i, offer in enumerate(offers):
@@ -347,8 +349,8 @@ def test_no_offer_takes_the_last_move_away() -> None:
     fen = "6k1/8/8/8/8/4N3/5PPP/4r1K1 w - - 0 1"
     offered: set[tuple[int, str]] = set()
     for n in range(40):
-        state = match11(R, fen, white=[CHANGE], seed=bytes([n]) * 16)
-        state = card11(R, state, CHANGE)
+        state = chaos_match(R, fen, white=[CHANGE], seed=bytes([n]) * 16)
+        state = play_card(R, state, CHANGE)
         for i, offer in enumerate(R.turns.offers(state)):
             offered.add((offer.square, offer.to))
             assert legal_moves(R.apply(state, Action("choose", 0, index=i)).state.pos)

@@ -764,22 +764,26 @@ spec F3 §8, contract `.impeccable/surfaces/frontend-src-games-chess.md`). Code:
   holds frosts over; the Fog covers the other side's half under the pieces, and each of my
   pieces keeps its square clear. Announced terrain is marked on its squares one turn ahead.
 - **The ten cards** (rules version 11, spec wave 1 §12; mockup `xadrez-motor`, `cards.js`,
-  `index.html`, `cards/`; approved 24/12/2026). **Status:** the target of the chess plan; `main`
-  still shows Lava, Ice and Fog as text buttons until its tasks merge.
+  `index.html`, `cards/`; approved 24/12/2026). **Status:** built, in every chess room. Code:
+  `cards/` (the plaques, the rule, the chooser, the stage, the cartouche) and `scene/` (what they do
+  to the board).
   - **My cards are plaques.** Each is a lacquer plaque (ultraviolet, `plaque-chaos`; bordeaux and
     gold for a legendary, `plaque-legend`) with the card's **modelled and rendered figure**
     standing out of its top edge and the name in Limelight under it. Never a line icon on a flat
     box. Plaques and keys are nine-slice images (`border-image` 84 and 52 px of the source), so
     any width keeps its corners. A card that cannot be played dims (0.7, its figure 0.74) and
-    still opens. Three fit side by side at 390 px.
+    still opens. Three fit side by side at 360 px.
 
     | | phone | short phone (≤ 760 px) | desktop |
     |---|---|---|---|
     | plaque height | 92 px | 62 px | 84 px |
-    | figure, 2 cards / 3 cards | 80 / 74 px | 50 / 50 px | 82 px |
-    | name, 2 cards / 3 cards | 1.05 / 0.9 rem | 0.95 / 0.86 rem | 1 rem |
+    | figure, 2 cards / 3 cards | 80 / 74 px | 50 / 50 px | 82 / 66 px |
+    | name, 2 cards / 3 cards | 1.05 / 0.9 rem | 0.95 / 0.86 rem | 1 / 0.9 rem |
     | playing it | tap opens the rule, the rule plays it | the same | the name opens the rule, a mint key plays it |
 
+  - **The cartouche has room for its words.** On the phone the pause is its sign beside Jogadas, and
+    in "name: card" a long name is the one cut, never the card's. On the desktop my plate and the
+    match's buttons stay on one line, so my cards never leave the screen.
   - **The whole rule, any time.** A chaos panel with the painted card on the left and the name,
     rarity, full rule, why it cannot be played now (gold), Jogar and Voltar on the right. On the
     phone it opens just above the plaques. From 1200 px wide it opens beside the board, under the

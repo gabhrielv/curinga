@@ -13,8 +13,8 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
-from app.engine.bots.chess_eval import LAVA_RISK, LOCK_COST, evaluate, value
-from app.engine.chess.board import WHITE, Position, kind_of
+from app.engine.bots.chess_eval import LOCK_COST, evaluate, value
+from app.engine.chess.board import Position
 from app.engine.chess.movegen import (
     CAPTURE,
     Move,
@@ -31,7 +31,6 @@ EXACT, LOWER, UPPER = 0, 1, 2  # what a stored score is: the value, or a bound o
 MAX_DEPTH = 8
 QUIESCENCE_DEPTH = 6
 SECONDS = 4  # of the second moves of a turn, how many are looked at any deeper
-LAVA_STEP = 40  # landing on the Lava costs a tempo: the piece must leave it next turn
 
 TTKey = tuple[object, ...]
 Seen = frozenset[
@@ -48,17 +47,6 @@ Change = Callable[[Position], Position]
 Coming = Mapping[int, tuple[Change, ...]]
 # What the board becomes right after the root's move, for a card played for that move.
 Carry = Callable[[Position, Move], Position]
-
-
-def opening(pos: Position, lava: frozenset[int], ice: frozenset[int]) -> Coming:
-    """Rules version 10: the announced terrain opens after black's next move."""
-
-    def opens(p: Position) -> Position:
-        # the Ice holds what stands on it (the search skips the golden rule's guard)
-        held = frozenset(sq for sq in ice if p.board[sq] and kind_of(p.board[sq]) != "k")
-        return replace(p, lava=p.lava | lava, ice=p.ice | ice, locked=p.locked | held)
-
-    return {2 if pos.turn == WHITE else 1: (opens,)}
 
 
 def _key(pos: Position) -> TTKey:
@@ -86,18 +74,14 @@ class Searcher:
         coming: Coming | None = None,
         *,
         carries: Sequence[Carry] = (),
-        burns: bool = False,
         exact: bool = False,
         seen: Seen = frozenset(),
-        lava_risk: float = LAVA_RISK,
         lock_cost: float = LOCK_COST,
     ) -> None:
         self.budget = budget
         self.coming = coming or {}
         self.last_change = max(self.coming, default=0)
         self.carries = tuple(carries)
-        self.burns = burns  # the live Lava takes what stands on it as its owner's turn begins
-        self.lava_risk = lava_risk
         self.lock_cost = lock_cost
         # A position the game already had, or one earlier on the line being searched, is a draw:
         # a side that is ahead looks for another way instead of walking into a repetition.
@@ -144,7 +128,6 @@ class Searcher:
                 score = self._again(child, depth, window)
             else:
                 score = self._after(child, depth, window)
-            score -= self._stepped(pos, move)
             scored.append((move, score))
             alpha = max(alpha, score)
         scored.sort(key=lambda item: -item[1])
@@ -178,14 +161,11 @@ class Searcher:
 
     # ------------------------------------------------------------- the search
     def _begin(self, pos: Position, ply: int) -> Position:
-        """The turn that begins ``ply`` moves from the root: what the cards on the table do then."""
+        """The turn that begins ``ply`` moves from the root: what the cards on the table do then,
+        and what the live Lava takes."""
         for change in self.coming.get(ply, ()):
             pos = change(pos)
-        return burn(pos)[0] if self.burns and pos.lava else pos
-
-    def _stepped(self, pos: Position, move: Move) -> int:
-        """Rules version 10: a piece on the Lava loses a tempo leaving it."""
-        return LAVA_STEP if not self.burns and pos.lava and move.lands in pos.lava else 0
+        return burn(pos)[0] if pos.lava else pos
 
     def _count(self) -> None:
         self.nodes += 1
@@ -258,7 +238,6 @@ class Searcher:
             legal += 1
             child = self._begin(child, ply + 1)
             score = -self._alphabeta(child, depth - 1, -beta, -alpha, ply + 1)
-            score -= self._stepped(pos, move)
             if score > best_score:
                 best_score, best_move = score, move
             alpha = max(alpha, score)
@@ -276,7 +255,7 @@ class Searcher:
         self._count()
         if in_check(pos):
             return self._evade(pos, alpha, beta, depth, ply)
-        stand = evaluate(pos, self.lava_risk, self.lock_cost)
+        stand = evaluate(pos, self.lock_cost)
         if stand >= beta or depth == 0:
             return stand
         alpha = max(alpha, stand)
@@ -301,7 +280,7 @@ class Searcher:
             if not is_legal(pos, move, child):
                 continue
             if depth == 0:
-                return evaluate(pos, self.lava_risk, self.lock_cost)  # not mated: stop here
+                return evaluate(pos, self.lock_cost)  # not mated: stop here
             child = self._begin(child, ply + 1)
             score = -self._quiesce(child, -beta, -alpha, depth - 1, ply + 1)
             if score >= beta:

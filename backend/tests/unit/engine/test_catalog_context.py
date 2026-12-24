@@ -69,6 +69,19 @@ def test_metadata_is_public_and_json_friendly() -> None:
     assert "hooks" not in meta
 
 
+def test_a_chess_card_is_listed_with_its_own_rarity_and_turns() -> None:
+    from app.engine.catalog import CATALOG
+    from app.engine.chess.cards import CHESS_DECK
+
+    for mine in CHESS_DECK:
+        listed = CATALOG.get(mine.id)
+        assert (listed.rarity, listed.duration) == (mine.rarity, mine.turns)
+        better = mine.turns if mine.turns_up is None else mine.turns_up
+        assert listed.duration_for(upgraded=True) == better
+        # the table draws the board cards only
+        assert (listed.trigger.kind == "random") is mine.board
+
+
 def test_catalog_rejects_unknown_trigger_kind() -> None:
     with pytest.raises(CatalogError, match="trigger kind"):
         Catalog([card("a", trigger=Trigger("sometimes"))])  # type: ignore[arg-type]
@@ -88,24 +101,28 @@ WAVE1_IDS = {
         "wild_card", "inverted_hand", "spy_card", "three_cards", "swap",
         "burn", "gag", "xray", "safety_net", "step_up",
     },
+    "chess": {
+        "lava", "ice", "wall", "coronation", "role_swap",
+        "shield", "haste", "mutation", "metamorphosis", "fog",
+    },
 }  # fmt: skip
 
 
-def test_the_wave_catalog_has_ten_cards_per_game_each_with_an_upgrade() -> None:
-    """Wave 1 spec §3-§6: ten cards per game (the chess ten are ``chess/cards/``), 5 common, 4 rare and 1 legendary, every one with
-    its upgrade (the catalog refuses a card without one)."""
+def test_the_catalog_has_ten_cards_per_game_each_with_an_upgrade() -> None:
+    """Wave 1 spec §3-§6: ten cards per game, 5 common, 4 rare and 1 legendary, every one with its
+    upgrade (the catalog refuses a card without one)."""
     from collections import Counter
     from dataclasses import replace
 
-    from app.engine.catalog import WAVE1_CATALOG
+    from app.engine.catalog import CATALOG
     from app.engine.events.catalog import Catalog, CatalogError, ChaosCardDef
 
     for game, ids in WAVE1_IDS.items():
-        cards = WAVE1_CATALOG.for_game(game)
+        cards = CATALOG.for_game(game)
         assert {c.id.removeprefix(f"{game}.") for c in cards} == ids
         assert Counter(c.rarity.value for c in cards) == {"common": 5, "rare": 4, "legendary": 1}
         assert all(c.upgrade is not None for c in cards)
-    bare = replace(WAVE1_CATALOG.get("poker.step_up"), upgrade=None)
-    others: list[ChaosCardDef] = [c for c in WAVE1_CATALOG.all() if c.id != "poker.step_up"]
+    bare = replace(CATALOG.get("poker.step_up"), upgrade=None)
+    others: list[ChaosCardDef] = [c for c in CATALOG.all() if c.id != "poker.step_up"]
     with pytest.raises(CatalogError, match="every card needs an upgrade"):
         Catalog([*others, bare], require_upgrades=True)

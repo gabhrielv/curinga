@@ -550,12 +550,12 @@ def test_every_personality_beats_the_naive_bot(style: str) -> None:
 
 # ---------------------------------------------------------------- the wave 1 cards (Task 10)
 from app.engine.bots.poker import MANIAC, ROCK, equity_card, known_next  # noqa: E402
-from app.engine.catalog import WAVE1_CATALOG  # noqa: E402
+from app.engine.catalog import CATALOG  # noqa: E402
 from app.engine.poker.hands import hand_key  # noqa: E402
 from app.engine.poker.rules import PokerRules  # noqa: E402
 from app.engine.poker.state import Action  # noqa: E402
 
-RW = PokerRules(WAVE1_CATALOG)
+RW = PokerRules(CATALOG)
 
 
 def wave_table(

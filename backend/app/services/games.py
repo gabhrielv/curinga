@@ -17,7 +17,7 @@ from app.engine.chess.board import BLACK, square, square_name
 from app.engine.chess.rules import ChessRules
 from app.engine.chess.state import Action as ChessAction
 from app.engine.chess.state import ActionKind as ChessActionKind
-from app.engine.chess.state import ChessConfig, ChessState, HandRule
+from app.engine.chess.state import ChessConfig, ChessState
 from app.engine.chess.state import Phase as ChessPhase
 from app.engine.core.rng import Rng
 from app.engine.poker.rules import PokerRules
@@ -267,10 +267,6 @@ def _chess_config(cfg: Any, seats: MatchSeats) -> ChessConfig:
         increment_ms=increment * 1000,
         white=seats.white,
         events_mode=EventsMode(cfg.events_mode),
-        # Two people are dealt cards as they play; a person facing the AI gets one Ice card
-        # (spec F3 §4.1). Hands never carry from the room in chess.
-        hand=HandRule.DEAL if len(people) == 2 else HandRule.ICE,
-        hand_seats=people,
         # A takeback only against the AI (one each), a draw offer only between two people.
         takeback_seats=people if len(people) == 1 else (),
         draw_offers=len(people) == 2,
@@ -295,7 +291,6 @@ _CHESS_FIELDS: dict[str, tuple[str, ...]] = {
     "flag": ("elapsed_ms",),
     "play_card": ("index", "squares"),
     "choose": ("index",),
-    "discard_card": ("index",),
 }
 
 

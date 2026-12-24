@@ -14,7 +14,7 @@ import pytest
 import app.engine.chess.rules as rules
 from app.engine.chess.cards import CHESS_DECK
 from app.engine.chess.turns import BLOCKS
-from scripts.chess_view_fixtures import CARD_SCENARIOS, CARDS, DECK, FILES, OUT, SCENARIOS
+from scripts.chess_view_fixtures import CARD_SCENARIOS, CARDS, DECK, FILES, SCENARIOS
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
@@ -22,7 +22,7 @@ def test_the_table_fixtures_match_what_the_engine_sends_now(path: Path) -> None:
     assert path.read_text() == FILES[path](), "run `uv run python -m scripts.chess_view_fixtures`"
 
 
-def test_every_ending_and_chaos_effect_has_a_scenario() -> None:
+def test_every_kind_of_move_has_a_scenario() -> None:
     names = set(SCENARIOS)
     for wanted in (
         "checkmate",
@@ -37,16 +37,6 @@ def test_every_ending_and_chaos_effect_has_a_scenario() -> None:
         "castle_long",
         "promotion_queen",
         "promotion_knight",
-        "ice_slide",
-        "ice_knock_out",
-        "ice_holds_and_melts",
-        "lava_burns",
-        "lava_escape",
-        "fog_drawn_black_sees",
-        "fog_by_my_card",
-        "card_by_white",
-        "card_by_black",
-        "deal",
         "as_black",
     ):
         assert wanted in names
@@ -59,12 +49,12 @@ def test_every_way_a_match_ends_has_a_scenario() -> None:
     source = Path(rules.__file__).read_text()
     reasons = set(re.findall(r'Result\(.*, "(\w+)"\)', source))
     assert len(reasons) >= 10  # the pattern still finds them
-    views = json.loads(OUT.read_text())
-    ended = {s["views"][-1]["result"]["reason"] for s in views.values() if s["views"][-1]["result"]}
+    last = [make().views[-1]["result"] for make in SCENARIOS.values()]
+    ended = {result["reason"] for result in last if result}
     assert reasons <= ended, f"no scenario ends by {sorted(reasons - ended)}"
 
 
-# ------------------------------------------------------------------- the cards (version 11)
+# ------------------------------------------------------------------- the cards
 Views = list[dict[str, Any]]
 
 

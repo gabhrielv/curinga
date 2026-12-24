@@ -18,6 +18,7 @@ from app.db.repositories import rooms as repo
 from app.db.session import Database
 from app.engine.chess.analysis import PlyRecord, PositionEval, review
 from app.engine.chess.board import Position, kind_of, square_name, to_fen
+from app.engine.chess.movegen import in_check, legal_moves
 from app.engine.chess.state import ChessState
 from app.services.bots import BotRunner
 from app.services.runtime import RoomRuntime
@@ -25,7 +26,6 @@ from app.services.verification import setup_state
 
 log = logging.getLogger("curinga.analysis")
 
-_CHAOS_FACTS = {"piece_burned": "burn", "piece_transformed": "swap"}
 Ended = Literal["mate", "draw"] | None  # how the match ended in a position
 
 
@@ -83,14 +83,14 @@ class AnalysisService:
 
     async def _evaluate(self, pos: Position, ended: Ended, fen: str | None) -> PositionEval:
         if ended is not None:
-            return PositionEval(ended=ended)
+            return PositionEval(pos.turn, ended=ended)
         stockfish = self.bots.stockfish
         if stockfish is not None and fen is not None:
             lines = await stockfish.lines(fen)
             if lines:
-                return PositionEval(tuple(lines))
+                return PositionEval(pos.turn, tuple(lines))
         lines = await self.bots.review_lines(pos, self.settings.chess_review_budget)
-        return PositionEval(tuple(lines))
+        return PositionEval(pos.turn, tuple(lines))
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,9 +123,8 @@ def walk(
         del before[plies + 1 :], chaos[plies:]
         if plies == len(chaos) + 1:
             ply = state.history[-1]
-            facts = {f.name for f in transition.facts}
-            slip = "slip" if ply.lands != ply.to else None
-            chaos.append(slip or next((v for k, v in _CHAOS_FACTS.items() if k in facts), None))
+            burns = any(f.name == "piece_burned" for f in transition.facts)
+            chaos.append("slip" if ply.lands != ply.to else "burn" if burns else None)
             before.append(state)
         else:
             before[plies] = state  # a card, an offer chosen or a takeback: same position count
@@ -133,7 +132,7 @@ def walk(
         positions=tuple((s.pos, _ended(s), to_fen(s.pos) if _clean(s) else None) for s in before),
         plies=tuple(
             PlyRecord(
-                color=0 if i % 2 == 0 else 1,
+                color=ply.color,
                 move=square_name(ply.frm) + square_name(ply.to) + ply.promotion,
                 piece=ply.piece,
                 lands=square_name(ply.lands),
@@ -145,8 +144,8 @@ def walk(
 
 
 def _ended(state: ChessState) -> Ended:
-    result = state.result
-    if result is not None and result.reason == "checkmate":
+    result, pos = state.result, state.pos
+    if in_check(pos) and not legal_moves(pos):  # even one a card could still save
         return "mate"
     if result is not None and len(result.winners) == 2:
         return "draw"
@@ -154,9 +153,9 @@ def _ended(state: ChessState) -> Ended:
 
 
 def _clean(state: ChessState) -> bool:
-    """A position Stockfish knows: no terrain, no chaos event active or on the way, and only the
-    six classical pieces."""
+    """A position Stockfish knows: no chaos card on the table, live or on the way, no second move
+    to make, and only the six classical pieces."""
     pos = state.pos
-    if pos.lava or pos.ice or state.scheduler.active or state.scheduler.pending:
+    if state.effects or pos.second:
         return False
     return all(not p or kind_of(p) in "pnbrqk" for p in pos.board)

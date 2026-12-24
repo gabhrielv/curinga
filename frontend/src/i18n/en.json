@@ -1031,7 +1031,6 @@
       "read": "Read the {{card}} card",
       "close": "Close",
       "plays": "{{who}} plays {{card}}",
-      "played": "{{who}}: {{card}}",
       "atWork_one": "Read the {{card}} card, at work for {{count}} turn",
       "atWork_other": "Read the {{card}} card, at work for {{count}} turns",
       "marks_mine": "Your cards at work",

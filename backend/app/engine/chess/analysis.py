@@ -34,13 +34,14 @@ class PlyRecord:
     move: str  # UCI, as Stockfish writes it (the square played, not where an Ice slide ends)
     piece: str
     lands: str  # square name where the piece ended
-    chaos: str | None = None  # "burn", "slip" or "swap" when the chaos acted on this move
+    chaos: str | None = None  # "burn" or "slip" when the ground acted on this move
 
 
 @dataclass(frozen=True, slots=True)
 class PositionEval:
     """The best lines of one position (from its side to move), or how the match ended there."""
 
+    turn: int  # the side to move, 0 white or 1 black: a Pressa gives one side two moves running
     lines: tuple[Line, ...] = ()
     ended: Literal["mate", "draw"] | None = None
 
@@ -67,13 +68,12 @@ def review(plies: Sequence[PlyRecord], positions: Sequence[PositionEval]) -> dic
     The result goes to ``matches.analysis`` and to the players as is."""
     if len(positions) != len(plies) + 1:
         raise ValueError("one position per move, plus the start")
-    white = [_white(i, p) for i, p in enumerate(positions)]
+    white = [_chance_of(0, p) for p in positions]
     marks: list[str | None] = []
     moments: list[dict[str, Any]] = []
     for i, ply in enumerate(plies):
         before, after = positions[i], positions[i + 1]
-        mine_before = _side_to_move(before)
-        mine_after = 100.0 - _side_to_move(after)
+        mine_before, mine_after = _chance_of(ply.color, before), _chance_of(ply.color, after)
         drop = mine_before - mine_after
         marks.append(_mark(ply, before, drop))
         base = {
@@ -98,10 +98,10 @@ def review(plies: Sequence[PlyRecord], positions: Sequence[PositionEval]) -> dic
     }
 
 
-def _white(index: int, position: PositionEval) -> float:
-    """White's chance in a position (white moves in even positions)."""
+def _chance_of(color: int, position: PositionEval) -> float:
+    """One side's chance in a position, whoever is to move there."""
     mine = _side_to_move(position)
-    return mine if index % 2 == 0 else 100.0 - mine
+    return mine if position.turn == color else 100.0 - mine
 
 
 def _mark(ply: PlyRecord, before: PositionEval, drop: float) -> str | None:
