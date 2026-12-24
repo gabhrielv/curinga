@@ -23,9 +23,9 @@ R = ChessRules()
 EVERY = pytest.mark.parametrize("card", CHESS_DECK, ids=lambda card: card.id)
 # An open middlegame with everything a card may ask for on both sides: all kinds, a pawn about to
 # promote, room for terrain, both kings castled and neither in check.
+SCENE = "r4rk1/1b3ppp/p1n2n2/3p4/3P4/P1N2N2/1B3PPP/R4RK1 w - - 0 12"
 # White has one move left, the pawn's step to c5: a careless card takes it away.
 ONE_MOVE = "k5r1/8/8/8/2P5/7p/7P/7K w - - 0 30"
-SCENE = "r4rk1/1b3ppp/p1n2n2/3p4/3P4/P1N2N2/1B3PPP/R4RK1 w - - 0 12"
 
 
 def scene(card: ChessCard, up: bool = False, black: bool = False) -> ChessState:
