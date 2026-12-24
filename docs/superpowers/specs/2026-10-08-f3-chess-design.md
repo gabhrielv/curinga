@@ -86,6 +86,8 @@ Jogar xadrez com um amigo ou contra a IA numa sala por link, com três cartas de
 
 > **Revisto em 18/10/2026.** O xadrez joga só as três cartas do mockup `xadrez-motor` (Lava, Gelo e Névoa), com as regras dele. Troca de papéis, Mutação e Metamorfose ficam para depois (§14): o código delas fica no motor, fora do catálogo, com os seus testes. O Draft sai do xadrez.
 
+> **Revisto em 24/12/2026.** O xadrez passa a ter dez cartas (regras versão 11). A mão, o relógio, quando cada carta age e as três que voltam estão na spec da onda 1, `2026-11-24-chaos-cards-wave-1-design.md` §12, que vale onde as duas discordam. Esta seção descreve as regras até a versão 10.
+
 ### 4.1 Relógio de caos e a mão
 - **Relógio de caos do xadrez:**
   - nenhum sorteio nas fronteiras 1 a 5;
