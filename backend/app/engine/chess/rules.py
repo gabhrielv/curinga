@@ -8,7 +8,7 @@ boundary runs after black's move.
 
 from __future__ import annotations
 
-from collections.abc import Hashable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, ClassVar
 
@@ -68,6 +68,8 @@ from app.engine.events.play import play_from_hand, playable_indices
 from app.engine.events.scheduler import SchedulerState, boundary
 
 GAME = "chess"
+Step = tuple[ChessState, list[Fact]]
+Handler = Callable[[ChessState, Action], Step]
 FIFTY_MOVES = 100  # plies without a capture or a pawn move
 _CLIENT_KINDS = frozenset(
     {
@@ -159,6 +161,7 @@ def disambiguation(pos: Position, move: Move, legal: Sequence[Move]) -> str:
 
 class ChessRules:
     game_id: ClassVar[str] = GAME
+    client_kinds: ClassVar[frozenset[str]] = _CLIENT_KINDS
 
     def __init__(self, catalog: Catalog = CATALOG) -> None:
         self.catalog = catalog
@@ -181,15 +184,21 @@ class ChessRules:
             colors=(WHITE, BLACK) if white == 0 else (BLACK, WHITE),
             clocks=(config.clock_ms, config.clock_ms),
             history=(),
-            seen=(position_key(pos, scheduler),),
+            seen=(),
             scheduler=scheduler,
             hands=((), ()),
             events_rng=events.snapshot(),
             deal_rng=deal.snapshot(),
             secret_rng=secret.snapshot(),
         )
-        if config.events_mode is EventsMode.OFF:
-            return state
+        state = replace(state, seen=(self._key(state),))
+        return state if config.events_mode is EventsMode.OFF else self._first_cards(state)
+
+    def _key(self, state: ChessState) -> tuple[object, ...]:
+        return position_key(state.pos, state.scheduler)
+
+    def _first_cards(self, state: ChessState) -> ChessState:
+        config = state.config
         if config.hand is HandRule.ICE:
             hands = tuple((ICE,) if seat in config.hand_seats else () for seat in (0, 1))
             return replace(state, hands=(hands[0], hands[1]))
@@ -273,7 +282,7 @@ class ChessRules:
     # ---------------------------------------------------------------- actions
     def parse_action(self, seat: SeatId, data: Mapping[str, Any]) -> Action:
         kind = data.get("kind")
-        if not isinstance(kind, str) or kind not in _CLIENT_KINDS:
+        if not isinstance(kind, str) or kind not in self.client_kinds:
             raise EngineError("ILLEGAL_ACTION", "unknown action")
         index = data.get("index", 0)
         if isinstance(index, bool) or not isinstance(index, int):
@@ -330,7 +339,17 @@ class ChessRules:
             raise EngineError("ILLEGAL_ACTION", "the match is over")
         if action.seat not in (0, 1):
             raise EngineError("ILLEGAL_ACTION", "no such seat")
-        handler = {
+        handler = self._handlers().get(action.kind)
+        if handler is None:
+            raise EngineError("ILLEGAL_ACTION", "unknown action")
+        new_state, facts = handler(state, action)
+        public = tuple(f.name for f in facts if f.public)  # triggers only ever see public facts
+        return Transition(
+            replace(new_state, turn_facts=(*new_state.turn_facts, *public)), tuple(facts)
+        )
+
+    def _handlers(self) -> dict[str, Handler]:
+        return {
             "move": self._move,
             "play_card": self._play_card,
             "resign": self._resign,
@@ -339,14 +358,7 @@ class ChessRules:
             "takeback": self._takeback,
             "flag": self._flag,
             "forfeit": self._forfeit,
-        }.get(action.kind)
-        if handler is None:
-            raise EngineError("ILLEGAL_ACTION", "unknown action")
-        new_state, facts = handler(state, action)
-        public = tuple(f.name for f in facts if f.public)  # triggers only ever see public facts
-        return Transition(
-            replace(new_state, turn_facts=(*new_state.turn_facts, *public)), tuple(facts)
-        )
+        }
 
     def _my_turn(self, state: ChessState, seat: SeatId) -> None:
         if state.phase is not Phase.PLAYING or self.seat_to_move(state) != seat:
@@ -418,36 +430,47 @@ class ChessRules:
                 facts.append(Fact("piece_captured", {"seat": seat, "piece": taken}))
         if check:
             facts.append(Fact("check", {"seat": seat}))
-        undo = replace(before, undo=None) if seat in cfg.takeback_seats else state.undo
         named = opening_at(nxt)
-        uid = uid_of(mover)
         state = replace(
             state,
             pos=nxt,
             clocks=clocks,
             history=(*state.history, ply),
-            seen=(*state.seen, position_key(nxt, state.scheduler)),
             draw_offer=state.draw_offer if state.draw_offer == seat else None,
-            undo=undo,
             opening=named if named is not None else state.opening,
-            burning=tuple(b for b in state.burning if b[0] != uid),
         )
-        if move.lands in nxt.lava:
-            state = chaos.mark_burning(state, move.lands)
-        result = self._status(state)
-        if result is None:
-            if pos.turn == BLACK:  # a full move ends: the event-turn boundary
-                state, more = self._boundary(state)
-                facts += more
-            state, more = self._turn_start(state)
-            facts += more
-            key = position_key(state.pos, state.scheduler)
-            state = replace(state, seen=(*state.seen[:-1], key))
-            result = self._status(state)
+        state, more, result = self._after_move(before, state, seat, move)
+        facts += more
         if result is not None:
             state, more = self._end_match(state, result)
             facts += more
         return state, facts
+
+    def _after_move(
+        self, before: ChessState, state: ChessState, seat: SeatId, move: Move
+    ) -> tuple[ChessState, list[Fact], Result | None]:
+        """What the chaos makes of the move, and how the match stands when the other side's turn
+        begins."""
+        uid = uid_of(before.pos.board[move.frm])
+        state = replace(
+            state,
+            seen=(*state.seen, self._key(state)),
+            undo=replace(before, undo=None) if seat in state.config.takeback_seats else state.undo,
+            burning=tuple(b for b in state.burning if b[0] != uid),
+        )
+        if move.lands in state.pos.lava:
+            state = chaos.mark_burning(state, move.lands)
+        facts: list[Fact] = []
+        result = self._status(state)
+        if result is None:
+            if before.pos.turn == BLACK:  # a full move ends: the event-turn boundary
+                state, more = self._boundary(state)
+                facts += more
+            state, more = self._turn_start(state)
+            facts += more
+            state = replace(state, seen=(*state.seen[:-1], self._key(state)))
+            result = self._status(state)
+        return state, facts, result
 
     def _set_clock(self, state: ChessState, seat: SeatId, value: int) -> tuple[int, int]:
         return (value, state.clocks[1]) if seat == 0 else (state.clocks[0], value)
