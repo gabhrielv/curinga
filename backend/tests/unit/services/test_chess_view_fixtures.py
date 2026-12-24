@@ -14,7 +14,16 @@ import pytest
 import app.engine.chess.rules as rules
 from app.engine.chess.cards import CHESS_DECK
 from app.engine.chess.turns import BLOCKS
-from scripts.chess_view_fixtures import CARD_SCENARIOS, CARDS, DECK, FILES, SCENARIOS
+from scripts.chess_view_fixtures import (
+    CARD_SCENARIOS,
+    CARDS,
+    DECK,
+    FILES,
+    MIDDLE,
+    SCENARIOS,
+    CardGame,
+    with_every_card,
+)
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda path: path.name)
@@ -73,8 +82,17 @@ def test_every_moment_of_a_card_has_a_scenario() -> None:
     assert set(wanted.split()) <= set(CARD_SCENARIOS)
 
 
+def test_a_card_without_a_match_of_its_own_gets_one() -> None:
+    games = with_every_card({})
+    assert set(games) == {card.id.replace("chess.", "first_") for card in CHESS_DECK}
+    for name, game in games.items():
+        assert [play.card_id for play in game.state.plays] == [name.replace("first_", "chess.")]
+        assert len(game.state.history) >= 4
+    own = {"mine": CardGame(MIDDLE, white="wall").play("wall", "e4 e5")}
+    assert "first_wall" not in with_every_card(own)
+
+
 def test_every_card_is_played_in_some_scenario() -> None:
-    """A new card fails here until it has one, so the table is tested with it."""
     scenarios = json.loads(CARDS.read_text()).values()
     played = {play["id"] for s in scenarios for view in s["views"] for play in view["plays"]}
     assert played == {card.id for card in CHESS_DECK}
