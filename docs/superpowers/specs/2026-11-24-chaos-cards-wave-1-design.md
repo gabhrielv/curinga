@@ -262,11 +262,12 @@ Atualizada no mesmo dia, depois de o dono jogar a maquete: mais cartas nas mãos
 | **Coroação** | A regra fica; quem joga é o primeiro a poder promover com ela. |
 
 - **Xeque-mate com a Muralha na mão:** se quem levou o mate tem uma Muralha e existem 2 casas que lhe devolvem um lance legal, **a partida continua**. Nessa vez só se pode subir a Muralha ou abandonar, e os muros têm de deixar ao menos um lance. Vale para a pessoa e para a IA. Afogamento continua empate.
-- **A virada da vez**, nesta ordem, para o lado que vai jogar: caem os muros e apaga a Lava cujo prazo acabou; depois, a Lava ativa queima as peças desse lado. O resultado da partida se julga depois da virada.
+- **A virada da vez**, nesta ordem, para o lado que vai jogar: caem os muros e apaga a Lava cujo prazo acabou; depois, a Lava ativa queima as peças desse lado; por fim, começa a carta anunciada dele. O resultado da partida se julga depois da virada. Assim, a Lava que abre agora só queima na virada seguinte.
   - Um muro que cai, ou uma queima, que abriria uma linha até o rei de quem acabou de jogar espera a próxima vez.
   - O xeque de uma peça que está na Lava é xeque: tem de ser respondido.
   - Com o muro caindo, o mate que ele tapava pode voltar, e a partida acaba ali.
 - **O roque** não atravessa nem termina num muro.
+- **Na Névoa,** quem não vê a metade do adversário só escolhe casas e peças que vê, e nunca na fileira encostada na névoa: as casas proibidas ao lado de um rei escondido diriam onde ele está.
 - **Regra de ouro:** continua. Uma Troca que daria xeque ao começar espera a próxima vez de quem jogou. Uma peça temporária não entra numa Troca nem numa oferta da Metamorfose, então as duas cartas deixam de ser incompatíveis.
 - **Melhorada (só na run):** a da Mutação passa a ser "promove já na 7ª fileira (2ª para as pretas)", porque ela não tem mais prazo; a do Escudo, "3 respostas". As outras ficam como na §6.
 
@@ -331,7 +332,9 @@ Pedido do dono: dar para adicionar mais cartas no futuro com custo mínimo. Hoje
 - raridade, duração, se age na hora ou é anunciada, se a mesa pode sorteá-la, com o que não combina;
 - **o que ela pede a quem joga:** nada, N casas, um par de peças ou uma entre N ofertas; quais valem e qual é a sugestão;
 - o que faz ao agir, na virada da vez, depois de um lance e ao acabar; e se pode salvar de um xeque-mate;
-- as marcas que deixa à vista (casas, peças com contagem) e, se for lendária, as cores do tabuleiro.
+- as marcas que deixa à vista (casas, peças com contagem).
+
+Uma lendária traz também as suas duas cores para o tabuleiro, numa linha da lista de encenações do frontend.
 
 **Sai de graça para toda carta:** entrega e raridade, o botão, a leitura da regra, a escolha no tabuleiro com sugestão, o motivo de não poder jogar, o anúncio, o letreiro, a carta do adversário no palco, a marca na placa, a gravação da partida, a verificação e o voltar o lance.
 
