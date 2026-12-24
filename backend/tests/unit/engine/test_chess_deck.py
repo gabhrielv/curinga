@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from itertools import combinations, islice
 
 import pytest
 
@@ -23,6 +24,8 @@ EVERY = pytest.mark.parametrize("card", CHESS_DECK, ids=lambda card: card.id)
 # An open middlegame with everything a card may ask for on both sides: all kinds, a pawn about to
 # promote, room for terrain, both kings castled and neither in check.
 SCENE = "r4rk1/1b3ppp/p1n2n2/3p4/3P4/P1N2N2/1B3PPP/R4RK1 w - - 0 12"
+# White has one move left, the pawn's step to c5: a careless card takes it away.
+ONE_MOVE = "k5r1/8/8/8/2P5/7p/7P/7K w - - 0 30"
 
 
 def scene(card: ChessCard, up: bool = False, black: bool = False) -> ChessState:
@@ -122,6 +125,26 @@ def test_a_card_can_be_played_on_what_it_suggests(card: ChessCard) -> None:
             need = need_of(state)
             assert need.possible and need.allows(need.suggest)
             assert len(need.suggest) == need.count
+
+
+@pytest.mark.parametrize("black", [False, True], ids=["white", "black"])
+@EVERY
+def test_a_card_never_takes_its_players_last_move(card: ChessCard, black: bool) -> None:
+    """Who plays a card moves after it: with nothing left to play, only resigning would remain."""
+    fen = mirrored(ONE_MOVE) if black else ONE_MOVE
+    state = chaos_match(R, fen, white=[card.id], black=[card.id])
+    seat = R.seat_to_move(state)
+    (step,) = legal_moves(state.pos)
+    if R.turns.blocked(state, seat, 0) is not None:
+        return
+    need = need_of(state)
+    choices = combinations(need.options, need.count) if need.sets is None else iter(need.sets)
+    on_the_step = [s for s in islice(choices, 5000) if step.lands in s][:40] if need.count else [()]
+    for squares in on_the_step:
+        after = R.apply(state, Action("play_card", seat, index=0, squares=squares)).state
+        picks = [Action("choose", seat, index=i) for i in range(len(R.turns.offers(after)))]
+        for done in [R.apply(after, pick).state for pick in picks] or [after]:
+            assert legal_moves(done.pos), f"no move left after {card.id} on {squares}"
 
 
 @EVERY

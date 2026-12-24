@@ -107,8 +107,10 @@ READINGS = {
 }
 
 
-def test_every_card_has_a_reading_tested() -> None:
-    assert set(READINGS) == {card.id for card in CHESS_DECK}
+def test_every_reading_of_its_own_is_tested() -> None:
+    """A card that keeps the default reading needs nothing here (wave 1 spec §12.8)."""
+    own = {card.id for card in CHESS_DECK if type(card).reads is not ChessCard.reads}
+    assert own <= set(READINGS), "a good and a bad position for each card that writes `reads`"
 
 
 @pytest.mark.parametrize("black", [False, True], ids=["white", "black"])
