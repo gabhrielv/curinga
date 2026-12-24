@@ -70,11 +70,6 @@
 .chess-btn.danger[data-armed="true"] { background: var(--color-bordeaux); color: var(--color-ivory); border-color: var(--color-bordeaux-light); }
 .chess-btn.primary { background: linear-gradient(180deg, var(--color-gold-light), var(--color-gold-deep)); color: var(--color-room); border-color: var(--color-gold-deep); }
 .chess-btn .short { display: none; }
-.chess-card { display: flex; align-items: center; gap: 10px; background: var(--color-chaos-ink); border: 1px solid var(--color-chaos-mint); border-radius: 14px; padding: 3px 4px 3px 14px; }
-.chess-card .card-name { font-family: var(--font-display); font-weight: 400; color: var(--color-chaos-mint); font-size: 1.1rem; }
-.chess-card .chess-btn { min-height: 44px; border-color: var(--color-chaos-mint); color: var(--color-chaos-ink); background: var(--color-chaos-mint); padding: 0 14px; box-shadow: none; }
-.chess-card.idle { opacity: .6; }
-.chess-hand { display: flex; gap: 8px; }
 .chess-backs { display: inline-flex; align-self: center; padding: 0 2px; }
 .chess-backs i { width: 13px; height: 19px; border-radius: 3px; background: linear-gradient(160deg, #2b1572, var(--color-chaos-ink) 62%); border: 1px solid var(--color-chaos-mint);
   box-shadow: 0 2px 4px rgb(0 0 0 / .6); transform: rotate(-7deg); }
@@ -158,9 +153,6 @@
 .chess-table[data-phone] .chess-actions { position: absolute; z-index: 2; right: 16px; left: 16px; top: auto; bottom: 10px; justify-content: space-between; gap: 6px; flex-wrap: nowrap;
   margin-left: 0; opacity: calc(1 - var(--hud-dim)); }
 .chess-table[data-phone] .chess-actions .chess-btn { padding: 0 12px; font-size: .8125rem; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.chess-table[data-phone] .chess-card { gap: 6px; padding: 3px; flex: none; }
-.chess-table[data-phone] .chess-card .card-name { display: none; }
-.chess-table[data-phone] .chess-card .chess-btn { padding: 0 10px; }
 .chess-table[data-phone] .chess-btn .short { display: inline; }
 .chess-table[data-phone] .chess-btn .long { display: none; }
 .chess-table[data-phone] .chess-jogadas { display: block; min-height: 44px; min-width: 0; padding: 0 12px; font-size: .8125rem; }

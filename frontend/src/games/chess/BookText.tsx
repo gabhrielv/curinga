@@ -28,7 +28,7 @@ export const BookText = memo(function BookText({ view, events, analysis, verifie
   return (
     <section className={className} aria-label={t('chess.book.label')}>
       <h2 className="chess-bt-title">{t('chess.book.match')}</h2>
-      <p className="chess-bt-opening">{t('chess.book.opening')} {opening || '—'}</p>
+      <p className="chess-bt-opening">{opening || `${t('chess.book.opening')} —`}</p>
       <table className="chess-bt-moves">
         <thead>
           <tr><th scope="col"><span className="sr-only">#</span></th><th scope="col">{t('chess.book.white')}</th><th scope="col">{t('chess.book.black')}</th></tr>

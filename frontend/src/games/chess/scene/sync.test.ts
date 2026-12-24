@@ -1,7 +1,7 @@
 import gsap from 'gsap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChessView } from '../../../net/protocol'
-import { boardOf, makeTable, piecesOf, SCENARIOS, type Scenario } from './harness'
+import { boardOf, CARD_SCENARIOS, type CardScenario, makeTable, piecesOf, SCENARIOS, type Scenario } from './harness'
 
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => {
@@ -11,7 +11,8 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-const scenario = (name: Scenario) => SCENARIOS[name]
+const ALL = { ...SCENARIOS, ...CARD_SCENARIOS }
+const scenario = (name: Scenario | CardScenario) => ALL[name]
 const last = (name: Scenario) => scenario(name).views[scenario(name).views.length - 1]!
 const MATES: Scenario[] = ['checkmate', 'checkmated_as_black']
 
@@ -54,8 +55,8 @@ describe('every kind of move, chaos effect and ending, told from the server view
 // the board is made to match each view at the end. These check the moves are played, not repainted.
 describe('every move is played by the piece that made it', () => {
   // only a takeback and the Fog lifting put pieces on the table that no move brought
-  const REPAINTED: Scenario[] = ['takeback', 'fog_drawn_black_sees', 'fog_drawn_white_sees']
-  it.each((Object.keys(SCENARIOS) as Scenario[]).filter((n) => !REPAINTED.includes(n)))('%s: no piece is made up after the first view', (name) => {
+  const REPAINTED: (Scenario | CardScenario)[] = ['takeback', 'fog_on_me', 'fog_entered']
+  it.each((Object.keys(ALL) as (Scenario | CardScenario)[]).filter((n) => !REPAINTED.includes(n)))('%s: no piece is made up after the first view', (name) => {
     const t = makeTable()
     const views = scenario(name).views
     t.feed(views.slice(0, 1))
@@ -112,7 +113,7 @@ describe('every move is played by the piece that made it', () => {
 
   it('a slide on the Ice: the rook itself slides on and knocks the knight out, and it is said', () => {
     const t = makeTable()
-    const views = scenario('ice_knock_out').views
+    const views = scenario('ice_knocks_out').views
     t.feed(views.slice(0, -1))
     const rook = at(t, 0, 0)
     t.feed(views.slice(-1))
@@ -238,7 +239,7 @@ describe('endings', () => {
 describe('the chaos', () => {
   it('the Ice opens where it was announced and the slide ends one square on', () => {
     const t = makeTable()
-    const views = scenario('ice_slide').views
+    const views = scenario('ice_slides').views
     t.feed(views.slice(0, 2))
     expect(t.scene.st.terrain.filter((x) => x.type === 4)).toHaveLength(4) // announced
     t.feed(views.slice(2))
@@ -249,19 +250,19 @@ describe('the chaos', () => {
 
   it('a slide that meets an enemy piece knocks it out to the tray', () => {
     const t = makeTable()
-    t.feed(scenario('ice_knock_out').views)
+    t.feed(scenario('ice_knocks_out').views)
     expect(t.scene.at(0, 4)).toMatchObject({ type: 'rook', color: 'w' })
     expect(t.scene.st.lying).toMatchObject([{ color: 'b', type: 'knight', count: 1 }])
     expect(t.scene.st.moves.at(-1)![0]).toBe('Txa5')
   })
 
-  it('the Ice holds the piece it forms under until it melts', () => {
+  it('the Ice holds the piece that stops on it until it melts', () => {
     const t = makeTable()
-    const views = scenario('ice_holds_and_melts').views
-    t.feed(views.slice(0, 4))
-    expect(t.scene.at(0, 3)?.frozen).toBe(true) // a4
-    t.feed(views.slice(4))
-    expect(t.scene.at(0, 3)?.frozen).toBe(false)
+    const views = scenario('ice_melts').views // ... Rd4 onto the Ice, and four turns
+    t.feed(views.slice(0, 5))
+    expect(t.scene.at(3, 3)?.frozen).toBe(true) // d4
+    t.feed(views.slice(5))
+    expect(t.scene.at(3, 3)?.frozen).toBe(false)
     expect(t.scene.st.terrain.filter((x) => x.type === 2 && !x.dying)).toHaveLength(0)
   })
 
@@ -278,9 +279,9 @@ describe('the chaos', () => {
   const burnsWith = (change: (before: ChessView, after: ChessView) => void) => {
     const t = makeTable()
     const views = structuredClone(scenario('lava_burns').views)
-    views[6]!.marks.burning.unshift({ square: 'a8', turns: 0 }) // listed first
-    change(views[6]!, views[7]!)
-    views[7]!.board = '.' + views[7]!.board.slice(1) // a8 is empty in the new view
+    views[4]!.burning.unshift('a8') // listed first
+    change(views[4]!, views[5]!)
+    views[5]!.board = '.' + views[5]!.board.slice(1) // a8 is empty in the new view
     t.feed(views.slice(0, -1))
     const black = t.scene.at(0, 7)!, white = t.scene.at(0, 3)!
     t.feed(views.slice(-1))
@@ -301,46 +302,41 @@ describe('the chaos', () => {
   })
 
   it('…nor when it is listed after the one that burns', () => {
-    burnsWith((before) => { before.marks.burning.reverse() })
+    burnsWith((before) => { before.burning.reverse() })
   })
 
   // Found in review (18/10/2026): the pieces to burn were looked up before the turn's moves played,
   // so a piece leaving the Lava on the turn another burnt there could burn on screen.
   it.each([false, true])('a piece that leaves the Lava as another burns is saved (burning listed in reverse: %s)', (reversed) => {
     const t = makeTable()
-    const views = structuredClone(scenario('lava_escape_while_other_burns').views) // ... Ra4 b5; Kc1 Rb5-b8 as a4 burns
-    if (reversed) views[views.length - 2]!.marks.burning.reverse()
+    const views = structuredClone(scenario('lava_crossed').views) // a Pressa: Rh3, onto the Lava, and Rg3 as black's a4 burns
+    expect(views.at(-2)!.burning).toEqual(['a4', 'h3'])
+    if (reversed) views.at(-2)!.burning.reverse()
     t.feed(views.slice(0, -1))
-    const escaping = t.scene.at(1, 4) // b5
+    const escaping = t.scene.at(7, 2) // h3
     t.feed(views.slice(-1))
-    expect(t.scene.at(1, 7)).toBe(escaping) // safe on b8
+    expect(t.scene.at(6, 2)).toBe(escaping) // safe on g3
     expect(escaping?.smolder).toBe(false)
+    expect(t.scene.st.lying).toMatchObject([{ color: 'b', type: 'rook', count: 1, mint: true }])
     expect(t.hud.announce.mock.calls.filter(([what]) => what === 'burned')).toHaveLength(1)
   })
 
   // Found in review (18/10/2026): the smoulder went out when the move was read, before the piece left.
   it('a piece leaving the Lava smoulders until it is on its way', () => {
     const t = makeTable()
-    const views = scenario('lava_escape').views // the rook on a4 smoulders; then Ra4-a2
-    t.feed(views.slice(0, 6))
-    const rook = t.scene.at(0, 3)!
+    const views = scenario('lava_crossed').views
+    t.feed(views.slice(0, -1))
+    const rook = t.scene.at(7, 2)!
     expect(rook.smolder).toBe(true)
-    t.ctl.apply(views[6]!, null)
+    t.ctl.apply(views.at(-1)!, null)
     expect(rook.smolder).toBe(true) // the move is read, the rook has not moved yet
     t.settle()
-    expect(rook).toMatchObject({ smolder: false, f: 0, r: 1 })
-  })
-
-  it('a piece that leaves the Lava in time is saved', () => {
-    const t = makeTable()
-    t.feed(scenario('lava_escape').views)
-    expect(t.scene.at(0, 1)).toMatchObject({ type: 'rook', smolder: false })
-    expect(t.scene.st.lying).toEqual([])
+    expect(rook).toMatchObject({ smolder: false, f: 6, r: 2 })
   })
 
   it('the Fog hides the other half and its hidden moves show once it lifts', () => {
     const t = makeTable()
-    const views = scenario('fog_drawn_black_sees').views
+    const views = scenario('fog_on_me').views
     let hiddenSeen = false
     t.feed(views, () => { if (t.scene.st.moves.flat().includes('…')) hiddenSeen = true })
     expect(hiddenSeen).toBe(true)
@@ -348,46 +344,42 @@ describe('the chaos', () => {
     expect(t.scene.st.fog.v).toBe(0)
   })
 
-  it("white in the Fog: black's half empties, a capture into it lies on my tray, the half comes back", () => {
+  it("in the Fog: the other half empties but for my knight there, and comes back with what my knight took", () => {
     const t = makeTable()
-    const views = scenario('fog_drawn_white_sees').views // e4 d5, the Fog, exd5 (into it), Nf6, it lifts
-    const blackInTheirHalf = () => [...piecesOf(t.scene)].filter(([k, p]) => p.color === 'b' && Number(k.split(':')[1]) >= 4)
-    t.feed(views.slice(0, 4))
+    const views = scenario('fog_entered').views // Ne5, black's Fog and a hidden move, Nxf7: it lifts
+    const inTheirHalf = (color: 'w' | 'b') => [...piecesOf(t.scene)].filter(([k, p]) => p.color === color && Number(k.split(':')[1]) >= 4)
+    t.feed(views.slice(0, 2))
+    const knight = t.scene.at(4, 4), before = inTheirHalf('b').length
+    t.feed(views.slice(2, 4))
     expect(t.scene.st.fog.v).toBe(1)
-    expect(blackInTheirHalf()).toEqual([])
-    t.feed(views.slice(4, 5))
-    expect(t.scene.at(3, 4)).toMatchObject({ type: 'pawn', color: 'w' }) // d5
-    expect(t.scene.st.lying).toMatchObject([{ color: 'b', type: 'pawn', count: 1 }])
-    t.feed(views.slice(5))
+    expect(inTheirHalf('b')).toEqual([])
+    expect(t.scene.at(4, 4)).toBe(knight) // e5
+    t.feed(views.slice(4))
     expect(t.scene.st.fog.v).toBe(0)
-    expect(blackInTheirHalf()).toHaveLength(15)
-    expect(t.scene.at(5, 5)).toMatchObject({ type: 'knight', color: 'b' }) // f6
+    expect(t.scene.at(5, 6)).toBe(knight) // f7
+    expect(t.scene.st.lying).toMatchObject([{ color: 'b', type: 'pawn', count: 1 }])
+    expect(inTheirHalf('b')).toHaveLength(before - 1)
     expect(t.scene.st.moves.flat()).not.toContain('…')
   })
 
   it('a Fog I played blinds only the other side', () => {
     const t = makeTable()
-    t.feed(scenario('fog_by_my_card').views)
-    expect(t.scene.st.events.map((e) => e.text)).toContain('mine:fog')
+    t.feed(scenario('fog_mine').views.slice(0, 3), () => {
+      expect(t.scene.st.fog.v).toBe(0)
+      expect(piecesOf(t.scene)).toEqual(boardOf(t.ctl.view!, 'w'))
+    })
+    expect(t.scene.st.events).toMatchObject([{ text: 'chess.fog', who: '0' }])
   })
 
-  it("white's card lands at the next boundary", () => {
+  it("a card starts at its owner's next turn: black's too", () => {
     const t = makeTable()
-    const views = scenario('card_by_white').views
-    t.feed(views.slice(0, 2))
-    expect(t.scene.st.events.map((e) => e.text)).toContain('card:ice')
-    expect(t.scene.st.terrain.filter((x) => x.type === 4)).toHaveLength(4)
-    t.feed(views.slice(2))
-    expect(t.scene.st.terrain.filter((x) => x.type === 2)).toHaveLength(4)
-  })
-
-  it("black's card waits one more boundary", () => {
-    const t = makeTable()
-    const views = scenario('card_by_black').views // g1f3, card, g8f6, b1c3, b8c6
+    const views = scenario('ice_holds').views // Kd1; the Ice, by black; Ke7; Rd4
+    const ice = (type: number) => t.scene.st.terrain.filter((x) => x.type === type)
     t.feed(views.slice(0, 4))
-    expect(t.scene.st.terrain.filter((x) => x.type === 2)).toHaveLength(0) // still announced after black's move
-    t.feed(views.slice(4))
-    expect(t.scene.st.terrain.filter((x) => x.type === 2)).toHaveLength(4)
+    expect(ice(4)).toHaveLength(4) // black has moved: still announced
+    expect(ice(2)).toHaveLength(0)
+    t.feed(views.slice(4, 5))
+    expect(ice(2)).toHaveLength(4)
   })
 
   it('a pause stops the running clock where it stood, and the resume runs it on', () => {
@@ -493,9 +485,8 @@ describe('playing my moves', () => {
 
   it('a piece the Ice holds shudders instead of lifting', () => {
     const t = makeTable()
-    const views = scenario('ice_holds_and_melts').views
-    t.feed(views.slice(0, 4)) // the Ice formed under the rook on a4; white to move
-    t.ctl.tap([0, 3])
+    t.feed(scenario('ice_holds').views.slice(0, 6)) // the rook stopped on the Ice of d4; white to move
+    t.ctl.tap([3, 3])
     expect(t.scene.st.sel).toBeNull()
     expect(t.hud.announce).toHaveBeenLastCalledWith('held')
   })

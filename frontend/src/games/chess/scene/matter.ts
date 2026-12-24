@@ -5,7 +5,7 @@
  * card looks is its staging (`cards/index.ts`), and no card is named here. */
 
 import gsap from 'gsap'
-import type { ChessCardsView, ChessCardView } from '../../../net/protocol'
+import type { ChessView, ChessCardView } from '../../../net/protocol'
 import { stagingFor } from '../cards'
 import { SFX } from '../audio'
 import type { Vec3 } from '../render/Renderer'
@@ -19,7 +19,7 @@ const MINT: Vec3 = [0.35, 1.0, 0.82]
 const MINT_GLINT: Vec3 = [0.7, 2.9, 2.3]
 const STONE: Vec3 = [0.46, 0.44, 0.40]
 
-type View = Pick<ChessCardsView, 'cards' | 'colors' | 'history'>
+type View = Pick<ChessView, 'cards' | 'colors' | 'history'>
 
 /** Brings the table to what `next`'s cards say, once its pieces stand where they stand in it. Told after
  * `prev`, each change is shown; without it (the table opens on this view) all is there at once, in silence. */

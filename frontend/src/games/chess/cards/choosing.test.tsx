@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ErrorInfo } from '../../../net/errors'
-import type { ActionPayload, ChessCardsView } from '../../../net/protocol'
+import type { ActionPayload, ChessView } from '../../../net/protocol'
 import { useRewardStore } from '../../../rewards/store'
 import { ChessTable, type ChessTableProps } from '../ChessTable'
 import { CARD_SCENARIOS, type CardScenario } from '../scene/harness'
@@ -13,14 +13,14 @@ afterEach(() => { useRewardStore.getState().reset(); vi.useRealTimers() })
 
 const at = (name: CardScenario, index: number) => CARD_SCENARIOS[name].views.at(index)!
 
-async function table(view: ChessCardsView, props: Partial<ChessTableProps> = {}) {
+async function table(view: ChessView, props: Partial<ChessTableProps> = {}) {
   const sent: ActionPayload[] = []
-  const ui = (v: ChessCardsView, p: Partial<ChessTableProps>) => (
+  const ui = (v: ChessView, p: Partial<ChessTableProps>) => (
     <StrictMode><ChessTable view={v} names={['Ana', 'Bia']} botLevel="strong" onAction={(a) => sent.push(a)} {...props} {...p} /></StrictMode>
   )
   const utils = render(ui(view, {}))
   await waitFor(() => expect(screen.queryByText('Preparando a mesa')).not.toBeInTheDocument())
-  return { sent, user: userEvent.setup(), again: (v: ChessCardsView, p: Partial<ChessTableProps> = {}) => utils.rerender(ui(v, p)) }
+  return { sent, user: userEvent.setup(), again: (v: ChessView, p: Partial<ChessTableProps> = {}) => utils.rerender(ui(v, p)) }
 }
 const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const square = (name: string | RegExp) => screen.getByRole('gridcell', { name })

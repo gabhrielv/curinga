@@ -985,15 +985,11 @@
       "strong": "Strong"
     },
     "chaos": {
-      "none": "No chaos in play",
-      "noneDesc": "The next event shows here one turn ahead",
       "pure": "Pure chess",
       "pureDesc": "No chaos cards in this match",
       "next": "Next turn:",
       "nothing": "nothing announced",
       "turns_other": "{{count}} turns",
-      "byYou": "your card",
-      "byThem": "their card",
       "turns_one": "{{count}} turn",
       "announced": "Announced: {{card}}",
       "more": "And {{list}}",
@@ -1025,8 +1021,6 @@
       "label": "Your chaos cards",
       "theirs_other": "{{count}} cards in hand",
       "newCard": "New card in hand: {{card}}",
-      "blocked": "A card plays on a board with no Lava, no Ice and nothing announced",
-      "notTurn": "A card plays on your turn, before your move",
       "theirs_one": "{{count}} card in hand",
       "read": "Read the {{card}} card",
       "close": "Close",
@@ -1068,15 +1062,6 @@
       "whiteChance": "white's chance",
       "verified": "match verified",
       "notVerified": "the seed does NOT match"
-    },
-    "events": {
-      "lava": "Lava opened",
-      "ice": "Ice formed",
-      "fog": "Fog",
-      "myFog": "Your Fog",
-      "cardLava": "Card: Lava",
-      "cardIce": "Card: Ice",
-      "cardFog": "Card: Fog"
     },
     "promote": {
       "title": "Promote the pawn to",
@@ -1127,8 +1112,7 @@
       "freed": "{{piece}} is free",
       "fog": "Fog: their half is gone; their pieces on your half stay in sight",
       "myFog": "Your fog: they lost sight of your half",
-      "seal": "2nd turn: it burns",
-      "sealTen": "Burns next turn"
+      "seal": "Burns next turn"
     },
     "end": {
       "stamp": {

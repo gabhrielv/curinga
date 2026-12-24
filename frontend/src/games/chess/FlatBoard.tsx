@@ -1,16 +1,16 @@
 import { memo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { ChessView } from '../../net/protocol'
 import { stagingFor } from './cards'
 import type { Choice } from './cards/chooser'
 import type { Rgb } from './cards/common'
 import { PieceGlyph } from './PieceGlyph'
 import { cardMarks, choiceMark, inTheFog, pieceOn, promotesHere, squareLabel } from './squares'
-import type { TableView } from './tableView'
 
 const FILES = 'abcdefgh'
 
 export interface FlatBoardProps {
-  view: TableView
+  view: ChessView
   onMove: (from: string, to: string) => void
   /** Nothing lifts or moves: the table is paused, or my move waits for the server. */
   disabled?: boolean
@@ -36,7 +36,7 @@ export const FlatBoard = memo(function FlatBoard({ view, onMove, disabled = fals
   const dests = new Set(moves.filter((m) => m.from === sel).map((m) => m.to))
   const lava = new Set(view.terrain.lava), ice = new Set(view.terrain.ice), walls = new Set(view.terrain.walls)
   const colors = view.cards.map((card) => (card.live ? stagingFor(card.id).colors : null)).find(Boolean)
-  const held = new Set(view.terrain.locked), burning = new Set(view.marks.burning.map((b) => b.square))
+  const held = new Set(view.terrain.locked), burning = new Set(view.burning)
   const last = new Set(view.last_move ?? [])
   const rows = Array.from({ length: 8 }, (_, i) => (black ? i : 7 - i)) // rank index 0 = rank 1
   const cols = Array.from({ length: 8 }, (_, i) => (black ? 7 - i : i))

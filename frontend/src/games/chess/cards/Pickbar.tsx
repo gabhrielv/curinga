@@ -1,8 +1,7 @@
 import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Square } from '../../../net/protocol'
+import type { ChessView, Square } from '../../../net/protocol'
 import { pieceOn } from '../squares'
-import type { TableView } from '../tableView'
 import { usePanelFocus } from '../usePanelFocus'
 import { type Pick, ready } from './chooser'
 
@@ -11,7 +10,7 @@ export function Pickbar({ name, pick, view, onConfirm, onCancel }: {
   /** The card's name. */
   name: string
   pick: Pick
-  view: TableView
+  view: ChessView
   onConfirm: () => void
   onCancel: () => void
 }) {

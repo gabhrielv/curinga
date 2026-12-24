@@ -6,7 +6,6 @@ import type { ChessView } from '../../net/protocol'
 import { fogged } from './book'
 import type { Choice } from './cards/chooser'
 import { cardWords } from './cards/deck'
-import type { TableView } from './tableView'
 
 type Translate = (key: string, vars?: Record<string, unknown>) => string
 
@@ -23,7 +22,7 @@ export function pieceOn(view: ChessView, name: string): { kind: string; white: b
  * left (null: no turn ends it), and what a changed piece goes back to. */
 export interface CardMark { id: string; on: 'piece' | 'ground'; live: boolean; turns: number | null; back: string | null }
 
-export function cardMarks(view: Pick<TableView, 'cards'>, name: string): CardMark[] {
+export function cardMarks(view: Pick<ChessView, 'cards'>, name: string): CardMark[] {
   const marks = view.cards.flatMap(({ id, live, turns, squares, pieces }): CardMark[] => {
     const piece = pieces.find((p) => p.square === name), mark = { id, live, turns }
     return piece ? [{ ...mark, on: 'piece', back: piece.back }] : squares.includes(name) ? [{ ...mark, on: 'ground', back: null }] : []
@@ -32,7 +31,7 @@ export function cardMarks(view: Pick<TableView, 'cards'>, name: string): CardMar
 }
 
 /** What a card made of the piece on a square for a time: what it is now, what it goes back to, in how many turns. */
-export function changedPiece(view: TableView, name: string): { kind: string; back: string; turns: number } | null {
+export function changedPiece(view: ChessView, name: string): { kind: string; back: string; turns: number } | null {
   const piece = pieceOn(view, name), mark = cardMarks(view, name).find((m) => m.back)
   return piece && mark ? { kind: piece.kind, back: mark.back!, turns: mark.turns ?? 0 } : null
 }
@@ -58,7 +57,7 @@ export type SquareMark = 'selected' | 'dest' | 'open' | 'chosen'
 export const choiceMark = (choice: Choice, name: string): SquareMark | undefined =>
   choice.chosen.has(name) ? 'chosen' : choice.lit.has(name) ? 'open' : undefined
 
-export function squareLabel(view: TableView, name: string, t: Translate, mark?: SquareMark): string {
+export function squareLabel(view: ChessView, name: string, t: Translate, mark?: SquareMark): string {
   const piece = pieceOn(view, name)
   let label: string
   if (piece) label = t('chess.square', { square: name, piece: t(`chess.named.${piece.kind}_${piece.white ? 'w' : 'b'}`) })
@@ -74,7 +73,7 @@ export function squareLabel(view: TableView, name: string, t: Translate, mark?: 
   const side = promotesHere(view, name)
   if (side) extra.push(t(`chess.terrain.promotes_${side}`))
   if (view.terrain.locked.includes(name)) extra.push(t('chess.terrain.held'))
-  if (view.marks.burning.some((b) => b.square === name)) extra.push(t('chess.terrain.burning'))
+  if (view.burning.includes(name)) extra.push(t('chess.terrain.burning'))
   label = [label, ...extra].join(', ')
   if (mark === 'selected') return t('chess.selected', { label })
   if (mark === 'dest') return t('chess.dest', { label })

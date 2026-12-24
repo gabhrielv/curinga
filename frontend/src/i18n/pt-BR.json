@@ -985,15 +985,11 @@
       "strong": "Forte"
     },
     "chaos": {
-      "none": "Sem caos ativo",
-      "noneDesc": "O próximo evento aparece aqui um turno antes",
       "pure": "Xadrez puro",
       "pureDesc": "Nenhuma carta de caos nesta partida",
       "next": "Próximo turno:",
       "nothing": "nada anunciado",
       "turns_other": "{{count}} turnos",
-      "byYou": "sua carta",
-      "byThem": "carta do adversário",
       "turns_one": "{{count}} turno",
       "announced": "Anunciada: {{card}}",
       "more": "E {{list}}",
@@ -1025,8 +1021,6 @@
       "label": "Suas cartas de caos",
       "theirs_other": "{{count}} cartas na mão",
       "newCard": "Nova carta na mão: {{card}}",
-      "blocked": "A carta entra com o tabuleiro sem Lava, sem Gelo e sem anúncio",
-      "notTurn": "A carta entra na sua vez, antes do lance",
       "theirs_one": "{{count}} carta na mão",
       "read": "Ler a carta {{card}}",
       "close": "Fechar",
@@ -1068,15 +1062,6 @@
       "whiteChance": "chance das brancas",
       "verified": "partida verificada",
       "notVerified": "a seed NÃO confere"
-    },
-    "events": {
-      "lava": "Lava abriu",
-      "ice": "Gelo formou",
-      "fog": "Névoa",
-      "myFog": "Sua Névoa",
-      "cardLava": "Carta: Lava",
-      "cardIce": "Carta: Gelo",
-      "cardFog": "Carta: Névoa"
     },
     "promote": {
       "title": "Promover o peão a",
@@ -1127,8 +1112,7 @@
       "freed": "{{piece}} está solta",
       "fog": "Névoa: a metade do adversário sumiu; as peças dele na sua metade continuam à vista",
       "myFog": "Sua névoa: o adversário perdeu de vista a sua metade",
-      "seal": "2º turno: queima",
-      "sealTen": "Queima na próxima vez"
+      "seal": "Queima na próxima vez"
     },
     "end": {
       "stamp": {

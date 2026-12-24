@@ -7,8 +7,7 @@ import { useRewardStore } from '../../rewards/store'
 import { ChessTable, type ChessTableProps } from './ChessTable'
 import { ChessScene } from './scene/Scene'
 import { TableController } from './scene/sync'
-import { SCENARIOS } from './scene/harness'
-import { tableView } from './tableView'
+import { CARD_SCENARIOS, SCENARIOS } from './scene/harness'
 
 afterEach(() => useRewardStore.getState().reset())
 
@@ -90,29 +89,8 @@ describe('ChessTable without WebGL', () => {
     expect(accept.sent).toEqual([{ kind: 'accept_draw' }])
   })
 
-  it('plays a chaos card on my turn', async () => {
-    const view = first('card_by_white')
-    const { sent } = table(view)
-    const user = userEvent.setup()
-    await user.click(await screen.findByRole('button', { name: 'Jogar a carta Gelo' }))
-    expect(sent).toEqual([{ kind: 'play_card', index: 0 }])
-  })
-
-  it('says why a card cannot be played now', async () => {
-    const user = userEvent.setup()
-    const theirTurn = table(SCENARIOS.card_by_black.views[1]!) // black to move: my card waits for my turn
-    await user.click(await screen.findByRole('button', { name: 'Jogar a carta Gelo' }))
-    expect(theirTurn.sent).toEqual([])
-    expect(screen.getByText('A carta entra na sua vez, antes do lance')).toBeInTheDocument()
-    theirTurn.unmount()
-    const announced = table(SCENARIOS.card_by_black.views[3]!) // my turn, black's card announced
-    await user.click(await screen.findByRole('button', { name: 'Jogar a carta Gelo' }))
-    expect(announced.sent).toEqual([])
-    expect(screen.getByText('A carta entra com o tabuleiro sem Lava, sem Gelo e sem anúncio')).toBeInTheDocument()
-  })
-
   it('shows the other side\'s cards as backs only, and tells me of a new card', async () => {
-    const views = SCENARIOS.deal.views
+    const views = CARD_SCENARIOS.new_card.views
     const { rerender } = table(views[0]!)
     expect(await screen.findByRole('img', { name: '1 carta na mão' })).toBeInTheDocument()
     rerender(<StrictMode><ChessTable view={views.at(-1)!} names={['Ana', 'Bia']} botLevel={null} /></StrictMode>)
@@ -132,12 +110,6 @@ describe('ChessTable without WebGL', () => {
     expect(screen.queryByRole('button', { name: 'Abandonar' })).not.toBeInTheDocument()
   })
 
-  it('names the announced chaos in the cartouche', async () => {
-    table(SCENARIOS.ice_slide.views[1]!) // the Ice is announced
-    expect(await screen.findByText('Gelo')).toBeInTheDocument()
-    expect(screen.getByText('Sem caos ativo')).toBeInTheDocument()
-  })
-
   it('never holds the victory screen without a scene to play (the flat board)', async () => {
     const views = SCENARIOS.resign.views
     const { again } = table(views.at(-2)!)
@@ -149,12 +121,12 @@ describe('ChessTable without WebGL', () => {
   // Bugs found while testing (18/10/2026): the flat board had no score book, its clocks stood at
   // 0:00,0, and it marked neither the last move nor the check (spec F3 §8.1: the same data).
   it('writes the score book next to the flat board, with the chaos it saw', async () => {
-    const views = SCENARIOS.card_by_white.views // card, Nf3 Nf6 (the Ice opens at the boundary), Nc3
+    const views = CARD_SCENARIOS.ice_slides.views // the Ice, Kd1 Kd8, Ra4 slides to a5
     const { rerender } = table(views[0]!)
     for (const v of views.slice(1)) rerender(<StrictMode><ChessTable view={v} names={['Ana', 'Bia']} botLevel="club" /></StrictMode>)
     const book = await screen.findByRole('region', { name: 'Caderno com as jogadas e os eventos de caos' })
-    expect(within(book).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['1.Cf3Cf6', '2.Cc3'])
-    expect(within(book).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Carta: Gelo lance 1', 'Gelo formou lance 1'])
+    expect(within(book).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['1.Rd1Rd8', '2.Ta5'])
+    expect(within(book).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Gelo Brancas · lance 1'])
   })
 
   it('runs the clock of the side to move without WebGL', async () => {
@@ -240,7 +212,7 @@ describe('ChessTable, found in review', () => {
   it('tells the controller the first view once', with3d(async ({ apply }) => {
     table(first('opening'))
     await up()
-    const told = () => (apply.mock.calls as unknown[][]).filter(([v]) => v === tableView(first('opening')))
+    const told = () => (apply.mock.calls as unknown[][]).filter(([v]) => v === first('opening'))
     await waitFor(() => expect(told()).not.toHaveLength(0)) // the veil lifts a moment before the view is told
     expect(told()).toHaveLength(1)
   }))

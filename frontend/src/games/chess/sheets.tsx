@@ -70,7 +70,7 @@ function drawSheet(cv: HTMLCanvasElement, scene: ChessScene, t: (k: string, v?: 
   const INK = '#2a1a10', FAINT = 'rgba(42,26,16,0.68)', u = W / 360
   g.textBaseline = 'alphabetic'
   g.fillStyle = INK; g.font = `${34 * u}px Limelight, serif`; g.fillText(t('chess.book.match'), 30 * u, 56 * u)
-  g.fillStyle = FAINT; g.font = `700 ${15 * u}px "Josefin Sans", sans-serif`; g.fillText(t('chess.book.opening') + ' ' + (st.opening || '—'), 30 * u, 80 * u)
+  g.fillStyle = FAINT; g.font = `700 ${15 * u}px "Josefin Sans", sans-serif`; g.fillText(st.opening || `${t('chess.book.opening')} —`, 30 * u, 80 * u)
   g.fillText(t('chess.book.white'), 82 * u, 114 * u); g.fillText(t('chess.book.black'), 210 * u, 114 * u)
   g.strokeStyle = 'rgba(42,26,16,0.22)'; g.lineWidth = 1.2 * u
   const top = 124 * u, rowH = 34 * u, rowsAll = Math.floor((H * 0.62 - top) / rowH), rows = st.result ? rowsAll - 1 : rowsAll

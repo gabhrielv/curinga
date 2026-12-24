@@ -14,11 +14,8 @@ export interface HudData {
   draw: boolean
   /** What I took minus what was taken from me (the Lava's victims included). */
   advantage: number
-  /** No chaos at all in this match. */
-  pure: boolean
-  active: ChessView['events']['active'][number] | null
-  pending: ChessView['events']['pending'][number] | null
-  /** Neither side is in the Fog nor is any chaos live or coming: Stockfish plays this position. */
+  /** What any chess engine understands, so Stockfish plays it: no card on the table, live or announced, no
+   * second move to make, only the six classical pieces, and nobody in the Fog (`is_clean` on the server). */
   clean: boolean
 }
 
@@ -29,8 +26,7 @@ export function hudData(view: ChessView): HudData {
   const worth = (seat: number) => (view.captured[seat] ?? []).reduce((sum, c) => { const kind = KIND_TYPE[c.piece]; return sum + (kind ? VAL[kind] : 0) }, 0)
   const advantage = mySeat === null ? 0 : worth(mySeat) - worth(oppSeat)
   const winners = view.result?.winners ?? []
-  const clean = !view.events.active.length && !view.events.pending.length && !view.fog.seats.length
-    && !view.terrain.lava.length && !view.terrain.ice.length
+  const clean = !view.cards.length && !view.fog.seats.length && view.second_move === null && /^[.pnbrqk]*$/i.test(view.board)
   return {
     mySeat, oppSeat, myColor, oppColor: myColor === 'white' ? 'black' : 'white',
     myTurn: mySeat !== null && view.to_act === mySeat && view.phase === 'playing',
@@ -38,9 +34,6 @@ export function hudData(view: ChessView): HudData {
     iWon: mySeat !== null && winners.length === 1 && winners[0] === mySeat,
     draw: winners.length === 2,
     advantage,
-    pure: view.hand.rule === 'none' && !view.events.active.length && !view.events.pending.length,
-    active: view.events.active[0] ?? null,
-    pending: view.events.pending[0] ?? null,
     clean,
   }
 }

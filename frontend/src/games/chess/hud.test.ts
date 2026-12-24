@@ -1,23 +1,39 @@
 import { describe, expect, it } from 'vitest'
 import { i18n } from '../../i18n'
 import { clocksNow, hudData, reviewLines } from './hud'
-import { SCENARIOS } from './scene/harness'
+import { CARD_SCENARIOS, SCENARIOS, type CardScenario } from './scene/harness'
 
 describe('hudData', () => {
   it('counts my material advantage from what each side took', () => {
     const d = hudData(SCENARIOS.capture.views.at(-1)!) // exd5 Qxd5: one pawn each
     expect(d.advantage).toBe(0)
-    expect(hudData(SCENARIOS.ice_knock_out.views.at(-1)!).advantage).toBe(3) // a knight knocked out
+    expect(hudData(CARD_SCENARIOS.ice_knocks_out.views.at(-1)!).advantage).toBe(3) // a knight knocked out
   })
 
-  it('knows a match without chaos, a clean position and whose turn it is', () => {
+  it('knows whose turn it is and how the match ended', () => {
     const start = hudData(SCENARIOS.opening.views[0]!)
-    expect(start).toMatchObject({ pure: true, clean: true, myTurn: true, over: false, myColor: 'white' })
-    const iced = hudData(SCENARIOS.ice_slide.views[1]!)
-    expect(iced).toMatchObject({ clean: false })
-    expect(iced.pending?.id).toBe('chess.ice')
+    expect(start).toMatchObject({ clean: true, myTurn: true, over: false, myColor: 'white' })
     expect(hudData(SCENARIOS.resign.views.at(-1)!)).toMatchObject({ over: true, iWon: true, draw: false })
     expect(hudData(SCENARIOS.draw_agreement.views.at(-1)!)).toMatchObject({ over: true, draw: true })
+  })
+
+  it('a card on the table, live or announced, the Fog or a second move to make: not a position for Stockfish', () => {
+    const clean = (name: CardScenario, i: number) => hudData(CARD_SCENARIOS[name].views.at(i)!).clean
+    expect(clean('ice_slides', 0)).toBe(true) // a card in a hand changes nothing yet
+    expect(clean('ice_slides', 1)).toBe(false) // announced
+    expect(clean('ice_slides', -1)).toBe(false) // at work
+    expect(clean('fog_on_me', 2)).toBe(false)
+    expect(clean('fog_on_me', -1)).toBe(true) // it lifted
+    expect(clean('haste_second', -1)).toBe(false)
+  })
+
+  // Found in review (24/12/2026): the plate said "Stockfish" with an Amazona on the board and no card at
+  // work, while the AI that knows the chaos played.
+  it('a piece Stockfish does not know, long after its card: not a position for Stockfish', () => {
+    const view = CARD_SCENARIOS.mutation_promotes.views.at(-1)!
+    expect(view.cards).toEqual([])
+    expect(view.board).toMatch(/z/i)
+    expect(hudData(view).clean).toBe(false)
   })
 })
 

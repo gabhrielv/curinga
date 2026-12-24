@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { TableView } from '../tableView'
+import type { ChessView } from '../../../net/protocol'
 import { usePanelFocus } from '../usePanelFocus'
 import { cardWords, isLegendary, rarityOf } from './deck'
 import { cardFace } from './face'
@@ -11,7 +11,7 @@ export function RulePanel({ id, index, view, onPlay, onClose }: {
   id: string
   /** Where the card is in my hand; -1 for one that is on the table. */
   index: number
-  view: TableView
+  view: ChessView
   onPlay: (index: number) => void
   onClose: () => void
 }) {
