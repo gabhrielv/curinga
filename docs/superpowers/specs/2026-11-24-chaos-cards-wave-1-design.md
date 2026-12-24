@@ -1,6 +1,6 @@
 # Cartas de caos — onda 1
 
-**Status:** aprovada em 24/11/2026. **Revisada em 03/12/2026** (§11: cartas coerentes e individuais), no grill da mesa do poker.
+**Status:** aprovada em 24/11/2026. **Revisada em 03/12/2026** (§11: cartas coerentes e individuais), no grill da mesa do poker, e em **24/12/2026** (§12: o xadrez), no grill da mesa do xadrez.
 **Base:** o grill da F4 de 24/11/2026 (spec `2026-11-24-f4-run-design.md`, decisão 6); spec principal §5 e §7; spec F2 §4 (poker); spec F3 §4 (xadrez).
 
 ## 1. Intenção
@@ -96,6 +96,8 @@ Junto, esta onda define **a versão melhorada de cada carta** (a run melhora car
 
 ## 6. Xadrez (de 3 para 10)
 
+> *Revisado em 24/12/2026 (§12):* as raridades, os números de casas e as cartas são as desta seção; **quando cada carta age, quem escolhe, a Troca de papéis, a Mutação, o Escudo diante de um xeque, a mão da IA e o sorteio da mesa** passam a ser os da §12, que vale onde as duas discordam.
+
 ### 6.1 As que existem e as que voltam: só a melhoria
 | Carta | Raridade | Situação | Melhorada (+) |
 |---|---|---|---|
@@ -159,7 +161,7 @@ No grill da mesa do poker, o dono pediu que as cartas ajudem a **estratégia** d
 - **Individual:** no poker e no 21, **toda carta é de quem a joga e age por ele**, nesta mão. As exceções coletivas são as da lista: Mão invertida (poker), Dealer bêbado, Carta amaldiçoada e, desde 23/12/2026, Limite móvel (21). O xadrez tem as suas, pela natureza do jogo (terrenos e regras simétricas).
 - **Sem sorteio dentro da carta:** quando uma carta tem variantes, quem joga escolhe (Limite móvel, Dealer bêbado). Sortear a variante seria sorte.
 - **Os bots seguem a mesma regra:** jogam pela própria mão e pela mesa que veem, nunca por acaso. A heurística de cada carta diz qual leitura da mão a dispara.
-- **Xadrez:** já é coerente (a carta é jogada na sua vez, antes do lance, com o tabuleiro à vista, e anunciada um lance antes para o adversário poder responder). Nada muda.
+- **Xadrez:** já é coerente (a carta é jogada na sua vez, antes do lance, com o tabuleiro à vista, e anunciada um lance antes para o adversário poder responder). Nada muda. *Revisado em 24/12/2026:* isso valia para Lava, Gelo e Névoa; com as cartas novas, muda o que está na §12.
 
 ### 11.2 21: as dez cartas na sua vez
 **Quando:** toda carta do 21 é jogada **na sua vez** (fase de jogo, a mão que está agindo), depois de ver as suas cartas e a carta aberta do dealer. Nenhuma é jogada entre as rodadas, nenhuma é anunciada, e todas podem ser jogadas na última rodada (agem na hora). Um natural não tem vez.
@@ -222,3 +224,77 @@ No grill da mesa do poker, o dono pediu que as cartas ajudem a **estratégia** d
 - A melhorada nova da Rodada de gala (3:1), da Carta virada (a próxima carta do sapato), do Seguro (duas vezes na mão), do Limite móvel (qualquer limite de 19 a 25) e do Dealer bêbado (duas rodadas), e as heurísticas dos bots.
 - O ritmo das cartas nas salas do 21 (1 na 2ª rodada e mais 1 a cada 3, enquanto a mão tiver menos de 2), como no poker.
 - As versões: o poker com a 9, o 21 novo com a 10.
+
+## 12. Revisão de 24/12/2026: o xadrez com dez cartas
+
+Do grill da mesa do xadrez. Substitui, no xadrez, o que a §6 e a spec F3 (§4.1, §4.2 e §4.7) dizem sobre os mesmos pontos.
+
+### 12.1 Pessoais e de tabuleiro
+- **Cartas pessoais: Escudo, Pressa, Mutação, Metamorfose e Névoa.** Só saem da mão de alguém. Agem **na hora**, já no lance que quem jogou vai fazer, iguais para brancas e pretas.
+- **Cartas de tabuleiro: Lava, Gelo, Muralha, Coroação e Troca de papéis.** Mudam o jogo dos dois. São **anunciadas**: quem joga faz o seu lance, o adversário tem uma resposta com o anúncio à vista, e a carta começa a agir **quando a vez volta para quem jogou**. A espera a mais das pretas acaba.
+- **Quando se joga:** na própria vez, antes de mover, sem gastar o lance. **Quantas cartas a pessoa tiver, de tipos diferentes**, no mesmo lance.
+  - Uma carta pessoal pode ser jogada com qualquer terreno ativo ou anunciado.
+  - Uma carta de tabuleiro só pode ser jogada sem outra de tabuleiro anunciada; e um terreno (Lava, Gelo, Muralha), só sem outro terreno ativo.
+  - Nunca entre os dois lances de uma Pressa.
+
+### 12.2 De onde vêm
+- **A mão:** 1 carta no começo e mais 1 nos lances completos 10, 20, 30…, no máximo 2. A carta que passaria disso se perde. O sorteio segue a raridade (pesos 60/30/10 por carta, como no 21), e não mais a mesma chance para todas.
+- **Contra a IA é igual a dois amigos:** a pessoa e a IA recebem no mesmo ritmo, e a pessoa vê só o verso das cartas da IA. Sai a carta única de Gelo.
+- **O sorteio da mesa** continua, com um lance de aviso para cada um e começando na vez das brancas, mas **só com as cartas de tabuleiro**. O relógio fica mais lento: 50 passos em vez de 20 (uns 4 eventos em 40 lances, em vez de 6), e ainda nenhum nas 5 primeiras fronteiras.
+- **Voltar o lance** devolve a carta jogada nele.
+
+### 12.3 As cartas que mudam
+| Carta | Como fica |
+|---|---|
+| **Lava, Gelo** | Jogada da mão, **quem joga escolhe as 4 casas**, duas em cada metade, com os limites de hoje (vazias, fileiras 3 a 6, nunca ao lado de um rei). Sorteada pela mesa, continua perto da luta. |
+| **Muralha** | O mesmo, com 2 casas, em qualquer metade. |
+| **Troca de papéis** | Quem joga **escolhe o par**: uma peça sua e uma do adversário, entre cavalos, bispos e torres, de tipos diferentes. As duas trocam de tipo por 3 turnos. O par aparece no anúncio. Se uma das duas for capturada antes, nada acontece. Sorteada pela mesa, a mesa escolhe o par e o mostra do mesmo jeito. |
+| **Escudo** | A peça que faz **este lance** não pode ser capturada nas **2 próximas respostas** do adversário. O escudo anda com a peça. **Se ela dá xeque, o escudo quebra na hora** e ela pode ser capturada: o Escudo nunca dá mate. |
+| **Pressa** | Vale neste lance. **O 2º lance é opcional** ("Encerrar a vez"). O resto fica: ele não captura nem dá xeque, e não existe se o 1º deu xeque. |
+| **Mutação** | O **próximo peão** de quem jogou que promover pode virar **Amazona** (dama + cavalo). A carta fica valendo até essa promoção, sem prazo; com uma valendo, outra não pode ser jogada. Saem o Chanceler e o Arcebispo da promoção. |
+| **Metamorfose** | As **3 ofertas sorteadas** aparecem assim que a carta é jogada; quem jogou escolhe 1 e já move. A peça nova pode capturar e dar xeque nesse lance. Continuam de fora as ofertas que dariam xeque sem mover. |
+| **Névoa** | Esconde a metade de quem jogou durante a próxima resposta do adversário, a começar por este lance. |
+| **Coroação** | A regra fica; quem joga é o primeiro a poder promover com ela. |
+
+- **Regra de ouro:** continua. Uma Troca que daria xeque ao começar espera a próxima vez de quem jogou. Uma peça temporária não entra numa Troca nem numa oferta da Metamorfose, então as duas cartas deixam de ser incompatíveis.
+- **Melhorada (só na run):** a da Mutação passa a ser "promove já na 7ª fileira (2ª para as pretas)", porque ela não tem mais prazo; a do Escudo, "3 respostas". As outras ficam como na §6.
+
+**Medidas que pesaram nas respostas:**
+- Escudo no motor de hoje: o das brancas cobre 2 respostas, o das pretas cobre 1 e começa dois lances depois.
+- Escudo sem a regra do xeque: 1.e4 e5 2.Dh5 Cc6 3.Dxf7 era mate no 3º lance.
+- Metamorfose, em 1.039 posições de 30 partidas entre bots: só por causa da carta, dá mate na hora em 1,8% e ganha uma dama de graça em 4,3%.
+- Mutação antiga: só 36% dos lados promoviam em 18 partidas, e a dama já valia mais que o Chanceler e o Arcebispo.
+
+### 12.4 A IA
+- Joga as suas cartas **pela leitura do tabuleiro, nunca por acaso** (sai o sorteio de 25% da Lava e do Gelo). O nível decide o quanto ela enxerga: a Iniciante só joga quando o ganho é evidente, a Forte compara o melhor lance com e sem a carta.
+- **Escudo:** quando a peça que vai mover pousa numa casa atacada e, blindada, fica melhor que o melhor lance sem a carta. **Pressa:** quando o melhor par de lances vale mais que o melhor lance sozinho por uma margem. **Mutação:** com um peão a caminho de promover. **Metamorfose:** quando está pior, ou tem peças perto da luta que as ofertas podem melhorar. **Névoa:** quando o seu lance cria uma ameaça na própria metade.
+- **Lava, Gelo e Muralha:** escolhe as casas que mais atrapalham as respostas do adversário e menos as suas. **Troca:** o par que mais ganha para ela e que uma resposta não desfaz. **Coroação:** quando ela promove primeiro.
+- **O Stockfish** continua jogando só as posições sem nenhum caos.
+
+### 12.5 A mesa
+- **As minhas cartas são botões** embaixo do tabuleiro, como hoje. Um toque no nome abre a regra inteira a qualquer momento, também na vez do adversário.
+- **Uma carta lendária muda as cores do tabuleiro conforme o seu efeito.** Na Pressa, as casas verdes viram bordô e as de ouro, latão quente, as cores do relógio, em onda a partir de quem jogou; dura os dois lances e volta. Cada lendária futura ganha as suas cores.
+- **Escolher casas ou peças:** no próprio tabuleiro, que escurece menos onde vale. Uma sugestão perto da luta já vem marcada; um toque tira ou põe. Embaixo, "Lava · 4 de 4", Confirmar e Cancelar.
+- **Metamorfose:** as peças oferecidas acesas no tabuleiro e três placas embaixo ("Torre a1 vira Chanceler · 3 turnos"). O toque mostra a forma nova no lugar; depois, confirmar.
+- **Escudo:** placas de latão que sobem da base e fecham em volta do corpo, com luz menta nas frestas e a cabeça livre. Uma placa racha quando falta 1 resposta; no fim, ou no xeque, elas se partem.
+- **Muralha:** um muro baixo de pedra escura com filetes de latão e ameias, menor que um peão. Uma rachadura nova a cada turno, e no fim desmorona. No anúncio, a casa mostra as juntas da pedra.
+- **Coroação:** uma coroa fina de latão incrustada em cada casa das duas fileiras, no nível do tabuleiro: só gravada no anúncio, acesa em menta quando age, mais fraca a cada turno.
+- **Peças novas:** a cabeça do cavalo com o topo da outra peça. Chanceler com as ameias da torre, Arcebispo com a mitra do bispo, Amazona com a coroa de ouro da dama e o corpo mais alto.
+- **Peças temporárias:** os filetes de ouro da peça viram menta, um por turno que falta. Um toque diz por escrito quando ela volta.
+- **Carta do adversário:** um dos versos ao lado do nome voa, vira grande por cerca de 1 s com figura, nome e regra curta, e o efeito começa; um toque pula. O letreiro guarda a regra enquanto ela dura.
+- **O letreiro** mostra a carta de tabuleiro ativa ou anunciada e o último lance de carta; os efeitos pessoais ficam marcados na placa de quem jogou, como no 21.
+- **Sem WebGL,** o tabuleiro plano joga as mesmas regras, com as mesmas palavras e marcas simples.
+
+### 12.6 Testes a mais
+- Cada carta pessoal age no próprio lance, igual para as duas cores; cada carta de tabuleiro começa na vez de quem jogou, depois de exatamente uma resposta.
+- Nenhuma posição ilegal, nenhum xeque dado só pelo caos e **nenhum mate com uma peça blindada**, sobre muitas seeds.
+- A visão: as cartas da IA e do amigo nunca chegam ao navegador; a Névoa esconde também o lance em que foi jogada.
+- A IA joga cada carta quando a leitura manda e nunca fora dela, e partidas inteiras terminam nos três níveis.
+- E2E: uma carta com escolha de casas, a Pressa e a Metamorfose, no celular e no desktop.
+
+### 12.7 Chamadas minhas nesta revisão (o dono pode trocar)
+- As combinações da §12.1 (o que pode ser jogado com o que ativo).
+- O Escudo por 2 respostas, a Névoa por 1 e a Mutação sem prazo.
+- As melhoradas da Mutação e do Escudo, e as leituras da IA.
+- As salas continuam com o caos do xadrez ligado ou desligado, sem escolher cartas a dedo.
+- **A versão:** o xadrez novo sobe o `RULES_VERSION` para a **11**.
