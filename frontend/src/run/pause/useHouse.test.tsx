@@ -87,7 +87,7 @@ describe('the seal', () => {
     expect(await slip()).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 'Escape' })
     await gone()
-    expect(seal()).toHaveFocus()
+    await waitFor(() => expect(seal()).toHaveFocus())
   })
 
   it('leaves Escape to a card I am reading', () => {
