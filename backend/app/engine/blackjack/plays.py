@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
+from app.engine import house
 from app.engine.blackjack.cards import hand_total
 from app.engine.blackjack.events import (
     BLACKJACK_CARDS,
@@ -38,7 +39,7 @@ from app.engine.blackjack.state import (
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError, Fact, SeatId
 from app.engine.events.catalog import RARITY_WEIGHT, ActiveEvent, base_id, is_upgraded
-from app.engine.events.hand import remove_at
+from app.engine.events.hand import HAND_LIMIT, remove_at
 
 if TYPE_CHECKING:
     from app.engine.blackjack.rules import BlackjackRules
@@ -79,9 +80,14 @@ def _deal_cards(
     rules: BlackjackRules, state: BlackjackState, round_no: int
 ) -> tuple[BlackjackState, list[Fact]]:
     """One card by rarity weight to each seat still in the match, from the room's cards and the
-    ``draft`` stream. A seat already holding ``HAND_CAP`` gets nothing and spends no draw."""
+    ``draft`` stream. A seat already holding ``HAND_CAP`` gets nothing and spends no draw. In a
+    duel the player's cards come from the house alone, and only a boss is dealt more."""
     if round_no < FIRST_ROUND or (round_no - FIRST_ROUND) % EVERY:
         return state, []
+    duel = state.config.duel
+    if duel is not None and not duel.foe_deals:
+        return state, []
+    cap = HAND_CAP if duel is None else HAND_LIMIT
     room = rules.room_cards(state.config)
     cards = [c.id for c in BLACKJACK_CARDS if c.id in room]
     if not cards:
@@ -91,7 +97,9 @@ def _deal_cards(
     seats = list(state.seats)
     facts: list[Fact] = []
     for i, seat in enumerate(seats):
-        if not seat.eliminated and len(seat.chaos_hand) < HAND_CAP:
+        if rules.owes(state, seat.seat):
+            continue
+        if not seat.eliminated and len(seat.chaos_hand) < cap:
             card_id = cards[draft.weighted_index(weights)]
             seats[i] = replace(seat, chaos_hand=(*seat.chaos_hand, card_id))
             facts.append(Fact("chaos_card_dealt", {"seat": seat.seat}))  # never which one
@@ -190,6 +198,10 @@ def play(
     card_id, rest = remove_at(me.chaos_hand, action.index)
     card, plus = base_id(card_id), is_upgraded(card_id)
     target = _target_hand(rules, state, action, card)
+    if state.house is not None and rules.owes(state, seat):
+        account, back = house.played(state.house, card_id)
+        state = replace(state, house=account)
+        rest = me.chaos_hand if back else rest
     state = rules.set_seat(state, replace(me, chaos_hand=rest))
     params: dict[str, Any] = {}
     if card == MOVING_TARGET:

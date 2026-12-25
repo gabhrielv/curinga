@@ -1,4 +1,6 @@
-"""21 bot: decides from the seat's ``view`` only (exactly what a human would see)."""
+"""21 bot: decides from the seat's ``view`` only (exactly what a human would see).
+
+A run's rivals play the same hands and differ in how they bet (``STYLES``, F4 spec §6.3)."""
 
 from __future__ import annotations
 
@@ -17,10 +19,16 @@ from app.engine.bots.blackjack_strategy import (
 )
 
 BET_FRACTION = 0.05
+STYLES = ("cautious", "watchful", "sharp")
+OVERTAKE = 60  # what a rival bets beyond the gap it has to cover
+WORTH_IT = 100  # and the least it bets to cover one
 
 
-def decide(view: dict[str, Any]) -> dict[str, Any] | None:
-    """Return an action payload (as a client would send) or None when nothing to do."""
+def decide(view: dict[str, Any], style: str | None = None) -> dict[str, Any] | None:
+    """Return an action payload (as a client would send) or None when nothing to do. No style is
+    the rooms' bot, who bets as the cautious rival."""
+    if style is not None and style not in STYLES:
+        raise ValueError(f"no such 21 rival: {style}")
     me = view.get("you")
     if not me or not me["legal"]:
         return None
@@ -35,13 +43,31 @@ def decide(view: dict[str, Any]) -> dict[str, Any] | None:
             return play
     if "bet" in legal:
         limits = me["bet_limits"]
-        wanted = int(seat["chips"] * BET_FRACTION) // 10 * 10
-        return {"kind": "bet", "amount": max(limits["min"], min(limits["max"], wanted))}
+        wanted = min(limits["max"], _wanted_bet(view, seat, style)) // 10 * 10
+        return {"kind": "bet", "amount": max(limits["min"], wanted)}
     if "accept_bust" in legal:
         return {"kind": "use_insurance" if "use_insurance" in legal else "accept_bust"}
     if "hit" not in legal:
         return None
     return {"kind": _play_hand(view, legal, seat)}
+
+
+def _wanted_bet(view: dict[str, Any], seat: dict[str, Any], style: str | None) -> int:
+    """Cautious: a twentieth of its chips. Watchful: the same, but on the last round it bets to
+    overtake. Sharp: the same while ahead; behind, a tenth, and in the last three rounds what
+    covers the gap."""
+    chips: int = seat["chips"]
+    small = int(chips * BET_FRACTION)
+    if style is None or style == "cautious":
+        return small
+    gap = max((s["chips"] for s in view["seats"] if s["seat"] != seat["seat"]), default=0) - chips
+    left = view["total_rounds"] - view["round"] + 1
+    cover = max(WORTH_IT, gap + OVERTAKE)
+    if style == "watchful":
+        return cover if gap > 0 and left == 1 else small
+    if gap < 0:
+        return small
+    return cover if left <= 3 else chips // 10
 
 
 def _play_hand(view: dict[str, Any], legal: list[str], seat: dict[str, Any]) -> str:

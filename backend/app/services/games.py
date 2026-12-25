@@ -112,6 +112,7 @@ _FIELD_TYPES: dict[str, type] = {
     "hand": int,
     "card2": str,
     "gag": int,
+    "pay": str,
 }
 
 
@@ -164,15 +165,21 @@ def _blackjack_timer(state: BlackjackState) -> TimerKind:
 
 
 def _blackjack_bot(view: dict[str, Any], style: str | None, rng: Rng) -> dict[str, Any] | None:
-    return blackjack_decide(view)  # the 21 bot has one style and no randomness
+    return blackjack_decide(view, style)  # no randomness; in a room, no style either
 
 
 # A play holds the choice and the hand its card asked for (wave 1 spec §4.1, §11.2); a play
-# without them stores none.
+# without them stores none. What a run asks the house for says how it was paid, unless by debt.
 _bj_to_json, _bj_from_json = _codec(
-    {"bet": ("amount",), "play_card": ("index", "choice", "hand"), "discard_card": ("index",)},
+    {
+        "bet": ("amount",),
+        "play_card": ("index", "choice", "hand"),
+        "discard_card": ("index",),
+        "ask_card": ("pay",),
+        "take_card": ("index",),
+    },
     Action,
-    unset={"choice": 0, "hand": -1},
+    unset={"choice": 0, "hand": -1, "pay": "debt"},
 )
 
 BLACKJACK = GameAdapter(
