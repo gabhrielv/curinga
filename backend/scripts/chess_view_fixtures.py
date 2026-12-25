@@ -266,6 +266,43 @@ CARD_SCENARIOS: dict[str, Callable[[], CardGame]] = {
     "new_card": lambda: CardGame(MIDDLE.replace(" 11", " 14"), white="shield", black="wall").mv(
         "h2h3 h7h6"
     ),
+    # improved, as a run deals them
+    "plus_hand": lambda: CardGame(MIDDLE, white="lava+ shield+ haste+"),
+    "plus_lava": lambda: (
+        CardGame(MIDDLE, white="lava+").play("lava+", "b5 e4 f5 g5 c4 h4").mv("h2h3 h7h6")
+    ),
+    "plus_ice_theirs": lambda: (
+        CardGame(MIDDLE, black="ice+").mv("h2h3").play("ice+", "b5 e4 f5 g5 c4 h4").mv("h7h6 g1h2")
+    ),
+    "plus_wall": lambda: (
+        CardGame(MIDDLE, white="wall+").play("wall+", "e4 e5 c4").mv("h2h3 h7h6 g1h2 g8h8")
+    ),
+    "plus_coronation": lambda: (
+        CardGame("4k3/8/8/7p/P7/8/8/4K3 w - - 0 1", white="coronation+")
+        .play("coronation+")
+        .mv("e1d1 e8f8 a4a5q h5h4q")
+    ),
+    "plus_swap": lambda: (
+        CardGame(MIDDLE, white="role_swap+")
+        .play("role_swap+", "c3 f8")
+        .mv("h2h3 h7h6 g1h2 g8h8 h2g1")
+    ),
+    "plus_shield": lambda: (
+        CardGame(MIDDLE, white="shield+").play("shield+").mv("f3e5 h7h6 h2h3 g8h8 g1h2 h8g8")
+    ),
+    "plus_shield_theirs": lambda: (
+        CardGame(MIDDLE, black="shield+").mv("h2h3").play("shield+").mv("f6e4")
+    ),
+    "plus_haste": lambda: CardGame(MIDDLE, white="haste+").play("haste+").mv("f3e5 e5c6"),
+    "plus_mutation": lambda: (
+        CardGame("4k3/8/P7/8/8/8/7p/4K3 w - - 0 1", white="mutation+").play("mutation+").mv("a6a7z")
+    ),
+    "plus_metamorphosis": lambda: (
+        CardGame(MIDDLE, white="metamorphosis+").play("metamorphosis+").choose(0)
+    ),
+    "plus_fog_theirs": lambda: (
+        CardGame(MIDDLE, black="fog+").mv("h2h3").play("fog+").mv("f6e4 c3e4 d5e4 g1h2 e4f3 g2f3")
+    ),
 }
 
 

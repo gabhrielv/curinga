@@ -57,7 +57,7 @@ describe('every kind of move, chaos effect and ending, told from the server view
 // the board is made to match each view at the end. These check the moves are played, not repainted.
 describe('every move is played by the piece that made it', () => {
   // only a takeback and the Fog lifting put pieces on the table that no move brought
-  const REPAINTED: (Scenario | CardScenario)[] = ['takeback', 'fog_on_me', 'fog_entered']
+  const REPAINTED: (Scenario | CardScenario)[] = ['takeback', 'fog_on_me', 'fog_entered', 'plus_fog_theirs']
   it.each((Object.keys(ALL) as (Scenario | CardScenario)[]).filter((n) => !REPAINTED.includes(n)))('%s: no piece is made up after the first view', (name) => {
     const t = makeTable()
     const views = scenario(name).views

@@ -641,7 +641,8 @@
         "line": "O próximo peão a promover vira Amazona",
         "rule": "O seu próximo peão a promover pode virar Amazona, que anda como a dama e também como o cavalo. A carta fica valendo até essa promoção.",
         "desc": "O seu próximo peão a promover pode virar Amazona: dama e cavalo numa só.",
-        "up": "Esse peão promove uma fileira antes."
+        "up": "Esse peão promove uma fileira antes.",
+        "line_up": "O próximo peão vira Amazona uma fileira antes"
       },
       "metamorphosis": {
         "name": "Metamorfose",
@@ -670,7 +671,8 @@
         "line": "A peça que mover fica a salvo por 2 respostas",
         "rule": "A peça que você mover agora não pode ser capturada nas 2 próximas respostas do adversário. Se ela der xeque, o escudo quebra.",
         "desc": "A peça que você mover não pode ser capturada nas 2 próximas respostas.",
-        "up": "Vale por 3 respostas."
+        "up": "Vale por 3 respostas.",
+        "line_up": "A peça que mover fica a salvo por 3 respostas"
       },
       "coronation": {
         "name": "Coroação",
@@ -678,7 +680,8 @@
         "line": "Peões promovem na 6ª fileira (pretas, na 3ª)",
         "rule": "O adversário tem um lance para responder. Depois, por 3 turnos, os peões dos dois lados promovem já na 6ª fileira (3ª para as pretas). Você é o primeiro a aproveitar.",
         "desc": "Por 3 turnos, os peões promovem já na 6ª fileira (3ª para as pretas).",
-        "up": "5ª fileira (4ª para as pretas)."
+        "up": "5ª fileira (4ª para as pretas).",
+        "line_up": "Peões promovem na 5ª fileira (pretas, na 4ª)"
       },
       "haste": {
         "name": "Pressa",
@@ -686,7 +689,9 @@
         "line": "Dois lances; o 2º não captura nem dá xeque",
         "rule": "Você faz dois lances agora. O 2º não captura nem dá xeque, e é opcional. Se o 1º der xeque, a vez passa.",
         "desc": "Dois lances agora. O 2º não captura nem dá xeque.",
-        "up": "O 2º lance pode capturar."
+        "up": "O 2º lance pode capturar.",
+        "line_up": "Dois lances; o 2º pode capturar, sem dar xeque",
+        "again_up": "Pode capturar, mas sem dar xeque; ou encerre a vez"
       }
     }
   },

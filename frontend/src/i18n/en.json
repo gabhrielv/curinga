@@ -641,7 +641,8 @@
         "line": "Your next pawn to promote becomes an Amazon",
         "rule": "Your next pawn to promote may become an Amazon, which moves as a queen and also as a knight. The card stays on until that promotion.",
         "desc": "Your next pawn to promote may become an Amazon: queen and knight in one.",
-        "up": "That pawn promotes one rank sooner."
+        "up": "That pawn promotes one rank sooner.",
+        "line_up": "Your next pawn becomes an Amazon one rank sooner"
       },
       "metamorphosis": {
         "name": "Metamorphosis",
@@ -670,7 +671,8 @@
         "line": "The piece you move is safe for 2 replies",
         "rule": "The piece you move now cannot be captured during the other side's next 2 replies. If it gives check, the shield breaks.",
         "desc": "The piece you move cannot be captured in the other side's next 2 replies.",
-        "up": "Lasts 3 replies."
+        "up": "Lasts 3 replies.",
+        "line_up": "The piece you move is safe for 3 replies"
       },
       "coronation": {
         "name": "Coronation",
@@ -678,7 +680,8 @@
         "line": "Pawns promote on the 6th rank (black, the 3rd)",
         "rule": "The other side has one move to answer. Then, for 3 turns, the pawns of both sides promote as soon as the 6th rank (the 3rd for black). You are the first who can use it.",
         "desc": "For 3 turns, pawns promote on the 6th rank (the 3rd for black).",
-        "up": "The 5th rank (the 4th for black)."
+        "up": "The 5th rank (the 4th for black).",
+        "line_up": "Pawns promote on the 5th rank (black, the 4th)"
       },
       "haste": {
         "name": "Haste",
@@ -686,7 +689,9 @@
         "line": "Two moves; the 2nd takes nothing, gives no check",
         "rule": "You make two moves now. The 2nd neither captures nor gives check, and you may leave it out. If the 1st gives check, the turn passes.",
         "desc": "Two moves now. The 2nd neither captures nor gives check.",
-        "up": "The 2nd move may capture."
+        "up": "The 2nd move may capture.",
+        "line_up": "Two moves; the 2nd may capture, but gives no check",
+        "again_up": "It may capture, but gives no check; or end your turn"
       }
     }
   },

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChessView } from '../../../net/protocol'
+import { improvement } from '../../kit/cardWords'
 import { usePanelFocus } from '../usePanelFocus'
 import { cardWords, isLegendary, rarityOf } from './deck'
 import { cardFace } from './face'
@@ -19,7 +20,7 @@ export function RulePanel({ id, index, view, onPlay, onClose }: {
   const art = useRef<HTMLDivElement>(null), close = useRef<HTMLButtonElement>(null)
   const title = useId(), text = useId()
   usePanelFocus(close, onClose)
-  const words = cardWords(t, id), { name, line } = words
+  const { name, line, rule } = cardWords(t, id), better = improvement(t, id)
   useEffect(() => { art.current?.replaceChildren(cardFace(id, { name, line })) }, [id, name, line])
   const block = index < 0 ? null : view.you?.blocked[index] ?? null
   return (
@@ -29,7 +30,10 @@ export function RulePanel({ id, index, view, onPlay, onClose }: {
         {/* its longest word fits the column by its length, as the cartouche's name does */}
         <h3 id={title} style={{ '--letters': Math.max(...name.split(' ').map((word) => word.length)) } as CSSProperties}>{name}</h3>
         <p className="chess-rule-rarity">{t(`chess.rarity.${rarityOf(id)}`)}</p>
-        <p id={text} className="chess-rule-text">{words.rule}</p>
+        <div id={text}>
+          <p className="chess-rule-text">{rule}</p>
+          {better && <p className="chess-rule-text up">{better}</p>}
+        </div>
         {block && <p className="chess-rule-why" role="status">{t(`chess.why.${block}`, { card: name })}</p>}
         <div className="chess-rule-row">
           {index >= 0 && !block && <button type="button" className="chess-key" onClick={() => onPlay(index)}>{t('chess.actions.play')}</button>}
