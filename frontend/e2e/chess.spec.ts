@@ -52,6 +52,14 @@ async function expectHudClear(page: Page): Promise<void> {
     return [...text.getClientRects()].some((r) => r.width > 0 && r.top < box.bottom - 1 && r.right > box.right + 1)
   }).map((e) => e.textContent))
   expect(short, 'the other side\'s plate is cut').toEqual([])
+  // Bug found while testing (24/12/2026): two cards at work beside a name pushed the phone's clock past the edge, and
+  // the table could be scrolled to it, sideways.
+  const out = await page.locator('.chess-opp > *, .chess-me > *').evaluateAll((els) => els.filter((e) => {
+    const box = e.getBoundingClientRect()
+    return box.width > 1 && (box.right > innerWidth - 8 || box.left < 0)
+  }).map((e) => e.className))
+  expect(out, 'past the edge of its plate').toEqual([])
+  expect(await page.locator('.chess-stage').evaluate((el) => { el.scrollLeft = 50; return el.scrollLeft }), 'the table scrolls sideways').toBe(0)
   /** Two parts of one thing: the cartouche and its tab, the row and the plaques in it. */
   const joined = (a: string, b: string) => /chess-(chaos|next)/.test(a) && /chess-(chaos|next)/.test(b) || /chess-actions/.test(a + b) && /chess-plaque/.test(a + b)
   for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
@@ -63,6 +71,29 @@ async function expectHudClear(page: Page): Promise<void> {
   // Bug found while testing (18/10/2026): the flat board's empty ranks were squashed.
   const heights = await page.locator('.chess-flat [role="gridcell"]').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))
   if (heights.length) expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(1)
+}
+
+/** Bug found while testing (24/12/2026): with four cards at work the cartouche's line took two rows, and its tab went
+ * over the other side's name. No match can be counted on to have that many, so their line is written in. */
+async function expectManyCardsClear(page: Page): Promise<void> {
+  const line = page.locator('.chess-chaos-desc'), was = await line.textContent(), five = 'E Coroação 3, Muralha 3, Lava 4, Gelo 4, Troca 3'
+  const write = (text: string) => line.evaluate((el, words) => { el.textContent = words }, text)
+  await write(`${five}, Muralha 2, Lava 1`)
+  await expectHudClear(page)
+  await write(five)
+  await expectHudClear(page)
+  // and what the line says is whole, whatever name is over it
+  await expect.poll(() => line.evaluate((el) => el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1), { message: 'the line is whole' }).toBe(true)
+  await write(was!)
+  // three personal cards at work on each side's plate, and a piece or two up
+  await page.locator('.chess-opp, .chess-me').evaluateAll((plates) => plates.forEach((plate) => {
+    const marks = document.createElement('span')
+    marks.className = 'chess-marks extra'
+    marks.innerHTML = '<button class="chess-mark"><img alt="" src="/cards/chess/shield.webp" width="22" height="22"><b>3</b></button>'.repeat(3 - plate.querySelectorAll('.chess-mark').length)
+    plate.querySelector('.adv')!.before(marks)
+  }))
+  await expectHudClear(page)
+  await page.locator('.chess-marks.extra').evaluateAll((els) => els.forEach((el) => el.remove()))
 }
 
 /** Plays one legal move of my side by keyboard on the squares (the table's accessible way) and
@@ -160,7 +191,7 @@ test('a match against the AI with chaos: moves on the table, a resignation, the 
   await expect(page.locator('.chess-me .status')).toHaveText('Sua vez')
   await expect(page.locator('.chess-plaque')).toHaveCount(2)
   await expect(page.locator('.chess-opp .chess-backs, .chess-opp .chess-marks').first()).toBeVisible()
-  for (let n = 0; n < 6; n++) {
+  for (let n = 0; n < 4; n++) { // few: played with no care, the AI once gave mate on the seventh
     await playACard(page)
     await playOneMove(page)
     await expectHudClear(page)
@@ -266,6 +297,12 @@ test('two friends play the chaos cards they are dealt, and read them on the othe
   await expect(rule).toContainText('A carta entra na sua vez, antes do lance')
   await expect(rule.getByRole('button', { name: 'Jogar', exact: true })).toHaveCount(0)
   await rule.getByRole('button', { name: 'Fechar' }).click()
+  // Bug found while testing (24/12/2026): on a narrow phone the two buttons of a card that can be played were wider
+  // than its rule, which scrolled sideways.
+  await white.locator('.chess-plaque:not(.idle) .chess-plaque-read').first().click()
+  await expect(white.getByRole('dialog').getByRole('button', { name: 'Jogar', exact: true })).toBeVisible()
+  expect(await white.getByRole('dialog').evaluate((el) => el.scrollWidth - el.clientWidth), 'the rule is too wide').toBe(0)
+  await white.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click()
   const played: string[] = []
   for (let n = 0; n < 6; n++) for (const side of [white, black]) {
     for (let card = await playACard(side); card !== null; card = await playACard(side)) {
@@ -285,7 +322,10 @@ test('two friends play the chaos cards they are dealt, and read them on the othe
     await expectHudClear(side)
     await expectHudClear(other)
   }
-  expect(played.length, played.join(', ')).toBeGreaterThanOrEqual(4)
+  // most of the six dealt; a ground waits for another to go, and a card for the one announced
+  expect(played.length, played.join(', ')).toBeGreaterThanOrEqual(3)
+  await expectManyCardsClear(white)
+  await expectManyCardsClear(black)
   testInfo.annotations.push({ type: 'cards', description: played.join(', ') })
   await friendContext.close()
 })

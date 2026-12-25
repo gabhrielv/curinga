@@ -126,6 +126,31 @@ describe('the cartouche', () => {
     expect(screen.getByText(`Muralha · ${view.cards[0]!.turns} turnos`)).toBeInTheDocument()
   })
 
+  // Bug found while testing (24/12/2026): with four cards at work the line took two rows, and the tab under the
+  // cartouche went over the other side's name (on the phone, with five, the line was cut).
+  it('names in short the other cards at work when they are many', async () => {
+    const view = at('three_cards', 0)
+    const live = (id: string, turns: number) => ({ ...at('walls_two_turns', -1).cards[0]!, id: `chess.${id}`, turns, live: true })
+    const cards = [live('wall', 1), live('coronation', 2), live('lava', 4)]
+    const { again } = await table({ ...view, cards })
+    expect(screen.getByText('E Coroação, 2 turnos; Lava, 4 turnos')).toBeInTheDocument()
+    again({ ...view, cards: [...cards, live('ice', 3)] })
+    expect(await screen.findByText('E Coroação 2, Lava 4, Gelo 3')).toBeInTheDocument()
+  })
+
+  // Bug found while testing (24/12/2026): on a common phone "Anunciada: Coroação" took two rows, and cut the rule
+  // under it.
+  it('gives the phone the length of the card\'s name, so it keeps to one row', async () => {
+    await table(at('lava_announced', -1))
+    expect(document.querySelector<HTMLElement>('.chess-chaos-name')!.style.getPropertyValue('--letters')).toBe(String('Anunciada: Lava'.length))
+  })
+
+  it('fits the longest word of a card\'s name in its rule', async () => {
+    const { user } = await table(at('three_cards', 0))
+    await user.click(read('Metamorfose'))
+    expect(screen.getByRole('heading', { name: 'Metamorfose' }).style.getPropertyValue('--letters')).toBe('11')
+  })
+
   it('leaves the personal cards out: they change nothing for both sides', async () => {
     const view = at('shield_two', -1)
     expect(view.cards.map((card) => card.id)).toEqual(['chess.shield'])

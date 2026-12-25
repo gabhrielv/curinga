@@ -524,7 +524,7 @@ export function ChessTable(props: ChessTableProps) {
           <div ref={meRef} className={`chess-plate chess-me${d.myTurn ? ' on' : ''}`} style={phone && bands ? { top: bands.meTop, bottom: 'auto' } : undefined}>
             <span className="who">{t('chess.you')}</span>
             <span className="what">{myColorWord}</span>
-            <span className="status">{status}</span>
+            <span className="turn"><span className="status">{status}</span></span>
             {d.mySeat !== null && <Marks view={view} seat={d.mySeat} onOpen={readCard} />}
             <span className="adv">{d.advantage > 0 ? '+' + d.advantage : ''}</span>
             <span ref={popMine} className="chess-pop-host" />

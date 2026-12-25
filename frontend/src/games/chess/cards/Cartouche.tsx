@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChessView } from '../../../net/protocol'
 import { cardWords, isBoard } from './deck'
@@ -21,15 +22,19 @@ export function Cartouche({ view, notice, onOpen }: { view: ChessView; notice: N
   const off = !shown && view.hand.next_deal === null
   const name = live[0] ? `${short(live[0].id)} · ${turns(live[0].turns)}`
     : coming ? t('chess.chaos.announced', { card: short(coming.id) }) : t(off ? 'chess.chaos.pure' : 'chess.chaos.quiet')
-  const line = live.length > 1 ? t('chess.chaos.more', { list: live.slice(1).map((card) => `${short(card.id)}, ${turns(card.turns)}`).join('; ') })
+  // three others or more only fit in short: the turns' word is on the line above
+  const others = live.slice(1), many = others.length > 2
+  const line = others.length ? t('chess.chaos.more', { list: others.map((card) => many ? `${short(card.id)} ${card.turns ?? 0}` : `${short(card.id)}, ${turns(card.turns)}`).join(many ? ', ' : '; ') })
     : shown ? cardWords(t, shown.id).line : off ? t('chess.chaos.pureDesc') : t('chess.chaos.nextDeal', { n: view.hand.next_deal })
   const when = !coming || coming.owner === null ? 'next' : coming.owner === view.you?.seat ? 'myNext' : 'theirNext'
+  const title = notice?.name ?? name
   return (
     <>
       <div className="chess-chaos" data-state={notice || shown ? 'on' : 'off'} role="status">
-        <div className="chess-chaos-name">
+        {/* the phone fits a long name in its one row by its length; beside a player's name, it is theirs that gives way */}
+        <div className="chess-chaos-name" style={notice?.who ? undefined : { '--letters': title.length } as CSSProperties}>
           {notice?.who && <><span className="who">{notice.who}</span><span>:&nbsp;</span></>}
-          <span>{notice?.name ?? name}</span>
+          <span>{title}</span>
         </div>
         <div className="chess-chaos-desc">{notice?.line ?? line}</div>
         {!notice && shown && (
