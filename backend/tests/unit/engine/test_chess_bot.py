@@ -244,6 +244,26 @@ def test_a_slip_costs_something_and_never_more_than_its_line_says(
         assert len(set(played)) > 4  # now a small one, now a big one
 
 
+def test_a_level_looks_at_every_move_once_however_little_it_may_visit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """In a busy position a beginner's budget ended before its last move was looked at: what it
+    then played was the first move of a list, whatever it lost."""
+    fen = "2rqkb1r/ppp1pppp/2n1bn2/8/3PpB2/2NQ1N2/PPP2PPP/R3KB1R w KQk - 0 8"
+    view = R.view(chaos_match(R, fen), 0)
+    pos = position_from_view(view)
+    look = Searcher(10**6, exact=True)
+    _, best, ranked = look.best(pos, legal_moves(pos), deepest=1)
+    assert look.nodes > 3 * LEVELS["beginner"].budget
+    lost = {uci(move): best - score for move, score in ranked}
+    for slips, most in ((100, 300), (0, 0)):
+        line = replace(LEVELS["beginner"], slips=slips, slip_cost=300)
+        monkeypatch.setitem(LEVELS, "beginner", line)
+        for n in range(20):
+            payload = decide(view, "beginner", rng(n))
+            assert payload is not None and lost[payload["from"] + payload["to"]] <= most
+
+
 def test_a_slip_is_never_one_that_costs_far_more(monkeypatch: pytest.MonkeyPatch) -> None:
     """The queen was just taken: anything but taking back loses nine pawns."""
     always_slips(monkeypatch, 300)

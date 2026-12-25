@@ -41,6 +41,7 @@ Payload = dict[str, Any]
 
 # A move with a card behind it may be one of over a thousand pairs: every level sees them all once.
 CARRY_BUDGET = 6_000
+FIRST_LOOK = 10_000  # any other position takes less than this, nearly always under 1,000
 WINNING = 1_000  # a mate or a won game, when weighing what a slip may cost: some miss one
 START_BOARD = "rnbqkbnrpppppppp" + "." * 32 + "PPPPPPPPRNBQKBNR"
 _RIGHTS = {"K": WK, "Q": WQ, "k": BK, "q": BQ}
@@ -177,6 +178,7 @@ def _search(view: dict[str, Any], table: Table, level: Level, rng: Rng, slips: b
         exact=slips,
         seen=_seen(view),
         lock_cost=LOCK_COST if level.sees_ice else 0.0,
+        first_look=FIRST_LOOK,
     )
     roots = _roots(view, seen_pos)
     move, score, ranked = searcher.best(seen_pos, roots)

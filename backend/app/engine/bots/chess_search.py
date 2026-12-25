@@ -77,8 +77,11 @@ class Searcher:
         exact: bool = False,
         seen: Seen = frozenset(),
         lock_cost: float = LOCK_COST,
+        first_look: int = 0,
     ) -> None:
         self.budget = budget
+        # The first look at every move may cost this much: cut short, it says nothing of any.
+        self.first_look = first_look
         self.coming = coming or {}
         self.last_change = max(self.coming, default=0)
         self.carries = tuple(carries)
@@ -169,7 +172,7 @@ class Searcher:
 
     def _count(self) -> None:
         self.nodes += 1
-        if self.nodes > self.budget:
+        if self.nodes > (self.budget if self.depth else max(self.budget, self.first_look)):
             raise _OutOfBudget
 
     def _ordered(self, pos: Position, moves: list[Move], best: Move | None, ply: int) -> list[Move]:
