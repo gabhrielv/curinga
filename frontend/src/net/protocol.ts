@@ -531,6 +531,8 @@ export interface RunStop {
   loss: number | null
   /** What a rest takes off the debt. */
   soothes: number | null
+  /** The boss: how many cards what I owe still lets me ask for. */
+  asks: number | null
 }
 
 export interface RunDeal {
@@ -538,13 +540,25 @@ export interface RunDeal {
   benefit: string
   price: string | null
   style: string | null
+  /** The style was paid for, not luck. */
+  bought: boolean
   off: boolean
   /** Fichas to break it. */
   break_cost: number
 }
 
 /** One line of a settlement: what moved the debt or the Fichas, and by how much. */
-export interface SettledLine { kind: string; amount: number; fichas: number; deal?: number; change?: string; promise?: string }
+export interface SettledLine {
+  kind: 'step' | 'deal' | 'ascension' | 'promise' | 'house' | 'defeat' | 'draw' | 'saved' | 'collected' | 'wiped'
+  amount: number
+  fichas: number
+  /** Whose line it is: a mark of the ruler, a deal's uid, a rule, a promise, the deal lost with its guarantor. */
+  step?: number
+  deal?: number
+  change?: string
+  promise?: string
+  benefit?: string
+}
 export interface Settled {
   stop: string
   result: 'win' | 'draw' | 'lose'
@@ -580,11 +594,14 @@ export interface ContractPaper {
   /** It asks for nothing in exchange. */
   free: boolean
   cost: number
+  /** At the shop: what it costs with a price taken on. Null: this deal never has one. */
+  less?: number | null
+  /** What signing adds to the debt. */
   debt: number
   /** The deal of mine I give for it, by its uid. */
   gives: number | null
 }
-export interface ShopPaper { stock: { benefit: string; cost: number; sold: boolean }[]; strip_cost: number; stripped: boolean }
+export interface ShopPaper { stock: { benefit: string; cost: number; less?: number | null; sold: boolean }[]; strip_cost: number; stripped: boolean }
 export interface RestPaper { used: boolean; soothe: number; styles: { style: string; cost: number }[] }
 export interface EventPaper {
   event: string
@@ -592,6 +609,8 @@ export interface EventPaper {
   /** The travelling seller's deal, and what it costs. */
   benefit?: string | null
   cost?: number
+  /** The fortune teller's: who waits at the end of the next act. */
+  boss?: { id: string; game: Game }
 }
 
 interface RunBase {

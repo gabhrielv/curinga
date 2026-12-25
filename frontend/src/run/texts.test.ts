@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import en from '../i18n/en.json'
 import ptBR from '../i18n/pt-BR.json'
-import { FIGURES, sealOf, stopOf, WAX } from './art'
+import { FIGURES, rarityOf, sealOf, stopOf, WAX } from './art'
 import fixtures from './dev/fixtures.json'
 
 type Tree = { [key: string]: string | Tree }
@@ -61,6 +61,10 @@ describe('the art of a run', () => {
       for (const style of [null, ...catalog.styles]) expect(file(sealOf({ benefit: id, style })), `${id} ${style}`).toBe(true)
       expect(file(`/run/seal-blob-${WAX[rarity as keyof typeof WAX]}.webp`), id).toBe(true)
     }
+  })
+
+  it('knows how rare each deal is', () => {
+    for (const { id, rarity } of catalog.benefits) expect(rarityOf(id), id).toBe(rarity)
   })
 
   it('gives each deal a figure of its own', () => {

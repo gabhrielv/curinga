@@ -1,7 +1,7 @@
 import { gsap } from 'gsap'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setUserReducedMotion } from '../../design/motion'
-import { deskTimeline, play, shake, slideIn, slideOut, stamp, write } from './motion'
+import { deskTimeline, play, shake, slideIn, slideOut, staged, stamp, write } from './motion'
 
 const box = (text = '') => { const node = document.createElement('div'); node.textContent = text; document.body.append(node); return node }
 const running = () => gsap.globalTimeline.getChildren(false).filter((t) => !t.paused() && t.progress() < 1)
@@ -60,5 +60,81 @@ describe('with full motion', () => {
     const sum = box('nada')
     await write(sum, 'nada', { host: document.body })
     expect(sum.children).toHaveLength(0)
+  })
+})
+
+describe('a staging', () => {
+  const long = (said: string[], word: string) => deskTimeline().to({}, { duration: 30 }).call(() => { said.push(word) })
+  const tap = () => window.dispatchEvent(new Event('pointerdown'))
+  const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve() }
+
+  it('a tap takes it to its end, every step told in order', async () => {
+    setUserReducedMotion(false)
+    const said: string[] = []
+    staged(async (on) => {
+      await on.play(long(said, 'first'))
+      await on.wait(20)
+      await on.play(long(said, 'second'))
+      await on.read(20)
+      said.push('end')
+    })
+    await settle()
+    expect(said).toEqual([])
+    tap()
+    await settle()
+    expect(said).toEqual(['first', 'second', 'end'])
+    expect(running()).toEqual([])
+  })
+
+  it('the tap that hurries it presses nothing, and the next one does', async () => {
+    setUserReducedMotion(false)
+    const pressed = vi.fn(), plate = document.body.appendChild(document.createElement('button'))
+    plate.addEventListener('click', pressed)
+    staged((on) => on.wait(20))
+    tap()
+    plate.click()
+    expect(pressed).not.toHaveBeenCalled()
+    await settle()
+    tap()
+    plate.click()
+    expect(pressed).toHaveBeenCalledOnce()
+  })
+
+  it('stopped, it tells nothing more and hears no more taps', async () => {
+    setUserReducedMotion(false)
+    const said: string[] = []
+    const stop = staged(async (on) => { await on.play(long(said, 'first')); said.push('end') })
+    await settle()
+    stop()
+    tap()
+    await settle()
+    expect(said).toEqual([])
+    expect(running()).toEqual([])
+  })
+
+  it('stopped right after a step that took no time, it goes no further', async () => {
+    setUserReducedMotion(true)
+    const said: string[] = []
+    const stop = staged(async (on) => { await on.play(long(said, 'first')); said.push('end') })
+    stop()
+    await settle()
+    expect(said).toEqual(['first'])
+  })
+
+  it('with reduced motion only the time to read is left', async () => {
+    setUserReducedMotion(true)
+    const said: string[] = []
+    staged(async (on) => {
+      await on.play(long(said, 'first'))
+      await on.wait(20)
+      said.push('waited')
+      await on.read(20)
+      said.push('read')
+    })
+    await settle()
+    expect(said).toEqual(['first', 'waited'])
+    tap()
+    await settle()
+    expect(said).toEqual(['first', 'waited', 'read'])
   })
 })

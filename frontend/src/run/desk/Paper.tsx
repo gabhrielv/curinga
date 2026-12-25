@@ -2,7 +2,7 @@
  * gives it back when it leaves; Escape steps back. One brass plate says yes, ink steps back. */
 
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { type Leave, Leaving } from './leaving'
+import { type Leave, Leaving, useLeave, type Way } from './leaving'
 import { useWords } from './words'
 import { slideIn, slideOut } from './motion'
 
@@ -19,14 +19,21 @@ export interface PaperProps {
   /** Without it the paper has to be answered. */
   onBack?: () => void
   backLabel?: string
-  /** `bad`: what cannot be undone is red ink, and stepping back takes the plate. */
-  yes?: { label: string; onPress: () => void; disabled?: boolean; bad?: boolean }
+  /** The paper's own lines are what there is to choose: going back is not the main thing on it. */
+  asks?: boolean
+  /** `bad`: what cannot be undone is red ink, and stepping back takes the plate. `stays`: the paper
+   * is still needed after it. */
+  yes?: { label: string; onPress: () => void; disabled?: boolean; bad?: boolean; stays?: boolean }
+  /** Turning the paper down, or walking out of it: a decision, so Escape does not take it. */
+  no?: { label: string; onPress: () => void }
+  /** Something is being told on it: nothing to press meanwhile. */
+  staging?: boolean
   children?: ReactNode
 }
 
 const CONTROLS = 'button:not(:disabled), input:not(:disabled), a[href]'
 
-export function Paper({ title, kind = 'sheet', low = false, over = false, onBack, backLabel, yes, children }: PaperProps) {
+export function Paper({ title, kind = 'sheet', low = false, over = false, onBack, backLabel, asks = false, yes, no, staging = false, children }: PaperProps) {
   const { t } = useWords()
   const id = useId()
   const paper = useRef<HTMLDivElement>(null)
@@ -35,14 +42,19 @@ export function Paper({ title, kind = 'sheet', low = false, over = false, onBack
   const gone = useRef(false)
   const tall = () => paper.current?.parentElement?.clientHeight || window.innerHeight
 
-  const leave: Leave = (then) => {
+  const leave: Leave = (then, way = over ? 'side' : 'down') => {
     if (gone.current) return
     gone.current = true
     setLeaving(true)
-    void slideOut(paper.current!, tall(), over ? 'side' : 'down').then(then)
+    void slideOut(paper.current!, tall(), way).then(then)
   }
   const back = useRef<() => void>(() => {})
-  useLayoutEffect(() => { back.current = () => { if (onBack) leave(onBack) } })
+  useLayoutEffect(() => { back.current = () => { if (onBack && !staging) leave(onBack) } })
+  // what I pressed may be gone or off by now: the paper keeps the keyboard
+  useLayoutEffect(() => {
+    const on = document.activeElement
+    if (!on || on === document.body || (on instanceof HTMLButtonElement && on.disabled && paper.current?.contains(on))) paper.current?.focus({ preventScroll: true })
+  })
 
   useLayoutEffect(() => { void slideIn(paper.current!, tall(), kind === 'folder' ? 0 : low ? -0.4 : 0.5) }, [kind, low])
 
@@ -74,22 +86,34 @@ export function Paper({ title, kind = 'sheet', low = false, over = false, onBack
     }
   }
 
+  const sayYes = yes && (
+    <button key="yes" type="button" className={yes.bad ? 'desk-quiet bad' : 'desk-plate'} disabled={yes.disabled}
+      onClick={() => { if (yes.stays) yes.onPress(); else leave(yes.onPress) }}>{yes.label}</button>
+  )
+  const sayNo = no && <button key="no" type="button" className="desk-quiet" onClick={() => leave(no.onPress)}>{no.label}</button>
+  const stepBack = onBack && (
+    <button key="back" type="button" className={asks || (yes && !yes.bad) ? 'desk-quiet' : 'desk-plate'} onClick={() => back.current()}>{backLabel ?? t('run.desk.back')}</button>
+  )
+  // the plate comes last; on the boss's folder it stands on top
+  const row = (yes?.bad || kind === 'folder' ? [sayYes, sayNo, stepBack] : [sayNo, stepBack, sayYes]).filter(Boolean)
+
   return (
     <Leaving value={leave}>
       <div ref={paper} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1} onKeyDown={keepFocus}
         className={`desk-paper ${kind}${low ? ' low' : ''}`} data-leaving={leaving || undefined}>
         <h2 id={id}>{title}</h2>
         {children}
-        {(onBack || yes) && (
-          <div className="desk-row">
-            {yes?.bad && <button type="button" className="desk-quiet bad" onClick={() => leave(yes.onPress)}>{yes.label}</button>}
-            {onBack && <button type="button" className={yes && !yes.bad ? 'desk-quiet' : 'desk-plate'} onClick={() => back.current()}>{backLabel ?? t('run.desk.back')}</button>}
-            {yes && !yes.bad && <button type="button" className="desk-plate" disabled={yes.disabled} onClick={() => leave(yes.onPress)}>{yes.label}</button>}
-          </div>
-        )}
+        {row.length > 0 && <div className="desk-row" style={staging ? { visibility: 'hidden' } : undefined}>{row}</div>}
       </div>
     </Leaving>
   )
+}
+
+/** Inside a paper: takes it off the desk as soon as there is something to do after it. */
+export function LeaveFor({ then, way }: { then: (() => void) | null; way?: Way }) {
+  const leave = useLeave()
+  useEffect(() => { if (then) leave(then, way) }, [leave, then, way])
+  return null
 }
 
 /** A long list scrolls inside its paper, and fades at its foot while there is more. */

@@ -1,22 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RunView } from '../../net/protocol'
-import { type Rarity, WAX } from '../art'
 import { stamp } from './motion'
 import { useLeave } from './leaving'
 import { Paper } from './Paper'
+import { Term } from './Term'
 import { drawnIn, lower, useWords } from './words'
-
-interface TermProps { figure: string; rarity: Rarity; name: string; text: string; onPick: () => void }
-
-/** One thing I may choose: its figure in the colour of its wax, its name, what it does. */
-export function Term({ figure, rarity, name, text, onPick }: TermProps) {
-  return (
-    <button type="button" className="desk-term" onClick={onPick}>
-      <i data-wax={WAX[rarity]} style={{ '--figure': `url(/run/ink-${figure}.webp)` } as React.CSSProperties} />
-      <span><b>{name}</b> <span>{text}</span></span>
-    </button>
-  )
-}
 
 /** "Para começar": the creditor's courtesy. */
 export function Blessing({ view, onPick }: { view: RunView; onPick: (index: number) => void }) {

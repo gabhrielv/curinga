@@ -13,6 +13,14 @@ export const FIGURES: Record<string, string> = {
   smooth_talk: 'phone', collector: 'butterfly', creative_books: 'abacus', tear_up: 'torn',
 }
 
+/** The rarity is the wax's colour; every other deal is common. */
+const RARE = new Set([
+  'first_free', 'fine_taste', 'loyal_client', 'couvert', 'late_night', 'tight_rope', 'big_debtor',
+  'clean_name', 'interest', 'momentum', 'strongbox', 'cash_desk', 'thick_skin', 'shortcut', 'smooth_talk',
+  'collector',
+])
+const LEGENDARY = new Set(['encore', 'abyss', 'fresh_start', 'creative_books'])
+
 /** What a style makes a seal of. A deal off the books is plain wax, loose from the row. */
 const MATTER: Record<string, string> = { cash: 'foil', clean: 'glass', guarantor: 'ribbon', aside: 'plain' }
 
@@ -21,6 +29,8 @@ export const WAX = { common: 'common', rare: 'rare', legendary: 'legend' } as co
 export type Rarity = keyof typeof WAX
 
 const url = (name: string) => `/run/${name}.webp`
+
+export const rarityOf = (benefit: string): Rarity => (LEGENDARY.has(benefit) ? 'legendary' : RARE.has(benefit) ? 'rare' : 'common')
 
 /** Ink figures are masks: the surface gives them its ink's colour. */
 export const inkOf = (benefit: string) => url(`ink-${FIGURES[benefit]}`)
@@ -55,7 +65,7 @@ function bring(src: string): Promise<void> {
 }
 
 /** The papers that lie on every creditor's desk. */
-const PAPERS = ['paper', 'slip', 'prom', 'folder', 'worn', 'stamp'].map(url)
+const PAPERS = ['paper', 'slip', 'prom', 'folder', 'worn', 'stamp', 'die', 'plaques'].map(url)
 
 export async function loadArt(creditor: string, wide = false): Promise<Art> {
   const of = (part: string) => url(`${part}-${creditor}`)

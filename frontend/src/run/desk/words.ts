@@ -26,6 +26,8 @@ export function useWords() {
       level: (ascension: number, infinite: number) =>
         infinite ? t('run.start.level.infinite', { n: infinite })
           : ascension ? t('run.start.level.ascension', { n: ascension }) : t('run.start.level.none'),
+      /** Names in a row: "A, B e C". */
+      all: (names: string[]) => list.format(names),
       /** What a rule of the Ascensão or of the Infinito says. */
       change: (id: string) => t(isAscension(id) ? `run.ascension.${id}` : `run.complications.${id}`),
     }
