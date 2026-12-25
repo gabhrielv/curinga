@@ -2145,6 +2145,8 @@
         "deals": "Acordos",
         "fichas": "Fichas",
         "debt": "Dívida final",
+        "fair": "Run conferida no seu navegador",
+        "unfair": "A seed NÃO confere com o compromisso",
         "again": "Dever de novo",
         "new": "Nova run"
       }

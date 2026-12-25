@@ -64,6 +64,13 @@ function bring(src: string): Promise<void> {
   return coming
 }
 
+/** The desks whose every picture has come (or never will). */
+const here = new Map<string, Art>()
+const placeOf = (creditor: string, wide: boolean) => `${creditor}${wide ? ' wide' : ''}`
+
+/** A desk that was here before, at once: laid again, it has no empty moment. */
+export const artNow = (creditor: string, wide = false): Art | null => here.get(placeOf(creditor, wide)) ?? null
+
 /** The papers that lie on every creditor's desk. */
 const PAPERS = ['paper', 'slip', 'prom', 'folder', 'worn', 'stamp', 'die', 'plaques'].map(url)
 
@@ -74,6 +81,7 @@ export async function loadArt(creditor: string, wide = false): Promise<Art> {
     cover: of('cover'), emblem: of('emblem'), pen: of('pen'),
   }
   await Promise.all([...Object.values(art).filter((src) => src !== null), ...PAPERS].map(bring))
+  here.set(placeOf(creditor, wide), art)
   return art
 }
 

@@ -4,7 +4,7 @@
  * page turns. */
 
 import { gsap } from 'gsap'
-import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RunAction, RunDeal, RunStop, RunView } from '../../net/protocol'
 import { Blessing, DrawnRules } from './Blessing'
 import { Cover, CreditorFace } from './Cover'
@@ -15,7 +15,7 @@ import { layPen, type Light, openCover, shake, shutCover, staged } from './motio
 import { BossFolder } from './papers/BossFolder'
 import { Contract } from './papers/Contract'
 import { Deal } from './papers/Deal'
-import { Bill, EndFace, Rubber } from './papers/Endings'
+import { Bill, EndFace, type Proof, Rubber } from './papers/Endings'
 import { Event, Outcome } from './papers/Event'
 import { LostFight } from './papers/LostFight'
 import { Rest } from './papers/Rest'
@@ -41,10 +41,16 @@ interface Props {
   opening?: boolean
   /** Coming back from a table: the view from before the fight, so its account is told. */
   from?: RunView
+  /** Everything there was to tell of this view has been told. */
+  onTold?: (view: RunView) => void
+  /** A paper of the page's own, laid on the map before anything else is touched there. */
+  offer?: ReactNode
   onLeave?: () => void
   onAbandon?: () => void
   /** Another run, from the closed ledger of this one. */
   onAgain?: () => void
+  /** The seed of the run, told when it is over. */
+  proof?: Proof
 }
 
 /** A paper I asked for, over whatever the run itself has on the desk. */
@@ -56,7 +62,7 @@ const tell = (page: RunView, view: RunView, fought = false): Telling => ({ page,
 /** The scenes that already show what the new view says. */
 const TURNED = new Set<Scene['kind']>(['told', 'freed', 'collected', 'shut'])
 
-export function Desk({ view, onAct, busy, opening = false, from, onLeave, onAbandon, onAgain }: Props) {
+export function Desk({ view, onAct, busy, opening = false, from, onTold, offer, onLeave, onAbandon, onAgain, proof }: Props) {
   const ready = useArt(view.creditor)
   const { stage, measured, size } = useStage()
   const pen = useRef<HTMLDivElement>(null)
@@ -67,7 +73,7 @@ export function Desk({ view, onAct, busy, opening = false, from, onLeave, onAban
   const [telling, setTelling] = useState(() => tell(from ?? view, view, from !== undefined))
   if (telling.view !== view) {
     const left = telling.at < telling.scenes.length
-    const next = left ? tell(telling.page, view, telling.fought) : tell(page, view)
+    const next = left ? tell(telling.page, view, telling.fought) : tell(page, view, from !== undefined)
     // the same view sent again (a reconnection) does not start its story over
     setTelling(left && JSON.stringify(next.scenes) === JSON.stringify(telling.scenes) ? { ...telling, view } : next)
   }
@@ -102,6 +108,9 @@ export function Desk({ view, onAct, busy, opening = false, from, onLeave, onAban
     if (closed && lit && cover.current) void openCover(cover.current).then(() => setClosed(false))
   }, [closed, lit])
 
+  const done = lit && !closed && telling.view === view && !scene
+  useEffect(() => { if (done) onTold?.(view) }, [done, view, onTold])
+
   const shutting = scene?.kind === 'shut'
   const { won } = page
   useLayoutEffect(() => {
@@ -123,7 +132,7 @@ export function Desk({ view, onAct, busy, opening = false, from, onLeave, onAban
 
   const papers = scene ? told(scene) : closed || over || (sent && busy) ? null
     : !drawn ? <DrawnRules key="drawn" view={page} onAccept={() => setDrawn(true)} />
-      : asked ? laidBy(asked) : laidOut()
+      : asked ? laidBy(asked) : offer && page.phase === 'map' ? offer : laidOut()
   const light: Light = scene && !papers ? lampOn(scene) : papers
     ? { x: 0, y: size.height * (asked && asked.kind !== 'pause' ? 0.22 : -0.08), scale: 1.25 }
     : lampOver()
@@ -142,7 +151,7 @@ export function Desk({ view, onAct, busy, opening = false, from, onLeave, onAban
       <Seals view={page} layout={layout} onPick={(deal) => setAsked({ kind: 'deal', deal })} landing={landing} onLanded={() => { setLanding(null); next() }} />
       {!(over && !scene) && <Pen src={ready.art.pen} at={pen} />}
       {closed && <Cover layout={layout} at={cover}><CreditorFace creditor={page.creditor} emblem={ready.art.emblem} /></Cover>}
-      {over && <Cover layout={layout} at={cover}><EndFace view={page} emblem={ready.art.emblem} onAgain={onAgain} /></Cover>}
+      {over && <Cover layout={layout} at={cover}><EndFace view={page} emblem={ready.art.emblem} onAgain={onAgain} proof={proof} /></Cover>}
     </Surface>
   )
 

@@ -108,8 +108,11 @@ export function Bill({ view, onDone }: { view: RunView; onDone: () => void }) {
   )
 }
 
+/** The seed told at the end, and whether it is the one the run was promised with (null: being checked). */
+export interface Proof { seed: string; ok: boolean | null }
+
 /** What the closed ledger says of the run. */
-export function EndFace({ view, emblem, onAgain }: { view: RunView; emblem: string; onAgain?: () => void }) {
+export function EndFace({ view, emblem, onAgain, proof }: { view: RunView; emblem: string; onAgain?: () => void; proof?: Proof }) {
   const { t, money, owed, level } = useWords()
   const floor = view.path.length
   const atBoss = 'stop' in view.settled && (view.settled as Settled).stop === 'boss'
@@ -123,9 +126,15 @@ export function EndFace({ view, emblem, onAgain }: { view: RunView; emblem: stri
     <>
       <h1>{t(`run.desk.end.${view.won ? 'won' : 'lost'}`)}</h1>
       <p>{view.won ? t('run.desk.end.wonText') : atBoss ? t('run.desk.end.lostBoss', { name: t(`run.bosses.${view.boss.id}.name`) })
-        : floor ? t('run.desk.end.lostLimit', { floor }) : t('run.desk.end.lostText')}</p>
+        : view.debt > view.limit ? t('run.desk.end.lostLimit', { floor }) : t('run.desk.end.lostText')}</p>
       <div className="desk-pick"><span /><img src={emblem} alt="" /><span /></div>
       <dl>{lines.flatMap(([name, value]) => [<dt key={name}>{t(`run.desk.end.${name}`)}</dt>, <dd key={`${name} is`} className="desk-num">{value}</dd>])}</dl>
+      {proof && (
+        <p className="desk-proof" data-bad={proof.ok === false || undefined}>
+          <span role="status">{proof.ok !== null && t(`run.desk.end.${proof.ok ? 'fair' : 'unfair'}`)}</span>
+          <code translate="no">{proof.seed}</code>
+        </p>
+      )}
       {onAgain && <button type="button" className="desk-plate" onClick={onAgain}>{t(`run.desk.end.${view.won ? 'new' : 'again'}`)}</button>}
     </>
   )

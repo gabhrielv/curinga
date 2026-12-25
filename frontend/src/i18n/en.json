@@ -2145,6 +2145,8 @@
         "deals": "Deals",
         "fichas": "Chips",
         "debt": "Final debt",
+        "fair": "Run checked in your browser",
+        "unfair": "The seed does NOT match the commitment",
         "again": "Owe again",
         "new": "New run"
       }

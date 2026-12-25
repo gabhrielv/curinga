@@ -248,3 +248,44 @@ describe('the ledger\'s own pause', () => {
     expect(buttons.at(-1)).toHaveFocus()
   })
 })
+
+describe('beside a table', () => {
+  const at11 = desk({ path: ['1-0'], open: [], phase: 'fight' })
+
+  it('says when everything has been told, so the table may open', async () => {
+    const onTold = vi.fn()
+    const { rerender } = await show(map, { onTold })
+    expect(onTold).toHaveBeenLastCalledWith(map)
+    rerender(at(at11, { onTold }))
+    expect(onTold).not.toHaveBeenCalledWith(at11)
+    await waitFor(() => expect(onTold).toHaveBeenLastCalledWith(at11))
+    expect(document.querySelector('[data-stop="1-0"]')).toHaveAttribute('data-state', 'here')
+  })
+
+  it('waits for the ledger to open and for a paper to be read', async () => {
+    const me = userEvent.setup(), onTold = vi.fn()
+    const drawn = { stop: 'boss', result: 'draw', asked: 1, steps: 4, debt: 0, after: 0, fichas: 0, lines: [] }
+    const before = desk({ settled: drawn } as Partial<RunView>, at11), after = structuredClone(before)
+    const { rerender } = await show(before, { onTold })
+    onTold.mockClear()
+    // the same draw twice: only the table I come from says there is something to tell
+    rerender(at(after, { onTold, from: before }))
+    const account = await screen.findByRole('dialog', { name: 'Empate' })
+    expect(onTold).not.toHaveBeenCalled()
+    const back = within(account).getByRole('button')
+    await waitFor(() => expect(back).toBeEnabled())
+    await me.click(back)
+    await waitFor(() => expect(onTold).toHaveBeenCalledWith(after))
+  })
+})
+
+it('lays the page\'s own paper on the map, once the courtesy was taken', async () => {
+  const offer = <p>Esta run fica neste navegador</p>
+  const { rerender } = await show(views.blessing!, { offer })
+  expect(await screen.findByRole('dialog', { name: 'Para começar' })).toBeInTheDocument()
+  expect(screen.queryByText('Esta run fica neste navegador')).toBeNull()
+  rerender(at(map, { offer }))
+  expect(await screen.findByText('Esta run fica neste navegador')).toBeInTheDocument()
+  rerender(at(map))
+  expect(screen.queryByText('Esta run fica neste navegador')).toBeNull()
+})
