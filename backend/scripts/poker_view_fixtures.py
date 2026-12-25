@@ -11,8 +11,9 @@ fixtures honest).
 
 The file maps each scenario's name to ``{"about", "seat", "steps", "views"}``: ``views[i]`` is what
 ``seat`` receives after ``steps[i]`` (``"start"``, then ``"<seat>:<kind>"``, with the card for a
-``play_card``, e.g. ``"1:play_card:poker.spy_card"``, the amount of a raise and ``:gag`` for a bet
-a Mordaça goes with), so a test can pick a view by its step.
+``play_card``, e.g. ``"1:play_card:poker.spy_card"``, the amount of a raise, ``:gag`` for a bet a
+Mordaça goes with, what pays for a card asked of the house and which one is kept), so a test can
+pick a view by its step.
 
 The wave 1 scenarios (``WAVE1``) are the cards that came with rules version 9.
 
@@ -31,6 +32,7 @@ from typing import Any, cast
 
 from app.engine.catalog import CATALOG
 from app.engine.events.modes import EventsMode
+from app.engine.house import Duel, HouseTerms
 from app.engine.poker.events import (
     BURN,
     GAG,
@@ -73,15 +75,22 @@ class Game:
         amount: int = 0,
         index: int = 0,
         gag: int = -1,
+        pay: str = "debt",
     ) -> Game:
         step = f"{seat}:{kind}"
         if kind == "play_card":  # the card at ``index`` of the seat's chaos hand
             step += f":{self.state.players[seat].chaos_hand[index]}"
         elif kind == "raise":
             step += f":{amount}"
+        elif kind == "ask_card":
+            step += f":{pay}"
+        elif kind == "take_card":
+            step += f":{index}"
         if gag != -1:
             step += ":gag"
-        action = Action(kind, seat, card=card, target=target, amount=amount, index=index, gag=gag)
+        action = Action(
+            kind, seat, card=card, target=target, amount=amount, index=index, gag=gag, pay=pay
+        )
         self.state = self.rules.apply(self.state, action).state
         self.steps.append(step)
         self.views.append(self.rules.view(self.state, self.seat))
@@ -295,6 +304,104 @@ def _match_lost() -> Game:
     wins; the match goes on without me."""
     game = deal(3, 2, ("4C 2D", "AS AD", "KC KH"), "2C 7D 9H JS 3C", (1400, 1400, 200))
     return game.bet("2:all_in 0:fold 1:call")
+
+
+# ------------------------------------------------------------------ a run's fight
+def pinned(
+    state: PokerState, holes: Sequence[str], deck: str, chips: Sequence[int] = ()
+) -> PokerState:
+    """The hand that has just begun, with these hole cards, the next cards of the deck and, when
+    given, these stacks before the blinds."""
+    mine = [tuple(cards.split()) for cards in holes]
+    top = tuple(deck.split())
+    used = {*top, *(card for cards in mine for card in cards)}
+    players = tuple(
+        replace(p, hole=hole, chips=n - p.bet)
+        for p, hole, n in zip(
+            state.players, mine, chips or [p.chips + p.bet for p in state.players], strict=True
+        )
+    )
+    rest = tuple(card for card in new_deck() if card not in used)
+    return replace(state, players=players, deck=top + rest, deck_pos=0)
+
+
+def fight(
+    holes: Sequence[str],
+    *,
+    terms: Mapping[str, Any] | None = None,
+    foe_cards: int = 1,
+    chips: Sequence[int] = (),
+    folded: int = 0,
+    **table: Any,
+) -> Game:
+    """Me (seat 0) with the house's account and a boss's rule (``table``), after ``folded`` hands
+    folded by whoever acts first; the next hand is folded there too."""
+    owed = HouseTerms(**{"debt": 12_000, "limit": 50_000, "base": 1000, **(terms or {})})
+    state = RW.setup(
+        PokerConfig(
+            seats=len(holes),
+            events_mode=EventsMode.RANDOM,
+            duel=Duel(0, owed, foe_cards=foe_cards),
+            **table,
+        ),
+        SEED,
+    )
+    for _ in range(folded):
+        state = fold(state, RW)
+    return Game(pinned(state, holes, "2C 7D 9H JS 3C", chips), 0, RW)
+
+
+def offered(game: Game, *cards: str) -> Game:
+    """The cards the house lays out from now on, instead of the ones it drew."""
+    assert game.state.house is not None
+    game.state = replace(game.state, house=replace(game.state.house, offer=cards))
+    game.views[-1] = RW.view(game.state, game.seat)
+    return game
+
+
+def _duel() -> Game:
+    game = fight(("AS AD", "KC KH"))
+    offered(game.act(0, "ask_card"), SPY_CARD, THREE_CARDS).act(0, "take_card", index=1)
+    return game.bet("0:raise:200 1:call").check_down()
+
+
+def _duel_three() -> Game:
+    game = fight(("AS AD", "KC KH", "QC QH"), terms={"shown": 3, "swaps": 1}, foe_cards=2)
+    while game.state.to_act != 0:
+        assert game.state.to_act is not None
+        game.act(game.state.to_act, "call")
+    return offered(game.act(0, "ask_card"), SPY_CARD, WILD_CARD, XRAY)
+
+
+def _duel_peek() -> Game:
+    game = fight(("AS AD", "KC KH"), peek_every=3, folded=1)
+    assert game.state.to_act is not None
+    game.act(game.state.to_act, "fold")
+    game.state = pinned(game.state, ("AS QD", "KC KH"), "2C 7D 9H JS 3C")
+    game.views[-1] = RW.view(game.state, 0)
+    return game
+
+
+def _duel_gift() -> Game:
+    game = fight(("AS AD", "KC KH"), foe_cards=2, gift_on_ask=True, seat_chips=(1000, 300))
+    return offered(game.act(0, "ask_card"), SPY_CARD, THREE_CARDS)
+
+
+def _duel_end(holes: Sequence[str]) -> Game:
+    return fight(holes, chips=(1000, 1000)).bet("0:all_in 1:call")
+
+
+FIGHTS: dict[str, tuple[str, Callable[[], Game]]] = {
+    "duel": (
+        "A run's fight: I (seat 0) ask the house for a card, keep one and win a pot: two steps",
+        _duel,
+    ),
+    "duel_three": ("Two rivals; the house shows three cards and may change them", _duel_three),
+    "duel_peek": ("A Cartomante: at hand 3 the foe sees one of my cards", _duel_peek),
+    "duel_gift": ("O Barão: the card I ask for brings one to the foe", _duel_gift),
+    "duel_won": ("I end with every chip of the table", lambda: _duel_end(("AS AD", "KC KH"))),
+    "duel_lost": ("I end with none", lambda: _duel_end(("KS KD", "AC AH"))),
+}
 
 
 # Three seats at hand 3: seat 1 has the button and acts first before the flop, seat 2 posts the
@@ -598,6 +705,7 @@ SCENARIOS: dict[str, tuple[str, Callable[[], Game]]] = {
     "match_lost": ("The hand that knocks me out; the match goes on", _match_lost),
     "spectator": ("The six-seat hand seen with no seat", lambda: _six_seats(None)),
     **WAVE1,
+    **FIGHTS,
 }
 
 

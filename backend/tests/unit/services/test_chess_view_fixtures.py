@@ -18,6 +18,7 @@ from scripts.chess_view_fixtures import (
     CARD_SCENARIOS,
     CARDS,
     DECK,
+    DUELS,
     FILES,
     MIDDLE,
     SCENARIOS,
@@ -167,3 +168,45 @@ def test_a_scenario_shows_what_its_name_says() -> None:
     assert [play["seat"] for play in drawn["plays"]] == [None] and drawn["cards"]
     hands = [len(view["you"]["chaos_hand"]) for view in views_of("new_card")]
     assert hands[-1] == hands[0] + 1
+
+
+# ------------------------------------------------------------------ a run's fight
+def duel(name: str) -> list[dict[str, Any]]:
+    views: list[dict[str, Any]] = json.loads(DUELS.read_text())[name]["views"]
+    return views
+
+
+def test_a_fight_shows_the_offer_the_step_and_what_i_owe() -> None:
+    first, offer, taken, step = duel("duel")[:4]
+    account = first["you"]["house"]
+    assert account["why_not"] is None and "ask_card" in first["you"]["legal"]
+    assert len(offer["you"]["house"]["offer"]) == 2 and "move" not in offer["you"]["legal"]
+    assert "take_card" in offer["you"]["legal"]
+    assert offer["you"]["house"]["debt"] == account["debt"] + 1000
+    assert len(taken["you"]["chaos_hand"]) == len(first["you"]["chaos_hand"]) + 1
+    assert step["you"]["house"]["steps"] == 1  # a rook is worth 5 points, a step 4
+    assert step["you"]["house"]["debt"] == account["debt"]
+    assert first["clock"] is None and "boss_card" not in first
+    assert len(duel("duel_three")[-1]["you"]["house"]["offer"]) == 3
+
+
+def test_a_bosss_card_is_counted_down_and_comes() -> None:
+    counted = [view["boss_card"] for view in duel("duel_lava")]
+    assert {told["card"] for told in counted} == {"chess.lava"}
+    assert [told["in_moves"] for told in counted[:3]] == [2, 2, 1]
+    last = duel("duel_lava")[-1]
+    assert [card["id"] for card in last["cards"]] == ["chess.lava"]
+    assert last["boss_card"]["in_moves"] > 2  # and the next one is counted
+
+
+def test_o_grao_mestre_takes_the_takeback_away() -> None:
+    assert "takeback" in duel("duel_takeback")[-1]["you"]["legal"]
+    assert "takeback" not in duel("duel_grandmaster")[-1]["you"]["legal"]
+    assert duel("duel_grandmaster")[0]["boss_card"]["card"] == "chess.fog"
+
+
+def test_a_fight_ends_won_and_lost() -> None:
+    for name, winner in (("duel_won", 0), ("duel_lost", 1)):
+        end = duel(name)[-1]
+        assert end["result"]["winners"] == [winner]
+        assert end["you"]["house"]["why_not"] == "turn"

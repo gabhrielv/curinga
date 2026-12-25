@@ -358,6 +358,51 @@ def test_every_path_the_engine_table_stages_has_a_scenario(
     assert watcher["seat"] is None and watcher["views"][-1]["last_hand"]["shown"]
 
 
+# ------------------------------------------------------------------ a run's fight
+def account(view: View) -> dict[str, Any]:
+    owed: dict[str, Any] = view["you"]["house"]
+    return owed
+
+
+def after(sc: Scenario, step: str) -> View:
+    view: View = sc["views"][sc["steps"].index(step)]
+    return view
+
+
+def test_a_fight_shows_the_offer_the_steps_and_what_i_owe(scenarios: dict[str, Scenario]) -> None:
+    sc = scenarios["duel"]
+    first, offer = sc["views"][0], after(sc, "0:ask_card:debt")
+    assert account(first)["why_not"] is None and "ask_card" in first["you"]["legal"]
+    assert len(account(offer)["offer"]) == 2 and offer["you"]["legal"] == ["take_card"]
+    assert account(offer)["debt"] == account(first)["debt"] + 1000
+    taken, end = after(sc, "0:take_card:1"), sc["views"][-1]
+    assert len(taken["you"]["chaos_hand"]) == len(offer["you"]["chaos_hand"]) + 1
+    assert account(end)["steps"] == 2 and account(end)["debt"] == account(first)["debt"] - 1000
+
+    three = scenarios["duel_three"]["views"][-1]
+    assert len(three["seats"]) == 3 and len(account(three)["offer"]) == 3
+    assert account(three)["can_swap"]
+
+
+def test_the_poker_bosses_rules_reach_the_table(scenarios: dict[str, Scenario]) -> None:
+    # A Cartomante sees one of my cards every third hand, and only I am told which
+    before, seen = scenarios["duel_peek"]["views"][0], scenarios["duel_peek"]["views"][-1]
+    assert (before["hand"], before["you"]["peeked"]) == (2, None)
+    assert seen["hand"] == 3 and seen["you"]["peeked"] in (0, 1)
+    # O Barão gets a card with each one I ask for
+    sc = scenarios["duel_gift"]
+    asked = after(sc, "0:ask_card:debt")
+    had, has = (v["seats"][1]["chaos_hand_size"] for v in (sc["views"][0], asked))
+    assert has == had + 1
+
+
+def test_a_fight_ends_won_and_lost(scenarios: dict[str, Scenario]) -> None:
+    for name, winner in (("duel_won", 0), ("duel_lost", 1)):
+        end = scenarios[name]["views"][-1]
+        assert end["phase"] == "over" and account(end)["why_not"] == "turn"
+        assert [seat["chips"] > 0 for seat in end["seats"]] == [winner == 0, winner == 1]
+
+
 # ------------------------------------------------------------------ the script's modes
 def _run(monkeypatch: pytest.MonkeyPatch, out: Path, *args: str) -> None:
     monkeypatch.setattr(fixtures, "OUT", out)
