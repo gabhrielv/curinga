@@ -9,7 +9,7 @@ from sqlalchemy import CursorResult, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Run, RunLog, RunProgress
+from app.db.models import Match, Run, RunLog, RunProgress
 
 
 async def add_run(db: AsyncSession, **values: Any) -> bool:
@@ -64,6 +64,16 @@ async def add_step(
 async def steps(db: AsyncSession, run_id: uuid.UUID) -> Sequence[RunLog]:
     result = await db.execute(select(RunLog).where(RunLog.run_id == run_id).order_by(RunLog.seq))
     return result.scalars().all()
+
+
+async def fight_in_play(db: AsyncSession, run_id: uuid.UUID) -> Match | None:
+    result = await db.execute(
+        select(Match)
+        .where(Match.run_id == run_id, Match.status == "in_progress")
+        .order_by(Match.started_at.desc())
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
 
 
 async def is_settled(db: AsyncSession, match_id: uuid.UUID) -> bool:

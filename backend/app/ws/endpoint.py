@@ -19,17 +19,20 @@ from app.core.security import SESSION_COOKIE, token_hash
 from app.db.models import User
 from app.services.auth import AuthService
 from app.services.rooms import RoomService
+from app.services.runs import RunService
 from app.services.sockets import SessionSockets
 from app.ws.protocol import (
     MAX_MESSAGE_BYTES,
     CloseRoom,
     Intent,
     JoinRoom,
+    JoinRun,
     LeaveRoom,
     LeaveSeat,
     PauseMatch,
     Ping,
     ResumeMatch,
+    RunActionMsg,
     StartMatch,
     TakeSeat,
     UpdateConfig,
@@ -93,6 +96,7 @@ async def ws_endpoint(websocket: WebSocket) -> None:
         await websocket.close(code=CLOSE_UNAUTHENTICATED)
         return
     rooms: RoomService = websocket.app.state.rooms
+    runs: RunService = websocket.app.state.runs
     sockets: SessionSockets = websocket.app.state.sockets
     session_key = token_hash(websocket.cookies.get(SESSION_COOKIE, ""))
     conn = SocketConnection(websocket)
@@ -123,7 +127,7 @@ async def ws_endpoint(websocket: WebSocket) -> None:
                 await send_error("VALIDATION_ERROR")
                 continue
             try:
-                await _dispatch(rooms, conn, user, message)
+                await _dispatch(rooms, runs, conn, user, message)
             except AppError as exc:
                 await send_error(exc.code, exc.message)
             except WebSocketDisconnect:
@@ -143,15 +147,25 @@ async def ws_endpoint(websocket: WebSocket) -> None:
         pass
     finally:
         sockets.remove(session_key, conn)
-        await rooms.leave(conn, user)
+        try:
+            await rooms.leave(conn, user)
+        finally:
+            await runs.leave(conn)
 
 
 async def _dispatch(
-    rooms: RoomService, conn: SocketConnection, user: User, message: object
+    rooms: RoomService, runs: RunService, conn: SocketConnection, user: User, message: object
 ) -> None:
+    """A socket is at one table at a time: a room, or the account's run."""
     match message:
         case JoinRoom(token=token):
             await rooms.join(conn, user, token)
+            await runs.leave(conn)
+        case JoinRun():
+            await runs.join(conn, user)
+            await rooms.leave(conn, user)
+        case RunActionMsg(expected_version=version, action=action):
+            await runs.act(runs.run_of(conn), action, version)
         case LeaveRoom():
             await rooms.leave(conn, user)
         case TakeSeat(seat=seat):
@@ -162,6 +176,8 @@ async def _dispatch(
             await rooms.update_config(conn, user, config)
         case StartMatch():
             await rooms.start_match(conn, user)
+        case Intent(match_id=match_id, expected_version=version, action=action) if runs.has(conn):
+            await runs.submit(conn, user, match_id, version, action)
         case Intent(match_id=match_id, expected_version=version, action=action):
             await rooms.submit(conn, user, match_id, version, action)
         case PauseMatch():

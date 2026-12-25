@@ -5,6 +5,7 @@ room's, without clocks, stand-ins or pauses, whose bot moves only while its play
 from __future__ import annotations
 
 import asyncio
+import logging
 import secrets
 import uuid
 from collections.abc import Mapping
@@ -26,11 +27,12 @@ from app.engine.run.fight import fight_seed, fight_spec, report
 from app.engine.run.rules import RunRules
 from app.engine.run.signed import here, limit_of
 from app.engine.run.state import RunAction, RunPhase, RunState, action_to_json, from_json, to_json
-from app.engine.version import RUN_VERSION
-from app.services.games import adapter_for
-from app.services.host import LiveMatch, MatchHost, MatchRow, SeatSlot
-from app.services.matches import MatchService
+from app.engine.version import RULES_VERSION, RUN_VERSION
+from app.services.games import LogDecodeError, adapter_for
+from app.services.host import Connection, LiveMatch, MatchHost, MatchRow, SeatSlot
+from app.services.matches import MatchService, from_the_log
 
+log = logging.getLogger("curinga.runs")
 RULES = RunRules()
 LAST_ASCENSION = 10
 
@@ -89,8 +91,32 @@ class RunHost(MatchHost):
         self._settled = None
 
     async def go_on(self) -> None:
-        if self.state.phase is RunPhase.FIGHT:  # the same boss, again
+        if self.ended:
+            await self.tell_the_end()
+        elif self.state.phase is RunPhase.FIGHT:  # the same boss, again
             await self.service.open_fight(self)
+
+    def state_payload(self) -> dict[str, Any]:
+        return {
+            "type": "run_view",
+            "run": {
+                "id": str(self.run_id),
+                "version": self.version,
+                "commit": self.commit,
+                "view": RULES.view(self.state),
+            },
+        }
+
+    async def tell_the_end(self) -> None:
+        """The result, and the seed that shows nothing was made up on the way."""
+        await self.send_all(
+            {
+                "type": "run_over",
+                "result": result_of(self.state),
+                "seed": self.seed.hex(),
+                "commit": self.commit,
+            }
+        )
 
 
 class RunRegistry:
@@ -118,6 +144,10 @@ def _floor(state: RunState) -> int:
     return stop.floor if stop is not None else 0
 
 
+def result_of(state: RunState) -> dict[str, Any]:
+    return {"won": state.won, "act": state.act, "floor": _floor(state), "debt": state.debt}
+
+
 class RunService:
     def __init__(self, db: Database, settings: Settings, matches: MatchService) -> None:
         self.db = db
@@ -125,6 +155,7 @@ class RunService:
         self.matches = matches
         self.registry = RunRegistry()
         self._loading = asyncio.Lock()  # one host for each run, however many ask at once
+        self._joined: dict[Connection, RunHost] = {}
 
     # ------------------------------------------------------------- the account
     async def current(self, user: User) -> RunSummary | None:
@@ -198,6 +229,7 @@ class RunService:
                 match.finished = True
             host.version += 1
             self._end(host)
+            await host.tell_the_end()
 
     # ------------------------------------------------------------- in memory
     async def host_of(self, user: User) -> RunHost:
@@ -241,7 +273,64 @@ class RunService:
         if state.phase is RunPhase.OVER:
             self._end(host)
 
+    # ------------------------------------------------------------ connections
+    async def join(self, conn: Connection, user: User) -> None:
+        """One more device on the run. The first one brings it to memory, and its fight goes on
+        from the move it was at."""
+        await self.leave(conn)
+        while True:
+            host = await self.host_of(user)
+            async with host.lock:
+                if self.registry.get(user.id) is not host:
+                    continue  # its last device left (or it ended) while this one waited
+                tabs = host.members.setdefault(user.id, set())
+                if len(tabs) >= self.settings.max_tabs_per_member:
+                    raise AppError("RATE_LIMITED", 429)
+                tabs.add(conn)
+                host.names[user.id] = user.username
+                self._joined[conn] = host
+                if host.state.phase is RunPhase.FIGHT:
+                    await self.back_to_the_fight(host)
+                else:
+                    await host.broadcast()
+                return
+
+    async def leave(self, conn: Connection) -> None:
+        """The last device to leave takes the run out of memory: everything is stored."""
+        host = self._joined.pop(conn, None)
+        if host is None:
+            return
+        async with host.lock:
+            tabs = host.members.get(host.user_id, set())
+            tabs.discard(conn)
+            if not tabs:
+                host.members.pop(host.user_id, None)
+                host.cancel_tasks()
+                self.registry.remove(host)
+
+    def has(self, conn: Connection) -> bool:
+        return conn in self._joined
+
+    def run_of(self, conn: Connection) -> RunHost:
+        host = self._joined.get(conn)
+        if host is None or host.ended:
+            raise AppError("RUN_NOT_FOUND", 404)
+        return host
+
     # --------------------------------------------------------------- playing
+    async def submit(
+        self,
+        conn: Connection,
+        user: User,
+        match_id: uuid.UUID,
+        version: int,
+        action: Mapping[str, Any],
+    ) -> None:
+        """A move in the run's fight."""
+        host = self.run_of(conn)
+        async with host.lock:
+            await self.matches.submit(host, user.id, match_id, version, dict(action))
+
     async def act(self, host: RunHost, payload: Mapping[str, Any], expected_version: int) -> None:
         async with host.lock:
             self._still_on(host)
@@ -287,6 +376,40 @@ class RunService:
             MatchRow(config=place, run_id=host.run_id),
         )
 
+    async def back_to_the_fight(self, host: RunHost) -> None:
+        """The fight in play, in memory again. One that cannot go on (played under other rules, or
+        a log that does not replay) begins again, with the debt it began with. Caller holds
+        ``host.lock``."""
+        if host.running_match() is not None:
+            await self.matches.after_change(host)
+            return
+        async with self.db.session() as session:
+            row = await repo.fight_in_play(session, host.run_id)
+            actions = await matches_repo.actions(session, row.id) if row is not None else []
+        if row is None:
+            await self.open_fight(host)
+            return
+        match = None
+        if row.rules_version == RULES_VERSION:
+            spec = fight_spec(host.state)
+            adapter = adapter_for(spec.game)
+            try:
+                start = adapter.rules.setup(spec.config, row.seed)
+                match = from_the_log(row, adapter, start, actions)
+            except (EngineError, LogDecodeError) as exc:
+                log.warning("fight %s does not replay (%s)", row.id, type(exc).__name__)
+        if match is not None:
+            await self.matches.bring_back(host, match)
+            return
+        void = RunAction("fight_void")
+        state = RULES.apply(host.state, void).state
+        async with self.db.session() as session:
+            await matches_repo.finish_match(session, row.id, "aborted", None)
+            await self._store(session, host, action_to_json(void), state)
+            await session.commit()
+        self.moved_on(host, state)
+        await self.open_fight(host)
+
     async def settle(
         self, session: AsyncSession, host: RunHost, match: LiveMatch, outcome: Outcome
     ) -> RunState | None:
@@ -315,14 +438,6 @@ class RunService:
     ) -> None:
         if state.phase is RunPhase.OVER:
             status = "won" if state.won else "lost"
-        result = None
-        if status != "active":
-            result = {
-                "won": state.won,
-                "act": state.act,
-                "floor": _floor(state),
-                "debt": state.debt,
-            }
         added = await repo.add_step(
             session,
             host.run_id,
@@ -331,7 +446,7 @@ class RunService:
             match_id,
             status=status,
             state=to_json(state),
-            result=result,
+            result=None if status == "active" else result_of(state),
         )
         if not added:
             raise AppError("STALE_ACTION", 409)
