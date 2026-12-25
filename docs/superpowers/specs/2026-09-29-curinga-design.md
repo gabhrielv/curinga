@@ -346,6 +346,8 @@ Os números finos estão em `docs/superpowers/specs/2026-10-08-f3-chess-design.m
 
 ## 8. Single player — run estilo Slay the Spire (F4, visão; números na spec da F4)
 
+> **Revisado em 24/12/2026** pela [spec da F4](2026-11-24-f4-run-design.md), que vale sobre esta seção: a **dívida com a casa** substitui a Vida, os **acordos** substituem as relíquias, as cartas de caos se pedem durante a luta (sem mão da run nem Draft), o 21 é contra um rival, e perder para um boss acaba a run.
+
 - **Mapa:** 3 atos × ~8 andares, grafo ramificado gerado pela seed da run (fluxo `map`). Run de 45–60 min.
 - **Nós:**
   - ⚔️ luta (21 / poker / xadrez curto);
