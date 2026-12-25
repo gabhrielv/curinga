@@ -185,6 +185,7 @@
 .desk-paper:has(> .desk-owing) .desk-row { margin-top: 8px; }
 .desk-list h3 { display: flex; justify-content: space-between; align-items: baseline; } .desk-list h3 small { font-family: var(--font-body); font-weight: 600; font-size: 15px; color: var(--color-ink-soft); }
 .desk-list li[data-held] > :first-child { opacity: .45; }
+.desk-list .desk-up { font-weight: 700; }
 .desk-facts dt { margin-top: 9px; font-family: var(--font-display); font-weight: 400; font-size: 17px; color: var(--blood); } .desk-facts dd { margin: 1px 0 0; font-size: 16.5px; line-height: 1.3; }
 
 /* the boss's folder */

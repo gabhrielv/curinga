@@ -2,6 +2,11 @@ import { forwardRef } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { useSecondsLeft } from '../../../design/useSecondsLeft'
 import type { HandRank, PokerView } from '../../../net/protocol'
+import { baseId, isUpgraded, playedId } from '../../kit/cardId'
+import { named } from '../../kit/cardWords'
+
+/** What the hand after a Mão invertida+ is played under. */
+const LASTING = 'poker.inverted_hand+'
 
 /**
  * The chaos cartouche (spec F2 §7.11): with chaos on and nothing active it says how the cards work;
@@ -15,14 +20,20 @@ export const Cartouche = forwardRef<HTMLDivElement, { view: PokerView | null; na
     const active = view?.events.active ?? []
     const me = view?.you?.seat ?? null
     let name: string, desc: string
-    if (active.length) {
-      const ids = [...new Set(active.map((a) => a.id))]
-      const owners = (id: string) => active.filter((a) => a.id === id).map((a) => (a.owner === me ? t('poker.table.hud.youShort') : names[a.owner ?? -1] ?? '…')).join(', ')
-      name = ids.map((id) => t('poker.table.hud.whose', { card: t(`events.${id}.name`), owners: owners(id) })).join('  ·  ')
+    // the Mão invertida+ of the last hand holds in this one, with no card on the table
+    const lasting = view !== null && view.inverted && !active.some((a) => a.id === baseId(LASTING))
+    if (active.length || lasting) {
+      const ids = [...new Set(active.map(playedId))]
+      const cardOf = (id: string) => named(t(`events.${baseId(id)}.name`), id)
+      const owners = (id: string) => active.filter((a) => playedId(a) === id).map((a) => (a.owner === me ? t('poker.table.hud.youShort') : names[a.owner ?? -1] ?? '…')).join(', ')
       const cap = view?.cap
-      desc = ids.map((id) => id === 'poker.gag' && cap
+      const cards = ids.map((id) => t('poker.table.hud.whose', { card: cardOf(id), owners: owners(id) }))
+      const rules = ids.map((id) => baseId(id) === 'poker.gag' && cap
         ? t(cap.hand ? 'poker.table.chaos.capHand' : 'poker.table.chaos.capRound', { amount: format(cap.amount) })
-        : t(`events.${id}.rule`)).join('. ')
+        : t(`events.${baseId(id)}.${isUpgraded(id) ? 'rule_plus' : 'rule'}`))
+      if (lasting) { cards.unshift(cardOf(LASTING)); rules.unshift(t(`events.${baseId(LASTING)}.rule`)) }
+      name = cards.join('  ·  ')
+      desc = rules.join('. ')
     } else if (chaos) {
       name = t('poker.table.hud.chaosNone')
       desc = t('poker.table.hud.chaosNoneDesc')
@@ -32,7 +43,7 @@ export const Cartouche = forwardRef<HTMLDivElement, { view: PokerView | null; na
     }
     return (
       <div ref={ref} className="pk-hud pk-chaos-wrap">
-        <div className={`pk-chaos${fire ? ' fire' : ''}`} data-state={active.length ? 'on' : 'off'} role="status" aria-label={t('poker.table.hud.chaos')}>
+        <div className={`pk-chaos${fire ? ' fire' : ''}`} data-state={active.length || lasting ? 'on' : 'off'} role="status" aria-label={t('poker.table.hud.chaos')}>
           <div className="pk-chaos-name">{name}</div>
           <div className="pk-chaos-desc">{desc}</div>
         </div>

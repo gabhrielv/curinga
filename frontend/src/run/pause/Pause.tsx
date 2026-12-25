@@ -13,7 +13,9 @@ import { Pen } from '../desk/Pen'
 import { Ruler } from '../desk/Ruler'
 import { ink } from '../desk/sounds'
 import { upper, useWords } from '../desk/words'
-import { type HouseCards, plainId } from './cards'
+import { baseId, isUpgraded } from '../../games/kit/cardId'
+import { improvement } from '../../games/kit/cardWords'
+import type { HouseCards } from './cards'
 
 /** An ask the house took: my account at the press, and with the card in it. */
 export interface Signed { from: HouseView; to: HouseView }
@@ -140,7 +142,8 @@ function Account({ house, signed, why, sent, stage, pen, onAsk, onSigned }: Acco
 /** Every chaos card this game's house has, and how often the next one drawn is of each rarity. */
 function Cards({ house, cards, hand, onBack }: { house: HouseView; cards: HouseCards; hand: readonly string[]; onBack: () => void }) {
   const { t } = useWords()
-  const mine = new Set(hand.map(plainId))
+  /** What I hold of each card: the improved one, if I have it. */
+  const mine = new Map([...hand].sort((a, b) => Number(isUpgraded(a)) - Number(isUpgraded(b))).map((id) => [baseId(id), id]))
   return (
     <Paper title={t('run.fight.cards.title')} over onBack={onBack}>
       <p className="desk-soft">{t('run.fight.cards.text', { count: house.shown })}</p>
@@ -150,16 +153,20 @@ function Cards({ house, cards, hand, onBack }: { house: HouseView; cards: HouseC
             <section key={rarity}>
               <h3>{t(`run.fight.cards.${rarity}`)} <small>{t('run.fight.cards.odds', { n: percent })}</small></h3>
               <ul>
-                {ids.map((id) => (
-                  <li key={id} data-held={mine.has(id) || undefined}>
-                    {cards.picture(id, 52)}
-                    <div>
-                      <b>{cards.name(id)}</b>
-                      <p>{cards.rule(id)}</p>
-                      {mine.has(id) && <p className="desk-red">{t('run.fight.cards.held')}</p>}
-                    </div>
-                  </li>
-                ))}
+                {ids.map((card) => {
+                  const id = mine.get(card) ?? card, up = improvement(t, id)
+                  return (
+                    <li key={card} data-held={mine.has(card) || undefined}>
+                      {cards.picture(id, 52)}
+                      <div>
+                        <b>{cards.name(id)}</b>
+                        <p>{cards.rule(id)}</p>
+                        {up && <p className="desk-up">{up}</p>}
+                        {mine.has(card) && <p className="desk-red">{t('run.fight.cards.held')}</p>}
+                      </div>
+                    </li>
+                  )
+                })}
               </ul>
             </section>
           ))}

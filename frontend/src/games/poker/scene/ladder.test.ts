@@ -110,6 +110,13 @@ describe('the ladder of my wins', () => {
     const st = makeTable()
     await st.feed(SCENARIOS.showdown_straight.views)
     expect(lastWin(st.ladderLog).find((b) => b.step === 'run')!.cards).toEqual(['5C', '6D', '7H', '8S', '9D'])
+    // and so does a Coringa+'s second one
+    const two = makeTable()
+    const views = JSON.parse(JSON.stringify(SCENARIOS.showdown_straight.views).replaceAll('"6D"', '"AC"')) as typeof SCENARIOS.showdown_straight.views
+    const { last_hand: last, recent_hands: recent } = views.at(-1)!
+    for (const hand of [last!, recent.at(-1)!]) Object.assign(hand.shown.find((h) => h.seat === SCENARIOS.showdown_straight.seat)!, { wild2: 'AC', wild2_as: '6D' })
+    await two.feed(views)
+    expect(lastWin(two.ladderLog).find((b) => b.step === 'run')!.cards).toEqual(['5C', 'AC', '7H', '8S', '9D'])
     const sf = makeTable()
     await sf.feed(SCENARIOS.showdown_straight_flush.views)
     expect(lastWin(sf.ladderLog).filter((b) => b.step === 'run').map((b) => b.cards)).toEqual([['5H', '6H', '7H', '8H', '9H'], ['5H', '6H', '7H', '8H', '9H']])

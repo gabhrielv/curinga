@@ -25,6 +25,13 @@ describe('the card atlas', () => {
     expect(() => cardCell('poker.spy_card', GAME)).toThrow()
   })
 
+  it('an improved card has a cell of its own past every other, and so has its back', () => {
+    const plus = GAME.map((id) => cardCell(`${id}+`, GAME))
+    expect(cardCell('chaosBack+')).toBe(jokerCell(11) + 1)
+    expect(plus).toEqual([77, 78, 79, 80])
+    expect(() => cardCell('poker.spy_card+', GAME)).toThrow()
+  })
+
   it('refuses a card code it does not know', () => {
     expect(() => cardCell('1X')).toThrow()
   })
@@ -85,25 +92,25 @@ const corner = (cell: number) => `${(cell % ATLAS.cols) * ATLAS.cw},${Math.floor
 const chipCentre = (cell: number) => `${(cell % CHIP_ATLAS.cols) * CHIP_ATLAS.cs + CHIP_ATLAS.cs / 2},${Math.floor(cell / CHIP_ATLAS.cols) * CHIP_ATLAS.cs + CHIP_ATLAS.cs / 2}`
 
 const POKER: ChaosFace[] = [
-  { id: 'game.first', figure: 'spy', name: 'First', desc: ['one', 'two'] },
-  { id: 'game.second', figure: 'wild', name: 'Second card', desc: ['one', 'two'] },
-  { id: 'game.third', figure: 'inv', name: 'Third', desc: ['one', 'two'] },
-  { id: 'game.fourth', figure: 'three', name: 'Fourth', desc: ['one', 'two'] },
+  { id: 'game.first', figure: 'spy', name: 'First', desc: ['one', 'two'], up: ['even', 'better'] },
+  { id: 'game.second', figure: 'wild', name: 'Second card', desc: ['one', 'two'], up: ['even', 'better'] },
+  { id: 'game.third', figure: 'inv', name: 'Third', desc: ['one', 'two'], up: ['even', 'better'] },
+  { id: 'game.fourth', figure: 'three', name: 'Fourth', desc: ['one', 'two'], up: ['even', 'better'] },
 ]
 const BJ21: ChaosFace[] = [
-  { id: 'blackjack.moving_target', figure: 'moving', name: 'Limite móvel', desc: ['O alvo vira', '19 ou 25'] },
-  { id: 'blackjack.cursed_card', figure: 'cursed', name: 'Amaldiçoada', desc: ['A carta marcada', 'custa uma aposta'] },
-  { id: 'blackjack.drunk_dealer', figure: 'drunk', name: 'Dealer bêbado', desc: ['Pede até 18', 'ou para no 15'] },
-  { id: 'blackjack.bust_insurance', figure: 'insure', name: 'Seguro', desc: ['Devolve a última', 'carta, uma vez'] },
+  { id: 'blackjack.moving_target', figure: 'moving', name: 'Limite móvel', desc: ['O alvo vira', '19 ou 25'], up: ['even', 'better'] },
+  { id: 'blackjack.cursed_card', figure: 'cursed', name: 'Amaldiçoada', desc: ['A carta marcada', 'custa uma aposta'], up: ['even', 'better'] },
+  { id: 'blackjack.drunk_dealer', figure: 'drunk', name: 'Dealer bêbado', desc: ['Pede até 18', 'ou para no 15'], up: ['even', 'better'] },
+  { id: 'blackjack.bust_insurance', figure: 'insure', name: 'Seguro', desc: ['Devolve a última', 'carta, uma vez'], up: ['even', 'better'] },
 ]
 const WAVE: ChaosFace[] = [
   ...BJ21,
-  { id: 'blackjack.gala_round', figure: 'coupe', name: 'Rodada de gala', desc: ['Toda vitória', 'paga 2 para 1'] },
-  { id: 'blackjack.white_flag', figure: 'flag', name: 'Bandeira branca', desc: ['Render-se devolve', 'meia aposta'] },
-  { id: 'blackjack.free_split', figure: 'blade', name: 'Divisão livre', desc: ['Divide quaisquer', 'duas, até 4 mãos'] },
-  { id: 'blackjack.face_up', figure: 'mirror', name: 'Carta virada', desc: ['A carta escondida', 'vem aberta'] },
-  { id: 'blackjack.five_card_rule', figure: 'fan', name: 'Regra dos cinco', desc: ['5 cartas sem', 'estourar vencem'] },
-  { id: 'blackjack.joker', figure: 'jester', name: 'Curinga', desc: ['A 1ª carta vale', 'de 1 a 11'] },
+  { id: 'blackjack.gala_round', figure: 'coupe', name: 'Rodada de gala', desc: ['Toda vitória', 'paga 2 para 1'], up: ['even', 'better'] },
+  { id: 'blackjack.white_flag', figure: 'flag', name: 'Bandeira branca', desc: ['Render-se devolve', 'meia aposta'], up: ['even', 'better'] },
+  { id: 'blackjack.free_split', figure: 'blade', name: 'Divisão livre', desc: ['Divide quaisquer', 'duas, até 4 mãos'], up: ['even', 'better'] },
+  { id: 'blackjack.face_up', figure: 'mirror', name: 'Carta virada', desc: ['A carta escondida', 'vem aberta'], up: ['even', 'better'] },
+  { id: 'blackjack.five_card_rule', figure: 'fan', name: 'Regra dos cinco', desc: ['5 cartas sem', 'estourar vencem'], up: ['even', 'better'] },
+  { id: 'blackjack.joker', figure: 'jester', name: 'Curinga', desc: ['A 1ª carta vale', 'de 1 a 11'], up: ['even', 'better'] },
 ]
 // the 21 writes a long name on two lines: its first word alone on the first
 const firstLine = (c: ChaosFace) => (c.name.length > 11 && c.name.includes(' ') ? c.name.split(' ')[0]! : c.name)
@@ -185,7 +192,7 @@ describe('what the art paints', () => {
 
   it("the poker's ten chaos cards in its 9-wide atlas, each figure its own drawing", async () => {
     const figures: ChaosFigure[] = ['spy', 'wild', 'inv', 'three', 'swap', 'burn', 'gag', 'xray', 'net', 'step']
-    const faces: ChaosFace[] = figures.map((figure, i) => ({ id: `poker.c${i}`, figure, name: `Card ${i}`, desc: ['one', 'two'] }))
+    const faces: ChaosFace[] = figures.map((figure, i) => ({ id: `poker.c${i}`, figure, name: `Card ${i}`, desc: ['one', 'two'], up: ['even', 'better'] }))
     const ids = faces.map((c) => c.id)
     expect(ids.map((id) => cardCell(id, ids))).toEqual([55, 56, 57, 58, 59, 60, 61, 62, 63, 64])
     const { cards, sheet, cardCols } = await painted(faces, { cols: 9 })
@@ -197,8 +204,33 @@ describe('what the art paints', () => {
     expect(new Set(drawn).size).toBe(10)
   })
 
+  it.each([['classic', 11, false], ['jumbo', 12, true]] as const)("a run's %s atlas adds the improved cards: gold rims, a \"+\" by the name, what the improvement says", async (cardStyle, cols, jokers) => {
+    const { cards, sheet } = await painted(WAVE, { cardStyle, cols, jokers, plus: true })
+    expect(sheet.width).toBe(cols * ATLAS.cw)
+    const at = (cell: number) => cellCalls(cards, `${(cell % cols) * ATLAS.cw},${Math.floor(cell / cols) * ATLAS.ch}`, true)
+    const says = (calls: string[], text: string) => calls.some((c) => c.startsWith(`fillText(${text},`))
+    const ids = WAVE.map((c) => c.id), gold = 'strokeStyle=#e7c96a'
+    WAVE.forEach((face, i) => {
+      const plain = at(55 + i), better = at(cardCell(`${face.id}+`, ids))
+      expect([says(plain, 'one'), says(plain, 'even'), says(plain, '+'), plain.includes(gold)], face.id).toEqual([false, false, false, false])
+      expect([says(better, face.desc[0]), says(better, 'even'), says(better, 'better'), says(better, '+'), better.includes(gold)], face.id).toEqual([false, true, true, true, true])
+    })
+    const back = at(cardCell('chaosBack+'))
+    expect(back.filter((c) => c.startsWith('fillText(+,'))).toHaveLength(2)
+    expect(back).toContain(gold)
+    // a room's atlas has none of it, cell by cell the same as before
+    vi.restoreAllMocks()
+    const room = (await painted(WAVE, { cardStyle, cols, jokers })).cards
+    expect(room).toEqual(cards.slice(0, room.length))
+    expect(room.some((c) => c.startsWith('fillText(+,'))).toBe(false)
+  })
+
+  it("the atlas must hold a run's cells", async () => {
+    await expect(painted(WAVE, { cols: 9, plus: true })).rejects.toThrow()
+  })
+
   it('a long chaos card name shrinks to fit its card', async () => {
-    const long: ChaosFace[] = [{ id: 'game.long', figure: 'moving', name: 'An unreasonably long name', desc: ['one', 'two'] }]
+    const long: ChaosFace[] = [{ id: 'game.long', figure: 'moving', name: 'An unreasonably long name', desc: ['one', 'two'], up: ['even', 'better'] }]
     const calls = cellCalls((await painted(long)).cards, corner(55), true)
     const at = calls.findIndex((c) => c.startsWith('fillText(An unreasonably long name,'))
     const font = calls.slice(0, at).findLast((c) => c.startsWith('font='))!

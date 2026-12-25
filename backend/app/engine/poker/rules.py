@@ -1280,6 +1280,7 @@ class PokerRules:
             "remaining": 1,
             "street": play.street.value,
             "at": play.at,
+            "upgraded": play.upgraded,
         }
 
     def apply_all(self, state: PokerState, actions: Sequence[Action]) -> PokerState:

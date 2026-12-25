@@ -14,7 +14,7 @@ const acted = vi.fn()
 const left = vi.fn()
 const run = story('elite')[0]!
 const bossRun = story('boss_lost')[0]!
-const NAMES: Record<string, string> = { 'blackjack.gala_round': 'Rodada de gala', 'blackjack.white_flag': 'Bandeira branca' }
+const NAMES: Record<string, string> = { 'blackjack.gala_round': 'Rodada de gala', 'blackjack.white_flag': 'Bandeira branca', 'blackjack.white_flag+': 'Bandeira branca+' }
 const cards = { name: (id: string) => NAMES[id] ?? id, rule: (id: string) => `Regra de ${id}`, brief: (id: string) => `Em resumo, ${id}`, picture: (id: string) => <i data-card={id} />, back: () => <i data-back /> }
 
 type Host = Partial<HouseOpts> & { told: HouseView | undefined; view?: RunView }
@@ -220,9 +220,13 @@ describe('the sheets', () => {
     expect(within(paper).getAllByText('Na sua mão')).toHaveLength(1)
   })
 
-  it('an improved card in my hand counts as the card', async () => {
+  it('an improved card in my hand counts as the card, and says what it does better', async () => {
     const paper = await sheet(/^Cartas da casa/, 'Cartas da casa', { hand: ['blackjack.white_flag+'] })
-    expect(within(paper).getAllByText('Na sua mão')).toHaveLength(1)
+    const held = within(paper).getByText('Na sua mão').closest('li')!
+    expect(held.querySelector('[data-card="blackjack.white_flag+"]')).toBeInTheDocument()
+    expect(held).toHaveTextContent('Bandeira branca+Regra de blackjack.white_flag+Melhorada: também depois de pedir.')
+    expect(paper.querySelectorAll('[data-card$="+"]')).toHaveLength(1)
+    expect(within(paper).getAllByText(/^Melhorada: /)).toHaveLength(1)
   })
 
   it('Esta luta: how it is won, each rival, a step, a win and a loss', async () => {
@@ -257,6 +261,13 @@ describe('the offer', () => {
     show({ told: asked })
     for (const { card_id } of asked!.offer) expect(await offer()).toHaveTextContent(`Em resumo, ${card_id}`)
     expect(await offer()).not.toHaveTextContent('Regra de')
+  })
+
+  it('says what an improved card does better', async () => {
+    const offered = asked!.offer.map((o, i) => (i ? o : { ...o, card_id: 'blackjack.gala_round+' }))
+    show({ told: { ...asked!, offer: offered } })
+    expect(within(await offer()).getAllByText(/^Melhorada: /)).toHaveLength(1)
+    expect(await offer()).toHaveTextContent('Melhorada: paga 3 para 1.')
   })
 
   it('is on the table at once for who comes back to it, and the pause waits for it', async () => {

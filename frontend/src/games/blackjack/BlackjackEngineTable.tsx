@@ -25,7 +25,8 @@ import { EVENT, modelOf, type SeatInfo } from './scene/model'
 import { pillAt } from './scene/place'
 import type { Stage } from './scene/stage'
 import { type CartoucheState, MESSAGE_MS, TableController } from './scene/sync'
-import { baseId, whyNot } from './scene/why'
+import { baseId } from '../kit/cardId'
+import { whyNot } from './scene/why'
 import { cardKey, cardFaces, makeWords } from './words'
 
 export interface BlackjackEngineTableProps {

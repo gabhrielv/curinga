@@ -6,6 +6,7 @@ import gsap from 'gsap'
 import { vi } from 'vitest'
 import type { HandRank, PokerView } from '../../../net/protocol'
 import fixtures from '../fixtures/views.json'
+import { baseId } from '../../kit/cardId'
 import { Q } from '../../kit/render/math'
 import { StubRenderer } from '../../kit/scene/standin'
 import { CHAOS_CARDS } from '../faces'
@@ -26,7 +27,7 @@ export const chaosIdsOf = (scenario: Scenario): Set<string> =>
  * the wave 1 cards' scenarios join once the kit paints their faces. */
 export const paintedScenarios = (): [ScenarioName, Scenario][] =>
   (Object.entries(SCENARIOS) as [ScenarioName, Scenario][]).filter(([, s]) =>
-    [...chaosIdsOf(s)].every((id) => (CHAOS_CARDS as readonly string[]).includes(id.replace(/\+$/, ''))))
+    [...chaosIdsOf(s)].every((id) => (CHAOS_CARDS as readonly string[]).includes(baseId(id))))
 
 /** A scene on the stand-in renderer, laid out for a stage of this size (desktop 1440 x 900, phone 390 x 844 by default). */
 export function makeScene(o: { phone?: boolean; size?: [number, number]; reduced?: boolean; clock?: boolean } = {}): PokerScene & { renderer: StubRenderer } {
@@ -39,9 +40,9 @@ export function makeScene(o: { phone?: boolean; size?: [number, number]; reduced
 }
 
 /** What a seat shows on the table. */
-export interface SeatSnapshot { seat: number; cards: (string | null)[]; bet: number; discs: ('D' | 'SB' | 'BB')[]; wild: string | null; chaosBacks: number }
-/** `burned`: the Queima's singed cards in the pile; `halfOut`: the Raio-X's card still half out of the
- * box (its face for the one who played it, a back for the others); `ribbon`: the Mordaça's ribbon on the
+export interface SeatSnapshot { seat: number; cards: (string | null)[]; bet: number; discs: ('D' | 'SB' | 'BB')[]; wilds: string[]; chaosBacks: number }
+/** `burned`: the Queima's singed cards in the pile; `halfOut`: the cards still half out of the box, a Raio-X's
+ * (their faces for the one who played it, backs for the others) or the two of a Três cartas+ to keep one of; `ribbon`: the Mordaça's ribbon on the
  * pot; `objects`: the Rede's nets and the Degrau's steps on the felt, as "net@<seat>". */
 export interface TableSnapshot { seats: SeatSnapshot[]; board: string[]; inverted: boolean; pot: number; fan: number; burned: number; halfOut: (string | null)[]; ribbon: boolean; objects: string[] }
 
@@ -63,7 +64,7 @@ export function tableOf(scene: PokerScene): TableSnapshot {
       cards: visible(`s${seat}:`).map((c) => c.code),
       bet: w.piles.bet[place]?.shown ?? 0,
       discs,
-      wild: w.wildOf[seat] ?? null,
+      wilds: w.wildOf[seat] ?? [],
       chaosBacks: mine ? visible('h').length : (w.signs[place]?.chaos ?? 0),
     }
   })
@@ -92,14 +93,14 @@ export function expected(view: PokerView): TableSnapshot {
       let cards: (string | null)[] = []
       if (s.in_hand) {
         cards = mine ? [...view.you!.hole] : Array.from({ length: s.cards }, () => null)
-        if (!mine && spied?.seat === s.seat) cards[spied.index] = spied.card
+        if (!mine && spied?.seat === s.seat) cards = spied.both ? cards.map((_, k) => spied.cards[k] ?? null) : cards.with(spied.index, spied.card)
       }
       const discs: ('D' | 'SB' | 'BB')[] = []
       if (!over && view.button === s.seat) discs.push('D')
       const preflop = !over && view.street === 'preflop'
       if (preflop && view.small_blind === s.seat) discs.push('SB')
       if (preflop && view.big_blind === s.seat) discs.push('BB')
-      return { seat: s.seat, cards, bet: s.bet, discs, wild: s.wild, chaosBacks: s.eliminated ? 0 : mine ? view.you!.chaos_hand.length : s.chaos_hand_size }
+      return { seat: s.seat, cards, bet: s.bet, discs, wilds: [s.wild, s.wild2].filter((c) => c !== null), chaosBacks: s.eliminated ? 0 : mine ? view.you!.chaos_hand.length : s.chaos_hand_size }
     }),
     board: [...view.board],
     inverted: view.inverted,
@@ -109,31 +110,41 @@ export function expected(view: PokerView): TableSnapshot {
     // the ribbon holds while the cap does; the objects stand through the hand, in play order
     ribbon: view.cap !== null && !over,
     objects: over ? [] : view.events.active.flatMap((p) => {
-      const kind = { 'poker.safety_net': 'net', 'poker.step_up': 'step' }[p.id.replace(/\+$/, '')]
+      const kind = { 'poker.safety_net': 'net', 'poker.step_up': 'step' }[p.id]
       return kind ? [`${kind}@${p.owner}`] : []
     }),
   }
 }
 
-/** The Queima's burns this hand, and the Raio-X's card still to come: mine as the server showed it to me;
- * another's while its street lasts and no Queima came after it (the burn takes that very card). */
+/** The Queima's burns this hand, and the cards half out of the box: the two of my Três cartas+ while I
+ * choose; a Raio-X's still to come, mine as the server showed them to me; another's while the deck has not
+ * given them (the hand replayed card by card: every street and every play that draws takes the next one). */
 function cardsMoved(view: PokerView): Pick<TableSnapshot, 'burned' | 'halfOut'> {
-  const base = (id: string) => id.replace(/\+$/, '')
   const plays = view.events.active
   const me = view.you?.seat ?? null
-  const burned = plays.filter((p) => base(p.id) === 'poker.burn').length
+  const burned = plays.filter((p) => p.id === 'poker.burn').reduce((n, p) => n + (p.upgraded ? 2 : 1), 0)
   if (view.phase === 'over') return { burned, halfOut: [] }
-  const mine = (view.you?.xray ?? []).filter((x) => x.coming).map((x) => x.card)
-  const theirs = plays.some((p, i) => base(p.id) === 'poker.xray' && p.owner !== me && p.street === view.street
-    && !plays.slice(i + 1).some((b) => base(b.id) === 'poker.burn' && b.street === p.street))
-  return { burned, halfOut: mine.length ? mine : theirs ? [null] : [] }
+  let given = 0, seen = 0
+  const three = new Set<number | null>()
+  for (const [street, size] of [['preflop', 0], ['flop', 3], ['turn', 4], ['river', 5]] as const) {
+    if (size > view.board.length) break
+    given += size - { preflop: 0, flop: 0, turn: 3, river: 4 }[street]
+    for (const p of plays.filter((x) => x.street === street)) {
+      if (p.id === 'poker.xray' && p.owner !== me) seen = Math.max(seen, given + (p.upgraded ? 2 : 1))
+      if (p.id === 'poker.swap') given += p.upgraded ? (three.has(p.owner) ? 3 : 2) : 1
+      if (p.id === 'poker.burn' || p.id === 'poker.three_cards') given += p.upgraded ? 2 : 1
+      if (p.id === 'poker.three_cards') three.add(p.owner)
+    }
+  }
+  const mine = view.you?.pick.length ? view.you.pick : (view.you?.xray ?? []).filter((x) => x.coming).map((x) => x.card)
+  return { burned, halfOut: Array.from({ length: Math.max(mine.length, seen - given) }, (_, k) => mine[k] ?? null) }
 }
 
 /** Plain words for the tests: what each says is checkable. */
 export const WORDS: Words = {
   act: (kind, amount) => `${kind} ${amount}`,
   fold: 'fold', timeOut: 'time out', check: 'check', allIn: 'All-in',
-  wildOn: (card) => `wild ${card}`, swapped: 'swapped', locked: 'locked',
+  wildOn: (...cards) => `wild ${cards.join(' ')}`, swapped: (all) => (all ? 'swapped all' : 'swapped'), locked: (hand) => (hand ? 'locked the hand' : 'locked'),
   netBack: (amount) => `net +${amount}`, stepped: (real, up) => `${real} > ${up}`,
   hand: (rank: HandRank) => rank,
   card: (id) => id,

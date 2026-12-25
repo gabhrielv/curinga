@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { BevelButton } from '../../design/BevelButton'
 import type { ActionPayload, BlackjackView } from '../../net/protocol'
 import { EVENT } from './scene/model'
-import { baseId, whyNot } from './scene/why'
+import { baseId } from '../kit/cardId'
+import { whyNot } from './scene/why'
 import { cardKey } from './words'
 
 /**

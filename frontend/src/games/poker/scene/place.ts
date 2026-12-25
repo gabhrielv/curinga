@@ -2,6 +2,7 @@
  * snap after a backlog, reduced motion). From the mockup's `seatCardPose`, `boardPose`, `sync`,
  * `turn` and `leanLamp`. */
 
+import { baseId, isUpgraded } from '../../kit/cardId'
 import { cellOf, waitsForBoard } from '../faces'
 import { Q, type Quat, type Vec2, type Vec3 } from '../../kit/render/math'
 import type { SeatModel, TableModel } from './model'
@@ -36,11 +37,18 @@ export function claim(c: CardObj): CardObj {
   return c
 }
 
-/** Gives a card its face (a card code, a chaos card id) or its back (null). */
-export function setFace(c: CardObj, code: string | null, chaos = false): void {
+/** Gives a card its face (a card code) or its back (null). */
+export function setFace(c: CardObj, code: string | null): void {
   c.code = code
   c.cell = code ? cellOf(code) : 52
-  c.back = chaos ? cellOf('chaosBack') : 52
+  c.back = 52
+}
+
+/** Gives a chaos card its face (null: one I do not see) over the chaos back, an improved one's its own.
+ * `played`: on the table, where a Coringa is the joker itself. */
+export function setChaosFace(c: CardObj, id: string | null, played = false): void {
+  setFace(c, id !== null && played && baseId(id) === 'poker.wild_card' ? 'joker' : id)
+  c.back = cellOf(id !== null && isUpgraded(id) ? 'chaosBack+' : 'chaosBack')
 }
 
 /** Where a card leaves the box from: on its lid. */
@@ -63,11 +71,12 @@ export function pilePose(w: World, k: number, askew: number): Pose {
 
 /** The Raio-X's k-th card, slid half out of the box, raised on its lid: on the desktop out of its left
  * side (the mockup's `halfOutPose`), on the phone out of its front, clear of the board and the plates;
- * a second seen card a step on. */
+ * a second card a step down the screen, so the corner with each one's index shows (on the phone the lower
+ * one, so the first is on top; on the desktop the upper one). */
 export function halfOutPose(w: World, k: number): Pose {
   const t = boxTop(w)
-  if (w.phone) return { p: [t[0] + k * 0.1, t[1] + 0.01 + k * 0.006, t[2] - 0.3 - k * 0.06], q: Q.mul(Q.axis(1, 0, 0, 0.1), downQ(0.06 * k)), s: 1 }
-  return { p: [t[0] - 0.5, t[1] + 0.01 + k * 0.006, t[2] - 0.1 - k * 0.12], q: Q.mul(Q.axis(0, 0, 1, -0.1), downQ(-0.06 * k)), s: 1 }
+  if (w.phone) return { p: [t[0], t[1] + 0.016 - k * 0.006, t[2] - 0.3 - k * 0.3], q: Q.mul(Q.axis(1, 0, 0, 0.1), downQ(0.06 * k)), s: 1 }
+  return { p: [t[0] - 0.5, t[1] + 0.01 + k * 0.006, t[2] - 0.1 - k * 0.3], q: Q.mul(Q.axis(0, 0, 1, -0.1), downQ(-0.06 * k)), s: 1 }
 }
 
 /** How askew a pile card lies: a swapped card a little, a burned one more (the mockup's). */
@@ -169,6 +178,14 @@ export function seatCardPose(w: World, place: number, k: number, n: number, face
   return { p: [g.cards[0] + cx * off, 0.006 + k * 0.004, g.cards[1] + cz * off], q: downQ(yaw + (m === 2 ? (k ? 0.12 : -0.08) : u * 0.14)), s: 0.92 }
 }
 
+/** Where the Espiã's loupe rests: over the card it saw (`seen`, places in the hand), or over the first; with
+ * two of them, by their lower edge, both indexes in sight. */
+export function loupeOver(w: World, place: number, seen: readonly number[], n: number): Vec3 {
+  const over = (seen.length ? seen : [0]).map((k) => seatCardPose(w, place, k, n, true, false).p)
+  const mid = (i: 0 | 2) => over.reduce((t, p) => t + p[i], 0) / over.length
+  return [mid(0), 0.32, mid(2) - (over.length > 1 ? 0.5 : 0)]
+}
+
 /** The loupe a boss holds over one of my cards: along the card, over its middle and lower right, its handle
  * out of it, so that the corner with the rank and the suit stays mine to read. */
 export function peekPose(w: World, k: number, n: number): Pose {
@@ -233,15 +250,17 @@ export function leanTo(w: World, place: number | null): Vec2 {
   return [g.sign[0] * k, g.sign[1] * k + (w.phone ? 0 : 0.1)]
 }
 
-function placeSeatCards(w: World, s: SeatModel, mine: boolean, spiedIndex: number | null): void {
+/** `spied`: whose cards I spied; the ones I saw lie face up. */
+function placeSeatCards(w: World, s: SeatModel, mine: boolean, spied: boolean): void {
   s.cards.forEach((code, k) => {
     const c = claim(cardObj(w, `s${s.seat}:${k}`))
-    const faceUp = s.shown || spiedIndex === k
+    const seen = spied && code !== null
+    const faceUp = s.shown || seen
     const pose = seatCardPose(w, s.place, k, s.cards.length, faceUp, mine)
     setFace(c, code)
-    Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, light: pose.light ?? 0, vis: true, gold: 0, burn: 0, bend: 0, mint: spiedIndex === k ? 0.5 : 0 })
+    Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, light: pose.light ?? 0, vis: true, gold: 0, burn: 0, bend: 0, mint: seen ? 0.5 : 0 })
     // a spied card lies turned up, clear of its partner; without its face (another's spy) it stays down
-    if (spiedIndex === k && code) c.p = [pose.p[0], 0.012, pose.p[2]]
+    if (seen) c.p = [pose.p[0], 0.012, pose.p[2]]
     if (!code) c.q = seatCardPose(w, s.place, k, s.cards.length, false, false).q
   })
 }
@@ -256,16 +275,16 @@ export function placeModel(w: World, m: TableModel): void {
   }
   for (const s of m.seats) {
     const mine = m.me !== null && s.seat === m.me
-    const spiedIndex = m.spied && m.spied.seat === s.seat ? m.spied.index : null
-    if (!mine && !s.shown && s.cards.length > 1 && (spiedIndex !== null || m.spiedSeats.includes(s.seat))) {
+    const spied = m.spied?.seat === s.seat
+    if (!mine && !s.shown && s.cards.length > 1 && (spied || m.spiedSeats.includes(s.seat))) {
       // a spied seat's cards lie apart, never one on the other; only the spy sees the spied one's face
-      placeSeatCards(w, s, false, spiedIndex)
-      s.cards.forEach((_, k) => {
+      placeSeatCards(w, s, false, spied)
+      s.cards.forEach((code, k) => {
         const c = cardObj(w, `s${s.seat}:${k}`)
         const up = seatCardPose(w, s.place, k, s.cards.length, true, false)
-        c.p = [up.p[0], k === spiedIndex ? 0.012 : 0.006, up.p[2]]
+        c.p = [up.p[0], spied && code ? 0.012 : 0.006, up.p[2]]
       })
-    } else placeSeatCards(w, s, mine, null)
+    } else placeSeatCards(w, s, mine, false)
   }
   m.board.forEach((code, k) => {
     const c = claim(cardObj(w, `b${k}`))
@@ -283,18 +302,17 @@ export function placeModel(w: World, m: TableModel): void {
     Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, vis: true, burn: p.singed ? -1 : 0, mint: p.singed ? 0.45 : 0 })
     k++
   }
-  // the Raio-X's card half out of the box: frosted glass with its face for whoever played it, a back in mint for the others
+  // the cards half out of the box: frosted glass with the face for whoever played the card, a back in mint for the others
   m.halfOut.forEach((code, n) => {
     const c = claim(cardObj(w, `ray${n}`))
     const pose = halfOutPose(w, n)
     setFace(c, code)
     Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, vis: true, burn: code ? 2 : 0, mint: code ? 0 : 0.6 })
   })
-  // my wild burns into the joker; another seat's wild is named on its plate
+  // my wilds burn into jokers; another seat's are named on its plate
   w.wildOf = []
-  for (const s of m.seats) w.wildOf[s.seat] = s.wild
-  const mine = m.me === null ? null : m.seats.find((s) => s.seat === m.me)?.wild ?? null
-  if (mine) {
+  for (const s of m.seats) w.wildOf[s.seat] = s.wilds
+  for (const mine of m.seats.find((s) => s.seat === m.me)?.wilds ?? []) {
     const k = m.board.indexOf(mine)
     const c = k >= 0 ? w.cards.get(`b${k}`) : undefined
     if (c) { c.burn = 1; c.mint = 0.65 }
@@ -302,13 +320,13 @@ export function placeModel(w: World, m: TableModel): void {
   // the chaos cards played this hand, fanned beside the pot (an active Coringa shows the joker)
   m.active.forEach((id, k) => {
     const c = claim(cardObj(w, `x${k}`))
-    setFace(c, id === 'poker.wild_card' ? 'joker' : id, true)
+    setChaosFace(c, id, true)
     const pose = activePose(w, k)
     Object.assign(c, { p: pose.p, q: pose.q, s: pose.s, vis: true, mint: 0.9, light: 0.3 })
   })
   m.myChaos.forEach((id, j) => {
     const c = claim(cardObj(w, `h${j}`))
-    setFace(c, id, true)
+    setChaosFace(c, id)
     const pose = chaosHandPose(w, j)
     // the Coringa waits for the board (wave 1 spec §11.3): dim, with no mint, until the flop lands
     const waits = waitsForBoard(id, m.board.length)
@@ -351,14 +369,14 @@ export function placeModel(w: World, m: TableModel): void {
   w.fx.up = m.inverted ? 0.55 : 0
   w.lamp.ti = m.inverted ? 0.55 : 1
   w.lamp.i = w.lamp.ti
-  // the loupe rests over the spied seat's cards (any spy's; over the card itself for the spy)
+  // the loupe rests over the spied seat's cards (any spy's; over what they saw for the spy)
   const target = m.spied?.seat ?? m.spiedSeats.at(-1) ?? null
   const tp = target === null ? undefined : m.seats.find((s) => s.seat === target)
   if (tp && tp.cards.length) {
-    const up = seatCardPose(w, tp.place, m.spied?.index ?? 0, tp.cards.length, true, false)
+    const seen = m.spied ? tp.cards.flatMap((code, k) => (code ? [k] : [])) : []
     w.loupe.vis = 1
     w.loupe.lens = 1.6
-    w.loupe.p = [up.p[0], 0.32, up.p[2]]
+    w.loupe.p = loupeOver(w, tp.place, seen, tp.cards.length)
     w.loupe.q = Q.axis(0, 1, 0, 0.4)
   } else { w.loupe.vis = 0; w.loupe.lens = 1 }
   // a boss's own loupe stays over the card of mine it sees

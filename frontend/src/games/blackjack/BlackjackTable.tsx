@@ -19,7 +19,7 @@ import type { Leave } from './hud/Bar'
 import { useHouseCards } from './houseCards'
 import { RoundPlays } from './RoundPlays'
 import { EVENT } from './scene/model'
-import { baseId } from './scene/why'
+import { baseId } from '../kit/cardId'
 
 const ACTION_KEYS: Partial<Record<BlackjackActionKind, string>> = {
   hit: 'blackjack.hit', stand: 'blackjack.stand', double: 'blackjack.double', split: 'blackjack.split',

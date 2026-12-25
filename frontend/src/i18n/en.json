@@ -184,52 +184,72 @@
         "moving_target": {
           "name": "Moving target",
           "line1": "The table's limit",
-          "line2": "turns 19 or 25"
+          "line2": "turns 19 or 25",
+          "up1": "Choose any limit",
+          "up2": "from 19 to 25"
         },
         "cursed_card": {
           "name": "Cursed",
           "line1": "The marked card",
-          "line2": "costs one bet"
+          "line2": "costs one bet",
+          "up1": "If the dealer gets",
+          "up2": "it, win one bet"
         },
         "drunk_dealer": {
           "name": "Drunk dealer",
           "line1": "Hits to 18",
-          "line2": "or stops at 15"
+          "line2": "or stops at 15",
+          "up1": "This round",
+          "up2": "and the next"
         },
         "bust_insurance": {
           "name": "Insurance",
           "line1": "Busted? The card",
-          "line2": "goes back"
+          "line2": "goes back",
+          "up1": "Works twice",
+          "up2": "on this hand"
         },
         "gala_round": {
           "name": "Gala round",
           "line1": "If the hand wins,",
-          "line2": "it pays 2 to 1"
+          "line2": "it pays 2 to 1",
+          "up1": "If the hand wins,",
+          "up2": "it pays 3 to 1"
         },
         "white_flag": {
           "name": "White flag",
           "line1": "Give up the hand:",
-          "line2": "half the bet back"
+          "line2": "half the bet back",
+          "up1": "Give up the hand",
+          "up2": "even after hitting"
         },
         "free_split": {
           "name": "Free split",
           "line1": "Split any two,",
-          "line2": "up to 4 hands"
+          "line2": "up to 4 hands",
+          "up1": "A split ace",
+          "up2": "plays on"
         },
         "face_up": {
           "name": "Face up",
           "line1": "You see the",
-          "line2": "hole card"
+          "line2": "hole card",
+          "up1": "Also shows the",
+          "up2": "shoe's next card"
         },
         "five_card_rule": {
           "name": "Five-card rule",
           "line1": "5 cards without",
-          "line2": "busting win"
+          "line2": "busting win",
+          "up1": "5 cards win",
+          "up2": "and pay 2 to 1"
         },
         "joker": {
           "name": "Joker",
           "line1": "The next card is",
-          "line2": "worth 1 to 11"
+          "line2": "worth 1 to 11",
+          "up1": "The next 2 cards",
+          "up2": "count 1 to 11"
         }
       },
       "act": {
@@ -495,61 +515,71 @@
         "name": "Wild card",
         "desc": "Whoever played it picks a board card that counts as any card, for them alone, this hand.",
         "rule": "A board card turns wild for whoever played it",
-        "up": "Two wilds: pick two board cards."
+        "up": "Pick two board cards, and both turn wild.",
+        "rule_plus": "Two board cards are wild for whoever played it"
       },
       "inverted_hand": {
         "name": "Inverted hand",
         "desc": "At the showdown the weakest hand takes each pot.",
         "rule": "This hand, each pot goes to the weaker hand",
-        "up": "Lasts this hand and the next."
+        "up": "Lasts this hand and the next.",
+        "rule_plus": "This hand and the next, the weakest hand takes the pot"
       },
       "spy_card": {
         "name": "Spy card",
         "desc": "Whoever played it sees one of an opponent's cards this hand.",
         "rule": "Whoever played it sees another player's card",
-        "up": "See both of the opponent's cards."
+        "up": "See both of the opponent's cards.",
+        "rule_plus": "Whoever played it saw both of an opponent's cards"
       },
       "three_cards": {
         "name": "Three cards",
         "desc": "Whoever played it gets a third card this hand.",
         "rule": "Whoever played it gets a 3rd card",
-        "up": "See the next 2 cards of the deck and keep one."
+        "up": "See the next 2 cards of the deck and keep one.",
+        "rule_plus": "Whoever played it saw two cards of the deck and keeps one"
       },
       "swap": {
         "name": "Swap",
         "desc": "Swap one of your cards for the next one in the deck; the other stays.",
         "rule": "Whoever played it swapped a card of their hand for the deck's",
-        "up": "Swap both."
+        "up": "Swap both.",
+        "rule_plus": "Whoever played it swapped both cards for the deck's"
       },
       "burn": {
         "name": "Burn",
         "desc": "The next card that would go to the board is burned face down, and the one after comes out.",
         "rule": "The board's next card was burned face down",
-        "up": "Burn the next 2."
+        "up": "Burn the next 2.",
+        "rule_plus": "The next 2 board cards were burned face down"
       },
       "gag": {
         "name": "Gag",
         "desc": "Goes with your bet, raise or call: the table's bet becomes the cap until this betting round ends, and nobody raises above it.",
         "rule": "The table's bet is this round's cap: call or fold",
-        "up": "The cap holds until the hand ends: in later rounds nobody bets or raises above it."
+        "up": "The cap holds until the hand ends: in later rounds nobody bets or raises above it.",
+        "rule_plus": "The table's bet is the cap until the hand ends: nobody bets above it"
       },
       "xray": {
         "name": "X-ray",
         "desc": "You see the next card that will come out on the board.",
         "rule": "Whoever played it saw the board's next card",
-        "up": "See the next 2."
+        "up": "See the next 2.",
+        "rule_plus": "Whoever played it saw the next 2 board cards"
       },
       "safety_net": {
         "name": "Safety net",
         "desc": "If you lose this hand's showdown, half of what you put in the pot comes back to you, before the split. Folding does not trigger it.",
         "rule": "If they lose the showdown, half of what they put in comes back",
-        "up": "3/4 comes back."
+        "up": "3/4 comes back.",
+        "rule_plus": "If they lose the showdown, 3/4 of what they put in comes back"
       },
       "step_up": {
         "name": "Step up",
         "desc": "At the showdown your hand counts one category higher (a pair becomes two pair, a straight a flush…). Against a real hand of that category, the real one wins.",
         "rule": "At the showdown, the hand of whoever played it climbs one category",
-        "up": "Also wins the ties in the new category."
+        "up": "Also wins the ties in the new category.",
+        "rule_plus": "At the showdown their hand moves up one category and wins the ties"
       }
     },
     "chess": {
@@ -752,7 +782,10 @@
       "swapWhich": "Choose the card that goes",
       "swapOut": "{{card}} goes",
       "gagArmed": "Gag ready: your call or raise locks the table",
-      "gagKept": "Gag kept"
+      "gagKept": "Gag kept",
+      "wildWhich2": "With the {{card}}, which other?",
+      "keepWhich": "Which of the two do you keep?",
+      "keep": "Keep the {{card}}"
     },
     "markers": {
       "D": "Dealer button",
@@ -810,52 +843,72 @@
         "spy_card": {
           "name": "Spy",
           "line1": "You see a card",
-          "line2": "of a rival"
+          "line2": "of a rival",
+          "up1": "You see both",
+          "up2": "of a rival's cards"
         },
         "wild_card": {
           "name": "Wild card",
           "line1": "A board card",
-          "line2": "counts as any card"
+          "line2": "counts as any card",
+          "up1": "Two wilds",
+          "up2": "on the board"
         },
         "inverted_hand": {
           "name": "Inverted",
           "line1": "The pot goes to",
-          "line2": "the weakest hand"
+          "line2": "the weakest hand",
+          "up1": "This hand",
+          "up2": "and the next"
         },
         "three_cards": {
           "name": "Three cards",
           "line1": "One more card",
-          "line2": "to the end of the hand"
+          "line2": "to the end of the hand",
+          "up1": "See the next 2",
+          "up2": "and keep one"
         },
         "swap": {
           "name": "Swap",
           "line1": "One of yours goes,",
-          "line2": "the deck's comes in"
+          "line2": "the deck's comes in",
+          "up1": "Swap both",
+          "up2": "of your cards"
         },
         "burn": {
           "name": "Burn",
           "line1": "The board's next card",
-          "line2": "burns face down"
+          "line2": "burns face down",
+          "up1": "Burns the",
+          "up2": "next 2"
         },
         "gag": {
           "name": "Gag",
           "line1": "Cap the bets",
-          "line2": "with your own"
+          "line2": "with your own",
+          "up1": "The cap holds",
+          "up2": "all hand long"
         },
         "xray": {
           "name": "X-ray",
           "line1": "You see the board's",
-          "line2": "next card"
+          "line2": "next card",
+          "up1": "You see the",
+          "up2": "next 2"
         },
         "safety_net": {
           "name": "Safety net",
           "line1": "Lost the showdown?",
-          "line2": "Half comes back"
+          "line2": "Half comes back",
+          "up1": "Lost?",
+          "up2": "3/4 comes back"
         },
         "step_up": {
           "name": "Step up",
           "line1": "Your hand climbs",
-          "line2": "one category"
+          "line2": "one category",
+          "up1": "Also wins",
+          "up2": "the ties"
         }
       },
       "plate": {
@@ -871,7 +924,10 @@
         "locked": "Locked",
         "netBack": "Safety net +{{amount}}",
         "stepped": "{{real}} › {{up}}",
-        "plus": "+{{amount}}"
+        "plus": "+{{amount}}",
+        "wildsOn": "Wilds {{card}}",
+        "swappedAll": "Swapped all",
+        "lockedHand": "Locked the hand"
       },
       "hud": {
         "region": "Poker table",
@@ -919,7 +975,10 @@
         "lockedBy": "Raise: locked by the Gag at {{amount}}",
         "capAt": "cap {{amount}}",
         "net": "Safety net · <b>{{amount}}</b>",
-        "peeked": "{{name}} sees a card of yours: {{card}}"
+        "peeked": "{{name}} sees a card of yours: {{card}}",
+        "srSpiedAll": "{{name}}'s cards are {{cards}}",
+        "srComing_one": "The board's next card is {{cards}}",
+        "srComing_other": "The board's next cards are {{cards}}"
       },
       "gestures": {
         "drag": "Drag onto the felt",
@@ -2162,7 +2221,8 @@
         "step": "Step {{n}} of 10",
         "owe": "You owe",
         "said": "Step {{n}} of 10. You owe {{debt}}."
-      }
+      },
+      "improved": "Improved: {{up}}"
     }
   }
 }

@@ -1,4 +1,5 @@
-import { type HouseCards, plainId } from '../../run/pause/cards'
+import type { HouseCards } from '../../run/pause/cards'
+import { baseId, isUpgraded } from './cardId'
 import { ChaosPicture } from './ChaosPicture'
 import type { ChaosFace } from './render/art'
 
@@ -11,7 +12,7 @@ export function paintedCards(painted: readonly ChaosFace[], words: Pick<HouseCar
   return {
     ...words,
     brief: words.rule,
-    picture: (id, width) => <ChaosPicture face={faces.get(plainId(id)) ?? null} readable={width >= READABLE} width={width} />,
+    picture: (id, width) => <ChaosPicture face={faces.get(baseId(id)) ?? null} plus={isUpgraded(id)} readable={width >= READABLE} width={width} />,
     back: (width) => <ChaosPicture face={null} width={width} />,
   }
 }

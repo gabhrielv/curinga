@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { HouseView } from '../../net/protocol'
 import { sample, sound } from '../../games/kit/audio'
 import { aside, deskTimeline } from '../desk/motion'
+import { improvement } from '../../games/kit/cardWords'
 import { useWords } from '../desk/words'
 import type { HouseCards } from './cards'
 
@@ -68,7 +69,7 @@ export function Offer({ house, cards, hidden, sent, taken, onTake, onSwap, onGon
           <div key={id} className="house-choice">
             <span className="house-card"><span><span>{cards.picture(id, width)}</span><span>{cards.back(width)}</span></span></span>
             <h3 className="sr-only">{cards.name(id)}</h3>
-            <p>{cards.brief(id)}</p>
+            <p>{cards.brief(id)}{improvement(t, id) && <b className="house-up">{improvement(t, id)}</b>}</p>
             <small data-now={playable || undefined}>{t(`run.fight.offer.${playable ? 'now' : 'later'}`)}</small>
             <button type="button" className="house-keep" aria-label={t('run.fight.offer.keepOne', { name: cards.name(id) })} disabled={sent || leaving} onClick={() => onTake(i)}>
               {t('run.fight.offer.keep')}

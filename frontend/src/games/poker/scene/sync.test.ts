@@ -446,7 +446,7 @@ describe('the wave 1 cards that move real cards: Troca, Queima, Raio-X (DESIGN.m
     const t = makeTable()
     const views = structuredClone(SCENARIOS.xray_dealt.views.slice(0, 1)) // preflop, I am seat 2
     const seen = structuredClone(views[0]!)
-    seen.events.active = [{ id: 'poker.xray', owner: 2, params: {}, remaining: 1, street: 'preflop', at: seen.history.length }]
+    seen.events.active = [{ id: 'poker.xray', owner: 2, params: {}, remaining: 1, street: 'preflop', at: seen.history.length, upgraded: true }]
     seen.you!.xray = [{ card: 'AS', coming: true }, { card: '9D', coming: true }]
     await t.feed([views[0]!, seen])
     const rays = [0, 1].map((k) => [...t.stage.card(`ray${k}`).p])

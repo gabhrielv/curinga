@@ -570,9 +570,8 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
   slam, the fan), then its effect runs. The faces carry line figures like the first four: two
   cards with arrows (Troca), a card with a UV flame (Queima), a chip stack tied with a bow
   (Mordaça), a back with an eye (Raio-X), posts with a net over chips (Rede), deco treads with a
-  card and an arrow (Degrau). The poker's card atlas grows to 9 × 8 cells. The upgraded look
-  (gold filet, "+", the upgrade's line) is in the mockup's "Melhoradas" group and ships with the
-  run (F4): rooms never deal upgrades.
+  card and an arrow (Degrau). The poker's card atlas grows to 9 × 8 cells. The
+  improved look is the next bullet's.
   - **Troca:** mine opens the mint chooser "Escolha a carta que sai" over my two cards (each takes
     a direct tap). The card that goes turns face down and slides to the burn pile (0.42 s, arc
     0.25; on the phone it tucks under the card box and fades in 0.25 s); the deck's next card
@@ -617,6 +616,23 @@ and `scene.js` for the world, `stage.js` for the staging, `audio.js`, `game.js`)
     the stepped name falls back and fades, the strike clears and the cards settle. Another's
     plate says "Par › Dois pares" (then "Par" if it sank).
   - Every object leaves with its card at the end of the hand (0.5 s fade); none moves at rest.
+- **A run's improved cards ("+")** (mockup `poker-motor`, group "Melhoradas"; only a run deals them, so
+  a room's atlas does not paint them: a run's is 11 × 8 cells, theirs from cell 76). The face has a gold
+  filet, a "+" by the name and the improvement's two lines; the chaos back has the filet and a "+" in two
+  corners. The name says "Troca+" everywhere (bar, sheet, cartouche, live region), and the sheet adds
+  "Melhorada: ..." in mint after the rule. A rival's hidden improved card keeps the plain back: the back
+  tells nothing. What each does on the table:
+  - **Troca+:** no chooser; both of my cards go, one after the other. Another's plate: "Trocou todas".
+  - **Queima+:** two singed cards in the pile. **Mordaça+:** the plate says "Travou a mão".
+  - **Raio-X+ and Três cartas+:** two cards half out of the box, a step of 0.3 apart, so the corner with
+    each one's index shows. The deck gives them in that order, to the board or to whoever draws next.
+    With a Três cartas+ they also take a tap: the panel "Qual das duas você fica?" opens by itself, with
+    no "Voltar"; the kept one joins my hand and the other goes to the pile, face down.
+  - **Espiã+:** both cards turn up for the spy; the loupe rests by their lower edge, both indexes in sight.
+  - **Coringa+:** the panel asks twice ("Com 5 de copas, qual mais?"; "Voltar" goes to the first). Both
+    burn into jokers for me; another's plate names the two ("Curingas 5♥ 2♠").
+  - **Mão invertida+:** the light from below comes up again as the next hand is dealt, and the cartouche
+    says the rule there too, with nobody's name.
 - **My win: the hand gives the signature, the pot gives the volume.** The five cards of the
   winning hand (the server's `shown[].best`, a wild counting as the card it stands for) **light up
   where they are** (they rise a little and gild one by one, 70 ms apart; the rest step back into

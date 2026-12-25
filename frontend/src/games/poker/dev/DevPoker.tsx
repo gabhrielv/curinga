@@ -7,7 +7,7 @@
  *   ?t=<seconds>   a frozen clock, for captures that must not move on their own: the table settles in
  *     fixed steps, the world's time is set to t, one frame is drawn in the full mode and the loop
  *     stops; window.__pokerFrozen says the frame is there
- *   a duel (s=duel…) is a run's fight on the whole table, HUD and pause: → tells the next view, and so does
+ *   a duel (s=duel…) is a run's fight on the whole table, HUD and pause, and so are its improved cards (s=plus_…): → tells the next view, and so does
  *     deciding what the fixture did; what I send goes to the console
  *   the beats of each win and ceremony in window.__pokerTrace (the review's captures wait on them) */
 
@@ -33,13 +33,14 @@ const BOTS = ['A Rocha', 'O Maníaco', 'Maria Eduarda Albuquerque', 'O Pescador'
 
 export function DevPoker() {
   const name = new URLSearchParams(window.location.search).get('s') ?? ''
-  return isDuel(name) ? <DevFight name={name} /> : <DevScene />
+  return isDuel(name) || name.startsWith('plus_') ? <DevFight name={name} /> : <DevScene />
 }
 
 function DevFight({ name }: { name: string }) {
-  const { view, onAction } = useStory<PokerView>(SCENARIOS[name as ScenarioName] ?? SCENARIOS.duel, Number(new URLSearchParams(window.location.search).get('v') ?? 0))
-  const names = [rivalOf(name) ?? BOTS[0]!, BOTS[1]!]
-  return <PokerTable view={view} names={['Você', ...names]} onAction={onAction} run={runOf(name)} leave={view.phase === 'over' ? LEAVE : undefined} />
+  const scenario = SCENARIOS[name as ScenarioName] ?? SCENARIOS.duel
+  const { view, onAction } = useStory<PokerView>(scenario, Number(new URLSearchParams(window.location.search).get('v') ?? 0))
+  const names = view.seats.map(({ seat }) => (seat === scenario.seat ? 'Você' : seat === 0 || scenario.seat === 0 && seat === 1 ? rivalOf(name) ?? BOTS[0]! : BOTS[1]!))
+  return <PokerTable view={view} names={names} onAction={onAction} run={runOf(name)} leave={view.phase === 'over' ? LEAVE : undefined} />
 }
 
 function DevScene() {

@@ -92,9 +92,11 @@ export function ladder(st: Stage, h: Win): gsap.core.Timeline {
     t = 1.4
   } else {
     const mine = h.last.shown.find((s) => s.seat === h.seat)
-    const wild = mine?.wild ?? null, wildAs = mine?.wild_as ?? null
-    // what a card counts as: the wild as the card it stands for
-    const eff = (c: CardObj) => (c.code !== null && c.code === wild && wildAs ? wildAs : c.code ?? '')
+    // my wilds, and what each stands for
+    const wilds = new Map([[mine?.wild, mine?.wild_as], [mine?.wild2, mine?.wild2_as]].flatMap(([code, as]) => (code ? [[code, as ?? code] as const] : [])))
+    const isWild = (c: CardObj) => c.code !== null && wilds.has(c.code)
+    // what a card counts as: a wild as the card it stands for
+    const eff = (c: CardObj) => (c.code === null ? '' : wilds.get(c.code) ?? c.code)
     const rankOf = (c: CardObj) => RANKS.indexOf(eff(c)[0] ?? '')
     const mineOrBoard = (c: CardObj) => c.vis && c.code !== null && (c.key.startsWith('b') || c.key.startsWith(`s${h.seat}:`))
     const table = [...w.cards.values()].filter(mineOrBoard)
@@ -185,7 +187,7 @@ export function ladder(st: Stage, h: Win): gsap.core.Timeline {
         tl.to(c, { light: homes[j]!.light + 0.7, duration: 0.08 }, t + j * 0.1)
         tl.to(c, { light: homes[j]!.light + 0.25, duration: 0.35 }, t + j * 0.1 + 0.12)
       })
-      const suit = (cards.find((c) => c.code !== wild) ?? cards[0])
+      const suit = (cards.find((c) => !isWild(c)) ?? cards[0])
       tl.call(() => { log({ step: 'suitBurn', sig: true }); suitBurn(st, suit ? eff(suit)[1] ?? 'S' : 'S'); sound('flame', 1.4) }, undefined, t + 0.55)
       t += 1.7
       tl.call(() => { sound('chord'); shower(Math.round(36 + vol)) }, undefined, t - 0.6)
@@ -227,7 +229,7 @@ export function ladder(st: Stage, h: Win): gsap.core.Timeline {
       tl.call(() => {
         sound('fanfare'); sound('boom', 0.7); shake(w, 0.5); wave(w, at(2), (x, y, z) => st.scene.renderer.toScreen(x, y, z), 1.3)
         if (!w.reduced) { log({ step: 'leafRain', sig: true }); leafRain(w, 140, 2.4); leafShower(w, 100) }
-        if (cat === 9 && wild) burst(w, at(2), 50, 'mint', { sp1: 2.4 })
+        if (cat === 9 && wilds.size) burst(w, at(2), 50, 'mint', { sp1: 2.4 })
       }, undefined, t)
       t += 0.8
     }

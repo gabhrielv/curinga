@@ -215,6 +215,8 @@ export interface PokerSeatView {
 export interface PokerChaosPlay extends ChaosEventView {
   street: Street
   at: number
+  /** Played improved ("+", a run's card); `id` stays the card's own. */
+  upgraded: boolean
 }
 
 /** What playing a chaos card asks for: a Coringa, which board card (`card`); an Espiã facing two or
@@ -707,6 +709,8 @@ export type ActionPayload = {
   index?: number
   /** A poker Coringa's board card (`play_card`, from the flop on). */
   card?: string
+  /** A Coringa+'s second one. */
+  card2?: string
   /** A poker Espiã's seat. */
   target?: number
   /** The 21's cards: the number a Limite or a Dealer bêbado takes, and which of my hands

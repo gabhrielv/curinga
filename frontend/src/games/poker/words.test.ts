@@ -19,6 +19,14 @@ describe('the table\'s words', () => {
     expect(words.card('poker.spy_card')).toBe('Carta espiã')
   })
 
+  it("a run's improved cards have the \"+\" and their own words on the plates", () => {
+    expect(words.card('poker.swap+')).toBe('Troca+')
+    expect(words.live({ kind: 'chaos', card: 'poker.swap+', by: 2 })).toBe('O Maníaco jogou Troca+')
+    expect(words.wildOn('7D', 'TS')).toBe('Curingas 7♦ 10♠')
+    expect([words.swapped(false), words.swapped(true)]).toEqual(['Trocou', 'Trocou todas'])
+    expect([words.locked(false), words.locked(true)]).toEqual(['Travou', 'Travou a mão'])
+  })
+
   it('names the layers of my win and the ends of the match, with ordinals in each language', () => {
     expect(words.doubled).toBe('Dobrou!')
     expect(words.knocked([0])).toBe('Eliminou Ana')
