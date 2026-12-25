@@ -6,9 +6,10 @@ from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, ClassVar
 
+from app.engine import house
 from app.engine.blackjack import plays
 from app.engine.blackjack.cards import JOKER, hand_total, joker_values, new_shoe, points
-from app.engine.blackjack.events import CURSED_CARD
+from app.engine.blackjack.events import BLACKJACK_CARDS, CURSED_CARD
 from app.engine.blackjack.state import (
     Action,
     BlackjackConfig,
@@ -43,8 +44,10 @@ _CLIENT_KINDS = frozenset(
         "accept_bust",
         "play_card",
         "discard_card",
+        *house.HOUSE_ACTIONS,
     }
 )
+MOVED_LIMITS = (19, 25)  # what O Ilusionista turns the table's limit into
 
 
 class BlackjackRules:
@@ -67,6 +70,16 @@ class BlackjackRules:
             for card_id in hand:
                 if self.catalog.get(card_id).game != GAME:
                     raise ValueError(f"{card_id} is not a 21 card")
+        account = None
+        if config.duel is not None:
+            deck_of_chaos = {card.id: card.rarity for card in BLACKJACK_CARDS}
+            account, gifts = house.open_account(config.duel.terms, seed, deck_of_chaos)
+            foes = Rng.from_seed(seed, "foes")
+            hands = tuple(
+                gifts if i == config.duel.seat else house.foe_hand(config.duel, deck_of_chaos, foes)
+                for i in range(config.seats)
+            )
+        chips = config.seat_chips or (config.starting_chips,) * config.seats
         draft_state = (
             DraftState(turn=plan_turn(draft, config.total_rounds))
             if config.events_mode is EventsMode.DRAFT
@@ -78,7 +91,7 @@ class BlackjackRules:
             phase=Phase.BETTING,
             round_no=0,
             seats=tuple(
-                Seat(seat=i, chips=config.starting_chips, chaos_hand=tuple(hands[i]))
+                Seat(seat=i, chips=chips[i], chaos_hand=tuple(hands[i]))
                 for i in range(config.seats)
             ),
             dealer=(),
@@ -92,6 +105,7 @@ class BlackjackRules:
             events_rng=events.snapshot(),
             draft_rng=draft.snapshot(),
             secret_rng=secret.snapshot(),
+            house=account,
         )
         state, _ = self._start_round(state)
         return state
@@ -115,12 +129,19 @@ class BlackjackRules:
         return RuleContext(state.active, self.catalog)
 
     def target(self, state: BlackjackState) -> int:
-        return int(self.ctx(state).transform("blackjack.target", BASE_TARGET))
+        return int(self.ctx(state).transform("blackjack.target", state.table_target))
 
     def dealer_threshold(self, state: BlackjackState) -> int:
         return int(
-            self.ctx(state).transform("blackjack.dealer_stand_threshold", self.target(state) - 4)
+            self.ctx(state).transform(
+                "blackjack.dealer_stand_threshold", self.target(state) - state.config.dealer_offset
+            )
         )
+
+    def min_bet(self, config: BlackjackConfig, round_no: int) -> int:
+        """The round's minimum bet: O Crupiê de Ferro doubles it every few rounds."""
+        every = config.min_bet_doubles_every
+        return config.min_bet << ((max(round_no, 1) - 1) // every if every else 0)
 
     def abilities(self, state: BlackjackState, seat: SeatId) -> frozenset[str]:
         """What the seat's own Divisão livre of this round lets it do: "free_split" and, upgraded,
@@ -147,22 +168,26 @@ class BlackjackRules:
                 raise EngineError(
                     "ILLEGAL_ACTION", "amount, index, choice and hand must be integers"
                 )
-        return Action(kind, seat, amount=amount, index=index, choice=choice, hand=hand)  # type: ignore[arg-type]
+        pay = data.get("pay", "debt")
+        if not isinstance(pay, str):
+            raise EngineError("ILLEGAL_ACTION", "pay must be a string")
+        return Action(kind, seat, amount=amount, index=index, choice=choice, hand=hand, pay=pay)  # type: ignore[arg-type]
 
     def legal_actions(self, state: BlackjackState, seat: SeatId) -> tuple[str, ...]:
         if not 0 <= seat < len(state.seats):
             return ()
         me = state.seats[seat]
         if state.phase is Phase.BETTING:
-            if me.eliminated:
-                return ()
-            return ("bet",) if me.bet is None else ()
+            return ("bet",) if seat in self.pending_seats(state) else ()
         if state.phase is Phase.DISCARDING:
             return ("discard_card",) if me.pending_discard else ()
         if state.phase is Phase.PLAYING and state.turn is not None and state.turn[0] == seat:
             hand = me.hands[state.turn[1]]
             if hand.bust_pending:
                 return self._bust_actions(state, seat, hand)
+            asks = self._house_actions(state, seat)
+            if state.house is not None and state.house.offer and asks:
+                return asks  # one of the cards on offer must be taken first
             kinds = ["hit", "stand"]
             free = self._free_chips(me)
             abilities = self.abilities(state, seat)
@@ -172,8 +197,69 @@ class BlackjackRules:
                     kinds.append("split")
             if self.playable_indices(state, seat):
                 kinds.append("play_card")
-            return tuple(kinds)
+            return (*kinds, *asks)
         return ()
+
+    # ------------------------------------------------------- the house (a run's fight)
+    def owes(self, state: BlackjackState, seat: SeatId | None) -> bool:
+        """Is this the seat of the run's player, the one with an account?"""
+        duel = state.config.duel
+        return duel is not None and seat == duel.seat
+
+    def _may_ask(self, state: BlackjackState, seat: SeatId) -> bool:
+        """The house lends to the duel's player alone, on a hand still in play: never after a
+        bust, or the bust insurance would come whenever it saves."""
+        if not self.owes(state, seat) or state.phase is not Phase.PLAYING:
+            return False
+        if state.turn is None or state.turn[0] != seat:
+            return False
+        return not state.seats[seat].hands[state.turn[1]].bust_pending
+
+    def _playable_now(self, state: BlackjackState, seat: SeatId) -> house.Playable:
+        me = state.seats[seat]
+
+        def playable(card_id: str) -> bool:
+            alone = self.set_seat(state, replace(me, chaos_hand=(card_id,)))
+            return bool(self.playable_indices(alone, seat))
+
+        return playable
+
+    def _house_actions(self, state: BlackjackState, seat: SeatId) -> tuple[str, ...]:
+        if state.house is None or not self._may_ask(state, seat):
+            return ()
+        hand = state.seats[seat].chaos_hand
+        return house.legal(state.house, hand, self._playable_now(state, seat))
+
+    def _use_house(
+        self, state: BlackjackState, action: Action
+    ) -> tuple[BlackjackState, list[Fact]]:
+        seat = action.seat
+        if state.house is None or not self.owes(state, seat):
+            raise EngineError("ILLEGAL_ACTION", "the house lends nothing here")
+        self._current(state, seat)
+        if not self._may_ask(state, seat):
+            raise EngineError("ILLEGAL_ACTION", "nothing is asked for after a bust")
+        me = state.seats[seat]
+        account, hand, facts = house.act(
+            state.house,
+            action.kind,
+            me.chaos_hand,
+            self._playable_now(state, seat),
+            index=action.index,
+            pay=action.pay,
+        )
+        state = self.set_seat(replace(state, house=account), replace(me, chaos_hand=hand))
+        return state, list(facts)
+
+    def _account_for_round(self, state: BlackjackState) -> tuple[BlackjackState, list[Fact]]:
+        """A round I end in profit is a step of the ruler."""
+        duel, account, last = state.config.duel, state.house, state.last_round
+        if duel is None or account is None or last is None:
+            return state, []
+        facts: tuple[Fact, ...] = ()
+        if last.deltas[duel.seat] > 0:
+            account, facts = house.advance(account, account.counted + 1)
+        return replace(state, house=house.beat(account)), list(facts)
 
     def _bust_actions(
         self, state: BlackjackState, seat: SeatId, hand: PlayerHand
@@ -210,11 +296,16 @@ class BlackjackRules:
         )
 
     def decision_key(self, state: BlackjackState, seat: SeatId) -> Hashable:
-        return (state.phase, state.round_no, state.turn, state.seats[seat])
+        account = state.house if self.owes(state, seat) else None
+        return (state.phase, state.round_no, state.turn, state.seats[seat], account)
 
     def pending_seats(self, state: BlackjackState) -> tuple[SeatId, ...]:
         if state.phase is Phase.BETTING:
-            return tuple(s.seat for s in state.seats if not s.eliminated and s.bet is None)
+            waiting = tuple(s.seat for s in state.seats if not s.eliminated and s.bet is None)
+            if state.config.duel is None:
+                return waiting
+            # the rivals bet first, and I see their bets
+            return tuple(seat for seat in waiting if not self.owes(state, seat)) or waiting
         if state.phase is Phase.PLAYING and state.turn is not None:
             return (state.turn[0],)
         if state.phase is Phase.DISCARDING:
@@ -231,6 +322,8 @@ class BlackjackRules:
             raise EngineError("ILLEGAL_ACTION", "no such seat")
         if action.kind == "timeout":
             action = self._timeout_action(state, action.seat)
+        if state.house is not None and state.house.offer and action.kind not in house.HOUSE_ACTIONS:
+            raise EngineError("ILLEGAL_ACTION", "take one of the cards on offer first")
         handler = {
             "bet": self._bet,
             "play_card": self._play_card,
@@ -241,6 +334,7 @@ class BlackjackRules:
             "use_insurance": self._use_insurance,
             "accept_bust": self._accept_bust,
             "discard_card": self._discard,
+            **dict.fromkeys(house.HOUSE_ACTIONS, self._use_house),
         }.get(action.kind)
         if handler is None:
             raise EngineError("ILLEGAL_ACTION", "unknown action")
@@ -253,8 +347,10 @@ class BlackjackRules:
     def _timeout_action(self, state: BlackjackState, seat: SeatId) -> Action:
         me = state.seats[seat]
         if state.phase is Phase.BETTING and not me.eliminated and me.bet is None:
-            return Action("bet", seat, amount=min(state.config.min_bet, me.chips))
+            return Action("bet", seat, amount=min(self._low(state), me.chips))
         if state.phase is Phase.PLAYING and state.turn is not None and state.turn[0] == seat:
+            if state.house is not None and state.house.offer:
+                return Action("take_card", seat, index=0)
             hand = me.hands[state.turn[1]]
             return Action("accept_bust" if hand.bust_pending else "stand", seat)
         if state.phase is Phase.DISCARDING and me.pending_discard:
@@ -264,13 +360,11 @@ class BlackjackRules:
     # ---------------------------------------------------------------- betting
     def _bet(self, state: BlackjackState, action: Action) -> tuple[BlackjackState, list[Fact]]:
         me = state.seats[action.seat]
-        if state.phase is not Phase.BETTING or me.eliminated or me.bet is not None:
+        if state.phase is not Phase.BETTING or action.seat not in self.pending_seats(state):
             raise EngineError("NOT_YOUR_TURN", "you cannot bet now")
-        high = me.chips
-        if not state.config.min_bet <= action.amount <= high:
-            raise EngineError(
-                "ILLEGAL_ACTION", f"bet must be between {state.config.min_bet} and {high}"
-            )
+        low, high = self._low(state), me.chips
+        if not low <= action.amount <= high:
+            raise EngineError("ILLEGAL_ACTION", f"bet must be between {low} and {high}")
         state = self.set_seat(state, replace(me, bet=action.amount))
         facts = [Fact("bet_placed", {"seat": action.seat, "amount": action.amount})]
         if all(s.eliminated or s.bet is not None for s in state.seats):
@@ -355,7 +449,7 @@ class BlackjackRules:
                 state, more = self._resolve_dealt(state, s.seat, 0, target)
                 facts += more
         dealer_total, _ = hand_total(state.dealer, target)
-        if dealer_total == target:
+        if dealer_total == target and self._naturals_count(target):
             facts.append(Fact("dealer_natural", {}))
             state, more = self._finish_round(state)
             return state, facts + more
@@ -617,20 +711,22 @@ class BlackjackRules:
                 dealer_busted=dealer_bust,
                 dealer_natural=dealer_natural,
                 seats=tuple(outcomes),
-                dealer_peeked=self._peeks(state.dealer[0] if state.dealer else None),
+                dealer_peeked=self._peeks(state),
                 plays=state.plays,
                 target=target,
                 dealer_threshold=threshold,
             ),
             plays=(),
         )
-        return self._end_round(state, facts)
+        state, steps = self._account_for_round(state)
+        return self._end_round(state, facts + steps)
 
-    def _peeks(self, upcard: str | None) -> bool:
-        """The upcard can make a natural with some hole card (at the deal, whose limit is always
-        21). It gets the upcard alone, so it can never read the hole card."""
-        if upcard is None:
+    def _peeks(self, state: BlackjackState) -> bool:
+        """The upcard can make a natural with some hole card, by the limit the round was dealt
+        with (21, unless a boss moved it). It reads the upcard alone, never the hole card."""
+        if not state.dealer or not self._naturals_count(state.table_target):
             return False
+        upcard = state.dealer[0]
         value = 11 if upcard[0] == "A" else points(upcard)
         return 2 <= BASE_TARGET - value <= 11
 
@@ -638,8 +734,8 @@ class BlackjackRules:
         return hand.busted or hand_total(hand.cards, target)[0] > target
 
     def _naturals_count(self, target: int) -> bool:
-        """A blackjack is decided at the deal, with 21: a Limite móvel played later makes no new
-        one and leaves none standing."""
+        """A blackjack is decided at the deal, with 21: a limit a boss moved has none, and a Limite
+        móvel played later makes no new one and leaves none standing."""
         return target == BASE_TARGET
 
     def _is_natural(self, hand: PlayerHand, target: int) -> bool:
@@ -688,16 +784,22 @@ class BlackjackRules:
     def _end_round(
         self, state: BlackjackState, facts: list[Fact]
     ) -> tuple[BlackjackState, list[Fact]]:
+        over = state.round_no >= state.config.total_rounds
+        # what the next round asks for; a duel's last round has none
+        need = self.min_bet(state.config, state.round_no + 1)
+        if over and state.config.duel is not None:
+            need = 0
         seats = []
         for s in state.seats:
-            if not s.eliminated and s.chips < state.config.min_bet:
+            if not s.eliminated and s.chips < need:
                 facts.append(Fact("player_eliminated", {"seat": s.seat}))
                 s = replace(s, eliminated=True)
             seats.append(s)
         state = replace(state, seats=tuple(seats))
         alive = sum(1 for s in state.seats if not s.eliminated)
         last_man = state.config.seats > 1 and alive <= 1
-        if alive == 0 or last_man or state.round_no >= state.config.total_rounds:
+        lost = any(s.eliminated and self.owes(state, s.seat) for s in state.seats)
+        if alive == 0 or last_man or lost or over:
             return self._end_match(state, facts)
         return replace(state, phase=Phase.ROUND_END), facts
 
@@ -733,8 +835,11 @@ class BlackjackRules:
         return state, [Fact("card_discarded", {"seat": action.seat, "index": action.index})]
 
     def _winners(self, state: BlackjackState) -> tuple[SeatId, ...]:
-        best = max(s.chips for s in state.seats)
-        return tuple(s.seat for s in state.seats if s.chips == best)
+        """Most chips, ties included. A duel's player left without the minimum bet has lost,
+        whatever the others hold."""
+        seats = [s for s in state.seats if not (s.eliminated and self.owes(state, s.seat))]
+        best = max(s.chips for s in seats)
+        return tuple(s.seat for s in seats if s.chips == best)
 
     # ---------------------------------------------------------- round start
     def _start_round(self, state: BlackjackState) -> tuple[BlackjackState, tuple[Fact, ...]]:
@@ -752,9 +857,23 @@ class BlackjackRules:
             facts.append(Fact("shoe_reshuffled", {}))
 
         round_no = state.round_no + 1
+        state = self._move_limit(state, round_no)
         state, dealt = plays.start_round(self, state, round_no)
         state, revealed = self._reveal_draft(state, round_no)
         return self._open_bets(state), tuple(facts + dealt + revealed)
+
+    def _move_limit(self, state: BlackjackState, round_no: int) -> BlackjackState:
+        """O Ilusionista: every few rounds the table's limit is 19 or 25 for one round, said a
+        round before."""
+        every, coming = state.config.limit_moves_every, round_no + 1
+        if not every:
+            return state
+        state = replace(state, table_target=state.next_target or BASE_TARGET, next_target=None)
+        if (coming - 1) % every or coming > state.config.total_rounds:
+            return state
+        live = Rng.from_state(state.events_rng)
+        limit = MOVED_LIMITS[live.randbelow(len(MOVED_LIMITS))]
+        return replace(state, next_target=limit, events_rng=live.snapshot())
 
     def _reveal_draft(self, state: BlackjackState, turn: int) -> tuple[BlackjackState, list[Fact]]:
         if not state.draft.turn or state.draft.stake is not None or turn != state.draft.turn:
@@ -789,6 +908,9 @@ class BlackjackRules:
         )
 
     # --------------------------------------------------------------- helpers
+    def _low(self, state: BlackjackState) -> int:
+        return self.min_bet(state.config, state.round_no)
+
     def _free_chips(self, seat: Seat) -> int:
         return seat.chips - sum(h.bet for h in seat.hands)
 
@@ -836,12 +958,12 @@ class BlackjackRules:
             "total_rounds": state.config.total_rounds,
             "target": target,
             "dealer_threshold": self.dealer_threshold(state),
-            "min_bet": state.config.min_bet,
+            "min_bet": self._low(state),
             "dealer": {
                 "cards": dealer_cards,
                 "hidden": len(state.dealer) - len(dealer_cards),
                 "total": hand_total(dealer_cards, target)[0] if dealer_cards else None,
-                "peeked": self._peeks(state.dealer[0] if state.dealer else None),
+                "peeked": self._peeks(state),
                 "hole_shown": "you" if self.sees_hole(state, seat) else None,
             },
             "seats": [self._render_seat(state, s, target) for s in state.seats],
@@ -855,18 +977,28 @@ class BlackjackRules:
         }
         if seat is not None and 0 <= seat < len(state.seats):
             me = state.seats[seat]
+            choosing = self.owes(state, seat) and state.house is not None and state.house.offer
             view["you"] = {
                 "seat": seat,
                 "chaos_hand": list(me.chaos_hand),
                 "legal": list(self.legal_actions(state, seat)),
-                "playable_cards": list(self.playable_indices(state, seat)),
+                "playable_cards": [] if choosing else list(self.playable_indices(state, seat)),
                 "needs": [plays.needs(self, state, seat, i) for i in range(len(me.chaos_hand))],
                 "next_card": plays.next_card(state, seat),
                 "bet_limits": {
-                    "min": state.config.min_bet,
+                    "min": self._low(state),
                     "max": me.chips,
                 },
             }
+            if state.house is not None and self.owes(state, seat):
+                view["you"]["house"] = house.render(
+                    state.house,
+                    me.chaos_hand,
+                    self._playable_now(state, seat),
+                    mine=self._may_ask(state, seat),
+                )
+        if state.config.duel is not None:
+            view["next_target"] = state.next_target
         return view
 
     def _render_last_round(self, last: RoundResult | None) -> dict[str, Any] | None:

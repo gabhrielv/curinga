@@ -48,7 +48,7 @@ def open_account(
     """The account at the start of a fight, and the cards already in hand."""
     rng = Rng.from_seed(seed, "house")
     commons = [(card, 1) for card, rarity in deck.items() if rarity is Rarity.COMMON]
-    gifts = _draw(rng, commons, terms.gifts)
+    gifts = draw(rng, commons, terms.gifts)
     head = min(STEPS, terms.steps + terms.free_steps)
     account = Account(
         terms=terms,
@@ -124,7 +124,8 @@ def _swap_pool(a: Account, hand: Sequence[str]) -> list[tuple[str, int]]:
     return _pool(a, (*hand, *a.offer), first=a.asked == 1, better=better)
 
 
-def _draw(rng: Rng, pool: Sequence[tuple[str, int]], count: int) -> Hand:
+def draw(rng: Rng, pool: Sequence[tuple[str, int]], count: int) -> Hand:
+    """``count`` different cards of the pool, by weight."""
     left = list(pool)
     drawn: list[str] = []
     while left and len(drawn) < count:
@@ -135,9 +136,9 @@ def _draw(rng: Rng, pool: Sequence[tuple[str, int]], count: int) -> Hand:
 def _show(rng: Rng, pool: Sequence[tuple[str, int]], count: int, playable: Playable) -> Hand:
     """``count`` cards by rarity. If none could be played now, the last gives its place to one
     that could: asking is a decision, never a blank."""
-    shown = list(_draw(rng, pool, count))
+    shown = list(draw(rng, pool, count))
     if not any(playable(card) for card in shown):
-        shown[-1:] = _draw(rng, [entry for entry in pool if playable(entry[0])], 1)
+        shown[-1:] = draw(rng, [entry for entry in pool if playable(entry[0])], 1)
     return tuple(rng.shuffled(shown))
 
 

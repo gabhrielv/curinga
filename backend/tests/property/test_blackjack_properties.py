@@ -8,7 +8,10 @@ from hypothesis import strategies as st
 from app.engine.blackjack.cards import JOKER, hand_total, new_shoe
 from app.engine.blackjack.rules import BlackjackRules
 from app.engine.blackjack.state import Action, BlackjackConfig, BlackjackState, EventsMode, Phase
+from app.engine.bots.blackjack import STYLES, decide
+from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError, Transition
+from app.engine.house import Duel, HouseTerms
 
 RULES = BlackjackRules()
 # Never in any view: shoe order, curse position, hidden event values, RNG state.
@@ -192,3 +195,70 @@ def test_hand_total_targets() -> None:
     assert hand_total(["AS", "AD"], 25) == (22, True)
     assert hand_total(["AS", "AD"], 21) == (12, True)
     assert hand_total(["9S", "8D", "5C"], 21) == (22, False)
+
+
+# ------------------------------------------------------------------ a run's fight
+@pytest.mark.parametrize("block", range(6))
+def test_every_duel_ends_with_the_chips_settled_round_by_round(block: int) -> None:
+    """300 fights with every rule a run can set, played by the bots, the player asking the house
+    whenever it may."""
+    for n in range(block * 50, block * 50 + 50):
+        rng = Rng.from_seed(n.to_bytes(16, "big"), "test")
+        rivals = 1 + rng.randbelow(2)
+        cards = rng.randbelow(4)
+        duel = Duel(
+            seat=0,
+            terms=HouseTerms(
+                debt=rng.randbelow(50) * 1000,
+                limit=50_000,
+                base=1000,
+                swaps=rng.randbelow(2),
+                gifts=rng.randbelow(2),
+                returns=rng.randbelow(2),
+                fresh_times=1 + rng.randbelow(2),
+                upgraded_over=(None, 50)[rng.randbelow(2)],
+                purse=(None, 6000)[rng.randbelow(2)],
+            ),
+            foe_cards=cards,
+            foe_upgraded=rng.randbelow(cards + 1),
+            foe_deals=bool(rng.randbelow(2)),
+        )
+        config = BlackjackConfig(
+            seats=1 + rivals,
+            events_mode=EventsMode.RANDOM,
+            duel=duel,
+            seat_chips=(1000, *(800 + 200 * rng.randbelow(3) for _ in range(rivals))),
+            min_bet=(10, 50)[rng.randbelow(2)],
+            min_bet_doubles_every=(0, 3)[rng.randbelow(2)],
+            dealer_offset=3 + rng.randbelow(2),
+            limit_moves_every=(0, 2)[rng.randbelow(2)],
+        )
+        style = STYLES[rng.randbelow(len(STYLES))]
+        state = RULES.setup(config, n.to_bytes(16, "big"))
+        for _ in range(1000):
+            if state.phase is Phase.OVER:
+                break
+            seat = RULES.pending_seats(state)[0]
+            view = RULES.view(state, seat)
+            legal = view["you"]["legal"]
+            assert legal
+            assert RULES.pending_seats(state) == (seat,) or state.phase is Phase.BETTING
+            if "swap_cards" in legal and rng.randbelow(2):
+                payload: dict[str, Any] | None = {"kind": "swap_cards"}
+            elif "take_card" in legal:
+                payload = {"kind": "take_card", "index": rng.randbelow(2)}
+            elif "ask_card" in legal and rng.randbelow(3) == 0:
+                payload = {"kind": "ask_card", "pay": view["you"]["house"]["pay"][-1]}
+            else:
+                payload = decide(view, style if seat else None)
+            assert payload is not None
+            assert payload["kind"] in legal
+            step = RULES.apply(state, RULES.parse_action(seat, payload))
+            check_transition(state, step)
+            check_views(step.state)
+            state = step.state
+        assert state.phase is Phase.OVER
+        assert state.round_no <= 10
+        assert state.house is not None
+        assert 0 <= state.house.debt <= 50_000
+        assert state.house.steps == min(10, state.house.counted)

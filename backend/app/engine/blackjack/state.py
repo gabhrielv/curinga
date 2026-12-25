@@ -12,6 +12,7 @@ from app.engine.core.types import SeatId
 from app.engine.events.catalog import ActiveEvent
 from app.engine.events.draft import DraftState
 from app.engine.events.modes import EventsMode as EventsMode  # re-exported for the 21
+from app.engine.house import Account, Duel
 
 MAX_DECKS = 8  # bounds the shoe built on every reshuffle
 
@@ -35,6 +36,12 @@ class BlackjackConfig:
     events_mode: EventsMode = EventsMode.OFF
     chosen_events: tuple[str, ...] = ()
     initial_hands: tuple[tuple[str, ...], ...] = ()  # chaos cards per seat (room series)
+    # A run's fight and its bosses (F4 spec §6.3, §7). A room sets none of these:
+    duel: Duel | None = None
+    seat_chips: tuple[int, ...] = ()  # per seat, instead of starting_chips
+    min_bet_doubles_every: int = 0  # rounds (0 = never)
+    dealer_offset: int = 4  # the dealer stands this far under the limit
+    limit_moves_every: int = 0  # rounds between two rounds with a limit of 19 or 25 (0 = never)
 
     def __post_init__(self) -> None:
         if not 1 <= self.seats <= 6:
@@ -51,6 +58,17 @@ class BlackjackConfig:
             raise ValueError("reshuffle_at must be in (0, 1]")
         if self.initial_hands and len(self.initial_hands) != self.seats:
             raise ValueError("initial_hands must have one entry per seat")
+        if self.seat_chips and len(self.seat_chips) != self.seats:
+            raise ValueError("seat_chips must have one entry per seat")
+        if any(chips < self.min_bet for chips in self.seat_chips):
+            raise ValueError("every seat must cover the minimum bet")
+        if min(self.min_bet_doubles_every, self.dealer_offset, self.limit_moves_every) < 0:
+            raise ValueError("a boss's rule counts from zero")
+        if self.duel is not None:
+            if not 0 <= self.duel.seat < self.seats or self.seats < 2:
+                raise ValueError("a duel needs its player and a rival")
+            if self.events_mode is not EventsMode.RANDOM or self.initial_hands:
+                raise ValueError("a duel has every card, and its hands come from the house")
 
 
 @dataclass(frozen=True, slots=True)
@@ -170,6 +188,10 @@ class BlackjackState:
     last_round: RoundResult | None = None
     draft_awards: tuple[tuple[SeatId, str], ...] = field(default_factory=tuple)
     plays: tuple[ChaosPlay, ...] = ()  # the chaos cards played this round, in order
+    # A run's fight:
+    house: Account | None = None
+    table_target: int = 21  # this round's limit before any card
+    next_target: int | None = None  # the next round's, once announced
 
 
 ActionKind = Literal[
@@ -182,6 +204,9 @@ ActionKind = Literal[
     "accept_bust",
     "play_card",
     "discard_card",
+    "ask_card",
+    "take_card",
+    "swap_cards",
     "timeout",
 ]
 
@@ -191,6 +216,7 @@ class Action:
     kind: ActionKind
     seat: SeatId
     amount: int = 0  # bet
-    index: int = 0  # play_card / discard_card
+    index: int = 0  # play_card / discard_card / take_card
     choice: int = 0  # play_card: the pick a card asks for (0 = none)
     hand: int = -1  # play_card: which of my hands the card is for (-1 = none named)
+    pay: str = "debt"  # ask_card: what pays for it

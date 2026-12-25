@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.engine.core.types import SeatId
+from app.engine.events.hand import HAND_LIMIT
 
 STEPS = 10  # the ruler: a win completes it
 
@@ -69,3 +70,7 @@ class Duel:
     foe_cards: int = 0  # cards each other seat starts with, drawn by rarity
     foe_upgraded: int = 0  # how many of those are upgraded
     foe_deals: bool = False  # a boss gets more, at the rooms' rhythm
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.foe_upgraded <= self.foe_cards <= HAND_LIMIT:
+            raise ValueError(f"an opponent holds at most {HAND_LIMIT} cards")

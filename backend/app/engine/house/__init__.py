@@ -16,6 +16,7 @@ from app.engine.house.account import (
     render,
     taken_back,
 )
+from app.engine.house.foes import foe_hand
 from app.engine.house.terms import STEPS, Duel, HouseTerms, PriceRule
 
 __all__ = [
@@ -30,6 +31,7 @@ __all__ = [
     "advance",
     "beat",
     "complete",
+    "foe_hand",
     "legal",
     "open_account",
     "played",
