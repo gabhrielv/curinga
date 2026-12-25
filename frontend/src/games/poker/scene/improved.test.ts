@@ -89,6 +89,31 @@ describe("a run's improved cards on the felt", () => {
     expect((await played('plus_spy_bot')).table.seats[2]!.cards).toEqual(['9C', '9D']) // mine, the one spied on
   })
 
+  it('with two cards half out of the box, the edge with the index of each one is in sight', async () => {
+    for (const phone of [false, true]) {
+      const t = makeTable({ phone })
+      await t.feed(SCENARIOS.plus_three_mine.views.slice(0, playedAt('plus_three_mine') + 1))
+      const [first, second] = [0, 1].map((k) => t.stage.card(`ray${k}`).p)
+      expect(first![2] - second![2], `${phone}`).toBeGreaterThan(0.28)
+      // out of the box's front on the phone, the lower corner shows; out of its side on the desktop, the upper one
+      expect(first![1] > second![1], `${phone}`).toBe(phone)
+    }
+  })
+
+  it("the loupe of an Espiã+ leaves both cards' indexes in sight", async () => {
+    for (const phone of [false, true]) {
+      const t = makeTable({ phone })
+      await t.feed(SCENARIOS.plus_spy_mine.views.slice(0, playedAt('plus_spy_mine') + 1))
+      const { loupe } = t.scene.world, screen = (p: readonly number[]) => t.scene.renderer.toScreen(p[0]!, p[1]!, p[2]!)
+      const at = screen(loupe.p), radius = 0.34 * t.scene.renderer.camera.scale
+      for (const k of [0, 1]) {
+        const [x, y, z] = t.stage.card(`s2:${k}`).p
+        const index = screen([x - 0.22, y, z + 0.32])
+        expect(Math.hypot(index[0]! - at[0]!, index[1]! - at[1]!), `card ${k}${phone ? ' on the phone' : ''}`).toBeGreaterThan(radius)
+      }
+    }
+  })
+
   it('Coringa+: my two cards burn into jokers; another\'s are both on its plate', async () => {
     const mine = await played('plus_wild_mine')
     const { wild, wild2 } = mine.view.seats[1]!

@@ -481,6 +481,14 @@ describe('PokerTable', () => {
       expect(screen.getByText('As cartas de bia são 9 de paus e 9 de ouros')).toBeInTheDocument()
     })
 
+    it("tells the screen readers the cards a Raio-X shows, while they are still to come", async () => {
+      const { rerender } = await table(at('plus_xray_mine', 6))
+      expect(screen.getByText('As próximas cartas da mesa são valete de copas e 6 de espadas')).toBeInTheDocument()
+      rerender(<PokerTable view={at('plus_xray_mine', 7)} names={NAMES} onAction={() => {}} />)
+      // the turn gave the first one
+      expect(await screen.findByText('A próxima carta da mesa é 6 de espadas')).toBeInTheDocument()
+    })
+
     it('no view of an improved card shows a raw key', async () => {
       for (const [name, { views }] of Object.entries(SCENARIOS).filter(([n]) => n.startsWith('plus_'))) {
         for (const i of new Set(views.map((v) => v.events.active.length + 2 * (v.you?.chaos_hand.length ?? 0))).values()) {

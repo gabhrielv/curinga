@@ -515,7 +515,7 @@
         "name": "Wild card",
         "desc": "Whoever played it picks a board card that counts as any card, for them alone, this hand.",
         "rule": "A board card turns wild for whoever played it",
-        "up": "Two wilds: pick two board cards.",
+        "up": "Pick two board cards, and both turn wild.",
         "rule_plus": "Two board cards are wild for whoever played it"
       },
       "inverted_hand": {
@@ -976,7 +976,9 @@
         "capAt": "cap {{amount}}",
         "net": "Safety net · <b>{{amount}}</b>",
         "peeked": "{{name}} sees a card of yours: {{card}}",
-        "srSpiedAll": "{{name}}'s cards are {{cards}}"
+        "srSpiedAll": "{{name}}'s cards are {{cards}}",
+        "srComing_one": "The board's next card is {{cards}}",
+        "srComing_other": "The board's next cards are {{cards}}"
       },
       "gestures": {
         "drag": "Drag onto the felt",

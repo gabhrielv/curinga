@@ -31,7 +31,8 @@ function full(n: number, large: boolean, shown: boolean, deciding: number, three
     // the Mordaça's ribbon on the pot, and a Rede and a Degrau by every seat; at a showdown (`shown`) the board
     // is out and the ribbon gone (the Raio-X's card was dealt, the cap ended with the betting), the rest stays
     pile: moved ? [{ singed: false }, { singed: true }, { singed: false }, { singed: true }, { singed: true }] : [],
-    halfOut: moved && !shown ? ['JH', 'QS'] : [],
+    // two of them only in a run (a Raio-X+, a Três cartas+), whose tables have three seats at most
+    halfOut: moved && !shown ? ['JH', 'QS'].slice(0, n <= 3 ? 2 : 1) : [],
     ribbon: moved && !shown,
     objects: moved ? seats.flatMap((s) => [{ kind: 'net' as const, place: s.place }, { kind: 'step' as const, place: s.place }]) : [],
   }

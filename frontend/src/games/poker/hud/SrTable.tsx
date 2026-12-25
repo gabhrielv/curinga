@@ -20,17 +20,20 @@ export function SrTable({ view, names, format, peek = null }: {
   }
   const hole = view.you?.hole ?? []
   const spied = view.you?.spied
+  const coming = (view.you?.xray ?? []).filter((x) => x.coming).map((x) => x.card)
+  const list = (cards: string[]) => new Intl.ListFormat(i18n.language).format(cards.map((c) => cardName(t, c)))
   const spiedName = spied ? names[spied.seat] ?? `#${spied.seat + 1}` : ''
   return (
     <div className="sr-only">
       <h2>{t('poker.table.hud.seats')}</h2>
       <ul>{view.seats.map((s) => <li key={s.seat}>{seatLine(s)}</li>)}</ul>
       <p>{view.board.length ? t('poker.table.hud.srBoard', { cards: view.board.map((c) => cardName(t, c)).join(', ') }) : t('poker.table.hud.srBoardEmpty')}</p>
+      {coming.length > 0 && <p>{t('poker.table.hud.srComing', { count: coming.length, cards: list(coming) })}</p>}
       {hole.length > 0 && <p>{t('poker.table.hud.srMine', { cards: hole.map((c) => cardName(t, c)).join(', ') })}</p>}
       {peek && <p>{peek}</p>}
       {spied && (
         <p>{spied.both
-          ? t('poker.table.hud.srSpiedAll', { name: spiedName, cards: new Intl.ListFormat(i18n.language).format(spied.cards.map((c) => cardName(t, c))) })
+          ? t('poker.table.hud.srSpiedAll', { name: spiedName, cards: list(spied.cards) })
           : t('poker.table.hud.srSpied', { count: spied.index + 1, ordinal: true, name: spiedName, card: cardName(t, spied.card) })}</p>
       )}
     </div>

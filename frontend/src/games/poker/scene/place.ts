@@ -71,11 +71,12 @@ export function pilePose(w: World, k: number, askew: number): Pose {
 
 /** The Raio-X's k-th card, slid half out of the box, raised on its lid: on the desktop out of its left
  * side (the mockup's `halfOutPose`), on the phone out of its front, clear of the board and the plates;
- * a second seen card a step on. */
+ * a second card a step down the screen, so the corner with each one's index shows (on the phone the lower
+ * one, so the first is on top; on the desktop the upper one). */
 export function halfOutPose(w: World, k: number): Pose {
   const t = boxTop(w)
-  if (w.phone) return { p: [t[0] + k * 0.1, t[1] + 0.01 + k * 0.006, t[2] - 0.3 - k * 0.06], q: Q.mul(Q.axis(1, 0, 0, 0.1), downQ(0.06 * k)), s: 1 }
-  return { p: [t[0] - 0.5, t[1] + 0.01 + k * 0.006, t[2] - 0.1 - k * 0.12], q: Q.mul(Q.axis(0, 0, 1, -0.1), downQ(-0.06 * k)), s: 1 }
+  if (w.phone) return { p: [t[0], t[1] + 0.016 - k * 0.006, t[2] - 0.3 - k * 0.3], q: Q.mul(Q.axis(1, 0, 0, 0.1), downQ(0.06 * k)), s: 1 }
+  return { p: [t[0] - 0.5, t[1] + 0.01 + k * 0.006, t[2] - 0.1 - k * 0.3], q: Q.mul(Q.axis(0, 0, 1, -0.1), downQ(-0.06 * k)), s: 1 }
 }
 
 /** How askew a pile card lies: a swapped card a little, a burned one more (the mockup's). */
@@ -177,11 +178,12 @@ export function seatCardPose(w: World, place: number, k: number, n: number, face
   return { p: [g.cards[0] + cx * off, 0.006 + k * 0.004, g.cards[1] + cz * off], q: downQ(yaw + (m === 2 ? (k ? 0.12 : -0.08) : u * 0.14)), s: 0.92 }
 }
 
-/** Where the Espiã's loupe rests: over the cards it saw (`seen`, places in the hand), or over the first. */
+/** Where the Espiã's loupe rests: over the card it saw (`seen`, places in the hand), or over the first; with
+ * two of them, by their lower edge, both indexes in sight. */
 export function loupeOver(w: World, place: number, seen: readonly number[], n: number): Vec3 {
   const over = (seen.length ? seen : [0]).map((k) => seatCardPose(w, place, k, n, true, false).p)
   const mid = (i: 0 | 2) => over.reduce((t, p) => t + p[i], 0) / over.length
-  return [mid(0), 0.32, mid(2)]
+  return [mid(0), 0.32, mid(2) - (over.length > 1 ? 0.5 : 0)]
 }
 
 /** The loupe a boss holds over one of my cards: along the card, over its middle and lower right, its handle

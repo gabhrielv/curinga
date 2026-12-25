@@ -515,7 +515,7 @@
         "name": "Coringa",
         "desc": "Quem jogou escolhe uma carta da mesa que vale qualquer carta, só para si, nesta mão.",
         "rule": "Uma carta da mesa vira curinga só para quem jogou",
-        "up": "Dois curingas: escolhe duas cartas da mesa.",
+        "up": "Escolhe duas cartas da mesa, e as duas viram curingas.",
         "rule_plus": "Duas cartas da mesa viram curingas só para quem jogou"
       },
       "inverted_hand": {
@@ -976,7 +976,9 @@
         "capAt": "teto {{amount}}",
         "net": "Rede · <b>{{amount}}</b>",
         "peeked": "{{name}} vê uma carta sua: {{card}}",
-        "srSpiedAll": "As cartas de {{name}} são {{cards}}"
+        "srSpiedAll": "As cartas de {{name}} são {{cards}}",
+        "srComing_one": "A próxima carta da mesa é {{cards}}",
+        "srComing_other": "As próximas cartas da mesa são {{cards}}"
       },
       "gestures": {
         "drag": "Arraste para a mesa",
