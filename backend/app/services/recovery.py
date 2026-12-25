@@ -12,10 +12,11 @@ from app.db.repositories import users as users_repo
 from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
 from app.services.games import LogDecodeError
+from app.services.host import LiveMatch, SeatSlot
 from app.services.matches import MatchService
 from app.services.room_config import parse_room_config
 from app.services.rooms import RoomService
-from app.services.runtime import LiveMatch, RoomRuntime, SeatSlot
+from app.services.runtime import RoomRuntime
 from app.services.verification import initial_state
 
 log = logging.getLogger("curinga.recovery")
