@@ -392,6 +392,64 @@ def _last_round(sc: Scenario) -> None:
     assert sc["views"][-1]["phase"] == "over"
 
 
+# ------------------------------------------------------------------ a run's fight
+def _account(view: View) -> dict[str, Any]:
+    account: dict[str, Any] = view["you"]["house"]
+    return account
+
+
+def _duel(sc: Scenario) -> None:
+    opens = after(sc, "start")
+    assert "bet" not in opens["you"]["legal"] and _account(opens)["why_not"] == "turn"
+    first = after(sc, "1:bet:50")  # the rival's bet is on the table before mine
+    assert first["seats"][1]["bet"] == 50 and "bet" in first["you"]["legal"]
+    offer, taken = after(sc, "0:ask_card:debt"), after(sc, "0:take_card:1")
+    assert len(_account(offer)["offer"]) == 2 and offer["you"]["legal"] == ["take_card"]
+    assert _account(offer)["debt"] == _account(first)["debt"] + 1000
+    assert len(taken["you"]["chaos_hand"]) == len(offer["you"]["chaos_hand"]) + 1
+    end = sc["views"][-1]
+    assert outcomes(sc) == ["win"]
+    assert _account(end)["steps"] == 1 and _account(end)["debt"] == _account(first)["debt"]
+
+
+def _duel_three(sc: Scenario) -> None:
+    offer, other = after(sc, "0:ask_card:debt"), after(sc, "0:swap_cards")
+    assert len(sc["views"][0]["seats"]) == 3
+    assert len(_account(offer)["offer"]) == len(_account(other)["offer"]) == 3
+    assert _account(offer)["can_swap"] and not _account(other)["can_swap"]
+    assert {o["playable"] for v in (offer, other) for o in _account(v)["offer"]} == {True, False}
+
+
+def _duel_fichas(sc: Scenario) -> None:
+    before, offer = sc["views"][-2], sc["views"][-1]
+    assert _account(before)["pay"] == ["fichas"] and _account(before)["why_not"] is None
+    assert _account(offer)["purse"] == _account(before)["purse"] - 1000
+    assert _account(offer)["debt"] == _account(before)["debt"]
+
+
+def _duel_limit(sc: Scenario) -> None:
+    said = {v["round"]: (v["target"], v["next_target"]) for v in sc["views"]}
+    assert said[1] == (21, None) and said[2][0] == 21
+    assert said[2][1] in (19, 25) and said[3] == (said[2][1], None)
+
+
+def _duel_doubles(sc: Scenario) -> None:
+    assert [(v["round"], v["min_bet"]) for v in (sc["views"][0], sc["views"][-1])] == [
+        (3, 50),
+        (4, 100),
+    ]
+
+
+def _duel_end(won: bool) -> Callable[[Scenario], None]:
+    def check(sc: Scenario) -> None:
+        end = sc["views"][-1]
+        assert end["phase"] == "over" and end["you"]["house"]["why_not"] == "turn"
+        mine, rival = (seat["chips"] for seat in end["seats"])
+        assert (mine > rival) == won and mine != rival
+
+    return check
+
+
 POINTS: dict[str, Callable[[Scenario], None]] = {
     "hit_stand_win": _hit_stand_win,
     "double_win": _double_win,
@@ -444,6 +502,13 @@ POINTS: dict[str, Callable[[Scenario], None]] = {
     "two_collective": _two_collective,
     "play_two_types": _settles(("win", 100)),
     "last_round": _last_round,
+    "duel": _duel,
+    "duel_three": _duel_three,
+    "duel_fichas": _duel_fichas,
+    "duel_limit": _duel_limit,
+    "duel_doubles": _duel_doubles,
+    "duel_won": _duel_end(True),
+    "duel_lost": _duel_end(False),
 }
 
 
