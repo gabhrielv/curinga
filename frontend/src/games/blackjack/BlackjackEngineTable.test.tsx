@@ -15,13 +15,19 @@ import { TableController } from './scene/sync'
 
 // The table on the kit's stand-in renderer: the real scene and controller, nothing drawn. These tests
 // are about the HUD over the canvas, what the table sends, and what it asks of the scene.
-const h = vi.hoisted(() => ({ noGL: false, reduced: true }))
+const h = vi.hoisted(() => {
+  const paint = vi.fn(async () => ({}))
+  /** `art`: how the sheet of cards was asked for, each time. */
+  return { noGL: false, reduced: true, paint, art: (): unknown[] => paint.mock.calls.map((call: unknown[]) => call[1]) }
+})
+vi.mock('../kit/render/art', async (orig) => ({ ...(await orig<typeof import('../kit/render/art')>()), paintArt: h.paint }))
 vi.mock('../kit/render/Renderer', async () => {
   const { StubRenderer } = await import('../kit/scene/standin')
   return {
     TableRenderer: class extends StubRenderer {
-      constructor() { super(); if (h.noGL) throw new Error('no WebGL 2') }
-      init() { return Promise.resolve() }
+      art: () => Promise<unknown>
+      constructor(_: HTMLCanvasElement, opts: { art: () => Promise<unknown> }) { super(); this.art = opts.art; if (h.noGL) throw new Error('no WebGL 2') }
+      async init() { await this.art() }
       setLight() {}
     },
   }
@@ -450,6 +456,22 @@ describe('BlackjackEngineTable: my chaos cards', () => {
     expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0, choice: 15 })
   })
 
+  it("a run's improved card reads with its plus, and what the improvement does after its rule", async () => {
+    await table(at('plus_gala_mine', 2))
+    const panel = await read(0, 'Rodada de gala+')
+    expect(panel).toHaveTextContent('Se a mão escolhida vencer, paga 2 para 1. Melhorada: paga 3 para 1.')
+    expect(within(panel).getByText('Melhorada: paga 3 para 1.')).toHaveClass('bj-read-up')
+  })
+
+  it("the Limite móvel+ has a plate for each of its seven limits: the number, named whole", async () => {
+    const { onAction } = await table(at('plus_limit_mine', 2))
+    const panel = await read(0, 'Limite móvel+'), plates = within(panel).getAllByRole('button')
+    expect(plates.map((b) => b.textContent)).toEqual(['19', '20', '21', '22', '23', '24', '25', 'Guardar'])
+    expect(plates[4]).toHaveAccessibleName('Limite 23')
+    await userEvent.click(plates[4]!)
+    expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0, choice: 23 })
+  })
+
   it('with two hands that can take it, it asks which: a plate or the hand on the felt answers', async () => {
     const view = at('gala_split_choice', 10), totals = view.seats[2]!.hands.map((x) => x.total)
     const first = await table(view)
@@ -611,6 +633,32 @@ describe('BlackjackEngineTable: the cards in play', () => {
     await userEvent.click(within(panel()!).getByRole('button', { name: 'Voltar' }))
     expect(panel()).toBeNull()
     expect(sceneOf()!.world.cards.has(READ_KEY)).toBe(false)
+  })
+
+  it("reads a run's improved cards in play as what they are: the table's rule, a rival's mark", async () => {
+    const drunk = await table(at('plus_drunk_rival', 4))
+    await vi.waitFor(() => expect(cartouche()).toHaveTextContent('Dealer bêbado+'))
+    expect(cartouche()).toHaveTextContent('2 rodadas · A Rocha')
+    await userEvent.click(await screen.findByRole('button', { name: 'Ler a regra em jogo' }))
+    expect(panel()).toHaveAccessibleName('Dealer bêbado+')
+    expect(panel()).toHaveTextContent('Melhorada: vale nesta rodada e na seguinte.')
+    expect(sceneOf()!.world.cards.get(READ_KEY)?.code).toBe('blackjack.drunk_dealer+')
+    drunk.unmount()
+    await table(at('plus_gala_rival', 4))
+    const tag = await target('seat-1')
+    expect(tag).toHaveAccessibleName('A Rocha: ler Rodada de gala+')
+    await userEvent.click(tag)
+    expect(panel()).toHaveAccessibleName('Rodada de gala+')
+    expect(panel()).toHaveTextContent('Melhorada: paga 3 para 1.')
+  })
+
+  it("draws the improved cards' faces in a run's fight only", async () => {
+    const fight = { view: story('elite')[0]!, onLeave: vi.fn() }
+    const inRun = await table(at('plus_gala_mine', 2), { run: fight })
+    expect(h.art().at(-1)).toMatchObject({ plus: true })
+    inRun.unmount()
+    await table(at('gala_win', 6))
+    expect(h.art().at(-1)).toMatchObject({ plus: false })
   })
 
   it('with none on, there is no rule to read', async () => {

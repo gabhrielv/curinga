@@ -116,8 +116,11 @@ export interface HandOutcomeView {
 export interface SeatOutcomeView {
   seat: number
   bet: number | null
+  /** Everything the round made for the seat, `bonus` included. */
   delta: number
   hands: HandOutcomeView[]
+  /** The extra bet its Carta amaldiçoada+ won, the dealer holding the marked card (0 without it). */
+  bonus: number
 }
 
 /** The public outcome of the round that just settled (the server opens the next one at once). */

@@ -13,7 +13,7 @@ import { burst } from '../../kit/scene/effects'
 import type { CardObj } from '../../kit/scene/world'
 import { LABEL } from './labels'
 import { COLLECTIVE, EVENT, marksOf, rulesOf } from './model'
-import { cardOf, chaosKey, downQ, shoeTop, STAKE_KEY, stakePose } from './place'
+import { cardOf, chaosKey, downQ, SHOE_YAW, shoeTop, STAKE_KEY, stakePose } from './place'
 import { arcPoints, type DrunkVariant, type PrintLines, printLines } from './print'
 import type { Stage } from './stage'
 
@@ -197,7 +197,7 @@ export async function stake(st: Stage, id: string): Promise<void> {
   const c = st.c, w = st.w, m = st.model
   m.stake = id
   const o = cardOf(w, STAKE_KEY, id, true)
-  o.p = shoeTop(c); o.q = downQ(-0.32); o.s = 0.85; o.vis = true
+  o.p = shoeTop(c); o.q = downQ(SHOE_YAW); o.s = 0.85; o.vis = true
   st.relayout(0.4, new Set([STAKE_KEY]))
   await st.done(st.moveCard(o, stakePose(c), { dur: 0.7, arc: 0.8, spin: 2.2, onStart: () => sample('card-slide', 0.5) }))
   st.track(gsap.to(o, { mint: 0.5, duration: 0.5 }))

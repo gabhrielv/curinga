@@ -12,7 +12,7 @@ describe('tierFor', () => {
   })
 
   it('uses the seat delta over the initial bet for split hands with mixed results', () => {
-    const split: SeatOutcomeView = { seat: 0, bet: 10, delta: 0, hands: [
+    const split: SeatOutcomeView = { seat: 0, bet: 10, delta: 0, bonus: 0, hands: [
       { cards: ['8S', 'TD'], bet: 10, total: 18, outcome: 'win', cursed: false, cursed_at: null, delta: 10, doubled: false, toll: 0, joker_values: [], refund: 0, multiplier: 1 },
       { cards: ['8H', '9C'], bet: 10, total: 17, outcome: 'lose', cursed: false, cursed_at: null, delta: -10, doubled: false, toll: 0, joker_values: [], refund: 0, multiplier: 1 }] }
     expect(tierFor(split)).toEqual({ tier: 0, blackjack: false })

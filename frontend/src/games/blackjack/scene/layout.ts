@@ -119,9 +119,10 @@ export interface Layout {
   turnBottomSplit: number
   tray: { den: TrayDen; p: Vec2 }[]
   balance: Vec2
-  /** My chaos cards lie face up beside my hand (`stack`), or in the middle of my band while no cards of
-   * mine are down (`stackBet`): their size, and how far each lies under the last. */
+  /** My chaos cards lie face up beside my hand (`stack`, clear of what I have, "Você tem 18/8"; `stackSplit`
+   * beside two hands or more), or in the middle of my band while no cards of mine are down (`stackBet`): their size, and how far each lies under the last. */
   stack: Vec2
+  stackSplit: Vec2
   stackBet: Vec2
   stackS: number
   stackStep: number
@@ -207,12 +208,12 @@ export function compose(size: Size, seats: number, me: number): Layout {
     turnBottomSplit: (H - (meY - meH / 2) + 6 + 12) * s,
     tray: TRAY_DENS.map((den, k) => ({ den, p: P(27 + k * 43, H - 31) })),
     balance: P(40, barTop - 30),
-    stack: P(120, meY - 2), stackBet: P(214, meY - 2), stackS: l(1.24, 1.36), stackStep: l(0.5, 0.56),
+    stack: P(135, meY - 2), stackSplit: P(120, meY - 2), stackBet: P(214, meY - 2), stackS: l(1.24, 1.36), stackStep: l(0.5, 0.56),
     read: { top: plateY + 16, bot: meTop - 6 },
     stake: besideBox ? { at: P(boxLeft + 24, boxTop + 40), s: 0.95 } : { at: P(boxLeft + 32, boxTop + 48), s: 1.3 },
     objects: {
       flag: P(351, meY - l(18, 24)), blade: P(337, meY + l(22, 36)),
-      coupe: P(350, meY + l(38, 58)), mirror: P(298, meY + l(38, 58)),
+      coupe: P(350, meY + l(38, 58)), mirror: P(310, meY + l(38, 58)),
     },
     mini: [P(301, meTop - 14), P(327, meTop - 14), P(353, meTop - 14)], miniR: MINI_R,
     row: { x: X(168), z: Z(meTop - 8 - (CARD_L * S.out * PX) / 2), sc: S.out, l: -(TABLE_A - 0.05 * Lc) + 0.24 + (Lc / 2) * Math.cos(0.5) + (Wc / 2) * Math.sin(0.5) + 0.06, r: X(301) - MINI_R - 0.1 },

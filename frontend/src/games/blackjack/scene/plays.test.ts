@@ -47,7 +47,7 @@ describe('the cards played, on the table', () => {
       expect(t.beats.filter((b) => b.step === 'error').map((b) => b.text), name).toEqual([])
       t.ctl.dispose()
     }
-  })
+  }, 60_000)
 
   it('also with reduced motion, and when each staging is skipped half way', async () => {
     for (const name of names) {

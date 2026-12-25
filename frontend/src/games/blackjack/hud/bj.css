@@ -95,12 +95,17 @@
 .bj-read p { margin: 0; }
 .bj-read-name { font-family: var(--font-display); font-weight: 400; color: var(--color-chaos-mint); font-size: 1.35rem; line-height: 1.1; }
 .bj-read-rule { color: var(--color-chaos-text); font-size: 1.06rem; line-height: 1.32; text-wrap: pretty; }
+.bj-read-up { font-weight: 600; color: var(--color-chaos-mint); }
 .bj-read-why { color: var(--color-chaos-mint); font-size: .94rem; line-height: 1.25; }
 .bj-read-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 4px; }
 .bj-read-row .bj-btn { min-height: 44px; font-size: 1rem; font-variant-numeric: tabular-nums; }
 .bj-read-row[data-plates="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bj-read-row[data-plates="2"] .bj-btn.mint { font-size: .84rem; padding: 0 2px; }
 .bj-read-row[data-plates="2"] .bj-read-close { grid-column: 1 / -1; }
+/* the seven limits of the Limite móvel+: three to a row, Guardar beside the last */
+.bj-read-row[data-plates="7"] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.bj-read-row[data-plates="7"] .bj-btn { padding: 0 2px; }
+.bj-read-row[data-plates="7"] .bj-read-close { grid-column: span 2; }
 /* which of my hands: over them, a plate each, three to a row */
 .bj-read[data-ask] { left: 50%; right: auto; transform: translateX(-50%); width: min(272px, calc(100% - 100px)); text-align: center; gap: 4px; padding: 8px 10px 10px; }
 .bj-read[data-ask] .bj-read-name { font-size: 1.1rem; }

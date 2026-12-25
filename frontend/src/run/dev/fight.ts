@@ -12,6 +12,8 @@ export const LEAVE = { label: 'Ver a conta', onLeave: leave }
 /** The bosses of the recorded fights; anything else is an elite. */
 const BOSS: Record<string, string> = { duel_peek: 'A Cartomante', duel_gift: 'O Barão', duel_lava: 'O Coveiro', duel_grandmaster: 'O Grão-Mestre' }
 export const isDuel = (scenario: string) => scenario.startsWith('duel')
+/** Recorded in a run: its fights, and its improved cards (plus_…). */
+export const inRun = (scenario: string) => isDuel(scenario) || scenario.startsWith('plus_')
 export const rivalOf = (scenario: string): string | undefined => BOSS[scenario]
 const RUNS = { elite: { view: story('elite')[0]!, onLeave: leave }, boss: { view: story('boss_lost')[0]!, onLeave: leave } }
 export const runOf = (scenario: string) => RUNS[rivalOf(scenario) ? 'boss' : 'elite']

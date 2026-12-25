@@ -1180,8 +1180,8 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
       My balance line names only the hand in play: "Mão 2 de 4 · 15";
     - **a bot's split** after its card: its tag says "Divide livre" when the two cards differ.
   - **Carta virada:**
-    - a small **brass peek mirror** by my circle at (298, my centre + 38 to 58), 0.7 times; it
-      glints (a lens) when it lands and when the hole card shows;
+    - a small **brass peek mirror** by my circle at (310, my centre + 38 to 58), clear of a third card,
+      0.7 times; it glints (a lens) when it lands and when the hole card shows;
     - **for my eyes only:** the hole card stays down, its back **frosted glass**, dark green with the
       face showing through in mint; a mint burst, the glint, and the cartouche's line "Só você vê a
       carta escondida". On the crupiê's turn the glass clears, then it turns;
@@ -1202,9 +1202,26 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     - **its index clicks** to what it counts after every card of its hand, one value at a time
       (0.06 s a step, a click and a tick, a flash of light), then a small mint burst.
   - **Reduced motion:** objects appear and leave in place, the flag never waves, the blade jumps home, the fan and the plates land at once, the index shows its value.
-  - **The upgraded cards** (the run's, F4; in the mockup's group "Melhoradas"): the chaos back
-    takes a gold filet and an engraved "+" in two corners; the panel's name carries a gold
-    "+" and the upgrade's text in mint under the normal one. **Not on this table until F4.**
+  - **A run's improved cards ("+")** (mockup's group "Melhoradas"; only a run deals them, so a room's
+    atlas does not paint them): the face has a gold filet, a "+" by the name and the improvement's two
+    lines; the chaos back has the filet and a "+" in two corners. The name says "Seguro+" everywhere
+    (panel, tag, cartouche, messages, live region), the figure a card leaves on a medallion has a small
+    "+" beside it, and the panel adds "Melhorada: ..." in mint after the rule. What each does here:
+    - **Limite móvel+:** seven plates, 19 to 25, three to a row with only the number, Guardar beside
+      the last; a screen reader hears "Limite 23".
+    - **Dealer bêbado+:** the cartouche counts "2 rodadas"; the whisky and the mint rule stay for the next.
+    - **Carta virada+:** after the hole card, **the shoe's next card** slides half out of the shoe
+      toward me, 0.42 units along it and over its lip, behind the same frosted glass (for my eyes only);
+      the message says "Próxima do sapato: 7 de ouros". Whoever draws next, it is that very card that
+      flies, its glass clearing as it goes. Nobody drew it: it slides back at the sweep.
+    - **Rodada de gala+:** the win is paid in three stacks, 0.6 s apart.
+    - **Carta amaldiçoada+:** with the marked card on the crupiê, one bet more comes from the bank straight
+      to my balance after my hands' rungs, "Marcada no dealer: +50 para você"; another's is a
+      second line on their tag, after their result. It never makes a lost hand look won.
+    - **Seguro+:** the first card taken back says "Seguro: ainda vale mais uma vez".
+    - **Curinga+:** the jester stays on the medallion until the second joker is out.
+    - **Regra dos cinco+, Bandeira branca+, Divisão livre+:** staged as the plain ones; a hand from a split
+      says why it cannot be given up.
 - **The Draft's card:**
   - **the Draft's stake** (once, in the middle third: rounds 4 to 6 of 10, 6 to 10 of 15, 7 to
     13 of 20): a card leaves the shoe spinning (0.7 s)
@@ -1217,7 +1234,8 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
 - **The cards on my own turn** (rules version 10; mockup `21-motor`, scenes `N-*`; approved
   23/12/2026). The px are of the 390 px stage, the two values 390 × 633 and 390 × 844.
   - **My cards on the felt:** face up, never a face-down stack: scale 1.24 to 1.36 (43 to 47 px
-    wide), centred at (120, my cards' centre − 2), or at x 214 while no cards of mine are down.
+    wide), centred at (135, my cards' centre − 2), clear of "Você tem 18/8"; at x 120 beside a
+    split's hands, or at x 214 while no cards of mine are down.
     Two or three cascade toward me, 0.5 to 0.56 units apart (closing up past two), so every
     figure shows. On my turn the playable ones take mint (0.55) and a soft mint light (0.16).
   - **The card faces:** a figure at 82%, the name in Limelight on up to two lines (48 to 54 px of

@@ -3,6 +3,7 @@
  * evaluates no hand: every total, every outcome and everything I may do is the view's. */
 
 import type { BlackjackView, HandView } from '../../../net/protocol'
+import { baseId, playedId } from '../../kit/cardId'
 import type { DrunkVariant, PrintMarks, PrintRules } from './print'
 
 /** A seat's name and, for a bot, its personality (the medallion's tone). */
@@ -62,7 +63,7 @@ export interface SeatModel {
   /** Chaos cards it holds (the count; mine are drawn as cards). */
   chaos: number
   /** The individual cards it played whose effect lasts, in order (its medallion shows the last one's
-   * figure). None for the seat at the foot, whose circle and objects show them. */
+   * figure), an improved one with its "+". None for the seat at the foot, whose circle and objects show them. */
   marks: string[]
 }
 
@@ -85,6 +86,8 @@ export interface TableModel {
   cursed: boolean
   phase: BlackjackView['phase']
   round: number
+  /** My Carta virada+: the shoe's next card, for my eyes only, until anybody draws it. */
+  next: string | null
   /** Whose decision it is: a place and its hand. */
   turn: { place: number; hand: number } | null
   /** My chaos cards, face up by my hand. */
@@ -115,7 +118,7 @@ const LASTING: ReadonlySet<string> = new Set([EVENT.gala, EVENT.free, EVENT.face
 
 /** The figures on a seat's medallion: its lasting cards, the joker's only while one is due. */
 export const marksLeft = (played: readonly string[], hands: readonly Pick<HandModel, 'jokersDue'>[]): string[] =>
-  played.filter((id) => LASTING.has(id) && (id !== EVENT.joker || hands.some((h) => h.jokersDue > 0)))
+  played.filter((id) => LASTING.has(baseId(id)) && (baseId(id) !== EVENT.joker || hands.some((h) => h.jokersDue > 0)))
 
 /** What the foot's own cards left at its circle this round. */
 export function rulesOf(view: BlackjackView, foot: number): TableRules {
@@ -171,7 +174,7 @@ export function modelOf(view: BlackjackView, seat: number | null, info: readonly
       seat: s.seat, place, name: info[s.seat]?.name ?? `#${s.seat + 1}`, style: info[s.seat]?.style ?? null,
       chips: s.chips, bet: ended ? null : s.bet, eliminated: s.eliminated, hands,
       chaos: s.eliminated ? 0 : mine ? (view.you?.chaos_hand.length ?? 0) : s.chaos_hand_size,
-      marks: ended || place === 0 ? [] : marksLeft(view.plays.filter((p) => p.owner === s.seat).map((p) => p.id), hands),
+      marks: ended || place === 0 ? [] : marksLeft(view.plays.filter((p) => p.owner === s.seat).map(playedId), hands),
     }
   })
   const active = (id: string) => view.events.active.find((e) => e.id === id)
@@ -189,6 +192,7 @@ export function modelOf(view: BlackjackView, seat: number | null, info: readonly
     drunk: variant === 'hit_to_18' || variant === 'stand_on_15' ? variant : null,
     moving: Boolean(active(EVENT.moving)), cursed: Boolean(active(EVENT.cursed)),
     phase: view.phase, round: view.round, turn,
+    next: view.phase === 'playing' ? (view.you?.next_card ?? null) : null,
     myChaos: spectator ? [] : [...(view.you?.chaos_hand ?? [])],
     playable: view.you?.legal.includes('play_card') ? [...view.you.playable_cards] : [],
     // once the match is over the Draft's card has gone to whoever took it

@@ -12,7 +12,7 @@
  *   &table=1       the room's engine table itself (its HUD, the bar, my cards, the reading panel) on the view, its
  *     deadlines 20 s from each view, the intents it sends in the console; → stages the next view
  *   &table=1&dom=1 the desktop's DOM table (and a phone's without WebGL 2) on the same views
- *   a duel (s=duel…) is a run's fight, with its pause: what I decide there stages the next view when it is what
+ *   a duel (s=duel…) is a run's fight, with its pause, and so are its improved cards (s=plus_…): what I decide there stages the next view when it is what
  *     the fixture did, and leaving is told in the console
  *   window.__bjReady says the first frame is there; window.__bjPlay(i) stages the views up to i, one after
  *   the other; window.__bjIdle() says nothing plays; window.__bjBeats() lists the moments staged so far,
@@ -25,7 +25,7 @@ import type { ActionPayload } from '../../../net/protocol'
 import { paintArt } from '../../kit/render/art'
 import { TableRenderer } from '../../kit/render/Renderer'
 import { useRewardStore } from '../../../rewards/store'
-import { isDuel, LEAVE, runOf, stepOf } from '../../../run/dev/fight'
+import { inRun, LEAVE, runOf, stepOf } from '../../../run/dev/fight'
 import { BlackjackEngineTable } from '../BlackjackEngineTable'
 import { BlackjackTable } from '../BlackjackTable'
 import { BlackjackScene } from '../scene/BlackjackScene'
@@ -84,7 +84,7 @@ function DevTable() {
     console.info('intent', action)
     if (fight && scenario.steps[at + 1] === stepOf(scenario.seat ?? 0, action)) step(at + 1)
   }
-  const fight = isDuel(name)
+  const fight = inRun(name)
   const table = { view, names, onAction, ...(fight ? { run: runOf(name), leave: view.phase === 'over' ? LEAVE : undefined } : { deadlines }) }
   if (dom) return <div className="mx-auto max-w-5xl p-4"><BlackjackTable {...table} rewards /></div>
   return <BlackjackEngineTable {...table} chaos={name !== 'events_off'} />
@@ -117,7 +117,7 @@ function DevScene() {
     let auto: ReturnType<typeof setInterval> | null = null
     let paused = false
     let renderer: TableRenderer
-    try { renderer = new TableRenderer(cv, { art: () => paintArt(cardFaces(t), { cardStyle: 'jumbo', tokens: true, cols: 12, jokers: true }) }) } catch { return }
+    try { renderer = new TableRenderer(cv, { art: () => paintArt(cardFaces(t), { cardStyle: 'jumbo', tokens: true, cols: 12, jokers: true, plus: inRun(name) }) }) } catch { return }
     const format = (n: number) => new Intl.NumberFormat(i18n.language).format(n)
     const seats = NAMES.slice(0, views[0]!.seats.length)
     const words = makeWords(t, format, (seat) => seats[seat]?.name ?? `#${seat + 1}`)
