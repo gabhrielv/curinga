@@ -81,15 +81,17 @@ All values are `@theme` variables, so Tailwind exposes them as `bg-*`, `text-*`,
 ### Paper and ink (the run's desk and the pause of its fights only, §13)
 | Token | Hex | Role |
 |---|---|---|
-| `paper` | `#f0cc92` | The darkest paper text may lie on; the paper itself is a texture, `#fad59f` at its middle |
+| `paper` / `paper-worn` | `#eec485` / `#d6ab6e` | The darkest patch of paper text may lie on, and O Agiota's worn one; the paper itself is a texture, `#fad59f` at its middle |
 | `ink` | `#2a1512` | Everything read on paper, the debt while it is safe |
 | `ink-soft` | `#553a2e` | Labels and asides on paper |
 | `ink-line` | `#1a1038` | What the pen draws: my path, a strike, the signature |
-| `blood` | `#a30f1f` | Headings on paper, elites, the boss's name, common wax, the debt in danger |
+| `blood` / `blood-worn` | `#a30f1f` / `#8b0b18` | The second on O Agiota's paper. Headings on paper, elites, the boss's name, common wax, the debt in danger |
 | `wax-rare` / `wax-legend` | `#173563` / `#a06a07` | A deal's figure in its wax colour (figures only, never text) |
 | `leather-text` | `#ecd9b4` | Text on a ledger's cover |
+| `cover-brass` / `cover-silver` | `#e2bd62` / `#dfe2e2` | Numbers and names stamped on a cover: brass on A Casa and O Agiota, silver on O Banco and A Sociedade |
+| `cover-casa` / `-banco` / `-sociedade` / `-agiota` | `#4b2d1e` / `#354832` / `#443e39` / `#3f4c51` | The lightest patch of each cover, to measure text against |
 
-These join `@theme` with the desk's first build task, and their pairs join `contrast.test.ts`.
+Measured on the pictures themselves (the 5% darkest of a page, the 5% lightest of a cover). O Agiota's cover was darkened until brass passed on it.
 
 ### Verified contrast (WCAG 2.2, enforced by `design/contrast.test.ts`)
 
@@ -104,6 +106,10 @@ These join `@theme` with the desk's first build task, and their pairs join `cont
 | chaos-mint / chaos-text on chaos-ink | 14.7 / 18.1 |
 | ceremony on boss, boss on ceremony | 12.8 |
 | card-red / card-black on card | 5.8 / 17.6 |
+| ink / ink-soft / ink-line / blood on paper | 10.6 / 6.3 / 11.0 / 4.9 |
+| ink / ink-soft / ink-line / blood-worn on paper-worn | 8.2 / 4.9 / 8.4 / 4.6 |
+| leather-text on the four covers | 6.4 at least |
+| cover-brass on casa / agiota, cover-silver on banco / sociedade | 6.9 / 4.9, 7.6 / 8.1 |
 
 Every pair clears AA 4.5:1. `ivory-dim` is never used on `felt` itself (only on `felt-edge`).
 The grain sits under every plate and is too faint to move these ratios.

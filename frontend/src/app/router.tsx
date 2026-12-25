@@ -24,6 +24,7 @@ export const routes: RouteObject[] = [
         { path: '/dev/poker', lazy: async () => ({ Component: (await import('../games/poker/dev/DevPoker')).DevPoker }) },
         { path: '/dev/blackjack', lazy: async () => ({ Component: (await import('../games/blackjack/dev/DevBlackjack')).DevBlackjack }) },
         { path: '/dev/chess', lazy: async () => ({ Component: (await import('../games/chess/dev/DevChess')).DevChess }) },
+        { path: '/dev/run', lazy: async () => ({ Component: (await import('../run/dev/DevRun')).DevRun }) },
       ]
     : []),
 ]

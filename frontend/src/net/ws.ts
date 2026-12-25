@@ -34,7 +34,7 @@ export function defaultWsUrl(): string {
   return `${scheme}://${window.location.host}/ws`
 }
 
-/** One WebSocket per room page. Reconnects with backoff and re-joins the room. */
+/** One WebSocket per page of a room or of a run. Reconnects with backoff, and joins again each time. */
 export class RoomSocket {
   private socket: SocketLike | null = null
   private attempt = 0
@@ -43,7 +43,7 @@ export class RoomSocket {
   private timer: ReturnType<typeof setTimeout> | null = null
   private heartbeat: ReturnType<typeof setInterval> | null = null
   private readonly url: string
-  private readonly token: string
+  private readonly hello: ClientMessage
   private readonly factory: SocketFactory
   private readonly onMessage: (msg: ServerMessage) => void
   private readonly onStatus: (status: SocketStatus, closeCode?: number) => void
@@ -51,7 +51,8 @@ export class RoomSocket {
 
   constructor(opts: {
     url: string
-    token: string
+    /** What it says as soon as it opens, on every connection: which room, or my run. */
+    hello: ClientMessage
     factory?: SocketFactory
     onMessage: (msg: ServerMessage) => void
     onStatus: (status: SocketStatus, closeCode?: number) => void
@@ -63,7 +64,7 @@ export class RoomSocket {
     checkSession?: () => Promise<boolean>
   }) {
     this.url = opts.url
-    this.token = opts.token
+    this.hello = opts.hello
     this.factory = opts.factory ?? ((url) => new WebSocket(url) as unknown as SocketLike)
     this.onMessage = opts.onMessage
     this.onStatus = opts.onStatus
@@ -116,7 +117,7 @@ export class RoomSocket {
       openedAt = Date.now()
       this.unopened = 0
       this.onStatus('open')
-      socket.send(JSON.stringify({ type: 'join_room', token: this.token } satisfies ClientMessage))
+      socket.send(JSON.stringify(this.hello))
       this.stopHeartbeat()
       this.heartbeat = setInterval(() => this.send({ type: 'ping' }), HEARTBEAT_MS)
     }
