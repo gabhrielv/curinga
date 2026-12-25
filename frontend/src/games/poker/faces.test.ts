@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 import { ATLAS, paintArt } from '../kit/render/art'
-import { ATLAS_COLS, CHAOS_CARDS, cardFaces, cellOf, pokerArt } from './faces'
+import { ATLAS_COLS, CHAOS_CARDS, cardFaces, cellOf, pokerArt, RUN_ATLAS_COLS } from './faces'
 
 vi.mock('../kit/render/art', async (real) => ({ ...(await real<typeof import('../kit/render/art')>()), paintArt: vi.fn() }))
 
@@ -29,5 +29,12 @@ describe("the poker's chaos faces", () => {
     expect(ATLAS_COLS * ATLAS.rows).toBeGreaterThan(cellOf('poker.step_up'))
     await pokerArt(t)
     expect(paintArt).toHaveBeenCalledWith(cardFaces(t), { cols: 9 })
+  })
+
+  it("a run's atlas is 11 cells across and has the improved cards", async () => {
+    expect(RUN_ATLAS_COLS * ATLAS.rows).toBeGreaterThan(cellOf('poker.step_up+'))
+    expect(cardFaces(t)[4]!.up).toEqual(['poker.table.face.swap.up1', 'poker.table.face.swap.up2'])
+    await pokerArt(t, true)
+    expect(paintArt).toHaveBeenLastCalledWith(cardFaces(t), { cols: 11, plus: true })
   })
 })

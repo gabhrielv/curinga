@@ -13,7 +13,8 @@ import { stagingFor } from './cards'
 import { Cartouche, type Notice } from './cards/Cartouche'
 import { type Choice, choiceOf, choiceOfOffers, openPick, type Pick, toggle } from './cards/chooser'
 import { STAGE_SECONDS } from './cards/common'
-import { baseOf, capital, cardWords } from './cards/deck'
+import { baseId } from '../kit/cardId'
+import { capital, cardWords } from './cards/deck'
 import { Hand } from './cards/Hand'
 import { Marks } from './cards/Marks'
 import { Offers } from './cards/Offers'
@@ -460,7 +461,7 @@ export function ChessTable(props: ChessTableProps) {
   /** What the cartouche says before the chaos on the table: what is asked of me, the changed piece I touched, or
    * the card just played. */
   const notice = ((): Notice | null => {
-    const event = (id: string, part: string) => `events.${baseOf(id)}.${part}`
+    const event = (id: string, part: string) => `events.${baseId(id)}.${part}`
     if (d.over) return null
     if (picking) return { name: cardWords(t, picking.id).name, line: t(event(picking.id, 'ask'), { count: picking.pick.count }) }
     if (offers.length) return { name: offering, line: t('chess.offers.ask') }

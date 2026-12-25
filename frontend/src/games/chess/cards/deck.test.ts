@@ -54,7 +54,7 @@ describe('an upgraded card', () => {
     for (const { id } of DECK) {
       expect(cardWords(t, id).rule).toBe(`events.${id}.rule`)
       expect(cardWords(t, `${id}+`)).toEqual({
-        name: `events.${id}.name+`, short: `events.${id}.short+`, line: `events.${id}.line`, rule: `events.${id}.rule events.${id}.up`,
+        name: `events.${id}.name+`, short: `events.${id}.short+`, line: `events.${id}.up`, rule: `events.${id}.rule events.${id}.up`,
       })
       expect(figureOf(`${id}+`)).toBe(figureOf(id))
     }

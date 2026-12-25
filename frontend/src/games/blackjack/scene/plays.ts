@@ -16,7 +16,7 @@ import { handLabel } from './labels'
 import { COLLECTIVE, EVENT, handModel, marksLeft } from './model'
 import { dealerKey, downQ, frosted, handKey, pickPose, shoeTop, yawQ } from './place'
 import type { Stage } from './stage'
-import { baseId } from './why'
+import { baseId } from '../../kit/cardId'
 
 /** Whether a round was settled between two views. */
 const settled = (prev: BlackjackView, next: BlackjackView): boolean => next.last_round !== null && next.last_round.round !== prev.last_round?.round

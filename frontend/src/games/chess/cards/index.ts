@@ -3,7 +3,7 @@
 
 import { GROUND } from '../scene/state'
 import { COMMON, type Staging } from './common'
-import { baseOf } from './deck'
+import { baseId } from '../../kit/cardId'
 
 const STAGINGS: Record<string, Partial<Staging>> = {
   'chess.lava': { ground: GROUND.lavaNext },
@@ -15,4 +15,4 @@ const STAGINGS: Record<string, Partial<Staging>> = {
   'chess.haste': { colors: { dark: [0.215, 0.026, 0.050], light: [0.93, 0.47, 0.17] } },
 }
 
-export const stagingFor = (id: string): Staging => ({ ...COMMON, ...STAGINGS[baseOf(id)] })
+export const stagingFor = (id: string): Staging => ({ ...COMMON, ...STAGINGS[baseId(id)] })

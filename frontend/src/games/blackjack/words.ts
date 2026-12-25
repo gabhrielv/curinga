@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next'
 import type { ChaosFace, ChaosFigure } from '../kit/render/art'
 import type { LiveEvent, Words } from './scene/labels'
 import { CHAOS_IDS } from './scene/model'
-import { baseId } from './scene/why'
+import { baseId } from '../kit/cardId'
 
 const FIGURES: ChaosFigure[] = ['moving', 'cursed', 'drunk', 'insure', 'coupe', 'flag', 'blade', 'mirror', 'fan', 'jester']
 
@@ -10,7 +10,7 @@ const FIGURES: ChaosFigure[] = ['moving', 'cursed', 'drunk', 'insure', 'coupe', 
 export function cardFaces(t: TFunction): ChaosFace[] {
   return CHAOS_IDS.map((id, i) => {
     const key = `blackjack.table.face.${id.replace('blackjack.', '')}`
-    return { id, figure: FIGURES[i]!, name: t(`${key}.name`), desc: [t(`${key}.line1`), t(`${key}.line2`)] }
+    return { id, figure: FIGURES[i]!, name: t(`${key}.name`), desc: [t(`${key}.line1`), t(`${key}.line2`)], up: [t(`${key}.up1`), t(`${key}.up2`)] }
   })
 }
 

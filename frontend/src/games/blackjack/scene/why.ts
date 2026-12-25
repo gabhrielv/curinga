@@ -3,14 +3,13 @@
  * refuse one (backend/app/engine/blackjack/plays.py `_allowed`). */
 
 import type { BlackjackView } from '../../../net/protocol'
+import { baseId } from '../../kit/cardId'
 import { EVENT } from './model'
 
 /** Each is an i18n key under `blackjack.table.why`. */
 export type Why = 'turn' | 'insurance' | 'bust' | 'once' | 'limit' | 'drunk' | 'cursed' | 'firstTwo' | 'fourHands' | 'chips' | 'noHand'
 
 const COLLECTIVE: Record<string, Why> = { [EVENT.moving]: 'limit', [EVENT.drunk]: 'drunk', [EVENT.cursed]: 'cursed' }
-/** An upgraded card's id is its base's with a "+". */
-export const baseId = (id: string): string => id.replace(/\+$/, '')
 
 export function whyNot(view: BlackjackView, index: number): Why | null {
   const you = view.you, id = baseId(you?.chaos_hand[index] ?? '')
