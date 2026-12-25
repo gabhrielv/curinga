@@ -232,6 +232,8 @@ def test_i_ask_see_two_and_keep_one() -> None:
 def test_an_open_offer_blocks_hit_and_stand() -> None:
     state = act(bets(rig(fight(), "TS TC TD 4S 9C 7D")), "ask_card")
     assert R.legal_actions(state, 0) == ("take_card",)
+    held = hold(state, 0, FACE_UP)
+    assert R.view(held, 0)["you"]["playable_cards"] == []
     for kind in ("hit", "stand", "double", "ask_card", "play_card"):
         assert refused(state, kind) == "ILLEGAL_ACTION"
     assert act(state, "timeout").seats[0].chaos_hand == (house(state).offer[0],)

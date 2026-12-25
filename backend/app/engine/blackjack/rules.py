@@ -977,11 +977,12 @@ class BlackjackRules:
         }
         if seat is not None and 0 <= seat < len(state.seats):
             me = state.seats[seat]
+            choosing = self.owes(state, seat) and state.house is not None and state.house.offer
             view["you"] = {
                 "seat": seat,
                 "chaos_hand": list(me.chaos_hand),
                 "legal": list(self.legal_actions(state, seat)),
-                "playable_cards": list(self.playable_indices(state, seat)),
+                "playable_cards": [] if choosing else list(self.playable_indices(state, seat)),
                 "needs": [plays.needs(self, state, seat, i) for i in range(len(me.chaos_hand))],
                 "next_card": plays.next_card(state, seat),
                 "bet_limits": {
