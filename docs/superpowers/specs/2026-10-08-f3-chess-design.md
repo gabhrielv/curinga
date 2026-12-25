@@ -15,7 +15,7 @@ Jogar xadrez com um amigo ou contra a IA numa sala por link, com três cartas de
 
 | # | Pergunta | Decisão |
 |---|---|---|
-| 1 | Forma da IA | **3 níveis** escolhidos pelo dono: Iniciante, Clube, Forte. |
+| 1 | Forma da IA | **3 níveis** escolhidos pelo dono: Iniciante, Clube, Forte. Desde 25/12/2026 são 4: o Casual, entre os dois primeiros. |
 | 2 | Cérebro da IA | **Híbrido:** o Stockfish (binário local, subprocesso) joga as posições limpas; a **nossa IA** (minimax) joga qualquer posição com caos. |
 | 3 | Arquitetura do motor | **Um gerador só, peças por "átomos de movimento"**; a nossa IA usa o mesmo gerador. |
 | 4 | Frequência do caos | **Mais lento + abertura limpa:** sem sorteio nas 5 primeiras fronteiras, depois a rampa sobe 5% por fronteira (~6 eventos em 40 lances). |
@@ -520,7 +520,7 @@ Cada degrau soma um momento próprio aos de baixo. Os comuns já são cheios.
 
 ## 11. Critérios de aceite da F3
 
-1. Uma sala joga xadrez até o fim, com um amigo ou com a IA nos 3 níveis, no desktop e no celular, com o caos ligado e desligado e nos 4 relógios.
+1. Uma sala joga xadrez até o fim, com um amigo ou com a IA nos 4 níveis, no desktop e no celular, com o caos ligado e desligado e nos 4 relógios.
 2. O perft bate 100% com o python-chess, e a mesma seed com o mesmo log reproduz a partida (propriedade).
 3. A Névoa só vaza o que os lances legais vazam, e nenhuma visão vaza informação oculta (adversariais).
 4. Um reinício da API não perde a partida, e o relógio retoma.

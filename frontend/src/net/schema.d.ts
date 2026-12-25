@@ -292,7 +292,7 @@ export interface components {
              * @default club
              * @enum {string}
              */
-            ai_level: "beginner" | "club" | "strong";
+            ai_level: "beginner" | "casual" | "club" | "strong";
             /**
              * Chosen Events
              * @default []

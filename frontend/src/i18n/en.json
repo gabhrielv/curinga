@@ -984,6 +984,7 @@
     "thinking": "thinking",
     "levels": {
       "beginner": "Beginner",
+      "casual": "Casual",
       "club": "Club",
       "strong": "Strong"
     },
