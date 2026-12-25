@@ -26,7 +26,7 @@ from app.engine.run.signed import (
 )
 from app.engine.run.state import FightReport, RunPhase, RunState, Stop, StopKind
 
-DEFEAT = (10_000, 15_000, 20_000)  # by act
+DEFEAT = (15_000, 20_000, 25_000)  # by act
 PAYS: Mapping[StopKind, tuple[int, int]] = {"fight": (4000, 6000), "elite": (8000, 10_000)}
 Line = dict[str, Any]
 

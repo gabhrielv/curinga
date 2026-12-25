@@ -11,6 +11,7 @@ from sqlalchemy import update
 
 from app.db.models import Match, MatchAction, User
 from app.engine.run.fight import fight_seed
+from app.engine.run.settlement import DEFEAT
 from app.engine.run.state import RunPhase, RunState
 from app.services.matches import MatchService
 from app.services.recovery import recover
@@ -136,7 +137,7 @@ async def test_a_match_that_ended_without_its_settlement_is_settled_on_return_on
     for service in (later(runs), later(runs)):  # and once only, however often I come back
         conn = await join(service, ana)
         view = heard(conn)[0]["view"]
-        assert (view["debt"], view["settled"]["result"]) == (10_000, "lose")
+        assert (view["debt"], view["settled"]["result"]) == (DEFEAT[0], "lose")
     row, log, fights = await stored(app, host)
     assert len(log) == 3 and [fight.status for fight in fights] == ["finished"]
 

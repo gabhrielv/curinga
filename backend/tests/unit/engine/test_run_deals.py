@@ -155,11 +155,11 @@ def test_cofre_gives_a_tenth_up_to_3000() -> None:
 
 
 def test_casca_grossa_halves_the_first_defeat_of_each_act() -> None:
-    skin, harsher = BENEFITS["thick_skin"], PRICES["loss_2000"]
+    skin, harsher = BENEFITS["thick_skin"], PRICES["loss_1500"]
     assert skin.loss(make_run(), FIGHT, 10_000) == -5000
     assert skin.loss(make_run(defeats_in_act=1), FIGHT, 10_000) == 0
     # what another deal adds is worked out from the act's own sum too, never from the half
-    assert harsher.loss(make_run(), FIGHT, 10_000) == 2000
+    assert harsher.loss(make_run(), FIGHT, 10_000) == 1500
 
 
 def test_revanche_frees_two_cards_in_the_next_fight_only() -> None:
@@ -204,7 +204,7 @@ PRICE_ROWS: list[tuple[str, Check, object]] = [
     ("step_1_nothing", lambda p: worths(fought(p)), with_step(1, 0)),
     ("step_10_nothing", lambda p: worths(fought(p)), with_step(10, 0)),
     ("middle_steps", lambda p: worths(fought(p)), [1000] * 3 + [700] * 3 + [1000] * 4),
-    ("loss_2000", lambda p: p.loss(make_run(), FIGHT, 10_000), 2000),
+    ("loss_1500", lambda p: p.loss(make_run(), FIGHT, 10_000), 1500),
     (
         "loss_elite_4000",
         lambda p: [p.loss(make_run(), stop, 10_000) for stop in (FIGHT, ELITE)],

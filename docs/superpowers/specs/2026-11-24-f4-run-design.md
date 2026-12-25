@@ -102,7 +102,7 @@ A dívida nunca fica abaixo de zero: o que sobraria se perde.
 |---|---|---|
 | **Vencer** | completa a régua e dá a recompensa (§6) | **a dívida volta a 0**, e a recompensa do boss |
 | **Empatar** | metade da soma de uma derrota, parando no limite, sem recompensa | joga de novo, com a mesma dívida; a régua e a numeração das cartas continuam de onde pararam |
-| **Perder** | soma **10.000 / 15.000 / 20.000** conforme o ato, sem recompensa, e a run segue | **a run acaba** |
+| **Perder** | soma **15.000 / 20.000 / 25.000** conforme o ato, sem recompensa, e a run segue | **a run acaba** |
 
 **No boss você aposta a vida.** Como a vitória apaga a dívida, vale gastar até o fim; e o que você deve ao chegar decide quantas cartas cabem (ato 1, sem contar o que a régua abate): devendo 0, 9 cartas; 20.000, 7; 30.000, 5; 40.000, 4; 50.000, nenhuma.
 
@@ -111,8 +111,8 @@ A dívida nunca fica abaixo de zero: o que sobraria se perde.
 | Credor | Espaços | Limite | O contra |
 |---|---|---|---|
 | **A Casa** | 5 | 50.000 | nenhum: a run padrão |
-| **O Banco** | 3 | 70.000 | poucos acordos |
-| **A Sociedade** | 7 | 40.000 | você morre mais cedo |
+| **O Banco** | 3 | 60.000 | poucos acordos |
+| **A Sociedade** | 7 | 45.000 | você morre mais cedo |
 | **O Agiota** | sem limite | 50.000 | cada carta custa 50% a mais |
 
 Os quatro estão abertos desde o começo. Um credor novo é uma linha de dados (espaços, limite, contra).
@@ -202,7 +202,7 @@ Um preço vale perto de **um quarto** da vantagem, custa em média no máximo un
 |---|---|
 | Cartas | A 1ª carta de cada luta custa mais 500 · A 3ª custa mais 1.000 · Da 5ª em diante custam mais 1.000 · Raras aparecem um quarto menos · A 1ª oferta de cada luta só tem comuns · Cada carta que sobra na mão no fim da luta soma 500 |
 | Régua | O 1º passo não abate nada · O último passo não abate nada · Os passos 4, 5 e 6 abatem 300 a menos |
-| Derrota | Perder soma mais 2.000 · Perder para uma elite soma mais 4.000 · Depois de uma derrota, a loja seguinte cobra 20% a mais |
+| Derrota | Perder soma mais 1.500 · Perder para uma elite soma mais 4.000 · Depois de uma derrota, a loja seguinte cobra 20% a mais |
 | Dívida | O limite cai 1.500 · Toda luta começa com mais 500 de dívida · Cada ato começa com 2.000 de dívida · Chegar ao boss soma 2.000 · Cada ❓ soma 500 |
 | Fichas | Vencer paga 1.000 a menos · Elites pagam 2.000 a menos · Vencer sem pedir carta paga 1.500 a menos · A loja cobra 10% a mais · A loja mostra 1 acordo a menos |
 | Mapa e acordos | O descanso abate 2.000 a menos · Os estilos custam 2.000 a mais · Romper este acordo custa 3.000 Fichas |

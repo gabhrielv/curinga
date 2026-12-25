@@ -50,8 +50,9 @@ testpaths = ["tests"]
 markers = [
     "rooms: every poker room setting played to the end (run with -m rooms -n auto)",
     "slow: long tests such as a bot's strength over many games (run with -m slow -n auto)",
+    "numbers: each deal, price and level of the solo run by itself, an hour of processor and outside CI (run with -m numbers -n auto)",
 ]
-addopts = "-m 'not rooms and not slow'"
+addopts = "-m 'not rooms and not slow and not numbers'"
 
 [tool.mypy]
 strict = true

@@ -74,7 +74,7 @@ _ALL = (
     Term(id="step_10_nothing", lever=STEPS, fight=steps(range(10, 11), times=0)),
     Term(id="middle_steps", lever=STEPS, fight=steps(range(4, 7), add=-300)),
     # Losing
-    Term(id="loss_2000", lever=LOSS, loss=_defeat(2000)),
+    Term(id="loss_1500", lever=LOSS, loss=_defeat(1500)),
     Term(id="loss_elite_4000", lever=LOSS, loss=_defeat(4000, at=ELITE)),
     Term(id="loss_shop", lever=LOSS, lost=_angry_shop),
     # Debt

@@ -10,7 +10,16 @@ from typing import Any
 from app.engine.events.catalog import Rarity
 from app.engine.run.ascension import Change, changes
 from app.engine.run.creditors import CREDITORS, Creditor
-from app.engine.run.deals import BENEFITS, PRICES, STYLES, WAITING, Gain, Term, to_hundreds
+from app.engine.run.deals import (
+    BENEFITS,
+    NOTHING,
+    PRICES,
+    STYLES,
+    WAITING,
+    Gain,
+    Term,
+    to_hundreds,
+)
 from app.engine.run.state import Deal, RunState, ShopTerms, Stop
 
 SHELF = {Rarity.COMMON: 8000, Rarity.RARE: 12_000, Rarity.LEGENDARY: 16_000}
@@ -114,6 +123,9 @@ def owe(run: RunState, amount: int) -> RunState:
 
 def gain(run: RunState, *gains: Gain) -> RunState:
     """Money that comes or goes at a moment of the run: what adds to the debt first."""
+    gains = tuple(g for g in gains if g != NOTHING)
+    if not gains:  # most moments: every deal is asked, few have something to say
+        return run
     run = owe(run, sum(g.debt for g in gains if g.debt > 0))
     run = owe(run, sum(g.debt for g in gains if g.debt < 0))
     run = replace(run, fichas=max(0, run.fichas + sum(g.fichas for g in gains)))
