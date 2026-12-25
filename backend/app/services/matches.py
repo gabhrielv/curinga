@@ -19,8 +19,9 @@ from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
 from app.services.analysis import AnalysisService
 from app.services.bots import BotRunner
-from app.services.games import MatchSeats, adapter_for
-from app.services.runtime import LiveMatch, Pause, RoomRuntime, SeatSlot
+from app.services.games import GameAdapter, MatchSeats, adapter_for
+from app.services.host import LiveMatch, MatchHost, MatchRow, Pause, SeatSlot
+from app.services.runtime import RoomRuntime
 
 log = logging.getLogger("curinga.matches")
 
@@ -80,28 +81,46 @@ class MatchService:
         white = self._rematch_white(room, adapter, seats)
         kinds = tuple(slot.kind for slot in seats)
         engine_config = adapter.build_config(room.config, MatchSeats(kinds, hands, white))
+        row = MatchRow(
+            config=room.config.model_dump(mode="json"),
+            room_id=room.id,
+            seats=[
+                {"initial_hand": list(hand), **({"white": True} if i == white else {})}
+                for i, hand in enumerate(hands)
+            ],
+        )
         seed = secrets.token_bytes(16)
+        return await self.open(room, adapter, engine_config, seats, seed, row)
+
+    async def open(
+        self,
+        host: MatchHost,
+        adapter: GameAdapter,
+        config: Any,
+        seats: list[SeatSlot],
+        seed: bytes,
+        row: MatchRow,
+    ) -> LiveMatch:
+        """Stores a new match and starts it. Caller holds ``host.lock``."""
         match_id = uuid.uuid4()
         commit = seed_commit(seed, str(match_id))
-        state = adapter.rules.setup(engine_config, seed)
+        state = adapter.rules.setup(config, seed)
+        extras = row.seats or [{}] * len(seats)
         async with self.db.session() as session:
             await repo.add_match(
                 session,
                 Match(
                     id=match_id,
-                    room_id=room.id,
+                    room_id=row.room_id,
+                    run_id=row.run_id,
                     game=adapter.game_id,
-                    config=room.config.model_dump(mode="json"),
+                    config=row.config,
                     seed_commit=commit,
                     seed=seed,
                     rules_version=RULES_VERSION,
                     seats=[
-                        {
-                            **slot.to_json(),
-                            "initial_hand": list(hands[i]),
-                            **({"white": True} if i == white else {}),
-                        }
-                        for i, slot in enumerate(seats)
+                        {**slot.to_json(), **extra}
+                        for slot, extra in zip(seats, extras, strict=True)
                     ],
                 ),
             )
@@ -110,16 +129,16 @@ class MatchService:
             id=match_id, adapter=adapter, seed=seed, commit=commit, seats=seats, state=state
         )
         live.refresh_keys()
-        room.match = live
-        room.deadlines.clear()
-        room.turn = None
-        self._clear_pause(room)
-        room.pauses_used.clear()
+        host.match = live
+        host.deadlines.clear()
+        host.turn = None
+        self._clear_pause(host)
+        host.pauses_used.clear()
         # A player who is gone when a rematch starts gets the usual grace, then a bot.
         for slot in seats:
-            if slot.user_id is not None and not room.is_connected(slot.user_id):
-                self.on_disconnect(room, slot.user_id)
-        await self.after_change(room)
+            if slot.user_id is not None and not host.is_connected(slot.user_id):
+                self.on_disconnect(host, slot.user_id)
+        await self.after_change(host)
         return live
 
     @staticmethod
@@ -135,20 +154,20 @@ class MatchService:
     # ----------------------------------------------------------------- submit
     async def submit(
         self,
-        room: RoomRuntime,
+        host: MatchHost,
         user_id: uuid.UUID,
         match_id: uuid.UUID,
         expected_version: int,
         payload: dict[str, Any],
     ) -> None:
-        """A human intent. Caller holds ``room.lock``."""
-        match = room.running_match()
+        """A human intent. Caller holds ``host.lock``."""
+        match = host.running_match()
         if match is None or match.id != match_id:
             raise AppError("MATCH_NOT_FOUND", 404)
         seat = match.seat_of(user_id)
         if seat is None:
             raise AppError("FORBIDDEN", 403)
-        if room.pause is not None:
+        if host.pause is not None:
             raise AppError("GAME_PAUSED", 409)
         if expected_version > match.version or expected_version < match.last_change[seat]:
             raise AppError("STALE_ACTION", 409)
@@ -156,17 +175,17 @@ class MatchService:
             action = match.adapter.rules.parse_action(seat, payload)
         except EngineError as exc:
             raise AppError(exc.code, 409) from exc
-        await self.apply(room, action, actor=f"user:{user_id}")
+        await self.apply(host, action, actor=f"user:{user_id}")
 
-    async def apply(self, room: RoomRuntime, action: Any, actor: str) -> None:
+    async def apply(self, host: MatchHost, action: Any, actor: str) -> None:
         """Validate with the engine, persist the action, then swap the in-memory state."""
-        match = room.running_match()
+        match = host.running_match()
         if match is None:
             raise AppError("MATCH_NOT_FOUND", 404)
-        if match.adapter.stamp is not None and room.turn is not None:
+        if match.adapter.stamp is not None and host.turn is not None:
             # The server's own measure of the turn, written into the action before it is applied
             # and logged (a client never sends it).
-            action = match.adapter.stamp(action, time.monotonic() - room.turn[1])
+            action = match.adapter.stamp(action, time.monotonic() - host.turn[1])
         try:
             transition = match.adapter.rules.apply(match.state, action)
         except EngineError as exc:
@@ -180,12 +199,12 @@ class MatchService:
         match.version += 1
         match.refresh_keys()
         if match.adapter.rules.outcome(match.state) is not None:
-            await self._finalize(room, match)
+            await self._finalize(host, match)
         else:
-            await self.after_change(room)
+            await self.after_change(host)
 
     # --------------------------------------------------------------- finalize
-    async def _finalize(self, room: RoomRuntime, match: LiveMatch) -> None:
+    async def _finalize(self, host: MatchHost, match: LiveMatch) -> None:
         outcome = match.adapter.rules.outcome(match.state)
         assert outcome is not None
         # Every seat's chaos hand seeds the room's next match, but other players' hands are
@@ -196,25 +215,20 @@ class MatchService:
             "data": {k: v for k, v in outcome.data.items() if k not in SERVER_ONLY_OUTCOME},
             "seats": [slot.name for slot in match.seats],
         }
-        hands_by_seat: dict[str, list[str]] = dict(outcome.data.get("hands", {}))
-        new_hands = {
-            slot.holder: tuple(hands_by_seat.get(str(i), [])) for i, slot in enumerate(match.seats)
-        }
         async with self.db.session() as session:
             await repo.finish_match(session, match.id, "finished", result)
-            await repo.save_room_hands(session, room.id, new_hands)
+            await host.over(session, match, outcome)
             await session.commit()
-        room.hands.update(new_hands)
         match.finished = True
-        room.deadlines.clear()
-        room.extras = None  # the last review was of the match before this one
-        if match.adapter.reviewed and self.analysis is not None:
-            self.analysis.submit(room, match.id)
-        self._clear_pause(room)
-        if room.timer_task is not None:
-            room.timer_task.cancel()
-        await room.broadcast()
-        await room.send_all(
+        host.deadlines.clear()
+        host.after_over(match, outcome)
+        if match.adapter.reviewed and self.analysis is not None and isinstance(host, RoomRuntime):
+            self.analysis.submit(host, match.id)  # the end-of-match review is the room's
+        self._clear_pause(host)
+        if host.timer_task is not None:
+            host.timer_task.cancel()
+        await host.broadcast()
+        await host.send_all(
             {
                 "type": "match_over",
                 "match_id": str(match.id),
@@ -224,116 +238,118 @@ class MatchService:
             }
         )
 
-    async def abort(self, room: RoomRuntime) -> None:
-        match = room.running_match()
+    async def abort(self, host: MatchHost) -> None:
+        match = host.running_match()
         if match is None:
             return
         async with self.db.session() as session:
             await repo.finish_match(session, match.id, "aborted", None)
             await session.commit()
         match.finished = True
-        self._clear_pause(room)
+        self._clear_pause(host)
 
     # -------------------------------------------------------------- pause
-    async def pause(self, room: RoomRuntime, user_id: uuid.UUID) -> None:
+    async def pause(self, host: MatchHost, user_id: uuid.UUID) -> None:
         """A seated player stops the clocks and the bots (spec §6, Pausa). Against bots it is
         unlimited; with friends each pauses a few times a match and the table resumes on its own.
-        The pause lives in the room, never in the match log. Caller holds ``room.lock``."""
-        match = room.running_match()
+        The pause lives in the room, never in the match log. Caller holds ``host.lock``."""
+        match = host.running_match()
         if match is None:
             raise AppError("MATCH_NOT_FOUND", 404)
         if match.seat_of(user_id) is None:
             raise AppError("FORBIDDEN", 403)
-        if room.pause is not None:
+        if not host.pauses:
+            raise AppError("FORBIDDEN", 403)
+        if host.pause is not None:
             raise AppError("ALREADY_PAUSED", 409)
         alone = sum(1 for slot in match.seats if slot.kind == "user") == 1
         if not alone:
-            used = room.pauses_used.get(user_id, 0)
+            used = host.pauses_used.get(user_id, 0)
             if used >= self.settings.pauses_per_player:
                 raise AppError("PAUSE_LIMIT", 409)
-            room.pauses_used[user_id] = used + 1
-        for task in (room.timer_task, room.bot_task):
+            host.pauses_used[user_id] = used + 1
+        for task in (host.timer_task, host.bot_task):
             if task is not None:
                 task.cancel()
-        room.timer_task = room.bot_task = None
+        host.timer_task = host.bot_task = None
         now = time.monotonic()
         wait = self.settings.pause_auto_resume_seconds
-        room.pause = Pause(
+        host.pause = Pause(
             by=user_id,
-            name=room.names.get(user_id, "?"),
+            name=host.names.get(user_id, "?"),
             left={
                 seat: (key, max(0.0, deadline - now))
-                for seat, (key, deadline) in room.deadlines.items()
+                for seat, (key, deadline) in host.deadlines.items()
             },
             resume_at=None if alone else now + wait,
             since=now,
         )
         if not alone:
-            room.pause_task = asyncio.create_task(self._resume_later(room, wait))
-        await room.broadcast()
+            host.pause_task = asyncio.create_task(self._resume_later(host, wait))
+        await host.broadcast()
 
-    async def resume(self, room: RoomRuntime, user_id: uuid.UUID) -> None:
+    async def resume(self, host: MatchHost, user_id: uuid.UUID) -> None:
         """Anyone seated resumes: each clock gets back what it had left.
-        Caller holds ``room.lock``."""
-        match = room.running_match()
+        Caller holds ``host.lock``."""
+        match = host.running_match()
         if match is None:
             raise AppError("MATCH_NOT_FOUND", 404)
         if match.seat_of(user_id) is None:
             raise AppError("FORBIDDEN", 403)
-        if room.pause is None:
+        if host.pause is None:
             raise AppError("NOT_PAUSED", 409)
-        await self._unpause(room)
+        await self._unpause(host)
 
-    async def _unpause(self, room: RoomRuntime) -> None:
-        pause = room.pause
-        self._clear_pause(room)
+    async def _unpause(self, host: MatchHost) -> None:
+        pause = host.pause
+        self._clear_pause(host)
         if pause is not None:
             now = time.monotonic()
-            room.deadlines = {seat: (key, now + left) for seat, (key, left) in pause.left.items()}
-            if room.turn is not None:  # a chess clock stood still in the pause
-                room.turn = (room.turn[0], room.turn[1] + now - pause.since)
-        await self.after_change(room)
+            host.deadlines = {seat: (key, now + left) for seat, (key, left) in pause.left.items()}
+            if host.turn is not None:  # a chess clock stood still in the pause
+                host.turn = (host.turn[0], host.turn[1] + now - pause.since)
+        await self.after_change(host)
 
-    def _clear_pause(self, room: RoomRuntime) -> None:
-        if room.pause_task is not None and room.pause_task is not asyncio.current_task():
-            room.pause_task.cancel()
-        room.pause_task = None
-        room.pause = None
+    def _clear_pause(self, host: MatchHost) -> None:
+        if host.pause_task is not None and host.pause_task is not asyncio.current_task():
+            host.pause_task.cancel()
+        host.pause_task = None
+        host.pause = None
 
-    async def _resume_later(self, room: RoomRuntime, delay: float) -> None:
+    async def _resume_later(self, host: MatchHost, delay: float) -> None:
         await asyncio.sleep(delay)
-        async with room.lock:
-            if room.pause is not None and room.running_match() is not None:
-                await self._unpause(room)
+        async with host.lock:
+            if host.pause is not None and host.running_match() is not None:
+                await self._unpause(host)
 
     # ---------------------------------------------------- timers and bots
-    async def after_change(self, room: RoomRuntime) -> None:
-        self._track_turn(room)
-        self._schedule_timer(room)
-        self._schedule_bot(room)
-        await room.broadcast()
+    async def after_change(self, host: MatchHost) -> None:
+        self._track_turn(host)
+        self._schedule_timer(host)
+        self._schedule_bot(host)
+        await host.broadcast()
 
     @staticmethod
-    def _track_turn(room: RoomRuntime) -> None:
+    def _track_turn(host: MatchHost) -> None:
         """A chess clock's turn begins when its key changes (after a restart, it begins again:
         the time the server was down is not charged, spec F3 §3.3)."""
-        match = room.running_match()
-        if match is None or match.adapter.turn_key is None:
-            room.turn = None
+        match = host.running_match()
+        if match is None or not host.timed or match.adapter.turn_key is None:
+            host.turn = None
             return
         key = match.adapter.turn_key(match.state)
-        if room.turn is None or room.turn[0] != key:
-            room.turn = (key, time.monotonic())
+        if host.turn is None or host.turn[0] != key:
+            host.turn = (key, time.monotonic())
 
-    def _schedule_timer(self, room: RoomRuntime) -> None:
-        if room.pause is not None:  # the clocks wait in the pause
+    def _schedule_timer(self, host: MatchHost) -> None:
+        if host.pause is not None:  # the clocks wait in the pause
             return
-        match = room.running_match()
-        if room.timer_task is not None:
-            room.timer_task.cancel()
-            room.timer_task = None
-        if match is None:
-            room.deadlines.clear()
+        match = host.running_match()
+        if host.timer_task is not None:
+            host.timer_task.cancel()
+            host.timer_task = None
+        if match is None or not host.timed:
+            host.deadlines.clear()
             return
         rules = match.adapter.rules
         kind = match.adapter.timer_kind(match.state)
@@ -345,56 +361,58 @@ class MatchService:
                 continue
             key = match.keys[seat]
             if kind == "clock":  # the flag falls when the seat's own time runs out
-                assert match.adapter.clock_left is not None and room.turn is not None
+                assert match.adapter.clock_left is not None and host.turn is not None
                 left = match.adapter.clock_left(match.state, seat)
                 if left is not None:
-                    waiting[seat] = (key, room.turn[1] + left / 1000)
+                    waiting[seat] = (key, host.turn[1] + left / 1000)
                 continue
-            previous = room.deadlines.get(seat)
+            previous = host.deadlines.get(seat)
             waiting[seat] = previous if previous and previous[0] == key else (key, now + seconds)
-        room.deadlines = waiting
+        host.deadlines = waiting
         if waiting:
             wake_at = min(deadline for _, deadline in waiting.values())
-            room.timer_task = asyncio.create_task(self._timer_fired(room, wake_at - now))
+            host.timer_task = asyncio.create_task(self._timer_fired(host, wake_at - now))
 
-    async def _timer_fired(self, room: RoomRuntime, delay: float) -> None:
+    async def _timer_fired(self, host: MatchHost, delay: float) -> None:
         await asyncio.sleep(max(0.0, delay))
-        async with room.lock:
-            room.timer_task = None
-            match = room.running_match()
-            if match is None or room.pause is not None:
+        async with host.lock:
+            host.timer_task = None
+            match = host.running_match()
+            if match is None or host.pause is not None:
                 return
             now = time.monotonic()
-            for seat, (key, deadline) in sorted(room.deadlines.items()):
-                current = room.running_match()
+            for seat, (key, deadline) in sorted(host.deadlines.items()):
+                current = host.running_match()
                 if current is None:
                     return
                 if deadline <= now and current.keys[seat] == key:
                     try:
-                        await self.apply(room, current.adapter.timeout_action(seat), actor="system")
+                        await self.apply(host, current.adapter.timeout_action(seat), actor="system")
                     except AppError as exc:
                         log.info("timeout for seat %s ignored: %s", seat, exc.code)
-            if room.running_match() is not None:
-                self._schedule_timer(room)
+            if host.running_match() is not None:
+                self._schedule_timer(host)
 
-    def _schedule_bot(self, room: RoomRuntime) -> None:
-        if room.pause is not None or (room.bot_task is not None and not room.bot_task.done()):
+    def _schedule_bot(self, host: MatchHost) -> None:
+        if host.pause is not None or not host.bots_may_move():
             return
-        if self._bot_pending(room):
-            room.bot_task = asyncio.create_task(self._bot_step(room))
+        if host.bot_task is not None and not host.bot_task.done():
+            return
+        if self._bot_pending(host):
+            host.bot_task = asyncio.create_task(self._bot_step(host))
 
-    def _bot_pending(self, room: RoomRuntime) -> bool:
-        match = room.running_match()
+    def _bot_pending(self, host: MatchHost) -> bool:
+        match = host.running_match()
         return match is not None and any(
             match.seats[seat].is_bot_driven
             for seat in match.adapter.rules.pending_seats(match.state)
         )
 
-    async def _bot_move(self, room: RoomRuntime) -> tuple[int, dict[str, Any]] | None:
+    async def _bot_move(self, host: MatchHost) -> tuple[int, dict[str, Any]] | None:
         """The next bot decision, if a bot-driven seat has one, thought once in the bot pool (the
         room waits for it, the other rooms play on). Each decision draws from its own stream of
         the match seed ("bots", per version and seat), so a restart does not change it."""
-        match = room.running_match()
+        match = host.running_match()
         if match is None:
             return None
         rules = match.adapter.rules
@@ -412,14 +430,14 @@ class MatchService:
                 return seat, payload
         return None
 
-    async def _bot_step(self, room: RoomRuntime) -> None:
+    async def _bot_step(self, host: MatchHost) -> None:
         await asyncio.sleep(self.settings.bot_delay_seconds)
-        async with room.lock:
-            room.bot_task = None
-            if room.pause is not None:
+        async with host.lock:
+            host.bot_task = None
+            if host.pause is not None or not host.bots_may_move():
                 return
-            move = await self._bot_move(room)
-            match = room.running_match()
+            move = await self._bot_move(host)
+            match = host.running_match()
             if move is None or match is None:
                 return
             seat, payload = move
@@ -427,10 +445,10 @@ class MatchService:
                 action = match.adapter.rules.parse_action(seat, payload)
                 if spends_a_card(action) and self._keeps_the_cards(match, seat):
                     raise AppError("CARD_NOT_PLAYABLE", 409)
-                await self.apply(room, action, actor="bot")
+                await self.apply(host, action, actor="bot")
             except (AppError, EngineError) as exc:  # a buggy bot must never freeze the table
                 log.warning("bot move rejected (%s); timing the seat out", exc.code)
-                await self.apply(room, match.adapter.timeout_action(seat), actor="system")
+                await self.apply(host, match.adapter.timeout_action(seat), actor="system")
 
     @staticmethod
     def _keeps_the_cards(match: LiveMatch, seat: int) -> bool:
@@ -439,38 +457,38 @@ class MatchService:
         return match.seats[seat].kind == "user" and match.adapter.takeover_view is not None
 
     # ----------------------------------------------------- disconnections
-    def on_disconnect(self, room: RoomRuntime, user_id: uuid.UUID) -> None:
-        match = room.running_match()
-        if match is None or match.seat_of(user_id) is None:
+    def on_disconnect(self, host: MatchHost, user_id: uuid.UUID) -> None:
+        match = host.running_match()
+        if not host.stands_in or match is None or match.seat_of(user_id) is None:
             return
-        old = room.disconnect_tasks.pop(user_id, None)
+        old = host.disconnect_tasks.pop(user_id, None)
         if old is not None:
             old.cancel()
-        room.disconnect_tasks[user_id] = asyncio.create_task(self._grace_expired(room, user_id))
+        host.disconnect_tasks[user_id] = asyncio.create_task(self._grace_expired(host, user_id))
 
-    async def _grace_expired(self, room: RoomRuntime, user_id: uuid.UUID) -> None:
+    async def _grace_expired(self, host: MatchHost, user_id: uuid.UUID) -> None:
         await asyncio.sleep(self.settings.reconnect_grace_seconds)
-        async with room.lock:
-            room.disconnect_tasks.pop(user_id, None)
-            match = room.running_match()
-            if match is None or room.is_connected(user_id):
+        async with host.lock:
+            host.disconnect_tasks.pop(user_id, None)
+            match = host.running_match()
+            if match is None or host.is_connected(user_id):
                 return
             seat = match.seat_of(user_id)
             if seat is None:
                 return
             if match.adapter.abandon_action is not None:  # chess: a loss by abandonment
-                await self.apply(room, match.adapter.abandon_action(seat), actor="system")
+                await self.apply(host, match.adapter.abandon_action(seat), actor="system")
                 return
             match.seats[seat].bot_controlled = True
-            await self.after_change(room)
+            await self.after_change(host)
 
-    async def on_reconnect(self, room: RoomRuntime, user_id: uuid.UUID) -> None:
-        task = room.disconnect_tasks.pop(user_id, None)
+    async def on_reconnect(self, host: MatchHost, user_id: uuid.UUID) -> None:
+        task = host.disconnect_tasks.pop(user_id, None)
         if task is not None:
             task.cancel()
-        match = room.running_match()
+        match = host.running_match()
         if match is not None:
             seat = match.seat_of(user_id)
             if seat is not None and match.seats[seat].bot_controlled:
                 match.seats[seat].bot_controlled = False
-                self._schedule_timer(room)
+                self._schedule_timer(host)

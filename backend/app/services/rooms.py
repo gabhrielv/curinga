@@ -11,9 +11,10 @@ from app.core.security import new_token, token_hash
 from app.db.models import Room, User
 from app.db.repositories import rooms as repo
 from app.db.session import Database
+from app.services.host import Connection, SeatSlot
 from app.services.matches import MatchService
 from app.services.room_config import RoomConfig
-from app.services.runtime import Connection, RoomRegistry, RoomRuntime, SeatSlot
+from app.services.runtime import RoomRegistry, RoomRuntime
 
 
 class RoomService:
