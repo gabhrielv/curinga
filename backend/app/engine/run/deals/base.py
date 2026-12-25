@@ -17,7 +17,7 @@ from typing import Any
 
 from app.engine.events.catalog import Rarity
 from app.engine.house import HouseTerms, PriceRule
-from app.engine.run.state import FightReport, RunState, ShopTerms, Stop
+from app.engine.run.state import FightReport, Rivals, RunState, ShopTerms, Stop
 
 
 class Lever(StrEnum):
@@ -40,10 +40,12 @@ class Gain:
     debt: int = 0  # below zero, it takes off
     fichas: int = 0
     waits: tuple[str, ...] = ()  # what the next fight or shop will owe
+    deals: int = 0  # negotiations to come
 
 
 NOTHING = Gain()
 FightHook = Callable[[RunState, Stop, HouseTerms], HouseTerms]
+FoesHook = Callable[[RunState, Stop, Rivals], Rivals]
 ShopHook = Callable[[ShopTerms], ShopTerms]
 ReportHook = Callable[[RunState, Stop, FightReport], Gain]
 WonHook = Callable[[RunState, Stop, FightReport, int], Gain]
@@ -53,6 +55,10 @@ StopHook = Callable[[RunState, Stop], Gain]
 
 def _same_fight(run: RunState, stop: Stop, terms: HouseTerms) -> HouseTerms:
     return terms
+
+
+def _same_foes(run: RunState, stop: Stop, rivals: Rivals) -> Rivals:
+    return rivals
 
 
 def _same_shop(terms: ShopTerms) -> ShopTerms:
@@ -94,6 +100,7 @@ class Term:
     break_cost: int = 0  # Fichas to break the deal it belongs to
     # What it does at each moment:
     fight: FightHook = _same_fight
+    foes: FoesHook = _same_foes
     shop: ShopHook = _same_shop
     entered: StopHook = _no_stop
     won: WonHook = _no_win  # never at a boss; the last number: what was left once the debt was zero

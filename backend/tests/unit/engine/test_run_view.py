@@ -41,7 +41,7 @@ def test_the_view_hides() -> None:
     assert RULES.view(seen)["map"][0]["event"] == "dice"
     inside = enter(run)
     assert RULES.view(inside)["map"][0]["event"] == "dice"  # where I have been, I know
-    for state in (run, inside, enter(do(inside, "leave"))):
+    for state in (run, inside, enter(do(inside, "choose", index=1))):
         told = text(state)
         for stream in state.streams.values():
             assert stream.key.hex() not in told

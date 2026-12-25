@@ -3,18 +3,22 @@ it here, so the rules, the fights and the view can never disagree."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
+from typing import Any
 
 from app.engine.events.catalog import Rarity
+from app.engine.run.ascension import Change, changes
 from app.engine.run.creditors import CREDITORS, Creditor
 from app.engine.run.deals import BENEFITS, PRICES, STYLES, WAITING, Gain, Term, to_hundreds
 from app.engine.run.state import Deal, RunState, ShopTerms, Stop
 
 SHELF = {Rarity.COMMON: 8000, Rarity.RARE: 12_000, Rarity.LEGENDARY: 16_000}
+SHARE = 15_000
 STRIP_COST = 5000
 SOOTHES = 10_000
 CHIP = 1000  # the debt is paid in these
+Source = dict[str, Any]  # whose a term is, as the settlement writes it
 
 
 def creditor_of(run: RunState) -> Creditor:
@@ -31,24 +35,40 @@ def terms_of(deal: Deal) -> tuple[Term, ...]:
     return tuple(sides)
 
 
-def signed(run: RunState) -> Iterator[tuple[Deal, Term]]:
-    """Every term at work, and whose it is."""
-    for deal in run.deals:
+def deals_on(run: RunState) -> tuple[Deal, ...]:
+    """The deals that count in this act."""
+    return tuple(deal for deal in run.deals if deal.uid not in run.off)
+
+
+def at_work(run: RunState) -> Iterator[tuple[Source, Term]]:
+    """Every term of my deals and of the Ascensão, and whose it is."""
+    for deal in deals_on(run):
         for term in terms_of(deal):
-            yield deal, term
+            yield {"kind": "deal", "deal": deal.uid}, term
+    for change in changes(run):
+        yield {"kind": "ascension", "change": change.id}, change
+
+
+def terms(run: RunState) -> tuple[Term, ...]:
+    return tuple(term for _, term in at_work(run))
 
 
 def total(run: RunState, name: str) -> int:
     """A number every term may add to, such as ``rest`` or ``offers``."""
-    return sum(getattr(term, name) for _, term in signed(run))
+    return sum(getattr(term, name) for term in terms(run))
+
+
+def _changed(run: RunState, read: Callable[[Change], int]) -> int:
+    return sum(read(change) for change in changes(run))
 
 
 def limit_of(run: RunState) -> int:
-    return creditor_of(run).limit + run.limit_bonus + total(run, "limit")
+    limit = creditor_of(run).limit + run.limit_bonus + total(run, "limit")
+    return to_hundreds(limit * (100 - _changed(run, lambda change: change.limit_cut)), 100)
 
 
 def sees_events(run: RunState) -> bool:
-    return any(term.sees_events for _, term in signed(run))
+    return run.read_act == run.act or any(term.sees_events for term in terms(run))
 
 
 def paid_prices(run: RunState) -> set[str]:
@@ -66,7 +86,7 @@ def has_room(run: RunState) -> bool:
 
 
 def guarantor_of(run: RunState) -> Deal | None:
-    return next((d for d in run.deals if d.style is not None and STYLES[d.style].saves), None)
+    return next((d for d in deals_on(run) if d.style is not None and STYLES[d.style].saves), None)
 
 
 def bought_loss(deal: Deal) -> int:
@@ -100,6 +120,16 @@ def gain(run: RunState, *gains: Gain) -> RunState:
     return promise(run, *(waiting for g in gains for waiting in g.waits))
 
 
+def from_the_house(run: RunState, amount: int) -> int:
+    """What the house pays when it owes me this."""
+    return to_hundreds(amount * max(0, 100 + _changed(run, lambda change: change.income)), 100)
+
+
+def share_of(run: RunState) -> int:
+    """The Fichas of a boss's share."""
+    return from_the_house(run, SHARE)
+
+
 def promise(run: RunState, *waiting: str) -> RunState:
     """The next fight or shop owes this too: the same thing is never owed twice."""
     return replace(run, waiting=tuple(dict.fromkeys((*run.waiting, *waiting))))
@@ -116,10 +146,10 @@ def waiting_for(run: RunState, until: str) -> list[Term]:
 
 # ------------------------------------------------------------------ the shop and the rest
 def shop_terms(run: RunState) -> ShopTerms:
-    terms = ShopTerms()
-    for term in (*(term for _, term in signed(run)), *waiting_for(run, "shop")):
-        terms = term.shop(terms)
-    return replace(terms, offers=max(1, terms.offers))
+    sale = ShopTerms()
+    for term in (*terms(run), *waiting_for(run, "shop")):
+        sale = term.shop(sale)
+    return replace(sale, offers=max(1, sale.offers))
 
 
 def _charged(run: RunState, cost: int) -> int:
@@ -149,6 +179,8 @@ def soothes(run: RunState) -> int:
 
 
 def styles_sold(run: RunState) -> list[str]:
+    if any(change.no_styles for change in changes(run)):
+        return []
     slots = creditor_of(run).slots
     return [s.id for s in STYLES.values() if s.costs and (slots or not s.only_with_slots)]
 

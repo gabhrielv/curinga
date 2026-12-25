@@ -76,6 +76,15 @@ class ShopTerms:
 
 
 @dataclass(frozen=True, slots=True)
+class Rivals:
+    """How strong the other side of a fight is."""
+
+    cards: int  # chaos cards each starts with; one beyond the third upgrades another instead
+    upgraded: int = 0
+    harder: int = 0  # how many times fights were made harder (A2, the Infinito)
+
+
+@dataclass(frozen=True, slots=True)
 class RunState:
     creditor: str
     ascension: int = 0
@@ -105,6 +114,10 @@ class RunState:
     styles_bought: tuple[str, ...] = ()  # in the run
     replays_used: int = 0
     waiting: tuple[str, ...] = ()  # what the next fight or shop still owes (``deals/waiting.py``)
+    deals_due: int = 0  # negotiations still to come once the desk is clear
+    read_act: int = 0  # the act whose torn map I read: its events have names
+    complications: tuple[str, ...] = ()  # the Infinito's
+    off: tuple[int, ...] = ()  # deals that do nothing in this act, by uid
     streams: Mapping[str, RngState] = field(default_factory=dict)
 
 
@@ -114,6 +127,7 @@ class RunAction:
     index: int | None = None
     stop: str | None = None
     deal: int | None = None  # a deal's uid
+    other: int | None = None  # another's, for a choice about two
     style: str | None = None
     amount: int | None = None
     report: FightReport | None = None  # of "fight_over", which only the server sends
@@ -143,7 +157,10 @@ def from_json(data: Mapping[str, Any]) -> RunState:
                 name: RngState(bytes.fromhex(key), counter, bytes.fromhex(buffer))
                 for name, (key, counter, buffer) in data["streams"].items()
             },
-            **{name: tuple(data[name]) for name in ("path", "bosses", "styles_bought", "waiting")},
+            **{
+                name: tuple(data[name])
+                for name in ("path", "bosses", "styles_bought", "waiting", "complications", "off")
+            },
         }
     )
 

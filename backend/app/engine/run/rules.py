@@ -11,12 +11,12 @@ from typing import Any
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError, Fact, Transition, View
 from app.engine.events.catalog import Rarity
-from app.engine.run import negotiation, view
+from app.engine.run import events, negotiation, view
+from app.engine.run.ascension import changes, draw_complications, map_rules
 from app.engine.run.bosses import BOSSES
 from app.engine.run.creditors import CREDITORS
 from app.engine.run.deals import draw_benefits
-from app.engine.run.events import EVENTS
-from app.engine.run.map import MapRules, make_map
+from app.engine.run.map import make_map
 from app.engine.run.settlement import settle
 from app.engine.run.signed import (
     asks_something,
@@ -25,10 +25,10 @@ from app.engine.run.signed import (
     here,
     owe,
     payments,
+    share_of,
     shelf_cost,
     shop_terms,
     shortcuts,
-    signed,
     soothes,
     spent,
     stops_by_id,
@@ -36,16 +36,24 @@ from app.engine.run.signed import (
     stripped,
     style_cost,
     styles_sold,
+    terms,
     total,
     ways_on,
 )
-from app.engine.run.state import FIGHTS, FightReport, RunAction, RunPhase, RunState
+from app.engine.run.state import FIGHTS, FightReport, RunAction, RunPhase, RunState, Stop
 
 STREAMS = ("map", "rewards", "shop", "events", "deals", "fights", "infinite")
 ACTS = 3
 BLESSING_FICHAS, BLESSING_LIMIT = 10_000, 5000
 
-_FIELDS: Mapping[str, type] = {"index": int, "stop": str, "deal": int, "style": str, "amount": int}
+_FIELDS: Mapping[str, type] = {
+    "index": int,
+    "stop": str,
+    "deal": int,
+    "other": int,
+    "style": str,
+    "amount": int,
+}
 
 
 class RunRules:
@@ -59,13 +67,19 @@ class RunRules:
             those = [boss.id for boss in BOSSES.values() if boss.act == act]
             bosses.append(those[rng.randbelow(len(those))])
         streams["fights"] = rng.snapshot()
+        rng = Rng.from_state(streams["infinite"])
+        complications = draw_complications(rng, infinite)
+        streams["infinite"] = rng.snapshot()
         run = RunState(
             creditor=creditor,
             ascension=ascension,
             infinite=infinite,
             bosses=tuple(bosses),
+            complications=complications,
             streams=streams,
         )
+        if any(change.no_blessing for change in changes(run)):
+            run = replace(run, phase=RunPhase.MAP)
         return _new_map(run)
 
     # ------------------------------------------------------------------ actions
@@ -108,7 +122,7 @@ class RunRules:
 # ------------------------------------------------------------------ the map and the acts
 def _new_map(run: RunState) -> RunState:
     rng = Rng.from_state(run.streams["map"])
-    stops = make_map(rng, MapRules(), EVENTS)
+    stops = make_map(rng, map_rules(run), events.events_of(run.act))
     return replace(run, stops=stops, streams={**run.streams, "map": rng.snapshot()})
 
 
@@ -117,12 +131,19 @@ def _next_act(run: RunState) -> RunState:
         run,
         act=run.act + 1,
         path=(),
-        paper={},
-        phase=RunPhase.MAP,
         defeats_in_act=0,
         shortcuts_used=0,
     )
-    return gain(_new_map(run), *(term.began_act for _, term in signed(run)))
+    run = _switch_off(_new_map(run))
+    return _onward(gain(run, *(term.began_act for term in terms(run))))
+
+
+def _switch_off(run: RunState) -> RunState:
+    """The deals that will do nothing in this act."""
+    rng = Rng.from_state(run.streams["infinite"])
+    count = sum(change.deals_off for change in changes(run))
+    off = tuple(rng.shuffled([deal.uid for deal in run.deals])[:count])
+    return replace(run, off=off, streams={**run.streams, "infinite": rng.snapshot()})
 
 
 def _go(run: RunState, action: RunAction) -> Transition[RunState]:
@@ -138,7 +159,7 @@ def _go(run: RunState, action: RunAction) -> Transition[RunState]:
         asked=0,
         steps=0,
     )
-    run = gain(run, *(term.entered(run, stop) for _, term in signed(run)))
+    run = gain(run, *(term.entered(run, stop) for term in terms(run)))
     if stop.kind in FIGHTS:
         run = replace(run, phase=RunPhase.FIGHT, paper={})
     elif stop.kind == "shop":
@@ -146,7 +167,7 @@ def _go(run: RunState, action: RunAction) -> Transition[RunState]:
     elif stop.kind == "rest":
         run = replace(run, phase=RunPhase.REST, paper={"used": False})
     else:
-        run = replace(run, phase=RunPhase.EVENT, paper={"event": stop.event})
+        run = _open_event(run, stop)
     data = {
         "stop": stop.id,
         "kind": stop.kind,
@@ -156,19 +177,26 @@ def _go(run: RunState, action: RunAction) -> Transition[RunState]:
     return Transition(run, (Fact("stop_entered", data),))
 
 
-def _back_to_the_map(run: RunState) -> RunState:
-    return replace(run, phase=RunPhase.MAP, paper={})
+def _onward(run: RunState) -> RunState:
+    """Back to the map, or to a negotiation still to come."""
+    run = replace(run, phase=RunPhase.MAP, paper={})
+    while run.deals_due:
+        run = replace(run, deals_due=run.deals_due - 1)
+        offered = negotiation.negotiate(run)
+        if offered is not None:
+            return offered
+    return run
 
 
 def _leave(run: RunState, action: RunAction) -> Transition[RunState]:
     if run.phase is RunPhase.SHOP:
         run = spent(run, "shop")
-    return Transition(_back_to_the_map(run))
+    return Transition(_onward(run))
 
 
 # ------------------------------------------------------------------ the blessing
 def _bless(run: RunState, action: RunAction) -> Transition[RunState]:
-    run = _back_to_the_map(run)
+    run = _onward(run)
     if action.index == 0:
         run = negotiation.negotiate(run, rarities=(Rarity.COMMON,), free=True) or run
     elif action.index == 1:
@@ -195,8 +223,8 @@ def _settled(run: RunState, told: FightReport) -> Transition[RunState]:
     facts = [Fact("fight_settled", {"kind": stop.kind, "act": run.act, **run.settled})]
     if run.phase is RunPhase.OVER:
         facts.append(Fact("run_over", {"won": run.won, "act": run.act, "debt": run.debt}))
-    elif stop.kind == "elite" and told.result == "win":
-        run = negotiation.negotiate(run) or run
+    elif run.phase is RunPhase.MAP:
+        run = _onward(run)
     return Transition(run, tuple(facts))
 
 
@@ -219,10 +247,38 @@ def _again(run: RunState, action: RunAction) -> Transition[RunState]:
 
 def _share(run: RunState, action: RunAction) -> Transition[RunState]:
     if action.index == 0:
-        run = replace(run, fichas=run.fichas + view.SHARE_FICHAS)
+        run = replace(run, fichas=run.fichas + share_of(run))
         better = (Rarity.RARE, Rarity.LEGENDARY)
         return Transition(negotiation.negotiate(run, back="act", rarities=better) or _next_act(run))
     return Transition(_next_act(replace(run, deals=tuple(stripped(d) for d in run.deals))))
+
+
+# ------------------------------------------------------------------ events
+def _open_event(run: RunState, stop: Stop) -> RunState:
+    assert stop.event is not None
+    rng = Rng.from_state(run.streams["events"])
+    paper = events.paper_of(run, stop.event, rng)
+    streams = {**run.streams, "events": rng.snapshot()}
+    return replace(run, phase=RunPhase.EVENT, paper=paper, streams=streams)
+
+
+def _choose(run: RunState, action: RunAction) -> Transition[RunState]:
+    assert action.index is not None
+    rng = Rng.from_state(run.streams["events"])
+    after = events.choose(run, action, rng)
+    after = replace(after, streams={**after.streams, "events": rng.snapshot()})
+    kept = {deal.uid for deal in after.deals}
+    data = {
+        "event": run.paper["event"],
+        "choice": events.EVENTS[run.paper["event"]].choices[action.index].id,
+        "debt": after.debt - run.debt,
+        "fichas": after.fichas - run.fichas,
+        "lost": [deal.benefit for deal in run.deals if deal.uid not in kept],
+        "boss": after.bosses[run.act] if after.bosses != run.bosses else None,
+    }
+    if after.phase is RunPhase.EVENT:
+        after = _onward(after)
+    return Transition(after, (Fact("event_over", data),))
 
 
 # ------------------------------------------------------------------ deals
@@ -251,7 +307,7 @@ def _put_away(run: RunState, *, signed_it: bool) -> RunState:
     if paper["back"] == "act":
         return _next_act(run)
     if paper["back"] == "map":
-        return _back_to_the_map(run)
+        return _onward(run)
     shop = paper["shop"]
     if signed_it:
         stock = [
@@ -379,12 +435,13 @@ _LEGAL: Mapping[RunPhase, Callable[[RunState], Actions]] = {
     RunPhase.DEAL: negotiation.legal,
     RunPhase.SHOP: _in_the_shop,
     RunPhase.REST: _at_rest,
-    RunPhase.EVENT: lambda run: [RunAction("leave")],
+    RunPhase.EVENT: events.legal,
     RunPhase.SHARE: _at_the_share,
 }
 _DO: Mapping[str, Callable[[RunState, RunAction], Transition[RunState]]] = {
     "bless": _bless,
     "go": _go,
+    "choose": _choose,
     "leave": _leave,
     "accept": _accept,
     "again": _again,

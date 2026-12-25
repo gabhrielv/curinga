@@ -49,10 +49,20 @@ def a_fight(run: RunState, rng: Rng) -> FightReport:
     )
 
 
+def begun(n: int) -> RunState:
+    """Each creditor with every level of the ladder: A0 to A10, then the Infinito to 12. One in
+    five already has the deal that plays a fight again, too rare to count on."""
+    level = n % 23
+    creditor = list(CREDITORS)[n % 4]
+    run = RULES.start(creditor, min(level, 10), max(0, level - 10), n.to_bytes(16, "big"))
+    if n % 5:
+        return run
+    return replace(run, deals=(Deal(run.next_uid, "fresh_start"),), next_uid=run.next_uid + 1)
+
+
 def played(n: int) -> list[tuple[RunAction, RunState]]:
     """Every decision of a run and the state each one left."""
-    seed, rng = n.to_bytes(16, "big"), Rng.from_seed(n.to_bytes(16, "big"), "test")
-    run = RULES.start(list(CREDITORS)[n % 4], 0, 0, seed)
+    rng, run = Rng.from_seed(n.to_bytes(16, "big"), "test"), begun(n)
     history = []
     for _ in range(600):
         if run.phase is RunPhase.OVER:
@@ -89,30 +99,39 @@ def test_every_run_ends_and_no_state_is_without_an_action(
     assert met >= set(RunPhase) - {RunPhase.BLESSING}
 
 
+def _the_inspector_took_a_deal(before: RunState, action: RunAction, after: RunState) -> bool:
+    """The one other way above the limit: the deal that held it up is gone."""
+    return (
+        action.kind == "choose"
+        and len(after.deals) < len(before.deals)
+        and after.debt == before.debt
+        and limit_of(after) < limit_of(before)
+    )
+
+
 def test_debt_is_never_negative_and_only_a_defeat_passes_the_limit(
     runs: list[list[tuple[RunAction, RunState]]],
 ) -> None:
     for n, history in enumerate(runs):
-        before = RULES.start(list(CREDITORS)[n % 4], 0, 0, n.to_bytes(16, "big"))
+        before = begun(n)
         for action, state in history:
             assert state.debt >= 0 and state.fichas >= 0
             if state.debt > limit_of(state):
-                lost = action.kind in ("fight_over", "accept")
-                already = before.debt > limit_of(before)
-                fell = limit_of(state) < limit_of(before)  # a guarantor's deal went with him
-                assert (lost and state.phase is RunPhase.OVER) or already or fell
+                lost = action.kind in ("fight_over", "accept") and state.phase is RunPhase.OVER
+                already = before.debt > limit_of(before) and state.debt <= before.debt
+                assert lost or already or _the_inspector_took_a_deal(before, action, state)
+            before = state
             taken = [d for d in state.deals if d.style != "aside"]
             slots = CREDITORS[state.creditor].slots
             assert slots is None or len(taken) <= slots
             assert len({d.benefit for d in state.deals}) == len(state.deals)
-            before = state
 
 
 def test_same_seed_and_actions_same_state(
     runs: list[list[tuple[RunAction, RunState]]],
 ) -> None:
     for n in range(0, SEEDS, 8):
-        run = RULES.start(list(CREDITORS)[n % 4], 0, 0, n.to_bytes(16, "big"))
+        run = begun(n)
         for action, state in runs[n]:
             run = RULES.apply(run, action).state
             assert run == state
