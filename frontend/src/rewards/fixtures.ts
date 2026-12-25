@@ -2,7 +2,7 @@ import type { BlackjackView, LastRound, SeatOutcomeView } from '../net/protocol'
 
 /** Test fixtures shared by the reward tests. */
 export const seatOut = (delta: number, bet: number | null, outcome: 'win' | 'blackjack' | 'lose' = 'win'): SeatOutcomeView =>
-  ({ seat: 0, bet, delta, hands: [{ cards: ['TS', '9H'], bet: bet ?? 0, total: 19, outcome, cursed: false, cursed_at: null, delta, doubled: false, toll: 0, joker_values: [], refund: 0, multiplier: 1 }] })
+  ({ seat: 0, bet, delta, bonus: 0, hands: [{ cards: ['TS', '9H'], bet: bet ?? 0, total: 19, outcome, cursed: false, cursed_at: null, delta, doubled: false, toll: 0, joker_values: [], refund: 0, multiplier: 1 }] })
 
 export function view(over: Partial<BlackjackView> = {}): BlackjackView {
   return {

@@ -11,7 +11,7 @@ vi.mock('../audio/sfx', () => ({ play: vi.fn(), tick: vi.fn(), chord: vi.fn(), c
 
 /** My seat's result with one hand of the wave's outcomes. */
 const mine = (outcome: 'surrender' | 'five_card', delta: number, refund = 0): SeatOutcomeView => ({
-  seat: 0, bet: 10, delta,
+  seat: 0, bet: 10, delta, bonus: 0,
   hands: [{ cards: outcome === 'five_card' ? ['2H', '3C', '4D', '5S', '2C'] : ['TS', '6H'], bet: 10, total: 16, outcome, cursed: false, cursed_at: null, delta, doubled: false, toll: 0, joker_values: [], refund, multiplier: 1 }],
 })
 

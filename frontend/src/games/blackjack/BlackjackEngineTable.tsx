@@ -6,6 +6,8 @@ import type { ActionPayload, BlackjackActionKind, BlackjackView } from '../../ne
 import { useRewardStore } from '../../rewards/store'
 import { type FightRun, useHouse } from '../../run/pause/useHouse'
 import { sample, sound } from '../kit/audio'
+import { baseId, playedId } from '../kit/cardId'
+import { improvement, named } from '../kit/cardWords'
 import { paintArt } from '../kit/render/art'
 import { TableRenderer } from '../kit/render/Renderer'
 import { Bar, type BarMode, type Leave, MeLine, TurnPill } from './hud/Bar'
@@ -25,7 +27,6 @@ import { EVENT, modelOf, type SeatInfo } from './scene/model'
 import { pillAt } from './scene/place'
 import type { Stage } from './scene/stage'
 import { type CartoucheState, MESSAGE_MS, TableController } from './scene/sync'
-import { baseId } from '../kit/cardId'
 import { whyNot } from './scene/why'
 import { cardKey, cardFaces, makeWords } from './words'
 
@@ -65,7 +66,6 @@ const BET_EARLY_MS = 1500
 const LABEL_EDGE = 8
 /** What the casino's signals and the keys ask for as the server names it. */
 const SIGNALS = ['hit', 'stand', 'double', 'split'] as const
-const faceKey = (id: string) => cardKey('face', id)
 const SHUT: HandLook = { open: false, picked: null, ask: null }
 
 /**
@@ -116,11 +116,14 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   const me = view.you?.seat ?? null
   const format = useCallback((n: number) => new Intl.NumberFormat(i18n.language).format(n), [i18n.language])
   const seats: SeatInfo[] = names.map((name, seat) => ({ name: seat === me ? t('blackjack.table.hud.you') : name, style: null }))
+  const cardLabel = (id: string) => named(t(`${cardKey('face', id)}.name`), id)
   const words = makeWords(t, format, (seat) => seats[seat]?.name ?? `#${seat + 1}`)
   // what the engine reads lives in refs: it is made once and reads the latest words, names and locale
   const seatsRef = useRef(seats)
   const wordsRef = useRef<Words>(words)
   const tRef = useRef(t)
+  /** A run's cards may be improved: only its fights carry their faces. */
+  const inRunRef = useRef(run !== undefined)
   const meRef = useRef(me)
   const reducedRef = useRef(reduced)
   useLayoutEffect(() => {
@@ -176,7 +179,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
     }
     let renderer: TableRenderer
     try {
-      renderer = new TableRenderer(cv, { art: () => paintArt(cardFaces(tRef.current), { cardStyle: 'jumbo', tokens: true, cols: 12, jokers: true }) })
+      renderer = new TableRenderer(cv, { art: () => paintArt(cardFaces(tRef.current), { cardStyle: 'jumbo', tokens: true, cols: 12, jokers: true, plus: inRunRef.current }) })
     } catch {
       void Promise.resolve().then(fail)
       return () => { alive = false }
@@ -453,7 +456,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   const playedBy = (owner: number | null) => (owner === me ? t('blackjack.table.hud.youPlayed') : t('blackjack.table.hud.playedBy', { name: seats[owner ?? -1]?.name ?? '' }))
   const readRule = () => {
     const rules = hud.events.active, i = shared?.rule === undefined ? 0 : (shared.rule + 1) % rules.length, e = rules[i]
-    if (e) readTable(e.id, playedBy(e.owner), i)
+    if (e) readTable(playedId(e), playedBy(e.owner), i)
   }
   /** One step back: the question or the card I read goes back among the open ones, then those to the felt. */
   const stepBack = () => {
@@ -559,7 +562,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   }
 
   if (scene?.table && chaosHand.length > 0 && reading === null) {
-    const each = opened ? chaosHand.map((id, index) => ({ id: `chaos-${index}`, of: { kind: 'chaos', index } as const, label: t(`${faceKey(id)}.name`) }))
+    const each = opened ? chaosHand.map((id, index) => ({ id: `chaos-${index}`, of: { kind: 'chaos', index } as const, label: cardLabel(id) }))
       : [{ id: 'chaos-hand', of: { kind: 'chaosHand' } as const, label: t('blackjack.table.hud.chaosHand') }]
     for (const { id, of, label } of each) {
       const rect = scene.screenRect(of)
@@ -572,10 +575,10 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
     for (const s of hud.seats) {
       const id = s.seat === me ? undefined : scene.table.marks[scene.table.layout.placeOf(s.seat)]?.at(-1)
       const rect = id ? scene.screenRect({ kind: 'seat', seat: s.seat }) : null
-      if (id && rect) targets.push({ id: `seat-${s.seat}`, rect, label: t('blackjack.table.hud.readSeat', { name: seats[s.seat]?.name ?? '', card: t(`${faceKey(id)}.name`) }), does: { kind: 'seat', seat: s.seat } })
+      if (id && rect) targets.push({ id: `seat-${s.seat}`, rect, label: t('blackjack.table.hud.readSeat', { name: seats[s.seat]?.name ?? '', card: cardLabel(id) }), does: { kind: 'seat', seat: s.seat } })
     }
     const rect = hud.draft.stake ? scene.screenRect({ kind: 'stake' }) : null
-    if (rect) targets.push({ id: 'stake', rect, label: t(`${faceKey(hud.draft.stake!)}.name`), does: { kind: 'stake' } })
+    if (rect) targets.push({ id: 'stake', rect, label: cardLabel(hud.draft.stake!), does: { kind: 'stake' } })
   }
 
   /* ---------- the pill and the panel ---------- */
@@ -599,9 +602,9 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   if (reading !== null && you) {
     const id = chaosHand[reading]!, needs = you.needs[reading]
     const why = discarding ? null : whyNot(hud, reading)
-    const choices: Answer[] | undefined = needs?.choice?.map((n) => ({ value: n, label: t(`blackjack.table.choice.${baseId(id) === EVENT.moving ? 'limit' : n > 17 ? 'hits' : 'stands'}`, { n }) }))
+    const choices: Answer[] | undefined = needs?.choice?.map((n, _, all) => ({ value: n, short: all.length > 2 ? String(n) : undefined, label: t(`blackjack.table.choice.${baseId(id) === EVENT.moving ? 'limit' : n > 17 ? 'hits' : 'stands'}`, { n }) }))
     panel = (
-      <ReadPanel name={t(`${faceKey(id)}.name`)} rule={t(cardKey('rule', id))} at={scene?.readPanel() ?? null} discard={discarding}
+      <ReadPanel name={cardLabel(id)} rule={t(cardKey('rule', id))} better={improvement(t, id)} at={scene?.readPanel() ?? null} discard={discarding}
         why={discarding ? t('blackjack.table.hud.discardAsk') : why && t(`blackjack.table.why.${why}`, { target: hud.target })}
         choices={choices} hands={look.ask?.map((h) => ({ value: h, label: handWords(h) }))}
         busy={!discarding && !playsNow} onPlay={why === null && onAction ? answer : undefined} onClose={stepBack} />
@@ -609,7 +612,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   }
 
   if (shared !== null && reading === null) {
-    panel = <ReadPanel name={t(`${faceKey(shared.id)}.name`)} rule={t(cardKey('rule', shared.id))} why={null} owner={shared.by} at={scene?.readPanel() ?? null} onClose={stepBack} />
+    panel = <ReadPanel name={cardLabel(shared.id)} rule={t(cardKey('rule', shared.id))} better={improvement(t, shared.id)} why={null} owner={shared.by} at={scene?.readPanel() ?? null} onClose={stepBack} />
   }
 
   return (

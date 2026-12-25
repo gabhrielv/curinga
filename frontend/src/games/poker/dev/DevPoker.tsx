@@ -14,7 +14,7 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { PokerView } from '../../../net/protocol'
-import { isDuel, LEAVE, rivalOf, runOf, useStory } from '../../../run/dev/fight'
+import { inRun, LEAVE, rivalOf, runOf, useStory } from '../../../run/dev/fight'
 import { pokerArt } from '../faces'
 import { PokerTable } from '../PokerTable'
 import { TableRenderer } from '../../kit/render/Renderer'
@@ -33,7 +33,7 @@ const BOTS = ['A Rocha', 'O Maníaco', 'Maria Eduarda Albuquerque', 'O Pescador'
 
 export function DevPoker() {
   const name = new URLSearchParams(window.location.search).get('s') ?? ''
-  return isDuel(name) || name.startsWith('plus_') ? <DevFight name={name} /> : <DevScene />
+  return inRun(name) ? <DevFight name={name} /> : <DevScene />
 }
 
 function DevFight({ name }: { name: string }) {

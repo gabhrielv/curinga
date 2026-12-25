@@ -294,7 +294,8 @@
         },
         "face_up": {
           "name": "Face up",
-          "shortMine": "Only you see the hole card"
+          "shortMine": "Only you see the hole card",
+          "nextMine": "Next in the shoe, for your eyes only: {{card}}"
         },
         "five_card_rule": {
           "name": "Five-card rule"
@@ -307,9 +308,13 @@
       "marked": "Marked card for {{name}}",
       "markedMe": "Marked card for you",
       "insured": "Insurance: the card went back to the shoe",
+      "insuredAgain": "Insurance: it still holds once more",
       "discarded": "{{name}} discarded",
       "draft": "Draft: the winner takes {{name}}",
       "toll": "Marked card: −{{amount}} to the house",
+      "bonus": "Marked card on the dealer: +{{amount}} for {{name}}",
+      "bonusMe": "Marked card on the dealer: +{{amount}} for you",
+      "next": "Next in the shoe: {{card}}",
       "peek": "The croupier peeks",
       "dealerTurn": "The croupier's turn",
       "turnOf": "{{name}}'s turn",
@@ -410,6 +415,7 @@
         "drunk": "The dealer already drank this round.",
         "cursed": "There is already a marked card in the shoe.",
         "firstTwo": "Only on your first 2 cards, before hitting.",
+        "split": "A split hand can’t be given up.",
         "fourHands": "You already have 4 hands.",
         "chips": "Not enough chips for the second bet.",
         "noHand": "None of your hands can take this card."
@@ -428,7 +434,9 @@
         "drunk": "Drunk dealer",
         "drunkShort": "Drunk {{n}}",
         "hits": "The dealer hits to {{n}} · {{by}}",
+        "hitsLeft": "Hits to {{n}} · {{left}} rounds · {{by}}",
         "stands": "The dealer stands on {{n}} · {{by}}",
+        "standsLeft": "Stands on {{n}} · {{left}} rounds · {{by}}",
         "cursed": "Cursed card",
         "cursedShort": "Curse",
         "cursedLeft": "Curse · {{n}} rounds · {{by}}",
@@ -440,15 +448,24 @@
         "does": {
           "moving_target": "The limit is now {{n}} for everyone",
           "cursed_card": "Whoever draws the marked card pays 1 more bet",
+          "cursed_card_up": "On the dealer, it pays whoever played it",
           "drunk_hits": "The dealer hits to {{n}}",
+          "drunk_hits_up": "The dealer hits to {{n}} for 2 rounds",
           "drunk_stands": "The dealer stands on {{n}}",
+          "drunk_stands_up": "The dealer stands on {{n}} for 2 rounds",
           "bust_insurance": "The card that busted goes back to the shoe",
+          "bust_insurance_up": "Saves this hand now and once more",
           "gala_round": "If this hand wins, it pays 2 to 1",
+          "gala_round_up": "If this hand wins, it pays 3 to 1",
           "white_flag": "Gives the hand up: half the bet comes back",
           "free_split": "Splits any two cards, up to 4 hands",
+          "free_split_up": "Splits any two; a split ace may hit",
           "face_up": "Whoever played it sees the hole card",
+          "face_up_up": "Its player sees the hole and next cards",
           "five_card_rule": "5 cards without busting win at once",
-          "joker": "This hand's next card is a joker"
+          "five_card_rule_up": "5 cards without busting pay 2 to 1",
+          "joker": "This hand's next card is a joker",
+          "joker_up": "This hand’s next 2 cards are jokers"
         },
         "nextLimit": "Next round: limit {{n}}",
         "tableLimit": "It holds for the whole table this round"

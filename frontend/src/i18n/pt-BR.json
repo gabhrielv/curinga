@@ -294,7 +294,8 @@
         },
         "face_up": {
           "name": "Carta virada",
-          "shortMine": "Só você vê a carta escondida"
+          "shortMine": "Só você vê a carta escondida",
+          "nextMine": "Próxima do sapato, só para você: {{card}}"
         },
         "five_card_rule": {
           "name": "Regra dos cinco"
@@ -307,9 +308,13 @@
       "marked": "Carta marcada para {{name}}",
       "markedMe": "Carta marcada para você",
       "insured": "Seguro: a carta voltou ao sapato",
+      "insuredAgain": "Seguro: ainda vale mais uma vez",
       "discarded": "{{name}} descartada",
       "draft": "Draft: quem vencer leva {{name}}",
       "toll": "Carta marcada: −{{amount}} para a casa",
+      "bonus": "Marcada no dealer: +{{amount}} para {{name}}",
+      "bonusMe": "Marcada no dealer: +{{amount}} para você",
+      "next": "Próxima do sapato: {{card}}",
       "peek": "Crupiê espia",
       "dealerTurn": "Vez do crupiê",
       "turnOf": "Vez de {{name}}",
@@ -410,6 +415,7 @@
         "drunk": "O dealer já bebeu nesta rodada.",
         "cursed": "Já há uma carta marcada no sapato.",
         "firstTwo": "Só com as 2 primeiras cartas, antes de pedir.",
+        "split": "Uma mão dividida não pode se render.",
         "fourHands": "Você já tem 4 mãos.",
         "chips": "Falta saldo para a segunda aposta.",
         "noHand": "Nenhuma mão sua pode receber esta carta."
@@ -428,7 +434,9 @@
         "drunk": "Dealer bêbado",
         "drunkShort": "Bêbado {{n}}",
         "hits": "O dealer pede até {{n}} · {{by}}",
+        "hitsLeft": "Pede até {{n}} · {{left}} rodadas · {{by}}",
         "stands": "O dealer para no {{n}} · {{by}}",
+        "standsLeft": "Para no {{n}} · {{left}} rodadas · {{by}}",
         "cursed": "Carta amaldiçoada",
         "cursedShort": "Maldição",
         "cursedLeft": "Maldição · {{n}} rodadas · {{by}}",
@@ -440,15 +448,24 @@
         "does": {
           "moving_target": "O limite agora é {{n}} para todos",
           "cursed_card": "Quem pegar a carta marcada paga +1 aposta",
+          "cursed_card_up": "No dealer, a marcada paga a quem jogou",
           "drunk_hits": "O dealer pede até {{n}}",
+          "drunk_hits_up": "O dealer pede até {{n}} por 2 rodadas",
           "drunk_stands": "O dealer para no {{n}}",
+          "drunk_stands_up": "O dealer para no {{n}} por 2 rodadas",
           "bust_insurance": "A carta que estourou volta ao sapato",
+          "bust_insurance_up": "Salva esta mão agora e mais uma vez",
           "gala_round": "Se esta mão vencer, paga 2 para 1",
+          "gala_round_up": "Se esta mão vencer, paga 3 para 1",
           "white_flag": "Rende a mão: metade da aposta volta",
           "free_split": "Divide quaisquer duas, até 4 mãos",
+          "free_split_up": "Divide duas quaisquer; o Ás pode pedir",
           "face_up": "Quem jogou vê a carta escondida",
+          "face_up_up": "Quem jogou vê a escondida e a próxima",
           "five_card_rule": "5 cartas sem estourar vencem na hora",
-          "joker": "A próxima carta desta mão é um curinga"
+          "five_card_rule_up": "5 cartas sem estourar pagam 2 para 1",
+          "joker": "A próxima carta desta mão é um curinga",
+          "joker_up": "As 2 próximas desta mão são curingas"
         },
         "nextLimit": "Próxima rodada: limite {{n}}",
         "tableLimit": "Vale para a mesa toda nesta rodada"

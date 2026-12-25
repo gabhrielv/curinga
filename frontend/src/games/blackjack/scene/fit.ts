@@ -1,7 +1,7 @@
 /** The 21's footprints on the screen (the camera looks straight down, so the felt's plane is the
  * screen's): every card, plate, medallion, chip and object the table lays down, and the boxes
  * the HUD takes over it, for the kit's overlap test (spec §5.4). Things that lie over each other on
- * purpose share an id: the cards of one hand, a seat's tag and its medallion, my two stacks. */
+ * purpose share an id: the cards of one hand, the shoe and its next card, a seat's tag and its medallion, my two stacks. */
 
 import { Q } from '../../kit/render/math'
 import { CARD_H, CARD_W, CHIP_R, PLATE_D, PLATE_W } from '../../kit/render/mesh'
@@ -11,7 +11,7 @@ import { TRAY_CHIP } from './build'
 import { handOpen } from './hand'
 import { LABEL, myLines } from './labels'
 import { BALANCE, balanceScale } from './layout'
-import { myPileSlots, myPlateSpots, pillAt, STAKE_KEY } from './place'
+import { myPileSlots, myPlateSpots, NEXT_KEY, pillAt, STAKE_KEY } from './place'
 
 /** The HUD's boxes over the table, in CSS px from the mockup's own page: the cartouche,
  * the corner, the bar's buttons, the balance with its lines, the turn's pill. */
@@ -36,6 +36,7 @@ export function footprints(scene: BlackjackScene): Footprint[] {
   const group = (key: string): string => {
     if (key.startsWith('d:')) return 'dealer'
     if (key === STAKE_KEY) return 'stake'
+    if (key === NEXT_KEY) return 'shoe'
     if (key.startsWith('x')) return 'chaos'
     const seat = Number(key.slice(1, key.indexOf(':'))), place = c.placeOf(seat)
     // my hands each on their own (a free split's row lies beside the one in play)

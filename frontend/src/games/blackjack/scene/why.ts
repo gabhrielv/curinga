@@ -7,7 +7,7 @@ import { baseId } from '../../kit/cardId'
 import { EVENT } from './model'
 
 /** Each is an i18n key under `blackjack.table.why`. */
-export type Why = 'turn' | 'insurance' | 'bust' | 'once' | 'limit' | 'drunk' | 'cursed' | 'firstTwo' | 'fourHands' | 'chips' | 'noHand'
+export type Why = 'turn' | 'insurance' | 'bust' | 'once' | 'limit' | 'drunk' | 'cursed' | 'firstTwo' | 'split' | 'fourHands' | 'chips' | 'noHand'
 
 const COLLECTIVE: Record<string, Why> = { [EVENT.moving]: 'limit', [EVENT.drunk]: 'drunk', [EVENT.cursed]: 'cursed' }
 
@@ -22,7 +22,8 @@ export function whyNot(view: BlackjackView, index: number): Why | null {
   if (view.plays.some((p) => p.owner === seat.seat && baseId(p.id) === id)) return 'once'
   const table = COLLECTIVE[id]
   if (table) return table
-  if (id === EVENT.flag) return 'firstTwo'
+  // never a hand from a split, improved or not
+  if (id === EVENT.flag) return seat.hands.length > 1 ? 'split' : 'firstTwo'
   if (id === EVENT.free) {
     if (hand.cards.length !== 2) return 'firstTwo'
     if (seat.hands.length >= 4) return 'fourHands'

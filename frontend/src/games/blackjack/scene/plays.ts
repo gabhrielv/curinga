@@ -14,9 +14,9 @@ import type { CardObj } from '../../kit/scene/world'
 import { drunkIn, eventOf, eventStarts, leftHand, linesNow, reprint, sameEvent, takeFromHand } from './chaos'
 import { handLabel } from './labels'
 import { COLLECTIVE, EVENT, handModel, marksLeft } from './model'
-import { dealerKey, downQ, frosted, handKey, pickPose, shoeTop, yawQ } from './place'
+import { cardOf, dealerKey, downQ, frosted, handKey, NEXT_KEY, nextPose, pickPose, SHOE_YAW, shoeTop, yawQ } from './place'
 import type { Stage } from './stage'
-import { baseId } from '../../kit/cardId'
+import { baseId, playedId } from '../../kit/cardId'
 
 /** Whether a round was settled between two views. */
 const settled = (prev: BlackjackView, next: BlackjackView): boolean => next.last_round !== null && next.last_round.round !== prev.last_round?.round
@@ -47,10 +47,10 @@ export const handsAfter = (prev: BlackjackView, next: BlackjackView): HandView[]
 /** A card played: it shows, flies to what it changes and acts. */
 export async function stagePlay(st: Stage, play: BlackjackPlayView, prev: BlackjackView, next: BlackjackView): Promise<void> {
   const place = st.c.placeOf(play.owner), mine = place === 0 && !st.model.spectator
-  st.hooks.live({ kind: 'played', id: play.id, seat: play.owner })
+  st.hooks.live({ kind: 'played', id: playedId(play), seat: play.owner })
   const o = mine ? fromMyCards(st, play, prev, next) : await fromSeat(st, play, place)
-  st.beat('played', { text: `s${play.owner}`, cards: [play.id], sig: mine })
-  st.hooks.message(st.words.does(play.id, play.params))
+  st.beat('played', { text: `s${play.owner}`, cards: [playedId(play)], sig: mine })
+  st.hooks.message(st.words.does(playedId(play), play.params))
   if (o) {
     if (!st.fast) sound('lens')
     if (play.id === EVENT.insurance) await overTheBust(st, o, play, place)
@@ -83,12 +83,12 @@ function fromMyCards(st: Stage, play: BlackjackPlayView, prev: BlackjackView, ne
 async function fromSeat(st: Stage, play: BlackjackPlayView, place: number): Promise<CardObj> {
   const c = st.c, g = c.places[place], sg = st.w.signs[place], s = st.model.seats[place]!
   const at = g?.tag ?? c.my.cards
-  const o = st.temp(play.id)
+  const o = st.temp(playedId(play))
   Object.assign(o, { p: [at[0], 0.05, at[1]], q: downQ(0), s: 0.6, vis: true })
   s.chaos = Math.max(0, s.chaos - 1)
   if (sg) sg.chaos = s.chaos
-  st.plateSay(place, st.words.plays(play.id), 0.5)
-  st.hooks.message(st.words.playedBy(s.name, play.id))
+  st.plateSay(place, st.words.plays(playedId(play)), 0.5)
+  st.hooks.message(st.words.playedBy(s.name, playedId(play)))
   if (play.id === EVENT.insurance) return o
   const pose = pickPose(c)
   await st.done(st.moveCard(o, { ...pose, s: pose.s * 0.85 }, { dur: 0.5, arc: 0.6, onStart: () => { if (!st.fast) sample('card-slide', 0.5) } }))
@@ -190,7 +190,7 @@ async function individual(st: Stage, play: BlackjackPlayView, place: number, nex
   // the hand as the view gives it (a card that ends the round leaves nothing on it)
   const now = next.seats[play.owner]?.hands[h]
   if (hd && now) Object.assign(hd, { gala: now.gala, fiveOn: now.five_pays > 0, jokersDue: now.jokers_due })
-  st.markSeat(place, marksLeft([...s.marks, play.id], s.hands))
+  st.markSeat(place, marksLeft([...s.marks, playedId(play)], s.hands))
   // not lazy: the split reads whether the blade stands, in the same frame a skip finishes this
   const grow = (k: 'coupe' | 'mirror' | 'flag' | 'blade', dur: number) =>
     st.track(gsap.fromTo(O, { [k]: 0 }, { [k]: 1, duration: st.fast ? 0.001 : dur, ease: 'back.out(2)', lazy: false }))
@@ -232,7 +232,8 @@ async function individual(st: Stage, play: BlackjackPlayView, place: number, nex
 }
 
 /** Carta virada: for me the hole card turns to frosted glass with its face behind it, and my mirror comes
- * in; another's only makes the back shine, for I never see what they saw. */
+ * in (improved, the shoe's next card slides half out of it behind the same glass); another's only makes the
+ * back shine, for I never see what they saw. */
 async function faceUp(st: Stage, foot: boolean, next: BlackjackView, mirror: () => void): Promise<void> {
   const m = st.model, w = st.w, o = w.cards.get(dealerKey(1)), code = next.dealer.cards[1]
   if (o && foot && next.dealer.hole_shown === 'you' && code) {
@@ -247,5 +248,24 @@ async function faceUp(st: Stage, foot: boolean, next: BlackjackView, mirror: () 
     }
   } else if (o && !st.fast) st.sheen(o, 0.5)
   if (foot) { m.rules = { ...m.rules, mirror: true }; mirror() }
+  await st.sleep(0.8)
+  const shown = foot ? next.you?.next_card : null
+  if (shown) await showNext(st, shown)
+}
+
+/** The shoe's next card, for my eyes only: half out of the shoe, the glass clearing over its face. */
+async function showNext(st: Stage, code: string): Promise<void> {
+  const w = st.w, c = st.c, pose = nextPose(c), o = cardOf(w, NEXT_KEY, code)
+  st.model.next = code
+  Object.assign(o, { p: [c.shoe[0], 0.2, c.shoe[1]], q: downQ(SHOE_YAW), s: 0.95, light: 0 })
+  st.hooks.message(st.words.next(code))
+  await st.done(st.moveCard(o, pose, { dur: 0.45, arc: 0, ease: 'power2.out', onStart: () => { if (!st.fast) sample('card-slide', 0.5) } }))
+  if (st.fast) frosted(o)
+  else {
+    st.track(gsap.to(o, { burn: 1, mint: 0.8, duration: 0.6 }))
+    burst(w, [o.p[0], o.p[1] + 0.04, o.p[2]], 10, 'mint', { sp0: 0.15, sp1: 0.7 })
+    sound('ping', 3)
+  }
+  st.beat('next', { cards: [code], sig: true })
   await st.sleep(0.8)
 }

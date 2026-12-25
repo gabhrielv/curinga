@@ -116,11 +116,11 @@ describe('the ladder of my wins (spec §5.8)', () => {
     await tb.feed(SCENARIOS.hit_stand_win.views.slice(0, -1))
     const win: MyHand = { outcome: 'win', cards: ['TS', '9H'], total: 19, bet: 75, doubled: false, cursedAt: null, delta: 150, toll: 0, mult: 2 }
     tb.ladderLog.length = 0
-    await played(tb, playMine(tb.stage, { hands: [win], target: 21, dealerBust: false, delta: 150, streak: 1, from: 925, to: 1150 }))
+    await played(tb, playMine(tb.stage, { hands: [win], target: 21, dealerBust: false, delta: 150, bonus: 0, streak: 1, from: 925, to: 1150 }))
     expect(said(tb.ladderLog).filter((x) => /^(pay|galaPay):/.test(x))).toEqual(['pay:75', 'galaPay:75'])
     const odd: MyHand = { ...win, bet: 25, delta: 75 }
     tb.ladderLog.length = 0
-    await played(tb, playMine(tb.stage, { hands: [odd], target: 21, dealerBust: false, delta: 75, streak: 1, from: 925, to: 1025 }))
+    await played(tb, playMine(tb.stage, { hands: [odd], target: 21, dealerBust: false, delta: 75, bonus: 0, streak: 1, from: 925, to: 1025 }))
     expect(said(tb.ladderLog).filter((x) => /^(pay|galaPay):/.test(x))).toEqual(['pay:38', 'galaPay:37'])
   })
 
@@ -169,14 +169,14 @@ describe('the ladder of my wins (spec §5.8)', () => {
     const lost = makeTable({ seat: 2 })
     await lost.feed(SCENARIOS.lose.views.slice(0, -1))
     const hand: MyHand = { outcome: 'lose', cards: ['TS', '6H'], total: 16, bet: 50, doubled: false, cursedAt: 0, delta: -100, toll: 50, mult: 1 }
-    await played(lost, playMine(lost.stage, { hands: [hand], target: 21, dealerBust: false, delta: -80, streak: 0, from: 30, to: 0 }))
+    await played(lost, playMine(lost.stage, { hands: [hand], target: 21, dealerBust: false, delta: -80, bonus: 0, streak: 0, from: 30, to: 0 }))
     expect(lost.balances.flat().every((v) => v >= 0)).toBe(true)
     expect(lost.balances.at(-1)![1]).toBe(0)
     // whatever the parts add up to, the last word is the server's
     const won = makeTable({ seat: 2 })
     await won.feed(SCENARIOS.hit_stand_win.views.slice(0, -1))
     const win: MyHand = { outcome: 'win', cards: ['TS', '2H', '7C'], total: 19, bet: 50, doubled: false, cursedAt: null, delta: 50, toll: 0, mult: 1 }
-    await played(won, playMine(won.stage, { hands: [win], target: 21, dealerBust: false, delta: 50, streak: 1, from: 950, to: 1080 }))
+    await played(won, playMine(won.stage, { hands: [win], target: 21, dealerBust: false, delta: 50, bonus: 0, streak: 1, from: 950, to: 1080 }))
     expect(won.balances).toEqual([[950, 1050], [1050, 1080]])
   })
 

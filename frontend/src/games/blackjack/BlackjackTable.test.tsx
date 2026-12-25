@@ -146,6 +146,13 @@ describe('BlackjackTable', () => {
     expect(dealer.getByRole('img', { name: '7 de copas' })).toBeInTheDocument()
     expect(screen.getByText('Só você vê a carta escondida')).toBeInTheDocument()
   })
+
+  it("shows me the shoe's next card under my Carta virada+", () => {
+    const { rerender } = render(<BlackjackTable view={SCENARIOS.plus_faceup_mine.views[3]!} names={['Ana', 'Bot 2']} />)
+    expect(screen.getByText('Próxima do sapato, só para você: 7 de ouros')).toBeInTheDocument()
+    rerender(<BlackjackTable view={SCENARIOS.plus_faceup_mine.views[4]!} names={['Ana', 'Bot 2']} />)
+    expect(screen.queryByText(/Próxima do sapato/)).toBeNull()
+  })
 })
 
 describe('BlackjackTable: the chaos cards', () => {
@@ -163,6 +170,21 @@ describe('BlackjackTable: the chaos cards', () => {
     expect(card('Carta virada').getByText('Só você vê a carta escondida do dealer nesta rodada.')).toBeInTheDocument()
     await userEvent.click(card('Rodada de gala').getByRole('button', { name: 'Jogar' }))
     expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 1 })
+  })
+
+  it("a run's improved cards say so: mine with what they add, the ones in play with what they do", async () => {
+    const { onAction, unmount } = table(own('plus_limit_mine', 2))
+    expect(card('Limite móvel+').getByText('Melhorada: escolhe qualquer limite de 19 a 25.')).toBeInTheDocument()
+    await userEvent.click(card('Limite móvel+').getByRole('button', { name: 'Limite 23' }))
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: 'play_card', index: 0, choice: 23 })
+    unmount()
+    const gala = table(own('plus_gala_rival', 4))
+    expect(screen.getByRole('listitem', { name: 'Rodada de gala+ · A Rocha' })).toHaveTextContent('Se esta mão vencer, paga 3 para 1')
+    gala.unmount()
+    table(own('plus_drunk_rival', 4))
+    const rules = within(screen.getByRole('region', { name: 'Eventos de caos' }))
+    expect(rules.getByText('Dealer bêbado+')).toBeInTheDocument()
+    expect(rules.getByText(/2 rodadas · A Rocha$/)).toBeInTheDocument()
   })
 
   it('a card I may not play says why, off my turn too', () => {

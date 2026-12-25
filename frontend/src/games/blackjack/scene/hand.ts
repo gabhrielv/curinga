@@ -4,6 +4,7 @@
 
 import gsap from 'gsap'
 import { sample } from '../../kit/audio'
+import type { Vec2 } from '../../kit/render/math'
 import { CARD_L, CARD_W, type Layout, PX } from './layout'
 import type { TableModel } from './model'
 import { cardOf, handKey, type Pose, READ_KEY, yawQ } from './place'
@@ -34,9 +35,15 @@ const cardAt = (c: Layout, px: number, py: number, w: number, y: number, light: 
   ({ p: [c.X(px), y, c.Z(py)], q: yawQ(0), s: w / (CARD_W * PX), light })
 const lightOf = (m: TableModel, k: number) => (m.playable.includes(k) ? 0.3 : 0.05)
 
+/** Where they rest, by how many hands of mine are down. */
+export function stackAt(c: Layout, m: TableModel): Vec2 {
+  const hands = m.seats[0]?.hands.length ?? 0
+  return hands > 1 ? c.stackSplit : hands ? c.stack : c.stackBet
+}
+
 /** Face up on the felt, one under the other so that each figure shows. */
 export function restPoses(c: Layout, m: TableModel): Pose[] {
-  const n = m.myChaos.length, at = m.seats[0]?.hands.length ? c.stack : c.stackBet
+  const n = m.myChaos.length, at = stackAt(c, m)
   const step = Math.min(c.stackStep, 0.8 / Math.max(1, n - 1))
   return m.myChaos.map((_, k) => ({ p: [at[0], 0.006 + k * 0.012, at[1] - (k - (n - 1) / 2) * step], q: yawQ(k % 2 ? -0.03 : 0.03), s: c.stackS, light: lightOf(m, k) }))
 }

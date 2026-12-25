@@ -2,6 +2,7 @@
  * crupiê's plate, the dial of the Limite móvel, a plate per hand of my split, and my own lines beside
  * the balance. Totals are the view's (`total`, `soft`); nothing here adds a card. */
 
+import { baseId, isUpgraded } from '../../kit/cardId'
 import { TAU } from '../../kit/render/math'
 import { EVENT, type HandModel, myHandInPlay, type SeatModel, type TableModel } from './model'
 import type { PrintWords } from './print'
@@ -67,7 +68,8 @@ export interface Words {
   newCard(id: string): string
   /** The cartouche's short messages: the cursed card dealt (null: to me), my insurance used, the Draft. */
   marked(who: string | null): string
-  insured: string
+  /** `again`: the Seguro+ holds for this hand once more. */
+  insured(again: boolean): string
   /** One of my chaos cards, discarded. */
   discarded(id: string): string
   /** What my pile dragged off the circle on my turn will do: "Dobrar", "Dividir", "Dividir ou dobrar". */
@@ -75,6 +77,10 @@ export interface Words {
   draft(id: string): string
   /** The cursed card's toll on my round: "Carta marcada: −50 para a casa". */
   toll(n: number): string
+  /** The extra bet a Carta amaldiçoada+ won whoever played it (null: me), the crupiê holding the marked card. */
+  bonus(who: string | null, amount: number): string
+  /** The shoe's next card, under my Carta virada+. */
+  next(card: string): string
   /** The turn pill's words for the moments the table stages. */
   peek: string
   dealerTurn: string
@@ -185,7 +191,7 @@ export function paintPlate(ctx: CanvasRenderingContext2D, i: number, name: strin
 
 /** While a card another player played lasts, their medallion shows its figure in mint in place of the
  * letter (the mockup's `markMedal`), and how many more last with it. */
-export function paintMark(ctx: CanvasRenderingContext2D, i: number, id: string, more: number): void {
+export function paintMark(ctx: CanvasRenderingContext2D, i: number, played: string, more: number): void {
   const x = (i % 4) * MS, y = LH * 6 + Math.floor(i / 4) * MS
   ctx.clearRect(x, y, MS, MS)
   ctx.save(); ctx.translate(x + MS / 2, y + MS / 2)
@@ -194,6 +200,7 @@ export function paintMark(ctx: CanvasRenderingContext2D, i: number, id: string, 
   ctx.strokeStyle = ctx.fillStyle = '#7dffe0'
   ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(0, 0, 108, 0, TAU); ctx.stroke()
   ctx.lineWidth = 13; ctx.lineCap = 'round'; ctx.lineJoin = 'round'
+  const plus = isUpgraded(played), id = baseId(played)
   const line = (...p: [number, number][]) => { ctx.beginPath(); p.forEach(([a, b], k) => (k ? ctx.lineTo(a, b) : ctx.moveTo(a, b))); ctx.stroke() }
   const dot = (a: number, b: number, r: number) => { ctx.beginPath(); ctx.arc(a, b, r, 0, TAU); ctx.fill() }
   if (id === EVENT.gala) {
@@ -206,6 +213,7 @@ export function paintMark(ctx: CanvasRenderingContext2D, i: number, id: string, 
   } else if (id === EVENT.free) {
     ctx.strokeRect(-62, -48, 46, 92); ctx.strokeRect(16, -48, 46, 92); line([0, -74], [0, 74])
   } else if (id === EVENT.joker) line([-62, 44], [-74, -34], [-30, 4], [0, -64], [30, 4], [74, -34], [62, 44], [-62, 44])
+  if (plus) { line([48, -66], [84, -66]); line([66, -84], [66, -48]) }
   if (more > 0) { ctx.font = `400 60px ${DISP}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`+${more}`, 62, 78) }
   ctx.restore()
 }

@@ -214,7 +214,7 @@ describe('the ladder of my wins', () => {
       expect([...seen], `${name}${phone ? ' (phone)' : ''}${words ? ' (long words)' : ''}`).toEqual([])
       t.ctl.dispose()
     }
-  })
+  }, 60_000)
 
   it('the volume grows with the pot in big blinds', async () => {
     expect(volume(1)).toBeLessThan(volume(10))

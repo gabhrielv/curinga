@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChaosEventView } from '../../net/protocol'
+import { playedId } from '../kit/cardId'
 import { makeWords } from './words'
 
 // An elongated hexagon with 16 px points; nesting it three times draws the double mint rule.
@@ -17,7 +18,8 @@ export function ChaosCartouche({ active, names, me }: {
   const { t } = useTranslation()
   const words = useMemo(() => makeWords(t, String), [t])
   const say = (e: ChaosEventView): [string, string, string | null] => {
-    const [name, line] = words.ruling(e.id, e.params, e.remaining, e.owner === me ? words.me : names[e.owner ?? -1] ?? '?'), does = words.does(e.id, e.params)
+    const id = playedId(e), does = words.does(id, e.params)
+    const [name, line] = words.ruling(id, e.params, e.remaining, e.owner === me ? words.me : names[e.owner ?? -1] ?? '?')
     return line.startsWith(does) ? [name, line, null] : [name, does, line]
   }
   if (active.length === 0) return null

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { play } from '../../audio/sfx'
 import { BalancePlaque } from '../../design/BalancePlaque'
 import { BevelButton } from '../../design/BevelButton'
+import { cardName } from '../../design/cards'
 import { cx } from '../../design/cx'
 import { DecoFan } from '../../design/DecoFan'
 import { Countdown } from '../../design/Countdown'
@@ -163,6 +164,10 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
           {/* Carta virada for my eyes only: the view shows me the hole card; the others still see its back */}
           {view.dealer.hole_shown === 'you' && view.dealer.cards.length >= 2 && (
             <p className="relative text-xs font-semibold text-chaos-mint">{t('blackjack.table.event.face_up.shortMine')}</p>
+          )}
+          {/* and the improved one, the card the shoe gives next, until somebody draws it */}
+          {you?.next_card && view.phase === 'playing' && (
+            <p className="relative text-xs font-semibold text-chaos-mint">{t('blackjack.table.event.face_up.nextMine', { card: cardName(t, you.next_card) })}</p>
           )}
         </section>
 

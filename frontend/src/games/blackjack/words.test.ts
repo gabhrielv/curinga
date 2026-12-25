@@ -56,6 +56,34 @@ describe("the 21 table's words", () => {
     ])
   })
 
+  it("says a run's improved cards: the plus on their names, and what the improvement changes", async () => {
+    for (const lng of ['pt-BR', 'en']) {
+      await i18n.changeLanguage(lng)
+      const w = makeWords(i18n.t.bind(i18n), format), p = { target: 22, threshold: 18, variant: 'hit_to_18' }
+      for (const { id, name } of cardFaces(i18n.t.bind(i18n))) {
+        const plus = `${id}+`, said = [w.plays(plus), w.playedBy('Bia', plus), w.newCard(plus), w.discarded(plus), w.draft(plus), w.live({ kind: 'stake', id: plus }), w.live({ kind: 'played', id: plus, seat: 0 })]
+        for (const text of said.slice(0, 6)) expect(text, lng).toContain(`${name}+`)
+        for (const text of [...said, w.does(plus, p), ...w.ruling(plus, p, 2, 'Bia'), w.rulingShort(plus, p)]) expect(text, lng).not.toMatch(/blackjack\.|undefined|\{\{/)
+        // the limit it sets and the hand it gives up read the same; everything else does something more
+        const same = ['blackjack.moving_target', 'blackjack.white_flag'].includes(id)
+        expect(w.does(plus, p) === w.does(id, p), `${lng} ${id}`).toBe(same)
+        // the cartouche's second line is one line on the phone
+        expect(w.does(plus, p).length, w.does(plus, p)).toBeLessThanOrEqual(42)
+      }
+    }
+    await i18n.changeLanguage('pt-BR')
+    const w = makeWords(i18n.t.bind(i18n), format)
+    expect(w.playedBy('Bia', 'blackjack.joker+')).toBe('Bia joga Curinga+')
+    expect(w.live({ kind: 'played', id: 'blackjack.face_up+', seat: 1 })).toBe('#2 joga Carta virada+')
+    // the drunk dealer's second round, the limit's number as it is
+    expect(w.ruling('blackjack.drunk_dealer+', { threshold: 18, variant: 'hit_to_18' }, 2, 'você')).toEqual(['Dealer bêbado+', 'Pede até 18 · 2 rodadas · você'])
+    expect(w.ruling('blackjack.drunk_dealer+', { threshold: 15, variant: 'stand_on_15' }, 1, 'você')).toEqual(['Dealer bêbado+', 'O dealer para no 15 · você'])
+    expect(w.ruling('blackjack.moving_target+', { target: 22 }, 1, 'você')[0]).toBe('Limite 22')
+    expect([w.insured(false), w.insured(true)]).toEqual(['Seguro: a carta voltou ao sapato', 'Seguro: ainda vale mais uma vez'])
+    expect([w.bonus(null, 1050), w.bonus('Bia', 50)]).toEqual(['Marcada no dealer: +1.050 para você', 'Marcada no dealer: +50 para Bia'])
+    expect(w.next('7D')).toBe('Próxima do sapato: 7 de ouros')
+  })
+
   it('says the cards played as the design does', async () => {
     await i18n.changeLanguage('pt-BR')
     const w = makeWords(i18n.t.bind(i18n), format)

@@ -6,10 +6,11 @@
 import { cardCell, jokerCell } from '../../kit/render/art'
 import { CHIP_H, PLATE_D, PLATE_W } from '../../kit/render/mesh'
 import type { Instance } from '../../kit/render/frame'
+import { isUpgraded } from '../../kit/cardId'
 import { mulberry32, Q, type Quat, type Vec2, type Vec3 } from '../../kit/render/math'
 import { breakdown, type Den } from '../../kit/scene/piles'
 import type { CardObj, Mark, SeatGeo, Sign, World } from '../../kit/scene/world'
-import { askLook, type HandLook, handOpen, handPoses, overMine, PLAYABLE_MINT, readPose } from './hand'
+import { askLook, type HandLook, handOpen, handPoses, overMine, PLAYABLE_MINT, readPose, stackAt } from './hand'
 import { handLabel, houseLine, LABEL, seatLine, type Words } from './labels'
 import { CARD_L, CARD_W, type Layout, pileBases, plateK, PX, TABLE_A, TABLE_EXP, type TrayDen } from './layout'
 import { CHAOS_IDS, type HandModel, myHandInPlay, type TableModel } from './model'
@@ -18,6 +19,8 @@ const PI = Math.PI
 export const yawQ = (y: number): Quat => Q.axis(0, 1, 0, y)
 /** Face down, turned by y. */
 export const downQ = (y: number): Quat => Q.mul(Q.axis(0, 1, 0, y), Q.axis(0, 0, 1, PI))
+/** How the shoe lies on the felt: askew. */
+export const SHOE_YAW = -0.32
 /** Whether a card lies face down. */
 export const faceDown = (q: Quat): boolean => Q.rot(q, [0, 1, 0])[1] < 0
 
@@ -133,6 +136,8 @@ export const dealerKey = (k: number) => `d:${k}`
 export const handKey = (seat: number, hand: number, k: number) => `s${seat}:${hand}:${k}`
 export const chaosKey = (j: number) => `x${j}`
 export const STAKE_KEY = 'stake'
+/** The shoe's next card, under my Carta virada+. */
+export const NEXT_KEY = 'next'
 /** A card in play that I read (another player's, a rule of the table's, the Draft's). */
 export const READ_KEY = 'read'
 
@@ -155,14 +160,14 @@ export function cardOf(w: World, key: string, code: string | null, chaos = false
   c.moves = []
   c.gen++
   c.code = code
-  c.back = chaos ? cardCell('chaosBack') : cardCell('back')
+  c.back = cardCell(chaos ? (code !== null && isUpgraded(code) ? 'chaosBack+' : 'chaosBack') : 'back')
   c.cell = code === null ? c.back : faceCell(code, joker)
   Object.assign(c, { vis: true, alpha: 1, gold: 0, mint: 0, burn: 0, bend: 0 })
   return c
 }
 /** The Curinga's joker keeps a faint mint once it lies in its hand. */
 export const JOKER_MINT = 0.25
-/** My Carta virada's hole card: frosted glass, its face behind it for my eyes only. */
+/** What my Carta virada shows: frosted glass, the card's face behind it for my eyes only. */
 export const frosted = (o: CardObj): void => { o.burn = 1; o.mint = 0.8 }
 export const put = (c: CardObj, pose: Pose) => { c.p = [...pose.p]; c.q = [...pose.q]; c.s = pose.s; c.light = pose.light }
 
@@ -222,6 +227,12 @@ export function dealerSkew(round: number, k: number): [number, number, number] {
   return [(r() - 0.5) * 0.2, (r() - 0.5) * 0.14, (r() - 0.5) * 0.6]
 }
 
+/** The shoe's next card under my Carta virada+: half out of the shoe toward my side, over its lip, frosted
+ * glass as the hole card is, the shoe's back still in sight over it. */
+export function nextPose(c: Layout): Pose {
+  const yaw = SHOE_YAW, out = 0.42
+  return { p: [c.shoe[0] - Math.sin(yaw) * out, 0.33, c.shoe[1] - Math.cos(yaw) * out], q: downQ(yaw), s: 1, light: 0.1 }
+}
 /** Where a card leaves the shoe. */
 export const shoeTop = (c: Layout): Vec3 => [c.shoe[0] - 0.18, 0.3, c.shoe[1] - 0.05]
 /** A card shown large on the middle stage under the arcs: the card a bot takes in its turn (a double's lies sideways). */
@@ -528,6 +539,7 @@ export function allPoses(c: Layout, m: TableModel, onStage: ReadonlyMap<string, 
     })
   })
   handPoses(c, m, look).forEach((pose, j) => out.push({ key: chaosKey(j), code: m.myChaos[j]!, chaos: true, cursed: false, pose }))
+  if (m.next) out.push({ key: NEXT_KEY, code: m.next, chaos: false, cursed: false, pose: nextPose(c) })
   if (m.stake) out.push({ key: STAKE_KEY, code: m.stake, chaos: true, cursed: false, pose: stakePose(c) })
   if (look.read) out.push({ key: READ_KEY, code: look.read, chaos: true, cursed: false, pose: readPose(c) })
   return out
@@ -555,7 +567,7 @@ export function layoutWorld(w: World, c: Layout): void {
   w.piles.stack = w.geo.map(() => ({ shown: 0, key: '', items: null }))
   w.piles.pot = { shown: 0, key: '', items: null }
   w.fixed = {
-    board: () => [0, 0], boardS: 1, pot: c.bank, box: c.shoe, boxY: 0, boxYaw: -0.32, burn: c.shoe, muck: c.bank,
+    board: () => [0, 0], boardS: 1, pot: c.bank, box: c.shoe, boxY: 0, boxYaw: SHOE_YAW, burn: c.shoe, muck: c.bank,
     side: [[-9, -0.3, -9], [9, -0.3, -9]], active: () => [0, 0], chaosHand: () => c.stack,
   }
   w.phoneZ = null
@@ -577,7 +589,7 @@ export function placeModel(w: World, t: Table21, words: Words): void {
     const o = lay(sp)
     if (sp.cursed) o.burn = -1
     if (sp.key === STAKE_KEY) o.mint = 0.5
-    if (sp.key === dealerKey(1) && d.frost) frosted(o)
+    if ((sp.key === dealerKey(1) && d.frost) || sp.key === NEXT_KEY) frosted(o)
     if (sp.code === JOKER) o.mint = JOKER_MINT
   }
   for (const k of m.playable) { const o = w.cards.get(chaosKey(k)); if (o) o.mint = PLAYABLE_MINT }
@@ -630,7 +642,7 @@ export function placeModel(w: World, t: Table21, words: Words): void {
   Object.assign(L.glass, { x: c.glass[0], z: c.glass[1], k: t.glass * 0.5 })
   const stake = c.stake.at
   Object.assign(L.stake, { x: stake[0], z: stake[1], k: m.stake ? 0.4 : 0 })
-  const at = m.seats[0]?.hands.length ? c.stack : c.stackBet
+  const at = stackAt(c, m)
   Object.assign(L.hand, { x: at[0], z: at[1], k: m.playable.length && !handOpen(m, t) ? HAND_LIGHT : 0 })
   // the lamp leans to whoever acts
   const lamp = w.lamp, turn = m.turn

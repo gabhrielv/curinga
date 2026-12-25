@@ -1090,6 +1090,7 @@ class BlackjackRules:
             "params": dict(event.params),
             "owner": event.owner,
             "remaining": event.remaining,
+            "upgraded": event.upgraded,
         }
 
     def apply_all(self, state: BlackjackState, actions: Sequence[Action]) -> BlackjackState:
