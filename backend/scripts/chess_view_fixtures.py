@@ -3,8 +3,8 @@
 Every kind of move, chaos effect and ending the table must tell is played here on the real engine,
 and the views one seat receives after each action are written down: the table's controller is
 tested on exactly what the server sends. ``views.json`` holds plain chess, ``cards.json`` the ten
-chaos cards, and ``cards/deck.json`` lists those cards as the engine has them: the table reads each
-one's rarity there. Run from backend/:
+chaos cards, ``duels.json`` a run's fights, and ``cards/deck.json`` lists those cards as the engine
+has them: the table reads each one's rarity there. Run from backend/:
 
     uv run python -m scripts.chess_view_fixtures [--check]
 
@@ -25,12 +25,14 @@ from app.engine.chess.board import from_fen, square, square_name
 from app.engine.chess.cards import CHESS_DECK
 from app.engine.chess.movegen import CAPTURE, legal_moves, uci
 from app.engine.chess.rules import ChessRules
-from app.engine.chess.state import Action, ChessConfig, ChessState, Offer
+from app.engine.chess.state import Action, BossCard, ChessConfig, ChessState, Offer
 from app.engine.chess.turns import BLOCKS, TABLE_STEPS
 from app.engine.events.modes import EventsMode
+from app.engine.house import Duel, HouseTerms
 
 CHESS = Path(__file__).resolve().parents[2] / "frontend/src/games/chess"
 OUT, CARDS = CHESS / "fixtures/views.json", CHESS / "fixtures/cards.json"
+DUELS = CHESS / "fixtures/duels.json"
 DECK = CHESS / "cards/deck.json"
 R = ChessRules()
 SEED = bytes(16)
@@ -109,8 +111,16 @@ class CardGame:
     """One scenario of the cards, from a position and the two hands. The table draws nothing by
     itself, unless the scenario is about that."""
 
-    def __init__(self, fen: str, seat: int = 0, *, draws: bool = False, **hands: str) -> None:
-        state = R.setup(ChessConfig(white=0, events_mode=EventsMode.RANDOM), SEED)
+    def __init__(
+        self,
+        fen: str,
+        seat: int = 0,
+        *,
+        draws: bool = False,
+        config: Mapping[str, Any] | None = None,
+        **hands: str,
+    ) -> None:
+        state = R.setup(ChessConfig(white=0, events_mode=EventsMode.RANDOM, **(config or {})), SEED)
         white, black = (
             tuple(f"chess.{name}" for name in hands.get(side, "").split())
             for side in ("white", "black")
@@ -284,6 +294,56 @@ def _new_pieces() -> CardGame:
     return game
 
 
+# ------------------------------------------------------------------ a run's fight
+HANGING = "5rk1/1b3ppp/p1n2n2/3r4/3P4/P1N2N2/1B3PPP/R4RK1 w - - 0 5"  # Nxd5 takes a rook
+MATE_IN_ONE = "6k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 21"
+
+
+class Fight(CardGame):
+    """Me (seat 0, white) with the house's account and a boss's rule (``table``)."""
+
+    def __init__(
+        self, fen: str, terms: Mapping[str, Any] | None = None, hand: str = "", **table: Any
+    ) -> None:
+        owed = HouseTerms(**{"debt": 12_000, "limit": 50_000, "base": 1000, **(terms or {})})
+        config = {"clock_ms": 0, "takeback_seats": (0,), "duel": Duel(0, owed), **table}
+        super().__init__(fen, config=config, white=hand, black="shield")
+
+    def ask(self, *cards: str) -> Fight:
+        """A card asked for, and these on offer instead of the ones the house drew."""
+        self.act(Action("ask_card", 0))
+        assert self.state.house is not None
+        offer = tuple(f"chess.{name}" for name in cards)
+        self.state = replace(self.state, house=replace(self.state.house, offer=offer))
+        self.views[-1] = R.view(self.state, 0)
+        return self
+
+
+def _boss(card: str, every: int, squares: str | None = None) -> dict[str, Any]:
+    return {"boss_card": BossCard(f"chess.{card}", every, *([squares] if squares else []))}
+
+
+DUEL_SCENARIOS: dict[str, Callable[[], CardGame]] = {
+    # I keep the second card on offer, and take a rook: a step
+    "duel": lambda: (
+        Fight(HANGING, hand="wall")
+        .ask("lava", "haste")
+        .act(Action("take_card", 0, index=1))
+        .mv("c3d5 f6d5")
+    ),
+    "duel_three": lambda: Fight(MIDDLE, {"shown": 3, "swaps": 1}).ask("lava", "haste", "mutation"),
+    "duel_lava": lambda: Fight(MIDDLE.replace(" 11", " 4"), **_boss("lava", 6, "king")).mv(
+        "h2h3 h7h6 g1h1 g8h8 h1g1"
+    ),
+    "duel_takeback": lambda: Fight(MIDDLE).mv("h2h3 h7h6"),
+    "duel_grandmaster": lambda: Fight(MIDDLE, **_boss("fog", 10), takeback_seats=()).mv(
+        "h2h3 h7h6"
+    ),
+    "duel_won": lambda: Fight(MATE_IN_ONE).mv("a1a8"),
+    "duel_lost": lambda: Fight("r5k1/5ppp/8/8/8/8/1P3PPP/6K1 w - - 0 21").mv("b2b3 a8a1"),
+}
+
+
 def _dump(data: Any) -> str:
     return json.dumps(data, separators=(",", ":"), sort_keys=True) + "\n"
 
@@ -335,6 +395,7 @@ def _deck() -> str:
 FILES: dict[Path, Callable[[], str]] = {
     OUT: lambda: _recorded({name: make() for name, make in SCENARIOS.items()}),
     CARDS: lambda: _recorded(with_every_card({n: make() for n, make in CARD_SCENARIOS.items()})),
+    DUELS: lambda: _recorded({name: make() for name, make in DUEL_SCENARIOS.items()}),
     DECK: _deck,
 }
 

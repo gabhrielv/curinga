@@ -267,6 +267,7 @@ export interface LastHand {
 /** `pick_card` keeps one of a Três cartas+'s two cards (`index` 0 or 1). */
 export type PokerActionKind =
   | 'fold' | 'check' | 'call' | 'raise' | 'all_in' | 'play_card' | 'pick_card'
+  | HouseActionKind
 export type Street = 'preflop' | 'flop' | 'turn' | 'river'
 
 export interface PokerView {
@@ -322,6 +323,10 @@ export interface PokerView {
     gag: number | null
     /** Rede: what it would give back if I lost the showdown now (0 without one played). */
     net: number
+    /** A run's fight: my account with the house. */
+    house?: HouseView
+    /** A run's fight against A Cartomante: which of my cards she sees this hand. */
+    peeked?: number | null
   } | null
 }
 
@@ -330,6 +335,7 @@ export type Square = string
 export type ChessColor = 'white' | 'black'
 export type ChessActionKind =
   | 'move' | 'play_card' | 'choose' | 'end_turn' | 'resign' | 'offer_draw' | 'accept_draw' | 'takeback'
+  | HouseActionKind
 
 export interface ChessMoveView { from: Square; to: Square; lands: Square; capture: boolean; promotion: string | null }
 
@@ -398,6 +404,8 @@ export interface ChessView {
   plays: ChessPlayView[]
   /** The full move the next card is dealt at; null with the chaos off. */
   hand: { next_deal: number | null }
+  /** A run's fight against a boss with a card of its own: which one comes next, and in how many full moves. */
+  boss_card?: { card: string; in_moves: number }
   draw_offer: number | null
   result: { winners: number[]; reason: string } | null
   seats: { seat: number; color: ChessColor; chaos_hand_size: number; chaos_hand: null }[]
@@ -418,6 +426,8 @@ export interface ChessView {
     /** I am in checkmate, and only a card of my hand saves me. */
     saving: boolean
     offers: ChessOffer[]
+    /** A run's fight: my account with the house. */
+    house?: HouseView
   } | null
 }
 

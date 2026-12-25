@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { LastHand, PokerChaosPlay, ShownHand } from '../../net/protocol'
+import type { HouseView, LastHand, PokerChaosPlay, ShownHand } from '../../net/protocol'
 import { everyServedView, pokerView } from './fixtures'
 
 /** Every key path in a value ("seats[].wild", "you.spied.card"); arrays by their items. */
@@ -21,13 +21,18 @@ const last: LastHand = {
   hand: 3, board: ['7H', '7C', '2S', '9D', '4C'], inverted: false, shown: [shown],
   pots: [{ amount: 40, winners: [1], eligible: [0, 1], shares: [40] }], deltas: [-20, 20], eliminated: [], refunds: [{ seat: 0, amount: 10 }],
 }
+const house: HouseView = {
+  debt: 12_000, limit: 50_000, price: 1_000, asked: 1, steps: 0, hold: 3, why_not: 'offer', pay: ['debt'], purse: null,
+  offer: [{ card_id: 'poker.gag', playable: false }], can_swap: false, next_step: 1_000, shown: 2,
+  cards: [{ rarity: 'common', percent: 70, cards: ['poker.gag'] }],
+}
 const typed = pokerView({
   history: [{ seat: 1, kind: 'call', amount: 20, street: 'preflop', timed_out: false }],
   events: { active: [play] }, spies: [{ spy: 1, target: 2, both: false }], last_hand: last, recent_hands: [last],
   cap: { owner: 1, amount: 60, hand: false },
   you: {
     ...pokerView().you!, chaos_hand: ['poker.spy_card'], needs: [{ card: ['AC'], target: [0], hole: ['AS'] }],
-    spied: { seat: 2, card: '9D', index: 1, both: false, cards: ['9D'] }, xray: [{ card: 'JH', coming: true }],
+    spied: { seat: 2, card: '9D', index: 1, both: false, cards: ['9D'] }, xray: [{ card: 'JH', coming: true }], house, peeked: 0,
   },
 })
 

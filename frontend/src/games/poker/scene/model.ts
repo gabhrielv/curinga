@@ -46,6 +46,8 @@ export interface TableModel {
   spied: { seat: number; index: number; card: string } | null
   /** The seats someone spied this hand (their cards lie apart, under the loupe). */
   spiedSeats: number[]
+  /** The card of mine a run's boss sees this hand. */
+  peeked: number | null
   hand: number
   /** The discard pile this hand, in play order: each Troca's card, each Queima's burn (singed). */
   pile: { singed: boolean }[]
@@ -87,7 +89,7 @@ export function modelOf(view: PokerView, names: string[]): TableModel {
     active: view.events.active.map((e) => e.id), myChaos: [...(view.you?.chaos_hand ?? [])],
     deciding: deciding === null || view.phase === 'over' ? null : placeOf(n, me, deciding),
     spied: spied ? { seat: spied.seat, index: spied.index, card: spied.card } : null,
-    spiedSeats: [...new Set(view.spies.map((x) => x.target))], hand: view.hand,
+    spiedSeats: [...new Set(view.spies.map((x) => x.target))], peeked: view.you?.peeked ?? null, hand: view.hand,
     ...cardsMoved(view, me),
     ribbon: view.cap !== null && view.phase !== 'over',
     objects: view.phase === 'over' ? [] : view.events.active.flatMap((p) => {

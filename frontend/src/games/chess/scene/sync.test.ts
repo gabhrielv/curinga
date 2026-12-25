@@ -1,7 +1,9 @@
 import gsap from 'gsap'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ChessView } from '../../../net/protocol'
+import { SFX } from '../audio'
 import { boardOf, CARD_SCENARIOS, type CardScenario, makeTable, piecesOf, SCENARIOS, type Scenario } from './harness'
+import { furniture } from './Scene'
 
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => {
@@ -392,6 +394,22 @@ describe('the chaos', () => {
     expect(t.scene.st.running).toBeNull()
     t.ctl.setPaused(null)
     expect(t.scene.st.running).toBe('b')
+  })
+
+  // Found while looking at a run's fight (25/12/2026): it stood there at 0:00,0, also in a room "sem relógio".
+  it('no clock is on the table when the match has none, and nothing is struck after a move', () => {
+    expect(furniture(false, true)).toEqual(['book', 'clock', 'button'])
+    expect(furniture(false, false)).toEqual(['book'])
+    expect(furniture(true, true)).toEqual([]) // the phone keeps its clocks on the plates
+    const struck = vi.spyOn(SFX, 'clock')
+    for (const [clock, times] of [[true, 2], [false, 0]] as const) {
+      struck.mockClear()
+      const t = makeTable({ clock })
+      t.feed(scenario('no_clock').views.slice(0, 3))
+      expect(struck).toHaveBeenCalledTimes(times)
+      expect(t.scene.st.lamp.lean).toBe(3.5) // the lamp still leans to whoever plays
+    }
+    struck.mockRestore()
   })
 
   it('the clock stands when the match has none', () => {

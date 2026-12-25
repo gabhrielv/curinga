@@ -6,7 +6,7 @@
   font-family: var(--font-body); font-weight: 600; font-synthesis: none;
   overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
-.poker-table button { font: inherit; color: inherit; }
+.poker-table button:not(:where(.desk, .house-offer) *) { font: inherit; color: inherit; }
 .poker-table :focus-visible { outline: 3px solid var(--color-gold-light); outline-offset: 2px; }
 .pk-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
 .pk-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }

@@ -1392,8 +1392,17 @@ the sounds, `art/desk.py` for the renders.
   (§10, §11, §12); nothing is said beyond the card itself.
   - **Asking for one more:** the pen strikes the sum on the slip and writes the new one, a stamp
     falls, the slip leaves and the cards slide in and turn face up. "A casa oferece", the cards
-    150 px wide (108 for three, 210 on a computer), their rule, "Dá para jogar agora." or "Não
-    serve agora.", and "Ficar". My hand stays in sight below; the bar steps back.
+    150 px wide (108 for three, 210 on a computer), what each does in 76 characters or fewer (the
+    whole rule is in "Cartas da casa"), "Dá para jogar agora." or "Não serve agora.", and "Ficar".
+    My hand stays in sight below; the bar steps back. "Ver a mesa" puts the cards aside, since the
+    choice depends on the position; "Voltar às cartas" brings them back, and covers none of mine.
+  - **Nobody has a clock:** no hourglass at the poker, no clock on the plates nor beside the board
+    at chess (a room "sem relógio" loses it too). At chess, resigning reads "Desistir da luta" and
+    asks "Perder a luta?"; four to eight cards stand as equal narrow plaques, each figure whole.
+  - **What a boss brings:** A Cartomante's loupe stays over the card of mine it sees, its corner
+    still mine to read; a card a boss gains flies from the house's box to its plate; at chess, the
+    tab under the cartouche counts the moves to the boss's next card: "Lava do chefe: **em 2
+    lances**".
   - **A step:** a strip of paper (218 × 74 px) slides out under the seal with the debt and its
     limit, the next mark is stamped (0.16 s), the pen writes the smaller sum and the strip leaves
     after half a second. It also shows for 1.9 s when a fight opens. Never at rest.

@@ -10,7 +10,7 @@ import { sample, sound } from '../../kit/audio'
 import { lerp, Q, type Vec3 } from '../../kit/render/math'
 import { burst, flyChips, rnd, shake } from '../../kit/scene/effects'
 import { freeSpot } from './fit'
-import { activePose, boardPose, boxTop, claim, downQ, dropChaosWords, halfOutPose, objectPose, PILE_ASKEW, pilePose, ribbonPose, seatCardPose, setFace, yawQ } from './place'
+import { activePose, boardPose, boxTop, chaosHandPose, claim, downQ, dropChaosWords, halfOutPose, objectPose, peekPose, PILE_ASKEW, pilePose, ribbonPose, seatCardPose, setFace, yawQ } from './place'
 import type { Stage } from './stage'
 import { type Beat, type CardObj, liftZ, type Mark, type StampObj, type StoodObj } from '../../kit/scene/world'
 
@@ -114,6 +114,62 @@ export async function spyOn(st: Stage, targetPlace: number, targetSeat: number, 
     await st.done(st.moveCard(c, { p: [shown.p[0], 0.012, shown.p[2]], q: yawQ(0), s: c.s }, { dur: 0.4, arc: 0.1 }))
     c.mint = 0.5
   } else await st.done(st.moveCard(c, { p: [shown.p[0], 0.006, shown.p[2]], q: c.q, s: c.s }, { dur: 0.35, arc: 0.05 }))
+}
+
+/** A run's boss looks at a card of mine: their loupe leaves their plate and stays over it. */
+export async function peekAt(st: Stage, place: number, index: number, count: number): Promise<void> {
+  const w = st.w, lp = w.peek, g = w.geo[place]
+  const to = peekPose(w, index, count)
+  const from: Vec3 = g ? [g.sign[0], 0.5, g.sign[1]] : [...to.p]
+  Object.assign(lp, { p: [...from], q: to.q, vis: 0, lens: 1, size: to.s })
+  const s = { u: 0 }
+  const tl = gsap.timeline()
+  tl.to(lp, { vis: 1, duration: 0.25, ease: 'back.out(1.6)' }, 0)
+  tl.to(s, {
+    u: 1, duration: 0.85, ease: 'power2.inOut',
+    onUpdate: () => { lp.p = [lerp(from[0], to.p[0], s.u), lerp(from[1], to.p[1], s.u) + Math.sin(s.u * PI) * 0.5, lerp(from[2], to.p[2], s.u)]; lp.q = Q.mul(to.q, Q.axis(0, 1, 0, (1 - s.u) * -1.2)) },
+  }, 0.1)
+  tl.call(() => { lp.lens = 1.35; sound('lens') })
+  tl.to({}, { duration: 0.35 })
+  await st.done(tl)
+}
+
+/** Chaos cards out of the house's box: mine turn up in my hand; another's keep their backs and go into its
+ * plate, which counts them. `from`: how many it already held. */
+export interface ChaosDeal { place: number; from: number; faces: (string | null)[]; mine: boolean }
+export async function dealChaos(st: Stage, deals: ChaosDeal[]): Promise<void> {
+  const w = st.w
+  const tl = gsap.timeline()
+  let n = 0
+  for (const { place, from, faces, mine } of deals) {
+    const g = w.geo[place]
+    faces.forEach((id, i) => {
+      const c = claim(st.card(mine ? `h${from + i}` : `gift${place}:${i}`))
+      setFace(c, id, true)
+      Object.assign(c, { p: boxTop(w), q: downQ(0.1), s: 0.8, vis: false, gold: 0, burn: 0, mint: 0.7, light: 0.3 })
+      const at = n++ * 0.16
+      tl.call(() => { c.vis = true; sample('card-slide', 0.5) }, undefined, at)
+      if (mine) {
+        const pose = chaosHandPose(w, from + i)
+        tl.add(st.moveCard(c, pose, { dur: 0.6, arc: 0.7, spin: PI * 2, ease: 'power2.inOut', onComplete: () => sample('card-place', 0.5) }), at)
+        tl.to(c, { mint: 0.25, duration: 0.6 }, at + 0.6)
+        return
+      }
+      if (!g) return
+      tl.add(st.moveCard(c, { p: [g.sign[0], 0.45, g.sign[1]], q: downQ(0), s: 0.5 }, { dur: 0.55, arc: 0.5, spin: PI * 2, ease: 'power2.inOut' }), at)
+      tl.call(() => {
+        c.vis = false
+        const sg = w.signs[place]
+        if (!sg) return
+        sg.chaos = from + i + 1
+        st.scene.drawLabels()
+        sample('card-place', 0.5)
+        gsap.fromTo(sg, { pop: 0.14 }, { pop: 0, duration: 0.6, ease: 'back.out(3)' })
+      }, undefined, at + 0.55)
+    })
+  }
+  tl.to({}, { duration: 0.25 })
+  await st.done(tl)
 }
 
 /** The Coringa: mine burns into the joker in mint fire; another seat's flashes and its plate names it. */
@@ -385,6 +441,7 @@ export function chaosEnd(st: Stage): void {
   const w = st.w
   if (w.fx.up > 0) { sound('swell', false); st.track(gsap.to(w.fx, { up: 0, duration: 1 })); st.track(gsap.to(w.lamp, { ti: 1, duration: 1 })) }
   if (w.loupe.vis) st.track(gsap.to(w.loupe, { vis: 0, duration: 0.4, onComplete: () => { w.loupe.lens = 1 } }))
+  if (w.peek.vis) st.track(gsap.to(w.peek, { vis: 0, duration: 0.4, onComplete: () => { w.peek.lens = 1 } }))
   const fan = [...w.cards.values()].filter((c) => c.key.startsWith('x') && c.vis)
   if (fan.length) st.tossAway(fan)
   w.marks = w.marks.filter((m) => !m.chaos)

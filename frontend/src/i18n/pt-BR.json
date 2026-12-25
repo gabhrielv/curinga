@@ -558,7 +558,7 @@
         "short": "Lava",
         "line": "Parou nela, queima na próxima vez",
         "rule": "Escolha 4 casas vazias, menos ao lado de um rei. O adversário tem um lance para responder; depois a lava abre por 4 turnos. No começo da vez de cada jogador, as peças dele que estiverem nela queimam. O rei não queima.",
-        "desc": "Quem terminar o lance nela queima no 2º turno",
+        "desc": "4 casas viram lava: quem estiver nelas no começo da própria vez queima.",
         "up": "6 casas em vez de 4.",
         "ask": "Escolha {{count}} casas livres, longe dos reis"
       },
@@ -567,7 +567,7 @@
         "short": "Gelo",
         "line": "Prende quem pega; quem para escorrega",
         "rule": "Escolha 4 casas vazias em qualquer lugar do tabuleiro, menos ao lado de um rei. O adversário tem um lance para responder; depois o gelo dura 4 turnos. Ele prende a peça que pega, e quem parar nele escorrega mais uma casa.",
-        "desc": "Prende a peça que pega; quem parar nele escorrega",
+        "desc": "4 casas viram gelo: prende quem estiver nelas; quem parar escorrega.",
         "up": "6 casas em vez de 4.",
         "ask": "Escolha {{count}} casas livres, longe dos reis"
       },
@@ -576,7 +576,7 @@
         "short": "Névoa",
         "line": "A metade de quem joga some",
         "rule": "A sua metade do tabuleiro, com este lance, some para o adversário durante a próxima resposta dele.",
-        "desc": "A metade do adversário some na névoa",
+        "desc": "A sua metade do tabuleiro some para o adversário na próxima resposta dele.",
         "up": "Dura 2 turnos."
       },
       "role_swap": {
@@ -584,7 +584,7 @@
         "short": "Troca",
         "line": "As duas peças acesas trocam de papel",
         "rule": "Escolha uma peça sua e uma do adversário, entre cavalos, bispos e torres. Ele tem um lance para responder; depois as duas trocam de papel por 3 turnos.",
-        "desc": "Uma peça de cada lado vira outra por 3 turnos do dono.",
+        "desc": "Uma peça sua e uma dele, entre cavalos, bispos e torres, trocam de papel.",
         "up": "Dura 5 turnos.",
         "ask": "Escolha uma peça sua e uma do adversário"
       },
@@ -593,7 +593,7 @@
         "short": "Mutação",
         "line": "O próximo peão a promover vira Amazona",
         "rule": "O seu próximo peão a promover pode virar Amazona, que anda como a dama e também como o cavalo. A carta fica valendo até essa promoção.",
-        "desc": "Os peões também podem promover a chanceler (torre + cavalo) ou arcebispo (bispo + cavalo).",
+        "desc": "O seu próximo peão a promover pode virar Amazona: dama e cavalo numa só.",
         "up": "Esse peão promove uma fileira antes."
       },
       "metamorphosis": {
@@ -601,7 +601,7 @@
         "short": "Metamorfose",
         "line": "Uma peça muda de forma antes do lance",
         "rule": "Aparecem 3 transformações das suas peças. Escolha uma: ela vale já neste lance, e a peça nova pode capturar e dar xeque.",
-        "desc": "Escolha 1 de 3 transformações para uma das suas peças.",
+        "desc": "Escolha 1 de 3 transformações das suas peças: vale já neste lance.",
         "up": "4 ofertas em vez de 3."
       },
       "wall": {
@@ -609,7 +609,7 @@
         "short": "Muralha",
         "line": "Nada passa; só o cavalo salta por cima",
         "rule": "Escolha 2 casas vazias em qualquer lugar, menos ao lado do rei adversário. Os muros sobem na hora, por 3 turnos: nada passa por eles, só o cavalo salta por cima. Tapam até xeque e xeque-mate.",
-        "desc": "2 casas vazias perto da luta viram muralha: nenhuma peça entra nem atravessa; o cavalo salta por cima.",
+        "desc": "2 casas viram muro na hora: só o cavalo passa. Tapam até xeque-mate.",
         "up": "3 casas.",
         "ask": "Escolha {{count}} casas livres para os muros",
         "save": {
@@ -622,7 +622,7 @@
         "short": "Escudo",
         "line": "A peça que mover fica a salvo por 2 respostas",
         "rule": "A peça que você mover agora não pode ser capturada nas 2 próximas respostas do adversário. Se ela der xeque, o escudo quebra.",
-        "desc": "A próxima peça que você mover fica blindada: não pode ser capturada.",
+        "desc": "A peça que você mover não pode ser capturada nas 2 próximas respostas.",
         "up": "Vale por 3 respostas."
       },
       "coronation": {
@@ -630,7 +630,7 @@
         "short": "Coroação",
         "line": "Peões promovem na 6ª fileira (pretas, na 3ª)",
         "rule": "O adversário tem um lance para responder. Depois, por 3 turnos, os peões dos dois lados promovem já na 6ª fileira (3ª para as pretas). Você é o primeiro a aproveitar.",
-        "desc": "O peão promove ao terminar o lance na 6ª fileira (3ª para as pretas).",
+        "desc": "Por 3 turnos, os peões promovem já na 6ª fileira (3ª para as pretas).",
         "up": "5ª fileira (4ª para as pretas)."
       },
       "haste": {
@@ -638,7 +638,7 @@
         "short": "Pressa",
         "line": "Dois lances; o 2º não captura nem dá xeque",
         "rule": "Você faz dois lances agora. O 2º não captura nem dá xeque, e é opcional. Se o 1º der xeque, a vez passa.",
-        "desc": "Dois lances seguidos na sua vez; o 2º não captura nem dá xeque. Se o 1º dá xeque, não há 2º.",
+        "desc": "Dois lances agora. O 2º não captura nem dá xeque.",
         "up": "O 2º lance pode capturar."
       }
     }
@@ -918,7 +918,8 @@
         "andLock": "e travar",
         "lockedBy": "Aumentar: travado pela Mordaça em {{amount}}",
         "capAt": "teto {{amount}}",
-        "net": "Rede · <b>{{amount}}</b>"
+        "net": "Rede · <b>{{amount}}</b>",
+        "peeked": "{{name}} vê uma carta sua: {{card}}"
       },
       "gestures": {
         "drag": "Arraste para a mesa",
@@ -966,6 +967,18 @@
       "chaos": {
         "capRound": "Teto {{amount}}: ninguém aumenta nesta rodada",
         "capHand": "Teto {{amount}} até o fim da mão: ninguém aposta acima dele"
+      },
+      "rule": {
+        "spy_card": "Você vê uma das cartas de um adversário nesta mão.",
+        "wild_card": "Depois do flop: uma carta da mesa vale qualquer carta, só para você.",
+        "inverted_hand": "Nesta mão, a mão mais fraca leva cada pote. Vale para todos.",
+        "three_cards": "Receba uma terceira carta nesta mão.",
+        "swap": "Troque uma das suas cartas pela próxima do baralho.",
+        "burn": "A próxima carta da mesa sai do jogo, fechada, e vem a seguinte.",
+        "gag": "Vai com a sua aposta ou pagamento: ninguém aumenta até o fim da rodada.",
+        "xray": "Você vê a próxima carta que vai sair na mesa.",
+        "safety_net": "Se você perder o showdown, metade do que pôs no pote volta.",
+        "step_up": "No showdown, a sua combinação sobe uma categoria. Contra uma de verdade dessa categoria, ela perde."
       }
     }
   },
@@ -1002,7 +1015,11 @@
       "myNext": "Na sua próxima vez:",
       "theirNext": "Na próxima vez do adversário:",
       "nextDeal": "Próxima carta no lance {{n}}",
-      "quiet": "Sem caos no tabuleiro"
+      "quiet": "Sem caos no tabuleiro",
+      "boss": "{{card}} do chefe:",
+      "in_one": "em {{count}} lance",
+      "in_other": "em {{count}} lances",
+      "now": "neste lance"
     },
     "actions": {
       "resign": "Abandonar",
@@ -1021,7 +1038,10 @@
       "playCard": "Jogar a carta {{card}}",
       "jogadas": "Jogadas",
       "closeSheet": "Fechar e jogar",
-      "pause": "Pausar"
+      "pause": "Pausar",
+      "giveUp": "Desistir da luta",
+      "giveUpShort": "Desistir",
+      "giveUpConfirm": "Perder a luta?"
     },
     "hand": {
       "label": "Suas cartas de caos",
@@ -2133,7 +2153,9 @@
         "later": "Não serve agora.",
         "keep": "Ficar",
         "keepOne": "Ficar com {{name}}",
-        "swap": "Trocar as cartas"
+        "swap": "Trocar as cartas",
+        "table": "Ver a mesa",
+        "cards": "Voltar às cartas"
       },
       "strip": {
         "name": "A sua conta",

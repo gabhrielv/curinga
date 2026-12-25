@@ -25,7 +25,7 @@ import type { ActionPayload } from '../../../net/protocol'
 import { paintArt } from '../../kit/render/art'
 import { TableRenderer } from '../../kit/render/Renderer'
 import { useRewardStore } from '../../../rewards/store'
-import { story } from '../../../run/dev/stories'
+import { isDuel, LEAVE, runOf, stepOf } from '../../../run/dev/fight'
 import { BlackjackEngineTable } from '../BlackjackEngineTable'
 import { BlackjackTable } from '../BlackjackTable'
 import { BlackjackScene } from '../scene/BlackjackScene'
@@ -41,11 +41,6 @@ declare global {
 }
 
 interface DevHud { cartouche: CartoucheState | null; pill: string | null; balance: string; gain: string; live: string }
-
-const RUN = { view: story('elite')[0]!, onLeave: () => console.info('leave') }
-const LEAVE = { label: 'Ver a conta', onLeave: RUN.onLeave }
-/** An intent as the fixtures write their steps: "0:ask_card:debt". */
-const stepOf = (seat: number, { kind, ...more }: ActionPayload) => [seat, kind, ...Object.values(more)].join(':')
 
 /** The room's engine table on a fixture's views, stepped with → (or __bjPlay). */
 function DevTable() {
@@ -89,8 +84,8 @@ function DevTable() {
     console.info('intent', action)
     if (fight && scenario.steps[at + 1] === stepOf(scenario.seat ?? 0, action)) step(at + 1)
   }
-  const fight = name.startsWith('duel')
-  const table = { view, names, onAction, ...(fight ? { run: RUN, leave: view.phase === 'over' ? LEAVE : undefined } : { deadlines }) }
+  const fight = isDuel(name)
+  const table = { view, names, onAction, ...(fight ? { run: runOf(name), leave: view.phase === 'over' ? LEAVE : undefined } : { deadlines }) }
   if (dom) return <div className="mx-auto max-w-5xl p-4"><BlackjackTable {...table} rewards /></div>
   return <BlackjackEngineTable {...table} chaos={name !== 'events_off'} />
 }

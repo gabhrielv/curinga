@@ -169,6 +169,14 @@ export function seatCardPose(w: World, place: number, k: number, n: number, face
   return { p: [g.cards[0] + cx * off, 0.006 + k * 0.004, g.cards[1] + cz * off], q: downQ(yaw + (m === 2 ? (k ? 0.12 : -0.08) : u * 0.14)), s: 0.92 }
 }
 
+/** The loupe a boss holds over one of my cards: along the card, over its middle and lower right, its handle
+ * out of it, so that the corner with the rank and the suit stays mine to read. */
+export function peekPose(w: World, k: number, n: number): Pose {
+  const card = seatCardPose(w, 0, k, n, false, true)
+  const off = Q.rot(card.q, [0.1 * card.s, 0.16, 0.12 * card.s])
+  return { p: [card.p[0] + off[0], card.p[1] + off[1], card.p[2] + off[2]], q: Q.mul(card.q, yawQ(-0.9)), s: 0.62 * card.s }
+}
+
 export function boardPose(w: World, k: number, inverted: boolean): Pose {
   const [x, z] = w.fixed.board(k)
   return { p: [x, 0.004, z], q: yawQ(inverted ? PI : 0), s: w.fixed.boardS }
@@ -193,8 +201,9 @@ export function discPose(w: World, which: 'dealer' | 'sb' | 'bb', place: number)
   return which === 'dealer' ? [g.disc[0], 0, g.disc[1]] : [g.blind[0], 0, g.blind[1]]
 }
 
-/** Where the hourglass stands for a place, or null where it does not show (the phone shows it only on my turn). */
+/** Where the hourglass stands for a place, or null where it does not show (the phone shows it only on my turn; nobody's with no clock). */
 export function hourglassSpot(w: World, place: number): Vec3 | null {
+  if (!w.clock) return null
   const g = w.geo[place]!
   if (w.phone) return place === 0 ? [g.hg[0], 0.31, g.hg[1]] : null
   // desktop: on the leather rail beside the player's plate, so it never hides anything on the felt
@@ -352,6 +361,12 @@ export function placeModel(w: World, m: TableModel): void {
     w.loupe.p = [up.p[0], 0.32, up.p[2]]
     w.loupe.q = Q.axis(0, 1, 0, 0.4)
   } else { w.loupe.vis = 0; w.loupe.lens = 1 }
+  // a boss's own loupe stays over the card of mine it sees
+  const hole = m.peeked === null ? 0 : m.seats.find((s) => s.seat === m.me)?.cards.length ?? 0
+  if (m.peeked !== null && m.peeked < hole) {
+    const over = peekPose(w, m.peeked, hole)
+    Object.assign(w.peek, { p: over.p, q: over.q, vis: 1, lens: 1.35, size: over.s })
+  } else Object.assign(w.peek, { vis: 0, lens: 1 })
   w.mint.k = m.active.length ? 0.55 : 0
   w.mint.p = [0, 1.3, w.B + 0.9]
   // the Mordaça's ribbon round the pot while its cap holds; the Rede's nets and the Degrau's steps by their owners

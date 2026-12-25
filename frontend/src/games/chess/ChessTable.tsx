@@ -5,6 +5,7 @@ import { usePrefersReducedMotion } from '../../design/motion'
 import type { ErrorInfo } from '../../net/errors'
 import type { ActionPayload, ChessAnalysis, ChessPlayView, ChessView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
+import { type FightRun, useHouse } from '../../run/pause/useHouse'
 import { SFX } from './audio'
 import { chaosNotes, endWords, noteWords } from './book'
 import { BookText } from './BookText'
@@ -25,6 +26,7 @@ import { FlatBoard } from './FlatBoard'
 import { clocksNow, hudData, reviewLines } from './hud'
 import { KeySquares, type KeySquare } from './KeySquares'
 import { ChessScene, fmtClock, setSceneTranslator } from './scene/Scene'
+import { useHouseCards } from './houseCards'
 import { type Bands, type Color, type ScenePiece, TYPE_KIND } from './scene/state'
 import { TableController, type Words } from './scene/sync'
 import { BookSheet, PromotionSheet } from './sheets'
@@ -55,7 +57,13 @@ export interface ChessTableProps {
   refused?: ErrorInfo | null
   /** The connection dropped and is coming back. */
   reconnecting?: boolean
+  /** The run this fight belongs to: its pause takes the place of the room's, and nobody has a clock. */
+  run?: FightRun
+  /** After the end of a run's fight: back to its account. */
+  leave?: { label: string; onLeave: () => void }
 }
+
+const NO_CARDS: string[] = []
 
 const PHONE = '(max-width: 699px), (max-aspect-ratio: 3/4)'
 /** A low window: the cards of my hand take their lower form (scene `roomBelow`, cards.css). */
@@ -67,8 +75,7 @@ const LOW = '(max-height: 760px)'
  * the match is on. Without WebGL it is a flat board with the same plates.
  */
 export function ChessTable(props: ChessTableProps) {
-  const { view, names, deadlines = {}, botLevel, onAction, toolbar, veil, onRematch, onLobby, pausedAt = null, analysis = null, verified = null, refused = null, reconnecting = false } = props
-  const paused = pausedAt !== null
+  const { view, names, deadlines = {}, botLevel, onAction, toolbar, veil, onRematch, onLobby, analysis = null, verified = null, refused = null, reconnecting = false, run, leave } = props
   const { t, i18n } = useTranslation()
   const phone = useMedia(PHONE)
   const low = useMedia(LOW)
@@ -121,8 +128,14 @@ export function ChessTable(props: ChessTableProps) {
   if (flatSent !== null && view.history.length !== flatSent) setFlatSent(null)
   const d = hudData(view)
   const mine = useMemo(() => ({ seat: d.mySeat, color: (d.myColor === 'white' ? 'w' : 'b') as Color }), [d.mySeat, d.myColor])
-  const oppIsBot = botLevel !== undefined && botLevel !== null
-  const oppName = oppIsBot ? t('chess.bot', { level: t(`chess.levels.${botLevel}`) }) : names[d.oppSeat] ?? '…'
+  const oppIsBot = run !== undefined || (botLevel !== undefined && botLevel !== null)
+  const house = useHouse({
+    game: 'chess', told: view.you?.house, newest: view.you?.house, run, cards: useHouseCards(), hand: view.you?.chaos_hand ?? NO_CARDS, onAction, refused,
+    reading: reading !== null || picking !== null || sheet || promotion !== null || staged.length > 0 || Boolean(view.you?.offers.length), ended: d.over,
+  })
+  const pausedAt = props.pausedAt ?? house.pausedAt
+  const paused = pausedAt !== null
+  const oppName = oppIsBot && !run ? t('chess.bot', { level: t(`chess.levels.${botLevel}`) }) : names[d.oppSeat] ?? '…'
   const deadline = view.to_act !== null ? deadlines[String(view.to_act)] ?? null : null
   const sendRef = useRef(onAction)
   sendRef.current = onAction
@@ -178,7 +191,7 @@ export function ChessTable(props: ChessTableProps) {
       tap: (sq) => ctlRef.current?.tap(sq),
       selected: (sq, dests) => setSelection(sq ? { sq: sq.join(':'), dests: new Set(dests.map((d) => d.join(':'))) } : null),
       drop: (p, sq) => ctlRef.current?.drop(p, sq),
-    }, { reduced, phone, cards: view.hand.next_deal !== null })
+    }, { reduced, phone, cards: view.hand.next_deal !== null, clock: view.clock !== null })
     const ctl = new TableController({
       scene, locale: i18n.language,
       words: new Proxy({} as Words, { get: (_, key) => (wordsRef.current as unknown as Record<string | symbol, unknown>)[key] }),
@@ -377,6 +390,8 @@ export function ChessTable(props: ChessTableProps) {
   const offers = d.over ? [] : view.you?.offers ?? []
   if (looking !== null && !offers.length) setLooking(null)
   const choosing = picking !== null || offers.length > 0
+  /** How many cards the row under the board shows; null while it shows something else. */
+  const inHand = d.over || choosing || secondMove ? null : view.you?.chaos_hand.length ?? 0
   const choice = useMemo<Choice | null>(
     () => (picking ? choiceOf(picking.pick, stagingFor(picking.id).ground) : view.phase === 'playing' && view.you?.offers.length ? choiceOfOffers(view.you.offers, looking) : null),
     [picking, view, looking],
@@ -469,7 +484,7 @@ export function ChessTable(props: ChessTableProps) {
   const resign = () => {
     if (!armed) {
       setArmed(true)
-      if (live.current) live.current.textContent = t('chess.actions.resignConfirm')
+      if (live.current) live.current.textContent = t(`chess.actions.${run ? 'giveUpConfirm' : 'resignConfirm'}`)
       window.setTimeout(() => setArmed(false), 3000)
       return
     }
@@ -508,7 +523,7 @@ export function ChessTable(props: ChessTableProps) {
         <div ref={oppRef} className={`chess-hud chess-plate chess-opp${!d.myTurn && !d.over ? ' on' : ''}${oppIsBot && !d.myTurn && !d.over ? ' thinking' : ''}`}
           style={phone && bands ? { top: bands.oppTop } : undefined}>
           <span className="who">{oppName}</span>
-          <span className="what">{oppIsBot ? (phone ? engine : `${oppColorWord} · ${t('chess.level', { level: t(`chess.levels.${botLevel}`) })} · ${engine}`) : oppColorWord}</span>
+          <span className="what">{oppIsBot ? (phone ? engine : `${oppColorWord}${botLevel ? ` · ${t('chess.level', { level: t(`chess.levels.${botLevel}`) })}` : ''} · ${engine}`) : oppColorWord}</span>
           {opponentCards > 0 && (
             <span className="chess-backs" role="img" aria-label={t('chess.hand.theirs', { count: opponentCards })}>
               {Array.from({ length: opponentCards }, (_, i) => <i key={i} />)}
@@ -517,7 +532,7 @@ export function ChessTable(props: ChessTableProps) {
           <Marks view={view} seat={d.oppSeat} onOpen={readCard} />
           <span className="think" aria-hidden>{t('chess.thinking')}</span>
           <span className="adv">{d.advantage < 0 ? '+' + -d.advantage : ''}<span ref={popTheirs} className="chess-pop-host" /></span>
-          <span className="chess-ph-clock">{view.clock ? oppClock : '—'}</span>
+          {!run && <span className="chess-ph-clock">{view.clock ? oppClock : '—'}</span>}
         </div>
 
         <div className="chess-hud chess-bottom">
@@ -528,9 +543,9 @@ export function ChessTable(props: ChessTableProps) {
             {d.mySeat !== null && <Marks view={view} seat={d.mySeat} onOpen={readCard} />}
             <span className="adv">{d.advantage > 0 ? '+' + d.advantage : ''}</span>
             <span ref={popMine} className="chess-pop-host" />
-            <span className="chess-ph-clock">{view.clock ? myClock : '—'}</span>
+            {!run && <span className="chess-ph-clock">{view.clock ? myClock : '—'}</span>}
           </div>
-          <div ref={actionsRef} className="chess-actions" data-cards={!d.over && !choosing && !secondMove ? view.you?.chaos_hand.length : undefined}>
+          <div ref={actionsRef} className="chess-actions" data-cards={inHand === null ? undefined : Math.min(3, inHand)} data-many={inHand !== null && inHand > 3 ? '' : undefined}>
             {!d.over && <Hand view={view} upright={phone || low} hidden={choosing || secondMove} reading={reading} onOpen={readCard} onPlay={playCard} />}
             {picking && (
               <Pickbar name={cardWords(t, picking.id).name} pick={picking.pick} view={view} onConfirm={confirmPick} onCancel={() => setPicking(null)} />
@@ -557,8 +572,12 @@ export function ChessTable(props: ChessTableProps) {
             )}
             {!d.over && !choosing && drawOffered && view.draw_offer === d.mySeat && <span className="chess-btn" aria-disabled>{t('chess.actions.drawOffered')}</span>}
             {!d.over && !choosing && legal.includes('resign') && (
-              <button type="button" className="chess-btn danger" data-act="resign" data-armed={armed} onClick={resign}>{t('chess.actions.resign')}</button>
+              <button type="button" className="chess-btn danger" data-act="resign" data-armed={armed} onClick={resign}
+                {...(run && !armed ? { 'aria-label': t('chess.actions.giveUp') } : {})}>
+                {t(`chess.actions.${run ? (armed ? 'giveUpConfirm' : 'giveUpShort') : 'resign'}`)}
+              </button>
             )}
+            {d.over && leave && <button type="button" className="chess-btn primary" onClick={leave.onLeave}>{leave.label}</button>}
             {d.over && onRematch && <button type="button" className="chess-btn primary" onClick={onRematch}>{t('chess.actions.rematch')}</button>}
             {d.over && onLobby && <button type="button" className="chess-btn" onClick={onLobby}>{t('chess.actions.lobby')}</button>}
           </div>
@@ -574,7 +593,7 @@ export function ChessTable(props: ChessTableProps) {
 
         <div ref={cornerRef} className="chess-corner">
           <button type="button" className="chess-btn chess-jogadas" aria-haspopup="dialog" onClick={() => setSheet(true)}>{t('chess.actions.jogadas')}</button>
-          {toolbar}
+          {toolbar}{house.seal}
         </div>
         </div>
 
@@ -595,6 +614,7 @@ export function ChessTable(props: ChessTableProps) {
           </div>
         )}
         {veil}
+        {house.over}
       </div>
       <p ref={live} className="sr-only" aria-live="polite" />
     </div>

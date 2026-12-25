@@ -231,6 +231,8 @@ export interface Beat { step: string; sig?: boolean; cards?: string[]; text?: st
 export interface World {
   phone: boolean
   reduced: boolean
+  /** Whoever decides has a time to do it: the hourglass stands by them. */
+  clock: boolean
   /** Skipping: everything staged lands at once (a tap, or my turn behind a long staging). */
   instant: boolean
   /** The felt's semi-axes and the outline's exponent (2 an oval, 5 the phone's rounded rectangle). */
@@ -251,6 +253,8 @@ export interface World {
   discs: { dealer: Disc; sb: Disc; bb: Disc }
   hg: Hourglass
   loupe: Loupe
+  /** The loupe a run's boss holds over a card of mine (poker); `size` against the spy's. */
+  peek: Loupe & { size: number }
   /** The Mordaça's ribbon round the pot (poker). */
   ribbon: FeltObj
   /** The Rede's nets and the Degrau's steps by their owners' cards (poker). */
@@ -282,10 +286,11 @@ export interface World {
   dragChips: Vec3 | null
 }
 
-export function createWorld(o: { phone: boolean; reduced: boolean }): World {
+export function createWorld(o: { phone: boolean; reduced: boolean; clock?: boolean }): World {
   return {
     phone: o.phone,
     reduced: o.reduced,
+    clock: o.clock ?? true,
     instant: false,
     A: 5.5, B: 3.1, exp: 2, elev: 45, N: 0, me: null,
     geo: [],
@@ -303,6 +308,7 @@ export function createWorld(o: { phone: boolean; reduced: boolean }): World {
     },
     hg: { p: [0, 0, 0], c: null, q: Q.id(), level: 1, vis: 0, place: null, warn: 0 },
     loupe: { p: [0, 0, 0], q: Q.id(), vis: 0, lens: 1 },
+    peek: { p: [0, 0, 0], q: Q.id(), vis: 0, lens: 1, size: 1 },
     ribbon: { p: [0, 0, 0], q: Q.id(), s: 1, vis: 0 },
     objects: [],
     signs: [],
