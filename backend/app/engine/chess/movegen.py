@@ -201,8 +201,10 @@ def _unshielded(pos: Position, moves: list[Move]) -> list[Move]:
     return out
 
 
-def attacks_from(board: tuple[int, ...], sq: int) -> list[int]:
-    """The squares the piece on ``sq`` attacks (for forks and threats), whatever stands there."""
+def attacks_from(pos: Position, sq: int) -> list[int]:
+    """The squares the piece on ``sq`` attacks (for forks), whatever stands there. No line goes
+    past a wall."""
+    board = pos.board
     p = board[sq]
     atoms = atoms_of(p)
     out: list[int] = []
@@ -216,6 +218,8 @@ def attacks_from(board: tuple[int, ...], sq: int) -> list[int]:
         if atoms & flag:
             for ray in rays:
                 for t in ray:
+                    if t in pos.walls:
+                        break
                     out.append(t)
                     if board[t]:
                         break

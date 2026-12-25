@@ -113,6 +113,20 @@ def test_a_fork_is_recorded_on_the_move() -> None:
     assert after.history[-1].check
 
 
+def test_a_fork_takes_neither_a_wall_nor_a_shield_for_a_target() -> None:
+    """Bug found while reviewing (24/12/2026): the badge counted a piece behind a wall, and one
+    that cannot be taken."""
+    state = at("4k3/8/8/8/7b/8/8/K3R3 w - - 0 1")
+    king, bishop = square("e8"), square("h4")
+
+    def fork(**chaos: frozenset[int]) -> tuple[int, ...]:
+        return mv(replace(state, pos=replace(state.pos, **chaos)), "e1", "e4").history[-1].fork
+
+    assert fork() == (king, bishop)
+    assert fork(walls=frozenset({square("g4")})) == ()
+    assert fork(shielded=frozenset({bishop})) == ()
+
+
 # ------------------------------------------------------------------------------------- clock
 def test_the_clock_subtracts_the_server_s_time_and_adds_the_increment() -> None:
     state = mv(game(clock_ms=60_000, increment_ms=2_000), "e2", "e4", elapsed=5_000)
