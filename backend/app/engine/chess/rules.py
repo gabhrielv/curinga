@@ -139,8 +139,8 @@ class ChessRules:
             house=account,
             boss_at=config.boss_card.every if config.boss_card else 0,
         )
-        if config.events_mode is not EventsMode.OFF and config.duel is None:
-            state, _ = self.turns.deal(state, HAND_START)
+        if config.events_mode is not EventsMode.OFF:
+            state, _ = self.turns.deal(state, HAND_START, foes=config.duel is None)
         return self._mark_turn(replace(state, seen=(self._key(state),)))
 
     def _mark_turn(self, state: ChessState) -> ChessState:

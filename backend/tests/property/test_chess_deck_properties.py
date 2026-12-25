@@ -206,7 +206,9 @@ def test_a_duel_keeps_the_golden_rule_and_the_account(boss: str) -> None:
             assert state.house is not None
             assert steps <= state.house.steps <= 10 and 0 <= state.house.debt <= 60_000
             steps = state.house.steps
-            assert len(state.hands[1 - me]) <= 3 and len(state.hands[me]) <= 4
+            # the one takeback gives the turn's cards back and leaves the ones paid for since
+            most = terms.hold * (2 if state.takebacks_used else 1)
+            assert len(state.hands[1 - me]) <= 3 and len(state.hands[me]) <= most
             assert state.phase is not Phase.PLAYING or legal_moves(state.pos) or R.saving(state)
             theirs = json.dumps(R.view(state, 1 - me))
             assert '"house"' not in theirs

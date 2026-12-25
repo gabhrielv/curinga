@@ -66,7 +66,6 @@ def view(rules: ChessRules, state: ChessState, seat: SeatId | None) -> View:
     rights = pos.castling if hidden is None else pos.castling & ~_RIGHTS[hidden]
     opening = None if veil else state.opening
     config = state.config
-    dealt = config.duel is None or config.duel.foe_deals
     shown: View = {
         "game": rules.game_id,
         "phase": state.phase.value,
@@ -104,7 +103,7 @@ def view(rules: ChessRules, state: ChessState, seat: SeatId | None) -> View:
         "fog": {"seats": [v.seat for v in state.veils], "since": veil.since if veil else None},
         "hand": {
             "next_deal": None
-            if config.events_mode is EventsMode.OFF or not dealt
+            if config.events_mode is EventsMode.OFF
             else (pos.fullmove // HAND_EVERY + 1) * HAND_EVERY
         },
         "draw_offer": state.draw_offer,

@@ -1045,20 +1045,19 @@ class PokerRules:
     def _deal_chaos(self, state: PokerState, hand_no: int, order: Sequence[SeatId]) -> PokerState:
         """At hand 3 and every 4 hands after it, before the blinds, each seat still in the match
         gets one card by rarity weight from the ``draft`` stream, first the seat after this
-        hand's button. A seat already holding HAND_CAP gets nothing and spends no draw. In a duel
-        the player's cards come from the house alone, and only a boss is dealt more."""
+        hand's button. A seat already holding HAND_CAP gets nothing and spends no draw. A duel
+        says who gets one: its player, and a boss."""
         if state.config.events_mode is EventsMode.OFF:
             return state
         if hand_no < CARD_FIRST_HAND or (hand_no - CARD_FIRST_HAND) % CARD_EVERY:
             return state
         duel = state.config.duel
-        if duel is not None and not duel.foe_deals:
-            return state
-        cap = HAND_CAP if duel is None else HAND_LIMIT
         draft = Rng.from_state(state.draft_rng)
         for seat in order:
             me = state.players[seat]
-            if len(me.chaos_hand) < cap and not self.owes(state, seat):
+            if duel is not None and not duel.deals_to(seat):
+                continue
+            if len(me.chaos_hand) < (HAND_CAP if duel is None else duel.most(seat)):
                 card_id = self._deal[draft.weighted_index(self._deal_weights)]
                 state = self._set(state, replace(me, chaos_hand=(*me.chaos_hand, card_id)))
         return replace(state, draft_rng=draft.snapshot())

@@ -168,14 +168,6 @@ def test_seats_may_start_with_other_chips() -> None:
 
 
 # ------------------------------------------------------------------ cards
-def test_nobody_is_dealt_cards_in_a_duel() -> None:
-    state = fight()
-    while state.phase is not Phase.OVER:
-        assert [s.chaos_hand for s in state.seats] == [(), ()]
-        state = a_round(state, PUSH)
-    assert state.round_no == 10
-
-
 def test_foes_start_with_their_cards_and_a_boss_gets_more() -> None:
     state = fight(rivals=2, foe_cards=2, foe_upgraded=1)
     assert state.seats[0].chaos_hand == ()
@@ -187,11 +179,28 @@ def test_foes_start_with_their_cards_and_a_boss_gets_more() -> None:
     for _ in range(9):
         boss = stand_all(bets(rig(boss, PUSH)))
         held.append(len(boss.seats[1].chaos_hand))
-        assert boss.seats[0].chaos_hand == ()
         if boss.round_no == 5:  # it played two of them
             boss = hold(boss, 1, boss.seats[1].chaos_hand[0])
     # rounds 2 to 10: one more at round 2, none at 5 (it holds three), one at 8
     assert held == [3, 3, 3, 3, 1, 1, 2, 2, 2]
+
+
+def test_cards_come_to_me_at_rounds_2_5_and_8_as_many_as_i_may_hold() -> None:
+    def held(state: BlackjackState) -> list[int]:
+        out = []
+        while state.phase is not Phase.OVER:
+            out.append(len(state.seats[0].chaos_hand))
+            assert state.seats[1].chaos_hand == ()  # an ordinary rival gets no more
+            state = a_round(state, PUSH)
+        return out
+
+    assert held(fight()) == [0, 1, 1, 1, 2, 2, 2, 3, 3, 3]
+    assert held(fight(terms=replace(TERMS, hold=2))) == [0, 1, 1, 1, 2, 2, 2, 2, 2, 2]
+    # what comes by itself is free, and does not make the next one I ask for dearer
+    state = stand_all(bets(rig(fight(), PUSH)))
+    state = bets(rig(state, PUSH))
+    house = R.view(state, 0)["you"]["house"]
+    assert (house["debt"], house["asked"], house["price"]) == (20_000, 0, 1000)
 
 
 def test_the_house_may_give_a_card_before_the_first_round() -> None:

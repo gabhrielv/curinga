@@ -16,7 +16,7 @@ from app.engine.chess.cards.ice import Ice
 from app.engine.chess.movegen import exposed, in_check
 from app.engine.chess.rules import ChessRules
 from app.engine.chess.state import Action, BossCard, ChessConfig, ChessState, Effect, Phase
-from app.engine.chess.turns import HAND_MOST
+from app.engine.chess.turns import HAND_EVERY, HAND_MOST, HAND_START
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
 from app.engine.events.catalog import Rarity, is_upgraded
@@ -114,39 +114,53 @@ def test_a_room_without_a_duel_is_unchanged() -> None:
 
 
 # ------------------------------------------------------------- what comes to each hand
-def test_a_duel_deals_me_nothing_and_the_table_draws_nothing() -> None:
+def test_cards_come_to_me_and_not_to_an_ordinary_rival_and_the_table_draws_nothing() -> None:
     config = ChessConfig(
         white=ME, events_mode=EventsMode.RANDOM, duel=Duel(ME, TERMS, foe_cards=2, foe_upgraded=1)
     )
     state = R.setup(config, bytes(16))
-    assert state.hands[ME] == () and len(state.hands[HE]) == 2
+    assert len(state.hands[ME]) == 2 and len(state.hands[HE]) == 2
     assert [is_upgraded(card) for card in state.hands[HE]] == [True, False]
     rng = Rng.from_seed(bytes(16), "test")
     for _ in range(160):
         if state.phase is not Phase.PLAYING:
             break
-        before = len(state.hands[HE])
+        before, move = len(state.hands[HE]), state.pos.fullmove
         state = random_step(R, replace(state, hands=((), state.hands[HE])), rng).state
-        assert state.hands[ME] == () and len(state.hands[HE]) <= before
+        deals = state.pos.fullmove > move and state.pos.fullmove % HAND_EVERY == 0
+        assert len(state.hands[ME]) == deals and len(state.hands[HE]) <= before
         assert all(play.seat is not None for play in state.plays)
     assert state.pos.fullmove > 20
 
 
-def test_gifts_open_my_hand_and_a_boss_is_dealt_more() -> None:
-    duel = Duel(ME, replace(TERMS, gifts=2), foe_cards=1, foe_deals=True)
+def test_my_hand_opens_with_two_cards_and_the_gifts_as_many_as_i_may_hold() -> None:
+    def opening(**terms: Any) -> tuple[str, ...]:
+        duel = Duel(ME, replace(TERMS, **terms))
+        config = ChessConfig(white=ME, events_mode=EventsMode.RANDOM, duel=duel)
+        hand = R.setup(config, bytes(16)).hands[ME]
+        assert len(set(hand)) == len(hand)
+        return hand
+
+    commons = {card.id for card in CHESS_DECK if card.rarity is Rarity.COMMON}
+    assert len(opening()) == HAND_START == 2
+    assert len(opening(gifts=1)) == 3 and opening(gifts=1)[0] in commons
+    assert len(opening(gifts=2)) == 3 and set(opening(gifts=2)[:2]) <= commons
+    assert len(opening(gifts=2, hold=4)) == 4 and len(opening(hold=1)) == 1
+
+
+def test_a_boss_is_dealt_more_and_so_am_i() -> None:
+    duel = Duel(ME, TERMS, foe_cards=1, foe_deals=True)
     config = ChessConfig(white=ME, events_mode=EventsMode.RANDOM, duel=duel)
     state = R.setup(config, bytes(16))
-    assert len(set(state.hands[ME])) == 2
-    commons = {card.id for card in CHESS_DECK if card.rarity is Rarity.COMMON}
-    assert set(state.hands[ME]) <= commons
-    boss = replace(settle(R, state), hands=(state.hands[ME], ()))
+    assert (len(state.hands[ME]), len(state.hands[HE])) == (2, 1)
+    boss = replace(settle(R, state), hands=((), ()))
     for cycle in range(4):
         moves = "g1f3 g8f6 f3g1 f6g8" if cycle % 2 else "b1c3 b8c6 c3b1 c6b8"
         boss = play_moves(R, replace(boss, seen=()), moves)
-    assert boss.pos.fullmove == 9 and len(boss.hands[HE]) == 1  # one at the 5th move
-    assert boss.hands[ME] == state.hands[ME]
-    assert R.view(boss, ME)["hand"]["next_deal"] == 10  # his: mine come from the house
-    assert R.view(fight(), ME)["hand"]["next_deal"] is None
+    # one each at the 5th move
+    assert boss.pos.fullmove == 9 and list(map(len, boss.hands)) == [1, 1]
+    assert R.view(boss, ME)["hand"]["next_deal"] == 10
+    assert R.view(fight(), ME)["hand"]["next_deal"] == 5
     assert HAND_MOST == 3
 
 

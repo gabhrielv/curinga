@@ -185,7 +185,8 @@ def test_the_report_reads_the_account(game: str) -> None:
         told = report(spec, state, Outcome(winners, {}))
         assert (told.result, told.debt, told.limit) == (result, 7000, 50_000)
         assert (told.asked, told.steps, told.purse, told.loyal) == (2, 3, 400, 4)
-        assert told.left == 1  # the card of the Couvert was never played
+        # the card of the Couvert was never played, nor the two a chess match opens with
+        assert told.left == (3 if game == "chess" else 1)
 
 
 def test_a_fight_without_a_purse_says_so() -> None:
