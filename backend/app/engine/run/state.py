@@ -168,3 +168,8 @@ def from_json(data: Mapping[str, Any]) -> RunState:
 def action_to_json(action: RunAction) -> dict[str, Any]:
     """Only what the action says."""
     return {name: value for name, value in asdict(action).items() if value is not None}
+
+
+def action_from_json(data: Mapping[str, Any]) -> RunAction:
+    report = data.get("report")
+    return RunAction(**{**data, "report": report and FightReport(**report)})

@@ -237,6 +237,7 @@ class MatchService:
                 "commit": match.commit,
             }
         )
+        await host.go_on()
 
     async def abort(self, host: MatchHost) -> None:
         match = host.running_match()

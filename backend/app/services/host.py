@@ -134,6 +134,9 @@ class MatchHost:
     def after_over(self, match: LiveMatch, outcome: Outcome) -> None:
         """What it changes in memory, once that is stored."""
 
+    async def go_on(self) -> None:
+        """What comes next, once everybody heard how the match ended."""
+
     def state_payload(self) -> dict[str, Any] | None:
         """What every member gets before their view of the match."""
         return None
