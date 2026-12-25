@@ -1348,7 +1348,9 @@ the sounds, `art/desk.py` for the renders.
   still ahead of me 56%; those I can no longer reach 20%. Dotted ways join them. Behind me the pen
   leaves a solid blue-black path, a check on a stop won or used and a red cross on a fight lost.
   The pen rests with its nib on my stop, lying over the floors I crossed. The lamp follows the
-  open stops.
+  open stops, but never leaves the page's head and the boss's name in the dark: there the same leaf
+  lies over the shade, with a soft edge (without it the debt fell to 1.6:1 on a tall phone at the
+  first floor; with it the least is 5.9:1).
 - **Papers.** A tap on any stop lays its slip at the foot of the desk (what it is, what winning
   and losing do, "Voltar" and "Jogar"), over a dusk of 62%. Contracts, the shop, the rest and the
   events are sheets in the middle. A paper slides in from below turning from 7° to about 0.5°

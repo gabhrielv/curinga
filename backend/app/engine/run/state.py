@@ -92,6 +92,7 @@ class RunState:
     act: int = 1
     stops: tuple[Stop, ...] = ()
     path: tuple[str, ...] = ()  # the stops I have been to in this act
+    lost: tuple[str, ...] = ()  # those of them where I lost the fight
     bosses: tuple[str, ...] = ()  # one per act
     debt: int = 0
     fichas: int = START_FICHAS
@@ -158,7 +159,9 @@ _FROM_JSON: Mapping[str, Callable[[Any], Any]] = {
     "stops": lambda stops: tuple(Stop(**{**_of(Stop, s), "to": tuple(s["to"])}) for s in stops),
     "deals": lambda deals: tuple(Deal(**_of(Deal, deal)) for deal in deals),
     "streams": _streams,
-    **dict.fromkeys(("path", "bosses", "styles_bought", "waiting", "complications", "off"), tuple),
+    **dict.fromkeys(
+        ("path", "lost", "bosses", "styles_bought", "waiting", "complications", "off"), tuple
+    ),
 }
 
 
