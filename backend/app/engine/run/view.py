@@ -1,0 +1,138 @@
+"""What the player sees of their run (F4 spec §10.2). Never here: the name of an event not yet
+opened (but with the Lupa), the stock and the offers to come, the bosses of the next acts, what a
+rival holds, any random stream."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import asdict, replace
+from typing import Any
+
+from app.engine.core.types import View
+from app.engine.run.bosses import BOSSES
+from app.engine.run.fight import spec_at
+from app.engine.run.negotiation import break_cost
+from app.engine.run.settlement import DEFEAT, settle
+from app.engine.run.signed import (
+    creditor_of,
+    here,
+    limit_of,
+    sees_events,
+    shelf_cost,
+    shortcuts,
+    slots_taken,
+    soothes,
+    strip_cost,
+    style_cost,
+    styles_sold,
+    ways_on,
+)
+from app.engine.run.state import (
+    FIGHTS,
+    FightReport,
+    RunAction,
+    RunPhase,
+    RunState,
+    Stop,
+    action_to_json,
+)
+
+SHARE_FICHAS = 15_000  # what a boss's share is worth, beside its deal
+
+
+def render(run: RunState, legal: Sequence[RunAction]) -> View:
+    boss = BOSSES[run.bosses[run.act - 1]]
+    return {
+        "creditor": run.creditor,
+        "ascension": run.ascension,
+        "infinite": run.infinite,
+        "act": run.act,
+        "phase": run.phase.value,
+        "won": run.won,
+        "debt": run.debt,
+        "limit": limit_of(run),
+        "fichas": run.fichas,
+        "slots": creditor_of(run).slots,
+        "used": slots_taken(run),
+        "deals": [{**asdict(deal), "break_cost": break_cost(deal)} for deal in run.deals],
+        "loyal": run.loyal,
+        "waiting": list(run.waiting),
+        "boss": {"id": boss.id, "game": boss.game},
+        "map": [_stop(run, stop) for stop in run.stops],
+        "path": list(run.path),
+        "open": [*ways_on(run), *shortcuts(run)] if run.phase is RunPhase.MAP else [],
+        "defeat": DEFEAT[run.act - 1],
+        "settled": dict(run.settled),
+        "paper": _PAPERS[run.phase](run) if run.phase in _PAPERS else {},
+        # every decision, but the payments: there is one for each thousand up to ``pay_max``
+        "legal": [action_to_json(action) for action in legal if action.kind != "pay"],
+        "pay_max": max((a.amount or 0 for a in legal if a.kind == "pay"), default=0),
+    }
+
+
+def _stop(run: RunState, stop: Stop) -> dict[str, Any]:
+    known = stop.id in run.path or sees_events(run)
+    out = {
+        "id": stop.id,
+        "floor": stop.floor,
+        "column": stop.column,
+        "kind": stop.kind,
+        "game": stop.game,
+        "event": stop.event if known else None,
+        "to": list(stop.to),
+        "foes": None,
+        "foe_cards": 0,
+    }
+    if stop.kind in FIGHTS:
+        spec = spec_at(run, stop)
+        out["game"] = spec.game
+        out["foes"] = [asdict(foe) for foe in spec.foes]
+        out["foe_cards"] = spec.config.duel.foe_cards
+    return out
+
+
+# ------------------------------------------------------------------ the paper on the desk
+def _contract(run: RunState) -> dict[str, Any]:
+    shown = ("offers", "benefit", "prices", "price", "free", "cost")
+    return {name: run.paper[name] for name in shown}
+
+
+def _shop(run: RunState) -> dict[str, Any]:
+    return {
+        "stock": [
+            {
+                "benefit": entry["benefit"],
+                "cost": shelf_cost(run, entry["benefit"]),
+                "sold": entry["sold"],
+            }
+            for entry in run.paper["stock"]
+        ],
+        "strip_cost": strip_cost(run),
+        "stripped": run.paper["stripped"],
+    }
+
+
+def _rest(run: RunState) -> dict[str, Any]:
+    return {
+        "used": run.paper["used"],
+        "soothe": soothes(run),
+        "styles": [{"style": s, "cost": style_cost(run, s)} for s in styles_sold(run)],
+    }
+
+
+def _lost(run: RunState) -> dict[str, Any]:
+    """What it costs to let the defeat stand."""
+    stop = here(run)
+    assert stop is not None
+    after = settle(replace(run, paper={}), stop, FightReport(**run.paper["report"]))
+    return {"debt": after.debt, "over": after.phase is RunPhase.OVER}
+
+
+_PAPERS: Mapping[RunPhase, Callable[[RunState], dict[str, Any]]] = {
+    RunPhase.DEAL: _contract,
+    RunPhase.SHOP: _shop,
+    RunPhase.REST: _rest,
+    RunPhase.EVENT: lambda run: dict(run.paper),
+    RunPhase.LOST_FIGHT: _lost,
+    RunPhase.SHARE: lambda run: {"fichas": SHARE_FICHAS},
+}

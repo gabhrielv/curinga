@@ -4,7 +4,7 @@ rules alone."""
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from enum import StrEnum
 from typing import Any, Literal
 
@@ -83,14 +83,17 @@ class RunState:
     act: int = 1
     stops: tuple[Stop, ...] = ()
     path: tuple[str, ...] = ()  # the stops I have been to in this act
-    boss: str = ""
+    bosses: tuple[str, ...] = ()  # one per act
     debt: int = 0
     fichas: int = START_FICHAS
     limit_bonus: int = 0
     deals: tuple[Deal, ...] = ()
     next_uid: int = 1
     phase: RunPhase = RunPhase.BLESSING
-    paper: Mapping[str, Any] = field(default_factory=dict)  # what lies on the desk
+    # Plain JSON data, both of them:
+    paper: Mapping[str, Any] = field(default_factory=dict)  # what lies on the desk in this phase
+    settled: Mapping[str, Any] = field(default_factory=dict)  # the last fight's account
+    won: bool = False
     # The fight at hand, for a boss played again:
     attempt: int = 0
     asked: int = 0
@@ -103,3 +106,48 @@ class RunState:
     replays_used: int = 0
     waiting: tuple[str, ...] = ()  # what the next fight or shop still owes (``deals/waiting.py``)
     streams: Mapping[str, RngState] = field(default_factory=dict)
+
+
+@dataclass(frozen=True, slots=True)
+class RunAction:
+    kind: str
+    index: int | None = None
+    stop: str | None = None
+    deal: int | None = None  # a deal's uid
+    style: str | None = None
+    amount: int | None = None
+    report: FightReport | None = None  # of "fight_over", which only the server sends
+
+
+# ------------------------------------------------------------------ to JSON and back
+def to_json(state: RunState) -> dict[str, Any]:
+    data = {f.name: getattr(state, f.name) for f in fields(state)}
+    data["phase"] = state.phase.value
+    data["stops"] = [asdict(stop) for stop in state.stops]
+    data["deals"] = [asdict(deal) for deal in state.deals]
+    data["streams"] = {
+        name: [stream.key.hex(), stream.counter, stream.buffer.hex()]
+        for name, stream in state.streams.items()
+    }
+    return data
+
+
+def from_json(data: Mapping[str, Any]) -> RunState:
+    return RunState(
+        **{
+            **data,
+            "phase": RunPhase(data["phase"]),
+            "stops": tuple(Stop(**{**stop, "to": tuple(stop["to"])}) for stop in data["stops"]),
+            "deals": tuple(Deal(**deal) for deal in data["deals"]),
+            "streams": {
+                name: RngState(bytes.fromhex(key), counter, bytes.fromhex(buffer))
+                for name, (key, counter, buffer) in data["streams"].items()
+            },
+            **{name: tuple(data[name]) for name in ("path", "bosses", "styles_bought", "waiting")},
+        }
+    )
+
+
+def action_to_json(action: RunAction) -> dict[str, Any]:
+    """Only what the action says."""
+    return {name: value for name, value in asdict(action).items() if value is not None}

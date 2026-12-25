@@ -9,7 +9,8 @@ from app.engine.core.rng import Rng
 from app.engine.house import HouseTerms, open_account, price
 from app.engine.house.account import advance
 from app.engine.run.creditors import CREDITORS
-from app.engine.run.state import Deal, FightReport, RunPhase, RunState, Stop
+from app.engine.run.rules import RunRules
+from app.engine.run.state import Deal, FightReport, RunAction, RunPhase, RunState, Stop
 
 FIGHT = Stop("3-0", 3, 0, "fight", "poker")
 ELITE = Stop("4-0", 4, 0, "elite", "chess")
@@ -60,3 +61,61 @@ def worths(t: HouseTerms) -> list[int]:
     account, _ = open_account(replace(t, debt=t.limit), SEED, {})
     _, facts = advance(account, 10)
     return [fact.data["paid"] for fact in facts]
+
+
+# ------------------------------------------------------------------ playing the journey
+RULES = RunRules()
+
+
+def road(*kinds: str, foe: int = 0) -> tuple[Stop, ...]:
+    """A map with one way up: "poker" is a fight, "elite chess" an elite, "shop" a shop."""
+    stops = []
+    for floor, what in enumerate(kinds, start=1):
+        game = what.removeprefix("elite ")
+        fights = game in ("blackjack", "poker", "chess")
+        kind: Any = ("elite" if game != what else "fight") if fights else what
+        onward = f"{floor + 1}-0" if floor < len(kinds) else "boss"
+        event = "dice" if what == "event" else None
+        stops.append(
+            Stop(f"{floor}-0", floor, 0, kind, game if fights else None, foe, event, (onward,))
+        )
+    return (*stops, Stop("boss", 9, 0, "boss"))
+
+
+def on_the_way(*kinds: str, benefits: tuple[str, ...] = (), **changes: Any) -> RunState:
+    """A run of A Casa on the map, before the first of these stops; with none, before the boss."""
+    run = RULES.start("casa", 0, 0, SEED)
+    deals = tuple(Deal(uid, benefit) for uid, benefit in enumerate(benefits, start=1))
+    fields: dict[str, Any] = {
+        "phase": RunPhase.MAP,
+        "stops": road(*(kinds or ["rest"])),
+        "path": () if kinds else ("1-0",),
+        "deals": deals,
+        "next_uid": len(deals) + 1,
+        **changes,
+    }
+    return replace(run, **fields)
+
+
+def do(run: RunState, kind: str, **fields: Any) -> RunState:
+    return RULES.apply(run, RunAction(kind, **fields)).state
+
+
+def enter(run: RunState) -> RunState:
+    """On to the next stop of a road."""
+    (go, *_) = [a for a in RULES.legal_actions(run) if a.kind == "go"]
+    return RULES.apply(run, go).state
+
+
+def fought(run: RunState, result: Any = "win", **changes: Any) -> RunState:
+    """The fight at hand ends like this; what is not said stays as the fight began."""
+    fields: dict[str, Any] = {"debt": run.debt, "steps": 0, **changes}
+    return do(run, "fight_over", report=report(result, **fields))
+
+
+def kinds(run: RunState) -> set[str]:
+    return {action.kind for action in RULES.legal_actions(run)}
+
+
+def lines(run: RunState) -> list[dict[str, Any]]:
+    return [dict(line) for line in run.settled["lines"]]
