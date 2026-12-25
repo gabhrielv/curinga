@@ -138,6 +138,7 @@ export interface LastRound {
 
 export type BlackjackActionKind =
   | 'bet' | 'hit' | 'stand' | 'double' | 'split' | 'use_insurance' | 'accept_bust' | 'play_card' | 'discard_card'
+  | HouseActionKind
 
 export interface BlackjackView {
   game: 'blackjack'
@@ -170,7 +171,11 @@ export interface BlackjackView {
     needs: { choice?: number[]; hand?: number[] }[]
     /** Carta virada+: the shoe's next card, only for me. */
     next_card: string | null
+    /** A run's fight: my account with the house. */
+    house?: HouseView
   } | null
+  /** A run's fight: the limit of the next round, once announced. */
+  next_target?: number | null
 }
 
 export type HandRank =
@@ -509,7 +514,16 @@ export interface HouseView {
   purse: number | null
   offer: { card_id: string; playable: boolean }[]
   can_swap: boolean
+  /** What the next step of the ruler takes off now; 0 with no step or no debt left. */
+  next_step: number
+  /** How many cards the house shows when I ask. */
+  shown: number
+  /** Every chaos card of this game, and how often the next one drawn is of each rarity. */
+  cards: { rarity: 'common' | 'rare' | 'legendary'; percent: number; cards: string[] }[]
 }
+
+/** What I may do with the house in a run's fight, at my own decision. */
+export type HouseActionKind = 'ask_card' | 'take_card' | 'swap_cards'
 
 export type StopKind = 'fight' | 'elite' | 'boss' | 'event' | 'shop' | 'rest'
 
@@ -693,6 +707,8 @@ export type ActionPayload = {
   squares?: Square[]
   /** Poker: the chaos-hand index of the Mordaça that goes with this call, raise or all-in. */
   gag?: number
+  /** A card asked of the house: what pays for it. */
+  pay?: 'debt' | 'fichas'
   from?: Square
   to?: Square
   promotion?: string

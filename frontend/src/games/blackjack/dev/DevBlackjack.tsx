@@ -12,6 +12,8 @@
  *   &table=1       the room's engine table itself (its HUD, the bar, my cards, the reading panel) on the view, its
  *     deadlines 20 s from each view, the intents it sends in the console; → stages the next view
  *   &table=1&dom=1 the desktop's DOM table (and a phone's without WebGL 2) on the same views
+ *   a duel (s=duel…) is a run's fight, with its pause: what I decide there stages the next view when it is what
+ *     the fixture did, and leaving is told in the console
  *   window.__bjReady says the first frame is there; window.__bjPlay(i) stages the views up to i, one after
  *   the other; window.__bjIdle() says nothing plays; window.__bjBeats() lists the moments staged so far,
  *   the steps of my ladder and of the match's end among them (the screenshots wait on them) */
@@ -19,9 +21,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { unlockAudio } from '../../../audio/sfx'
+import type { ActionPayload } from '../../../net/protocol'
 import { paintArt } from '../../kit/render/art'
 import { TableRenderer } from '../../kit/render/Renderer'
 import { useRewardStore } from '../../../rewards/store'
+import { story } from '../../../run/dev/stories'
 import { BlackjackEngineTable } from '../BlackjackEngineTable'
 import { BlackjackTable } from '../BlackjackTable'
 import { BlackjackScene } from '../scene/BlackjackScene'
@@ -37,6 +41,11 @@ declare global {
 }
 
 interface DevHud { cartouche: CartoucheState | null; pill: string | null; balance: string; gain: string; live: string }
+
+const RUN = { view: story('elite')[0]!, onLeave: () => console.info('leave') }
+const LEAVE = { label: 'Ver a conta', onLeave: RUN.onLeave }
+/** An intent as the fixtures write their steps: "0:ask_card:debt". */
+const stepOf = (seat: number, { kind, ...more }: ActionPayload) => [seat, kind, ...Object.values(more)].join(':')
 
 /** The room's engine table on a fixture's views, stepped with → (or __bjPlay). */
 function DevTable() {
@@ -76,8 +85,14 @@ function DevTable() {
     }
     return () => { clearInterval(ready); window.removeEventListener('keydown', onKey) }
   }, [views.length, dom])
-  if (dom) return <div className="mx-auto max-w-5xl p-4"><BlackjackTable view={view} names={names} deadlines={deadlines} onAction={(a) => console.info('intent', a)} rewards /></div>
-  return <BlackjackEngineTable view={view} names={names} deadlines={deadlines} onAction={(a) => console.info('intent', a)} chaos={name !== 'events_off'} />
+  const onAction = (action: ActionPayload) => {
+    console.info('intent', action)
+    if (fight && scenario.steps[at + 1] === stepOf(scenario.seat ?? 0, action)) step(at + 1)
+  }
+  const fight = name.startsWith('duel')
+  const table = { view, names, onAction, ...(fight ? { run: RUN, leave: view.phase === 'over' ? LEAVE : undefined } : { deadlines }) }
+  if (dom) return <div className="mx-auto max-w-5xl p-4"><BlackjackTable {...table} rewards /></div>
+  return <BlackjackEngineTable {...table} chaos={name !== 'events_off'} />
 }
 
 export function DevBlackjack() {

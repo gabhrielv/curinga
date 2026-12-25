@@ -429,7 +429,9 @@
           "face_up": "Quem jogou vê a carta escondida",
           "five_card_rule": "5 cartas sem estourar vencem na hora",
           "joker": "A próxima carta desta mão é um curinga"
-        }
+        },
+        "nextLimit": "Próxima rodada: limite {{n}}",
+        "tableLimit": "Vale para a mesa toda nesta rodada"
       }
     }
   },
@@ -2070,6 +2072,74 @@
         "drawn_other": "Mais {{count}} complicações sorteadas quando você abrir a conta, além de tudo isto:",
         "nothing": "A run como ela é, sem nada contra você.",
         "use": "Usar"
+      }
+    },
+    "fight": {
+      "seal": "Pausar e ver a conta",
+      "of": "de {{limit}}",
+      "next": "O próximo passo abate {{amount}}.",
+      "free": "Você não deve nada: um passo não abate.",
+      "all": "Os 10 passos já foram dados.",
+      "ask": "Pedir carta",
+      "gratis": "grátis",
+      "inFichas": "{{amount}} Fichas",
+      "payFichas": "Pagar com {{amount}} das suas {{purse}} Fichas",
+      "why": {
+        "turn": "Peça na sua vez",
+        "early": "Peça depois de ver as suas cartas",
+        "offer": "Escolha uma antes",
+        "full": "Mão cheia: jogue uma",
+        "limit": "Passaria do limite",
+        "none": "Nenhuma serve agora"
+      },
+      "cards": {
+        "title": "Cartas da casa",
+        "text": "Elas chegam sozinhas durante a luta. Se quiser mais uma, peça: a casa mostra {{count}}, e você fica com 1. Valem só nesta luta.",
+        "common": "Comuns",
+        "rare": "Raras",
+        "legendary": "Lendárias",
+        "odds": "{{n}}% das vezes",
+        "held": "Na sua mão"
+      },
+      "this": {
+        "line": "Esta luta",
+        "win": "Para vencer",
+        "rule": "A regra do boss",
+        "foe_one": "O rival",
+        "foe_other": "Os rivais",
+        "step": "Um passo",
+        "won": "Vencer",
+        "lost": "Perder",
+        "goal": {
+          "blackjack_one": "Termine as 10 rodadas com mais fichas que o rival.",
+          "blackjack_other": "Termine as 10 rodadas com mais fichas que os rivais.",
+          "poker_one": "Fique com todas as fichas da mesa.",
+          "poker_other": "Fique com todas as fichas da mesa.",
+          "chess_one": "Dê xeque-mate.",
+          "chess_other": "Dê xeque-mate."
+        },
+        "steps": {
+          "blackjack": "Uma rodada terminada no lucro.",
+          "poker": "Cada décimo das fichas dos adversários que passa para você.",
+          "chess": "Cada 4 pontos em peças capturadas."
+        },
+        "takes": "Abate {{amount}} na hora.",
+        "freed": "Apaga a dívida inteira.",
+        "over": "Acaba a run."
+      },
+      "offer": {
+        "title": "A casa oferece",
+        "now": "Dá para jogar agora.",
+        "later": "Não serve agora.",
+        "keep": "Ficar",
+        "keepOne": "Ficar com {{name}}",
+        "swap": "Trocar as cartas"
+      },
+      "strip": {
+        "name": "A sua conta",
+        "step": "Passo {{n}} de 10",
+        "owe": "Você deve",
+        "said": "Passo {{n}} de 10. Você deve {{debt}}."
       }
     }
   }

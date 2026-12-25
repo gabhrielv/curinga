@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { RunView, Settled, SettledLine } from '../../../net/protocol'
 import { dangerOf } from '../danger'
+import { RULER } from '../geometry'
 import { countTo, deskTimeline, shake, staged } from '../motion'
 import { Paper } from '../Paper'
+import { Ruler } from '../Ruler'
 import { ink, ring } from '../sounds'
 import { isAscension, useWords } from '../words'
-
-const RULER = 10
 
 interface Props {
   view: RunView
@@ -83,13 +83,7 @@ export function Settlement({ view, before, onDone }: Props) {
     <Paper title={t(`run.desk.account.${settled.result}`)} kind="slip"
       yes={{ label: t(`run.desk.account.${again ? 'again' : 'back'}`), disabled: !over, onPress: onDone }}>
       <p className="desk-soft">{t('run.desk.account.asked', { count: settled.asked })} · {t('run.desk.account.steps', { count: settled.steps })}</p>
-      <div className="desk-ruler" role="img" aria-label={t('run.desk.account.ruler', { n: marks })}>
-        {Array.from({ length: RULER }, (_, i) => (
-          <i key={i} style={{ '--turn': `${((i * 53) % 31) - 15}deg` } as React.CSSProperties}>
-            {i < marks && <svg viewBox="0 0 24 24" className={i < settled.steps ? undefined : 'fell'}><circle cx="12" cy="12" r="10.5" /><path d="M7 12.6l3.6 3.8L17.4 8" /></svg>}
-          </i>
-        ))}
-      </div>
+      <Ruler marks={marks} before={settled.steps} />
       <ul className="desk-lines">
         {heard.map((line, i) => written(line) && (
           <li key={i} className={line.amount > 0 ? 'desk-red' : undefined}>

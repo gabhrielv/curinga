@@ -76,3 +76,9 @@ export async function loadArt(creditor: string, wide = false): Promise<Art> {
   await Promise.all([...Object.values(art).filter((src) => src !== null), ...PAPERS].map(bring))
   return art
 }
+
+/** What a fight's pause is made of, in the browser before the first tap on its seal. */
+export async function loadPause(creditor: string): Promise<void> {
+  await Promise.all(['paper', 'slip', 'prom', 'seal-pause-plain', `pen-${creditor}`].map((name) => bring(url(name))))
+}
+export const penOf = (creditor: string) => url(`pen-${creditor}`)

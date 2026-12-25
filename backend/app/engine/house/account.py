@@ -295,6 +295,30 @@ def taken_back(now: Account, then: Account) -> Account:
     return replace(now, fresh=then.fresh, returns_left=then.returns_left)
 
 
+def _next_step(a: Account) -> int:
+    """What the next step of the ruler would take off the debt now."""
+    if a.steps == STEPS:
+        return 0
+    return min(a.debt, _worth(a, a.steps + 1, fresh=a.fresh))
+
+
+def _cards_by_rarity(a: Account, hand: Sequence[str]) -> list[dict[str, Any]]:
+    """Every card of the game, and how often the next one drawn is of each rarity."""
+    rarity_of = dict(a.deck)
+    weights = dict.fromkeys(_RARITIES, 0)
+    for card, weight in _next_pool(a, hand):
+        weights[rarity_of[base_id(card)]] += weight
+    total = sum(weights.values()) or 1
+    return [
+        {
+            "rarity": rarity.value,
+            "percent": round(100 * weights[rarity] / total),
+            "cards": [card for card, its in a.deck if its is rarity],
+        }
+        for rarity in _RARITIES
+    ]
+
+
 def render(
     a: Account, hand: Sequence[str], playable: Playable, *, mine: bool = True
 ) -> dict[str, Any]:
@@ -312,4 +336,7 @@ def render(
         "purse": a.purse,
         "offer": [{"card_id": card, "playable": playable(card)} for card in a.offer],
         "can_swap": _can_swap(a, hand, playable),
+        "next_step": _next_step(a),
+        "shown": a.terms.shown,
+        "cards": _cards_by_rarity(a, hand),
     }

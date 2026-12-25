@@ -35,7 +35,8 @@ from tests.property.test_every_room_setting import (
 
 POLICIES: tuple[Policy, ...] = get_args(Policy.__value__)
 ACTS = (1, 2, 3)
-HOUSE = frozenset({"debt", "purse", "can_swap", "house"})  # mine, and nobody else's to see
+# mine, and nobody else's to see
+HOUSE = frozenset({"debt", "purse", "can_swap", "next_step", "house"})
 SECRETS: Mapping[str, frozenset[str]] = {
     "blackjack": SECRET_KEYS,
     "poker": POKER_SECRETS,

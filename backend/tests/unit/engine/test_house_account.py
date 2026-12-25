@@ -344,6 +344,12 @@ def test_what_the_owner_sees() -> None:
     assert seen == {
         "debt": 26_000, "limit": 50_000, "price": 1000, "asked": 0, "steps": 0, "hold": 3,
         "why_not": None, "pay": ["debt"], "purse": 700, "offer": [], "can_swap": False,
+        "next_step": 1000, "shown": 2,
+        "cards": [
+            {"rarity": "common", "percent": 65, "cards": ["g.a", "g.b", "g.c", "g.d", "g.e"]},
+            {"rarity": "rare", "percent": 32, "cards": ["g.f", "g.g", "g.h", "g.i"]},
+            {"rarity": "legendary", "percent": 3, "cards": ["g.j"]},
+        ],
     }  # fmt: skip
     opened = render(ask(a), (), only("g.a", "g.b", "g.c", "g.d", "g.e"))
     assert opened["why_not"] == "offer"
@@ -352,6 +358,33 @@ def test_what_the_owner_sees() -> None:
         DECK[o["card_id"]] is C for o in opened["offer"]
     ]
     assert render(a, (), anything, mine=False)["why_not"] == "turn"
+
+
+def often(a: Account, hand: Hand = ()) -> list[int]:
+    return [group["percent"] for group in render(a, hand, anything)["cards"]]
+
+
+def test_the_odds_shown_are_of_the_next_card_the_house_would_draw() -> None:
+    # five common cards of 60, four rare of 30 and one legendary of 10
+    assert often(account()) == [70, 28, 2]
+    assert often(account(), ("g.j", "g.f+")) == [77, 23, 0]  # what I hold cannot come
+    assert often(account(first_common=True)) == [100, 0, 0]
+    assert often(ask_and_take(account(first_common=True))[0]) == [70, 28, 2]
+    assert often(account(weights=(0, 0, 1))) == [0, 0, 100]
+    assert often(account(weights=(0, 0, 1)), ("g.j",)) == [0, 0, 0]
+
+
+def test_the_next_step_says_what_it_would_take_off_now() -> None:
+    def worth(a: Account) -> int:
+        seen: int = render(a, (), anything)["next_step"]
+        return seen
+
+    assert worth(account(400)) == 400  # never more than there is
+    assert worth(account(20_000, step_per_ten=500)) == 2000
+    a = account(20_000, fresh_times=2)
+    assert worth(a) == 1000
+    assert worth(played(a, "g.a")[0]) == 2000
+    assert worth(account(20_000, free_steps=10)) == 0  # the ruler is done
 
 
 def test_terms_are_checked() -> None:

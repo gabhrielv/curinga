@@ -8,11 +8,15 @@ import { DecoFan } from '../../design/DecoFan'
 import { Countdown } from '../../design/Countdown'
 import { CONTROL } from '../../design/fields'
 import { JOKER_CODE, PlayingCard } from '../../design/PlayingCard'
+import type { ErrorInfo } from '../../net/errors'
 import type { ActionPayload, BlackjackActionKind, BlackjackView, HandView, SeatView } from '../../net/protocol'
 import { RewardLayer } from '../../rewards/RewardLayer'
 import { useRewardStore } from '../../rewards/store'
+import { type FightRun, useHouse } from '../../run/pause/useHouse'
 import { ChaosCartouche } from './ChaosCartouche'
 import { ChaosHand } from './ChaosHand'
+import type { Leave } from './hud/Bar'
+import { useHouseCards } from './houseCards'
 import { RoundPlays } from './RoundPlays'
 import { EVENT } from './scene/model'
 import { baseId } from './scene/why'
@@ -38,6 +42,12 @@ export interface BlackjackTableProps {
   rewards?: boolean // stage outcomes, wins and sounds (the room's table); off, the table is bare
   /** Controls for the table's header (the pause), right of its numbers. */
   toolbar?: ReactNode
+  /** The server's last answer to an intent of mine: a refused ask can be made again. */
+  refused?: ErrorInfo | null
+  /** The run this fight belongs to: its pause takes the place of the room's. */
+  run?: FightRun
+  /** After the end of a run's fight: back to its account. */
+  leave?: Leave
 }
 
 function SeatBox({ seat, name, isTurn, isYou, natural }: {
@@ -100,7 +110,7 @@ function BetControl({ min, max, onBet }: { min: number; max: number; onBet: (amo
   )
 }
 
-export function BlackjackTable({ view, names, onAction, deadlines = {}, held = null, rewards = false, toolbar = null }: BlackjackTableProps) {
+export function BlackjackTable({ view, names, onAction, deadlines = {}, held = null, rewards = false, toolbar = null, refused = null, run, leave }: BlackjackTableProps) {
   const { t } = useTranslation()
   const you = view.you
   const mySeat = you ? view.seats[you.seat] : undefined
@@ -110,6 +120,12 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
   // a card busted my hand, and the Seguro I hold may take it back
   const saver = legal.has('accept_bust') ? you!.playable_cards.find((i) => baseId(you!.chaos_hand[i] ?? '') === EVENT.insurance) : undefined
 
+  const over = view.phase === 'over'
+  const house = useHouse({
+    game: 'blackjack', told: you?.house, newest: you?.house, run, cards: useHouseCards(), hand: you?.chaos_hand ?? [], onAction, refused,
+    early: view.phase === 'betting', ended: over,
+  })
+
   const turnName = view.turn ? names[view.turn.seat] ?? '?' : null
   const dealerCards = [...view.dealer.cards, ...Array<null>(view.dealer.hidden).fill(null)]
   const send = (action: ActionPayload) => {
@@ -117,8 +133,8 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
     onAction?.(action)
   }
 
-  return (
-    <div className="flex flex-col gap-3">
+  const table = (
+    <div className="flex flex-col gap-3" inert={house.pausedAt !== null}>
       <div data-reward="stage"
         className="relative flex flex-col gap-3 overflow-hidden rounded-[28px] border border-gold bg-[radial-gradient(90%_70%_at_50%_0%,var(--color-felt),var(--color-felt-edge)_80%)] p-3 shadow-[inset_0_0_0_4px_var(--color-felt-edge),inset_0_0_0_5px_rgb(212_175_55/0.3)] sm:p-5">
         <div className="grid grid-cols-2 gap-x-3 gap-y-1 px-1 text-xs font-semibold sm:flex sm:justify-between sm:text-sm">
@@ -126,11 +142,12 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
           <span className={cx('text-right', view.target !== 21 && 'text-chaos-mint')}>{t('blackjack.target', { target: view.target })}</span>
           <span className="text-ivory-dim">{t('blackjack.dealerStands', { n: view.dealer_threshold })}</span>
           <span className="text-right text-ivory-dim">{t('blackjack.shoe', { count: view.shoe_remaining })}</span>
-          {toolbar && <span className="col-span-2 justify-self-end sm:col-span-1">{toolbar}</span>}
+          {(toolbar || house.seal) && <span className="col-span-2 justify-self-end sm:col-span-1">{toolbar}{house.seal}</span>}
         </div>
 
         <ChaosCartouche active={view.events.active} names={names} me={you?.seat ?? null} />
         <RoundPlays view={view} names={names} />
+        {view.next_target && <p className="self-center text-center text-sm font-semibold text-chaos-mint">{t('blackjack.table.own.nextLimit', { n: view.next_target })}</p>}
         {view.draft.stake && (
           <p className="self-center rounded-full border border-chaos-mint bg-chaos-ink px-4 py-1 text-center text-xs font-semibold text-chaos-text">
             {t('blackjack.draftStake')}: <b className="text-chaos-mint">{t(`events.${view.draft.stake}.name`)}</b>
@@ -186,9 +203,12 @@ export function BlackjackTable({ view, names, onAction, deadlines = {}, held = n
               ))}
             </div>
             {you.chaos_hand.length > 0 && <ChaosHand view={view} send={send} />}
+            {over && leave && <BevelButton onClick={leave.onLeave}>{leave.label}</BevelButton>}
           </div>
         </div>
       )}
     </div>
   )
+  // the house's papers lie over the page, whatever of it is on screen
+  return run ? <>{table}<div className="house-page">{house.over}</div></> : table
 }

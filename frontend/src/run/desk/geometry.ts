@@ -70,6 +70,9 @@ export function wayOf([x0, y0]: Point, [x1, y1]: Point, cut = 20, end = cut): st
   return `M${at(from)}Q${at(middle)} ${at(to)}`
 }
 
+/** How many steps a fight is worth. */
+export const RULER = 10
+
 export const stopOf = (view: RunView, id: string | undefined): RunStop | undefined => view.map.find((stop) => stop.id === id)
 
 /** The stops one step ahead of me, whatever lies on the desk now. */

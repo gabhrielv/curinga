@@ -64,6 +64,15 @@ export async function loadFonts(): Promise<void> {
   }
 }
 
+/** A chaos card on a canvas of its own, whatever its size: its face, or the back of all of them. */
+export function paintChaos(ctx: Ctx, face: ChaosFace | null, readable: boolean): void {
+  ctx.save()
+  ctx.scale(ctx.canvas.width / CW, ctx.canvas.height / CH)
+  if (face) chaosFace(ctx, face.figure, face, readable)
+  else chaosBack(ctx)
+  ctx.restore()
+}
+
 /* ---------- suits as paths, centred on (0, 0), about 1 unit tall ---------- */
 export function suitPath(ctx: Ctx, s: Suit): void {
   ctx.beginPath()

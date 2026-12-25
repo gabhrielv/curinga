@@ -56,6 +56,8 @@ export const WORDS: Words = {
   plays: (id) => `plays ${id}`,
   me: 'me',
   calm: 'house rules',
+  tableLimit: (n) => [`limit ${n}`, 'the whole table'],
+  nextLimit: (n) => `next limit ${n}`,
   round: (n, total) => `round ${n}/${total}`,
   ruling: (id, params, left, by) => [`rule ${id}${params.target ?? params.threshold ?? ''}`, `for all, ${by}${id === EVENT.cursed ? `, ${left} left` : ''}`],
   rulingShort: (id, params) => `tiny ${id}${params.target ?? params.threshold ?? ''}`,

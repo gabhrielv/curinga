@@ -43,6 +43,9 @@ export interface Words {
   plays(id: string): string
   /** The cartouche's second line with nothing active: "A mesa joga as regras da casa". */
   calm: string
+  /** A limit of the table itself, by the boss's rule: this round's, and the next round's a round before. */
+  tableLimit(target: number): [name: string, desc: string]
+  nextLimit(target: number): string
   /** Who played a rule of the table's, when it was me: "você". */
   me: string
   /** The cartouche with no rule of the table on: "Rodada 7 de 10". */

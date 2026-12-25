@@ -429,7 +429,9 @@
           "face_up": "Whoever played it sees the hole card",
           "five_card_rule": "5 cards without busting win at once",
           "joker": "This hand's next card is a joker"
-        }
+        },
+        "nextLimit": "Next round: limit {{n}}",
+        "tableLimit": "It holds for the whole table this round"
       }
     }
   },
@@ -2070,6 +2072,74 @@
         "drawn_other": "Plus {{count}} complications drawn when you open the account, on top of all this:",
         "nothing": "The run as it is, nothing against you.",
         "use": "Use"
+      }
+    },
+    "fight": {
+      "seal": "Pause and see the account",
+      "of": "of {{limit}}",
+      "next": "The next step takes off {{amount}}.",
+      "free": "You owe nothing: a step takes nothing off.",
+      "all": "All 10 steps are taken.",
+      "ask": "Ask for a card",
+      "gratis": "free",
+      "inFichas": "{{amount}} Fichas",
+      "payFichas": "Pay with {{amount}} of your {{purse}} Fichas",
+      "why": {
+        "turn": "Ask on your turn",
+        "early": "Ask once you have seen your cards",
+        "offer": "Choose one first",
+        "full": "Full hand: play one",
+        "limit": "It would pass the limit",
+        "none": "None would do now"
+      },
+      "cards": {
+        "title": "The house's cards",
+        "text": "They come by themselves during the fight. If you want one more, ask: the house shows {{count}} and you keep 1. They last for this fight only.",
+        "common": "Common",
+        "rare": "Rare",
+        "legendary": "Legendary",
+        "odds": "{{n}}% of the time",
+        "held": "In your hand"
+      },
+      "this": {
+        "line": "This fight",
+        "win": "To win",
+        "rule": "The boss's rule",
+        "foe_one": "The rival",
+        "foe_other": "The rivals",
+        "step": "A step",
+        "won": "Winning",
+        "lost": "Losing",
+        "goal": {
+          "blackjack_one": "End the 10 rounds with more chips than the rival.",
+          "blackjack_other": "End the 10 rounds with more chips than the rivals.",
+          "poker_one": "Take every chip on the table.",
+          "poker_other": "Take every chip on the table.",
+          "chess_one": "Checkmate.",
+          "chess_other": "Checkmate."
+        },
+        "steps": {
+          "blackjack": "A round that ends in profit.",
+          "poker": "Each tenth of the opponents' chips that becomes yours.",
+          "chess": "Each 4 points of captured pieces."
+        },
+        "takes": "It takes {{amount}} off at once.",
+        "freed": "Clears the whole debt.",
+        "over": "Ends the run."
+      },
+      "offer": {
+        "title": "The house offers",
+        "now": "You can play it now.",
+        "later": "It would not do now.",
+        "keep": "Keep",
+        "keepOne": "Keep {{name}}",
+        "swap": "Change the cards"
+      },
+      "strip": {
+        "name": "Your account",
+        "step": "Step {{n}} of 10",
+        "owe": "You owe",
+        "said": "Step {{n}} of 10. You owe {{debt}}."
       }
     }
   }

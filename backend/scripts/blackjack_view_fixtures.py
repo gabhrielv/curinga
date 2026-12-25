@@ -52,6 +52,7 @@ from app.engine.blackjack.state import (
 from app.engine.bots.blackjack import decide
 from app.engine.events.catalog import ActiveEvent
 from app.engine.events.draft import DraftState
+from app.engine.house import Duel, HouseTerms
 
 OUT = Path(__file__).resolve().parents[2] / "frontend/src/games/blackjack/fixtures/views.json"
 R = BlackjackRules()
@@ -82,6 +83,7 @@ class Game:
         index: int = 0,
         choice: int = 0,
         hand: int = -1,
+        pay: str = "debt",
     ) -> Game:
         step = f"{seat}:{kind}"
         if kind == "bet":
@@ -90,10 +92,18 @@ class Game:
             step += f":{self.state.seats[seat].chaos_hand[index]}"
             step += f":choice={choice}" if choice else ""
             step += f":hand={hand}" if hand != -1 else ""
-        elif kind == "discard_card":
+        elif kind in ("discard_card", "take_card"):
             step += f":{index}"
+        elif kind == "ask_card":
+            step += f":{pay}"
         action = Action(
-            cast(ActionKind, kind), seat, amount=amount, index=index, choice=choice, hand=hand
+            cast(ActionKind, kind),
+            seat,
+            amount=amount,
+            index=index,
+            choice=choice,
+            hand=hand,
+            pay=pay,
         )
         self.state = R.apply(self.state, action).state
         self.steps.append(step)
@@ -368,6 +378,78 @@ def _events_off() -> Game:
     return game.round(table("TS 9D", "TC 7H"), moves="stand")
 
 
+# ------------------------------------------------------------------ a run's fight
+def fight(
+    *,
+    terms: Mapping[str, Any] | None = None,
+    rivals: int = 1,
+    foe_cards: int = 0,
+    round_no: int = 1,
+    chips: Sequence[int] = (),
+    **table: Any,
+) -> Game:
+    """Me (seat 0) against ``rivals``, with the house's account and a boss's rule (``table``)."""
+    owed = HouseTerms(**{"debt": 12_000, "limit": 50_000, "base": 1000, **(terms or {})})
+    config = BlackjackConfig(
+        seats=1 + rivals,
+        events_mode=EventsMode.RANDOM,
+        duel=Duel(0, owed, foe_cards=foe_cards),
+        **table,
+    )
+    state = R.setup(config, SEED)
+    if chips:
+        pairs = zip(state.seats, chips, strict=True)
+        state = replace(state, seats=tuple(replace(s, chips=n) for s, n in pairs))
+    return Game(replace(state, round_no=round_no), 0)
+
+
+def offered(game: Game, *cards: str) -> Game:
+    """The cards the house lays out from now on, instead of the ones it drew."""
+    assert game.state.house is not None
+    game.state = replace(game.state, house=replace(game.state.house, offer=cards))
+    game.views[-1] = R.view(game.state, game.seat)
+    return game
+
+
+I_WIN = order(("TS 9D", "9S 8H"), "TC 7H")  # my 19, the rival's 17, the dealer's 17
+I_LOSE = order(("TS 7D", "TD 9H"), "TC 8H")  # my 17, the rival's 19, the dealer's 18
+
+
+def _duel() -> Game:
+    game = fight(foe_cards=1).pin(I_WIN).bets([50, 50])
+    offered(game.act(0, "ask_card"), GALA_ROUND, WHITE_FLAG)
+    return game.act(0, "take_card", index=1).play("stand")
+
+
+def _duel_three() -> Game:
+    game = fight(terms={"shown": 3, "swaps": 1}, rivals=2, foe_cards=2)
+    game.pin(order(("TS 6D", "9S 8H", "TD 9H"), "TC 7H")).bets([50, 50, 50])
+    offered(game.act(0, "ask_card"), GALA_ROUND, BUST_INSURANCE, JOKER_CARD)
+    return offered(game.act(0, "swap_cards"), FREE_SPLIT, MOVING_TARGET, WHITE_FLAG)
+
+
+def _duel_fichas() -> Game:
+    game = fight(terms={"debt": 49_500, "purse": 8000}).pin(I_WIN).bets([50, 50])
+    return offered(game.act(0, "ask_card", pay="fichas"), GALA_ROUND, WHITE_FLAG)
+
+
+def _duel_limit() -> Game:
+    game = fight(limit_moves_every=2, seat_chips=(1000, 600))
+    for shoe in (I_WIN, I_LOSE):
+        game.round(shoe, bets=[50, 50], moves="stand")
+    return game
+
+
+def _duel_doubles() -> Game:
+    game = fight(round_no=3, min_bet=50, min_bet_doubles_every=3, seat_chips=(1000, 500))
+    return game.round(I_WIN, bets=[50, 50], moves="stand")
+
+
+def _duel_end(shoe: str) -> Game:
+    game = fight(terms={"steps": 4}, round_no=10, chips=(1000, 1000))
+    return game.round(shoe, bets=[100, 50], moves="stand")
+
+
 FREE_SPLIT_DRAWS = "3C 4C 5C 6C 7C 9H 9C TS 2S"
 
 SCENARIOS: dict[str, tuple[str, Callable[[], Game]]] = {
@@ -584,6 +666,20 @@ SCENARIOS: dict[str, tuple[str, Callable[[], Game]]] = {
             f"{PLAY} hit hit hit"
         ),
     ),
+    # a run's fight
+    "duel": (
+        "A run's fight: the rival bets first, I ask the house for a card, keep one and win: a step",
+        _duel,
+    ),
+    "duel_three": ("Two rivals; the house shows three cards and changes them once", _duel_three),
+    "duel_fichas": ("At the limit, only my Fichas can pay for a card", _duel_fichas),
+    "duel_limit": ("O Ilusionista: round 2 says the limit of round 3", _duel_limit),
+    "duel_doubles": ("O Crupiê de Ferro: the minimum bet doubles in round 4", _duel_doubles),
+    "duel_won": (
+        "The fight's last round: I end with more chips than the rival",
+        lambda: _duel_end(I_WIN),
+    ),
+    "duel_lost": ("The fight's last round: I end with fewer", lambda: _duel_end(I_LOSE)),
     # chaos off
     "events_off": ("Chaos off: my chaos cards stay in hand and none is playable", _events_off),
 }
