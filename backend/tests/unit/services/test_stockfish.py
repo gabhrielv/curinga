@@ -12,8 +12,9 @@ from pathlib import Path
 import pytest
 
 from app.core.config import Settings
+from app.engine.bots.chess import LEVELS
 from app.engine.chess.analysis import Line
-from app.services.stockfish import StockfishClient
+from app.services.stockfish import LEVEL_OPTIONS, StockfishClient
 
 FAKE = Path(__file__).resolve().parents[2] / "fixtures" / "fake_uci.py"
 START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
@@ -41,6 +42,11 @@ async def test_it_asks_for_a_move_at_the_level_s_strength(tmp_path: Path) -> Non
     await client.close()
 
 
+def test_every_level_of_ours_has_its_pair() -> None:
+    """A level with no pair would play a person's chess at the club's strength."""
+    assert set(LEVEL_OPTIONS) == {*LEVELS, "review"}
+
+
 async def test_the_level_is_set_once_until_it_changes(tmp_path: Path) -> None:
     client = fake(tmp_path, "ok")
     await client.best_move(START, "strong")
@@ -48,7 +54,7 @@ async def test_the_level_is_set_once_until_it_changes(tmp_path: Path) -> None:
     await client.best_move(START, "beginner")
     lines = said(tmp_path)
     assert lines.count("setoption name UCI_Elo value 2100") == 1
-    assert "setoption name Skill Level value 1" in lines
+    assert "setoption name Skill Level value 0" in lines
     await client.close()
 
 

@@ -93,16 +93,17 @@ def _iced_view(fen: str, ice: str) -> dict[str, object]:
 
 
 def test_each_level_understands_its_share_of_the_chaos() -> None:
-    """Spec F3 §6.2: the beginner sees neither the Ice's slide nor what is announced; the club level
-    sees what is live; the strong level also plans for the announced cards."""
+    """Spec F3 §6.2: the beginner sees neither the Ice's slide nor what is announced; the casual and
+    the club levels see what is live; the strong level also plans for the announced cards."""
     state = play_moves(R, chaos_match(R, black=["chess.lava"]), "a2a3")
     state = play_moves(R, play_card(R, state, "chess.lava", "b3 b4 c6 d6"), "h7h6")
     state = replace(state, pos=replace(state.pos, ice=frozenset({square("f3")})))
     view = R.view(state, 0)
     pos = position_from_view(view)
-    beginner, club, strong = (understood(view, pos, LEVELS[name]) for name in LEVELS)
+    beginner, casual, club, strong = (understood(view, pos, LEVELS[name]) for name in LEVELS)
     assert beginner.pos.ice == frozenset() and not beginner.coming
-    assert club.pos.ice == {square("f3")} and not club.coming
+    for middle in (casual, club):
+        assert middle.pos.ice == {square("f3")} and not middle.coming
     assert strong.pos.ice == {square("f3")} and strong.coming
 
 

@@ -12,7 +12,7 @@ from app.engine.core.types import View
 from app.engine.run.ascension import changes
 from app.engine.run.bosses import BOSSES
 from app.engine.run.events import EVENTS
-from app.engine.run.fight import spec_at
+from app.engine.run.fight import table_at
 from app.engine.run.negotiation import break_cost
 from app.engine.run.settlement import DEFEAT, settle
 from app.engine.run.signed import (
@@ -94,10 +94,10 @@ def _stop(run: RunState, stop: Stop) -> dict[str, Any]:
     if stop.kind in FIGHTS:
         # what was promised is for the next fight, not for the ones after it
         soon = stop.id in run.path or stop.id in ways_on(run) or stop.id in shortcuts(run)
-        spec = spec_at(run if soon else replace(run, waiting=()), stop)
-        out["game"] = spec.game
-        out["foes"] = [asdict(foe) for foe in spec.foes]
-        out["foe_cards"] = spec.config.duel.foe_cards
+        table = table_at(run if soon else replace(run, waiting=()), stop)
+        out["game"] = table.game
+        out["foes"] = [asdict(foe) for foe in table.foes]
+        out["foe_cards"] = table.foe_cards
     return out
 
 

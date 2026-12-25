@@ -254,7 +254,7 @@ Toda luta é uma partida normal do jogo, nas mesas que já existem, com estas di
 |---|---|---|---|
 | **21** | Você e **1 rival** contra o dealer, 10 rodadas, 1.000 fichas de mesa cada. | 2 rivais. | Terminar com **mais fichas** que os rivais. Ficar sem a aposta mínima é derrota. |
 | **Poker** | Heads-up contra 1 bot (Rocha, Maníaco ou Pescador), 1.000 fichas cada, blinds normais, sem limite de mãos. | 2 bots. | Ficar com todas as fichas. Quebrar é derrota na hora. |
-| **Xadrez** | Partida normal contra a IA, cores sorteadas. IA por ato: iniciante / clube / forte. | IA um nível acima (no ato 3, forte com 1 carta a mais). | Vencer. 1 desfazer por luta: devolve a carta jogada, não o pedido. |
+| **Xadrez** | Partida normal contra a IA, cores sorteadas. IA por ato: iniciante / casual / clube. | IA um nível acima: casual / clube / forte. | Vencer. 1 desfazer por luta: devolve a carta jogada, não o pedido. |
 
 **O rival do 21 aposta primeiro**, e você vê a aposta. A dificuldade está em **como ele aposta**, e não em começar com mais fichas. Medido com o motor de hoje (1.000 a 1.500 duelos por número; você joga a estratégia básica e reage à aposta dele, e o rival ainda não joga cartas):
 
@@ -264,7 +264,7 @@ Toda luta é uma partida normal do jogo, nas mesas que já existem, com estas di
 | **Atento:** cauteloso, mas na última rodada aposta para virar | 54% | 66% | ato 2 |
 | **Esperto:** administra quando está na frente, e cobre a diferença quando está atrás | 51% | 57% | ato 3 |
 
-Dar 1.200 ou 1.500 fichas ao rival esperto, como cheguei a propor, derruba a chance para 53% e 47% mesmo com 4 cartas, então todos começam com 1.000. Um rival esperto com **800** dá 68%: é assim que o boss do ato 3 fica vencível.
+Dar 1.200 ou 1.500 fichas ao rival esperto, como cheguei a propor, derruba a chance para 53% e 47% mesmo com 4 cartas, então todos começam com 1.000. Um rival esperto com **800** dá 68%: é por isso que os bosses começam com menos fichas (§7).
 
 ### 6.4 Recompensas
 | | Fichas | Mais |
@@ -302,9 +302,11 @@ Cada boss tem um jogo, **uma regra só dele**, mostrada no mapa e na abertura da
 | 2 | 21 | A Dona da Casa | O dealer para no 18 em vez do 17. |
 | 2 | Poker | O Barão | Cada carta que você pede à casa dá uma a ele. |
 | 2 | Xadrez | A Rainha de Gelo | A cada 8 lances, um Gelo é anunciado nas casas que mais a ajudam. |
-| 3 | 21 | O Ilusionista | A cada 2 rodadas, o limite da mesa vira 19 ou 25, anunciado uma rodada antes. Ele começa com 800 fichas. |
-| 3 | Poker | O Magnata | Começa com o dobro de fichas; blinds turbo. |
+| 3 | 21 | O Ilusionista | A cada 2 rodadas, o limite da mesa vira 19 ou 25, anunciado uma rodada antes. |
+| 3 | Poker | O Magnata | Blinds turbo: sobem a cada 5 mãos em vez de 10. |
 | 3 | Xadrez | O Grão-Mestre | Sem desfazer; a cada 10 lances, a Névoa cobre o seu lado. |
+
+**No 21 e no poker, o boss traz menos fichas que as suas 1.000,** porque começa com cartas, recebe mais a luta toda e ainda tem a regra dele: Crupiê de Ferro e Cartomante 500 · Dona da Casa 800 · Barão 300 · Ilusionista e Magnata 600. Medido em [2026-12-25-f4-run-numbers.md](2026-12-25-f4-run-numbers.md).
 
 **Um boss precisa ser vencível por quem chega bem**, porque perder acaba a run. Alvo com um jogador cuidadoso que chega devendo pouco: 80% / 75% / 70%. Três bosses a 70% deixariam passar só 34% das runs.
 

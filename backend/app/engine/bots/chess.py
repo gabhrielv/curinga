@@ -49,10 +49,11 @@ class Level:
 
 # Budgets measured on the development machine (about 9,000 positions a second): the strong
 # level fits in about 2 s. The calibration script (scripts/calibrate_chess.py) tunes them against
-# Stockfish's levels. The beginner sees neither the slide nor what is announced; the club level sees
-# what is live only; the strong level sees it all.
+# Stockfish's levels. The beginner sees neither the slide nor what is announced; the casual and
+# the club levels see what is live only; the strong level sees it all.
 LEVELS = {
     "beginner": Level(budget=600, wobble=35, sees_ice=False, plans_ahead=False),
+    "casual": Level(budget=2_000, wobble=15, plans_ahead=False),  # only in the solo run
     "club": Level(budget=5_000, wobble=0, plans_ahead=False),
     "strong": Level(budget=16_000, wobble=0),
 }

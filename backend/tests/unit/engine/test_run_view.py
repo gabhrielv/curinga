@@ -7,7 +7,7 @@ from dataclasses import replace
 
 from app.engine.run.bosses import BOSSES
 from app.engine.run.state import Deal, RunPhase, RunState, from_json, to_json
-from tests.unit.engine.run_helpers import RULES, SEED, do, enter, fought, lines, on_the_way
+from tests.unit.engine.run_helpers import LOSS, RULES, SEED, do, enter, fought, lines, on_the_way
 
 
 def text(run: RunState) -> str:
@@ -28,7 +28,7 @@ def test_the_view_shows_the_whole_desk() -> None:
     assert len(elite["foes"]) == 2 and elite["foe_cards"] == 1
     assert shop["foes"] is None and boss["game"] == view["boss"]["game"]
     assert view["boss"]["id"] == run.bosses[0]
-    assert view["defeat"] == 10_000
+    assert view["defeat"] == LOSS
     assert [deal["uid"] for deal in view["deals"]] == [1, 2]
     assert view["deals"][0]["break_cost"] == 3000
 
@@ -83,9 +83,9 @@ def test_the_rest_and_the_share_say_what_they_give() -> None:
 
 def test_a_lost_fight_says_what_accepting_costs() -> None:
     run = enter(on_the_way("poker", benefits=("fresh_start",), debt=7000))
-    assert RULES.view(fought(run, "lose"))["paper"] == {"debt": 17_000, "over": False}
+    assert RULES.view(fought(run, "lose"))["paper"] == {"debt": 7000 + LOSS, "over": False}
     deep = enter(on_the_way("poker", benefits=("fresh_start",), debt=47_000))
-    assert RULES.view(fought(deep, "lose"))["paper"] == {"debt": 57_000, "over": True}
+    assert RULES.view(fought(deep, "lose"))["paper"] == {"debt": 47_000 + LOSS, "over": True}
 
 
 def test_the_settlement_facts_add_up_to_the_new_debt() -> None:
