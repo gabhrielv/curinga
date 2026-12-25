@@ -25,7 +25,7 @@ for (const { name, query } of TABLES) {
     const slip = (page: Page) => page.getByRole('dialog', { name: 'Você deve à Casa' })
     const fight = async (page: Page, scenario: string, view: number) => {
       await page.goto(`/dev/blackjack?s=${scenario}&v=${view}&table=1${query}`)
-      await page.waitForFunction(() => window.__bjReady === true)
+      await page.waitForFunction(() => (window as { __bjReady?: boolean }).__bjReady === true)
     }
 
     test('asks for a card from the pause, keeps one of the two, and the step takes debt off', async ({ page }) => {
