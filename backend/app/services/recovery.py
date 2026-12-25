@@ -3,35 +3,20 @@
 from __future__ import annotations
 
 import logging
-import uuid
-from collections.abc import Sequence
 
-from app.db.models import Match, MatchAction, Room
+from app.db.models import Room
 from app.db.repositories import rooms as repo
 from app.db.repositories import users as users_repo
 from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
 from app.services.games import LogDecodeError
-from app.services.host import LiveMatch, SeatSlot
-from app.services.matches import MatchService
+from app.services.matches import MatchService, from_the_log
 from app.services.room_config import parse_room_config
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRuntime
 from app.services.verification import initial_state
 
 log = logging.getLogger("curinga.recovery")
-
-
-def _slot(data: dict[str, object]) -> SeatSlot:
-    user_id = data.get("user_id")
-    return SeatSlot(
-        kind="user" if data["kind"] == "user" else "bot",
-        name=str(data["name"]),
-        holder=str(data["holder"]),
-        user_id=uuid.UUID(str(user_id)) if user_id else None,
-        lobby_index=int(str(data.get("lobby_index", 0))),
-        bot_style=str(data["bot_style"]) if data.get("bot_style") else None,
-    )
 
 
 async def recover(rooms: RoomService, matches: MatchService) -> int:
@@ -54,7 +39,7 @@ async def recover(rooms: RoomService, matches: MatchService) -> int:
             room.send_timeout = rooms.settings.send_timeout_seconds
             if match_row is not None:
                 try:
-                    room.match = _rebuild_match(match_row, actions)
+                    room.match = from_the_log(match_row, *initial_state(match_row), actions)
                 except (EngineError, LogDecodeError) as exc:
                     # A log that does not replay (a row tampered with): end this match only,
                     # and bring the room back without it. The error names no stored value.
@@ -77,7 +62,8 @@ async def recover(rooms: RoomService, matches: MatchService) -> int:
             for slot in match.seats:
                 if slot.user_id is not None:
                     matches.on_disconnect(room, slot.user_id)
-            await matches.after_change(room)
+            async with room.lock:
+                await matches.bring_back(room, match)
         rooms.arm_idle(room)
     log.info("recovered %s rooms", restored)
     return restored
@@ -94,21 +80,3 @@ def _rebuild_room(row: Room, host_name: str, hands: dict[str, list[str]]) -> Roo
         lobby=[None] * config.seats,
         hands={holder: tuple(cards) for holder, cards in hands.items()},
     )
-
-
-def _rebuild_match(row: Match, actions: Sequence[MatchAction]) -> LiveMatch:
-    seats = [_slot(seat) for seat in row.seats]
-    adapter, state = initial_state(row)
-    for action in actions:
-        state = adapter.rules.apply(state, adapter.action_from_json(action.action)).state
-    live = LiveMatch(
-        id=row.id,
-        adapter=adapter,
-        seed=row.seed,
-        commit=row.seed_commit,
-        seats=seats,
-        state=state,
-        version=len(actions),
-    )
-    live.refresh_keys()
-    return live

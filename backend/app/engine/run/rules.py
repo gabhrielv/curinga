@@ -111,6 +111,10 @@ class RunRules:
             if run.phase is not RunPhase.FIGHT or action.report is None:
                 raise EngineError("ILLEGAL_ACTION", "no fight is ending")
             return _fight_over(run, action.report)
+        if action.kind == "fight_void":  # the server's too: the fight at hand cannot go on
+            if run.phase is not RunPhase.FIGHT:
+                raise EngineError("ILLEGAL_ACTION", "no fight to begin again")
+            return Transition(replace(run, attempt=run.attempt + 1))
         if action not in self.legal_actions(run):
             raise EngineError("ILLEGAL_ACTION", f"{action.kind} is not possible now")
         return _DO[action.kind](run, action)

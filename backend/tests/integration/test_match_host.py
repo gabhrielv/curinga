@@ -21,8 +21,11 @@ from app.engine.core.types import Outcome
 from app.services.games import BLACKJACK
 from app.services.host import LiveMatch, MatchHost, MatchRow, SeatSlot
 from app.services.matches import MatchService
-from app.services.runtime import RoomRuntime
-from tests.integration.test_realtime import FakeConnection, eventually
+from app.services.recovery import recover
+from app.services.room_config import ChessRoomConfig
+from app.services.rooms import RoomService
+from app.services.runtime import RoomRegistry, RoomRuntime
+from tests.integration.test_realtime import FakeConnection, eventually, make_user
 
 ME = uuid.uuid4()
 SEED = bytes(range(16))
@@ -203,3 +206,40 @@ async def test_a_host_that_does_not_pause_refuses_it(matches: MatchService) -> N
 def test_a_room_is_a_host_with_everything() -> None:
     assert issubclass(RoomRuntime, MatchHost)
     assert RoomRuntime.timed and RoomRuntime.stands_in and RoomRuntime.pauses
+
+
+async def test_a_rooms_match_that_ended_without_its_result_ends_when_the_server_is_back(
+    app: FastAPI, services: Any, fast: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The last action was stored and the server stopped before the result: the match used to come
+    back with nothing left to play and never end."""
+    rooms, _ = services
+    host = await make_user(app, "host_stop")
+    room, token = await rooms.create(host, ChessRoomConfig(seats=2))
+    conn = FakeConnection()
+    await rooms.join(conn, host, token)
+    await rooms.take_seat(conn, host, 0)
+    await rooms.start_match(conn, host)
+    match = room.match
+
+    async def stops(*args: Any) -> None:
+        raise RuntimeError("the server stopped here")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(repo, "finish_match", stops)
+        with pytest.raises(RuntimeError):
+            await rooms.submit(conn, host, match.id, match.version, {"kind": "resign"})
+    room.cancel_tasks()
+    matches = MatchService(app.state.db, fast, app.state.bots)
+    after = RoomService(app.state.db, fast, RoomRegistry(), matches)
+    try:
+        await recover(after, matches)
+        back = after.registry.by_id(room.id)
+        assert back is not None and back.match is not None and back.match.finished
+        async with app.state.db.session() as session:
+            row = await repo.get_match(session, match.id)
+        assert row is not None and row.status == "finished" and row.result is not None
+        assert row.result["winners"] == [1]
+    finally:
+        for one in after.registry.all():
+            one.cancel_tasks()

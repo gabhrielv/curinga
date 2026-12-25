@@ -7,11 +7,12 @@ import logging
 import secrets
 import time
 import uuid
+from collections.abc import Sequence
 from typing import Any
 
 from app.core.config import Settings
 from app.core.errors import AppError
-from app.db.models import Match
+from app.db.models import Match, MatchAction
 from app.db.repositories import rooms as repo
 from app.db.session import Database
 from app.engine.core.commit import seed_commit
@@ -30,6 +31,26 @@ def spends_a_card(action: Any) -> bool:
     """A chaos card leaves the actor's hand with this action: a card played, or a poker Mordaça
     that goes with a call, a raise or an all-in (wave 1 spec §11.3)."""
     return bool(action.kind == "play_card" or getattr(action, "gag", -1) != -1)
+
+
+def from_the_log(
+    row: Match, adapter: GameAdapter, state: Any, actions: Sequence[MatchAction]
+) -> LiveMatch:
+    """A stored match as it was after its last action; ``state`` is how it began. Raises an
+    ``EngineError`` or a ``LogDecodeError`` when the log does not replay."""
+    for action in actions:
+        state = adapter.rules.apply(state, adapter.action_from_json(action.action)).state
+    live = LiveMatch(
+        id=row.id,
+        adapter=adapter,
+        seed=row.seed,
+        commit=row.seed_commit,
+        seats=[SeatSlot.from_json(seat) for seat in row.seats],
+        state=state,
+        version=len(actions),
+    )
+    live.refresh_keys()
+    return live
 
 
 SERVER_ONLY_OUTCOME = frozenset({"hands"})
@@ -238,6 +259,15 @@ class MatchService:
             }
         )
         await host.go_on()
+
+    async def bring_back(self, host: MatchHost, match: LiveMatch) -> None:
+        """A match rebuilt from its log goes on. When its last action was stored and its result
+        was not (the server stopped between the two), it ends now. Caller holds ``host.lock``."""
+        host.match = match
+        if match.adapter.rules.outcome(match.state) is not None:
+            await self._finalize(host, match)
+        else:
+            await self.after_change(host)
 
     async def abort(self, host: MatchHost) -> None:
         match = host.running_match()

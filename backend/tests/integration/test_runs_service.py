@@ -4,7 +4,6 @@ each fight settled once, and what a win opens."""
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Any
 
@@ -27,7 +26,6 @@ from app.engine.run.state import (
     to_json,
 )
 from app.services.auth import AuthService
-from app.services.matches import MatchService
 from app.services.runs import RunService
 from tests.integration.run_service_helpers import (
     RULES,
@@ -35,33 +33,11 @@ from tests.integration.run_service_helpers import (
     end_chess,
     first_choice,
     place,
-    seed_with,
     stored,
     to_the_first_fight,
 )
 from tests.integration.test_realtime import make_user
 from tests.unit.engine.run_helpers import road
-
-
-@pytest.fixture
-async def runs(app: FastAPI, fast: Settings) -> AsyncIterator[RunService]:
-    matches = MatchService(app.state.db, fast, app.state.bots)
-    service = RunService(app.state.db, fast, matches)
-    yield service
-    for host in service.registry.all():
-        host.cancel_tasks()
-
-
-@pytest.fixture
-async def ana(app: FastAPI) -> User:
-    return await make_user(app, "ana_run")
-
-
-@pytest.fixture
-def chess_first(monkeypatch: pytest.MonkeyPatch) -> bytes:
-    seed = seed_with("chess")
-    monkeypatch.setattr("app.services.runs.secrets.token_bytes", lambda n: seed)
-    return seed
 
 
 async def refused(attempt: Any) -> str:

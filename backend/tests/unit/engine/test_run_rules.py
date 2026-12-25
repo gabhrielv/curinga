@@ -10,6 +10,7 @@ from app.engine.core.types import EngineError
 from app.engine.events.catalog import Rarity
 from app.engine.run.bosses import BOSSES
 from app.engine.run.deals import BENEFITS, PRICES
+from app.engine.run.fight import fight_spec
 from app.engine.run.signed import limit_of
 from app.engine.run.state import Deal, RunAction, RunPhase, RunState
 from tests.unit.engine.run_helpers import (
@@ -537,3 +538,15 @@ def test_a_fight_ends_only_while_there_is_one() -> None:
         RULES.apply(on_the_way("poker"), RunAction("fight_over", report=report()))
     with pytest.raises(EngineError):
         RULES.apply(enter(on_the_way("poker")), RunAction("fight_over"))
+
+
+def test_a_void_fight_begins_again_as_if_it_had_not() -> None:
+    """The server's word when a fight can no longer go on (the rules changed under it)."""
+    fight = enter(on_the_way("poker", debt=7000))
+    again = do(fight, "fight_void")
+    assert again == replace(fight, attempt=1)
+    assert fight_spec(again).config == fight_spec(fight).config
+    with pytest.raises(EngineError):
+        do(on_the_way("poker"), "fight_void")
+    with pytest.raises(EngineError):
+        RULES.parse_action({"kind": "fight_void"})  # never a client's

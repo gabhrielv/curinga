@@ -50,6 +50,16 @@ class Intent(_Msg):
     action: dict[str, Any] = Field(max_length=4)
 
 
+class JoinRun(_Msg):
+    type: Literal["join_run"]
+
+
+class RunActionMsg(_Msg):
+    type: Literal["run_action"]
+    expected_version: int = Field(ge=0)
+    action: dict[str, Any] = Field(max_length=4)
+
+
 class PauseMatch(_Msg):
     type: Literal["pause_match"]
 
@@ -74,6 +84,8 @@ AnyMessage = (
     | UpdateConfig
     | StartMatch
     | Intent
+    | JoinRun
+    | RunActionMsg
     | PauseMatch
     | ResumeMatch
     | CloseRoom

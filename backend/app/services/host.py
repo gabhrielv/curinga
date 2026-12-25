@@ -33,6 +33,19 @@ class SeatSlot:
     bot_controlled: bool = False  # a human seat temporarily played by a bot
     bot_style: str | None = None  # a bot seat's personality (poker), shown translated
 
+    @classmethod
+    def from_json(cls, data: Mapping[str, Any]) -> SeatSlot:
+        """As ``to_json`` stored it."""
+        user_id = data.get("user_id")
+        return cls(
+            kind="user" if data["kind"] == "user" else "bot",
+            name=str(data["name"]),
+            holder=str(data["holder"]),
+            user_id=uuid.UUID(str(user_id)) if user_id else None,
+            lobby_index=int(str(data.get("lobby_index", 0))),
+            bot_style=str(data["bot_style"]) if data.get("bot_style") else None,
+        )
+
     @property
     def is_bot_driven(self) -> bool:
         return self.kind == "bot" or self.bot_controlled
