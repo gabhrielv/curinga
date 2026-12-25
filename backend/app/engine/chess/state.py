@@ -10,11 +10,26 @@ from app.engine.chess.board import Position
 from app.engine.core.rng import RngState
 from app.engine.core.types import SeatId
 from app.engine.events.modes import EventsMode
+from app.engine.house import Account, Duel
 
 
 class Phase(StrEnum):
     PLAYING = "playing"
     OVER = "over"
+
+
+@dataclass(frozen=True, slots=True)
+class BossCard:
+    """A card a boss brings to the board by a rule of its own (F4 spec §7), from no hand."""
+
+    card_id: str
+    every: int  # full moves
+    # which squares: one beside the player's king, or the ones that serve the boss best
+    where: Literal["king", "best"] | None = None
+
+    def __post_init__(self) -> None:
+        if self.every < 2:
+            raise ValueError("a boss's card needs a move without it")
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +41,9 @@ class ChessConfig:
     takeback_seats: tuple[SeatId, ...] = ()  # humans facing a bot: one takeback each
     draw_offers: bool = False  # only between two humans
     seats: int = 2
+    # A run's fight and its bosses (F4 spec §6.3, §7). A room sets none of these:
+    duel: Duel | None = None  # the table draws no card, and the player's come from the house
+    boss_card: BossCard | None = None
 
     def __post_init__(self) -> None:
         if self.seats != 2:
@@ -38,6 +56,11 @@ class ChessConfig:
             raise ValueError("chess plays its chaos on or off")
         if any(seat not in (0, 1) for seat in self.takeback_seats):
             raise ValueError("takeback_seats must name seats 0 or 1")
+        if self.duel is None:
+            if self.boss_card is not None:
+                raise ValueError("a boss's card needs a duel")
+        elif self.duel.seat not in (0, 1) or self.events_mode is EventsMode.OFF:
+            raise ValueError("a duel needs its player at the board, and the chaos cards")
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,6 +168,9 @@ class ChessState:
     last_drawn: str = ""  # the last card the table drew
     veils: tuple[Veil, ...] = ()
     began: ChessState | None = None  # this turn's start, for the takeback
+    # A run's fight:
+    house: Account | None = None
+    boss_at: int = 0  # the full move the boss's own card comes at (0: it has none)
 
 
 ActionKind = Literal[
@@ -152,6 +178,9 @@ ActionKind = Literal[
     "play_card",
     "choose",
     "end_turn",
+    "ask_card",
+    "take_card",
+    "swap_cards",
     "resign",
     "offer_draw",
     "accept_draw",
@@ -168,6 +197,7 @@ class Action:
     frm: int = -1
     to: int = -1
     promotion: str = ""
-    index: int = 0  # a chaos card in my hand
+    index: int = 0  # a chaos card in my hand; take_card: which on offer
     squares: tuple[int, ...] = ()  # what I picked for it
+    pay: str = "debt"  # ask_card: what pays for it
     elapsed_ms: int = 0  # set by the server from its own clock, never by a client

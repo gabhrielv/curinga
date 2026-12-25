@@ -12,6 +12,7 @@ from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, ClassVar
 
+from app.engine import house
 from app.engine.chess.board import (
     AMAZON_PROMOTIONS,
     BLACK,
@@ -60,8 +61,10 @@ _CLIENT_KINDS = frozenset(
         "offer_draw",
         "accept_draw",
         "takeback",
+        *house.HOUSE_ACTIONS,
     }
 )
+STEP_POINTS = 4  # captured points that make a step of a run's ruler
 
 
 def fork_targets(pos: Position, sq: int) -> tuple[int, ...]:
@@ -115,6 +118,13 @@ class ChessRules:
     def setup(self, config: ChessConfig, seed: bytes) -> ChessState:
         drawn = Rng.from_seed(seed, "deck").randbelow(2)
         white = drawn if config.white is None else config.white
+        account = None
+        hands: tuple[tuple[str, ...], tuple[str, ...]] = ((), ())
+        if config.duel is not None:
+            duel, rarities = config.duel, {card.id: card.rarity for card in self.turns.deck}
+            account, gifts = house.open_account(duel.terms, seed, rarities)
+            theirs = house.foe_hand(duel, rarities, Rng.from_seed(seed, "foes"))
+            hands = (gifts, theirs) if duel.seat == 0 else (theirs, gifts)
         state = ChessState(
             config=config,
             phase=Phase.PLAYING,
@@ -123,11 +133,13 @@ class ChessRules:
             clocks=(config.clock_ms, config.clock_ms),
             history=(),
             seen=(),
-            hands=((), ()),
+            hands=hands,
             events_rng=Rng.from_seed(seed, "events").snapshot(),
             deal_rng=Rng.from_seed(seed, "draft").snapshot(),
+            house=account,
+            boss_at=config.boss_card.every if config.boss_card else 0,
         )
-        if config.events_mode is not EventsMode.OFF:
+        if config.events_mode is not EventsMode.OFF and config.duel is None:
             state, _ = self.turns.deal(state, HAND_START)
         return self._mark_turn(replace(state, seen=(self._key(state),)))
 
@@ -171,7 +183,9 @@ class ChessRules:
         """My moves now: none off turn, nor while an offer waits (first the choice)."""
         if state.phase is not Phase.PLAYING or self.seat_to_move(state) != seat:
             return []
-        return [] if self.turns.offers(state) else legal_moves(state.pos)
+        if self.turns.offers(state) or self.offered(state, seat):
+            return []
+        return legal_moves(state.pos)
 
     def can_take_back(self, state: ChessState, seat: SeatId) -> bool:
         return (
@@ -186,7 +200,76 @@ class ChessRules:
         if state.phase is not Phase.PLAYING:
             return ()
         hand = range(len(state.hands[seat]))
-        return tuple(i for i in hand if self.turns.blocked(state, seat, i) is None)
+        return tuple(i for i in hand if self.blocked(state, seat, i) is None)
+
+    def blocked(self, state: ChessState, seat: SeatId, index: int) -> str | None:
+        """Why the seat's card cannot be played now, by code; None when it can."""
+        return "choosing" if self.offered(state, seat) else self.turns.blocked(state, seat, index)
+
+    # ------------------------------------------------------- the house (a run's fight)
+    def owes(self, state: ChessState, seat: SeatId | None) -> bool:
+        """Is this the seat of the run's player, the one with an account?"""
+        duel = state.config.duel
+        return duel is not None and seat == duel.seat
+
+    def offered(self, state: ChessState, seat: SeatId) -> bool:
+        """The house shows the seat its cards, and one of them must be taken first."""
+        return state.house is not None and bool(state.house.offer) and self.owes(state, seat)
+
+    def may_ask(self, state: ChessState, seat: SeatId) -> bool:
+        """The house lends to the duel's player alone, before a move: not between the two of a
+        Pressa, nor while another choice waits, nor in a checkmate, which only a card already in
+        hand may leave."""
+        return (
+            self.owes(state, seat)
+            and state.phase is Phase.PLAYING
+            and self.seat_to_move(state) == seat
+            and not state.pos.second
+            and not self.turns.offers(state)
+            and not self.turns.mated(state)
+        )
+
+    def playable_now(self, state: ChessState, seat: SeatId) -> house.Playable:
+        return lambda card_id: self.turns.refusal(state, seat, card_id) is None
+
+    def _house_actions(self, state: ChessState, seat: SeatId) -> tuple[str, ...]:
+        if state.house is None or not self.may_ask(state, seat):
+            return ()
+        return house.legal(state.house, state.hands[seat], self.playable_now(state, seat))
+
+    def _use_house(self, state: ChessState, action: Action) -> Step:
+        seat = action.seat
+        if state.house is None or not self.owes(state, seat):
+            raise EngineError("ILLEGAL_ACTION", "the house lends nothing here")
+        self._my_turn(state, seat)
+        if not self.may_ask(state, seat):
+            raise EngineError("ILLEGAL_ACTION", "cards are asked for before a move")
+        account, hand, facts = house.act(
+            state.house,
+            action.kind,
+            state.hands[seat],
+            self.playable_now(state, seat),
+            index=action.index,
+            pay=action.pay,
+        )
+        if action.kind == "take_card":
+            state = _lent(state, seat, hand[-1])
+        return replace(state, house=account), list(facts)
+
+    def _account_for_captures(self, state: ChessState, seat: SeatId) -> Step:
+        """Every four points of the pieces the run's player took are a step of the ruler. What
+        the Lava burns is nobody's."""
+        if state.house is None or not self.owes(state, seat):
+            return state, []
+        points = sum(
+            VALUES[taken]
+            for ply in state.history
+            if ply.color == state.colors[seat]
+            for taken in (ply.capture, ply.knocked)
+            if taken
+        )
+        account, facts = house.advance(state.house, points // STEP_POINTS)
+        return replace(state, house=account), list(facts)
 
     # ---------------------------------------------------------------- actions
     def parse_action(self, seat: SeatId, data: Mapping[str, Any]) -> Action:
@@ -213,7 +296,10 @@ class ChessRules:
             squares = tuple(square(name) for name in names)
         except ValueError as exc:
             raise EngineError("ILLEGAL_ACTION", "squares must be a list of squares") from exc
-        return Action(kind, seat, frm, to, promotion, index, squares)  # type: ignore[arg-type]
+        pay = data.get("pay", "debt")
+        if not isinstance(pay, str):
+            raise EngineError("ILLEGAL_ACTION", "pay must be a string")
+        return Action(kind, seat, frm, to, promotion, index, squares, pay)  # type: ignore[arg-type]
 
     def legal_actions(self, state: ChessState, seat: SeatId) -> tuple[str, ...]:
         if seat not in (0, 1) or state.phase is not Phase.PLAYING:
@@ -223,6 +309,9 @@ class ChessRules:
             return ("play_card", "resign") if mine else ("resign",)
         if mine and self.turns.offers(state):  # first the choice
             return ("choose", "resign")
+        asks = self._house_actions(state, seat)
+        if self.offered(state, seat):
+            return (*asks, "resign")
         kinds: list[str] = []
         if mine and self.legal_moves(state, seat):
             kinds.append("move")
@@ -237,8 +326,7 @@ class ChessRules:
                 kinds.append("offer_draw")
             if state.draw_offer == 1 - seat:
                 kinds.append("accept_draw")
-        kinds.append("resign")
-        return tuple(kinds)
+        return (*kinds, *asks, "resign")
 
     def decision_key(self, state: ChessState, seat: SeatId) -> Hashable:
         return (
@@ -250,6 +338,7 @@ class ChessRules:
             state.turns,
             len(state.plays),
             self.turns.offers(state),
+            state.house if self.owes(state, seat) else None,
         )
 
     def pending_seats(self, state: ChessState) -> tuple[SeatId, ...]:
@@ -262,6 +351,9 @@ class ChessRules:
             raise EngineError("ILLEGAL_ACTION", "the match is over")
         if action.seat not in (0, 1):
             raise EngineError("ILLEGAL_ACTION", "no such seat")
+        free = action.kind == "resign" or action.kind in house.HOUSE_ACTIONS
+        if self.offered(state, action.seat) and action.kind in _CLIENT_KINDS and not free:
+            raise EngineError("ILLEGAL_ACTION", "take one of the cards on offer first")
         handler = self._handlers().get(action.kind)
         if handler is None:
             raise EngineError("ILLEGAL_ACTION", "unknown action")
@@ -280,6 +372,7 @@ class ChessRules:
             "takeback": self._takeback,
             "flag": self._flag,
             "forfeit": self._forfeit,
+            **dict.fromkeys(house.HOUSE_ACTIONS, self._use_house),
         }
 
     def _my_turn(self, state: ChessState, seat: SeatId) -> None:
@@ -371,8 +464,9 @@ class ChessRules:
             draw_offer=state.draw_offer if state.draw_offer == seat else None,
             opening=named if named is not None else state.opening,
         )
+        state, steps = self._account_for_captures(state, seat)
         state, more, result = self._after_move(state, seat, move)
-        facts += more
+        facts += [*steps, *more]
         if result is not None:
             state, more = self._end_match(state, result)
             facts += more
@@ -400,6 +494,8 @@ class ChessRules:
     ) -> tuple[ChessState, list[Fact], Result | None]:
         """``seat`` is done. The match is judged once the other side's turn has begun: the turn
         may lift a wall that held a mate back, or burn the piece that was to answer it."""
+        if state.house is not None and self.owes(state, seat):
+            state = replace(state, house=house.beat(state.house))
         state, facts = self.turns.begin_turn(replace(state, undo=self._undo(state, seat)))
         state = replace(state, seen=(*state.seen, self._key(state)))
         result = self._status(state)
@@ -503,17 +599,21 @@ class ChessRules:
 
     def _takeback(self, state: ChessState, action: Action) -> Step:
         """Undo my last move and the reply (spec F3 §3.2). Everything comes back, the chaos draws
-        included, except the time I already spent."""
+        included, except the time I already spent and, in a run, what the house is owed and lent."""
         self._not_saving(state)
         if not self.can_take_back(state, action.seat):
             raise EngineError("ILLEGAL_ACTION", "no takeback now")
         assert state.undo is not None
+        account = state.undo.house
+        if state.house is not None and account is not None:
+            account = house.taken_back(state.house, account)
         restored = replace(
             state.undo,
             clocks=state.clocks,
             takebacks_used=(*state.takebacks_used, action.seat),
             undo=None,
             draw_offer=None,
+            house=account,
         )
         return restored, [Fact("takeback", {"seat": action.seat})]
 
@@ -522,7 +622,11 @@ class ChessRules:
         self._my_turn(state, action.seat)
         if state.config.events_mode is EventsMode.OFF:
             raise EngineError("CARD_NOT_PLAYABLE", "chaos cards are off in this room")
+        held = state.hands
         state, facts = self.turns.play(state, action.seat, action.index, action.squares)
+        if state.house is not None and self.owes(state, action.seat):
+            account, back = house.played(state.house, held[action.seat][action.index])
+            state = replace(state, house=account, hands=held if back else state.hands)
         # what the card changed is the position the next repetition is counted from
         return replace(state, seen=(*state.seen[:-1], self._key(state))), list(facts)
 
@@ -553,6 +657,20 @@ class ChessRules:
         for action in actions:
             state = self.apply(state, action).state
         return state
+
+
+def _lent(state: ChessState, seat: SeatId, card_id: str) -> ChessState:
+    """The card is in the seat's hand, and in the turns a takeback may go back to: what the house
+    lent is never taken back."""
+
+    def holding(then: ChessState) -> ChessState:
+        hands = list(then.hands)
+        hands[seat] = (*hands[seat], card_id)
+        return replace(then, hands=(hands[0], hands[1]))
+
+    began = None if state.began is None else holding(state.began)
+    undo = None if state.undo is None else holding(state.undo)
+    return replace(holding(state), began=began, undo=undo)
 
 
 def _passed_over(ply: Ply) -> int:

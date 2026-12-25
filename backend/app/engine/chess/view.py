@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
+from app.engine import house
 from app.engine.chess.board import (
     BK,
     BQ,
@@ -65,7 +66,8 @@ def view(rules: ChessRules, state: ChessState, seat: SeatId | None) -> View:
     rights = pos.castling if hidden is None else pos.castling & ~_RIGHTS[hidden]
     opening = None if veil else state.opening
     config = state.config
-    return {
+    dealt = config.duel is None or config.duel.foe_deals
+    shown: View = {
         "game": rules.game_id,
         "phase": state.phase.value,
         "colors": [COLOR_NAMES[c] for c in state.colors],
@@ -102,7 +104,7 @@ def view(rules: ChessRules, state: ChessState, seat: SeatId | None) -> View:
         "fog": {"seats": [v.seat for v in state.veils], "since": veil.since if veil else None},
         "hand": {
             "next_deal": None
-            if config.events_mode is EventsMode.OFF
+            if config.events_mode is EventsMode.OFF or not dealt
             else (pos.fullmove // HAND_EVERY + 1) * HAND_EVERY
         },
         "draw_offer": state.draw_offer,
@@ -120,6 +122,17 @@ def view(rules: ChessRules, state: ChessState, seat: SeatId | None) -> View:
         ],
         "you": None if seat not in (0, 1) else _render_you(rules, state, seat, veil),
     }
+    if config.boss_card is not None:
+        wait = max(0, state.boss_at - pos.fullmove)
+        shown["boss_card"] = {"card": config.boss_card.card_id, "in_moves": wait}
+    if seat is not None and state.house is not None and rules.owes(state, seat):
+        shown["you"]["house"] = house.render(
+            state.house,
+            state.hands[seat],
+            rules.playable_now(state, seat),
+            mine=rules.may_ask(state, seat),
+        )
+    return shown
 
 
 def _render_you(
@@ -128,7 +141,7 @@ def _render_you(
     color = state.colors[seat]
     playing, mine = state.phase is Phase.PLAYING, rules.seat_to_move(state) == seat
     hand = range(len(state.hands[seat]))
-    blocked = [rules.turns.blocked(state, seat, i) if playing else "over" for i in hand]
+    blocked = [rules.blocked(state, seat, i) if playing else "over" for i in hand]
     needs = rules.turns.needs(state, seat) if playing and mine else ()
     return {
         "seat": seat,
