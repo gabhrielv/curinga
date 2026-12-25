@@ -25,7 +25,7 @@ from app.engine.run.state import FIGHTS, FightReport, Rivals, RunState, Stop
 
 ME: SeatId = 0
 CARD_BASE = (1000, 1500, 2000)  # by act: what the n-th card costs is n times this
-LEVELS = ("beginner", "club", "strong")  # the chess AI: one for each act, unless fights are harder
+LEVELS = ("beginner", "casual", "club", "strong")  # the chess AI: by act, a level more at an elite
 BOSS_CARDS = 2
 CHIPS = 1000
 HARDER_CHIPS = 25  # % more for each poker bot, each time fights are made harder
@@ -55,28 +55,44 @@ def fight_spec(run: RunState) -> FightSpec:
     return spec_at(run, stop)
 
 
-def spec_at(run: RunState, stop: Stop) -> FightSpec:
+@dataclass(frozen=True, slots=True)
+class Table:
+    """Who sits at a stop, before anything is known of what I owe."""
+
+    game: str
+    foes: tuple[Foe, ...]
+    rivals: Rivals
+    boss: Boss | None
+
+    @property
+    def foe_cards(self) -> int:
+        return min(self.rivals.cards, HAND_LIMIT)
+
+
+def table_at(run: RunState, stop: Stop) -> Table:
     boss = BOSSES[run.bosses[run.act - 1]] if stop.kind == "boss" else None
     game = boss.game if boss is not None else stop.game
     if game is None:
         raise ValueError("there is no fight at this stop")
     rivals = _rivals(run, stop)
-    level = min(len(LEVELS), max(run.act, 1 + rivals.harder))
-    if game == "chess" and stop.kind == "elite":  # one AI, never two: it plays a level above
-        if level == len(LEVELS):
-            rivals = replace(rivals, cards=rivals.cards + 1)
-        level = min(len(LEVELS), level + 1)
-    foes = _FOES[game](level, stop, boss)
+    act = run.act if boss is None or boss.level is None else boss.level
+    level = min(len(RIVALS), max(act, 1 + rivals.harder))
+    return Table(game, _FOES[game](level, stop, boss), rivals, boss)
+
+
+def spec_at(run: RunState, stop: Stop) -> FightSpec:
+    table = table_at(run, stop)
+    rivals, boss = table.rivals, table.boss
     duel = Duel(
         ME,
         fight_terms(run, stop),
-        foe_cards=min(rivals.cards, HAND_LIMIT),
+        foe_cards=table.foe_cards,
         foe_upgraded=min(HAND_LIMIT, rivals.upgraded + max(0, rivals.cards - HAND_LIMIT)),
         foe_deals=boss is not None,
     )
     options = boss.options if boss is not None else {}
-    config = _CONFIGS[game](duel, 1 + len(foes), rivals, options)
-    return FightSpec(game, config, foes, run.act, stop.floor, run.attempt)
+    config = _CONFIGS[table.game](duel, 1 + len(table.foes), rivals, options)
+    return FightSpec(table.game, config, table.foes, run.act, stop.floor, run.attempt)
 
 
 # ------------------------------------------------------------------ who sits there
@@ -109,7 +125,7 @@ def _poker_foes(level: int, stop: Stop, boss: Boss | None) -> tuple[Foe, ...]:
 
 
 def _chess_foes(level: int, stop: Stop, boss: Boss | None) -> tuple[Foe, ...]:
-    name = LEVELS[level - 1]
+    name = LEVELS[level if stop.kind == "elite" else level - 1]  # one AI, never two
     return (Foe(boss.id if boss is not None else name, name),)
 
 

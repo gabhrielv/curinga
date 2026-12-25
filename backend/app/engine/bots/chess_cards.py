@@ -20,9 +20,11 @@ from app.engine.events.catalog import base_id, is_upgraded
 Payload = dict[str, Any]
 
 CARDS: dict[str, ChessCard] = {card.id: card for card in CHESS_DECK}
-MARGIN = {"beginner": 260, "club": 130, "strong": 80}  # the gain that plays a card, in centipawns
-DEPTH = {"beginner": 1, "club": 2, "strong": 2}  # moves each comparison looks ahead
-CARD_BUDGET = {"beginner": 4_000, "club": 14_000, "strong": 18_000}  # positions, for a whole hand
+# By level: the gain that plays a card, in centipawns; the moves each comparison looks ahead; the
+# positions a whole hand may cost.
+MARGIN = {"beginner": 260, "casual": 190, "club": 130, "strong": 80}
+DEPTH = {"beginner": 1, "casual": 1, "club": 2, "strong": 2}
+CARD_BUDGET = {"beginner": 4_000, "casual": 8_000, "club": 14_000, "strong": 18_000}
 FOR_A_TIME = 40  # each point of a form that will not last counts this much less, in centipawns
 
 

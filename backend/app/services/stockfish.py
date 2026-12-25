@@ -17,7 +17,10 @@ log = logging.getLogger("curinga.stockfish")
 
 # Spec F3 §6.3; the calibration script (scripts/calibrate_chess.py) checks each pair.
 LEVEL_OPTIONS: dict[str, dict[str, str]] = {
-    "beginner": {"UCI_LimitStrength": "false", "Skill Level": "1", "MultiPV": "1"},
+    # The weakest Stockfish there is, for two levels: it still plays better than our own search does
+    # at them, so what sets them apart is how much of the chaos each one understands.
+    "beginner": {"UCI_LimitStrength": "false", "Skill Level": "0", "MultiPV": "1"},
+    "casual": {"UCI_LimitStrength": "true", "UCI_Elo": "1320", "MultiPV": "1"},
     "club": {"UCI_LimitStrength": "true", "UCI_Elo": "1700", "MultiPV": "1"},
     "strong": {"UCI_LimitStrength": "true", "UCI_Elo": "2100", "MultiPV": "1"},
     # The end-of-match review (spec F3 §6.5): full strength, the two best lines.

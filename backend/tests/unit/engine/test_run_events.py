@@ -18,6 +18,7 @@ from app.engine.run.fight import fight_spec
 from app.engine.run.signed import limit_of
 from app.engine.run.state import Deal, RunAction, RunPhase, RunState
 from tests.unit.engine.run_helpers import (
+    LOSS,
     RULES,
     do,
     enter,
@@ -221,11 +222,11 @@ def test_the_blind_bet_waits_for_the_next_fight() -> None:
     assert won.phase is RunPhase.DEAL and won.waiting == ()
     assert do(won, "decline").phase is RunPhase.MAP
     lost = fought(fight, "lose")
-    assert lost.debt == 40_000 and lost.waiting == ()
+    assert lost.debt == 20_000 + 2 * LOSS and lost.waiting == ()
     assert lines(lost)[-1] == {
         "kind": "promise",
         "promise": "blind_bet",
-        "amount": 10_000,
+        "amount": LOSS,
         "fichas": 0,
     }
     drawn = fought(fight, "draw")

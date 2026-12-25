@@ -12,6 +12,7 @@ from app.engine.run.fight import FightSpec, fight_spec
 from app.engine.run.signed import limit_of
 from app.engine.run.state import Deal, RunPhase, RunState
 from tests.unit.engine.run_helpers import (
+    LOSS,
     RULES,
     SEED,
     do,
@@ -53,12 +54,12 @@ def test_a2_harder_fights() -> None:
         return spec(what, act=act, ascension=level).foes[0].style
 
     assert [style("blackjack", act, 2) for act in (1, 2, 3)] == ["watchful", "watchful", "sharp"]
-    assert [style("chess", act, 2) for act in (1, 2, 3)] == ["club", "club", "strong"]
-    assert style("elite chess", 1, 2) == "strong"
+    assert [style("chess", act, 2) for act in (1, 2, 3)] == ["casual", "casual", "club"]
+    assert style("elite chess", 1, 2) == "club"
     assert spec("poker", ascension=2).config.seat_chips == (1000, 1250)
     assert spec("elite poker", ascension=2).config.seat_chips == (1000, 1250, 1250)
     boss = spec(ascension=2, act=3, bosses=("", "", "magnate"))
-    assert boss.config.seat_chips == (1000, 2500)
+    assert boss.config.seat_chips == (1000, 750)
     assert spec("poker", ascension=1).config.seat_chips == ()
 
 
@@ -69,11 +70,11 @@ def test_a3_a_dearer_shop() -> None:
 
 def test_a4_dearer_defeats() -> None:
     lost = fought(enter(on_the_way("poker", ascension=4)), "lose")
-    assert lost.debt == 13_000
+    assert lost.debt == LOSS + 3000
     assert lines(lost)[-1] == {"kind": "ascension", "change": "a4", "amount": 3000, "fichas": 0}
     halved = fought(enter(on_the_way("poker", ascension=4, benefits=("thick_skin",))), "lose")
-    assert halved.debt == 8000  # only the act's own sum is halved
-    assert fought(enter(on_the_way("poker", ascension=4)), "draw").debt == 5000
+    assert halved.debt == LOSS // 2 + 3000  # only the act's own sum is halved
+    assert fought(enter(on_the_way("poker", ascension=4)), "draw").debt == LOSS // 2
 
 
 def test_a5_a_smaller_hand() -> None:
@@ -121,8 +122,7 @@ def test_a_card_beyond_the_third_becomes_an_upgrade() -> None:
     assert cards("elite poker", act=3) == (3, 0)
     assert cards("elite poker", act=3, ascension=1) == (3, 1)
     more = {"act": 3, "ascension": 1, "complications": ("foe_cards",)}
-    assert cards("elite poker", **more) == (3, 2)
-    assert cards("elite chess", **more) == (3, 3)
+    assert cards("elite poker", **more) == cards("elite chess", **more) == (3, 2)
     assert cards("elite chess", **{**more, "complications": ("foe_cards",) * 3}) == (3, 3)
 
 

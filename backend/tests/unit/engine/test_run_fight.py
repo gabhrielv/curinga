@@ -44,8 +44,8 @@ def foes(spec: FightSpec) -> list[str]:
 def test_specs_by_act() -> None:
     for act, rival, level in (
         (1, "cautious", "beginner"),
-        (2, "watchful", "club"),
-        (3, "sharp", "strong"),
+        (2, "watchful", "casual"),
+        (3, "sharp", "club"),
     ):
         twentyone, poker, chess = (at(game, act=act) for game in ("blackjack", "poker", "chess"))
         assert foes(twentyone) == [rival] and foes(chess) == [level]
@@ -76,8 +76,8 @@ def test_the_poker_foe_is_the_one_on_the_map() -> None:
 
 def test_an_elite_has_two_rivals_or_a_level_more() -> None:
     for act, rival, level in (
-        (1, "cautious", "club"),
-        (2, "watchful", "strong"),
+        (1, "cautious", "casual"),
+        (2, "watchful", "club"),
         (3, "sharp", "strong"),
     ):
         twentyone, poker, chess = (
@@ -88,9 +88,17 @@ def test_an_elite_has_two_rivals_or_a_level_more() -> None:
         assert foes(chess) == [level] and chess.config.seats == 2
         assert len({foe.name for foe in twentyone.foes}) == 2
         assert twentyone.config.duel.foe_cards == poker.config.duel.foe_cards == act
-    hardest = at("elite chess", act=3).config.duel  # one card more than three: one comes upgraded
-    assert (hardest.foe_cards, hardest.foe_upgraded) == (3, 1)
-    assert at("elite chess", act=2).config.duel.foe_upgraded == 0
+        assert (chess.config.duel.foe_cards, chess.config.duel.foe_upgraded) == (act, 0)
+
+
+def test_the_chess_bosses_are_casual_players_with_a_rule_of_their_own() -> None:
+    """Their rule and the cards they get all through the fight are what makes them bosses."""
+    chess = [boss for boss in BOSSES if BOSSES[boss].game == "chess"]
+    assert len(chess) == 3
+    for boss in chess:
+        assert foes(at_boss(boss)) == foes(at_boss(boss, ascension=2)) == ["casual"]
+        # as with every fight, what the Infinito makes harder is played a level up
+        assert foes(at_boss(boss, ascension=2, complications=("harder",))) == ["club"]
 
 
 def test_the_spec_is_a_pure_function_of_the_state() -> None:
@@ -110,14 +118,14 @@ def test_the_creditor_and_the_promises_change_the_terms() -> None:
 
 
 BOSS_OPTIONS: dict[str, dict[str, Any]] = {
-    "iron_dealer": {"min_bet": 50, "min_bet_doubles_every": 3},
-    "fortune_teller": {"peek_every": 3, "gift_on_ask": False},
+    "iron_dealer": {"min_bet": 50, "min_bet_doubles_every": 3, "seat_chips": (1000, 500)},
+    "fortune_teller": {"peek_every": 3, "gift_on_ask": False, "seat_chips": (1000, 500)},
     "gravedigger": {"boss_card": BossCard("chess.lava", 6, "king"), "takeback_seats": (0,)},
-    "landlady": {"dealer_offset": 3, "min_bet": 10},
-    "baron": {"gift_on_ask": True, "peek_every": 0},
+    "landlady": {"dealer_offset": 3, "min_bet": 10, "seat_chips": (1000, 800)},
+    "baron": {"gift_on_ask": True, "peek_every": 0, "seat_chips": (1000, 300)},
     "ice_queen": {"boss_card": BossCard("chess.ice", 8, "best"), "takeback_seats": (0,)},
-    "illusionist": {"limit_moves_every": 2, "seat_chips": (1000, 800)},
-    "magnate": {"seat_chips": (1000, 2000), "hands_per_level": 5},
+    "illusionist": {"limit_moves_every": 2, "seat_chips": (1000, 600)},
+    "magnate": {"seat_chips": (1000, 600), "hands_per_level": 5},
     "grandmaster": {"boss_card": BossCard("chess.fog", 10), "takeback_seats": ()},
 }
 

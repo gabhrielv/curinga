@@ -10,6 +10,7 @@ from app.engine.house import HouseTerms, open_account, price
 from app.engine.house.account import advance
 from app.engine.run.creditors import CREDITORS
 from app.engine.run.rules import RunRules
+from app.engine.run.settlement import DEFEAT
 from app.engine.run.state import Deal, FightReport, RunAction, RunPhase, RunState, Stop
 
 FIGHT = Stop("3-0", 3, 0, "fight", "poker")
@@ -19,6 +20,7 @@ SHOP = Stop("5-0", 5, 0, "shop")
 REST = Stop("8-0", 8, 0, "rest")
 BOSS = Stop("boss", 9, 0, "boss", "blackjack")
 SEED = bytes(16)
+LOSS = DEFEAT[0]  # what a defeat of act 1 adds
 
 
 def rng(n: int = 0, purpose: str = "deals") -> Rng:

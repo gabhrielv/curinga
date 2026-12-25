@@ -253,14 +253,15 @@ Ficam para depois (§14). As regras aprovadas em 08/10/2026 estão no histórico
 - **Névoa:** busca sobre a própria visão mais a `memory`, escolhendo entre os lances legais que vieram na visão.
 - **Quanto cada nível entende (decisão 21):**
   - **Iniciante** não vê o escorregão nem o terreno anunciado e teme pouco a Lava;
-  - **Clube** entende a Lava e o Gelo ativos, mas não o anunciado;
+  - **Casual e Clube** entendem a Lava e o Gelo ativos, mas não o anunciado;
   - **Forte** entende tudo: usa o escorregão para capturar, prende peças no gelo, tira as suas da Lava e se prepara para o evento anunciado.
   - O lance escolhido numa visão parcial do caos é sempre conferido contra os lances legais de verdade.
 
 ### 6.3 Níveis
 | Nível | Stockfish | Nossa IA |
 |---|---|---|
-| Iniciante | `Skill Level` entre 0 e 3 (a calibração escolhe) | orçamento pequeno; às vezes escolhe entre os 4 melhores lances que estão a até 150 centipeões do melhor |
+| Iniciante | `Skill Level` 0, o mínimo | orçamento pequeno; às vezes escolhe entre os 4 melhores lances que estão a até 150 centipeões do melhor |
+| Casual (só na run solo, não aparece na sala) | `UCI_LimitStrength`, `UCI_Elo` 1320, o mínimo que ele aceita | entre o Iniciante e o Clube; às vezes escolhe um dos melhores lances em vez do melhor |
 | Clube | `UCI_LimitStrength`, `UCI_Elo` ≈ 1700 | orçamento médio |
 | Forte | `UCI_LimitStrength`, `UCI_Elo` ≈ 2100 | o maior orçamento que cabe em ~2 s no servidor |
 

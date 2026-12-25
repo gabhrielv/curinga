@@ -34,7 +34,7 @@ from tests.unit.engine.chess_helpers import chaos_match, mirrored, play_card, pl
 from tests.unit.engine.test_chess_deck import go, play, quiet, scene
 
 R = ChessRules()
-LEVELS = ("beginner", "club", "strong")
+LEVELS = ("beginner", "casual", "club", "strong")
 
 
 def rng(n: int = 0) -> Rng:
@@ -379,7 +379,8 @@ def test_the_card_decision_keeps_to_its_budget() -> None:
     """At most 2.5 s on the development machine for the strong level, with a full hand in an open
     middlegame; the assertion leaves room for a slower CI."""
     fen = "r1bq1rk1/pp2bppp/2n1pn2/3p4/3P4/2NBPN2/PP3PPP/R1BQ1RK1 w - - 0 10"
-    assert CARD_BUDGET["beginner"] < CARD_BUDGET["club"] <= CARD_BUDGET["strong"]
+    budgets = [CARD_BUDGET[level] for level in LEVELS]
+    assert budgets == sorted(budgets)
     state = chaos_match(R, fen, white=["chess.haste", "chess.shield", "chess.wall"])
     started = time.perf_counter()
     asked(state)
