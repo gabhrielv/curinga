@@ -66,7 +66,7 @@ export function RoomConfigForm({ initial, submitLabel, busy, onSubmit }: {
               (['5+3', '10+5', '15+10', 'none'] as const).map((c) => ({ value: c, label: c === 'none' ? t('room.noClock') : c })),
               (v) => setConfig({ ...config, clock: v as typeof config.clock }))}
             {select('level', t('room.aiLevel'), config.ai_level,
-              (['beginner', 'club', 'strong'] as const).map((l) => ({ value: l, label: t(`chess.levels.${l}`) })),
+              (['beginner', 'casual', 'club', 'strong'] as const).map((l) => ({ value: l, label: t(`chess.levels.${l}`) })),
               (v) => setConfig({ ...config, ai_level: v as typeof config.ai_level }))}
           </>
         )}

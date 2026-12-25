@@ -61,7 +61,7 @@ CLOCKS: dict[str, tuple[int, int]] = {
     "none": (0, 0),
 }
 ClockName = Literal["5+3", "10+5", "15+10", "none"]
-AiLevel = Literal["beginner", "club", "strong"]
+AiLevel = Literal["beginner", "casual", "club", "strong"]
 
 
 class ChessRoomConfig(_GameRoomConfig):
