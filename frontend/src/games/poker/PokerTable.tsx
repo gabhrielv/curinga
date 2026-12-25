@@ -332,7 +332,12 @@ export function PokerTable(props: PokerTableProps) {
   const peek = me === null || !told?.you || told.you.peeked == null ? null
     : t('poker.table.hud.peeked', { name: name(told.seats.find((s) => s.seat !== me)?.seat ?? me), card: cardName(t, told.you.hole[told.you.peeked] ?? '') })
   const peekOf = peek === null ? null : `${told!.hand}: ${peek}`
-  useEffect(() => { if (peekOf) say(peekOf.slice(peekOf.indexOf(': ') + 2)) }, [peekOf, say])
+  const [peekRead, setPeekRead] = useState<string | null>(null)
+  useEffect(() => {
+    if (peekOf === null) return
+    const id = window.setTimeout(() => setPeekRead(peekOf), 2600)
+    return () => window.clearTimeout(id)
+  }, [peekOf])
   // my Mordaça may be armed on my decision, with nothing else open; armed, it lasts the decision's moment
   const canArm = decision && !sent && !paused && onAction !== undefined && you !== null && you.gag !== null && openSheet === null && choice === null
   const gag = canArm && armedAt === moment ? you!.gag : null
@@ -435,7 +440,7 @@ export function PokerTable(props: PokerTableProps) {
         <canvas ref={canvas} aria-hidden />
         <div inert={paused || openSheet !== null}>
           <KeyTargets targets={targets} onTap={(k) => { if (k.does.kind === 'send') send(k.does.action); else if (k.does.kind === 'card') tapCard(k.does.index); else if (k.does.kind === 'say') say(k.does.text) }} />
-          <Cartouche ref={cartouche} view={told} names={display} chaos={chaos} fire={fire} note={reconnecting ? t('room.reconnecting') : note} format={format} />
+          <Cartouche ref={cartouche} view={told} names={display} chaos={chaos} fire={fire} note={reconnecting ? t('room.reconnecting') : note ?? (peekOf === peekRead ? null : peek)} format={format} />
           <div ref={corner} className="pk-corner">
             <span className="pk-hand-of">{hud.hand_limit ? t('poker.handOf', { hand: hud.hand, total: hud.hand_limit }) : t('poker.hand', { hand: hud.hand })}</span>
             {toolbar}{house.seal}

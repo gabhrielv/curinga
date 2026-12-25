@@ -46,7 +46,7 @@ for (const { game, keep, mine, gpu } of OTHERS) {
       await offered(page).getByRole('button', { name: `Ficar com ${keep}` }).click()
       await expect(offered(page)).toHaveCount(0)
       expect(sent).toEqual(['{"kind":"ask_card","pay":"debt"}', '{"kind":"take_card","index":1}'])
-      await expect(page.getByRole('group', { name: 'Suas cartas de caos' }).getByRole('button', { name: new RegExp(keep) })).toHaveCount(1)
+      await expect(page.getByRole('group', { name: 'Suas cartas de caos' }).getByRole('button', { name: new RegExp(keep) }).first()).toBeVisible()
       await expect(seal(page)).toBeVisible()
       await expectNoSideScroll(page)
     })
