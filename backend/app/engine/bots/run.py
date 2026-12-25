@@ -251,7 +251,7 @@ def _negotiate(view: View, legal: Legal) -> RunAction:
     if benefits:
         offers = view["paper"]["offers"]
         return max(benefits, key=lambda action: _rank(offers[action.index or 0]))
-    for kind in ("price", "sign"):
+    for kind in ("sign", "price"):  # a price is taken on only where the paper cannot do without
         for action in _of(legal, kind):
             if action.deal is None or _worse(view, action.deal):
                 return action

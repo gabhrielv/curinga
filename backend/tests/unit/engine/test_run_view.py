@@ -6,6 +6,7 @@ import json
 from dataclasses import replace
 
 from app.engine.run.bosses import BOSSES
+from app.engine.run.deals import BENEFITS
 from app.engine.run.state import Deal, RunPhase, RunState, from_json, to_json
 from tests.unit.engine.run_helpers import LOSS, RULES, SEED, do, enter, fought, lines, on_the_way
 
@@ -54,11 +55,18 @@ def test_the_next_offers_are_nowhere() -> None:
     """The stock and the prices exist only once they are drawn, and are shown only once asked."""
     run = enter(on_the_way("shop", fichas=40_000))
     view = RULES.view(run)["paper"]
-    assert [set(item) for item in view["stock"]] == [{"benefit", "cost", "sold"}] * 3
+    shown = {"benefit", "cost", "less", "sold"}
+    assert [set(item) for item in view["stock"]] == [shown] * 3
+    for item in view["stock"]:
+        haggled = None if BENEFITS[item["benefit"]].no_price else item["cost"] - view["strip_cost"]
+        assert item["less"] == haggled
     back = do(do(run, "buy", index=0), "decline")
-    assert [set(item) for item in RULES.view(back)["paper"]["stock"]] == [
-        {"benefit", "cost", "sold"}
-    ] * 3
+    assert [set(item) for item in RULES.view(back)["paper"]["stock"]] == [shown] * 3
+    contract = RULES.view(do(run, "buy", index=0))["paper"]
+    assert (contract["cost"], contract["less"]) == (
+        view["stock"][0]["cost"],
+        view["stock"][0]["less"],
+    )
 
 
 def test_the_view_offers_what_is_legal() -> None:
