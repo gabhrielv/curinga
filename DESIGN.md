@@ -78,7 +78,7 @@ All values are `@theme` variables, so Tailwind exposes them as `bg-*`, `text-*`,
 | `card` | `#fdfbf6` | Card face |
 | `card-red` / `card-black` | `#c3172a` / `#15151a` | Hearts and diamonds / spades and clubs |
 
-### Paper and ink (the run's desk and its promissory note only, §13)
+### Paper and ink (the run's desk and the pause of its fights only, §13)
 | Token | Hex | Role |
 |---|---|---|
 | `paper` | `#f0cc92` | The darkest paper text may lie on; the paper itself is a texture, `#fad59f` at its middle |
@@ -1284,20 +1284,20 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     alone (`0 3px 0` black 55%);
   - the crupiê's "Estourou" lands over its own cards, where §9 says no words over cards.
 
-## 13. A mesa do credor (a run, no celular)
+## 13. A mesa do credor (a run)
 
 > **Status:** the target. The owner approved the phone mockup `run-motor` on 25/12/2026
 > ("aprovada") together with four choices listed to them: how a deal is signed, the boss's black
-> folder, the torn bill of a won run, and a debt of zero written "nada". Nothing of it is in
-> `main` yet. The rules are the spec's (`2026-11-24-f4-run-design.md`); this section only says how
-> they look, move and sound.
-> **Phone only:** no desktop composition exists. Until the owner approves one, the desktop shows
-> this same desk 430 px wide in the middle of the window, over the creditor's desk material.
+> folder, the torn bill of a won run, and a debt of zero written "nada". The same day they approved
+> the rest ("aprovado o mockup"): the pause of a fight on the three tables, the start of a run, the
+> shop's two prices and the computer's composition. Nothing of it is in `main` yet. The rules are
+> the spec's (`2026-11-24-f4-run-design.md`); this section only says how they look, move and sound.
 
 Approved from the mockup `.superpowers/brainstorm/run-motor/` (contract
 `.impeccable/surfaces/frontend-src-run.md`). Values come from it: `desk.css` for sizes and
-colours, `desk.js` for the layout, the papers and their motion, `fight.js` for the note on the
-table, `audio.js` for the sounds, `art/desk.py` for the renders.
+colours, `desk.js` for the layout, the papers and their motion, `start.js` for the start and the
+hub, `pause.js` for the pause of a fight, `fight.js` for the cards the house offers, `audio.js` for
+the sounds, `art/desk.py` for the renders.
 
 - **One desk, no pages.** Everything between fights happens on the desk of whoever I owe, seen
   from straight above under one lamp. The ledger is the map, a deal is a contract I sign, my
@@ -1316,15 +1316,26 @@ table, `audio.js` for the sounds, `art/desk.py` for the renders.
   | **A Sociedade** | dark wood | near-black leather | silver | a keyhole in an octagon |
   | **O Agiota** | worn wood | cheap blue cloth, one corner left | worn brass, chewed pen | a bitten coin |
 
-- **Layout,** in px of a 390 px wide stage (a wider phone scales by `width / 390`). Checked at
+- **Layout on the phone,** in px of a 390 px wide stage (a wider phone scales by `width / 390`; a
+  window that is neither a phone nor a computer shows the desk 430 px wide in its middle). Checked at
   390 × 633, 390 × 844 and 360 × 640.
   - The seals' band takes the bottom 86 px, 110 px when more than 7 lie there (two rows). The
     ledger fills the rest: 418 px wide from x −23, so its spine leaves the screen on the left; its
     page is 324 px wide from x 47.
   - The page's head, 74 px: "Você deve à Casa" (15 px), the debt (Limelight, 40 px), "Ato 1 ·
     limite 50.000" (15 px). The Fichas are a pile of brass plaques on the page's top right corner,
-    104 × 80 px. The red ribbon at x 222 opens the menu.
+    104 × 80 px. The red ribbon at x 222 opens the ledger's own pause.
   - The map fills the page below: the boss at the top with its name, then 8 floors, 4 columns.
+- **Layout on a computer** (900 × 560 px or more): the whole ledger lies open, its spine in the
+  middle of the window, and the desk scales by the smaller of `height / 660` and `width / 900`.
+  - The right page is the phone's, head and map. The left one is "Meus acordos": "3 de 5 espaços",
+    then each deal with its seal (70 px), its text, what it asks and its style; free slots are
+    dashed rings of ink. With more than 5 they fold into two columns of seal (52 px) and name. There
+    is no band of seals below.
+  - Papers open over the left page, so the map stays in sight; the boss's folder opens in the
+    middle. The dusk is lighter (44%).
+  - The closed ledger lies in the middle of the desk and slides to its spine's place as it opens.
+  - What can be tapped turns to the red ink under the mouse.
 - **The map.** Stops are ink prints of what is there: the knight, the poker chip, the two cards of
   the 21, the envelope (❓), the price tag, the bed; elites are red with a crown. Ink strength says
   what I can do: the stops I can go to now are full ink, 40 px, in a pool of lamp light; those
@@ -1350,23 +1361,42 @@ table, `audio.js` for the sounds, `art/desk.py` for the renders.
   **Sem nada em troca** glass, **Com fiador** plain wax over a silk ribbon, **Por fora** lying loose
   at the right, outside the row. Free slots are hollows pressed in the desk; O Agiota has none. A
   tap opens the deal's slip, with "Romper" and "Guardar".
-- **The promissory note, on the tables.** In a fight the creditor's note lies on the table's edge
-  (212 × 150 px, on the right of the 21's middle stage): "Você deve", the debt (31 px), "de
-  50.000", the ruler's 10 marks and the red button "Pedir carta 1.000". When asking is not
-  possible the button turns to ink on paper and says why: "Peça na sua vez", "Mão cheia: jogue
-  uma", "Passaria do limite", "Nenhuma serve agora".
-  - **Asking:** the pen strikes the sum and writes the new one over it (1.1 s), the note is
-    stamped, and the cards slide in from the house's side and turn face up. "A casa oferece", the
-    cards 150 px wide (108 for three), their rule, "Dá para jogar agora." or "Não serve agora.",
-    and "Ficar". My hand stays in sight below; the note and the bar's plates step back.
-  - **A step:** the next mark is stamped (0.16 s) and the pen writes the smaller debt.
+- **The shop has two prices** for each deal, on one plate: "18.000" and, under it, "ou 13.000".
+  A deal that never asks for anything has only the first. The plate opens the contract "Comprar o
+  acordo", where "Quanto você paga" is three lines with a box each: "Sem nada em troca." at the
+  whole price, and the two prices of the deal ("Em troca: ...") at the smaller one. I check one
+  and sign. What is sold fades to 40% and reads "Vendido". Below the deals: "Limpar um acordo" and
+  paying the debt in steps of 1.000.
+- **The pause, on the three tables.** Nothing of the debt lies on a table during a fight: only a
+  seal of wax with two bars, 56 px, in the table's corner (75 px on a computer). A tap stops the
+  table and lays a slip over it, with a dusk of 62%:
+  - "Você deve à Casa", the debt (46 px), "de 50.000", the ruler's 10 marks and what the next step
+    takes off. Then the red button "Pedir carta **1.000**". When asking is not possible it turns to
+    ink on paper and says why: "Peça na sua vez", "Mão cheia: jogue uma", "Passaria do limite",
+    "Nenhuma serve agora".
+  - Then an index, each line opening one sheet of its own with "Voltar": "Meus acordos", "Cartas da
+    casa" (every chaos card of this game by rarity, how often each rarity comes, and which are in my
+    hand), "Esta luta" (how it is won, the rival or the boss's rule, what a step, a win and a loss
+    do), "Opções" (sound and motion) and "Guardar e sair", which keeps the fight as it is.
+  - "Continuar" gives the table back. One sheet shows at a time. Escape opens the pause and steps
+    back.
+- **Chaos cards arrive by themselves** in a fight, dealt from the house's side as in the rooms
+  (§10, §11, §12); nothing is said beyond the card itself.
+  - **Asking for one more:** the pen strikes the sum on the slip and writes the new one, a stamp
+    falls, the slip leaves and the cards slide in and turn face up. "A casa oferece", the cards
+    150 px wide (108 for three, 210 on a computer), their rule, "Dá para jogar agora." or "Não
+    serve agora.", and "Ficar". My hand stays in sight below; the bar steps back.
+  - **A step:** a strip of paper (218 × 74 px) slides out under the seal with the debt and its
+    limit, the next mark is stamped (0.16 s), the pen writes the smaller sum and the strip leaves
+    after half a second. It also shows for 1.9 s when a fight opens. Never at rest.
 - **The settlement** is a slip on the desk: the marks left are stamped one by one, 0.14 s each, a
   note higher each time, while "Você deve" falls; what a deal adds is a line of its own; the
   Fichas land as plaques on the corner. A loss drops a stamp's weight on the paper, the desk
   shakes and the sum climbs in red.
 - **Danger is in the ink.** From 45% to 90% of the limit the debt's ink goes from `ink` to a
-  bright red, in the ledger and on the note alike; from 50% the paper browns and burns from its
-  edges. The number is always written beside its limit, so colour is never the only sign.
+  bright red, in the ledger, on the pause and on the strip alike; from 50% the paper browns and
+  burns from its edges. The number is always written beside its limit, so colour is never the only
+  sign.
 - **The boss** comes in a black folder with ceremony gold (the only `#ffc000` on the desk): its
   game, name and rule, how many cards the debt still allows, "Vencer apaga a dívida. Perder acaba
   a run." and "Apostar a vida".
@@ -1378,7 +1408,23 @@ table, `audio.js` for the sounds, `art/desk.py` for the renders.
     novo".
   - Winning the run: the creditor lays "A sua conta", which says "Resta nada", and tears it in two;
     the halves fall off the desk and the cover closes with a fanfare on "A conta fechou".
-- **Words.** "Você ganha" and "Em troca"; never "cláusula". A creditor takes its article ("à Casa",
+- **The start.** The closed ledger asks "Para quem você vai dever?": the creditor's name, their
+  emblem between two arrows (each one slides in with its own desk), the limit, the slots, what the
+  first card costs, one line on what they are like, the Ascensão and "Abrir a conta".
+  - **Ascensão** opens a sheet with a number between two arrows and the rules it brings, one a
+    line, the newest in red; it goes only as far as I have unlocked, and says what winning it
+    unlocks. In the **Infinito** the complications drawn are stamped one by one on a sheet I
+    accept.
+  - Then "Para começar", the courtesy, and, for a guest, once: "Esta run fica neste navegador",
+    with "Criar conta" (username and password on the same paper) and "Agora não".
+- **The ledger's own pause** (the ribbon): "Meus acordos", "Regras desta run", "Opções", "Guardar e
+  sair" and, in red, "Abandonar a run", which asks once more.
+- **In the hub** the run is a panel of the creditor's desk with their closed ledger lying across
+  its edge: "Nova run", or "Você deve 12.000 à Casa, de 50.000", the act and floor and "Continuar a
+  run", which goes first and takes the wider column. "Abandonar e começar outra" is underlined
+  below it.
+- **Words.** "Você ganha" and "Em troca"; never "cláusula". A card asked of the house is a
+  "pedido"; "carta" is any chaos card. A creditor takes its article ("à Casa",
   "ao Banco"). **A debt of zero is written "nada"**: Limelight's 0 alone reads as an ornament. A
   rival is named by who they are, the crupiê stays "Crupiê" (§12).
 - **At rest nothing moves.** Every motion answers a tap or an event.
@@ -1389,14 +1435,13 @@ table, `audio.js` for the sounds, `art/desk.py` for the renders.
   not travel, nothing shakes.
 - **Accessibility.** Every stop, seal and plate is a real button of 44 px or more with its full
   name ("Elite de Xadrez, andar 4, dá para ir"), and a paper is a modal dialog. The build adds what
-  the mockup lacks: the focus kept inside the paper and given back after it, Escape to step back,
-  and the map as a list by floor for screen readers.
+  the mockup lacks: the focus kept inside the paper and given back after it, Escape to step back on
+  the desk too, and the map as a list by floor for screen readers.
 - **Contrast,** measured on the darkest 5% of each paper and the lightest 5% of each cover: ink
   9.4 to 12.5, soft ink 5.6 to 7.5, blood 4.3 to 5.8; cover text 5.2 to 9.0, cover numbers 4.0 to
   8.2. The two under 4.5 are both O Agiota's: the build darkens that cover and its page's blood ink
   until they pass.
 - **Exceptions, on this surface only:** the brass plates on paper cast a soft shadow (`1px 3px 4px`),
   as objects on a desk do; the open stops lie in a soft pool of lamp light.
-- **Not in the mockup,** and still to be shown to the owner before it is built: the note on the
-  poker and chess tables; figures for the other 25 benefits; Ascensão at the start; "Continuar a
-  run" in the hub; the offer to create an account; a desktop composition.
+- **On the poker and chess tables** the mockup shows the pause over a picture of the real table. In
+  the build it lies over the live one, on the phone and on the computer.
