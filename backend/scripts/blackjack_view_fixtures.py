@@ -156,20 +156,21 @@ class Game:
                 self.bot(seat)
         return self
 
-    def play(self, moves: str = "") -> Game:
+    def play(self, moves: str = "", rival: str = "") -> Game:
         """The playing phase to the round's end: my seat makes ``moves`` (space-separated kinds)
-        on its turns, then plays its bot; the others play their bots."""
-        mine = moves.split()
+        on its turns, then plays its bot; the others play their bots, or make ``rival``'s moves."""
+        mine, theirs = moves.split(), rival.split()
         while self.state.phase is Phase.PLAYING:
             turn = self.state.turn
             assert turn is not None
-            if turn[0] == self.seat and mine:
-                kind, *answers = mine.pop(0).split(":")  # e.g. "play_card:index=1:choice=19"
+            left = mine if turn[0] == self.seat else theirs
+            if left:
+                kind, *answers = left.pop(0).split(":")  # e.g. "play_card:index=1:choice=19"
                 pairs = (answer.split("=") for answer in answers)
-                self.act(self.seat, kind, **{name: int(value) for name, value in pairs})
+                self.act(turn[0], kind, **{name: int(value) for name, value in pairs})
             else:
                 self.bot(turn[0])
-        assert not mine, f"moves left over: {mine}"
+        assert not mine and not theirs, f"moves left over: {mine} {theirs}"
         return self
 
     def round(self, cards: str, bets: Sequence[int] = (), moves: str = "") -> Game:
@@ -450,6 +451,122 @@ def _duel_end(shoe: str) -> Game:
     return game.round(shoe, bets=[100, 50], moves="stand")
 
 
+# ------------------------------------------------------------------ a run's improved cards
+def improved(card: str, seat: int, cards: str, dealer: str, then: str = "") -> Game:
+    """Two seats, me (0) and a rival, in a round with a "+" card in ``seat``'s hand: it is dealt
+    ``cards`` and draws ``then``; the other one stands on what it was dealt."""
+    other = "TS 9C" if seat else "9S 8H"  # my 19, or the rival's 17
+    hands = [other, cards] if seat else [cards, other]
+    return start(order(hands, dealer, then), {seat: (card + "+",)}, seats=2, me=0)
+
+
+def _plus(card: str, seat: int, cards: str, dealer: str, then: str, moves: str) -> Game:
+    game = improved(card, seat, cards, dealer, then)
+    return game.play("stand", moves) if seat else game.play(moves)
+
+
+def _plus_drunk(seat: int, choice: int) -> Game:
+    """The dealer drinks for two rounds."""
+    card = f"{PLAY}:choice={choice} stand"
+    game = _plus(DRUNK_DEALER, seat, "TS 9C", "TC 5H", "2D 3D", card)
+    return game.pin(order(["TS 9C", "9S 8H"], "TC 5H", "2D 3D")).bets([50, 50]).play("stand")
+
+
+def _plus_curse(seat: int) -> Game:
+    """The dealer draws the card its owner cursed."""
+    game = improved(CURSED_CARD, seat, "TS 9C", "6C TH", "KC")
+    if seat:
+        game.act(0, "stand")
+    game.act(seat, PLAY)
+    return game.curse(0).play("" if seat else "stand", "stand")
+
+
+ACES = ("AS AD", "TC 7H", "3C 4C 6C 5D")
+TWICE = f"hit {PLAY} hit use_insurance stand"
+
+IMPROVED: dict[str, tuple[str, Callable[[], Game]]] = {
+    "plus_limit_mine": (
+        "I play the limit 22, one of the seven of a Limite móvel+, and draw to it",
+        lambda: _plus(MOVING_TARGET, 0, "TS 4H", "9C 7H", "8D TD", f"{PLAY}:choice=22 hit"),
+    ),
+    "plus_limit_rival": (
+        "The rival plays the limit 20, with my 19 already standing",
+        lambda: _plus(MOVING_TARGET, 1, "TH TD", "9C 8H", "", f"{PLAY}:choice=20"),
+    ),
+    "plus_drunk_mine": (
+        "The dealer I made drink stops on 15 in this round and in the next",
+        lambda: _plus_drunk(0, 15),
+    ),
+    "plus_drunk_rival": (
+        "The dealer the rival made drink draws to 18 in this round and in the next",
+        lambda: _plus_drunk(1, 18),
+    ),
+    "plus_curse_mine": (
+        "The dealer draws the card I cursed: I win one more bet",
+        lambda: _plus_curse(0),
+    ),
+    "plus_curse_rival": (
+        "The dealer draws the card the rival cursed: the rival wins one more bet",
+        lambda: _plus_curse(1),
+    ),
+    "plus_insurance_mine": (
+        "My insurance takes back the king, then the nine, and I stand on 15",
+        lambda: _plus(BUST_INSURANCE, 0, "TS 5D", "TC 6H", "KS 9D KD", TWICE),
+    ),
+    "plus_insurance_rival": (
+        "The rival's insurance takes back two cards, and it stands on 15",
+        lambda: _plus(BUST_INSURANCE, 1, "TS 5D", "TC 6H", "KS 9D KD", TWICE),
+    ),
+    "plus_gala_mine": (
+        "The gala on my 20 pays 150 on a bet of 50",
+        lambda: _plus(GALA_ROUND, 0, "TS KC", "9C 8H", "", f"{PLAY} stand"),
+    ),
+    "plus_gala_rival": (
+        "The gala on the rival's 20 pays it 150",
+        lambda: _plus(GALA_ROUND, 1, "TS KC", "9C 8H", "", f"{PLAY} stand"),
+    ),
+    "plus_flag_mine": (
+        "I draw to 16 against a ten and only then surrender",
+        lambda: _plus(WHITE_FLAG, 0, "TS 2C", "TC 9H", "4H", f"hit {PLAY}"),
+    ),
+    "plus_flag_rival": (
+        "The rival draws to 16 and only then surrenders",
+        lambda: _plus(WHITE_FLAG, 1, "TS 2C", "TC 9H", "4H", f"hit {PLAY}"),
+    ),
+    "plus_split_mine": (
+        "I split my aces and draw on both",
+        lambda: _plus(FREE_SPLIT, 0, *ACES, f"{PLAY} hit stand hit stand"),
+    ),
+    "plus_split_rival": (
+        "The rival splits its aces and draws on both",
+        lambda: _plus(FREE_SPLIT, 1, *ACES, f"{PLAY} hit stand hit stand"),
+    ),
+    "plus_faceup_mine": (
+        "I see the hole card and the shoe's next one, and draw it",
+        lambda: _plus(FACE_UP, 0, "TS 3C", "TC 6H", "7D KD", f"{PLAY} hit stand"),
+    ),
+    "plus_faceup_rival": (
+        "The rival sees the hole card and the shoe's next one; I see neither",
+        lambda: _plus(FACE_UP, 1, "TS 3C", "TC 6H", "7D KD", f"{PLAY} hit stand"),
+    ),
+    "plus_five_mine": (
+        "Five cards win at once and pay 100 on a bet of 50",
+        lambda: _plus(FIVE_CARD_RULE, 0, "2S 3D", "TC KH", "4H 2C 3C", f"{PLAY} hit hit hit"),
+    ),
+    "plus_five_rival": (
+        "The rival's five cards win at once and pay it 100",
+        lambda: _plus(FIVE_CARD_RULE, 1, "2S 3D", "TC KH", "4H 2C 3C", f"{PLAY} hit hit hit"),
+    ),
+    "plus_joker_mine": (
+        "My two next cards are jokers: 5 becomes 21",
+        lambda: _plus(JOKER_CARD, 0, "2S 3C", "TC 7H", "", f"{PLAY} hit hit"),
+    ),
+    "plus_joker_rival": (
+        "The rival's two next cards are jokers: 5 becomes 21",
+        lambda: _plus(JOKER_CARD, 1, "2S 3C", "TC 7H", "", f"{PLAY} hit hit"),
+    ),
+}
+
 FREE_SPLIT_DRAWS = "3C 4C 5C 6C 7C 9H 9C TS 2S"
 
 SCENARIOS: dict[str, tuple[str, Callable[[], Game]]] = {
@@ -680,6 +797,8 @@ SCENARIOS: dict[str, tuple[str, Callable[[], Game]]] = {
         lambda: _duel_end(I_WIN),
     ),
     "duel_lost": ("The fight's last round: I end with fewer", lambda: _duel_end(I_LOSE)),
+    # a run's improved cards
+    **IMPROVED,
     # chaos off
     "events_off": ("Chaos off: my chaos cards stay in hand and none is playable", _events_off),
 }
