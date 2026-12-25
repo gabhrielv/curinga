@@ -12,7 +12,7 @@ from app.engine.core.types import View
 from app.engine.run.ascension import changes
 from app.engine.run.bosses import BOSSES
 from app.engine.run.events import EVENTS
-from app.engine.run.fight import table_at
+from app.engine.run.fight import cards_in_reach, table_at
 from app.engine.run.negotiation import break_cost
 from app.engine.run.settlement import DEFEAT, PAYS, defeat_costs, settle
 from app.engine.run.signed import (
@@ -95,6 +95,7 @@ def _stop(run: RunState, stop: Stop) -> dict[str, Any]:
         "pays": None,  # the house's Fichas for a win, the least and the most
         "loss": None,  # what a defeat adds to the debt
         "soothes": soothes(run) if stop.kind == "rest" else None,
+        "asks": cards_in_reach(run, stop) if stop.kind == "boss" else None,  # cards, by the debt
     }
     if stop.kind in FIGHTS:
         # what was promised is for the next fight, not for the ones after it

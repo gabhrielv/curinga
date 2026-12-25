@@ -17,10 +17,10 @@ from app.engine.bots.poker import ROTATION
 from app.engine.chess.state import ChessConfig
 from app.engine.core.types import Outcome, SeatId
 from app.engine.events.hand import HAND_LIMIT
-from app.engine.house import Duel, HouseTerms, PriceRule, complete, open_account
+from app.engine.house import Duel, HouseTerms, PriceRule, complete, in_reach, open_account
 from app.engine.poker.state import PokerConfig
 from app.engine.run.bosses import BOSSES, Boss
-from app.engine.run.signed import creditor_of, here, limit_of, terms, waiting_for
+from app.engine.run.signed import creditor_of, gain, here, limit_of, terms, waiting_for
 from app.engine.run.state import FIGHTS, FightReport, Rivals, RunState, Stop
 
 ME: SeatId = 0
@@ -152,6 +152,13 @@ def fight_terms(run: RunState, stop: Stop) -> HouseTerms:
         account = term.fight(run, stop, account)
     # a boss played again goes on from its ruler: the step given at the start was given then
     return replace(account, free_steps=0) if run.steps else account
+
+
+def cards_in_reach(run: RunState, stop: Stop) -> int:
+    """How many cards what I owe still lets me ask for at a stop, with what getting there adds."""
+    if stop.id not in run.path:
+        run = gain(run, *(term.entered(run, stop) for term in terms(run)))
+    return in_reach(fight_terms(run, stop))
 
 
 def rest_of_the_ruler(run: RunState, stop: Stop, told: FightReport) -> tuple[int, list[int], int]:
