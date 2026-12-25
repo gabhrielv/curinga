@@ -1,8 +1,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { PokerView } from '../../net/protocol'
+import { setUserReducedMotion } from '../../design/motion'
 import { useRewardStore } from '../../rewards/store'
+import { story } from '../../run/dev/stories'
 import fixtures from './fixtures/views.json'
 import { PokerTable } from './PokerTable'
 
@@ -39,11 +42,13 @@ vi.mock('../kit/render/Renderer', () => ({
     drawMedal() {}
   },
 }))
-vi.mock('../kit/render/art', () => ({ paintArt: () => Promise.resolve({}) }))
-vi.mock('./faces', async (real) => ({ ...(await real<typeof import('./faces')>()), cardFaces: () => ({}) }))
+vi.mock('../kit/render/art', async (real) => ({ ...(await real<typeof import('../kit/render/art')>()), paintArt: () => Promise.resolve({}) }))
+vi.mock('./faces', async (real) => ({ ...(await real<typeof import('./faces')>()), cardFaces: () => [] }))
 vi.mock('./scene/stage', () => ({ Stage: class {} }))
 vi.mock('./scene/PokerScene', () => ({
   PokerScene: class {
+    o: unknown
+    constructor(o: unknown) { this.o = o }
     moving = false
     world = { cards: new Map(), dragChips: null }
     renderer = { camera: { scale: 100 }, toScreen: () => [0, 0], toWorld: () => [0, 0, 0] }
@@ -513,5 +518,105 @@ describe('PokerTable', () => {
     expect(h.ctl!.setPaused).toHaveBeenLastCalledWith(123)
     rerender(<PokerTable view={view} names={NAMES} onAction={() => {}} pausedAt={null} />)
     expect(h.ctl!.setPaused).toHaveBeenLastCalledWith(null)
+  })
+})
+
+describe("PokerTable: a run's fight", () => {
+  const run = { view: story('elite')[0]!, onLeave: vi.fn() }
+  const DUEL = ['Você', 'A Rocha', 'O Pescador']
+  beforeEach(() => setUserReducedMotion(true))
+  afterEach(() => setUserReducedMotion(null))
+  const client = new QueryClient()
+  const fight = async (view: PokerView, props: Partial<Parameters<typeof PokerTable>[0]> = {}) => {
+    const onAction = vi.fn()
+    const node = (v: PokerView) => <QueryClientProvider client={client}><PokerTable view={v} names={DUEL} onAction={onAction} run={run} {...props} /></QueryClientProvider>
+    const r = render(node(view))
+    await screen.findByRole('region', { name: 'Mesa de poker' })
+    await vi.waitFor(() => expect(h.ctl?.apply).toHaveBeenCalled())
+    return { onAction, again: (v: PokerView) => r.rerender(node(v)) }
+  }
+  const seal = () => screen.findByRole('button', { name: 'Pausar e ver a conta' })
+  const slip = () => screen.findByRole('dialog', { name: 'Você deve à Casa' })
+  const plates = () => within(screen.getByRole('group', { name: 'Suas ações' }))
+  const offer = () => screen.findByRole('region', { name: 'A casa oferece' })
+
+  it('has the seal in the corner and no clock; a table of a room has neither seal nor strip', async () => {
+    await fight(at('duel', 0))
+    expect((await seal()).closest('.pk-corner')).not.toBeNull()
+    expect(h.ctl!.o.scene).toMatchObject({ o: { clock: false } })
+  })
+
+  it('a room keeps its clock and never shows the house', async () => {
+    await table(at('fold_to_me', 0))
+    expect(screen.queryByRole('button', { name: 'Pausar e ver a conta' })).toBeNull()
+    expect(document.querySelector('.house-strip')).toBeNull()
+    expect(h.ctl!.o.scene).toMatchObject({ o: { clock: true } })
+  })
+
+  it('the seal stops the table, and Continuar gives it back', async () => {
+    const { onAction } = await fight(at('duel', 0))
+    fireEvent.click(await seal())
+    const paper = await slip()
+    expect(document.querySelector('.pk-bar')!.closest('[inert]')).not.toBeNull()
+    expect(h.ctl!.setPaused.mock.lastCall![0]).toEqual(expect.any(Number))
+    fireEvent.click(within(paper).getByRole('button', { name: 'Continuar' }))
+    await vi.waitFor(() => expect(document.querySelector('.pk-bar')!.closest('[inert]')).toBeNull())
+    expect(h.ctl!.setPaused).toHaveBeenLastCalledWith(null)
+    fireEvent.click(plates().getByRole('button', { name: 'Desistir' }))
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: 'fold' })
+  })
+
+  it('asks from the slip, and the bar steps back until I keep one of the cards', async () => {
+    const { onAction, again } = await fight(at('duel', 0))
+    fireEvent.click(await seal())
+    fireEvent.click(within(await slip()).getByRole('button', { name: 'Pedir carta 1.000' }))
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: 'ask_card', pay: 'debt' })
+    again(at('duel', 1))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const cards = await offer()
+    expect(cards).toHaveTextContent('Receba uma terceira carta nesta mão.')
+    for (const name of ['Desistir', 'Pagar 10']) expect(plates().getByRole('button', { name })).toBeDisabled()
+    fireEvent.click(within(cards).getByRole('button', { name: 'Ficar com Três cartas' }))
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'take_card', index: 1 })
+    again(at('duel', 2))
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'A casa oferece' })).toBeNull())
+    expect(within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Três cartas' })).toBeEnabled()
+  })
+
+  it('nothing on the table takes a gesture while the house waits for my choice', async () => {
+    const { onAction } = await fight(at('duel', 1))
+    await offer()
+    const stage = document.querySelector('.pk-stage')!
+    fireEvent.doubleClick(stage)
+    fireEvent.keyDown(window, { key: 'Enter' })
+    expect(onAction).not.toHaveBeenCalled()
+  })
+
+  it('the offer steps aside with a tap, so that I read the table, and comes back', async () => {
+    const { onAction } = await fight(at('duel', 1))
+    const cards = await offer()
+    fireEvent.click(within(cards).getByRole('button', { name: 'Ver a mesa' }))
+    expect(within(cards).queryByRole('button', { name: /^Ficar com/ })).toBeNull()
+    fireEvent.click(within(cards).getByRole('button', { name: 'Voltar às cartas' }))
+    fireEvent.click(within(cards).getByRole('button', { name: 'Ficar com Carta espiã' }))
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: 'take_card', index: 0 })
+  })
+
+  it('says which card of mine A Cartomante sees, when she looks and to the screen readers for the whole hand', async () => {
+    const { again } = await fight(at('duel_peek', 0), { names: ['Você', 'A Cartomante'] })
+    expect(screen.queryByText(/A Cartomante vê/)).toBeNull()
+    const view = at('duel_peek', 1)
+    again(view)
+    const said = await screen.findAllByText(/^A Cartomante vê uma carta sua: .+ de .+$/)
+    expect(said.length).toBeGreaterThanOrEqual(2) // the note under the cartouche, and the table in words
+    expect(said.some((x) => x.closest('.pk-toast'))).toBe(true)
+  })
+
+  it('at the end the bar is the way back to the account, and the seal is gone', async () => {
+    const onLeave = vi.fn()
+    await fight(at('duel_won', -1 + SCENARIOS.duel_won!.views.length), { leave: { label: 'Ver a conta', onLeave } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver a conta' }))
+    expect(onLeave).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Pausar e ver a conta' })).toBeNull()
   })
 })

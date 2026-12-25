@@ -6,6 +6,7 @@ import gsap from 'gsap'
 import { vi } from 'vitest'
 import type { ActionPayload, ChessView } from '../../../net/protocol'
 import cards from '../fixtures/cards.json'
+import duels from '../fixtures/duels.json'
 import views from '../fixtures/views.json'
 import type { BakeType } from '../render/bake'
 import type { Sprite } from '../render/Renderer'
@@ -18,6 +19,9 @@ export const SCENARIOS = views as unknown as Record<Scenario, { seat: number; vi
 /** Matches with the chaos cards. */
 export type CardScenario = keyof typeof cards
 export const CARD_SCENARIOS = cards as unknown as Record<CardScenario, { seat: number; views: ChessView[] }>
+/** A run's fights. */
+export type Duel = keyof typeof duels
+export const DUELS = duels as unknown as Record<Duel, { seat: number; views: ChessView[] }>
 
 /** A tiny opaque sprite: enough for the glass to break along it. */
 function sprite(type: BakeType, pose: 'stand' | 'lie'): Sprite {
@@ -67,9 +71,9 @@ export interface Table {
   feed(views: (ChessView | ChessView)[], each?: () => void): void
 }
 
-export function makeTable(opts: { reduced?: boolean } = {}): Table {
+export function makeTable(opts: { reduced?: boolean; clock?: boolean } = {}): Table {
   const hud = makeHud()
-  const scene = new ChessScene(hud as unknown as SceneHud, { reduced: opts.reduced ?? false, phone: false })
+  const scene = new ChessScene(hud as unknown as SceneHud, { reduced: opts.reduced ?? false, phone: false, clock: opts.clock })
   for (const t of Object.keys(CELLS) as ModelType[]) for (const pose of ['stand', 'lie'] as const) scene.st.spr[t + ':' + pose] = sprite(t, pose)
   // Hit-stop and slow motion change GSAP's global time scale; with every animation forced to its end
   // at once, that rewinds what is forced. Tests keep real time.

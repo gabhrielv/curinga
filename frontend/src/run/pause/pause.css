@@ -12,8 +12,11 @@
 .house-strip > span { position: absolute; right: 34px; top: 11px; font-size: 14px; line-height: 1.1; color: var(--color-ink-soft); }
 .house-strip .desk-tick { position: absolute; right: 32px; top: 28px; width: 34px; height: 34px; }
 
-.house-offer { position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; justify-content: safe center; gap: 14px; padding: 8px 10px clamp(156px, 24dvh, 200px); pointer-events: none; color: var(--color-chaos-text); font-family: var(--font-body); font-weight: 600; text-align: center; outline: 0; }
-.house-offer[hidden] { display: none; }
+.house-offer { position: absolute; inset: 0; z-index: 7; display: flex; flex-direction: column; justify-content: safe center; gap: 14px; padding: 8px 10px clamp(184px, 26dvh, 200px); pointer-events: none; color: var(--color-chaos-text); font-family: var(--font-body); font-weight: 600; text-align: center; outline: 0; }
+.house-offer[hidden], .house-offer > [hidden] { display: none; }
+/* put aside: only the way back to it is left, on lacquer, over the bar that has stepped back */
+.house-offer[data-away] { justify-content: flex-end; align-items: flex-end; padding: 0 14px var(--offer-back, 14px); } .house-offer[data-away]::before { content: none; }
+.house-offer[data-away] .house-swap { padding: 0 16px; border-radius: 999px; text-decoration: none; color: var(--color-gold-light); background: linear-gradient(180deg, #0f2a20, #071510); box-shadow: inset 0 0 0 1px rgba(214,178,94,.55), 0 6px 16px rgb(0 0 0 / .5); }
 .house-offer::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgba(5,12,9,.88) 66%, rgba(5,12,9,0) 84%); }
 .house-offer::before, .house-offer :is(h2, p, small, button) { animation: house-dim .3s ease-out; } .house-offer :is(p, small, button) { animation-delay: .25s; animation-fill-mode: backwards; } @keyframes house-dim { from { opacity: 0; } }
 .house-offer[data-leaving]::before, .house-offer[data-leaving] :is(h2, h3, p, small, button) { opacity: 0; transition: opacity .2s; }
@@ -28,7 +31,8 @@
 .house-keep, .house-swap { pointer-events: auto; min-height: 48px; cursor: pointer; touch-action: manipulation; }
 .house-keep { width: 100%; border-radius: 999px; border: 1px solid #1a8f74; font-weight: 700; color: var(--color-chaos-ink); background: linear-gradient(180deg, #9fffe6, #3cffd0 45%, #22c9a2); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), 0 2px 0 rgb(0 0 0 / .4), 0 5px 12px rgb(0 0 0 / .4); }
 .house-keep:active:not(:disabled) { transform: translateY(2px); } .house-offer button:disabled { opacity: .5; cursor: default; }
-.house-swap { align-self: center; padding: 0 18px; color: var(--color-gold-light); text-decoration: underline; text-underline-offset: 5px; }
+.house-links { display: flex; justify-content: center; flex-wrap: wrap; column-gap: 8px; }
+.house-swap { padding: 0 18px; color: var(--color-gold-light); text-decoration: underline; text-underline-offset: 5px; }
 .house-offer :focus-visible { outline: 3px solid var(--color-gold-light); outline-offset: 2px; }
 .house-row:has(> :nth-child(3)) .house-choice { padding: 0 5px; } .house-row:has(> :nth-child(3)) p { font-size: 15px; }
 

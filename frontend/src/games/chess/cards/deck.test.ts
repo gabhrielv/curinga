@@ -16,10 +16,11 @@ describe.each(Object.entries(LOCALES))('the words of every card in %s', (_locale
   it.each(EVERY)('%s', (id, card) => {
     const words = wordsOf(texts, id)
     expect(words, 'a block of texts in events.chess').toBeDefined()
-    for (const part of ['name', 'short', 'line', 'rule', 'up']) expect(words![part], part).toBeTruthy()
+    for (const part of ['name', 'short', 'line', 'desc', 'rule', 'up']) expect(words![part], part).toBeTruthy()
     if (card.count > 0) expect(words!.ask, 'what the table asks while its squares are chosen').toBeTruthy()
     expect(words!.short!.length, 'the short name fits a plaque on the phone').toBeLessThanOrEqual(12)
     expect(words!.line!.length, 'the line fits the painted card').toBeLessThanOrEqual(52)
+    expect(words!.desc!.length, 'the short rule fits a card the house offers beside another').toBeLessThanOrEqual(76)
   })
 
   it('has words for each rarity and for each reason a card cannot be played', () => {

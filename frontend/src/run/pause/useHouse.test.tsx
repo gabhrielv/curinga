@@ -15,7 +15,7 @@ const left = vi.fn()
 const run = story('elite')[0]!
 const bossRun = story('boss_lost')[0]!
 const NAMES: Record<string, string> = { 'blackjack.gala_round': 'Rodada de gala', 'blackjack.white_flag': 'Bandeira branca' }
-const cards = { name: (id: string) => NAMES[id] ?? id, rule: (id: string) => `Regra de ${id}`, picture: (id: string) => <i data-card={id} />, back: () => <i data-back /> }
+const cards = { name: (id: string) => NAMES[id] ?? id, rule: (id: string) => `Regra de ${id}`, brief: (id: string) => `Em resumo, ${id}`, picture: (id: string) => <i data-card={id} />, back: () => <i data-back /> }
 
 type Host = Partial<HouseOpts> & { told: HouseView | undefined; view?: RunView }
 function Table({ told, newest = told, view = run, ...opts }: Host) {
@@ -123,6 +123,19 @@ describe('asking for one more card', () => {
     // dealt face down: each has its back
     expect(document.querySelectorAll('.house-card [data-card]')).toHaveLength(2)
     expect(document.querySelectorAll('.house-card [data-back]')).toHaveLength(2)
+  })
+
+  it('a table that goes while the pen writes takes the pen with it', async () => {
+    const lost = vi.fn()
+    const { process } = globalThis as unknown as { process: Record<'on' | 'off', (event: string, heard: () => void) => void> }
+    process.on('unhandledRejection', lost)
+    const { rerender, unmount } = show({ told: mine })
+    fireEvent.click(within(await open()).getByRole('button', { name: 'Pedir carta 1.000' }))
+    rerender({ told: mine, newest: asked })
+    unmount()
+    await new Promise((resolve) => setTimeout(resolve, 60))
+    process.off('unhandledRejection', lost)
+    expect(lost).not.toHaveBeenCalled()
   })
 
   it('keeps saying what I asked for while the pen writes, whatever the new view says of the next one', async () => {
@@ -239,6 +252,12 @@ describe('the sheets', () => {
 
 describe('the offer', () => {
   const offer = () => screen.findByRole('region', { name: 'A casa oferece' })
+
+  it('says in short what each card does: the whole rule is in the pause', async () => {
+    show({ told: asked })
+    for (const { card_id } of asked!.offer) expect(await offer()).toHaveTextContent(`Em resumo, ${card_id}`)
+    expect(await offer()).not.toHaveTextContent('Regra de')
+  })
 
   it('is on the table at once for who comes back to it, and the pause waits for it', async () => {
     show({ told: asked })

@@ -99,6 +99,7 @@ function Account({ house, signed, why, sent, stage, pen, onAsk, onSigned }: Acco
     void (async () => {
       if (signed.to.debt !== signed.from.debt) {
         await play(deskTimeline().set(nib, { x: host.clientWidth + 40, y: 60, rotation: 40 }).fromTo(nib, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.12 }))
+        if (!on) return
         await write(sum.current!, owed(signed.to.debt), { pen: nib, host })
         if (on) void play(deskTimeline().to(nib, { x: host.clientWidth + 120, autoAlpha: 0, duration: 0.3, ease: 'power2.in' }))
       }

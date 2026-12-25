@@ -9,7 +9,7 @@
 import type { HandRank, LastHand, PokerView } from '../../../net/protocol'
 import { detectPoker, type PokerRewardEvent } from '../../../rewards/pokerDetect'
 import { defeat, victory } from './ceremony'
-import { burnNext, chaosEnd, dealExtra, gagOff, gagTie, invertBoard, netPay, pickGlow, reveal, spyOn, standObject, stepUp, swapCards, wildReveal, xrayPeek } from './chaos'
+import { burnNext, chaosEnd, dealChaos, dealExtra, gagOff, gagTie, invertBoard, netPay, peekAt, pickGlow, reveal, spyOn, standObject, stepUp, swapCards, wildReveal, xrayPeek } from './chaos'
 import { handName, ladder } from './ladder'
 import { modelOf } from './model'
 import type { PokerScene } from './PokerScene'
@@ -271,7 +271,7 @@ export class TableController {
     const ended = hands[0]
     if (ended && ended.kind === 'hand') {
       await this.tellEnd(prev, next, ended)
-      if (next.phase !== 'over') await this.tellNewHand(next)
+      if (next.phase !== 'over') await this.tellNewHand(prev, next)
       return
     }
     await this.tellHand(prev, next)
@@ -322,6 +322,21 @@ export class TableController {
       await this.st.street(next.board.slice(dealt), dealt, next.inverted, false)
       dealt = next.board.length
     }
+    await this.tellDealt(prev, next, plays.map((play) => play.owner ?? null))
+  }
+
+  /** The chaos cards that came since the last view: one I kept of the house's, one a boss got for my ask,
+   * a new hand's. `spent`: who played one meanwhile. */
+  private async tellDealt(prev: PokerView, next: PokerView, spent: (number | null)[]): Promise<void> {
+    const me = next.you?.seat ?? null
+    const held = (v: PokerView, seat: number) => (seat === me ? v.you?.chaos_hand.length ?? 0 : v.seats[seat]!.chaos_hand_size)
+    const deals = next.seats.flatMap(({ seat, eliminated }) => {
+      const now = held(next, seat), fresh = now - held(prev, seat) + spent.filter((by) => by === seat).length
+      if (eliminated || fresh <= 0) return []
+      const faces = seat === me ? next.you!.chaos_hand.slice(-fresh) : Array<null>(fresh).fill(null)
+      return [{ place: this.place(seat), from: now - fresh, faces, mine: seat === me }]
+    })
+    if (deals.length) await dealChaos(this.st, deals)
   }
 
   /** A chaos card played: it lands in the fan, then acts. */
@@ -503,7 +518,7 @@ export class TableController {
   }
 
   /** The new hand: the cards back to the box, the button, the blinds, the deal, any actions already taken. */
-  private async tellNewHand(next: PokerView): Promise<void> {
+  private async tellNewHand(prev: PokerView, next: PokerView): Promise<void> {
     const w = this.s.world
     const me = next.you?.seat ?? null
     const model = modelOf(next, this.o.names())
@@ -517,10 +532,15 @@ export class TableController {
     const order = model.seats.filter((s) => s.cards.length).sort((a, b) => ((a.seat - first + model.n) % model.n) - ((b.seat - first + model.n) % model.n))
     await this.st.deal(order.map((s) => ({ place: s.place, seat: s.seat, cards: s.cards, mine: s.seat === me })))
     w.wildOf = model.seats.map(() => null)
+    // what a bot already played in this hand was dealt first
+    const spent = next.events.active.map((play) => play.owner ?? null)
+    await this.tellDealt(prev, next, spent)
+    const { peeked } = model, boss = model.seats.find((s) => s.seat !== me)
+    if (peeked !== null && boss) await peekAt(this.st, boss.place, peeked, model.seats[0]!.cards.length)
     // actions already taken in the new hand (a bot before me), as one view told them
     const rest = next.history.filter((h) => h.kind !== 'small_blind' && h.kind !== 'big_blind')
     if (rest.length) {
-      const base: PokerView = { ...next, history: next.history.filter((h) => h.kind === 'small_blind' || h.kind === 'big_blind'), seats: next.seats.map((s) => ({ ...s, bet: blinds.find((b) => b.seat === s.seat)?.amount ?? 0 })) }
+      const base: PokerView = { ...next, history: next.history.filter((h) => h.kind === 'small_blind' || h.kind === 'big_blind'), events: { active: [] }, seats: next.seats.map((s) => ({ ...s, bet: blinds.find((b) => b.seat === s.seat)?.amount ?? 0, chaos_hand_size: s.chaos_hand_size + spent.filter((by) => by === s.seat).length })) }
       await this.tellHand(base, next)
     }
   }

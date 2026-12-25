@@ -9,7 +9,7 @@
   font-family: var(--font-body); font-weight: 600; font-synthesis: none;
   overflow: hidden; user-select: none; -webkit-user-select: none;
 }
-.chess-table button { font: inherit; color: inherit; }
+.chess-table button:not(:where(.desk, .house-offer) *) { font: inherit; color: inherit; }
 .chess-table :focus-visible { outline: 3px solid var(--color-gold-light); outline-offset: 2px; }
 .chess-stage { position: absolute; inset: 0; overflow: hidden; overflow: clip; touch-action: none; } /* clip: no focus scrolls it */
 /* only the table's own canvas fills the stage (not the book sheet's page nor the promotion's pieces) */
@@ -164,10 +164,12 @@
 .chess-table[data-phone] .chess-actions .chess-btn { padding: 0 12px; font-size: .8125rem; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chess-table[data-phone] .chess-btn .short { display: inline; }
 .chess-table[data-phone] .chess-btn .long { display: none; }
+/* a run's offer, put aside: the way back to it lies on my plate's free side, over none of my cards */
+.chess-table[data-phone] { --offer-back: calc(var(--act-h) + 14px); }
 .chess-table[data-phone] .chess-jogadas { display: block; min-height: 44px; min-width: 0; padding: 0 12px; font-size: .8125rem; }
 /* beside Jogadas, the pause is its sign: the cartouche needs the width */
-.chess-table[data-phone] .chess-corner > button:not(.chess-jogadas) { position: relative; width: 44px; min-width: 0; height: 44px; padding: 0; font-size: 0; }
-.chess-table[data-phone] .chess-corner > button:not(.chess-jogadas)::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 16px; margin: -8px -7px; background: linear-gradient(90deg, currentColor 5px, transparent 5px 9px, currentColor 9px); }
+.chess-table[data-phone] .chess-corner > button:not(.chess-jogadas, .house-seal) { position: relative; width: 44px; min-width: 0; height: 44px; padding: 0; font-size: 0; }
+.chess-table[data-phone] .chess-corner > button:not(.chess-jogadas, .house-seal)::after { content: ""; position: absolute; left: 50%; top: 50%; width: 14px; height: 16px; margin: -8px -7px; background: linear-gradient(90deg, currentColor 5px, transparent 5px 9px, currentColor 9px); }
 .chess-table[data-phone] .chess-mult { font-size: .8rem; border-width: 1px; }
 .chess-table[data-phone] .chess-backs i { width: 11px; height: 16px; }
 .chess-table[data-phone] .chess-stamp { font-size: 2.6rem; }

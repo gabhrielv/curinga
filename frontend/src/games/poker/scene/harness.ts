@@ -29,11 +29,11 @@ export const paintedScenarios = (): [ScenarioName, Scenario][] =>
     [...chaosIdsOf(s)].every((id) => (CHAOS_CARDS as readonly string[]).includes(id.replace(/\+$/, ''))))
 
 /** A scene on the stand-in renderer, laid out for a stage of this size (desktop 1440 x 900, phone 390 x 844 by default). */
-export function makeScene(o: { phone?: boolean; size?: [number, number]; reduced?: boolean } = {}): PokerScene & { renderer: StubRenderer } {
+export function makeScene(o: { phone?: boolean; size?: [number, number]; reduced?: boolean; clock?: boolean } = {}): PokerScene & { renderer: StubRenderer } {
   const renderer = new StubRenderer()
   const phone = o.phone ?? false
   const [w, h] = o.size ?? (phone ? [390, 844] : [1440, 900])
-  const scene = new PokerScene({ renderer, phone, reduced: o.reduced ?? false, format: (n) => new Intl.NumberFormat('pt-BR').format(n) })
+  const scene = new PokerScene({ renderer, phone, reduced: o.reduced ?? false, clock: o.clock ?? true, format: (n) => new Intl.NumberFormat('pt-BR').format(n) })
   scene.resize(w, h, 1, { top: 0, right: 0, bottom: 0, left: 0 })
   return scene as PokerScene & { renderer: StubRenderer }
 }
@@ -164,8 +164,8 @@ export interface Table {
 const flush = async () => { for (let i = 0; i < 5; i++) await Promise.resolve() }
 
 /** A whole table on the stand-in renderer: scene, stage and controller, with a fixed clock. */
-export function makeTable(o: { phone?: boolean; reduced?: boolean; names?: string[]; words?: Partial<Words> } & Partial<Pick<ControllerOpts, 'told' | 'onResult' | 'onBalance' | 'onRefund'>> = {}): Table {
-  const scene = makeScene({ phone: o.phone ?? false, reduced: o.reduced ?? false })
+export function makeTable(o: { phone?: boolean; reduced?: boolean; clock?: boolean; names?: string[]; words?: Partial<Words> } & Partial<Pick<ControllerOpts, 'told' | 'onResult' | 'onBalance' | 'onRefund'>> = {}): Table {
+  const scene = makeScene({ phone: o.phone ?? false, reduced: o.reduced ?? false, clock: o.clock })
   const format = (n: number) => new Intl.NumberFormat('pt-BR').format(n)
   const stage = new Stage(scene, { ...WORDS, ...o.words }, format)
   const staging: boolean[] = [], live: string[] = [], balances: [number, number][] = [], ladderLog: Beat[] = []

@@ -5,7 +5,9 @@ import { PHONE } from '../../design/phone'
 import { useMedia } from '../../design/useMedia'
 import type { ErrorInfo } from '../../net/errors'
 import type { ActionPayload, HandRank, PokerView } from '../../net/protocol'
+import { cardName } from '../../design/cards'
 import { useRewardStore } from '../../rewards/store'
+import { type FightRun, useHouse } from '../../run/pause/useHouse'
 import { sound } from '../kit/audio'
 import { pokerArt, waitsForBoard } from './faces'
 import { ActionPlates } from './hud/ActionPlates'
@@ -15,6 +17,7 @@ import { ChoicePanel } from './hud/ChoicePanel'
 import { Cartouche, MeLine, TurnPill } from './hud/Hud'
 import { type KeyTarget, KeyTargets } from './hud/KeyTargets'
 import './hud/poker.css'
+import { useHouseCards } from './houseCards'
 import { SrTable } from './hud/SrTable'
 import { attachGestures, type GestureWords } from './scene/gestures'
 import { TableRenderer } from '../kit/render/Renderer'
@@ -52,7 +55,13 @@ export interface PokerTableProps {
   /** After the end: a rematch (for the host) and back to the room. */
   onRematch?: () => void
   onLobby?: () => void
+  /** The run this fight belongs to: its pause takes the place of the room's, and nobody's decision is timed. */
+  run?: FightRun
+  /** After the end of a run's fight: back to its account. */
+  leave?: { label: string; onLeave: () => void }
 }
+
+const NO_CARDS: string[] = []
 
 /**
  * The poker table (spec F2 §7): one WebGL canvas with a lamp over real felt, cards and clay chips,
@@ -62,7 +71,7 @@ export interface PokerTableProps {
  * says so: there is no flat table (spec §12).
  */
 export function PokerTable(props: PokerTableProps) {
-  const { view, names, deadlines = {}, onAction, toolbar, veil, pausedAt = null, refused = null, reconnecting = false, chaos = true, onRematch, onLobby } = props
+  const { view, names, deadlines = {}, onAction, toolbar, veil, refused = null, reconnecting = false, chaos = true, onRematch, onLobby, run, leave } = props
   const { t, i18n } = useTranslation()
   const phone = useMedia(PHONE)
   const reduced = usePrefersReducedMotion()
@@ -208,7 +217,7 @@ export function PokerTable(props: PokerTableProps) {
       void Promise.resolve().then(fail)
       return () => { alive = false }
     }
-    const scene = new PokerScene({ renderer, phone, reduced, format: (n) => formatRef.current(n) })
+    const scene = new PokerScene({ renderer, phone, reduced, clock: run === undefined, format: (n) => formatRef.current(n) })
     const words = new Proxy({} as Words, { get: (_, key) => (wordsRef.current as unknown as Record<string | symbol, unknown>)[key] })
     const st = new Stage(scene, words, (n) => formatRef.current(n))
     const refresh = () => { const c = ctlRef.current; if (c) { setDecision(c.myDecision); setStreak(c.streak) } }
@@ -270,7 +279,6 @@ export function PokerTable(props: PokerTableProps) {
   }, [phone, reduced]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (ready) ctlRef.current?.apply(view, deadlines) }, [view, deadlines, ready])
-  useEffect(() => { if (ready) ctlRef.current?.setPaused(pausedAt) }, [pausedAt, ready])
   // the match ends while this table watches: the victory screen waits for the ceremony on the table
   // (before the browser paints, so it never flashes over the table)
   const phaseSeen = useRef(view.phase)
@@ -311,9 +319,20 @@ export function PokerTable(props: PokerTableProps) {
   const you = view.you
   const mySeat = me === null ? undefined : view.seats[me]
   const myDeadline = me === null ? undefined : deadlines[String(me)]
-  const paused = pausedAt !== null
   const choice: Choice | null = picking && picking.moment === moment && decision ? picking : null
   const openSheet = sheet && sheet.moment === moment && decision ? sheet.index : null
+  const house = useHouse({
+    game: 'poker', told: told?.you?.house, newest: you?.house, run, cards: useHouseCards(), hand: you?.chaos_hand ?? NO_CARDS, onAction, refused,
+    reading: openSheet !== null || choice !== null, ended: (told ?? view).phase === 'over',
+  })
+  const pausedAt = props.pausedAt ?? house.pausedAt
+  const paused = pausedAt !== null
+  useEffect(() => { if (ready) ctlRef.current?.setPaused(pausedAt) }, [pausedAt, ready])
+  // A Cartomante looks at a card of mine: said once a hand, as her loupe lands on it
+  const peek = me === null || !told?.you || told.you.peeked == null ? null
+    : t('poker.table.hud.peeked', { name: name(told.seats.find((s) => s.seat !== me)?.seat ?? me), card: cardName(t, told.you.hole[told.you.peeked] ?? '') })
+  const peekOf = peek === null ? null : `${told!.hand}: ${peek}`
+  useEffect(() => { if (peekOf) say(peekOf.slice(peekOf.indexOf(': ') + 2)) }, [peekOf, say])
   // my Mordaça may be armed on my decision, with nothing else open; armed, it lasts the decision's moment
   const canArm = decision && !sent && !paused && onAction !== undefined && you !== null && you.gag !== null && openSheet === null && choice === null
   const gag = canArm && armedAt === moment ? you!.gag : null
@@ -419,11 +438,12 @@ export function PokerTable(props: PokerTableProps) {
           <Cartouche ref={cartouche} view={told} names={display} chaos={chaos} fire={fire} note={reconnecting ? t('room.reconnecting') : note} format={format} />
           <div ref={corner} className="pk-corner">
             <span className="pk-hand-of">{hud.hand_limit ? t('poker.handOf', { hand: hud.hand, total: hud.hand_limit }) : t('poker.hand', { hand: hud.hand })}</span>
-            {toolbar}
+            {toolbar}{house.seal}
           </div>
           <ActionPlates ref={bar} view={view} enabled={enabled} onAction={send} chaos={myChaos} armed={gag !== null}
-            ended={view.phase === 'over' && (onRematch || onLobby) ? (
+            ended={view.phase === 'over' && (onRematch || onLobby || leave) ? (
               <>
+                {leave && <button type="button" className="pk-btn primary" onClick={leave.onLeave}>{leave.label}</button>}
                 {onRematch && <button type="button" className="pk-btn primary" onClick={onRematch}>{t('poker.table.hud.rematch')}</button>}
                 {onLobby && <button type="button" className="pk-btn" onClick={onLobby}>{t('poker.table.hud.lobby')}</button>}
               </>
@@ -455,8 +475,9 @@ export function PokerTable(props: PokerTableProps) {
         )}
         {dragLabel && <div className="pk-drag-label" data-testid="drag-label" aria-hidden style={{ left: dragLabel.x, top: dragLabel.y }}>{dragLabel.text}</div>}
         {veil}
+        {house.over}
       </div>
-      <SrTable view={hud} names={display} format={format} />
+      <SrTable view={hud} names={display} format={format} peek={peek} />
       <p ref={live} className="sr-only" aria-live="polite" />
     </div>
   )

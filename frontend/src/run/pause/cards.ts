@@ -5,6 +5,8 @@ export interface HouseCards {
   name: (id: string) => string
   /** Its whole rule. */
   rule: (id: string) => string
+  /** What it does in a sentence or two, for the cards the house offers side by side. */
+  brief: (id: string) => string
   /** The card itself, `width` px wide. */
   picture: (id: string, width: number) => ReactNode
   /** The back every one of them is dealt with. */

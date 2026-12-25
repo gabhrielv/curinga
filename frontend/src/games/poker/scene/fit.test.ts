@@ -26,7 +26,7 @@ function full(n: number, large: boolean, shown: boolean, deciding: number, three
   seats[Math.min(2, n - 1)]!.chips += Math.max(0, rest)
   return {
     n, me: 0, seats, board: moved && !shown ? BOARD.slice(0, 3) : BOARD, inverted: false, pot, button: 0, sb: 1 % n, bb: 2 % n,
-    active: FAN, myChaos: threeMine ? ['poker.spy_card'] : ['poker.spy_card', 'poker.three_cards'], deciding, spied: null, spiedSeats: [], hand: 7,
+    active: FAN, myChaos: threeMine ? ['poker.spy_card'] : ['poker.spy_card', 'poker.three_cards'], deciding, spied: null, spiedSeats: [], peeked: null, hand: 7,
     // `moved`: on the flop, two Trocas and three Queimas in the pile and a Raio-X+'s two cards half out of the box,
     // the Mordaça's ribbon on the pot, and a Rede and a Degrau by every seat; at a showdown (`shown`) the board
     // is out and the ribbon gone (the Raio-X's card was dealt, the cap ended with the betting), the rest stays

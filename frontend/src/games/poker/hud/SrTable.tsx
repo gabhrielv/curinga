@@ -3,7 +3,11 @@ import { cardName } from '../../../design/cards'
 import type { PokerView } from '../../../net/protocol'
 
 /** The table in words for screen readers: each seat, the board and my cards, as the table shows them. */
-export function SrTable({ view, names, format }: { view: PokerView; names: string[]; format: (n: number) => string }) {
+export function SrTable({ view, names, format, peek = null }: {
+  view: PokerView; names: string[]; format: (n: number) => string
+  /** Which card of mine a boss sees. */
+  peek?: string | null
+}) {
   const { t } = useTranslation()
   const me = view.you?.seat ?? null
   const seatLine = (seat: PokerView['seats'][number]) => {
@@ -21,6 +25,7 @@ export function SrTable({ view, names, format }: { view: PokerView; names: strin
       <ul>{view.seats.map((s) => <li key={s.seat}>{seatLine(s)}</li>)}</ul>
       <p>{view.board.length ? t('poker.table.hud.srBoard', { cards: view.board.map((c) => cardName(t, c)).join(', ') }) : t('poker.table.hud.srBoardEmpty')}</p>
       {hole.length > 0 && <p>{t('poker.table.hud.srMine', { cards: hole.map((c) => cardName(t, c)).join(', ') })}</p>}
+      {peek && <p>{peek}</p>}
       {view.you?.spied && (
         <p>{t('poker.table.hud.srSpied', { count: view.you.spied.index + 1, ordinal: true, name: names[view.you.spied.seat] ?? `#${view.you.spied.seat + 1}`, card: cardName(t, view.you.spied.card) })}</p>
       )}

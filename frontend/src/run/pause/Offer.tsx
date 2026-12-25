@@ -1,5 +1,5 @@
 import { gsap } from 'gsap'
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { HouseView } from '../../net/protocol'
 import { sample, sound } from '../../games/kit/audio'
 import { aside, deskTimeline } from '../desk/motion'
@@ -27,6 +27,8 @@ export function Offer({ house, cards, hidden, sent, taken, onTake, onSwap, onGon
   const gone = useRef(onGone)
   useLayoutEffect(() => { gone.current = onGone })
   const leaving = taken !== null
+  /** I put it aside to read the table. */
+  const [away, setAway] = useState(false)
   const many = house.offer.length > 2, width = many ? 108 : 150
 
   useLayoutEffect(() => {
@@ -58,15 +60,15 @@ export function Offer({ house, cards, hidden, sent, taken, onTake, onSwap, onGon
   }, [taken])
 
   return (
-    <section ref={box} className="house-offer" aria-label={t('run.fight.offer.title')} tabIndex={-1} hidden={hidden} data-leaving={leaving || undefined}
-      style={{ '--card': `min(${width}px, ${many ? 16 : 23}dvh)` } as React.CSSProperties}>
-      <h2>{t('run.fight.offer.title')}</h2>
-      <div className="house-row">
+    <section ref={box} className="house-offer" aria-label={t('run.fight.offer.title')} tabIndex={-1} hidden={hidden} data-leaving={leaving || undefined} data-away={away || undefined}
+      style={{ '--card': `min(${width}px, ${many ? 14 : 23}dvh)` } as React.CSSProperties}>
+      <h2 hidden={away}>{t('run.fight.offer.title')}</h2>
+      <div className="house-row" hidden={away}>
         {house.offer.map(({ card_id: id, playable }, i) => (
           <div key={id} className="house-choice">
             <span className="house-card"><span><span>{cards.picture(id, width)}</span><span>{cards.back(width)}</span></span></span>
             <h3 className="sr-only">{cards.name(id)}</h3>
-            <p>{cards.rule(id)}</p>
+            <p>{cards.brief(id)}</p>
             <small data-now={playable || undefined}>{t(`run.fight.offer.${playable ? 'now' : 'later'}`)}</small>
             <button type="button" className="house-keep" aria-label={t('run.fight.offer.keepOne', { name: cards.name(id) })} disabled={sent || leaving} onClick={() => onTake(i)}>
               {t('run.fight.offer.keep')}
@@ -74,7 +76,10 @@ export function Offer({ house, cards, hidden, sent, taken, onTake, onSwap, onGon
           </div>
         ))}
       </div>
-      {house.can_swap && <button type="button" className="house-swap" disabled={sent || leaving} onClick={onSwap}>{t('run.fight.offer.swap')}</button>}
+      <div className="house-links">
+        {house.can_swap && !away && <button type="button" className="house-swap" disabled={sent || leaving} onClick={onSwap}>{t('run.fight.offer.swap')}</button>}
+        <button type="button" className="house-swap" disabled={sent || leaving} onClick={() => setAway(!away)}>{t(`run.fight.offer.${away ? 'cards' : 'table'}`)}</button>
+      </div>
     </section>
   )
 }

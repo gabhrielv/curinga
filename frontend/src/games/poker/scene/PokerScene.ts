@@ -18,6 +18,8 @@ export interface SceneOptions {
   renderer: RendererLike
   phone: boolean
   reduced: boolean
+  /** Decisions are timed (a room's); a run's fight has no clock. */
+  clock?: boolean
   /** Formats chips for the plates (the player's locale). */
   format(n: number): string
 }
@@ -42,7 +44,7 @@ export class PokerScene {
   constructor(o: SceneOptions) {
     this.o = o
     this.renderer = o.renderer
-    this.world = createWorld({ phone: o.phone, reduced: o.reduced })
+    this.world = createWorld({ phone: o.phone, reduced: o.reduced, clock: o.clock })
     this.renderer.onRestored = () => { this.labels.clear(); this.drawLabels(); this.render() }
   }
 
