@@ -300,6 +300,8 @@ _CHESS_FIELDS: dict[str, tuple[str, ...]] = {
     "flag": ("elapsed_ms",),
     "play_card": ("index", "squares"),
     "choose": ("index",),
+    "ask_card": ("pay",),
+    "take_card": ("index",),
 }
 
 
@@ -313,6 +315,9 @@ def _chess_to_json(action: ChessAction) -> dict[str, Any]:
         elif name == "squares":
             if action.squares:  # most cards ask for none
                 out["squares"] = [square_name(sq) for sq in action.squares]
+        elif name == "pay":
+            if action.pay != "debt":
+                out["pay"] = action.pay
         else:
             out[name] = getattr(action, name)
     return out
@@ -343,6 +348,7 @@ def _chess_from_json(data: Mapping[str, Any]) -> ChessAction:
         squares=tuple(_square(name, "squares") for name in _stored(data, "squares", list))
         if "squares" in data
         else (),
+        pay=_stored(data, "pay", str) if "pay" in data else "debt",
         elapsed_ms=_stored(data, "elapsed_ms", int) if "elapsed_ms" in data else 0,
     )
 

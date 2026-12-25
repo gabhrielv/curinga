@@ -3,6 +3,7 @@ books hold at every step, whatever is played."""
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 
 import pytest
@@ -15,8 +16,11 @@ from app.engine.chess.board import uid_of
 from app.engine.chess.cards.base import square_of
 from app.engine.chess.movegen import exposed, in_check, keep_shields, legal_moves
 from app.engine.chess.rules import ChessRules
-from app.engine.chess.state import FOREVER, ChessState, Phase
+from app.engine.chess.state import FOREVER, Action, BossCard, ChessConfig, ChessState, Phase
 from app.engine.core.rng import Rng
+from app.engine.core.types import Transition
+from app.engine.events.modes import EventsMode
+from app.engine.house import Duel, HouseTerms
 from tests.unit.engine.chess_helpers import chaos_match, random_step
 
 R = ChessRules()
@@ -143,3 +147,70 @@ def test_every_card_is_met_in_the_random_matches() -> None:
     assert {card_id for card_id, table in played if table} == {
         card.id for card in R.turns.deck if card.board
     }
+
+
+# ------------------------------------------------------------------ a run's fight
+BOSSES = {
+    "none": None,
+    "gravedigger": BossCard("chess.lava", 6, "king"),
+    "ice_queen": BossCard("chess.ice", 8, "best"),
+    "grandmaster": BossCard("chess.fog", 10),
+}
+
+
+def step_in_a_duel(state: ChessState, rng: Rng) -> Transition[ChessState]:
+    """Anything at random, the house's cards and the takeback of the player's included."""
+    seat = R.seat_to_move(state)
+    legal = R.legal_actions(state, seat)
+    if "take_card" in legal:
+        if "swap_cards" in legal and rng.randbelow(2):
+            return R.apply(state, Action("swap_cards", seat))
+        return R.apply(state, Action("take_card", seat, index=rng.randbelow(2)))
+    if "ask_card" in legal and rng.randbelow(4) == 0:
+        return R.apply(state, Action("ask_card", seat))
+    if "takeback" in legal and rng.randbelow(12) == 0:
+        return R.apply(state, Action("takeback", seat))
+    return random_step(R, state, rng)
+
+
+@pytest.mark.parametrize("boss", BOSSES)
+def test_a_duel_keeps_the_golden_rule_and_the_account(boss: str) -> None:
+    """40 fights under each boss's rule: nothing raises, no side is left in check by its own
+    turn's end, the ruler only goes up, and the boss's card does come."""
+    came = 0
+    for n in range(40):
+        seed = n.to_bytes(16, "big")
+        rng = Rng.from_seed(seed, "test")
+        terms = HouseTerms(
+            debt=rng.randbelow(50) * 1000,
+            limit=60_000,
+            base=500,
+            swaps=rng.randbelow(3),
+            returns=rng.randbelow(2),
+            gifts=rng.randbelow(2),
+        )
+        me, foe_cards = rng.randbelow(2), rng.randbelow(4)
+        config = ChessConfig(
+            events_mode=EventsMode.RANDOM,
+            takeback_seats=(me,) if boss != "grandmaster" else (),
+            duel=Duel(me, terms, foe_cards, rng.randbelow(foe_cards + 1), n % 2 == 1),
+            boss_card=BOSSES[boss],
+        )
+        state = R.setup(config, seed)
+        steps = 0
+        for _ in range(STEPS):
+            if state.phase is not Phase.PLAYING:
+                break
+            state = step_in_a_duel(state, rng).state
+            assert not exposed(state.pos)
+            assert state.house is not None
+            assert steps <= state.house.steps <= 10 and 0 <= state.house.debt <= 60_000
+            steps = state.house.steps
+            assert len(state.hands[1 - me]) <= 3 and len(state.hands[me]) <= 4
+            assert state.phase is not Phase.PLAYING or legal_moves(state.pos) or R.saving(state)
+            theirs = json.dumps(R.view(state, 1 - me))
+            assert '"house"' not in theirs
+        assert all(play.seat is not None for play in state.plays)
+        rule = BOSSES[boss]
+        came += rule is not None and state.boss_at > rule.every
+    assert boss == "none" or came > 10

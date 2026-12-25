@@ -9,7 +9,8 @@ from dataclasses import replace
 
 from app.engine.chess.board import BLACK, KINDS, WHITE, color_of, kind_of, square_name, uid_of
 from app.engine.chess.cards import CHESS_DECK, ChessCard, Need, Step
-from app.engine.chess.cards.base import drop, update
+from app.engine.chess.cards.base import Glance, drop, update
+from app.engine.chess.cards.ground import near, open_squares
 from app.engine.chess.movegen import Move, burn, exposed, in_check, keep_shields, legal_moves
 from app.engine.chess.state import FOREVER, CardPlay, ChessState, Effect, Offer
 from app.engine.core.rng import Rng
@@ -82,7 +83,10 @@ class Turns:
 
     def blocked(self, state: ChessState, seat: SeatId, index: int) -> str | None:
         """Why the seat's card cannot be played now, by code; None when it can."""
-        card_id = state.hands[seat][index]
+        return self.refusal(state, seat, state.hands[seat][index])
+
+    def refusal(self, state: ChessState, seat: SeatId, card_id: str) -> str | None:
+        """The same for any card, held or not."""
         card = self.card(card_id)
         if self.seat_to_move(state) != seat:
             return "not_your_turn"
@@ -94,6 +98,15 @@ class Turns:
             return "only_a_save"
         if card.id in state.played:
             return "same_card"
+        taken = self._taken(state, card, seat)
+        if taken is not None:
+            return taken
+        if not self._need(state, seat, card_id).possible:
+            return "no_choice"
+        return card.blocked(state, seat)
+
+    def _taken(self, state: ChessState, card: ChessCard, seat: SeatId) -> str | None:
+        """What is on the table already that this card cannot join, by code."""
         if not card.at_once and self.announced(state):
             return "announced"
         live = self.live(state)
@@ -102,9 +115,7 @@ class Turns:
         # a card both sides feel is on for both; the others count by player
         if any(e.card_id == card.id and (not card.at_once or e.owner == seat) for e in live):
             return "already_on"
-        if not self._need(state, seat, card_id).possible:
-            return "no_choice"
-        return card.blocked(state, seat)
+        return None
 
     def rescue(self, state: ChessState) -> bool:
         """Can the side to move still leave its checkmate with a card of its hand?"""
@@ -206,8 +217,9 @@ class Turns:
     # ------------------------------------------------------------------- the turn begins
     def begin_turn(self, state: ChessState) -> Step:
         """The other side takes its turn, in this order (wave 1 spec §12.3): what has run out
-        ends, the live Lava burns this side's pieces, what this side announced starts; and on
-        white's turn the table may draw a card and both hands may get one."""
+        ends, the live Lava burns this side's pieces, what this side announced starts; a boss's own
+        card comes on its turn; and on white's turn the table may draw a card and both hands may
+        get one."""
         state = replace(state, turns=state.turns + 1, played=())
         facts: list[Fact] = []
         for effect in state.effects:
@@ -221,6 +233,8 @@ class Turns:
                 state, more = self._start(state, effect)
                 facts += more
         state = self._settle(state)
+        state, more = self._boss_rule(state)
+        facts += more
         if state.pos.turn == WHITE and state.config.events_mode is not EventsMode.OFF:
             state, more = self._draw(state)
             facts += more
@@ -255,13 +269,19 @@ class Turns:
     # --------------------------------------------------------------- where cards come from
     def deal(self, state: ChessState, count: int = 1) -> Step:
         """``count`` cards to each side, white's first, by rarity and never one the hand already
-        holds; a card past the most a hand holds is lost."""
+        holds; a card past the most a hand holds is lost. In a duel the player's cards come from
+        the house alone, and only a boss is dealt more."""
+        duel = state.config.duel
+        if duel is not None and not duel.foe_deals:
+            return state, ()
         rng = Rng.from_state(state.deal_rng)
         hands = list(state.hands)
         facts: list[Fact] = []
         for _ in range(count):
             for color in (WHITE, BLACK):
                 seat = state.colors.index(color)
+                if duel is not None and seat == duel.seat:
+                    continue
                 held = {base_id(card_id) for card_id in hands[seat]}
                 choices = [card for card in self.deck if card.id not in held]
                 kept = len(hands[seat]) < HAND_MOST and bool(choices)
@@ -274,9 +294,10 @@ class Turns:
         """The table's own card: only one that changes the board for both, with one move of
         warning for each side, none while another is on, and never the same twice running. It
         waits for the Fog too: it draws near the fight, which would tell where the hidden
-        pieces are."""
+        pieces are. In a duel it draws nothing."""
         on = any(self.card(e.card_id).board for e in state.effects)
-        if state.pos.fullmove <= TABLE_QUIET or on or state.veils:
+        quiet = state.pos.fullmove <= TABLE_QUIET or state.config.duel is not None
+        if quiet or on or state.veils:
             return state, ()
         rng = Rng.from_state(state.events_rng)
         steps = state.chaos_steps + 1
@@ -294,6 +315,43 @@ class Turns:
         card, squares = found
         state = replace(state, chaos_steps=0, last_drawn=card.id)
         return self._enter(state, card, None, state.turns + 2, squares)
+
+    # ------------------------------------------------------------- a boss's own card
+    def _boss_rule(self, state: ChessState) -> Step:
+        """The card a boss brings every so many moves, at the start of its turn (F4 spec §7). It
+        obeys the table like any other and waits for the boss's next turn while it cannot come;
+        one that covers squares waits for the Fog too, as the table's own do."""
+        rule, duel = state.config.boss_card, state.config.duel
+        if rule is None or duel is None or state.pos.fullmove < state.boss_at:
+            return state, ()
+        boss, card = 1 - duel.seat, self.card(rule.card_id)
+        if self.seat_to_move(state) != boss or self._taken(state, card, boss) is not None:
+            return state, ()
+        if (card.board and state.veils) or not legal_moves(state.pos):
+            return state, ()
+        rng = Rng.from_state(state.events_rng)
+        squares = self._boss_squares(state, card, boss, rng)
+        if squares is None:
+            return state, ()
+        coming = (state.pos.fullmove // rule.every + 1) * rule.every
+        state = replace(state, boss_at=coming, events_rng=rng.snapshot())
+        at = state.turns if card.at_once else state.turns + 2
+        return self._enter(state, card, boss, at, squares)
+
+    def _boss_squares(
+        self, state: ChessState, card: ChessCard, boss: SeatId, rng: Rng
+    ) -> tuple[int, ...] | None:
+        rule, mine = state.config.boss_card, state.colors[1 - boss]
+        assert rule is not None
+        if rule.where == "king":
+            king = state.pos.kings[mine]
+            beside = [sq for sq in open_squares(state, beside=mine) if near(sq, king)]
+            return (beside[rng.randbelow(len(beside))],) if beside else None
+        if rule.where == "best":
+            need = card.need(state, boss, False)
+            wish = card.reads(Glance(state.pos, state.colors[boss]), need)
+            return wish.squares if need.possible and wish is not None else None
+        return card.draw(state, rng)
 
 
 def pick(rng: Rng, cards: Sequence[ChessCard]) -> ChessCard:

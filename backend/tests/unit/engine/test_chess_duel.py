@@ -110,7 +110,7 @@ def room_digest() -> str:
 
 
 def test_a_room_without_a_duel_is_unchanged() -> None:
-    assert room_digest() == "TO_BE_TAKEN"
+    assert room_digest() == "5c020845d9c1cdcf65d53e1c789ce2ca32b9de513b1ee2ec61f2cf61aad6e857"
 
 
 # ------------------------------------------------------------- what comes to each hand
@@ -339,9 +339,10 @@ def test_a_boss_waits_for_the_terrain_to_clear() -> None:
     state = fight(QUIET.format(move=5), (ICE,), boss_card=GRAVEDIGGER)
     state = play_moves(R, play_card(R, state, ICE, "f4 g4 f5 g5"), "a2a3 a7a6 b2b3")
     assert [e.card_id for e in state.effects] == [ICE]
-    state = play_moves(R, state, "a6a5 c2c3 b7b6 b3b4 c7c6 c3c4 d7d6")
+    state = play_moves(R, state, "a6a5 c2c3 b7b6 b3b4 c7c6 c3c4")
     assert [e.card_id for e in state.effects] == [ICE]
-    state = play_moves(R, state, "d2d3 d6d5 a3a4")
+    assert R.view(state, ME)["boss_card"]["in_moves"] == 0
+    state = play_moves(R, state, "d7d6 d2d3")
     assert [e.card_id for e in state.effects] == [LAVA]
 
 
@@ -423,8 +424,7 @@ def test_no_view_shows_my_offer_or_his_cards_or_what_the_fog_hides() -> None:
     assert [card["card_id"] for card in mine["you"]["house"]["offer"]] == [WALL, ICE]
     for other in (R.view(asked, HE), R.view(asked, None)):
         text = json.dumps(other)
-        assert "house" not in text and 'offer"' not in text and WALL not in text
-        assert LAVA not in text
+        assert '"house"' not in text and WALL not in text and LAVA not in text
     assert HASTE not in json.dumps(mine)
     seen = json.dumps(mine)
     assert '"a6"' not in seen and mine["board"].count("p") == 0

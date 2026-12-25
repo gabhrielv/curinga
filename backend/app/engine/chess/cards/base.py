@@ -70,6 +70,25 @@ class Reading(Protocol):
         """How much more the best move is worth with the card played on these squares."""
 
 
+@dataclass(slots=True)
+class Glance:
+    """A ``Reading`` of the board as it stands, with no search: enough for a card that only
+    weighs squares."""
+
+    pos: Position
+    color: int
+    up: bool = False
+
+    def best(self) -> int:
+        return 0
+
+    def move(self) -> Move | None:
+        return None
+
+    def gain(self, card: ChessCard, squares: tuple[int, ...]) -> int:
+        return 0
+
+
 class ChessCard:
     id: ClassVar[str]
     rarity: ClassVar[Rarity]

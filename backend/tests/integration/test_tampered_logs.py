@@ -68,7 +68,8 @@ def test_an_old_21_play_card_without_choice_decodes() -> None:
 
 
 @pytest.mark.parametrize(
-    ("game", "action_type"), [(BLACKJACK, BlackjackAction), (POKER, PokerAction)]
+    ("game", "action_type"),
+    [(BLACKJACK, BlackjackAction), (POKER, PokerAction), (CHESS, ChessAction)],
 )
 def test_what_a_run_asks_the_house_for_is_stored(game: Any, action_type: Any) -> None:
     """An ask says how it was paid only when Fichas paid it; the card kept is its index."""
