@@ -267,7 +267,8 @@ Ficam para depois (§14). As regras aprovadas em 08/10/2026 estão no histórico
 | Clube | nunca | | 1.700 | 5.000 |
 | Forte | nunca | | 2.100 | 16.000, uns 2 s |
 
-- **O erro:** a sorte (fluxo `bots`) diz se o lance é um erro e quanto ele joga fora, de nada até o teto do nível; a nossa IA joga o lance mais perto disso. Vale em toda posição, com ou sem caos. Se qualquer outro lance custa mais que o teto, como não retomar uma dama, o nível joga o certo. Um erro pode deixar passar um mate.
+- **O erro:** a sorte (fluxo `bots`) diz se o lance é um erro e quanto ele joga fora, de nada até o teto do nível; a nossa IA joga o lance mais perto disso. Vale em toda posição, com ou sem caos. Se qualquer outro lance custa mais que o teto, como não retomar uma dama, o nível joga o certo. Um erro pode deixar passar um mate. Antes de escolher, todo nível olha cada lance ao menos uma vez, por menor que seja o orçamento dele.
+- **Medido em 25/12/2026:** o Casual fica uns 230 pontos abaixo do Stockfish mais fraco (perto de 1.090), e o Iniciante uns 440 abaixo do Casual (perto de 650).
 - **Para mudar um nível:** edite a linha dele e rode `uv run python scripts/calibrate_chess.py <nível>` (cerca de um minuto, fora do CI). O script põe o nível, como ele joga no servidor, contra o de baixo, contra outro nível ou contra uma força do Stockfish, e diz quantos pontos os separam e quanto tempo leva um lance. Um teste cobra que cada nível seja pelo menos tão bom quanto o anterior em todos os números.
 - **A run solo usa os mesmos níveis** nos rivais: depois de mudar um, meça de novo as chances do xadrez dela (`scripts/run_odds.py`).
 
