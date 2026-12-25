@@ -1219,5 +1219,572 @@
       "name": "Almost mate",
       "line": "Only {{card}} saves the king"
     }
+  },
+  "run": {
+    "creditors": {
+      "casa": {
+        "name": "The House",
+        "to": "the House",
+        "line": "The standard run."
+      },
+      "banco": {
+        "name": "The Bank",
+        "to": "the Bank",
+        "line": "Plenty of credit, few deals."
+      },
+      "sociedade": {
+        "name": "The Society",
+        "to": "the Society",
+        "line": "Plenty of deals, little credit."
+      },
+      "agiota": {
+        "name": "The Loan Shark",
+        "to": "the Loan Shark",
+        "line": "Endless deals, dearer cards."
+      }
+    },
+    "benefits": {
+      "first_free": {
+        "name": "First one's on the house",
+        "text": "The 1st card asked in each fight is free."
+      },
+      "running_tab": {
+        "name": "Running tab",
+        "text": "The 2nd card asked in each fight costs the same as the 1st."
+      },
+      "long_menu": {
+        "name": "Longer menu",
+        "text": "When you ask, the house shows 3 cards instead of 2."
+      },
+      "second_look": {
+        "name": "Second round",
+        "text": "Once a fight, swap the cards shown for others."
+      },
+      "fine_taste": {
+        "name": "Expensive taste",
+        "text": "When you ask, rare and legendary cards show up twice as often."
+      },
+      "deep_pocket": {
+        "name": "Deep pocket",
+        "text": "You hold 1 more card."
+      },
+      "loyal_client": {
+        "name": "Loyal customer",
+        "text": "After every 6 cards asked in the run, the next one is free."
+      },
+      "couvert": {
+        "name": "Cover charge",
+        "text": "Every fight starts with 1 more common card in hand."
+      },
+      "late_night": {
+        "name": "Closing time",
+        "text": "After step 5 of the fight, asking costs half."
+      },
+      "encore": {
+        "name": "Encore",
+        "text": "The 1st card you play in each fight comes back to your hand."
+      },
+      "tight_rope": {
+        "name": "Noose",
+        "text": "Owing more than half the limit, the cards you ask for come upgraded."
+      },
+      "big_debtor": {
+        "name": "Big debtor",
+        "text": "Each step takes off 100 more for every 10,000 you owe."
+      },
+      "stretched_credit": {
+        "name": "Stretched credit",
+        "text": "The debt limit goes up by 5,000."
+      },
+      "straight_face": {
+        "name": "Straight face",
+        "text": "Owing more than half the limit, the 1st card asked in a fight is free."
+      },
+      "abyss": {
+        "name": "Edge of the abyss",
+        "text": "Owing more than 80% of the limit, asking costs half and the cards come upgraded."
+      },
+      "clean_name": {
+        "name": "Good name",
+        "text": "Starting a fight owing nothing gives you 2 free cards to ask for."
+      },
+      "on_time": {
+        "name": "Pays on time",
+        "text": "Winning without asking for a card takes off 5,000 more."
+      },
+      "small_change": {
+        "name": "Small change",
+        "text": "What a win would take off below zero becomes Chips, a quarter of it."
+      },
+      "interest": {
+        "name": "Interest earned",
+        "text": "Winning pays 500 more Chips for every 10,000 of free limit."
+      },
+      "wide_step": {
+        "name": "Long stride",
+        "text": "Each step takes off 200 more."
+      },
+      "halfway": {
+        "name": "Halfway there",
+        "text": "Step 5 takes off 2,000 more."
+      },
+      "momentum": {
+        "name": "Momentum",
+        "text": "A step taken in the same round, hand or move you played a card in takes off double."
+      },
+      "head_start": {
+        "name": "Head start",
+        "text": "Every fight starts with 1 step already taken."
+      },
+      "final_stretch": {
+        "name": "Final stretch",
+        "text": "Steps 8, 9 and 10 take off double."
+      },
+      "tip": {
+        "name": "Tip",
+        "text": "Winning pays 1,000 more Chips."
+      },
+      "coupon": {
+        "name": "Coupon",
+        "text": "The shop costs 10% less."
+      },
+      "strongbox": {
+        "name": "Strongbox",
+        "text": "On entering a shop you earn 10% of the Chips you keep, up to 3,000."
+      },
+      "shop_window": {
+        "name": "Shop window",
+        "text": "The shop shows 1 more deal."
+      },
+      "cash_desk": {
+        "name": "Pay at the desk",
+        "text": "You may pay for the cards you ask for in Chips instead of owing them."
+      },
+      "thick_skin": {
+        "name": "Thick skin",
+        "text": "The 1st defeat of each act adds only half."
+      },
+      "comeback": {
+        "name": "Rematch",
+        "text": "After a defeat, the next fight gives you 2 free cards to ask for."
+      },
+      "consolation": {
+        "name": "Consolation prize",
+        "text": "Losing pays 2,000 Chips."
+      },
+      "fresh_start": {
+        "name": "Fresh start",
+        "text": "Once a run, replay a common or elite fight you lost, as if it never happened."
+      },
+      "magnifier": {
+        "name": "Magnifier",
+        "text": "The ? shows the event's name before you go in."
+      },
+      "shortcut": {
+        "name": "Shortcut",
+        "text": "Once an act, climb to a stop that is not joined to yours."
+      },
+      "good_bed": {
+        "name": "Good bed",
+        "text": "A rest takes off 5,000 more."
+      },
+      "smooth_talk": {
+        "name": "Smooth talk",
+        "text": "When negotiating, you see 4 benefits instead of 3."
+      },
+      "collector": {
+        "name": "Collector",
+        "text": "Each deal of yours takes off 300 more in every win."
+      },
+      "creative_books": {
+        "name": "Creative accounting",
+        "text": "Each off-the-books deal takes off 1,500 more in every win."
+      },
+      "tear_up": {
+        "name": "Tear it up",
+        "text": "Breaking a deal takes off 6,000."
+      }
+    },
+    "prices": {
+      "card_1_dearer": "The 1st card asked in each fight costs 500 more.",
+      "card_3_dearer": "The 3rd card asked in each fight costs 1,000 more.",
+      "card_5_dearer": "From the 5th card asked on, each one costs 1,000 more.",
+      "fewer_rares": "When you ask, rare cards show up a quarter less.",
+      "first_common": "The 1st offer of each fight has only common cards.",
+      "cards_left": "Each card left in hand at the end of a fight adds 500 to the debt.",
+      "step_1_nothing": "The 1st step of each fight takes nothing off.",
+      "step_10_nothing": "The last step of each fight takes nothing off.",
+      "middle_steps": "Steps 4, 5 and 6 take off 300 less.",
+      "loss_1500": "Losing adds 1,500 more to the debt.",
+      "loss_elite_4000": "Losing to an elite adds 4,000 more to the debt.",
+      "loss_shop": "After a defeat, the next shop charges 20% more.",
+      "limit_1500": "The debt limit goes down by 1,500.",
+      "fight_500": "Every fight starts with 500 more of debt.",
+      "act_2000": "Each act starts with 2,000 of debt.",
+      "boss_2000": "Reaching the boss adds 2,000 to the debt.",
+      "event_500": "Each ? adds 500 to the debt.",
+      "win_1000": "Winning pays 1,000 Chips less.",
+      "win_elite_2000": "Beating an elite pays 2,000 Chips less.",
+      "win_unasked_1500": "Winning without asking for a card pays 1,500 Chips less.",
+      "shop_10": "The shop charges 10% more.",
+      "shop_fewer": "The shop shows 1 deal fewer.",
+      "rest_2000": "A rest takes off 2,000 less.",
+      "styles_2000": "Styles cost 2,000 Chips more.",
+      "break_3000": "Breaking this deal costs 3,000 Chips."
+    },
+    "styles": {
+      "cash": {
+        "name": "Cash down",
+        "text": "Every win takes off 2,000 more."
+      },
+      "clean": {
+        "name": "Nothing in return",
+        "text": "It asks for nothing in return."
+      },
+      "guarantor": {
+        "name": "With a guarantor",
+        "text": "It saves you once from the defeat that would end the run, and the deal is lost."
+      },
+      "aside": {
+        "name": "Off the books",
+        "text": "It takes no slot."
+      }
+    },
+    "waiting": {
+      "two_free": "The next fight gives you 2 free cards to ask for.",
+      "foe_card": "The next opponent has 1 more card.",
+      "blind_bet": "Winning the next fight brings a deal; losing adds double.",
+      "dear_shop": "The next shop charges 20% more."
+    },
+    "events": {
+      "tired_dealer": {
+        "name": "The tired dealer",
+        "text": "They want to go home before the last deck, and leave the drawer open.",
+        "choices": {
+          "take": {
+            "name": "Accept",
+            "text": "+{{fichas}} Chips, and the next opponent has 1 more card."
+          },
+          "leave": {
+            "name": "Leave",
+            "text": "Nothing happens."
+          }
+        }
+      },
+      "dice": {
+        "name": "The dice table",
+        "text": "Two bone dice, a leather cup and a man who does not ask your name.",
+        "choices": {
+          "bet": {
+            "name": "Bet {{fichas}} Chips",
+            "text": "Half the time, it comes back doubled."
+          },
+          "leave": {
+            "name": "Leave",
+            "text": "Nothing happens."
+          }
+        }
+      },
+      "loan": {
+        "name": "The loan",
+        "text": "The bills are already counted. Only your name is missing.",
+        "choices": {
+          "take": {
+            "name": "Accept",
+            "text": "+{{fichas}} Chips and +{{debt}} of debt."
+          },
+          "leave": {
+            "name": "Refuse",
+            "text": "Nothing happens."
+          }
+        }
+      },
+      "accountant": {
+        "name": "The accountant",
+        "text": "He reads your account upside down and has already found a mistake in your favour.",
+        "choices": {
+          "pay": {
+            "name": "Pay {{fichas}} Chips",
+            "text": "Takes {{debt}} off the debt."
+          },
+          "leave": {
+            "name": "Leave",
+            "text": "Nothing happens."
+          }
+        }
+      },
+      "drawer": {
+        "name": "The forgotten drawer",
+        "text": "The key was left in the lock. Inside, blank contracts that already bear the house's seal.",
+        "choices": {
+          "common": {
+            "name": "Take a common one",
+            "text": "Negotiate a common deal."
+          },
+          "rare": {
+            "name": "Take a rare one",
+            "text": "Negotiate a rare deal, and +{{debt}} of debt."
+          },
+          "leave": {
+            "name": "Leave",
+            "text": "Nothing happens."
+          }
+        }
+      },
+      "collector": {
+        "name": "The seal collector",
+        "text": "He opens a case of seals and points at one of yours.",
+        "choices": {
+          "trade": {
+            "name": "Trade a deal",
+            "text": "Give one of yours for another, one rarity up."
+          },
+          "leave": {
+            "name": "Leave",
+            "text": "Nothing happens."
+          }
+        }
+      },
+      "mirror": {
+        "name": "The mirror",
+        "text": "In the reflection, the seal is on another contract.",
+        "choices": {
+          "pass": {
+            "name": "Hold them together",
+            "text": "Move the style of one of your deals to another."
+          },
+          "leave": {
+            "name": "Leave",
+            "text": "Nothing happens."
+          }
+        }
+      },
+      "safe": {
+        "name": "The safe",
+        "text": "The door is ajar. The book beside it notes who touches it.",
+        "choices": {
+          "take": {
+            "name": "Fill your pockets",
+            "text": "+{{fichas}} Chips and +{{debt}} of debt."
+          },
+          "leave": {
+            "name": "Leave",
+            "text": "Nothing happens."
+          }
+        }
+      },
+      "inspector": {
+        "name": "The inspector",
+        "text": "They do not sit down. They want to see your contracts, one by one.",
+        "choices": {
+          "lose": {
+            "name": "Hand one over",
+            "text": "Lose a deal drawn at random."
+          },
+          "pay": {
+            "name": "Pay {{fichas}} Chips",
+            "text": "They go away."
+          }
+        }
+      },
+      "blind_bet": {
+        "name": "The blind man's bet",
+        "text": "He smiles before he hears your answer.",
+        "choices": {
+          "take": {
+            "name": "Bet",
+            "text": "Winning the next fight brings a deal; losing adds double."
+          },
+          "leave": {
+            "name": "Refuse",
+            "text": "Nothing happens."
+          }
+        }
+      },
+      "altar": {
+        "name": "The altar",
+        "text": "A candle, a contract signed by somebody else and room for your name below.",
+        "choices": {
+          "sign": {
+            "name": "Sign below",
+            "text": "A rare deal with nothing in return, and +{{debt}} of debt."
+          },
+          "leave": {
+            "name": "Leave",
+            "text": "Nothing happens."
+          }
+        }
+      },
+      "fountain": {
+        "name": "The fountain",
+        "text": "The water runs over the coins of those who came before.",
+        "choices": {
+          "drink": {
+            "name": "Drink",
+            "text": "Takes {{debt}} off the debt."
+          },
+          "wash": {
+            "name": "Wash a contract",
+            "text": "Clears what one deal asks in return, and +{{debt}} of debt."
+          },
+          "leave": {
+            "name": "Leave",
+            "text": "Nothing happens."
+          }
+        }
+      },
+      "peddler": {
+        "name": "The peddler",
+        "text": "The case snaps open. They show only one, and the price is already down.",
+        "choices": {
+          "buy": {
+            "name": "Buy",
+            "text": "A deal drawn at random, at half price."
+          },
+          "leave": {
+            "name": "Leave",
+            "text": "Nothing happens."
+          }
+        }
+      },
+      "torn_map": {
+        "name": "The torn map",
+        "text": "Half of the casino's floor plan, with pencil notes.",
+        "choices": {
+          "read": {
+            "name": "Read it",
+            "text": "Shows the name of every ? in the act."
+          },
+          "sell": {
+            "name": "Sell it",
+            "text": "+{{fichas}} Chips."
+          }
+        }
+      },
+      "wandering_teller": {
+        "name": "The wandering fortune teller",
+        "text": "She turns up the next boss's card and asks if you want another.",
+        "choices": {
+          "swap": {
+            "name": "Ask for another",
+            "text": "Swaps the next act's boss for another."
+          },
+          "leave": {
+            "name": "Leave",
+            "text": "Nothing happens."
+          }
+        }
+      }
+    },
+    "bosses": {
+      "iron_dealer": {
+        "name": "The Iron Dealer",
+        "rule": "The minimum bet doubles every 3 rounds."
+      },
+      "fortune_teller": {
+        "name": "The Fortune Teller",
+        "rule": "Every 3 hands, she sees one of your cards."
+      },
+      "gravedigger": {
+        "name": "The Gravedigger",
+        "rule": "Every 6 moves, an empty square beside your king turns to Lava, announced a move ahead."
+      },
+      "landlady": {
+        "name": "The Landlady",
+        "rule": "The dealer stands on 18 instead of 17."
+      },
+      "baron": {
+        "name": "The Baron",
+        "rule": "Each card you ask the house for gives him one too."
+      },
+      "ice_queen": {
+        "name": "The Ice Queen",
+        "rule": "Every 8 moves, Ice is announced on the squares that help her most."
+      },
+      "illusionist": {
+        "name": "The Illusionist",
+        "rule": "Every 2 rounds, the table's limit becomes 19 or 25, announced a round ahead."
+      },
+      "magnate": {
+        "name": "The Magnate",
+        "rule": "The blinds go up every 5 hands instead of 10."
+      },
+      "grandmaster": {
+        "name": "The Grandmaster",
+        "rule": "No takebacks. Every 10 moves, the Fog covers your side."
+      }
+    },
+    "foes": {
+      "blackjack": {
+        "cautious": {
+          "name": "The Cautious One",
+          "how": "Bets little, from start to finish."
+        },
+        "watchful": {
+          "name": "The Watchful One",
+          "how": "In the last round, bets to turn it around."
+        },
+        "sharp": {
+          "name": "The Sharp One",
+          "how": "Holds a lead, and covers the gap when behind."
+        }
+      },
+      "poker": {
+        "rock": {
+          "name": "The Rock",
+          "how": "Plays few hands, and nearly always good ones."
+        },
+        "maniac": {
+          "name": "The Maniac",
+          "how": "Raises with anything."
+        },
+        "fisher": {
+          "name": "The Fisher",
+          "how": "Calls to see."
+        }
+      },
+      "chess": {
+        "beginner": {
+          "name": "The Apprentice",
+          "how": "Beginner AI: makes plenty of mistakes."
+        },
+        "casual": {
+          "name": "The Partner",
+          "how": "Casual AI: slips now and then."
+        },
+        "club": {
+          "name": "The Master",
+          "how": "Club AI."
+        },
+        "strong": {
+          "name": "The Champion",
+          "how": "Strong AI."
+        }
+      }
+    },
+    "ascension": {
+      "a1": "Elites have 1 more card.",
+      "a2": "Harder fights from the 1st act.",
+      "a3": "The shop charges 20% more.",
+      "a4": "Losing adds 3,000 more to the debt.",
+      "a5": "You hold 1 card fewer.",
+      "a6": "Fewer rests on the map.",
+      "a7": "Bosses start with 1 more card, and one of them is upgraded.",
+      "a8": "The shop has 1 deal fewer.",
+      "a9": "When negotiating, you see 1 benefit fewer.",
+      "a10": "The debt limit drops by 20%."
+    },
+    "complications": {
+      "foe_cards": "Common opponents and elites have 1 more card.",
+      "limit": "The debt limit goes down by 3,000.",
+      "fewer_fichas": "You earn 25% fewer Chips.",
+      "dear_shop": "The shop charges 15% more.",
+      "early_elites": "There are elites from the 2nd floor.",
+      "boss_cards": "Bosses have 1 more card.",
+      "no_styles": "A rest sells no styles.",
+      "deal_off": "Each act, one of your deals is switched off.",
+      "harder": "Fights get harder still.",
+      "no_blessing": "The run starts without a courtesy."
+    }
   }
 }

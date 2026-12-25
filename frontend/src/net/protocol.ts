@@ -488,6 +488,139 @@ export interface MatchResult {
   data: Record<string, unknown>
 }
 
+/* ------------------------------------------------------------------ the solo run (F4) */
+
+/** The account of a run's fight (`you.house`): what I owe, the ruler and the cards I can ask for. */
+export interface HouseView {
+  debt: number
+  limit: number
+  /** What the next card costs; 0 when it is free. */
+  price: number
+  /** Cards asked for in this fight. */
+  asked: number
+  /** Steps of the ruler already paid, of 10. */
+  steps: number
+  /** Unplayed chaos cards I may hold. */
+  hold: number
+  /** Why I cannot ask for a card now; null when I can. */
+  why_not: 'offer' | 'full' | 'limit' | 'none' | 'turn' | null
+  pay: ('debt' | 'fichas')[]
+  /** Fichas that may pay for a card; null when only the debt does. */
+  purse: number | null
+  offer: { card_id: string; playable: boolean }[]
+  can_swap: boolean
+}
+
+export type StopKind = 'fight' | 'elite' | 'boss' | 'event' | 'shop' | 'rest'
+
+/** A stop of the act's map. */
+export interface RunStop {
+  id: string
+  floor: number
+  column: number
+  kind: StopKind
+  game: Game | null
+  /** Its event, once opened or seen through the Lupa. */
+  event: string | null
+  to: string[]
+  foes: { name: string; style: string }[] | null
+  foe_cards: number
+}
+
+export interface RunDeal {
+  uid: number
+  benefit: string
+  price: string | null
+  style: string | null
+  off: boolean
+  /** Fichas to break it. */
+  break_cost: number
+}
+
+export type RunActionKind =
+  | 'bless' | 'benefit' | 'price' | 'sign' | 'accept' | 'decline' | 'break' | 'go' | 'choose' | 'buy' | 'strip'
+  | 'soothe' | 'style' | 'share' | 'again' | 'leave' | 'pay'
+
+export interface RunAction {
+  kind: RunActionKind
+  index?: number
+  stop?: string
+  deal?: number
+  other?: number
+  style?: string
+  amount?: number
+}
+
+/** A deal being negotiated: the benefits on offer, then the prices for the one I chose. */
+export interface ContractPaper {
+  offers: string[] | null
+  benefit: string | null
+  prices: string[] | null
+  price: string | null
+  /** It asks for nothing in exchange. */
+  free: boolean
+  cost: number
+  debt: number
+  /** The deal of mine I give for it, by its uid. */
+  gives: number | null
+}
+export interface ShopPaper { stock: { benefit: string; cost: number; sold: boolean }[]; strip_cost: number; stripped: boolean }
+export interface RestPaper { used: boolean; soothe: number; styles: { style: string; cost: number }[] }
+export interface EventPaper {
+  event: string
+  choices: { id: string; fichas: number; debt: number }[]
+  /** The travelling seller's deal, and what it costs. */
+  benefit?: string | null
+  cost?: number
+}
+
+interface RunBase {
+  creditor: string
+  ascension: number
+  infinite: number
+  act: number
+  won: boolean
+  debt: number
+  limit: number
+  fichas: number
+  /** Null: as many as I want. */
+  slots: number | null
+  used: number
+  /** The rules of the Ascensão and of the Infinito in force. */
+  changes: string[]
+  deals: RunDeal[]
+  loyal: number
+  /** What the next fight or shop will owe. */
+  waiting: string[]
+  boss: { id: string; game: Game }
+  map: RunStop[]
+  path: string[]
+  /** The stops I may climb to now. */
+  open: string[]
+  /** What a defeat adds in this act. */
+  defeat: number
+  /** What each line of the last settlement did. */
+  settled: Record<string, number>
+  legal: RunAction[]
+  /** The most I can pay off now, in thousands. */
+  pay_max: number
+}
+
+/** A run as its player sees it: the paper on the desk goes with the phase. */
+export type RunView = RunBase & (
+  | { phase: 'blessing' | 'map' | 'fight' | 'over'; paper: Record<string, never> }
+  | { phase: 'deal'; paper: ContractPaper }
+  | { phase: 'shop'; paper: ShopPaper }
+  | { phase: 'rest'; paper: RestPaper }
+  | { phase: 'event'; paper: EventPaper }
+  | { phase: 'share'; paper: { fichas: number } }
+  /** What letting the defeat stand costs. */
+  | { phase: 'lost_fight'; paper: { debt: number; over: boolean } }
+)
+
+export interface RunSnapshot { id: string; version: number; commit: string; view: RunView }
+export interface RunResult { won: boolean; act: number; floor: number; debt: number }
+
 export type ServerMessage =
   | { type: 'room_state'; room: RoomState }
   | {
@@ -499,6 +632,8 @@ export type ServerMessage =
   | { type: 'match_over'; match_id: string; result: MatchResult; seed: string; commit: string }
   | { type: 'match_extras'; match_id: string; analysis: ChessAnalysis }
   | ({ type: 'error' } & { error: Record<string, { message: string }> })
+  | { type: 'run_view'; run: RunSnapshot }
+  | { type: 'run_over'; result: RunResult; seed: string; commit: string }
   | { type: 'pong' }
 
 export type ActionPayload = {
@@ -533,4 +668,6 @@ export type ClientMessage =
   | { type: 'pause_match' }
   | { type: 'resume_match' }
   | { type: 'close_room' }
+  | { type: 'join_run' }
+  | { type: 'run_action'; expected_version: number; action: RunAction }
   | { type: 'ping' }
