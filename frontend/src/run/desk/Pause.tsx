@@ -59,7 +59,7 @@ export function Leaver({ name, onLeave }: { name: string; onLeave: () => void })
 }
 
 /** Every deal of mine written out: what it gives, what it asks, how it came. */
-export function MyDeals({ view, onBack }: { view: RunView; onBack: () => void }) {
+function MyDeals({ view, onBack }: { view: RunView; onBack: () => void }) {
   const { t } = useWords()
   return (
     <Paper title={t('run.desk.pause.deals')} over onBack={onBack}>
