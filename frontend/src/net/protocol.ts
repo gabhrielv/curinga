@@ -525,6 +525,12 @@ export interface RunStop {
   to: string[]
   foes: { name: string; style: string }[] | null
   foe_cards: number
+  /** The Fichas the house gives for winning a fight or an elite: the least and the most. */
+  pays: [number, number] | null
+  /** What losing it adds to the debt. */
+  loss: number | null
+  /** What a rest takes off the debt. */
+  soothes: number | null
 }
 
 export interface RunDeal {
@@ -535,6 +541,20 @@ export interface RunDeal {
   off: boolean
   /** Fichas to break it. */
   break_cost: number
+}
+
+/** One line of a settlement: what moved the debt or the Fichas, and by how much. */
+export interface SettledLine { kind: string; amount: number; fichas: number; deal?: number; change?: string; promise?: string }
+export interface Settled {
+  stop: string
+  result: 'win' | 'draw' | 'lose'
+  asked: number
+  steps: number
+  /** The debt as the fight ended, and after every line. */
+  debt: number
+  after: number
+  fichas: number
+  lines: SettledLine[]
 }
 
 export type RunActionKind =
@@ -595,12 +615,14 @@ interface RunBase {
   boss: { id: string; game: Game }
   map: RunStop[]
   path: string[]
+  /** The stops of this act where I lost the fight. */
+  lost: string[]
   /** The stops I may climb to now. */
   open: string[]
   /** What a defeat adds in this act. */
   defeat: number
-  /** What each line of the last settlement did. */
-  settled: Record<string, number>
+  /** The last fight's account, in the order it is told; empty before the first. */
+  settled: Settled | Record<string, never>
   legal: RunAction[]
   /** The most I can pay off now, in thousands. */
   pay_max: number
