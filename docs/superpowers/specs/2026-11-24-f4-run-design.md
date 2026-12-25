@@ -63,7 +63,7 @@ A run é o modo solo do Curinga: um mapa de 3 atos com lutas de 21, poker e xadr
 | 17 | As cartas de caos **chegam sozinhas** durante a luta, de graça e sorteadas. Pedir à casa continua, como carta a mais. |
 | 18 | Na loja dá para **pagar menos negociando**: por inteiro, o acordo não pede nada em troca; por menos, pede. |
 
-**Palavras na tela:** "Você ganha" e "Em troca". A palavra "cláusula" não aparece no jogo.
+**Palavras na tela:** "Você ganha" e "Em troca"; **pedido** é a carta que se pede à casa, e carta, qualquer uma. A palavra "cláusula" não aparece no jogo.
 
 ## 3. A dívida
 
@@ -126,7 +126,7 @@ A dívida nunca fica abaixo de zero: o que sobraria se perde.
 | **A Casa** | 5 | 50.000 | nenhum: a run padrão |
 | **O Banco** | 3 | 60.000 | poucos acordos |
 | **A Sociedade** | 7 | 45.000 | você morre mais cedo |
-| **O Agiota** | sem limite | 50.000 | cada carta custa 50% a mais |
+| **O Agiota** | sem limite | 50.000 | cada pedido custa 50% a mais |
 
 Os quatro estão abertos desde o começo. Um credor novo é uma linha de dados (espaços, limite, contra).
 
@@ -148,28 +148,28 @@ Raridade: C comum, R rara, L lendária. **SP** = sem preço por natureza (10 das
 
 | Pedir cartas | | |
 |---|---|---|
-| Primeira por conta da casa | R | A 1ª carta de cada luta é de graça. |
-| Conta corrida | C | A 2ª carta de cada luta custa como a 1ª. |
-| Cardápio maior | C | A casa mostra 3 cartas em vez de 2. |
+| Primeira por conta da casa | R | O 1º pedido de cada luta é de graça. |
+| Conta corrida | C | O 2º pedido de cada luta custa como o 1º. |
+| Cardápio maior | C | Ao pedir, a casa mostra 3 cartas em vez de 2. |
 | Segunda rodada | C · SP | Uma vez por luta, troca as cartas mostradas por outras. |
 | Paladar caro | R | Raras e lendárias aparecem o dobro. |
 | Bolso fundo | C · SP | Você segura 1 carta a mais. |
-| Cliente fiel | R | A cada 6 cartas pedidas na run, a seguinte é de graça. |
-| Couvert | R | Toda luta começa com 1 carta comum na mão, sem custo. |
-| Fim de noite | R | Depois do 5º passo da régua, as cartas custam metade. |
+| Cliente fiel | R | A cada 6 pedidos na run, o seguinte é de graça. |
+| Couvert | R | Toda luta começa com mais 1 carta comum na mão. |
+| Fim de noite | R | Depois do 5º passo da régua, os pedidos custam metade. |
 | Bis | L | A 1ª carta que você joga em cada luta volta para a mão. |
 
 | Devendo muito | | |
 |---|---|---|
-| Corda no pescoço | R | Devendo mais da metade do limite, as cartas vêm melhoradas (+). |
+| Corda no pescoço | R | Devendo mais da metade do limite, os pedidos vêm melhorados (+). |
 | Grande devedor | R | Cada passo abate mais 100 a cada 10.000 que você deve. |
 | Crédito esticado | C · SP | O limite sobe 5.000. |
-| Cara de pau | C | Devendo mais da metade do limite, a 1ª carta da luta é de graça. |
-| À beira do abismo | L | Devendo mais de 80% do limite, as cartas custam metade e vêm melhoradas. |
+| Cara de pau | C | Devendo mais da metade do limite, o 1º pedido da luta é de graça. |
+| À beira do abismo | L | Devendo mais de 80% do limite, os pedidos custam metade e vêm melhorados. |
 
 | Devendo pouco | | |
 |---|---|---|
-| Nome limpo | R | Começar uma luta sem dever nada dá as 2 primeiras cartas de graça. |
+| Nome limpo | R | Começar uma luta sem dever nada dá 2 pedidos de graça. |
 | Pagador pontual | C | Vencer sem pedir carta abate mais 5.000. |
 | Troco | C · SP | O que a vitória abateria além de zero vira Fichas, um quarto do valor. |
 | Juros a favor | R | Vencer paga mais 500 Fichas a cada 10.000 de limite livre. |
@@ -188,12 +188,12 @@ Raridade: C comum, R rara, L lendária. **SP** = sem preço por natureza (10 das
 | Cupom | C · SP | A loja custa 10% menos. |
 | Cofre | R | Ao entrar numa loja, você ganha 10% das Fichas guardadas (até 3.000). |
 | Vitrine | C · SP | A loja mostra 1 acordo a mais. |
-| Pague no caixa | R | As cartas podem ser pagas com Fichas, em vez de virar dívida. |
+| Pague no caixa | R | Os pedidos podem ser pagos com Fichas, em vez de virar dívida. |
 
 | Derrota | | |
 |---|---|---|
 | Casca grossa | R | A 1ª derrota de cada ato soma só metade. |
-| Revanche | C | Depois de uma derrota, as 2 primeiras cartas da próxima luta são de graça. |
+| Revanche | C | Depois de uma derrota, a próxima luta dá 2 pedidos de graça. |
 | Prêmio de consolação | C · SP | Perder paga 2.000 Fichas. |
 | Recomeço | L | Uma vez por run, joga de novo uma luta comum ou de elite que perdeu, como se não tivesse acontecido. |
 
@@ -215,7 +215,7 @@ Um preço vale perto de **um quarto** da vantagem, custa em média no máximo un
 
 | Alavanca | Em troca |
 |---|---|
-| Cartas | A 1ª carta de cada luta custa mais 500 · A 3ª custa mais 1.000 · Da 5ª em diante custam mais 1.000 · Raras aparecem um quarto menos · A 1ª oferta de cada luta só tem comuns · Cada carta que sobra na mão no fim da luta soma 500 |
+| Cartas | O 1º pedido de cada luta custa mais 500 · O 3º custa mais 1.000 · Do 5º em diante custam mais 1.000 · Raras aparecem um quarto menos · A 1ª oferta de cada luta só tem comuns · Cada carta que sobra na mão no fim da luta soma 500 |
 | Régua | O 1º passo não abate nada · O último passo não abate nada · Os passos 4, 5 e 6 abatem 300 a menos |
 | Derrota | Perder soma mais 1.500 · Perder para uma elite soma mais 4.000 · Depois de uma derrota, a loja seguinte cobra 20% a mais |
 | Dívida | O limite cai 1.500 · Toda luta começa com mais 500 de dívida · Cada ato começa com 2.000 de dívida · Chegar ao boss soma 2.000 · Cada ❓ soma 500 |
