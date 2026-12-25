@@ -63,6 +63,7 @@ def render(run: RunState, legal: Sequence[RunAction]) -> View:
         "boss": {"id": boss.id, "game": boss.game},
         "map": [_stop(run, stop) for stop in run.stops],
         "path": list(run.path),
+        "lost": list(run.lost),
         "open": [*ways_on(run), *shortcuts(run)] if run.phase is RunPhase.MAP else [],
         "defeat": DEFEAT[run.act - 1],
         "settled": dict(run.settled),

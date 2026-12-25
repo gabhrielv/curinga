@@ -50,6 +50,22 @@ def test_the_view_hides() -> None:
             assert boss not in told  # the next acts keep their own
 
 
+def test_the_fights_i_lost_are_marked_until_the_act_ends() -> None:
+    run = fought(enter(on_the_way("poker", "chess", "blackjack")), "lose")
+    run = fought(enter(run), "win")
+    assert RULES.view(run)["lost"] == ["1-0"]
+    run = fought(enter(run), "lose")
+    assert RULES.view(run)["lost"] == ["1-0", "3-0"]
+    assert from_json(to_json(run)) == run
+    beaten = fought(enter(on_the_way(lost=("1-0",))))
+    assert RULES.view(beaten)["lost"] == ["1-0"]
+    assert (
+        RULES.view(do(do(beaten, "share", index=0), "decline"))["lost"] == []
+    )  # another act, another map
+    ended = fought(enter(on_the_way("poker", debt=50_000)), "lose")
+    assert ended.phase is RunPhase.OVER and RULES.view(ended)["lost"] == ["1-0"]
+
+
 def test_the_next_offers_are_nowhere() -> None:
     """The stock and the prices exist only once they are drawn, and are shown only once asked."""
     run = enter(on_the_way("shop", fichas=40_000))
