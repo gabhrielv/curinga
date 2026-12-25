@@ -19,11 +19,13 @@ export function CreditorFace({ creditor, emblem, before, after, foot }: FaceProp
       <p>{t('run.start.ask')}</p>
       <h1>{t(`run.creditors.${creditor}.name`)}</h1>
       <div className="desk-pick">{before ?? <span />}<img src={emblem} alt="" />{after ?? <span />}</div>
-      <dl role="group" aria-label={t('run.start.terms')}>
-        <dt>{t('run.start.limit')}</dt><dd className="desk-num">{money(terms.limit)}</dd>
-        <dt>{t('run.start.slots')}</dt><dd className="desk-num">{terms.slots ?? t('run.start.endless')}</dd>
-        <dt>{t('run.start.first')}</dt><dd className="desk-num">{money((FIRST_CARD * terms.card_percent) / 100)}</dd>
-      </dl>
+      <div role="group" aria-label={t('run.start.terms')}>
+        <dl>
+          <dt>{t('run.start.limit')}</dt><dd className="desk-num">{money(terms.limit)}</dd>
+          <dt>{t('run.start.slots')}</dt><dd className="desk-num">{terms.slots ?? t('run.start.endless')}</dd>
+          <dt>{t('run.start.first')}</dt><dd className="desk-num">{money((FIRST_CARD * terms.card_percent) / 100)}</dd>
+        </dl>
+      </div>
       <p>{t(`run.creditors.${creditor}.line`)}</p>
       {foot}
     </>

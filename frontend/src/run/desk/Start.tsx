@@ -34,6 +34,7 @@ export function Start({ open, onBegin, busy }: Props) {
   const top = rungOf(open)
   const [rung, setRung] = useState(top)
   const [choosing, setChoosing] = useState(false)
+  const terms = partsOf(rung)
 
   const pass = async (way: 1 | -1) => {
     if (passing.current || !cover.current) return
@@ -59,12 +60,12 @@ export function Start({ open, onBegin, busy }: Props) {
             <>
               {top > 0 && (
                 <button type="button" className="desk-hard" onClick={() => setChoosing(true)}>
-                  {level(...Object.values(partsOf(rung)) as [number, number])}
+                  {level(terms.ascension, terms.infinite)}
                   <svg className="desk-chevron" viewBox="0 0 10 17" aria-hidden="true"><path d="M2 2l6 6.5L2 15" /></svg>
                 </button>
               )}
               <button type="button" className="desk-plate" disabled={busy}
-                onClick={() => onBegin({ creditor: ready.creditor, ...partsOf(rung) })}>{t('run.start.open')}</button>
+                onClick={() => onBegin({ creditor: ready.creditor, ...terms })}>{t('run.start.open')}</button>
             </>
           )} />
       </Cover>

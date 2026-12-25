@@ -145,7 +145,7 @@
 .desk-inside { position: absolute; inset: 66px 52px 58px; display: flex; flex-direction: column; align-items: center; }
 .desk-cover h1 { font-family: var(--font-display); font-weight: 400; font-size: 40px; line-height: 1.02; text-shadow: 0 1px 0 rgba(0,0,0,.7), 0 -1px 0 rgba(255,240,200,.25); text-wrap: balance; }
 .desk-cover p { margin: 6px 0 0; font-size: 17px; line-height: 1.32; color: var(--color-leather-text); text-wrap: balance; }
-.desk-cover dl { margin: 6px 0 4px; display: grid; grid-template-columns: 1fr auto; gap: 8px 18px; width: 100%; text-align: left; font-size: 17px; line-height: normal; color: var(--color-leather-text); } .desk-cover dd { text-align: right; font-size: 22px; line-height: 1; color: var(--theme); }
+.desk-inside > [role="group"] { width: 100%; } .desk-cover dl { margin: 6px 0 4px; display: grid; grid-template-columns: 1fr auto; gap: 8px 18px; width: 100%; text-align: left; font-size: 17px; line-height: normal; color: var(--color-leather-text); } .desk-cover dd { text-align: right; font-size: 22px; line-height: 1; color: var(--theme); }
 .desk-pick { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; width: 100%; margin: auto 0; min-height: 0; } .desk-pick img { width: min(100%, max(96px, calc(100dvh - 540px))); justify-self: center; margin: -4px 0; }
 .desk-turn { width: 46px; height: 64px; display: grid; place-items: center; } .desk-turn svg { width: 24px; height: 30px; fill: none; stroke: var(--theme); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .desk-turn:disabled { opacity: .22; }
