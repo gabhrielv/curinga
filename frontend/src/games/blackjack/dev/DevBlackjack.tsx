@@ -42,6 +42,11 @@ declare global {
 
 interface DevHud { cartouche: CartoucheState | null; pill: string | null; balance: string; gain: string; live: string }
 
+const RUN = { view: story('elite')[0]!, onLeave: () => console.info('leave') }
+const LEAVE = { label: 'Ver a conta', onLeave: RUN.onLeave }
+/** An intent as the fixtures write their steps: "0:ask_card:debt". */
+const stepOf = (seat: number, { kind, ...more }: ActionPayload) => [seat, kind, ...Object.values(more)].join(':')
+
 /** The room's engine table on a fixture's views, stepped with → (or __bjPlay). */
 function DevTable() {
   const params = new URLSearchParams(window.location.search)
