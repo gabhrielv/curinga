@@ -4,15 +4,17 @@ import { usePrefersReducedMotion } from '../../design/motion'
 import type { ErrorInfo } from '../../net/errors'
 import type { ActionPayload, BlackjackActionKind, BlackjackView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
+import { type FightRun, useHouse } from '../../run/pause/useHouse'
 import { sample, sound } from '../kit/audio'
 import { paintArt } from '../kit/render/art'
 import { TableRenderer } from '../kit/render/Renderer'
-import { Bar, type BarMode, MeLine, TurnPill } from './hud/Bar'
+import { Bar, type BarMode, type Leave, MeLine, TurnPill } from './hud/Bar'
 import './hud/bj.css'
 import { Cartouche } from './hud/Cartouche'
 import { Corner } from './hud/Corner'
 import { type KeyTarget, KeyTargets } from './hud/KeyTargets'
 import { type Answer, ReadPanel } from './hud/ReadPanel'
+import { useHouseCards } from './houseCards'
 import * as bets from './scene/bets'
 import { BlackjackScene } from './scene/BlackjackScene'
 import { attachGestures, type SignalKind } from './scene/gestures'
@@ -48,9 +50,14 @@ export interface BlackjackEngineTableProps {
   /** After the end: a rematch (for the host) and back to the room, where the podium is. */
   onRematch?: () => void
   onLobby?: () => void
+  /** The run this fight belongs to: its pause takes the place of the room's (toolbar, veil, pausedAt). */
+  run?: FightRun
+  /** After the end of a run's fight: back to its account. */
+  leave?: Leave
 }
 
 const NO_DEADLINES: Record<string, number> = {}
+const NO_CARDS: string[] = []
 /** The table sends the chips in my circle this long before the bet's deadline (spec §5.5). */
 const BET_EARLY_MS = 1500
 /** The room a drag's label keeps from the screen's sides, in CSS px. */
@@ -69,7 +76,7 @@ const SHUT: HandLook = { open: false, picked: null, ask: null }
  * table shows, not the newest one, so nothing runs ahead of the staging.
  */
 export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
-  const { view, names, deadlines = NO_DEADLINES, onAction, toolbar, veil, pausedAt = null, refused = null, reconnecting = false, chaos = true, onRematch, onLobby } = props
+  const { view, names, deadlines = NO_DEADLINES, onAction, toolbar, veil, refused = null, reconnecting = false, chaos = true, onRematch, onLobby, run, leave } = props
   const { t, i18n } = useTranslation()
   const reduced = usePrefersReducedMotion()
   const stage = useRef<HTMLDivElement>(null)
@@ -240,7 +247,6 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
     applied.current = view
     ctlRef.current?.apply(view, deadlines)
   }, [view, deadlines, scene])
-  useEffect(() => { if (scene) ctlRef.current?.setPaused(pausedAt) }, [pausedAt, scene])
   // the match ends: the victory screen waits for the ceremony on the table (set before the browser
   // paints, so it never flashes over the table)
   const phaseSeen = useRef(view.phase)
@@ -269,12 +275,19 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   const myChips = mySeat?.chips ?? 0
   const myBetIn = mySeat?.bet ?? null
   const turnHand = hud.phase === 'playing' && me !== null && hud.turn?.seat === me ? myHands[hud.turn.hand] : undefined
+  const chaosHand = you?.chaos_hand ?? NO_CARDS
+  const house = useHouse({
+    game: 'blackjack', told: told?.you?.house, newest: view.you?.house, run, cards: useHouseCards(), hand: chaosHand, onAction, refused,
+    reading: look.open || look.picked !== null || shared !== null, early: hud.phase === 'betting', ended: hud.phase === 'over',
+  })
+  const pausedAt = props.pausedAt ?? house.pausedAt
+  useEffect(() => { if (scene) ctlRef.current?.setPaused(pausedAt) }, [pausedAt, scene])
   const paused = pausedAt !== null
   const canAct = onAction !== undefined && !paused
   const minBet = you?.bet_limits.min ?? hud.min_bet
   const fresh = actedOn !== told
   let mode: BarMode = 'wait'
-  if (hud.phase === 'over' && (onRematch || onLobby)) mode = 'over'
+  if (hud.phase === 'over' && (onRematch || onLobby || leave)) mode = 'over'
   else if (onAction && !betSent && hud.phase === 'betting' && legal.includes('bet') && myBetIn === null) mode = 'bet'
   else if (decision && fresh && turnHand?.bust_pending && legal.includes('accept_bust')) mode = 'insure'
   else if (decision && fresh && turnHand && (legal.includes('hit') || legal.includes('stand'))) mode = 'play'
@@ -287,7 +300,6 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
   const lines = model ? myLines(model, minBet, words) : []
   const mineLast = me === null ? undefined : hud.last_round?.seats.find((s) => s.seat === me)?.hands[0]
   const lastBet = mineLast ? (mineLast.doubled ? mineLast.bet / 2 : mineLast.bet) : lastSent
-  const chaosHand = you?.chaos_hand ?? []
   const discarding = hud.phase === 'discarding' && legal.includes('discard_card')
   // my cards open to read, and the one I read
   const opened = model !== null && handOpen(model, look)
@@ -623,9 +635,9 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
             onPress={(k, e) => { if (k.does?.kind === 'circle') startDrag(e) }} />
           <Cartouche state={cart} chaos={chaos} note={reconnecting ? t('room.reconnecting') : note} fire={fire}
             onRead={hud.events.active.length ? readRule : undefined} />
-          <Corner round={hud.round} total={hud.total_rounds} said={chaos && cart?.round === true}>{toolbar}</Corner>
+          <Corner round={hud.round} total={hud.total_rounds} said={chaos && cart?.round === true}>{toolbar}{house.seal}</Corner>
           <Bar mode={mode} circle={circle} min={minBet} canRepeat={lastBet > 0 && myChips >= minBet} onRepeat={repeatBet} onClear={clearBet} onBet={placeBet}
-            legal={legal} twoCards={turnHand?.cards.length === 2} onAction={act} onInsure={useSeguro} onRematch={onRematch} onLobby={onLobby} format={format}>
+            legal={legal} twoCards={turnHand?.cards.length === 2} onAction={act} onInsure={useSeguro} onRematch={onRematch} onLobby={onLobby} leave={leave} format={format}>
             {mySeat && <div ref={balance}><MeLine balance={shown} gain={gain} lines={lines} format={format} /></div>}
           </Bar>
           {pillLabel && layout && <TurnPill label={pillLabel} strong={pillStrong} deadline={pillDeadline} bottom={pillBottom} right={pillRight} warn={warn && !paused} />}
@@ -646,6 +658,7 @@ export function BlackjackEngineTable(props: BlackjackEngineTableProps) {
           </div>
         )}
         {veil}
+        {house.over}
       </div>
       <p ref={live} className="sr-only" aria-live="polite" />
     </div>

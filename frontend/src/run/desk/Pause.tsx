@@ -42,7 +42,8 @@ export function RunPause({ view, onClose, onLeave, onAbandon }: Props) {
   )
 }
 
-function Line({ name, value = '', bad = false, onClick }: { name: string; value?: string; bad?: boolean; onClick: () => void }) {
+/** A line that opens something. */
+export function Line({ name, value = '', bad = false, onClick }: { name: string; value?: string; bad?: boolean; onClick: () => void }) {
   return (
     <button type="button" className={`desk-line${bad ? ' bad' : ''}`} onClick={onClick}>
       <b>{name}</b> <span>{value}</span>
@@ -51,13 +52,14 @@ function Line({ name, value = '', bad = false, onClick }: { name: string; value?
   )
 }
 
-function Leaver({ name, onLeave }: { name: string; onLeave: () => void }) {
+/** The line that takes me out of here, once its paper is off. */
+export function Leaver({ name, onLeave }: { name: string; onLeave: () => void }) {
   const leave = useLeave()
   return <Line name={name} onClick={() => leave(onLeave)} />
 }
 
 /** Every deal of mine written out: what it gives, what it asks, how it came. */
-function MyDeals({ view, onBack }: { view: RunView; onBack: () => void }) {
+export function MyDeals({ view, onBack }: { view: RunView; onBack: () => void }) {
   const { t } = useWords()
   return (
     <Paper title={t('run.desk.pause.deals')} over onBack={onBack}>

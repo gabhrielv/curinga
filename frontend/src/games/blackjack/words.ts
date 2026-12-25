@@ -70,6 +70,8 @@ export function makeWords(t: TFunction, format: (n: number) => string, nameOf: (
     plays: (id) => k('plays', { name: t(`blackjack.table.face.${short(id)}.name`) }),
     me: k('own.you'),
     calm: k('calm'),
+    tableLimit: (target) => [k('own.limit', { n: target }), k('own.tableLimit')],
+    nextLimit: (target) => k('own.nextLimit', { n: target }),
     round: (n, total) => k('own.round', { n, total }),
     ruling: (id, p, left, by) => {
       if (id === 'blackjack.moving_target') return [k('own.limit', { n: p.target }), k('own.limitFor', { by })]

@@ -22,6 +22,7 @@ import { Stage } from './stage'
 
 /** My turn never waits longer than this behind a staging. */
 export const MY_TURN_WAIT_MS = 1500
+const BASE_TARGET = 21
 /** How long a short message holds the cartouche's second line. */
 export const MESSAGE_MS = 2800
 
@@ -47,10 +48,12 @@ export function cartoucheOf(v: BlackjackView, words: Words, names: readonly Seat
   const by = (owner: number | null) => (owner === null ? '' : owner === me ? words.me : names[owner]?.name ?? `#${owner + 1}`)
   const who = [...new Set(a.map((e) => by(e.owner)))]
   const [e] = a
-  const [name, desc] = !e ? [words.round(v.round, v.total_rounds), words.calm]
+  // a limit with no card behind it is the table's own (a boss's rule)
+  const ruled = !e && v.target !== BASE_TARGET
+  const [name, desc] = !e ? (ruled ? words.tableLimit(v.target) : [words.round(v.round, v.total_rounds), words.calm])
     : a.length === 1 ? words.ruling(e.id, e.params, e.remaining, who[0]!)
     : [a.map((x) => words.rulingShort(x.id, x.params)).join(' + '), words.rulings(who)]
-  return { on: a.length > 0, round: a.length === 0, name, desc }
+  return { on: a.length > 0, round: !e && !ruled, name, desc: v.next_target ? words.nextLimit(v.next_target) : desc }
 }
 
 export interface ControllerOpts {

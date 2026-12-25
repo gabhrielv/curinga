@@ -38,9 +38,8 @@ export interface Stager {
 const HURRY_KEYS = new Set(['Enter', ' ', 'Escape'])
 const swallow = (event: Event) => { event.stopPropagation(); event.preventDefault() }
 
-/** Plays a scene that takes a while, told step by step. A tap or a key takes it to its end at once,
- * in silence, and does nothing else. Returns what stops it where it is. */
-export function staged(script: (on: Stager) => Promise<void>): () => void {
+/** A scene told step by step, that can be taken to its end at once or stopped where it is. */
+function tell(script: (on: Stager) => Promise<void>) {
   let hurried = false, stopped = false
   const running = new Set<Timeline>()
   const never = new Promise<void>(() => {})
@@ -56,12 +55,25 @@ export function staged(script: (on: Stager) => Promise<void>): () => void {
     return played.then(() => (stopped ? never : undefined))
   }
   const pause = (seconds: number) => gsap.timeline({ paused: true }).to({}, { duration: seconds })
-  const on: Stager = {
+  const told = script({
     play: (timeline) => run(timeline, prefersReducedMotion()),
     wait: (seconds) => run(pause(seconds), prefersReducedMotion()),
     read: (seconds) => run(pause(seconds), false),
+  })
+  return {
+    told,
+    hurry: () => { hurried = true; for (const timeline of [...running]) timeline.progress(1) },
+    stop: () => { stopped = true; for (const timeline of running) timeline.kill() },
   }
+}
 
+/** A scene beside what I am doing: my taps are not its business. Returns what stops it. */
+export const aside = (script: (on: Stager) => Promise<void>): (() => void) => tell(script).stop
+
+/** Plays a scene that takes a while, told step by step. A tap or a key takes it to its end at once,
+ * in silence, and does nothing else. Returns what stops it where it is. */
+export function staged(script: (on: Stager) => Promise<void>): () => void {
+  let hurried = false, stopped = false
   const hurry = (event: Event) => {
     if (event instanceof KeyboardEvent && !HURRY_KEYS.has(event.key)) return
     if (event.type === 'pointerdown') {
@@ -72,7 +84,7 @@ export function staged(script: (on: Stager) => Promise<void>): () => void {
     if (hurried) return
     hurried = true
     hush(true)
-    for (const timeline of [...running]) timeline.progress(1)
+    scene.hurry()
   }
   const deaf = () => {
     window.removeEventListener('pointerdown', hurry, true)
@@ -81,11 +93,12 @@ export function staged(script: (on: Stager) => Promise<void>): () => void {
   }
   window.addEventListener('pointerdown', hurry, true)
   window.addEventListener('keydown', hurry, true)
-  void script(on).then(() => { if (!stopped) deaf() })
+  const scene = tell(script)
+  void scene.told.then(() => { if (!stopped) deaf() })
   return () => {
     if (stopped) return
     stopped = true
-    for (const timeline of running) timeline.kill()
+    scene.stop()
     deaf()
   }
 }
