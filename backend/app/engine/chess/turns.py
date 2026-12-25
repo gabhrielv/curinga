@@ -267,24 +267,23 @@ class Turns:
         return replace(state, pos=pos, burned=(*state.burned, *lost)), facts
 
     # --------------------------------------------------------------- where cards come from
-    def deal(self, state: ChessState, count: int = 1) -> Step:
+    def deal(self, state: ChessState, count: int = 1, *, foes: bool = True) -> Step:
         """``count`` cards to each side, white's first, by rarity and never one the hand already
-        holds; a card past the most a hand holds is lost. In a duel the player's cards come from
-        the house alone, and only a boss is dealt more."""
+        holds; a card past the most a hand holds is lost. A duel says who gets them: its player
+        and a boss, which starts with cards of its own instead (``foes`` False)."""
         duel = state.config.duel
-        if duel is not None and not duel.foe_deals:
-            return state, ()
         rng = Rng.from_state(state.deal_rng)
         hands = list(state.hands)
         facts: list[Fact] = []
         for _ in range(count):
             for color in (WHITE, BLACK):
                 seat = state.colors.index(color)
-                if duel is not None and seat == duel.seat:
+                if duel is not None and not (seat == duel.seat or (foes and duel.foe_deals)):
                     continue
+                most = HAND_MOST if duel is None else duel.most(seat)
                 held = {base_id(card_id) for card_id in hands[seat]}
                 choices = [card for card in self.deck if card.id not in held]
-                kept = len(hands[seat]) < HAND_MOST and bool(choices)
+                kept = len(hands[seat]) < most and bool(choices)
                 if kept:
                     hands[seat] = (*hands[seat], pick(rng, choices).id)
                 facts.append(Fact("card_dealt", {"seat": seat, "kept": kept}))

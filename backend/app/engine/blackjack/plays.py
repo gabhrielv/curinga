@@ -39,7 +39,7 @@ from app.engine.blackjack.state import (
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError, Fact, SeatId
 from app.engine.events.catalog import RARITY_WEIGHT, ActiveEvent, base_id, is_upgraded
-from app.engine.events.hand import HAND_LIMIT, remove_at
+from app.engine.events.hand import remove_at
 
 if TYPE_CHECKING:
     from app.engine.blackjack.rules import BlackjackRules
@@ -80,14 +80,11 @@ def _deal_cards(
     rules: BlackjackRules, state: BlackjackState, round_no: int
 ) -> tuple[BlackjackState, list[Fact]]:
     """One card by rarity weight to each seat still in the match, from the room's cards and the
-    ``draft`` stream. A seat already holding ``HAND_CAP`` gets nothing and spends no draw. In a
-    duel the player's cards come from the house alone, and only a boss is dealt more."""
+    ``draft`` stream. A seat already holding ``HAND_CAP`` gets nothing and spends no draw. A duel
+    says who gets one: its player, and a boss."""
     if round_no < FIRST_ROUND or (round_no - FIRST_ROUND) % EVERY:
         return state, []
     duel = state.config.duel
-    if duel is not None and not duel.foe_deals:
-        return state, []
-    cap = HAND_CAP if duel is None else HAND_LIMIT
     room = rules.room_cards(state.config)
     cards = [c.id for c in BLACKJACK_CARDS if c.id in room]
     if not cards:
@@ -97,8 +94,9 @@ def _deal_cards(
     seats = list(state.seats)
     facts: list[Fact] = []
     for i, seat in enumerate(seats):
-        if rules.owes(state, seat.seat):
+        if duel is not None and not duel.deals_to(seat.seat):
             continue
+        cap = HAND_CAP if duel is None else duel.most(seat.seat)
         if not seat.eliminated and len(seat.chaos_hand) < cap:
             card_id = cards[draft.weighted_index(weights)]
             seats[i] = replace(seat, chaos_hand=(*seat.chaos_hand, card_id))

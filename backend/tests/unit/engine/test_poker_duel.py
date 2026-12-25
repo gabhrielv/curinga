@@ -207,14 +207,6 @@ def test_a_card_that_returns_comes_back_to_the_hand() -> None:
 
 
 # ------------------------------------------------------------------ what the foes hold
-def test_nobody_is_dealt_cards_in_a_duel() -> None:
-    state = fight()
-    for _ in range(12):
-        assert [p.chaos_hand for p in state.players] == [(), ()]
-        state = next_hand(state)
-    assert state.hand_no == 13
-
-
 def test_foes_start_with_their_cards_and_a_boss_gets_more() -> None:
     state = fight(foes=2, foe_cards=2, foe_upgraded=1)
     assert state.players[0].chaos_hand == ()
@@ -225,9 +217,21 @@ def test_foes_start_with_their_cards_and_a_boss_gets_more() -> None:
     held = []
     for _ in range(8):
         held.append(len(boss.players[1].chaos_hand))
-        assert boss.players[0].chaos_hand == ()
         boss = next_hand(boss)
     assert held == [2, 2, 3, 3, 3, 3, 3, 3]  # one at hand 3; at 7 it already holds three
+
+
+def test_cards_come_to_me_at_hand_3_and_every_4_as_many_as_i_may_hold() -> None:
+    def held(state: PokerState) -> list[int]:
+        out = []
+        for _ in range(12):
+            out.append(len(state.players[0].chaos_hand))
+            assert state.players[1].chaos_hand == ()  # an ordinary rival gets no more
+            state = next_hand(state)
+        return out
+
+    assert held(fight()) == [0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3]
+    assert held(fight(terms=replace(TERMS, hold=2)))[-1] == 2
 
 
 def test_each_ask_deals_a_card_to_the_rival_up_to_three() -> None:
