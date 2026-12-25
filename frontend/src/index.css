@@ -36,6 +36,25 @@
   --color-card-red: #c3172a;
   --color-card-black: #15151a;
 
+  /* The run's desk and the pause of its fights only (DESIGN.md §13). A paper token is the darkest
+     patch text may lie on and a cover its lightest: the surfaces themselves are pictures. */
+  --color-paper: #eec485;
+  --color-paper-worn: #d6ab6e;
+  --color-ink: #2a1512;
+  --color-ink-soft: #553a2e;
+  --color-ink-line: #1a1038;
+  --color-blood: #a30f1f;
+  --color-blood-worn: #8b0b18;
+  --color-wax-rare: #173563;
+  --color-wax-legend: #a06a07;
+  --color-leather-text: #ecd9b4;
+  --color-cover-brass: #e2bd62;
+  --color-cover-silver: #dfe2e2;
+  --color-cover-casa: #4b2d1e;
+  --color-cover-banco: #354832;
+  --color-cover-sociedade: #443e39;
+  --color-cover-agiota: #3f4c51;
+
   --font-display: "Limelight", Georgia, serif;
   --font-body: "Josefin Sans", system-ui, sans-serif;
 
