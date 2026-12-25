@@ -67,7 +67,7 @@ class BotRunner:
         if isinstance(out, chess_bot.AskStockfish):
             assert self.stockfish is not None
             payload = chess_bot.engine_payload(
-                view, await self.stockfish.best_move(out.fen, out.level)
+                view, await self.stockfish.best_move(out.fen, out.elo)
             )
             if payload is not None:
                 return payload

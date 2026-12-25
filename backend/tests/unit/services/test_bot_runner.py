@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.engine.bots import chess as chess_bot
+from app.engine.bots.chess_levels import LEVELS
 from app.engine.chess.openings import book_moves
 from app.engine.chess.rules import ChessRules
 from app.engine.core.rng import Rng
@@ -22,10 +23,10 @@ OUT_OF_BOOK = "a2a3 h7h6 h2h3 a7a6"
 class FakeStockfish:
     def __init__(self, answer: str | None) -> None:
         self.answer = answer
-        self.asked: list[tuple[str, str]] = []
+        self.asked: list[tuple[str, int]] = []
 
-    async def best_move(self, fen: str, level: str) -> str | None:
-        self.asked.append((fen, level))
+    async def best_move(self, fen: str, elo: int) -> str | None:
+        self.asked.append((fen, elo))
         return self.answer
 
     async def close(self) -> None:
@@ -46,9 +47,9 @@ async def test_a_clean_position_out_of_the_book_goes_to_stockfish() -> None:
     view = chess_view(OUT_OF_BOOK)
     payload = await runner(stockfish).decide("chess", view, "strong", SEED, "bots:1:0")
     assert payload == {"kind": "move", "from": "e2", "to": "e4", "promotion": None}
-    fen, level = stockfish.asked[0]
+    fen, elo = stockfish.asked[0]
     assert fen.startswith("rnbqkbnr/1pppppp1/p6p/8/8/P6P/1PPPPPP1/RNBQKBNR w KQkq -")
-    assert level == "strong"
+    assert elo == LEVELS["strong"].elo
 
 
 async def test_the_book_comes_before_stockfish() -> None:

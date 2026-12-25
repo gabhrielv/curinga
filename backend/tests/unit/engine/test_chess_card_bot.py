@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-from app.engine.bots.chess import LEVELS as BOT_LEVELS
 from app.engine.bots.chess import AskStockfish, decide, is_clean, plan, position_from_view
-from app.engine.bots.chess_cards import CARD_BUDGET, BoardReading, table_from_view
+from app.engine.bots.chess_cards import BoardReading, table_from_view
+from app.engine.bots.chess_levels import LEVELS
 from app.engine.bots.chess_search import Searcher
 from app.engine.chess.board import (
     AMAZON_PROMOTIONS,
@@ -34,7 +34,6 @@ from tests.unit.engine.chess_helpers import chaos_match, mirrored, play_card, pl
 from tests.unit.engine.test_chess_deck import go, play, quiet, scene
 
 R = ChessRules()
-LEVELS = ("beginner", "casual", "club", "strong")
 
 
 def rng(n: int = 0) -> Rng:
@@ -191,10 +190,10 @@ def test_a_pair_of_moves_is_always_compared_to_the_end(level: str) -> None:
 def test_a_haste_in_hand_does_not_keep_the_other_cards_from_being_read() -> None:
     fen = "r1b2rk1/ppq2ppp/2nbpn2/3p4/3P4/2NBPN2/PP1B1PPP/R2Q1RK1 w - - 0 12"
     view = R.view(chaos_match(R, fen, white=["chess.haste", "chess.shield", "chess.lava"]), 0)
-    reading = BoardReading(table_from_view(view, position_from_view(view), True), "strong")
+    reading = BoardReading(table_from_view(view, position_from_view(view), True), LEVELS["strong"])
     haste, shield, _ = (R.turns.card(card_id) for card_id in view["you"]["chaos_hand"])
     reading.gain(haste, ())
-    assert reading.left > CARD_BUDGET["strong"] / 2
+    assert reading.left > LEVELS["strong"].card_budget / 2
     reading.gain(shield, ())
 
 
@@ -205,7 +204,7 @@ def test_it_leaves_the_second_move_out_when_every_one_loses() -> None:
         R, play_card(R, chaos_match(R, fen, white=["chess.haste"]), "chess.haste"), "h3h4"
     )
     assert state.pos.second
-    for level in LEVELS[1:]:
+    for level in list(LEVELS)[1:]:
         assert asked(state, level) == {"kind": "end_turn"}
     assert R.seat_to_move(step(state)) == 1
 
@@ -379,8 +378,6 @@ def test_the_card_decision_keeps_to_its_budget() -> None:
     """At most 2.5 s on the development machine for the strong level, with a full hand in an open
     middlegame; the assertion leaves room for a slower CI."""
     fen = "r1bq1rk1/pp2bppp/2n1pn2/3p4/3P4/2NBPN2/PP3PPP/R1BQ1RK1 w - - 0 10"
-    budgets = [CARD_BUDGET[level] for level in LEVELS]
-    assert budgets == sorted(budgets)
     state = chaos_match(R, fen, white=["chess.haste", "chess.shield", "chess.wall"])
     started = time.perf_counter()
     asked(state)
@@ -390,8 +387,8 @@ def test_the_card_decision_keeps_to_its_budget() -> None:
 def shorten(monkeypatch: pytest.MonkeyPatch) -> None:
     """The same readings with short searches, so that whole matches fit in a test."""
     for level in LEVELS:
-        monkeypatch.setitem(BOT_LEVELS, level, replace(BOT_LEVELS[level], budget=600))
-        monkeypatch.setitem(CARD_BUDGET, level, 3_000)
+        short = replace(LEVELS[level], budget=600, card_budget=3_000)
+        monkeypatch.setitem(LEVELS, level, short)
 
 
 def whole_match(level: str, n: int, reader: int | None = None) -> ChessState:

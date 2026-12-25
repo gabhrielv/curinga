@@ -4,10 +4,19 @@ the book, reads the Fog's memory, decides the same from the same view and beats 
 from __future__ import annotations
 
 from dataclasses import replace
+from itertools import pairwise
+from typing import Any
 
 import pytest
 
-from app.engine.bots.chess import LEVELS, decide, position_from_view, understood
+from app.engine.bots.chess import (
+    AskStockfish,
+    decide,
+    plan,
+    position_from_view,
+    understood,
+)
+from app.engine.bots.chess_levels import LEVELS
 from app.engine.bots.chess_search import Searcher
 from app.engine.chess.board import WHITE, Position, from_fen, square, square_name
 from app.engine.chess.movegen import Move, in_check, legal_moves, make
@@ -107,7 +116,9 @@ def test_each_level_understands_its_share_of_the_chaos() -> None:
     assert strong.pos.ice == {square("f3")} and strong.coming
 
 
-def test_only_a_level_that_sees_the_ice_knocks_the_queen_out() -> None:
+def test_only_a_level_that_sees_the_ice_knocks_the_queen_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     view = _iced_view(ICE_KNOCK, "f3")
     assert decide(view, "club", rng()) == {
         "kind": "move",
@@ -115,7 +126,9 @@ def test_only_a_level_that_sees_the_ice_knocks_the_queen_out() -> None:
         "to": "f3",
         "promotion": None,
     }
-    for n in range(8):  # the beginner sees a knight left en prise, whatever its slip
+    # all the beginner sees is a knight left en prise, which it does only by mistake
+    monkeypatch.setitem(LEVELS, "beginner", replace(LEVELS["beginner"], slips=0))
+    for n in range(8):
         payload = decide(view, "beginner", rng(n))
         assert payload is not None and (payload["from"], payload["to"]) != ("g1", "f3")
 
@@ -191,19 +204,105 @@ def test_a_bot_with_nothing_to_decide_sends_nothing() -> None:
     assert decide(R.view(state, 1), "club", rng()) is None
 
 
-def test_a_beginner_s_slip_is_one_of_the_four_best_moves_and_never_far_below_the_best() -> None:
-    state = play_moves(R, R.setup(ChessConfig(white=0), bytes(16)), "a2a3 h7h6 h2h3 a7a6")
-    view = R.view(state, 0)
-    level = LEVELS["beginner"]
+# ------------------------------------------------------------------ mistakes made on purpose
+CLEAN = "a2a3 h7h6 h2h3 a7a6"  # out of the book, with nothing on the table: Stockfish's
+
+
+def clean_view(moves: str = CLEAN) -> dict[str, Any]:
+    return R.view(play_moves(R, R.setup(ChessConfig(white=0), bytes(16)), moves), 0)
+
+
+def always_slips(monkeypatch: pytest.MonkeyPatch, cost: int) -> None:
+    line = replace(LEVELS["beginner"], slips=100, slip_cost=cost)
+    monkeypatch.setitem(LEVELS, "beginner", line)
+
+
+def test_a_level_slips_in_normal_chess_as_often_as_its_line_says() -> None:
+    view = clean_view()
+    for name, level in LEVELS.items():
+        asked = sum(isinstance(plan(view, name, rng(n)), AskStockfish) for n in range(300))
+        assert abs(asked / 3 - (100 - level.slips)) <= (8 if level.slips else 0)
+    assert LEVELS["beginner"].slips > LEVELS["casual"].slips > 0
+
+
+def test_a_slip_costs_something_and_never_more_than_its_line_says(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    fen = "r1bq1rk1/pp2bppp/2n1pn2/3p4/3P4/2NBPN2/PP3PPP/R1BQ1RK1 w - - 0 10"
+    view = R.view(chaos_match(R, fen), 0)
     pos = position_from_view(view)
-    _, best, ranked = Searcher(level.budget, exact=True).best(pos, legal_moves(pos))
-    near = {uci(m) for m, score in ranked[:4] if score >= best - level.margin}
-    played = set()
-    for n in range(60):
-        payload = decide(view, "beginner", rng(n))
-        assert payload is not None
-        played.add(payload["from"] + payload["to"])
-    assert played <= near and len(played) > 1  # it slips sometimes, never further
+    _, best, ranked = Searcher(LEVELS["beginner"].budget, exact=True).best(pos, legal_moves(pos))
+    lost = {uci(move): best - score for move, score in ranked}
+    for cost in (80, 400):
+        always_slips(monkeypatch, cost)
+        played = []
+        for n in range(40):
+            payload = decide(view, "beginner", rng(n))
+            assert payload is not None
+            played.append(lost[payload["from"] + payload["to"]])
+        assert min(played) >= 0 and cost / 2 < max(played) <= cost
+        assert len(set(played)) > 4  # now a small one, now a big one
+
+
+def test_a_level_looks_at_every_move_once_however_little_it_may_visit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """In a busy position a beginner's budget ended before its last move was looked at: what it
+    then played was the first move of a list, whatever it lost."""
+    fen = "2rqkb1r/ppp1pppp/2n1bn2/8/3PpB2/2NQ1N2/PPP2PPP/R3KB1R w KQk - 0 8"
+    view = R.view(chaos_match(R, fen), 0)
+    pos = position_from_view(view)
+    look = Searcher(10**6, exact=True)
+    _, best, ranked = look.best(pos, legal_moves(pos), deepest=1)
+    assert look.nodes > 3 * LEVELS["beginner"].budget
+    lost = {uci(move): best - score for move, score in ranked}
+    for slips, most in ((100, 300), (0, 0)):
+        line = replace(LEVELS["beginner"], slips=slips, slip_cost=300)
+        monkeypatch.setitem(LEVELS, "beginner", line)
+        for n in range(20):
+            payload = decide(view, "beginner", rng(n))
+            assert payload is not None and lost[payload["from"] + payload["to"]] <= most
+
+
+def test_a_slip_is_never_one_that_costs_far_more(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The queen was just taken: anything but taking back loses nine pawns."""
+    always_slips(monkeypatch, 300)
+    state = chaos_match(R, "4k3/pp3ppp/8/8/8/2q5/PP1P1PPP/4K3 w - - 0 20")
+    for n in range(12):
+        payload = decide(R.view(state, 0), "beginner", rng(n))
+        assert payload is not None and payload["to"] == "c3"
+
+
+def test_a_slip_may_miss_a_mate_and_the_best_move_never_does(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    view = R.view(chaos_match(R, "6k1/5ppp/8/8/8/8/5PPP/RR4K1 w - - 0 1"), 0)
+
+    def mates() -> set[bool]:
+        moves = [decide(view, "beginner", rng(n)) for n in range(20)]
+        return {move is not None and move["to"][1] == "8" for move in moves}
+
+    always_slips(monkeypatch, 400)
+    assert False in mates()
+    monkeypatch.setitem(LEVELS, "beginner", replace(LEVELS["beginner"], slips=0))
+    assert mates() == {True}
+
+
+def test_each_level_is_at_least_as_good_as_the_one_before_in_every_number() -> None:
+    """A level is one line of numbers, made to be edited: this is what an edit must keep."""
+    lines = list(LEVELS.values())
+    assert list(LEVELS) == ["beginner", "casual", "club", "strong"]
+    for weaker, better in pairwise(lines):
+        assert weaker.elo <= better.elo
+        assert weaker.slips >= better.slips and weaker.slip_cost >= better.slip_cost
+        assert weaker.budget <= better.budget
+        assert weaker.sees_ice <= better.sees_ice and weaker.plans_ahead <= better.plans_ahead
+        assert weaker.card_gain >= better.card_gain
+        assert weaker.card_depth <= better.card_depth
+        assert weaker.card_budget <= better.card_budget
+    for line in lines:
+        assert 1320 <= line.elo <= 3190  # what Stockfish knows how to play at
+        assert 0 <= line.slips <= 100 and (line.slips == 0 or line.slip_cost > 0)
 
 
 def play_against_random(bot: int, n: int) -> tuple[int, ...] | None:
@@ -231,6 +330,6 @@ def test_the_search_beats_a_random_mover_in_every_one_of_100_games(
 ) -> None:
     """Spec F3 §9, in ten batches of ten games (they run side by side in CI). The search at the
     beginner's budget, without the beginner's slips; seats alternate, so it plays white in half."""
-    monkeypatch.setitem(LEVELS, "beginner", replace(LEVELS["beginner"], wobble=0))
+    monkeypatch.setitem(LEVELS, "beginner", replace(LEVELS["beginner"], slips=0))
     games = range(batch * 10, batch * 10 + 10)
     assert [n for n in games if play_against_random(n % 2, n) != (n % 2,)] == []

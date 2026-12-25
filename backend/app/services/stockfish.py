@@ -15,17 +15,8 @@ from app.engine.chess.analysis import Line
 
 log = logging.getLogger("curinga.stockfish")
 
-# Spec F3 §6.3; the calibration script (scripts/calibrate_chess.py) checks each pair.
-LEVEL_OPTIONS: dict[str, dict[str, str]] = {
-    # The weakest Stockfish there is, for two levels: it still plays better than our own search does
-    # at them, so what sets them apart is how much of the chaos each one understands.
-    "beginner": {"UCI_LimitStrength": "false", "Skill Level": "0", "MultiPV": "1"},
-    "casual": {"UCI_LimitStrength": "true", "UCI_Elo": "1320", "MultiPV": "1"},
-    "club": {"UCI_LimitStrength": "true", "UCI_Elo": "1700", "MultiPV": "1"},
-    "strong": {"UCI_LimitStrength": "true", "UCI_Elo": "2100", "MultiPV": "1"},
-    # The end-of-match review (spec F3 §6.5): full strength, the two best lines.
-    "review": {"UCI_LimitStrength": "false", "Skill Level": "20", "MultiPV": "2"},
-}
+# The end-of-match review (spec F3 §6.5): full strength, the two best lines.
+REVIEW = {"UCI_LimitStrength": "false", "Skill Level": "20", "MultiPV": "2"}
 REVIEW_DEPTH = 12
 
 
@@ -35,7 +26,7 @@ class StockfishClient:
         self.movetime_ms = movetime_ms
         self.timeout = movetime_ms / 1000 + 2  # the start-up handshake included
         self._proc: asyncio.subprocess.Process | None = None
-        self._level: str | None = None
+        self._options: dict[str, str] | None = None
         self._lock = asyncio.Lock()
 
     @classmethod
@@ -48,11 +39,12 @@ class StockfishClient:
             return None
         return cls([path], settings.stockfish_movetime_ms)
 
-    async def best_move(self, fen: str, level: str) -> str | None:
-        """Stockfish's move in UCI (e2e4, e7e8q) at ``level``, or None if it failed to answer."""
+    async def best_move(self, fen: str, elo: int) -> str | None:
+        """Stockfish's move in UCI (e2e4, e7e8q) at that strength, or None if it failed to answer.
+        How strong each level is, is a number of its line (``app/engine/bots/chess_levels.py``)."""
         async with self._lock:
             try:
-                return await asyncio.wait_for(self._ask(fen, level), self.timeout)
+                return await asyncio.wait_for(self._ask(fen, elo), self.timeout)
             except (TimeoutError, OSError, EOFError) as exc:
                 log.warning("Stockfish failed (%r); a fresh process answers next time", exc)
                 await self._stop()
@@ -78,9 +70,9 @@ class StockfishClient:
         async with self._lock:
             await self._stop()
 
-    async def _ask(self, fen: str, level: str) -> str | None:
+    async def _ask(self, fen: str, elo: int) -> str | None:
         await self._start()
-        await self._set_level(level)
+        await self._set({"UCI_LimitStrength": "true", "UCI_Elo": str(elo), "MultiPV": "1"})
         await self._send(f"position fen {fen}")
         await self._send(f"go movetime {self.movetime_ms}")
         while True:
@@ -90,7 +82,7 @@ class StockfishClient:
 
     async def _lines(self, fen: str, depth: int) -> list[Line]:
         await self._start()
-        await self._set_level("review")
+        await self._set(REVIEW)
         await self._send(f"position fen {fen}")
         await self._send(f"go depth {depth}")
         found: dict[int, Line] = {}
@@ -102,11 +94,11 @@ class StockfishClient:
             if line is not None:
                 found[line[0]] = line[1]
 
-    async def _set_level(self, level: str) -> None:
-        if level != self._level:
-            for name, value in LEVEL_OPTIONS.get(level, LEVEL_OPTIONS["club"]).items():
+    async def _set(self, options: dict[str, str]) -> None:
+        if options != self._options:
+            for name, value in options.items():
                 await self._send(f"setoption name {name} value {value}")
-            self._level = level
+            self._options = options
 
     async def _start(self) -> None:
         if self._proc is not None and self._proc.returncode is None:
@@ -117,7 +109,7 @@ class StockfishClient:
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
         )
-        self._level = None
+        self._options = None
         await self._send("uci")
         await self._until("uciok")
         await self._send("setoption name Threads value 1")

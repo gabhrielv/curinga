@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from app.engine.bots.chess_cards import BoardReading, table_from_view
+from app.engine.bots.chess_levels import LEVELS
 from app.engine.chess.board import kind_of, square
 from app.engine.chess.cards import CHESS_DECK, ChessCard
 from app.engine.chess.cards.ground import near
@@ -367,7 +368,7 @@ def test_the_ice_queen_takes_her_best_squares() -> None:
     before = replace(state, effects=())
     need = Ice().need(before, HE, False)
     view = R.view(before, HE)
-    reading = BoardReading(table_from_view(view, before.pos, True), "club")
+    reading = BoardReading(table_from_view(view, before.pos, True), LEVELS["club"])
     wish = Ice().reads(reading, need)
     assert ice.owner == HE and ice.squares == tuple(sorted(wish.squares)) and len(ice.squares) == 4
 
