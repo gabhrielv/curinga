@@ -78,6 +78,19 @@ All values are `@theme` variables, so Tailwind exposes them as `bg-*`, `text-*`,
 | `card` | `#fdfbf6` | Card face |
 | `card-red` / `card-black` | `#c3172a` / `#15151a` | Hearts and diamonds / spades and clubs |
 
+### Paper and ink (the run's desk and its promissory note only, §13)
+| Token | Hex | Role |
+|---|---|---|
+| `paper` | `#f0cc92` | The darkest paper text may lie on; the paper itself is a texture, `#fad59f` at its middle |
+| `ink` | `#2a1512` | Everything read on paper, the debt while it is safe |
+| `ink-soft` | `#553a2e` | Labels and asides on paper |
+| `ink-line` | `#1a1038` | What the pen draws: my path, a strike, the signature |
+| `blood` | `#a30f1f` | Headings on paper, elites, the boss's name, common wax, the debt in danger |
+| `wax-rare` / `wax-legend` | `#173563` / `#a06a07` | A deal's figure in its wax colour (figures only, never text) |
+| `leather-text` | `#ecd9b4` | Text on a ledger's cover |
+
+These join `@theme` with the desk's first build task, and their pairs join `contrast.test.ts`.
+
 ### Verified contrast (WCAG 2.2, enforced by `design/contrast.test.ts`)
 
 | Text on surface | Ratio |
@@ -198,7 +211,8 @@ The grain sits under every plate and is too faint to move these ratios.
 - **Touch targets** at least 44 x 44 px (`min-h-11 min-w-11`), at least 8 px apart.
 - **Containers:** `max-w-5xl mx-auto px-4`, kept inside the gold frame. Full-height screens
   use `min-h-dvh`, never `h-screen`. The poker and chess tables are full-screen canvases with
-  their HUD over them (§10, §11), and so is the phone 21 (§12). Until the poker table ships (§10 status), `main`'s desktop
+  their HUD over them (§10, §11), and so is the phone 21 (§12). The run's desk is a full-screen
+  scene of rendered objects in the DOM (§13). Until the poker table ships (§10 status), `main`'s desktop
   poker table (layout A) still widens the column to 90rem from `lg` (`.salle-column` follows
   `[data-layout="wide"]`).
 - **Grid over flex math.** CSS Grid for seats and menus; no percentage `calc()` widths.
@@ -230,7 +244,7 @@ The grain sits under every plate and is too faint to move these ratios.
   while it is open) and the chess table (§11: the lamp, the dust in its light, and live terrain
   while it is in play: Lava, Ice mist, Fog). No breathing seats, no pulsing glows elsewhere.
 - **Engine:** Motion (`motion/react`) for component springs; GSAP for both WebGL tables (poker
-  §10, chess §11, and the phone 21 in §12); the DOM 21's reward layer keeps WAAPI
+  §10, chess §11, and the phone 21 in §12) and for the run's desk (§13, in the DOM); the DOM 21's reward layer keeps WAAPI
   (`Element.animate`). In the DOM, animate
   only `transform`, `opacity` and `filter`.
 - **Springs** (`design/motion.ts`): `snap` for cards and chips, `pop` for number bumps. CSS
@@ -351,6 +365,7 @@ matter; light is calm and sharp. Code in the mockups: `poker-motor/scene.js` and
   a card changed.) Black + `#ffc000` on anything that is
   not victory, boss or ascension.
 - Fan ornaments on the points of the chaos cartouche.
+- Paper, ink and wax anywhere but the run's desk and its note on the tables (§13).
 - Soft blurred drop shadows on plates, glassmorphism, `backdrop-blur` on scrolling content.
   Gradients only where the material has them (gold leaf, felt, chips, the table's lacquer rail).
 - Inter, gradient text, Limelight for paragraphs.
@@ -1268,3 +1283,120 @@ the rules and the words, `render.js` and `art.js` for the kit and its changes).
     black 45%), where §9 bans soft blurred shadows on plates and the poker ships the hard lip
     alone (`0 3px 0` black 55%);
   - the crupiê's "Estourou" lands over its own cards, where §9 says no words over cards.
+
+## 13. A mesa do credor (a run, no celular)
+
+> **Status:** the target. The owner approved the phone mockup `run-motor` on 25/12/2026
+> ("aprovada") together with four choices listed to them: how a deal is signed, the boss's black
+> folder, the torn bill of a won run, and a debt of zero written "nada". Nothing of it is in
+> `main` yet. The rules are the spec's (`2026-11-24-f4-run-design.md`); this section only says how
+> they look, move and sound.
+> **Phone only:** no desktop composition exists. Until the owner approves one, the desktop shows
+> this same desk 430 px wide in the middle of the window, over the creditor's desk material.
+
+Approved from the mockup `.superpowers/brainstorm/run-motor/` (contract
+`.impeccable/surfaces/frontend-src-run.md`). Values come from it: `desk.css` for sizes and
+colours, `desk.js` for the layout, the papers and their motion, `fight.js` for the note on the
+table, `audio.js` for the sounds, `art/desk.py` for the renders.
+
+- **One desk, no pages.** Everything between fights happens on the desk of whoever I owe, seen
+  from straight above under one lamp. The ledger is the map, a deal is a contract I sign, my
+  deals are wax seals, the pen is me. No menu, card grid or panel: a thing that needs words is a
+  paper laid on the desk.
+- **Rendered objects, words as ink.** The desk, the ledger, its cover, the papers, the folder, the
+  pen, the stamp, the die, the plaques, the seals and the emblems are Blender renders (WebP, about
+  2 MB for the four creditors; the build loads only the set of whoever I owe). Text is always DOM text over
+  them. Papers and the cover stretch by nine slices (`border-image`), so any length of text fits.
+- **The four creditors** keep every thing in its place and change its matter:
+
+  | | Desk | Ledger | Metal | Emblem |
+  |---|---|---|---|---|
+  | **A Casa** | bordeaux leather | bordeaux leather | brass, stepped corners | the house's C |
+  | **O Banco** | green marble | green leather | steel | a bank's front |
+  | **A Sociedade** | dark wood | near-black leather | silver | a keyhole in an octagon |
+  | **O Agiota** | worn wood | cheap blue cloth, one corner left | worn brass, chewed pen | a bitten coin |
+
+- **Layout,** in px of a 390 px wide stage (a wider phone scales by `width / 390`). Checked at
+  390 × 633, 390 × 844 and 360 × 640.
+  - The seals' band takes the bottom 86 px, 110 px when more than 7 lie there (two rows). The
+    ledger fills the rest: 418 px wide from x −23, so its spine leaves the screen on the left; its
+    page is 324 px wide from x 47.
+  - The page's head, 74 px: "Você deve à Casa" (15 px), the debt (Limelight, 40 px), "Ato 1 ·
+    limite 50.000" (15 px). The Fichas are a pile of brass plaques on the page's top right corner,
+    104 × 80 px. The red ribbon at x 222 opens the menu.
+  - The map fills the page below: the boss at the top with its name, then 8 floors, 4 columns.
+- **The map.** Stops are ink prints of what is there: the knight, the poker chip, the two cards of
+  the 21, the envelope (❓), the price tag, the bed; elites are red with a crown. Ink strength says
+  what I can do: the stops I can go to now are full ink, 40 px, in a pool of lamp light; those
+  still ahead of me 56%; those I can no longer reach 20%. Dotted ways join them. Behind me the pen
+  leaves a solid blue-black path, a check on a stop won or used and a red cross on a fight lost.
+  The pen rests with its nib on my stop, lying over the floors I crossed. The lamp follows the
+  open stops.
+- **Papers.** A tap on any stop lays its slip at the foot of the desk (what it is, what winning
+  and losing do, "Voltar" and "Jogar"), over a dusk of 62%. Contracts, the shop, the rest and the
+  events are sheets in the middle. A paper slides in from below turning from 7° to about 0.5°
+  (0.52 s, `power3.out`) and leaves the same way (0.34 s). One brass plate per paper says yes;
+  stepping back is underlined ink. A long list scrolls inside its paper and fades at its foot.
+- **A deal is negotiated in one contract.** "Você ganha" lists the offers, each with its figure in
+  the colour of its wax. I tap one: the pen strikes out the others and they fold away. "Em troca"
+  appears with two checkboxes; I tap one and it gets its check. With no room left, "Sem espaço:
+  rompa um" lists mine. Then the line to sign, "Recusar" and "Assinar".
+- **Signing:** the pen writes the signature in 1 s; three drops of wax fall and join; the die comes
+  down (0.1 s, `power4.in`), the desk shakes 7 px and the seal is there. If luck gives a style, the
+  seal flares once, a chord plays and its name and effect show for 1.7 s; "Sem nada em troca"
+  strikes the price. Then the seal flies from the paper to its place on the desk (0.5 s).
+- **The seals.** Round wax with the deal's figure in relief: red common, blue rare, amber
+  legendary. The style changes the matter, so nothing is drawn around it: **À vista** gilded,
+  **Sem nada em troca** glass, **Com fiador** plain wax over a silk ribbon, **Por fora** lying loose
+  at the right, outside the row. Free slots are hollows pressed in the desk; O Agiota has none. A
+  tap opens the deal's slip, with "Romper" and "Guardar".
+- **The promissory note, on the tables.** In a fight the creditor's note lies on the table's edge
+  (212 × 150 px, on the right of the 21's middle stage): "Você deve", the debt (31 px), "de
+  50.000", the ruler's 10 marks and the red button "Pedir carta 1.000". When asking is not
+  possible the button turns to ink on paper and says why: "Peça na sua vez", "Mão cheia: jogue
+  uma", "Passaria do limite", "Nenhuma serve agora".
+  - **Asking:** the pen strikes the sum and writes the new one over it (1.1 s), the note is
+    stamped, and the cards slide in from the house's side and turn face up. "A casa oferece", the
+    cards 150 px wide (108 for three), their rule, "Dá para jogar agora." or "Não serve agora.",
+    and "Ficar". My hand stays in sight below; the note and the bar's plates step back.
+  - **A step:** the next mark is stamped (0.16 s) and the pen writes the smaller debt.
+- **The settlement** is a slip on the desk: the marks left are stamped one by one, 0.14 s each, a
+  note higher each time, while "Você deve" falls; what a deal adds is a line of its own; the
+  Fichas land as plaques on the corner. A loss drops a stamp's weight on the paper, the desk
+  shakes and the sum climbs in red.
+- **Danger is in the ink.** From 45% to 90% of the limit the debt's ink goes from `ink` to a
+  bright red, in the ledger and on the note alike; from 50% the paper browns and burns from its
+  edges. The number is always written beside its limit, so colour is never the only sign.
+- **The boss** comes in a black folder with ceremony gold (the only `#ffc000` on the desk): its
+  game, name and rule, how many cards the debt still allows, "Vencer apaga a dívida. Perder acaba
+  a run." and "Apostar a vida".
+- **The ends.**
+  - Beating a boss: a rubber stamp slams **QUITADO** in green over the page (shake 14 px), a
+    fanfare, the pen writes "nada"; the folder then offers "A sua parte".
+  - Losing the run: a heartbeat, the lamp closes in, the stamp slams **COBRADO** in red, and the
+    ledger's cover falls shut (0.62 s) on the path. The cover lists the run and offers "Dever de
+    novo".
+  - Winning the run: the creditor lays "A sua conta", which says "Resta nada", and tears it in two;
+    the halves fall off the desk and the cover closes with a fanfare on "A conta fechou".
+- **Words.** "Você ganha" and "Em troca"; never "cláusula". A creditor takes its article ("à Casa",
+  "ao Banco"). **A debt of zero is written "nada"**: Limelight's 0 alone reads as an ornament. A
+  rival is named by who they are, the crupiê stays "Crupiê" (§12).
+- **At rest nothing moves.** Every motion answers a tap or an event.
+- **Sound:** the kit's (§7), plus ink, paper, wax and rubber, synthesized: the nib's scratch,
+  paper sliding, a tear, the drip and press of wax, a mark that climbs a scale, the stamp's slam,
+  the book's slam, the plaques' clink, a heartbeat before COBRADO.
+- **Reduced motion:** papers, seals and stamps appear in place, sums change at once, the pen does
+  not travel, nothing shakes.
+- **Accessibility.** Every stop, seal and plate is a real button of 44 px or more with its full
+  name ("Elite de Xadrez, andar 4, dá para ir"), and a paper is a modal dialog. The build adds what
+  the mockup lacks: the focus kept inside the paper and given back after it, Escape to step back,
+  and the map as a list by floor for screen readers.
+- **Contrast,** measured on the darkest 5% of each paper and the lightest 5% of each cover: ink
+  9.4 to 12.5, soft ink 5.6 to 7.5, blood 4.3 to 5.8; cover text 5.2 to 9.0, cover numbers 4.0 to
+  8.2. The two under 4.5 are both O Agiota's: the build darkens that cover and its page's blood ink
+  until they pass.
+- **Exceptions, on this surface only:** the brass plates on paper cast a soft shadow (`1px 3px 4px`),
+  as objects on a desk do; the open stops lie in a soft pool of lamp light.
+- **Not in the mockup,** and still to be shown to the owner before it is built: the note on the
+  poker and chess tables; figures for the other 25 benefits; Ascensão at the start; "Continuar a
+  run" in the hub; the offer to create an account; a desktop composition.
