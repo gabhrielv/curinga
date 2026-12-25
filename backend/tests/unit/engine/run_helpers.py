@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from app.engine.core.rng import Rng
@@ -49,8 +50,6 @@ def report(result: Any = "win", **changes: Any) -> FightReport:
 
 def prices(t: HouseTerms, count: int = 5, steps: int = 0) -> list[int]:
     """What the first cards of a fight cost, asked at this debt with this many steps done."""
-    from dataclasses import replace
-
     account, _ = open_account(t, SEED, {})
     account = replace(account, steps=steps)
     return [price(replace(account, asked=n)) for n in range(count)]
@@ -58,8 +57,6 @@ def prices(t: HouseTerms, count: int = 5, steps: int = 0) -> list[int]:
 
 def worths(t: HouseTerms) -> list[int]:
     """What each step takes off a debt too big to run out."""
-    from dataclasses import replace
-
     account, _ = open_account(replace(t, debt=t.limit), SEED, {})
     _, facts = advance(account, 10)
     return [fact.data["paid"] for fact in facts]

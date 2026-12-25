@@ -4,6 +4,7 @@ a new benefit or price is tested by joining its list."""
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
 
 import pytest
 
@@ -14,14 +15,13 @@ from app.engine.run.deals import (
     PRICES,
     STYLES,
     WAITING,
-    Lever,
     Term,
     allowed,
     draw_benefits,
     draw_prices,
     roll_style,
 )
-from app.engine.run.state import RunState, ShopTerms
+from app.engine.run.state import Deal, RunState, ShopTerms
 from tests.unit.engine.run_helpers import (
     BOSS,
     ELITE,
@@ -40,17 +40,10 @@ STOPS = (FIGHT, ELITE, EVENT, SHOP, REST, BOSS)
 
 
 def probes() -> list[RunState]:
-    """A run just begun, and one deep in debt with deals of every kind."""
-    deep = make_run(*list(BENEFITS)[:4], debt=41_000, fichas=20_000, loyal=3, defeats_in_act=2)
-    first, *rest = deep.deals
-    aside = type(first)(first.uid, first.benefit, style="aside")
-    return [make_run(), make_run(*deep.deals and [], debt=41_000), _with(deep, (aside, *rest))]
-
-
-def _with(run: RunState, deals: tuple[object, ...]) -> RunState:
-    from dataclasses import replace
-
-    return replace(run, deals=deals)  # type: ignore[arg-type]
+    """A run just begun, one deep in debt, and one with a deal set aside."""
+    deep = make_run("tip", "couvert", "coupon", debt=41_000, fichas=20_000, loyal=3)
+    aside = (Deal(1, "tip", style="aside"), *deep.deals[1:])
+    return [make_run(), deep, replace(deep, deals=aside, defeats_in_act=2)]
 
 
 def reading(term: Term) -> list[object]:
@@ -70,7 +63,7 @@ def reading(term: Term) -> list[object]:
     return out
 
 
-PLAIN = reading(Term("nothing", Lever.CARD))
+PLAIN = reading(Term(id="nothing"))
 CATALOGS = {"benefit": BENEFITS, "price": PRICES, "waiting": WAITING}
 EVERY = [(kind, term) for kind, catalog in CATALOGS.items() for term in catalog.values()]
 
