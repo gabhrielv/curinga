@@ -6,7 +6,7 @@
 
 import { audioContext, currentVolume, sample as playSample, type Sample } from '../../audio/sfx'
 
-interface Bus { ctx: AudioContext; master: GainNode; noise: AudioBuffer }
+export interface Bus { ctx: AudioContext; master: GainNode; noise: AudioBuffer }
 let bus: Bus | null = null
 
 function ensure(): Bus | null {
@@ -33,7 +33,7 @@ function env(g: GainNode, t: number, a: number, peak: number, dec: number, end =
   g.gain.exponentialRampToValueAtTime(end, t + a + dec)
 }
 
-function tone(B: Bus, freq: number, t: number, dur: number, peak: number, type: OscillatorType = 'sine', dest: AudioNode = B.master, glideTo: number | null = null): void {
+export function tone(B: Bus, freq: number, t: number, dur: number, peak: number, type: OscillatorType = 'sine', dest: AudioNode = B.master, glideTo: number | null = null): void {
   const o = B.ctx.createOscillator(), g = B.ctx.createGain()
   o.type = type; o.frequency.setValueAtTime(freq, t)
   if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + dur)
@@ -41,7 +41,7 @@ function tone(B: Bus, freq: number, t: number, dur: number, peak: number, type: 
   o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05)
 }
 
-function noise(B: Bus, t: number, dur: number, peak: number, type: BiquadFilterType, f: number, q = 1, dest: AudioNode = B.master, fTo: number | null = null, attack = 0.003): void {
+export function noise(B: Bus, t: number, dur: number, peak: number, type: BiquadFilterType, f: number, q = 1, dest: AudioNode = B.master, fTo: number | null = null, attack = 0.003): void {
   const s = B.ctx.createBufferSource()
   s.buffer = B.noise; s.playbackRate.value = 0.8 + Math.random() * 0.4
   const fl = B.ctx.createBiquadFilter()
@@ -92,11 +92,15 @@ const SOUNDS = {
 export type TableSound = keyof typeof SOUNDS
 type Args<K extends TableSound> = (typeof SOUNDS)[K] extends (B: Bus, t: number, ...a: infer A) => void ? A : never
 
-/** Plays a synthesized effect now (nothing before a gesture has unlocked the audio). */
-export function sound<K extends TableSound>(name: K, ...args: Args<K>): void {
+/** Runs a synthesized effect now, at the player's volume (nothing before a gesture has unlocked the audio). */
+export function synth(effect: (B: Bus, t: number) => void): void {
   const B = ensure()
   if (!B || currentVolume() === 0) return
-  ;(SOUNDS[name] as unknown as (B: Bus, t: number, ...a: Args<K>) => void)(B, B.ctx.currentTime + 0.005, ...args)
+  effect(B, B.ctx.currentTime + 0.005)
+}
+
+export function sound<K extends TableSound>(name: K, ...args: Args<K>): void {
+  synth((B, t) => (SOUNDS[name] as unknown as (B: Bus, t: number, ...a: Args<K>) => void)(B, t, ...args))
 }
 
 /** The mockup's recorded families, by its names. */

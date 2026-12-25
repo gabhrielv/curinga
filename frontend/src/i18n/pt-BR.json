@@ -1710,7 +1710,7 @@
       },
       "grandmaster": {
         "name": "O Grão-Mestre",
-        "rule": "Sem desfazer. A cada 10 lances, a Névoa cobre o seu lado."
+        "rule": "Sem desfazer. A cada 10 lances, a Névoa esconde o lado dele."
       }
     },
     "foes": {
@@ -1784,6 +1784,138 @@
       "deal_off": "A cada ato, um acordo seu fica desligado.",
       "harder": "As lutas ficam mais duras ainda.",
       "no_blessing": "A run começa sem cortesia."
+    },
+    "desk": {
+      "owe": "Você deve {{to}}",
+      "nothing": "nada",
+      "act": "Ato {{act}}",
+      "limit": "limite",
+      "fichas": "Fichas",
+      "fichasOf": "{{amount}} Fichas",
+      "menu": "Pausa da run",
+      "map": "Mapa do ato {{act}}",
+      "floor": "Andar {{floor}}",
+      "top": "No topo",
+      "seal": "Acordo: {{name}}",
+      "back": "Voltar",
+      "games": {
+        "blackjack": "21",
+        "poker": "poker",
+        "chess": "xadrez"
+      },
+      "stop": {
+        "fight": "Luta de {{game}}",
+        "elite": "Elite de {{game}}",
+        "shop": "Loja",
+        "rest": "Descanso",
+        "event": "Evento desconhecido",
+        "boss": "Boss: {{name}}",
+        "atFloor": "andar {{floor}}",
+        "atTop": "no topo",
+        "open": "dá para ir",
+        "here": "você está aqui",
+        "done": "já passou",
+        "lost": "perdida"
+      },
+      "slip": {
+        "against": "{{game}} contra {{foes}}",
+        "win": "Vencer",
+        "lose": "Perder",
+        "pays": "completa a régua e paga de {{low}} a {{high}} Fichas.",
+        "paysDeal": "completa a régua, paga de {{low}} a {{high}} Fichas e rende um acordo.",
+        "loses": "soma {{amount}} à dívida.",
+        "cards_one": "Começa com {{count}} carta de caos.",
+        "cards_other": "Começa com {{count}} cartas de caos.",
+        "cardsEach_one": "Cada um começa com {{count}} carta de caos.",
+        "cardsEach_other": "Cada um começa com {{count}} cartas de caos.",
+        "envelope": "Um envelope fechado",
+        "envelopeText": "Só se descobre abrindo. Sempre dá para sair sem custo.",
+        "envelopeRead": "A Lupa leu o nome. As escolhas, só lá dentro.",
+        "shop": "Acordos à venda, por inteiro ou por menos com algo em troca. Também dá para limpar um acordo seu e pagar a dívida.",
+        "rest": "Abate {{amount}} da dívida, ou dá um estilo a um acordo seu.",
+        "shortcut": "Nenhum caminho leva até aqui: você gasta o Atalho deste ato.",
+        "boss": "Vencer apaga a dívida. Perder acaba a run.",
+        "play": "Jogar",
+        "enter": "Entrar",
+        "open": "Abrir",
+        "stake": "Apostar a vida"
+      },
+      "blessing": {
+        "title": "Para começar",
+        "text": "{{creditor}} oferece uma cortesia. Escolha uma.",
+        "deal": "Um acordo de cortesia",
+        "dealText": "Comum, sem nada em troca.",
+        "fichas": "10.000 Fichas",
+        "fichasText": "Para gastar na primeira loja.",
+        "limit": "Crédito maior",
+        "limitText": "O limite sobe 5.000 nesta run."
+      },
+      "drawn": {
+        "text": "Além da Ascensão 10, {{creditor}} quer:",
+        "accept": "Aceitar"
+      },
+      "pause": {
+        "title": "A run",
+        "where": "Ato {{act}}, andar {{floor}}. Tudo fica guardado sozinho.",
+        "whereStart": "Ato {{act}}, antes do primeiro andar. Tudo fica guardado sozinho.",
+        "deals": "Meus acordos",
+        "used": "{{used}} de {{slots}}",
+        "rules": "Regras desta run",
+        "options": "Opções",
+        "leave": "Guardar e sair",
+        "abandon": "Abandonar a run",
+        "go": "Continuar",
+        "sure": "Abandonar a run?",
+        "sureText": "Ela conta como perdida, e {{creditor}} fica com tudo.",
+        "yes": "Abandonar"
+      },
+      "deals": {
+        "text": "Valem até o fim da run, nos três jogos.",
+        "none": "Nenhum ainda. Vencer uma elite, a loja e o descanso trazem acordos.",
+        "price": "Em troca: {{price}}",
+        "style": "{{name}}: {{text}}",
+        "off": "Desligado neste ato."
+      },
+      "rules": {
+        "creditor": "Credor",
+        "waiting": "À sua espera",
+        "against": "Contra você",
+        "none": "Nada a mais contra você."
+      },
+      "options": {
+        "sound": "Som",
+        "on": "Ligado",
+        "off": "Desligado",
+        "motion": "Animações",
+        "full": "Completas",
+        "reduced": "Reduzidas"
+      }
+    },
+    "start": {
+      "ask": "Para quem você vai dever?",
+      "previous": "Credor anterior",
+      "next": "Próximo credor",
+      "terms": "Condições",
+      "limit": "Limite da dívida",
+      "slots": "Espaços para acordos",
+      "endless": "sem fim",
+      "first": "1º pedido de uma luta",
+      "open": "Abrir a conta",
+      "level": {
+        "none": "Sem Ascensão",
+        "ascension": "Ascensão {{n}}",
+        "infinite": "Infinito {{n}}",
+        "easier": "Mais fácil",
+        "harder": "Mais difícil",
+        "won": "Você já venceu esta.",
+        "nextAscension": "Vencer libera a Ascensão {{n}}.",
+        "nextAscensionTitle": "Vencer libera a Ascensão {{n}} e o título Vencedor {{title}}.",
+        "nextInfiniteTitle": "Vencer libera o Infinito {{n}} e o título Vencedor {{title}}.",
+        "drawn_one": "Mais {{count}} complicação sorteada quando você abrir a conta, além de tudo isto:",
+        "drawn_other": "Mais {{count}} complicações sorteadas quando você abrir a conta, além de tudo isto:",
+        "nothing": "A run como ela é, sem nada contra você.",
+        "use": "Usar"
+      }
     }
   }
 }

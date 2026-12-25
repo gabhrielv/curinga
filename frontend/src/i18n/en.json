@@ -1710,7 +1710,7 @@
       },
       "grandmaster": {
         "name": "The Grandmaster",
-        "rule": "No takebacks. Every 10 moves, the Fog covers your side."
+        "rule": "No takebacks. Every 10 moves, the Fog hides his side."
       }
     },
     "foes": {
@@ -1784,6 +1784,138 @@
       "deal_off": "Each act, one of your deals is switched off.",
       "harder": "Fights get harder still.",
       "no_blessing": "The run starts without a courtesy."
+    },
+    "desk": {
+      "owe": "You owe {{to}}",
+      "nothing": "nothing",
+      "act": "Act {{act}}",
+      "limit": "limit",
+      "fichas": "Fichas",
+      "fichasOf": "{{amount}} Fichas",
+      "menu": "Run pause",
+      "map": "Map of act {{act}}",
+      "floor": "Floor {{floor}}",
+      "top": "At the top",
+      "seal": "Deal: {{name}}",
+      "back": "Back",
+      "games": {
+        "blackjack": "21",
+        "poker": "poker",
+        "chess": "chess"
+      },
+      "stop": {
+        "fight": "{{game}} fight",
+        "elite": "{{game}} elite",
+        "shop": "Shop",
+        "rest": "Rest",
+        "event": "Unknown event",
+        "boss": "Boss: {{name}}",
+        "atFloor": "floor {{floor}}",
+        "atTop": "at the top",
+        "open": "you can go",
+        "here": "you are here",
+        "done": "already passed",
+        "lost": "lost"
+      },
+      "slip": {
+        "against": "{{game}} against {{foes}}",
+        "win": "Win",
+        "lose": "Lose",
+        "pays": "completes the ruler and pays {{low}} to {{high}} Fichas.",
+        "paysDeal": "completes the ruler, pays {{low}} to {{high}} Fichas and brings a deal.",
+        "loses": "adds {{amount}} to the debt.",
+        "cards_one": "Starts with {{count}} chaos card.",
+        "cards_other": "Starts with {{count}} chaos cards.",
+        "cardsEach_one": "Each starts with {{count}} chaos card.",
+        "cardsEach_other": "Each starts with {{count}} chaos cards.",
+        "envelope": "A sealed envelope",
+        "envelopeText": "Only opening it tells. You can always leave at no cost.",
+        "envelopeRead": "The Magnifier read its name. The choices are inside.",
+        "shop": "Deals for sale, in full or for less with something in return. You can also clean one of your deals and pay off the debt.",
+        "rest": "Takes {{amount}} off the debt, or gives one of your deals a style.",
+        "shortcut": "No way leads here: you spend this act's Shortcut.",
+        "boss": "Winning wipes the debt. Losing ends the run.",
+        "play": "Play",
+        "enter": "Go in",
+        "open": "Open",
+        "stake": "Stake your life"
+      },
+      "blessing": {
+        "title": "To begin",
+        "text": "{{creditor}} offers a courtesy. Choose one.",
+        "deal": "A courtesy deal",
+        "dealText": "Common, nothing in return.",
+        "fichas": "10,000 Fichas",
+        "fichasText": "To spend at the first shop.",
+        "limit": "More credit",
+        "limitText": "The limit goes up 5,000 for this run."
+      },
+      "drawn": {
+        "text": "On top of Ascension 10, {{creditor}} wants:",
+        "accept": "Accept"
+      },
+      "pause": {
+        "title": "The run",
+        "where": "Act {{act}}, floor {{floor}}. Everything is saved by itself.",
+        "whereStart": "Act {{act}}, before the first floor. Everything is saved by itself.",
+        "deals": "My deals",
+        "used": "{{used}} of {{slots}}",
+        "rules": "This run's rules",
+        "options": "Options",
+        "leave": "Save and leave",
+        "abandon": "Give up the run",
+        "go": "Continue",
+        "sure": "Give up the run?",
+        "sureText": "It counts as lost, and {{creditor}} keeps everything.",
+        "yes": "Give up"
+      },
+      "deals": {
+        "text": "They last until the end of the run, in all three games.",
+        "none": "None yet. Beating an elite, the shop and the rest bring deals.",
+        "price": "In return: {{price}}",
+        "style": "{{name}}: {{text}}",
+        "off": "Switched off in this act."
+      },
+      "rules": {
+        "creditor": "Creditor",
+        "waiting": "Waiting for you",
+        "against": "Against you",
+        "none": "Nothing more against you."
+      },
+      "options": {
+        "sound": "Sound",
+        "on": "On",
+        "off": "Off",
+        "motion": "Animations",
+        "full": "Full",
+        "reduced": "Reduced"
+      }
+    },
+    "start": {
+      "ask": "Who will you owe?",
+      "previous": "Previous creditor",
+      "next": "Next creditor",
+      "terms": "Terms",
+      "limit": "Debt limit",
+      "slots": "Slots for deals",
+      "endless": "endless",
+      "first": "First request of a fight",
+      "open": "Open the account",
+      "level": {
+        "none": "No Ascension",
+        "ascension": "Ascension {{n}}",
+        "infinite": "Endless {{n}}",
+        "easier": "Easier",
+        "harder": "Harder",
+        "won": "You have already beaten this one.",
+        "nextAscension": "Winning unlocks Ascension {{n}}.",
+        "nextAscensionTitle": "Winning unlocks Ascension {{n}} and the title Winner {{title}}.",
+        "nextInfiniteTitle": "Winning unlocks Endless {{n}} and the title Winner {{title}}.",
+        "drawn_one": "Plus {{count}} complication drawn when you open the account, on top of all this:",
+        "drawn_other": "Plus {{count}} complications drawn when you open the account, on top of all this:",
+        "nothing": "The run as it is, nothing against you.",
+        "use": "Use"
+      }
     }
   }
 }
