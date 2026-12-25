@@ -7,7 +7,6 @@ opened again, or checked, from the state alone.
 from __future__ import annotations
 
 import hashlib
-import struct
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
@@ -164,7 +163,7 @@ _HAND: Mapping[str, Callable[[Any], tuple[str, ...]]] = {  # my cards never play
 
 def fight_seed(run_seed: bytes, act: int, floor: int, attempt: int) -> bytes:
     """Each fight has its own: showing one never shows the run's."""
-    place = struct.pack(">BBH", act, floor, attempt)
+    place = bytes([act, floor]) + attempt.to_bytes(2, "big")
     return hashlib.sha256(run_seed + b"fight" + place).digest()[:16]
 
 
