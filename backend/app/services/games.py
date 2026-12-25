@@ -225,9 +225,11 @@ _pk_to_json, _pk_from_json = _codec(
         "all_in": ("gag",),
         "play_card": ("index", "card", "card2", "target"),
         "pick_card": ("index",),
+        "ask_card": ("pay",),
+        "take_card": ("index",),
     },
     PokerAction,
-    unset={"card2": "", "gag": -1},
+    unset={"card2": "", "gag": -1, "pay": "debt"},
 )
 
 

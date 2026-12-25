@@ -9,6 +9,7 @@ from typing import Literal
 from app.engine.core.rng import RngState
 from app.engine.core.types import SeatId
 from app.engine.events.modes import EventsMode
+from app.engine.house import Account, Duel
 
 # (small, big) per level (spec F2 §3.2); past the table each level doubles the previous one.
 BLIND_LEVELS: tuple[tuple[int, int], ...] = (
@@ -69,6 +70,11 @@ class PokerConfig:
     hand_limit: int = 0  # 0 = no limit: play until one player has every chip
     hands_per_level: int = 10  # blind speed: slow 15, normal 10, turbo 5
     events_mode: EventsMode = EventsMode.OFF  # poker chaos is on (RANDOM) or off, nothing else
+    # A run's fight and its bosses (F4 spec §6.3, §7). A room sets none of these:
+    duel: Duel | None = None
+    seat_chips: tuple[int, ...] = ()  # per seat, instead of starting_chips
+    peek_every: int = 0  # hands between two in which the foe sees one of my cards (0 = never)
+    gift_on_ask: bool = False  # each card I ask for deals one to the foe
 
     def __post_init__(self) -> None:
         if not 2 <= self.seats <= MAX_SEATS:
@@ -81,6 +87,17 @@ class PokerConfig:
             raise ValueError("hands_per_level must be positive")
         if self.events_mode not in (EventsMode.OFF, EventsMode.RANDOM):
             raise ValueError("poker chaos is either on (random) or off")
+        if self.seat_chips and len(self.seat_chips) != self.seats:
+            raise ValueError("seat_chips must have one entry per seat")
+        if any(chips < 2 * BLIND_LEVELS[0][1] for chips in self.seat_chips):
+            raise ValueError("every seat must cover two big blinds")
+        if self.peek_every < 0:
+            raise ValueError("peek_every counts from zero")
+        if self.duel is not None:
+            if not 0 <= self.duel.seat < self.seats:
+                raise ValueError("a duel needs its player at the table")
+            if self.events_mode is not EventsMode.RANDOM:
+                raise ValueError("a duel is played with chaos cards")
 
 
 @dataclass(frozen=True, slots=True)
@@ -239,10 +256,23 @@ class PokerState:
     steps: tuple[tuple[SeatId, bool], ...] = ()  # Degrau: (seat, upgraded)
     last_hand: HandResult | None = None
     recent_hands: tuple[HandResult, ...] = ()  # the last RECENT_HANDS results, oldest first
+    # A run's fight:
+    house: Account | None = None
+    peek: int | None = None  # this hand: which of my cards the foe sees
 
 
 ActionKind = Literal[
-    "fold", "check", "call", "raise", "all_in", "play_card", "pick_card", "timeout"
+    "fold",
+    "check",
+    "call",
+    "raise",
+    "all_in",
+    "play_card",
+    "pick_card",
+    "ask_card",
+    "take_card",
+    "swap_cards",
+    "timeout",
 ]
 
 
@@ -251,9 +281,10 @@ class Action:
     kind: ActionKind
     seat: SeatId
     amount: int = 0  # raise: the seat's total bet for the street
-    index: int = 0  # play_card: which card of the seat's chaos hand
+    index: int = 0  # play_card: which card of the seat's chaos hand; take_card: which on offer
     card: str = ""  # play_card: the board card a Coringa makes wild, or the hole card a Troca drops
     card2: str = ""  # play_card: a Coringa+'s second board card
     target: int = -1  # play_card: the seat an Espiã looks at
     gag: int = -1  # call, raise, all_in: the chaos-hand index of the Mordaça that goes with it
+    pay: str = "debt"  # ask_card: what pays for it
     timed_out: bool = False  # set by the server's timeout only; parse_action never reads it

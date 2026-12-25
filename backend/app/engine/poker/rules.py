@@ -18,10 +18,12 @@ from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import replace
 from typing import Any, ClassVar
 
+from app.engine import house
 from app.engine.catalog import CATALOG
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError, Fact, Outcome, SeatId, Transition, View
 from app.engine.events.catalog import RARITY_WEIGHT, Catalog, base_id, is_upgraded
+from app.engine.events.hand import HAND_LIMIT
 from app.engine.events.modes import EventsMode
 from app.engine.poker.events import (
     BURN,
@@ -74,7 +76,18 @@ from app.engine.poker.state import (
 
 GAME = "poker"
 _CATEGORY_LABELS = {category.value: category.label for category in Category}
-_CLIENT_KINDS = frozenset({"fold", "check", "call", "raise", "all_in", "play_card", "pick_card"})
+_CLIENT_KINDS = frozenset(
+    {
+        "fold",
+        "check",
+        "call",
+        "raise",
+        "all_in",
+        "play_card",
+        "pick_card",
+        *house.HOUSE_ACTIONS,
+    }
+)
 # A choice goes into the action log as sent, so only these may get there: no card ("") or one of
 # the 52 codes, and no seat (-1) or a seat a table can have.
 _CARD_CHOICES = frozenset({"", *new_deck()})
@@ -101,6 +114,7 @@ class PokerRules:
     def __init__(self, catalog: Catalog = CATALOG) -> None:
         self.catalog = catalog
         self._deal, self._deal_weights = _deal_cards(catalog)
+        self._rarities = {card_id: catalog.get(card_id).rarity for card_id in self._deal}
 
     # ------------------------------------------------------------------ setup
     def setup(self, config: PokerConfig, seed: bytes) -> PokerState:
@@ -108,12 +122,25 @@ class PokerRules:
         draft = Rng.from_seed(seed, "draft")
         secret = Rng.from_seed(seed, "secret")
         button = deck.randbelow(config.seats)  # drawn before the first shuffle
+        account = None
+        hands: tuple[tuple[str, ...], ...] = ((),) * config.seats
+        if config.duel is not None:
+            duel = config.duel
+            account, gifts = house.open_account(duel.terms, seed, self._rarities)
+            foes = Rng.from_seed(seed, "foes")
+            hands = tuple(
+                gifts if i == duel.seat else house.foe_hand(duel, self._rarities, foes)
+                for i in range(config.seats)
+            )
         state = PokerState(
             config=config,
             phase=Phase.HAND_END,
             hand_no=0,
             button=button,
-            players=tuple(Player(seat=i, chips=config.starting_chips) for i in range(config.seats)),
+            players=tuple(
+                Player(seat=i, chips=self._starting(config, i), chaos_hand=hands[i])
+                for i in range(config.seats)
+            ),
             deck=(),
             deck_pos=0,
             board=(),
@@ -129,11 +156,16 @@ class PokerRules:
             deck_rng=deck.snapshot(),
             draft_rng=draft.snapshot(),
             secret_rng=secret.snapshot(),
+            house=account,
         )
         state, _ = self._run(state)
         return state
 
     # ------------------------------------------------------------ rule values
+    @staticmethod
+    def _starting(config: PokerConfig, seat: SeatId) -> int:
+        return config.seat_chips[seat] if config.seat_chips else config.starting_chips
+
     def min_raise_to(self, state: PokerState) -> int:
         return state.current_bet + state.min_raise
 
@@ -160,6 +192,9 @@ class PokerRules:
         for value in (card, card2):
             if not isinstance(value, str) or value not in _CARD_CHOICES:
                 raise EngineError("ILLEGAL_ACTION", "card must be a card code")
+        pay = data.get("pay", "debt")
+        if not isinstance(pay, str):
+            raise EngineError("ILLEGAL_ACTION", "pay must be a string")
         return Action(
             kind=kind,  # type: ignore[arg-type]
             seat=seat,
@@ -169,6 +204,7 @@ class PokerRules:
             card2=card2,
             target=target,
             gag=gag,
+            pay=pay,
         )
 
     def legal_actions(self, state: PokerState, seat: SeatId) -> tuple[str, ...]:
@@ -179,19 +215,113 @@ class PokerRules:
             return ()
         if me.pick and state.to_act == seat:  # Três cartas+: keep one of the two first
             return ("pick_card",)
-        kinds: list[str] = []
-        if state.to_act == seat:
-            kinds += ["fold", "call" if state.current_bet > me.bet else "check"]
-            if self._can_raise(state, me):
-                cap = self.cap_amount(state)
-                top = me.bet + me.chips
-                if (top if cap is None else min(top, cap)) >= self.min_raise_to(state):
-                    kinds.append("raise")
-                if cap is None or top <= cap:
-                    kinds.append("all_in")
+        asks = self._house_actions(state, seat)
+        if self._offered(state) and asks:
+            return asks  # one of the cards on offer must be taken first
+        kinds = self._bets(state, me) if state.to_act == seat else []
         if self.playable_indices(state, seat):
             kinds.append("play_card")
-        return tuple(kinds)
+        return (*kinds, *asks)
+
+    def _bets(self, state: PokerState, me: Player) -> list[str]:
+        """The betting actions of the seat to act."""
+        kinds = ["fold", "call" if state.current_bet > me.bet else "check"]
+        if self._can_raise(state, me):
+            cap = self.cap_amount(state)
+            top = me.bet + me.chips
+            if (top if cap is None else min(top, cap)) >= self.min_raise_to(state):
+                kinds.append("raise")
+            if cap is None or top <= cap:
+                kinds.append("all_in")
+        return kinds
+
+    # ------------------------------------------------------- the house (a run's fight)
+    def owes(self, state: PokerState, seat: SeatId | None) -> bool:
+        """Is this the seat of the run's player, the one with an account?"""
+        duel = state.config.duel
+        return duel is not None and seat == duel.seat
+
+    @staticmethod
+    def _offered(state: PokerState) -> bool:
+        return state.house is not None and bool(state.house.offer)
+
+    def _may_ask(self, state: PokerState, seat: SeatId) -> bool:
+        """The house lends to the duel's player alone, on the turn cards are played on."""
+        return self.owes(state, seat) and self._cards_playable_now(state, seat)
+
+    def _playable_now(self, state: PokerState, seat: SeatId) -> house.Playable:
+        """A card could be played now: on its own, or, a Mordaça, with a bet."""
+        me = state.players[seat]
+
+        def playable(card_id: str) -> bool:
+            alone = self._set(state, replace(me, chaos_hand=(card_id,)))
+            on_its_own = bool(self.playable_indices(alone, seat))
+            return on_its_own or self.gag_index(alone, seat) is not None
+
+        return playable
+
+    def _house_actions(self, state: PokerState, seat: SeatId) -> tuple[str, ...]:
+        if state.house is None or not self._may_ask(state, seat):
+            return ()
+        hand = state.players[seat].chaos_hand
+        return house.legal(state.house, hand, self._playable_now(state, seat))
+
+    def _use_house(self, state: PokerState, action: Action) -> tuple[PokerState, list[Fact]]:
+        seat = action.seat
+        if state.house is None or not self.owes(state, seat):
+            raise EngineError("ILLEGAL_ACTION", "the house lends nothing here")
+        me = self._actor(state, seat)
+        account, hand, facts = house.act(
+            state.house,
+            action.kind,
+            me.chaos_hand,
+            self._playable_now(state, seat),
+            index=action.index,
+            pay=action.pay,
+        )
+        state = self._set(replace(state, house=account), replace(me, chaos_hand=hand))
+        if action.kind == "ask_card" and state.config.gift_on_ask:
+            state = self._gift_foes(state)
+        return state, list(facts)
+
+    def _gift_foes(self, state: PokerState) -> PokerState:
+        """O Barão: what I ask for gives him a card too, one he does not hold."""
+        draft = Rng.from_state(state.draft_rng)
+        for foe in state.players:
+            if foe.eliminated or self.owes(state, foe.seat) or len(foe.chaos_hand) >= HAND_LIMIT:
+                continue
+            held = {base_id(card) for card in foe.chaos_hand}
+            pool = [
+                (card, weight)
+                for card, weight in zip(self._deal, self._deal_weights, strict=True)
+                if card not in held
+            ]
+            card = house.draw(draft, pool, 1)
+            state = self._set(state, replace(foe, chaos_hand=(*foe.chaos_hand, *card)))
+        return replace(state, draft_rng=draft.snapshot())
+
+    def _account_for_hand(self, state: PokerState) -> tuple[PokerState, list[Fact]]:
+        """Each tenth of the foes' chips that passed to me is a step of the ruler. Judged when a
+        hand is over: chips in play are nobody's yet."""
+        duel, account = state.config.duel, state.house
+        if duel is None or account is None:
+            return state, []
+        starts = [self._starting(state.config, p.seat) for p in state.players]
+        won = state.players[duel.seat].chips - starts[duel.seat]
+        theirs = sum(starts) - starts[duel.seat]
+        account, facts = house.advance(account, max(0, won) * house.STEPS // theirs)
+        return replace(state, house=house.beat(account)), list(facts)
+
+    def _card_spent(self, state: PokerState, seat: SeatId, index: int) -> PokerState:
+        """The seat's card at ``index`` is played: it leaves the hand, unless a deal returns it."""
+        me = state.players[seat]
+        if state.house is not None and self.owes(state, seat):
+            account, back = house.played(state.house, me.chaos_hand[index])
+            state = replace(state, house=account)
+            if back:
+                return state
+        rest = me.chaos_hand[:index] + me.chaos_hand[index + 1 :]
+        return self._set(state, replace(me, chaos_hand=rest))
 
     def decision_key(self, state: PokerState, seat: SeatId) -> Hashable:
         if state.phase is Phase.BETTING and state.to_act != seat:
@@ -205,6 +335,7 @@ class PokerRules:
             state.current_bet,
             state.min_raise,
             state.players[seat],
+            state.house if self.owes(state, seat) else None,
         )
 
     def pending_seats(self, state: PokerState) -> tuple[SeatId, ...]:
@@ -243,7 +374,7 @@ class PokerRules:
             return None
         if any(p.card_id == GAG and p.owner == seat for p in state.plays):
             return None
-        if not _GAG_KINDS & set(self.legal_actions(state, seat)):
+        if not _GAG_KINDS & set(self._bets(state, state.players[seat])):
             return None
         hand = state.players[seat].chaos_hand
         return next(
@@ -326,6 +457,8 @@ class PokerRules:
             action = self._timeout_action(state, action.seat)
         if state.players[action.seat].pick and action.kind != "pick_card":
             raise EngineError("ILLEGAL_ACTION", "keep one of the two cards first")
+        if self._offered(state) and action.kind not in house.HOUSE_ACTIONS:
+            raise EngineError("ILLEGAL_ACTION", "take one of the cards on offer first")
         handler = {
             "fold": self._fold,
             "check": self._check,
@@ -334,6 +467,7 @@ class PokerRules:
             "all_in": self._all_in,
             "play_card": self._play_card,
             "pick_card": self._pick_card,
+            **dict.fromkeys(house.HOUSE_ACTIONS, self._use_house),
         }.get(action.kind)
         if handler is None:
             raise EngineError("ILLEGAL_ACTION", "unknown action")
@@ -347,6 +481,8 @@ class PokerRules:
         me = state.players[seat]
         if me.pick and state.phase is Phase.BETTING and state.to_act == seat:
             return Action("pick_card", seat, index=0, timed_out=True)  # the first card
+        if self._offered(state) and state.to_act == seat:
+            return Action("take_card", seat, index=0, timed_out=True)
         if state.phase is Phase.BETTING and state.to_act == seat:
             kind: ActionKind = "check" if state.current_bet == me.bet else "fold"
             return Action(kind, seat, timed_out=True)
@@ -444,13 +580,11 @@ class PokerRules:
         moves on, the table's bet becomes the cap; the card is played with the action."""
         if index == -1:
             return state, []
-        me = state.players[seat]
-        played_id = me.chaos_hand[index]
-        plus = is_upgraded(played_id)
-        me = replace(me, chaos_hand=me.chaos_hand[:index] + me.chaos_hand[index + 1 :])
+        plus = is_upgraded(state.players[seat].chaos_hand[index])
+        state = self._card_spent(state, seat, index)
         play = ChaosPlay(GAG, seat, state.street, len(state.history), upgraded=plus)
         cap = Cap(seat, state.current_bet, state.street, hand=plus)
-        state = replace(self._set(state, me), plays=(*state.plays, play), cap=cap)
+        state = replace(state, plays=(*state.plays, play), cap=cap)
         public = {"seat": seat, "card_id": GAG, "upgraded": plus, "cap": cap.amount}
         return state, [Fact("card_played", public)]
 
@@ -705,9 +839,12 @@ class PokerRules:
             recent_hands=(*state.recent_hands, result)[-RECENT_HANDS:],
         )
         facts.append(Fact("hand_over", {"hand": state.hand_no, "deltas": list(deltas)}))
+        state, steps = self._account_for_hand(state)
+        facts += steps
+        lost = any(p.eliminated and self.owes(state, p.seat) for p in state.players)
         alive = sum(1 for p in state.players if not p.eliminated)
         limit = state.config.hand_limit
-        if alive <= 1 or (limit and state.hand_no >= limit):
+        if alive <= 1 or lost or (limit and state.hand_no >= limit):
             return self._end_match(state, facts)
         return replace(state, phase=Phase.HAND_END), facts
 
@@ -730,12 +867,10 @@ class PokerRules:
         seat = action.seat
         if action.index not in self.playable_indices(state, seat):
             raise EngineError("CARD_NOT_PLAYABLE", "that card cannot be played now")
-        me = state.players[seat]
-        played_id = me.chaos_hand[action.index]
+        played_id = state.players[seat].chaos_hand[action.index]
         card_id, plus = base_id(played_id), is_upgraded(played_id)
-        me = replace(
-            me, chaos_hand=me.chaos_hand[: action.index] + me.chaos_hand[action.index + 1 :]
-        )
+        state = self._card_spent(state, seat, action.index)
+        me = state.players[seat]
         if (
             (action.card and card_id != WILD_CARD and not (card_id == SWAP and not plus))
             or (action.card2 and not (card_id == WILD_CARD and plus))
@@ -777,6 +912,8 @@ class PokerRules:
             out = me.hole if plus else (action.card,)
             if not plus and action.card not in me.hole:
                 raise EngineError("ILLEGAL_ACTION", "choose one of your own cards")
+            if self.owes(state, seat) and state.peek is not None and me.hole[state.peek] in out:
+                changes["peek"] = None  # the card she saw is gone
             fresh = iter(state.deck[state.deck_pos : state.deck_pos + len(out)])
             me = replace(me, hole=tuple(next(fresh) if c in out else c for c in me.hole))
             changes["deck_pos"] = state.deck_pos + len(out)
@@ -887,7 +1024,11 @@ class PokerRules:
             hand_start_chips=tuple(p.chips for p in players),
             history=(),
             deck_rng=deck_rng.snapshot(),
+            peek=None,
         )
+        if cfg.peek_every and hand_no % cfg.peek_every == 0:  # A Cartomante
+            secret = Rng.from_state(state.secret_rng)
+            state = replace(state, peek=secret.randbelow(2), secret_rng=secret.snapshot())
         for seat, amount, kind in ((sb, small, "small_blind"), (bb, big, "big_blind")):
             me = state.players[seat]
             state = self._put(state, seat, min(amount, me.chips))
@@ -904,15 +1045,20 @@ class PokerRules:
     def _deal_chaos(self, state: PokerState, hand_no: int, order: Sequence[SeatId]) -> PokerState:
         """At hand 3 and every 4 hands after it, before the blinds, each seat still in the match
         gets one card by rarity weight from the ``draft`` stream, first the seat after this
-        hand's button. A seat already holding HAND_CAP gets nothing and spends no draw."""
+        hand's button. A seat already holding HAND_CAP gets nothing and spends no draw. In a duel
+        the player's cards come from the house alone, and only a boss is dealt more."""
         if state.config.events_mode is EventsMode.OFF:
             return state
         if hand_no < CARD_FIRST_HAND or (hand_no - CARD_FIRST_HAND) % CARD_EVERY:
             return state
+        duel = state.config.duel
+        if duel is not None and not duel.foe_deals:
+            return state
+        cap = HAND_CAP if duel is None else HAND_LIMIT
         draft = Rng.from_state(state.draft_rng)
         for seat in order:
             me = state.players[seat]
-            if len(me.chaos_hand) < HAND_CAP:
+            if len(me.chaos_hand) < cap and not self.owes(state, seat):
                 card_id = self._deal[draft.weighted_index(self._deal_weights)]
                 state = self._set(state, replace(me, chaos_hand=(*me.chaos_hand, card_id)))
         return replace(state, draft_rng=draft.snapshot())
@@ -999,7 +1145,28 @@ class PokerRules:
         }
         if seat is not None and 0 <= seat < len(state.players):
             view["you"] = self._render_you(state, state.players[seat])
+            if self.owes(state, seat):
+                self._show_house(state, state.players[seat], view["you"])
+            elif state.config.duel is not None and state.peek is not None:
+                mine = state.players[state.config.duel.seat]
+                if mine.in_hand:  # the boss sees one of my cards, and which one it is
+                    view["seats"][mine.seat]["hole"] = [
+                        card if i == state.peek else None for i, card in enumerate(mine.hole)
+                    ]
         return view
+
+    def _show_house(self, state: PokerState, me: Player, you: dict[str, Any]) -> None:
+        """What only the run's player sees: their account, and which card the foe sees."""
+        assert state.house is not None
+        you["house"] = house.render(
+            state.house,
+            me.chaos_hand,
+            self._playable_now(state, me.seat),
+            mine=self._may_ask(state, me.seat),
+        )
+        you["peeked"] = state.peek
+        if self._offered(state):  # one of them is taken before anything else
+            you["playable_cards"], you["gag"] = [], None
 
     def _render_you(self, state: PokerState, me: Player) -> dict[str, Any]:
         spied = None

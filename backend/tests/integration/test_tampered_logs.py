@@ -67,21 +67,24 @@ def test_an_old_21_play_card_without_choice_decodes() -> None:
             BLACKJACK.action_from_json({**chosen, "choice": tampered})
 
 
-def test_what_a_run_asks_the_house_for_is_stored() -> None:
+@pytest.mark.parametrize(
+    ("game", "action_type"), [(BLACKJACK, BlackjackAction), (POKER, PokerAction)]
+)
+def test_what_a_run_asks_the_house_for_is_stored(game: Any, action_type: Any) -> None:
     """An ask says how it was paid only when Fichas paid it; the card kept is its index."""
     for row, action in (
-        ({"kind": "ask_card", "seat": 0}, BlackjackAction("ask_card", 0)),
+        ({"kind": "ask_card", "seat": 0}, action_type("ask_card", 0)),
         (
             {"kind": "ask_card", "seat": 0, "pay": "fichas"},
-            BlackjackAction("ask_card", 0, pay="fichas"),
+            action_type("ask_card", 0, pay="fichas"),
         ),
-        ({"kind": "take_card", "seat": 0, "index": 1}, BlackjackAction("take_card", 0, index=1)),
-        ({"kind": "swap_cards", "seat": 0}, BlackjackAction("swap_cards", 0)),
+        ({"kind": "take_card", "seat": 0, "index": 1}, action_type("take_card", 0, index=1)),
+        ({"kind": "swap_cards", "seat": 0}, action_type("swap_cards", 0)),
     ):
-        assert BLACKJACK.action_from_json(row) == action
-        assert BLACKJACK.action_to_json(action) == row
+        assert game.action_from_json(row) == action
+        assert game.action_to_json(action) == row
     with pytest.raises(LogDecodeError):
-        BLACKJACK.action_from_json({"kind": "ask_card", "seat": 0, "pay": 1})
+        game.action_from_json({"kind": "ask_card", "seat": 0, "pay": 1})
 
 
 def test_the_21_log_decodes_exactly_as_before() -> None:
