@@ -9,6 +9,7 @@ from dataclasses import replace
 import pytest
 
 from app.engine.events.catalog import Rarity
+from app.engine.run.ascension import ASCENSION, COMPLICATIONS, Change
 from app.engine.run.creditors import CREDITORS
 from app.engine.run.deals import (
     BENEFITS,
@@ -21,7 +22,8 @@ from app.engine.run.deals import (
     draw_prices,
     roll_style,
 )
-from app.engine.run.state import Deal, RunState, ShopTerms
+from app.engine.run.map import MapRules
+from app.engine.run.state import Deal, Rivals, RunState, ShopTerms
 from tests.unit.engine.run_helpers import (
     BOSS,
     ELITE,
@@ -56,6 +58,7 @@ def reading(term: Term) -> list[object]:
         for stop in STOPS:
             out.append((term.entered(run, stop), term.loss(run, stop, 10_000)))
             out.append(term.fight(run, stop, terms(debt=run.debt)))
+            out.append(term.foes(run, stop, Rivals(1)))
             for asked in (0, 2):
                 won, lost = report(asked=asked, left=1), report("lose", asked=asked, left=1)
                 out.append((term.won(run, stop, won, 3000), term.lost(run, stop, lost)))
@@ -65,6 +68,7 @@ def reading(term: Term) -> list[object]:
 
 PLAIN = reading(Term(id="nothing"))
 CATALOGS = {"benefit": BENEFITS, "price": PRICES, "waiting": WAITING}
+CHANGES = (*ASCENSION, *COMPLICATIONS.values())
 EVERY = [(kind, term) for kind, catalog in CATALOGS.items() for term in catalog.values()]
 
 
@@ -82,6 +86,15 @@ def test_counts() -> None:
 @pytest.mark.parametrize(("kind", "term"), EVERY, ids=lambda x: x if isinstance(x, str) else x.id)
 def test_every_term_changes_something(kind: str, term: Term) -> None:
     assert reading(term) != PLAIN
+
+
+@pytest.mark.parametrize("change", CHANGES, ids=lambda change: change.id)
+def test_every_change_changes_something(change: Change) -> None:
+    def its_own(one: Change) -> list[object]:
+        numbers = (one.income, one.limit_cut, one.no_styles, one.no_blessing, one.deals_off)
+        return [numbers, one.map(MapRules())]
+
+    assert reading(change) + its_own(change) != PLAIN + its_own(Change(id="nothing"))
 
 
 def test_every_price_has_a_benefit_and_every_benefit_a_choice() -> None:

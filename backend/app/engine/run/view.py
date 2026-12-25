@@ -9,7 +9,9 @@ from dataclasses import asdict, replace
 from typing import Any
 
 from app.engine.core.types import View
+from app.engine.run.ascension import changes
 from app.engine.run.bosses import BOSSES
+from app.engine.run.events import EVENTS
 from app.engine.run.fight import spec_at
 from app.engine.run.negotiation import break_cost
 from app.engine.run.settlement import DEFEAT, settle
@@ -18,6 +20,7 @@ from app.engine.run.signed import (
     here,
     limit_of,
     sees_events,
+    share_of,
     shelf_cost,
     shortcuts,
     slots_taken,
@@ -29,6 +32,7 @@ from app.engine.run.signed import (
 )
 from app.engine.run.state import (
     FIGHTS,
+    Deal,
     FightReport,
     RunAction,
     RunPhase,
@@ -36,8 +40,6 @@ from app.engine.run.state import (
     Stop,
     action_to_json,
 )
-
-SHARE_FICHAS = 15_000  # what a boss's share is worth, beside its deal
 
 
 def render(run: RunState, legal: Sequence[RunAction]) -> View:
@@ -54,7 +56,8 @@ def render(run: RunState, legal: Sequence[RunAction]) -> View:
         "fichas": run.fichas,
         "slots": creditor_of(run).slots,
         "used": slots_taken(run),
-        "deals": [{**asdict(deal), "break_cost": break_cost(deal)} for deal in run.deals],
+        "changes": [change.id for change in changes(run)],
+        "deals": [_deal(run, deal) for deal in run.deals],
         "loyal": run.loyal,
         "waiting": list(run.waiting),
         "boss": {"id": boss.id, "game": boss.game},
@@ -68,6 +71,11 @@ def render(run: RunState, legal: Sequence[RunAction]) -> View:
         "legal": [action_to_json(action) for action in legal if action.kind != "pay"],
         "pay_max": max((a.amount or 0 for a in legal if a.kind == "pay"), default=0),
     }
+
+
+def _deal(run: RunState, deal: Deal) -> dict[str, Any]:
+    off = deal.uid in run.off
+    return {**asdict(deal), "off": off, "break_cost": break_cost(run, deal.uid)}
 
 
 def _stop(run: RunState, stop: Stop) -> dict[str, Any]:
@@ -84,7 +92,9 @@ def _stop(run: RunState, stop: Stop) -> dict[str, Any]:
         "foe_cards": 0,
     }
     if stop.kind in FIGHTS:
-        spec = spec_at(run, stop)
+        # what was promised is for the next fight, not for the ones after it
+        soon = stop.id in run.path or stop.id in ways_on(run) or stop.id in shortcuts(run)
+        spec = spec_at(run if soon else replace(run, waiting=()), stop)
         out["game"] = spec.game
         out["foes"] = [asdict(foe) for foe in spec.foes]
         out["foe_cards"] = spec.config.duel.foe_cards
@@ -93,7 +103,7 @@ def _stop(run: RunState, stop: Stop) -> dict[str, Any]:
 
 # ------------------------------------------------------------------ the paper on the desk
 def _contract(run: RunState) -> dict[str, Any]:
-    shown = ("offers", "benefit", "prices", "price", "free", "cost")
+    shown = ("offers", "benefit", "prices", "price", "free", "cost", "debt", "gives")
     return {name: run.paper[name] for name in shown}
 
 
@@ -120,6 +130,12 @@ def _rest(run: RunState) -> dict[str, Any]:
     }
 
 
+def _event(run: RunState) -> dict[str, Any]:
+    choices = EVENTS[run.paper["event"]].choices
+    shown = [{"id": c.id, "fichas": c.fichas, "debt": c.debt} for c in choices]
+    return {**run.paper, "choices": shown}
+
+
 def _lost(run: RunState) -> dict[str, Any]:
     """What it costs to let the defeat stand."""
     stop = here(run)
@@ -132,7 +148,7 @@ _PAPERS: Mapping[RunPhase, Callable[[RunState], dict[str, Any]]] = {
     RunPhase.DEAL: _contract,
     RunPhase.SHOP: _shop,
     RunPhase.REST: _rest,
-    RunPhase.EVENT: lambda run: dict(run.paper),
+    RunPhase.EVENT: _event,
     RunPhase.LOST_FIGHT: _lost,
-    RunPhase.SHARE: lambda run: {"fichas": SHARE_FICHAS},
+    RunPhase.SHARE: lambda run: {"fichas": share_of(run)},
 }

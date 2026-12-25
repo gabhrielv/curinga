@@ -20,13 +20,15 @@ from app.engine.events.hand import HAND_LIMIT
 from app.engine.house import Duel, HouseTerms, PriceRule, complete, open_account
 from app.engine.poker.state import PokerConfig
 from app.engine.run.bosses import BOSSES, Boss
-from app.engine.run.signed import creditor_of, here, limit_of, signed, waiting_for
-from app.engine.run.state import FIGHTS, FightReport, RunState, Stop
+from app.engine.run.signed import creditor_of, here, limit_of, terms, waiting_for
+from app.engine.run.state import FIGHTS, FightReport, Rivals, RunState, Stop
 
 ME: SeatId = 0
 CARD_BASE = (1000, 1500, 2000)  # by act: what the n-th card costs is n times this
-LEVELS = ("beginner", "club", "strong")  # the chess AI by act
+LEVELS = ("beginner", "club", "strong")  # the chess AI: one for each act, unless fights are harder
 BOSS_CARDS = 2
+CHIPS = 1000
+HARDER_CHIPS = 25  # % more for each poker bot, each time fights are made harder
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,10 +60,22 @@ def spec_at(run: RunState, stop: Stop) -> FightSpec:
     game = boss.game if boss is not None else stop.game
     if game is None:
         raise ValueError("there is no fight at this stop")
-    foes = _FOES[game](run.act, stop, boss)
-    duel = _duel(run, stop, boss, fight_terms(run, stop), len(foes))
+    rivals = _rivals(run, stop)
+    level = min(len(LEVELS), max(run.act, 1 + rivals.harder))
+    if game == "chess" and stop.kind == "elite":  # one AI, never two: it plays a level above
+        if level == len(LEVELS):
+            rivals = replace(rivals, cards=rivals.cards + 1)
+        level = min(len(LEVELS), level + 1)
+    foes = _FOES[game](level, stop, boss)
+    duel = Duel(
+        ME,
+        fight_terms(run, stop),
+        foe_cards=min(rivals.cards, HAND_LIMIT),
+        foe_upgraded=min(HAND_LIMIT, rivals.upgraded + max(0, rivals.cards - HAND_LIMIT)),
+        foe_deals=boss is not None,
+    )
     options = boss.options if boss is not None else {}
-    config = _CONFIGS[game](duel, 1 + len(foes), options)
+    config = _CONFIGS[game](duel, 1 + len(foes), rivals, options)
     return FightSpec(game, config, foes, run.act, stop.floor, run.attempt)
 
 
@@ -70,15 +84,22 @@ def _next_after(names: Sequence[str], n: int) -> str:
     return names[(n + 1) % len(names)]
 
 
-def _blackjack_foes(act: int, stop: Stop, boss: Boss | None) -> tuple[Foe, ...]:
-    style = RIVALS[act - 1]
+def _rivals(run: RunState, stop: Stop) -> Rivals:
+    rivals = Rivals(BOSS_CARDS if stop.kind == "boss" else run.act - 1 + (stop.kind == "elite"))
+    for term in (*terms(run), *waiting_for(run, "fight")):
+        rivals = term.foes(run, stop, rivals)
+    return rivals
+
+
+def _blackjack_foes(level: int, stop: Stop, boss: Boss | None) -> tuple[Foe, ...]:
+    style = RIVALS[level - 1]
     if boss is not None:
         return (Foe(boss.id, style),)
     first = Foe(style, style)
-    return (first, Foe(_next_after(RIVALS, act - 1), style)) if stop.kind == "elite" else (first,)
+    return (first, Foe(_next_after(RIVALS, level - 1), style)) if stop.kind == "elite" else (first,)
 
 
-def _poker_foes(act: int, stop: Stop, boss: Boss | None) -> tuple[Foe, ...]:
+def _poker_foes(level: int, stop: Stop, boss: Boss | None) -> tuple[Foe, ...]:
     if boss is not None:
         return (Foe(boss.id, boss.style or ROTATION[0]),)
     names = [ROTATION[stop.foe]]
@@ -87,34 +108,23 @@ def _poker_foes(act: int, stop: Stop, boss: Boss | None) -> tuple[Foe, ...]:
     return tuple(Foe(name, name) for name in names)
 
 
-def _chess_foes(act: int, stop: Stop, boss: Boss | None) -> tuple[Foe, ...]:
-    level = LEVELS[min(len(LEVELS), act + (stop.kind == "elite")) - 1]
-    return (Foe(boss.id if boss is not None else level, level),)
+def _chess_foes(level: int, stop: Stop, boss: Boss | None) -> tuple[Foe, ...]:
+    name = LEVELS[level - 1]
+    return (Foe(boss.id if boss is not None else name, name),)
 
 
-_FOES: Mapping[str, Callable[[int, Stop, Boss | None], tuple[Foe, ...]]] = {
+_FOES: Mapping[str, Callable[[int, Stop, Boss | None], tuple[Foe, ...]]] = {  # by level
     "blackjack": _blackjack_foes,
     "poker": _poker_foes,
     "chess": _chess_foes,
 }
 
 
-# ------------------------------------------------------------------ what they hold and what I owe
-def _duel(run: RunState, stop: Stop, boss: Boss | None, terms: HouseTerms, foes: int) -> Duel:
-    if boss is not None:
-        return Duel(ME, terms, foe_cards=BOSS_CARDS, foe_deals=True)
-    cards = run.act - 1 + (stop.kind == "elite")
-    if stop.kind == "elite" and foes == 1 and run.act == len(LEVELS):
-        cards += 1  # the AI has no level left to go up
-    return Duel(
-        ME, terms, foe_cards=min(cards, HAND_LIMIT), foe_upgraded=max(0, cards - HAND_LIMIT)
-    )
-
-
+# ------------------------------------------------------------------ what I owe
 def fight_terms(run: RunState, stop: Stop) -> HouseTerms:
     """My account as the fight begins, after everything I signed and was promised."""
     percent = creditor_of(run).card_percent
-    terms = HouseTerms(
+    account = HouseTerms(
         debt=run.debt,
         limit=limit_of(run),
         base=CARD_BASE[run.act - 1],
@@ -122,10 +132,10 @@ def fight_terms(run: RunState, stop: Stop) -> HouseTerms:
         asked=run.asked,
         steps=run.steps,
     )
-    for term in (*(term for _, term in signed(run)), *waiting_for(run, "fight")):
-        terms = term.fight(run, stop, terms)
+    for term in (*terms(run), *waiting_for(run, "fight")):
+        account = term.fight(run, stop, account)
     # a boss played again goes on from its ruler: the step given at the start was given then
-    return replace(terms, free_steps=0) if run.steps else terms
+    return replace(account, free_steps=0) if run.steps else account
 
 
 def rest_of_the_ruler(run: RunState, stop: Stop, told: FightReport) -> tuple[int, list[int], int]:
@@ -136,20 +146,27 @@ def rest_of_the_ruler(run: RunState, stop: Stop, told: FightReport) -> tuple[int
 
 
 # ------------------------------------------------------------------ the three games
-def _blackjack(duel: Duel, seats: int, options: Mapping[str, Any]) -> BlackjackConfig:
+Options = Mapping[str, Any]
+
+
+def _blackjack(duel: Duel, seats: int, rivals: Rivals, options: Options) -> BlackjackConfig:
     return BlackjackConfig(seats=seats, events_mode=EventsMode.RANDOM, duel=duel, **options)
 
 
-def _poker(duel: Duel, seats: int, options: Mapping[str, Any]) -> PokerConfig:
+def _poker(duel: Duel, seats: int, rivals: Rivals, options: Options) -> PokerConfig:
+    if rivals.harder:
+        mine, *theirs = options.get("seat_chips", (CHIPS,) * seats)
+        percent = 100 + HARDER_CHIPS * rivals.harder
+        options = {**options, "seat_chips": (mine, *(n * percent // 100 for n in theirs))}
     return PokerConfig(seats=seats, events_mode=EventsMode.RANDOM, duel=duel, **options)
 
 
-def _chess(duel: Duel, seats: int, options: Mapping[str, Any]) -> ChessConfig:
+def _chess(duel: Duel, seats: int, rivals: Rivals, options: Options) -> ChessConfig:
     mine: dict[str, Any] = {"clock_ms": 0, "increment_ms": 0, "takeback_seats": (ME,), **options}
     return ChessConfig(events_mode=EventsMode.RANDOM, duel=duel, **mine)
 
 
-_CONFIGS: Mapping[str, Callable[[Duel, int, Mapping[str, Any]], Any]] = {
+_CONFIGS: Mapping[str, Callable[[Duel, int, Rivals, Options], Any]] = {
     "blackjack": _blackjack,
     "poker": _poker,
     "chess": _chess,

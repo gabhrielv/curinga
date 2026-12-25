@@ -22,6 +22,8 @@ from tests.unit.engine.run_helpers import (
     lines,
     on_the_way,
     report,
+    styled,
+    unstyled,
 )
 
 
@@ -272,21 +274,6 @@ def choose(run: RunState, benefit: str, price: str | None = None) -> RunState:
     return run
 
 
-def plain(run: RunState) -> RunState:
-    """With a stream whose next deal comes in no style."""
-    return styled(run, None)
-
-
-def styled(run: RunState, style: str | None) -> RunState:
-    for n in range(400):
-        streams = RULES.start("casa", 0, 0, n.to_bytes(16, "big")).streams
-        tried = replace(run, streams={**run.streams, "deals": streams["deals"]})
-        after = RULES.apply(tried, legal(tried, "sign")[0]).state
-        if after.deals[-1].style == style:
-            return tried
-    raise AssertionError(f"no deal came {style}")
-
-
 def test_negotiating() -> None:
     run = negotiating()
     assert kinds(run) == {"benefit", "decline"}
@@ -295,7 +282,7 @@ def test_negotiating() -> None:
     assert kinds(picked) == {"price", "decline"} and len(picked.paper["prices"]) == 2
     ready = do(picked, "price", index=1)
     assert kinds(ready) == {"sign", "decline"}
-    signed = do(plain(ready), "sign")
+    signed = do(unstyled(ready), "sign")
     assert signed.deals == (Deal(1, "running_tab", picked.paper["prices"][1]),)
     assert signed.phase is RunPhase.MAP and signed.next_uid == 2
     assert kinds(choose(run, "tip")) == {"sign", "decline"}  # it asks for nothing in exchange
@@ -309,7 +296,7 @@ FULL = tuple(Deal(n, b) for n, b in enumerate(("tip", "coupon", "magnifier", "co
 
 
 def test_a_full_desk_breaks_one_to_sign() -> None:
-    ready = plain(choose(negotiating(deals=FULL, next_uid=9), "deep_pocket"))
+    ready = unstyled(choose(negotiating(deals=FULL, next_uid=9), "deep_pocket"))
     assert legal(ready, "sign") == [RunAction("sign", deal=n) for n in range(5)]
     signed = do(ready, "sign", deal=2)
     assert [deal.uid for deal in signed.deals] == [0, 1, 3, 4, 9]
@@ -317,7 +304,7 @@ def test_a_full_desk_breaks_one_to_sign() -> None:
     assert [deal.uid for deal in lucky.deals] == [0, 1, 2, 3, 4, 9]  # it takes no place
     assert lucky.deals[-1] == Deal(9, "deep_pocket", style="aside")
     apart = (replace(FULL[0], style="aside"), *FULL[1:])
-    free = plain(choose(negotiating(deals=apart, next_uid=9), "deep_pocket"))
+    free = unstyled(choose(negotiating(deals=apart, next_uid=9), "deep_pocket"))
     assert legal(free, "sign") == [RunAction("sign")]  # there is a place
 
 
@@ -325,6 +312,14 @@ def test_a_deal_may_come_without_its_price() -> None:
     ready = choose(negotiating(), "running_tab", "limit_1500")
     clean = do(styled(ready, "clean"), "sign").deals[0]
     assert clean == Deal(1, "running_tab", None, "clean")
+
+
+WAY_OUT: dict[RunPhase, tuple[str, dict[str, int]]] = {
+    RunPhase.DEAL: ("decline", {}),
+    RunPhase.SHOP: ("leave", {}),
+    RunPhase.REST: ("leave", {}),
+    RunPhase.EVENT: ("choose", {"index": 1}),  # the dice, left alone
+}
 
 
 def test_a_deal_may_be_broken_in_any_phase_but_a_fight() -> None:
@@ -343,7 +338,7 @@ def test_a_deal_may_be_broken_in_any_phase_but_a_fight() -> None:
         broken = do(run, "break", deal=2)
         assert [d.uid for d in broken.deals] == [1, 3] and broken.phase is run.phase
         assert broken.fichas == run.fichas - 3000 and broken.debt == max(0, run.debt - 6000)
-        run = do(run, "decline" if run.phase is RunPhase.DEAL else "leave")
+        run = do(run, WAY_OUT[run.phase][0], **WAY_OUT[run.phase][1])
     assert seen >= {RunPhase.SHOP, RunPhase.EVENT, RunPhase.FIGHT, RunPhase.DEAL, RunPhase.REST}
     assert len(legal(run, "break")) == 3
     poor = replace(on_the_way("shop", deals=deals), fichas=2900)
@@ -402,7 +397,7 @@ def test_shop() -> None:
         back = do(bought, "decline")
         assert back.phase is RunPhase.SHOP and back.fichas == 40_000
         assert do(back, "buy", index=index).paper["prices"] == bought.paper["prices"]
-        signed = do(plain(do(bought, "price", index=0)), "sign")
+        signed = do(unstyled(do(bought, "price", index=0)), "sign")
         costs.append(40_000 - signed.fichas)
         assert signed.phase is RunPhase.SHOP and len(signed.deals) == 1
         assert index not in {a.index for a in legal(signed, "buy")}
@@ -423,7 +418,7 @@ def test_a_price_paid_meanwhile_is_not_asked_for_twice() -> None:
     run = stocked(shop(fichas=90_000), "running_tab", "halfway")
     bought = do(run, "buy", index=0)
     price = bought.paper["prices"][0]
-    signed = do(plain(do(bought, "price", index=0)), "sign")
+    signed = do(unstyled(do(bought, "price", index=0)), "sign")
     stock = [dict(item) for item in signed.paper["stock"]]
     other = next(
         p for p in PRICES if PRICES[p].lever is not BENEFITS["halfway"].lever and p != price
@@ -457,7 +452,7 @@ def test_paying_the_debt() -> None:
 def test_what_the_shop_charges() -> None:
     def paid(run: RunState) -> int:
         run = stocked(run, "deep_pocket")
-        return run.fichas - do(plain(do(run, "buy", index=0)), "sign").fichas
+        return run.fichas - do(unstyled(do(run, "buy", index=0)), "sign").fichas
 
     assert paid(shop()) == 8000
     assert paid(shop(benefits=("coupon",))) == 7200

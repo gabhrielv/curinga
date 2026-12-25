@@ -119,3 +119,20 @@ def kinds(run: RunState) -> set[str]:
 
 def lines(run: RunState) -> list[dict[str, Any]]:
     return [dict(line) for line in run.settled["lines"]]
+
+
+def unstyled(run: RunState) -> RunState:
+    """With a stream whose next deal comes in no style."""
+    return styled(run, None)
+
+
+def styled(run: RunState, style: str | None) -> RunState:
+    """With a stream whose next deal comes in this style."""
+    (sign, *_) = [action for action in RULES.legal_actions(run) if action.kind == "sign"]
+    for n in range(400):
+        streams = RULES.start("casa", 0, 0, n.to_bytes(16, "big")).streams
+        tried = replace(run, streams={**run.streams, "deals": streams["deals"]})
+        signed = {deal.uid: deal for deal in RULES.apply(tried, sign).state.deals}
+        if signed[run.next_uid].style == style:
+            return tried
+    raise AssertionError(f"no deal came {style}")

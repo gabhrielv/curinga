@@ -8,16 +8,19 @@ from dataclasses import replace
 from typing import Any
 
 from app.engine.core.rng import Rng
-from app.engine.run.deals import Gain
+from app.engine.run.deals import Gain, Term
 from app.engine.run.fight import rest_of_the_ruler
 from app.engine.run.signed import (
+    Source,
+    at_work,
     bought_loss,
+    deals_on,
+    from_the_house,
     gain,
     guarantor_of,
     limit_of,
     owe,
     promise,
-    signed,
     spent,
     waiting_for,
 )
@@ -26,7 +29,6 @@ from app.engine.run.state import FightReport, RunPhase, RunState, Stop, StopKind
 DEFEAT = (10_000, 15_000, 20_000)  # by act
 PAYS: Mapping[StopKind, tuple[int, int]] = {"fight": (4000, 6000), "elite": (8000, 10_000)}
 Line = dict[str, Any]
-Source = dict[str, Any]  # whose line it is
 
 
 def line(kind: str, amount: int = 0, fichas: int = 0, **more: Any) -> Line:
@@ -72,10 +74,12 @@ def _win(
     # what the deals pay reads the debt once it is settled, and all that was over
     low, high = PAYS[stop.kind]
     rng = Rng.from_state(run.streams["rewards"])
-    pays = low + 100 * rng.randbelow((high - low) // 100 + 1)
+    pays = from_the_house(run, low + 100 * rng.randbelow((high - low) // 100 + 1))
     run = replace(run, streams={**run.streams, "rewards": rng.snapshot()})
     gave = [(who, _of_a_win(run, term, stop, told, over + lost)) for who, term in _at_work(run)]
     run, more = _pay(run, [({"kind": "house"}, Gain(fichas=pays)), *gave])
+    due = (stop.kind == "elite") + sum(g.deals for _, g in gave)
+    run = replace(run, deals_due=run.deals_due + due)
     return _after(run, [g for _, g in gave]), lines + more
 
 
@@ -112,7 +116,7 @@ def defeat_costs(run: RunState, stop: Stop) -> list[Line]:
     costs = [line("defeat", amount)]
     for who, term in _at_work(run):
         costs.append(line(**who, amount=term.loss(run, stop, amount)))
-    for deal in run.deals:
+    for deal in deals_on(run):
         costs.append(line("deal", bought_loss(deal), deal=deal.uid))
     return [cost for cost in costs if cost["amount"]]
 
@@ -140,7 +144,8 @@ def _boss(
         wiped = line("wiped", -run.debt)
         last = run.act == len(DEFEAT)
         phase = RunPhase.OVER if last else RunPhase.SHARE
-        run = replace(run, debt=0, phase=phase, won=last)
+        due = sum(term.won(run, stop, told, 0).deals for _, term in _promised(run))
+        run = replace(run, debt=0, phase=phase, won=last, deals_due=run.deals_due + due)
         return spent(run, "fight"), [wiped]
     lines = []
     if told.result == "lose":
@@ -155,18 +160,23 @@ def _boss(
 
 
 # ------------------------------------------------------------------ whose lines they are
-def _at_work(run: RunState) -> list[tuple[Source, Any]]:
-    """Every term of the deals, and what was promised for this fight."""
-    deals: list[tuple[Source, Any]] = [
-        ({"kind": "deal", "deal": deal.uid}, term) for deal, term in signed(run)
-    ]
-    promised = [({"kind": "promise", "promise": t.id}, t) for t in waiting_for(run, "fight")]
-    return [*deals, *promised]
+def _at_work(run: RunState) -> list[tuple[Source, Term]]:
+    """Every term of the run, and what was promised for this fight."""
+    return [*at_work(run), *_promised(run)]
 
 
-def _of_a_win(run: RunState, term: Any, stop: Stop, told: FightReport, over: int) -> Gain:
+def _promised(run: RunState) -> list[tuple[Source, Term]]:
+    return [({"kind": "promise", "promise": t.id}, t) for t in waiting_for(run, "fight")]
+
+
+def _of_a_win(run: RunState, term: Term, stop: Stop, told: FightReport, over: int) -> Gain:
     won, ended = term.won(run, stop, told, over), term.ended(run, stop, told)
-    return Gain(won.debt + ended.debt, won.fichas + ended.fichas, (*won.waits, *ended.waits))
+    return Gain(
+        won.debt + ended.debt,
+        won.fichas + ended.fichas,
+        (*won.waits, *ended.waits),
+        won.deals + ended.deals,
+    )
 
 
 def _ended(run: RunState, stop: Stop, told: FightReport) -> tuple[RunState, list[Line]]:

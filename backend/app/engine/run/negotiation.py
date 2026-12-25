@@ -4,7 +4,9 @@
 - ``prices`` to choose from (None: not shown yet; empty: nothing is asked), and the chosen one;
 - ``cost`` in Fichas, of one bought at a shop, whose own paper waits in ``shop`` (``item`` is its
   place on the shelf);
-- ``free``: nothing is asked in exchange; ``back``: where the desk goes on to.
+- ``free``: nothing is asked in exchange; ``debt``: what the signature adds to what I owe;
+  ``gives``: a deal of mine that goes in exchange for this one;
+- ``back``: where the desk goes on to.
 """
 
 from __future__ import annotations
@@ -16,15 +18,17 @@ from typing import Any
 from app.engine.core.rng import Rng
 from app.engine.core.types import Fact
 from app.engine.events.catalog import Rarity
-from app.engine.run.deals import BENEFITS, PRICES, STYLES, draw_benefits, draw_prices, roll_style
+from app.engine.run.deals import BENEFITS, STYLES, draw_benefits, draw_prices, roll_style
 from app.engine.run.signed import (
     creditor_of,
+    deals_on,
     gain,
     has_room,
     limit_of,
     paid_prices,
     shelf_cost,
-    signed,
+    terms,
+    terms_of,
     total,
 )
 from app.engine.run.state import Deal, RunAction, RunPhase, RunState
@@ -38,24 +42,29 @@ def negotiate(
     back: str = "map",
     rarities: Sequence[Rarity] | None = None,
     free: bool = False,
+    debt: int = 0,
+    gives: int | None = None,
 ) -> RunState | None:
     """The contract with new benefits to choose from; None when I have every one of them."""
     rng = Rng.from_state(run.streams["deals"])
     owned = {deal.benefit for deal in run.deals}
-    count = BENEFITS_SHOWN + total(run, "offers")
+    count = max(1, BENEFITS_SHOWN + total(run, "offers"))
     offers = draw_benefits(rng, count, owned, creditor_of(run).slots, rarities)
     if not offers:
         return None
-    paper = {
-        "offers": list(offers),
-        "benefit": None,
-        "prices": None,
-        "price": None,
-        "free": free,
-        "cost": 0,
-        "back": back,
-    }
+    paper = _paper(offers=list(offers), free=free, debt=debt, gives=gives, back=back)
     return replace(run, phase=RunPhase.DEAL, paper=paper, streams=_kept(run, rng))
+
+
+def contract(run: RunState, benefit: str, cost: int) -> RunState:
+    """The contract of one benefit, already chosen, for these Fichas."""
+    paper = _paper(offers=[benefit], cost=cost)
+    return choose_benefit(replace(run, phase=RunPhase.DEAL, paper=paper), 0)
+
+
+def _paper(**what: Any) -> dict[str, Any]:
+    blank: dict[str, Any] = {"benefit": None, "prices": None, "price": None, "free": False}
+    return {**blank, "cost": 0, "debt": 0, "gives": None, "back": "map", **what}
 
 
 def buy(run: RunState, item: int) -> RunState:
@@ -69,17 +78,15 @@ def buy(run: RunState, item: int) -> RunState:
         rng = Rng.from_state(run.streams["deals"])
         entry["prices"] = list(draw_prices(rng, benefit, paid))
         run = replace(run, streams=_kept(run, rng))
-    paper = {
-        "offers": [benefit],
-        "benefit": benefit,
-        "prices": entry["prices"] or [],
-        "price": None,
-        "free": False,
-        "cost": shelf_cost(run, benefit),
-        "back": "shop",
-        "shop": {**run.paper, "stock": stock},
-        "item": item,
-    }
+    paper = _paper(
+        offers=[benefit],
+        benefit=benefit,
+        prices=entry["prices"] or [],
+        cost=shelf_cost(run, benefit),
+        back="shop",
+        shop={**run.paper, "stock": stock},
+        item=item,
+    )
     return replace(run, phase=RunPhase.DEAL, paper=paper)
 
 
@@ -95,17 +102,16 @@ def legal(run: RunState) -> list[RunAction]:
 
 
 def _ways_to_sign(run: RunState) -> list[RunAction]:
-    ways: list[RunAction] = []
-    if has_room(run):
-        if _may_become(run, _with_the_deal(run), run.paper["cost"]):
-            ways.append(RunAction("sign"))
-        return ways
-    for deal in run.deals:
-        if deal.style is not None and not STYLES[deal.style].takes_a_slot:
-            continue
-        cost = run.paper["cost"] + break_cost(deal)
-        if _may_become(run, _with_the_deal(broken(run, deal.uid)), cost):
-            ways.append(RunAction("sign", deal=deal.uid))
+    mine = _given(run)
+    if has_room(mine):
+        breaks: list[int | None] = [None]
+    else:
+        breaks = [d.uid for d in mine.deals if d.style is None or STYLES[d.style].takes_a_slot]
+    ways = []
+    for uid in breaks:
+        cost = run.paper["cost"] + (0 if uid is None else break_cost(run, uid))
+        if _may_become(run, _signed(run, uid, run.paper["price"], None), cost):
+            ways.append(RunAction("sign", deal=uid))
     return ways
 
 
@@ -113,18 +119,19 @@ def breakable(run: RunState) -> list[RunAction]:
     return [
         RunAction("break", deal=deal.uid)
         for deal in run.deals
-        if _may_become(run, broken(run, deal.uid), break_cost(deal))
+        if _may_become(run, broken(run, deal.uid), break_cost(run, deal.uid))
     ]
 
 
-def break_cost(deal: Deal) -> int:
-    return PRICES[deal.price].break_cost if deal.price is not None else 0
+def break_cost(run: RunState, uid: int) -> int:
+    """The Fichas this deal asks to be broken."""
+    deal = next(deal for deal in run.deals if deal.uid == uid)
+    return sum(term.break_cost for term in terms_of(deal)) if deal in deals_on(run) else 0
 
 
 def _may_become(run: RunState, after: RunState, cost: int) -> bool:
-    """I can pay for it, and it does not bring the limit down under what I owe."""
-    fell = limit_of(after) < limit_of(run)
-    return run.fichas >= cost and not (fell and after.debt > limit_of(after))
+    """I can pay for it, and it does not leave me owing more than the limit."""
+    return run.fichas >= cost and after.debt <= limit_of(after)
 
 
 # ------------------------------------------------------------------ what is done
@@ -148,35 +155,43 @@ def sign(run: RunState, uid: int | None) -> tuple[RunState, Fact]:
     rng = Rng.from_state(run.streams["deals"])
     price = run.paper["price"]
     style = roll_style(rng, price is not None, creditor_of(run).slots)
-    run = replace(run, streams=_kept(run, rng), fichas=run.fichas - run.paper["cost"])
-    if uid is not None and style is not None and not STYLES[style].takes_a_slot:
+    if style is not None and not STYLES[style].takes_a_slot:
         uid = None
-    if uid is not None:
-        run = broken(run, uid)
     if style is not None and STYLES[style].clears_price:
         price = None
-    run = _with_the_deal(run, price, style)
+    run = replace(run, streams=_kept(run, rng), fichas=run.fichas - run.paper["cost"])
+    run = _signed(run, uid, price, style)
     deal = run.deals[-1]
     data = {"deal": deal.uid, "benefit": deal.benefit, "price": price, "style": style}
     return run, Fact("deal_signed", {**data, "broken": uid})
 
 
+def _given(run: RunState) -> RunState:
+    """Without the deal that goes in exchange: it is traded, not broken."""
+    gives = run.paper["gives"]
+    return replace(run, deals=tuple(deal for deal in run.deals if deal.uid != gives))
+
+
+def _signed(run: RunState, uid: int | None, price: str | None, style: str | None) -> RunState:
+    paper = run.paper
+    run = _given(run)
+    if uid is not None:
+        run = broken(run, uid)
+    deal = Deal(run.next_uid, paper["benefit"], price, style)
+    return replace(
+        run,
+        deals=(*run.deals, deal),
+        next_uid=run.next_uid + 1,
+        debt=run.debt + paper["debt"],
+    )
+
+
 def broken(run: RunState, uid: int) -> RunState:
     """Without this deal. What breaking one gives counts the one being broken too."""
-    deal = next(deal for deal in run.deals if deal.uid == uid)
-    gains = [term.broken for _, term in signed(run)]
-    run = replace(
-        run,
-        deals=tuple(other for other in run.deals if other.uid != uid),
-        fichas=max(0, run.fichas - break_cost(deal)),
-    )
-    return gain(run, *gains)
-
-
-def _with_the_deal(run: RunState, price: Any = ..., style: str | None = None) -> RunState:
-    price = run.paper["price"] if price is ... else price
-    deal = Deal(run.next_uid, run.paper["benefit"], price, style)
-    return replace(run, deals=(*run.deals, deal), next_uid=run.next_uid + 1)
+    gains = [term.broken for term in terms(run)]
+    fichas = max(0, run.fichas - break_cost(run, uid))
+    left = tuple(deal for deal in run.deals if deal.uid != uid)
+    return gain(replace(run, deals=left, fichas=fichas), *gains)
 
 
 def _kept(run: RunState, rng: Rng) -> dict[str, Any]:
