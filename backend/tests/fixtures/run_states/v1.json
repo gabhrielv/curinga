@@ -90,11 +90,8 @@
  "journey": {
   "actions": [
    {
-    "index": 0,
+    "index": 2,
     "kind": "bless"
-   },
-   {
-    "kind": "decline"
    },
    {
     "kind": "go",
@@ -106,7 +103,7 @@
      "asked": 2,
      "debt": 0,
      "left": 0,
-     "limit": 70000,
+     "limit": 55000,
      "loyal": null,
      "purse": null,
      "result": "win",
@@ -123,7 +120,7 @@
      "asked": 2,
      "debt": 0,
      "left": 0,
-     "limit": 70000,
+     "limit": 55000,
      "loyal": null,
      "purse": null,
      "result": "win",
@@ -135,44 +132,20 @@
     "stop": "3-1"
    },
    {
-    "kind": "fight_over",
-    "report": {
-     "asked": 2,
-     "debt": 0,
-     "left": 0,
-     "limit": 70000,
-     "loyal": null,
-     "purse": null,
-     "result": "win",
-     "steps": 5
-    }
+    "index": 0,
+    "kind": "choose"
    },
    {
     "kind": "go",
     "stop": "4-0"
    },
    {
-    "index": 0,
-    "kind": "choose"
-   },
-   {
-    "kind": "go",
-    "stop": "5-0"
-   },
-   {
-    "kind": "leave"
-   },
-   {
-    "kind": "go",
-    "stop": "6-1"
-   },
-   {
     "kind": "fight_over",
     "report": {
      "asked": 2,
-     "debt": 5000,
+     "debt": 0,
      "left": 0,
-     "limit": 70000,
+     "limit": 55000,
      "loyal": null,
      "purse": null,
      "result": "win",
@@ -184,14 +157,70 @@
    },
    {
     "kind": "go",
-    "stop": "7-0"
+    "stop": "5-1"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 55000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "6-1"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 55000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "index": 0,
+    "kind": "benefit"
+   },
+   {
+    "index": 1,
+    "kind": "price"
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "kind": "go",
+    "stop": "7-1"
+   },
+   {
+    "index": 0,
+    "kind": "buy"
+   },
+   {
+    "index": 0,
+    "kind": "price"
+   },
+   {
+    "kind": "decline"
    },
    {
     "kind": "leave"
    },
    {
     "kind": "go",
-    "stop": "8-0"
+    "stop": "8-2"
    },
    {
     "kind": "leave"
@@ -206,7 +235,7 @@
      "asked": 2,
      "debt": 0,
      "left": 0,
-     "limit": 70000,
+     "limit": 55000,
      "loyal": null,
      "purse": null,
      "result": "win",
@@ -222,7 +251,7 @@
    },
    {
     "kind": "go",
-    "stop": "1-2"
+    "stop": "1-3"
    },
    {
     "kind": "fight_over",
@@ -230,7 +259,7 @@
      "asked": 2,
      "debt": 0,
      "left": 0,
-     "limit": 70000,
+     "limit": 55000,
      "loyal": null,
      "purse": null,
      "result": "win",
@@ -247,7 +276,7 @@
      "asked": 2,
      "debt": 0,
      "left": 0,
-     "limit": 70000,
+     "limit": 55000,
      "loyal": null,
      "purse": null,
      "result": "lose",
@@ -262,167 +291,79 @@
     "kind": "fight_over",
     "report": {
      "asked": 2,
-     "debt": 16000,
+     "debt": 18000,
      "left": 0,
-     "limit": 70000,
+     "limit": 55000,
      "loyal": null,
      "purse": null,
-     "result": "win",
+     "result": "lose",
      "steps": 5
     }
    },
    {
     "kind": "go",
-    "stop": "4-2"
+    "stop": "4-3"
    },
    {
-    "kind": "fight_over",
-    "report": {
-     "asked": 2,
-     "debt": 9000,
-     "left": 0,
-     "limit": 70000,
-     "loyal": null,
-     "purse": null,
-     "result": "win",
-     "steps": 5
-    }
-   },
-   {
-    "index": 0,
-    "kind": "benefit"
+    "index": 2,
+    "kind": "buy"
    },
    {
     "kind": "sign"
    },
    {
-    "kind": "go",
-    "stop": "5-3"
-   },
-   {
-    "index": 1,
-    "kind": "choose"
-   },
-   {
-    "kind": "go",
-    "stop": "6-3"
-   },
-   {
-    "amount": 1000,
+    "amount": 25000,
     "kind": "pay"
    },
    {
-    "index": 2,
-    "kind": "buy"
-   },
-   {
-    "index": 1,
-    "kind": "price"
-   },
-   {
-    "kind": "decline"
-   },
-   {
-    "index": 2,
-    "kind": "buy"
-   },
-   {
-    "index": 0,
-    "kind": "price"
-   },
-   {
-    "kind": "decline"
-   },
-   {
-    "index": 1,
-    "kind": "buy"
-   },
-   {
-    "kind": "decline"
-   },
-   {
-    "index": 0,
-    "kind": "buy"
-   },
-   {
-    "index": 1,
-    "kind": "price"
-   },
-   {
-    "kind": "decline"
-   },
-   {
     "index": 1,
     "kind": "buy"
    },
    {
     "index": 0,
-    "kind": "price"
-   },
-   {
-    "kind": "decline"
-   },
-   {
-    "amount": 1000,
-    "kind": "pay"
-   },
-   {
-    "index": 0,
-    "kind": "buy"
-   },
-   {
-    "kind": "decline"
-   },
-   {
-    "index": 2,
-    "kind": "buy"
-   },
-   {
-    "index": 0,
-    "kind": "price"
-   },
-   {
-    "kind": "decline"
-   },
-   {
-    "index": 1,
-    "kind": "buy"
-   },
-   {
-    "index": 1,
     "kind": "price"
    },
    {
     "kind": "sign"
    },
    {
-    "amount": 2000,
+    "amount": 3000,
     "kind": "pay"
-   },
-   {
-    "deal": 2,
-    "kind": "strip"
-   },
-   {
-    "index": 0,
-    "kind": "buy"
-   },
-   {
-    "kind": "decline"
-   },
-   {
-    "index": 0,
-    "kind": "buy"
-   },
-   {
-    "kind": "decline"
    },
    {
     "kind": "leave"
    },
    {
     "kind": "go",
-    "stop": "7-2"
+    "stop": "5-2"
+   },
+   {
+    "amount": 4000,
+    "kind": "pay"
+   },
+   {
+    "kind": "leave"
+   },
+   {
+    "kind": "go",
+    "stop": "6-2"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 4000,
+     "left": 0,
+     "limit": 55000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "7-3"
    },
    {
     "kind": "fight_over",
@@ -430,16 +371,29 @@
      "asked": 2,
      "debt": 0,
      "left": 0,
-     "limit": 70000,
+     "limit": 55000,
      "loyal": null,
      "purse": null,
-     "result": "win",
+     "result": "lose",
      "steps": 5
     }
    },
    {
     "kind": "go",
-    "stop": "8-3"
+    "stop": "8-2"
+   },
+   {
+    "deal": 2,
+    "kind": "style",
+    "style": "guarantor"
+   },
+   {
+    "amount": 2000,
+    "kind": "pay"
+   },
+   {
+    "amount": 2000,
+    "kind": "pay"
    },
    {
     "kind": "leave"
@@ -452,9 +406,22 @@
     "kind": "fight_over",
     "report": {
      "asked": 2,
-     "debt": 0,
+     "debt": 14000,
      "left": 0,
-     "limit": 70000,
+     "limit": 55000,
+     "loyal": null,
+     "purse": null,
+     "result": "lose",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 4,
+     "debt": 12000,
+     "left": 0,
+     "limit": 55000,
      "loyal": null,
      "purse": null,
      "result": "win",
@@ -470,7 +437,7 @@
    },
    {
     "kind": "go",
-    "stop": "1-1"
+    "stop": "1-2"
    },
    {
     "kind": "fight_over",
@@ -478,7 +445,7 @@
      "asked": 2,
      "debt": 0,
      "left": 0,
-     "limit": 70000,
+     "limit": 55000,
      "loyal": null,
      "purse": null,
      "result": "win",
@@ -487,7 +454,7 @@
    },
    {
     "kind": "go",
-    "stop": "2-2"
+    "stop": "2-3"
    },
    {
     "kind": "fight_over",
@@ -495,7 +462,7 @@
      "asked": 2,
      "debt": 0,
      "left": 0,
-     "limit": 70000,
+     "limit": 55000,
      "loyal": null,
      "purse": null,
      "result": "win",
@@ -504,52 +471,45 @@
    },
    {
     "kind": "go",
-    "stop": "3-1"
+    "stop": "3-3"
    },
    {
-    "index": 0,
+    "index": 2,
     "kind": "choose"
    },
    {
     "kind": "go",
-    "stop": "4-2"
+    "stop": "4-3"
    },
    {
-    "kind": "fight_over",
-    "report": {
-     "asked": 2,
-     "debt": 0,
-     "left": 0,
-     "limit": 70000,
-     "loyal": null,
-     "purse": null,
-     "result": "win",
-     "steps": 5
-    }
+    "index": 1,
+    "kind": "buy"
    },
    {
-    "kind": "go",
-    "stop": "5-1"
+    "kind": "decline"
    },
    {
     "kind": "leave"
    },
    {
     "kind": "go",
-    "stop": "6-1"
+    "stop": "5-3"
    },
    {
-    "kind": "fight_over",
-    "report": {
-     "asked": 2,
-     "debt": 0,
-     "left": 0,
-     "limit": 70000,
-     "loyal": null,
-     "purse": null,
-     "result": "win",
-     "steps": 5
-    }
+    "deal": 1,
+    "kind": "style",
+    "style": "cash"
+   },
+   {
+    "kind": "leave"
+   },
+   {
+    "kind": "go",
+    "stop": "6-2"
+   },
+   {
+    "index": 1,
+    "kind": "choose"
    },
    {
     "kind": "go",
@@ -561,7 +521,7 @@
      "asked": 2,
      "debt": 0,
      "left": 0,
-     "limit": 70000,
+     "limit": 55000,
      "loyal": null,
      "purse": null,
      "result": "win",
@@ -570,12 +530,7 @@
    },
    {
     "kind": "go",
-    "stop": "8-1"
-   },
-   {
-    "deal": 2,
-    "kind": "style",
-    "style": "aside"
+    "stop": "8-2"
    },
    {
     "kind": "leave"
@@ -590,7 +545,7 @@
      "asked": 2,
      "debt": 0,
      "left": 0,
-     "limit": 70000,
+     "limit": 55000,
      "loyal": null,
      "purse": null,
      "result": "win",
@@ -598,54 +553,47 @@
     }
    }
   ],
-  "begun": 17,
+  "begun": 24,
   "end": {
    "act": 3,
-   "ascension": 5,
+   "ascension": 0,
    "asked": 0,
    "attempt": 0,
    "bosses": [
-    "gravedigger",
-    "ice_queen",
-    "illusionist"
+    "iron_dealer",
+    "baron",
+    "grandmaster"
    ],
    "complications": [],
-   "creditor": "banco",
+   "creditor": "casa",
    "deals": [
     {
-     "benefit": "magnifier",
-     "bought": false,
-     "price": null,
-     "style": null,
-     "uid": 1
-    },
-    {
-     "benefit": "comeback",
+     "benefit": "shop_window",
      "bought": true,
      "price": null,
-     "style": "aside",
-     "uid": 2
+     "style": "cash",
+     "uid": 1
     }
    ],
    "deals_due": 0,
    "debt": 0,
    "defeats_in_act": 0,
-   "fichas": 90400,
+   "fichas": 16900,
    "infinite": 0,
-   "limit_bonus": 0,
+   "limit_bonus": 5000,
    "loyal": 0,
    "next_uid": 3,
    "off": [],
    "paper": {},
    "path": [
-    "1-1",
-    "2-2",
-    "3-1",
-    "4-2",
-    "5-1",
-    "6-1",
+    "1-2",
+    "2-3",
+    "3-3",
+    "4-3",
+    "5-3",
+    "6-2",
     "7-2",
-    "8-1",
+    "8-2",
     "boss"
    ],
    "phase": "over",
@@ -674,45 +622,47 @@
      "column": 0,
      "event": null,
      "floor": 1,
-     "foe": 0,
-     "game": "blackjack",
+     "foe": 2,
+     "game": "poker",
      "id": "1-0",
      "kind": "fight",
      "to": [
-      "2-1"
+      "2-0"
      ]
     },
     {
      "column": 1,
      "event": null,
      "floor": 1,
-     "foe": 0,
-     "game": "chess",
+     "foe": 2,
+     "game": "blackjack",
      "id": "1-1",
      "kind": "fight",
      "to": [
+      "2-0",
       "2-2"
      ]
     },
     {
-     "column": 3,
+     "column": 2,
      "event": null,
      "floor": 1,
-     "foe": 2,
-     "game": "poker",
-     "id": "1-3",
+     "foe": 0,
+     "game": "chess",
+     "id": "1-2",
      "kind": "fight",
      "to": [
+      "2-2",
       "2-3"
      ]
     },
     {
-     "column": 1,
+     "column": 0,
      "event": null,
      "floor": 2,
-     "foe": 2,
-     "game": "poker",
-     "id": "2-1",
+     "foe": 0,
+     "game": "blackjack",
+     "id": "2-0",
      "kind": "fight",
      "to": [
       "3-0",
@@ -723,12 +673,12 @@
      "column": 2,
      "event": null,
      "floor": 2,
-     "foe": 0,
-     "game": "chess",
+     "foe": 1,
+     "game": "blackjack",
      "id": "2-2",
      "kind": "fight",
      "to": [
-      "3-1",
+      "3-2",
       "3-3"
      ]
     },
@@ -736,7 +686,7 @@
      "column": 3,
      "event": null,
      "floor": 2,
-     "foe": 2,
+     "foe": 0,
      "game": "poker",
      "id": "2-3",
      "kind": "fight",
@@ -746,32 +696,43 @@
     },
     {
      "column": 0,
-     "event": null,
+     "event": "peddler",
      "floor": 3,
-     "foe": 1,
-     "game": "blackjack",
+     "foe": 0,
+     "game": null,
      "id": "3-0",
-     "kind": "fight",
+     "kind": "event",
      "to": [
-      "4-1"
+      "4-0"
      ]
     },
     {
      "column": 1,
-     "event": "dice",
+     "event": null,
+     "floor": 3,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "3-1",
+     "kind": "fight",
+     "to": [
+      "4-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
      "floor": 3,
      "foe": 0,
-     "game": null,
-     "id": "3-1",
-     "kind": "event",
+     "game": "chess",
+     "id": "3-2",
+     "kind": "fight",
      "to": [
-      "4-1",
       "4-2"
      ]
     },
     {
      "column": 3,
-     "event": "blind_bet",
+     "event": "drawer",
      "floor": 3,
      "foe": 0,
      "game": null,
@@ -783,13 +744,13 @@
      ]
     },
     {
-     "column": 1,
-     "event": "altar",
+     "column": 0,
+     "event": null,
      "floor": 4,
      "foe": 0,
      "game": null,
-     "id": "4-1",
-     "kind": "event",
+     "id": "4-0",
+     "kind": "shop",
      "to": [
       "5-0",
       "5-1"
@@ -797,12 +758,12 @@
     },
     {
      "column": 2,
-     "event": null,
+     "event": "tired_dealer",
      "floor": 4,
-     "foe": 2,
-     "game": "poker",
+     "foe": 0,
+     "game": null,
      "id": "4-2",
-     "kind": "fight",
+     "kind": "event",
      "to": [
       "5-1",
       "5-3"
@@ -829,55 +790,55 @@
      "id": "5-0",
      "kind": "elite",
      "to": [
-      "6-0"
+      "6-1"
      ]
     },
     {
      "column": 1,
      "event": null,
      "floor": 5,
-     "foe": 0,
-     "game": null,
+     "foe": 2,
+     "game": "poker",
      "id": "5-1",
-     "kind": "shop",
+     "kind": "fight",
      "to": [
-      "6-0",
-      "6-1"
+      "6-1",
+      "6-2"
      ]
     },
     {
      "column": 3,
      "event": null,
      "floor": 5,
-     "foe": 2,
-     "game": "poker",
-     "id": "5-3",
-     "kind": "fight",
-     "to": [
-      "6-3"
-     ]
-    },
-    {
-     "column": 0,
-     "event": "drawer",
-     "floor": 6,
      "foe": 0,
      "game": null,
-     "id": "6-0",
-     "kind": "event",
+     "id": "5-3",
+     "kind": "rest",
      "to": [
-      "7-0",
-      "7-1"
+      "6-2",
+      "6-3"
      ]
     },
     {
      "column": 1,
      "event": null,
      "floor": 6,
-     "foe": 0,
-     "game": "poker",
+     "foe": 2,
+     "game": "chess",
      "id": "6-1",
      "kind": "fight",
+     "to": [
+      "7-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "inspector",
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-2",
+     "kind": "event",
      "to": [
       "7-2"
      ]
@@ -887,81 +848,45 @@
      "event": null,
      "floor": 6,
      "foe": 0,
-     "game": "chess",
+     "game": "poker",
      "id": "6-3",
-     "kind": "fight",
+     "kind": "elite",
      "to": [
-      "7-2",
-      "7-3"
-     ]
-    },
-    {
-     "column": 0,
-     "event": "accountant",
-     "floor": 7,
-     "foe": 0,
-     "game": null,
-     "id": "7-0",
-     "kind": "event",
-     "to": [
-      "8-0"
+      "7-2"
      ]
     },
     {
      "column": 1,
      "event": null,
      "floor": 7,
-     "foe": 1,
-     "game": "chess",
+     "foe": 0,
+     "game": null,
      "id": "7-1",
-     "kind": "fight",
+     "kind": "shop",
      "to": [
-      "8-1"
+      "8-2"
      ]
     },
     {
      "column": 2,
      "event": null,
      "floor": 7,
-     "foe": 2,
-     "game": "poker",
+     "foe": 0,
+     "game": "blackjack",
      "id": "7-2",
      "kind": "fight",
      "to": [
-      "8-1"
-     ]
-    },
-    {
-     "column": 3,
-     "event": null,
-     "floor": 7,
-     "foe": 0,
-     "game": null,
-     "id": "7-3",
-     "kind": "shop",
-     "to": [
+      "8-2",
       "8-3"
      ]
     },
     {
-     "column": 0,
+     "column": 2,
      "event": null,
      "floor": 8,
      "foe": 0,
      "game": null,
-     "id": "8-0",
-     "kind": "rest",
-     "to": [
-      "boss"
-     ]
-    },
-    {
-     "column": 1,
-     "event": null,
-     "floor": 8,
-     "foe": 0,
-     "game": null,
-     "id": "8-1",
+     "id": "8-2",
      "kind": "rest",
      "to": [
       "boss"
@@ -992,43 +917,44 @@
    ],
    "streams": {
     "deals": [
-     "49e406ddafb2118b3e424d8c26321a0d23c6755bb8647015a53520300235905c",
+     "032aaa26c9937c8251e15f211970387f85a4af1612fadd6fdda3da3218880eed",
      5,
-     "f94e5447c5f5014b"
+     "55830b442ce380e865479fbcf5b1d3cb5b4f5ed138fa84c3"
     ],
     "events": [
-     "7e06a79e15a1277fd524f371a4aab075a1115fe73001a645351d60383b157eac",
-     1,
-     "b61b651f76812f9114379ef6d0ecd8b7d43a678ef277e4a37892e260"
+     "12dd6a5db77ed385da3771254482305b6329ec846c75a74cb2249b49a92a7628",
+     0,
+     ""
     ],
     "fights": [
-     "e20288515336ae755f0ecfc5ea6e0fc3625ecd3d532e5bba18cb88771c2f1bbd",
+     "79345cdf2d8b31788aed18d882f1af6369f66f7acec58dc761d1ed98b4c63de3",
      1,
-     "793c7e9d38cce315109347d4fbf8b5eee7ff39c0"
+     "da45e9417cace0f70e0091ea159b21dd6cbb5f6b"
     ],
     "infinite": [
-     "2f46fffda29758ea5b63a101ea7e6e5f0d64f99ca837980182cb09f4472f8b6d",
-     1,
-     "84667cd558ee14f49030981ecd2ad0e851b27b2df1f7388123be47d6"
+     "c5a1fe35fa9636bcd702308dd2c5150cb1c1aa7a08fd9a6ea962d44063655651",
+     0,
+     ""
     ],
     "map": [
-     "b046ca0725d1ff3f4f605c8d3ecba0583a6b00faecd8ba4fed8b7c345267ec05",
-     49,
-     "14e406477f7bd82789188bdf6b3c78b3a50a0819"
+     "922a570f07cc2ee948dfefd71d7203ce8847d867aeeb22384bd56647e93e6f69",
+     93,
+     "f36f18b91bc449d645e0d1e8849540d5"
     ],
     "rewards": [
-     "1db97dfbd9b9250a63a14d1949d0593bd4b0936e6743915cd9d2e444744bfbb8",
+     "7fefe4f1ddf876fdb80e08760a45681912859270d9712f206afa436b963a7814",
      2,
-     "0c2bae12d6e5fd4c71357c1c"
+     "776cce865a708ed15f2be13fd1d4e8a0531671a6a2dcd7be"
     ],
     "shop": [
-     "63055e9ea8d96e13332a3c25d403e093a8abe8da7ca6cbdfa2f863b22238d886",
+     "f4776beea2111f4aea306b9b68738d8c175b7d67a28a871ea7d8b67b750bef7b",
      3,
-     ""
+     "f94e67c17fd7bc1cf2d13880c529938d"
     ]
    },
    "styles_bought": [
-    "aside"
+    "guarantor",
+    "cash"
    ],
    "waiting": [],
    "won": true
@@ -1047,7 +973,7 @@
   "fight_500",
   "first_common",
   "limit_1500",
-  "loss_2000",
+  "loss_1500",
   "loss_elite_4000",
   "loss_shop",
   "middle_steps",
@@ -1434,7 +1360,7 @@
    "deals_due": 0,
    "debt": 0,
    "defeats_in_act": 3,
-   "fichas": 25000,
+   "fichas": 19000,
    "infinite": 0,
    "limit_bonus": 5000,
    "loyal": 0,
@@ -1472,11 +1398,11 @@
    "settled": {
     "after": 0,
     "asked": 2,
-    "debt": 0,
+    "debt": 2000,
     "fichas": 0,
     "lines": [
      {
-      "amount": 0,
+      "amount": -2000,
       "fichas": 0,
       "kind": "wiped"
      }
@@ -1815,46 +1741,44 @@
   },
   "deals": {
    "act": 3,
-   "ascension": 10,
+   "ascension": 1,
    "asked": 0,
    "attempt": 0,
    "bosses": [
-    "fortune_teller",
-    "ice_queen",
+    "gravedigger",
+    "landlady",
     "grandmaster"
    ],
-   "complications": [
-    "early_elites"
-   ],
-   "creditor": "agiota",
+   "complications": [],
+   "creditor": "banco",
    "deals": [
-    {
-     "benefit": "coupon",
-     "bought": true,
-     "price": null,
-     "style": "cash",
-     "uid": 1
-    },
-    {
-     "benefit": "strongbox",
-     "bought": false,
-     "price": null,
-     "style": null,
-     "uid": 2
-    },
     {
      "benefit": "second_look",
      "bought": false,
      "price": null,
-     "style": "cash",
+     "style": null,
+     "uid": 1
+    },
+    {
+     "benefit": "wide_step",
+     "bought": true,
+     "price": null,
+     "style": "guarantor",
+     "uid": 2
+    },
+    {
+     "benefit": "clean_name",
+     "bought": false,
+     "price": "loss_1500",
+     "style": null,
      "uid": 3
     }
    ],
    "deals_due": 0,
-   "debt": 37000,
-   "defeats_in_act": 2,
-   "fichas": 28900,
-   "infinite": 1,
+   "debt": 0,
+   "defeats_in_act": 1,
+   "fichas": 21600,
+   "infinite": 0,
    "limit_bonus": 0,
    "loyal": 0,
    "next_uid": 4,
@@ -1862,23 +1786,36 @@
    "paper": {
     "stock": [
      {
-      "benefit": "first_free",
-      "prices": null,
+      "benefit": "comeback",
+      "prices": [
+       "first_common",
+       "win_unasked_1500"
+      ],
       "sold": false
      },
      {
-      "benefit": "second_look",
-      "prices": null,
+      "benefit": "clean_name",
+      "prices": [
+       "loss_1500",
+       "shop_10"
+      ],
       "sold": true
+     },
+     {
+      "benefit": "cash_desk",
+      "prices": null,
+      "sold": false
      }
     ],
-    "stripped": true
+    "stripped": false
    },
    "path": [
     "1-0",
-    "2-0",
+    "2-1",
     "3-1",
-    "4-0"
+    "4-1",
+    "5-0",
+    "6-0"
    ],
    "phase": "shop",
    "read_act": 0,
@@ -1892,35 +1829,34 @@
      "event": null,
      "floor": 1,
      "foe": 1,
-     "game": "blackjack",
+     "game": "poker",
      "id": "1-0",
-     "kind": "fight",
-     "to": [
-      "2-0"
-     ]
-    },
-    {
-     "column": 1,
-     "event": null,
-     "floor": 1,
-     "foe": 2,
-     "game": "blackjack",
-     "id": "1-1",
      "kind": "fight",
      "to": [
       "2-1"
      ]
     },
     {
+     "column": 1,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "chess",
+     "id": "1-1",
+     "kind": "fight",
+     "to": [
+      "2-2"
+     ]
+    },
+    {
      "column": 2,
      "event": null,
      "floor": 1,
-     "foe": 1,
+     "foe": 2,
      "game": "chess",
      "id": "1-2",
      "kind": "fight",
      "to": [
-      "2-1",
       "2-2"
      ]
     },
@@ -1928,7 +1864,7 @@
      "column": 3,
      "event": null,
      "floor": 1,
-     "foe": 0,
+     "foe": 1,
      "game": "blackjack",
      "id": "1-3",
      "kind": "fight",
@@ -1937,36 +1873,23 @@
      ]
     },
     {
-     "column": 0,
-     "event": null,
-     "floor": 2,
-     "foe": 1,
-     "game": "poker",
-     "id": "2-0",
-     "kind": "elite",
-     "to": [
-      "3-1"
-     ]
-    },
-    {
      "column": 1,
      "event": null,
      "floor": 2,
-     "foe": 1,
-     "game": "chess",
+     "foe": 0,
+     "game": "blackjack",
      "id": "2-1",
-     "kind": "elite",
+     "kind": "fight",
      "to": [
-      "3-1",
-      "3-2"
+      "3-1"
      ]
     },
     {
      "column": 2,
      "event": null,
      "floor": 2,
-     "foe": 0,
-     "game": "chess",
+     "foe": 2,
+     "game": "poker",
      "id": "2-2",
      "kind": "fight",
      "to": [
@@ -1978,170 +1901,180 @@
      "column": 1,
      "event": null,
      "floor": 3,
-     "foe": 2,
-     "game": "blackjack",
+     "foe": 0,
+     "game": null,
      "id": "3-1",
-     "kind": "fight",
+     "kind": "shop",
      "to": [
-      "4-0"
+      "4-1"
      ]
     },
     {
      "column": 2,
      "event": null,
      "floor": 3,
-     "foe": 1,
-     "game": "blackjack",
+     "foe": 2,
+     "game": "poker",
      "id": "3-2",
      "kind": "fight",
      "to": [
-      "4-2"
+      "4-3"
+     ]
+    },
+    {
+     "column": 3,
+     "event": "tired_dealer",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-3",
+     "kind": "event",
+     "to": [
+      "4-3"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": null,
+     "id": "4-1",
+     "kind": "rest",
+     "to": [
+      "5-0"
      ]
     },
     {
      "column": 3,
      "event": null,
-     "floor": 3,
-     "foe": 1,
-     "game": "poker",
-     "id": "3-3",
-     "kind": "elite",
-     "to": [
-      "4-2"
-     ]
-    },
-    {
-     "column": 0,
-     "event": null,
      "floor": 4,
      "foe": 0,
      "game": null,
-     "id": "4-0",
+     "id": "4-3",
      "kind": "shop",
      "to": [
-      "5-0",
-      "5-1"
-     ]
-    },
-    {
-     "column": 2,
-     "event": null,
-     "floor": 4,
-     "foe": 2,
-     "game": "poker",
-     "id": "4-2",
-     "kind": "fight",
-     "to": [
-      "5-1",
+      "5-2",
       "5-3"
      ]
     },
     {
      "column": 0,
-     "event": "accountant",
-     "floor": 5,
-     "foe": 0,
-     "game": null,
-     "id": "5-0",
-     "kind": "event",
-     "to": [
-      "6-1"
-     ]
-    },
-    {
-     "column": 1,
      "event": null,
      "floor": 5,
      "foe": 1,
-     "game": "poker",
-     "id": "5-1",
-     "kind": "fight",
+     "game": "blackjack",
+     "id": "5-0",
+     "kind": "elite",
+     "to": [
+      "6-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-2",
+     "kind": "rest",
      "to": [
       "6-1",
-      "6-2"
+      "6-3"
      ]
     },
     {
      "column": 3,
-     "event": null,
+     "event": "accountant",
      "floor": 5,
      "foe": 0,
-     "game": "poker",
+     "game": null,
      "id": "5-3",
-     "kind": "fight",
+     "kind": "event",
      "to": [
       "6-3"
      ]
     },
     {
-     "column": 1,
-     "event": null,
-     "floor": 6,
-     "foe": 2,
-     "game": "blackjack",
-     "id": "6-1",
-     "kind": "fight",
-     "to": [
-      "7-2"
-     ]
-    },
-    {
-     "column": 2,
+     "column": 0,
      "event": null,
      "floor": 6,
      "foe": 0,
-     "game": "blackjack",
-     "id": "6-2",
+     "game": null,
+     "id": "6-0",
+     "kind": "shop",
+     "to": [
+      "7-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 6,
+     "foe": 0,
+     "game": "poker",
+     "id": "6-1",
      "kind": "fight",
      "to": [
-      "7-2"
+      "7-1"
      ]
     },
     {
      "column": 3,
-     "event": null,
+     "event": "inspector",
      "floor": 6,
-     "foe": 2,
-     "game": "blackjack",
+     "foe": 0,
+     "game": null,
      "id": "6-3",
-     "kind": "fight",
+     "kind": "event",
      "to": [
-      "7-2",
-      "7-3"
+      "7-2"
      ]
     },
     {
-     "column": 2,
+     "column": 0,
      "event": null,
      "floor": 7,
      "foe": 1,
      "game": "chess",
-     "id": "7-2",
+     "id": "7-0",
      "kind": "fight",
      "to": [
-      "8-1",
-      "8-2"
-     ]
-    },
-    {
-     "column": 3,
-     "event": "torn_map",
-     "floor": 7,
-     "foe": 0,
-     "game": null,
-     "id": "7-3",
-     "kind": "event",
-     "to": [
-      "8-3"
+      "8-0"
      ]
     },
     {
      "column": 1,
      "event": null,
+     "floor": 7,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "7-1",
+     "kind": "fight",
+     "to": [
+      "8-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 7,
+     "foe": 0,
+     "game": "chess",
+     "id": "7-2",
+     "kind": "fight",
+     "to": [
+      "8-2",
+      "8-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
      "floor": 8,
      "foe": 0,
      "game": null,
-     "id": "8-1",
+     "id": "8-0",
      "kind": "rest",
      "to": [
       "boss"
@@ -2184,43 +2117,43 @@
    ],
    "streams": {
     "deals": [
-     "707c05b86e0937e345de838119ff47d17489080599d18a2a5bd464586a414bd0",
+     "68c4c0af2d531661cfc4a20ddada4b74b22676bf76cfac6988c1849c3e4782a2",
      4,
-     "e676fe6b59deb4cc25ffc6eee51da35cd5b03367"
+     "141657a781e7d02ae5cd6086"
     ],
     "events": [
-     "93556218623371e40eae8033c85fc4d5c644d87046f10a88a1c00c1a7de533c6",
+     "af005ac9bec78efa7e91a585fac613eb8d8af8fed362cc87cba866e585d2722c",
      0,
      ""
     ],
     "fights": [
-     "98b48476bc0a78f6ad9514a454a1f23589c9b3392753c9412c3fc550637c014d",
+     "4841e6f4288fae6d2f6dedcbd9cffb2973f5045b1508c94221fe7171daf4a7a1",
      1,
-     "cff490fab4118a004f8e2923a1cfd00edd2bfb37"
+     "4fa311fc585e42cb4c0efd68d4a179f7e40ed5c0"
     ],
     "infinite": [
-     "1e85e9ca7cacedaa88f5c7f100518c3f9a61dfc32d360d750ea6e58895e11e17",
-     2,
-     "1e4aeb0eabdf8c51db291921ec9bd88f1b3e448ac1401589b82d16a7"
+     "c04347cbcae7fe01c35aada2b34b6db896327bf541501d37d6294b59f5cd3a5d",
+     1,
+     "aa4791db34bba8e96f6db839a97a101a24444e1d8f5bfdac"
     ],
     "map": [
-     "f5b56a3821deaf60d34c35957663e4baf5ff027ae3ca79c0b23dd4e63fd459e5",
-     50,
-     "aee29fa36b81b7388791f0d00f4be9ad224fa21995cb4d128eea9a66"
+     "34750f0fa56b7663dfcadc161468b17cd14d81c13e22d7c78bfb967f55c98c18",
+     82,
+     "2452683e536542ff0c82b1221d6fa54783668a8acbcb3544990a504d"
     ],
     "rewards": [
-     "baabe42aba1e0885e681a137f1768f9e682792b48feef5aa5b0c219a1b1dbb2c",
-     1,
-     "9dd45695"
+     "d64b53bb0ddb4aa78bc79190e9f34f002f8c4ed4cd3fd2175b78c674acaa2913",
+     2,
+     "7c66228a29c1b62c00e562ef675f58595cf2e4c9d3ebe15c80a11bfd"
     ],
     "shop": [
-     "7e8de728a04d693db502adf2c8e260b6d2d38e36d2c29e0712100673fbc47d4b",
-     1,
-     ""
+     "d896fe2779db86d96f22fb855ae1652626a4b361b6b60c9f937892f23499d4e6",
+     3,
+     "6eddbb77d160b788877f7349c9abb43f141926a27f43b85a"
     ]
    },
    "styles_bought": [
-    "cash"
+    "guarantor"
    ],
    "waiting": [],
    "won": false
@@ -2239,7 +2172,7 @@
    "creditor": "casa",
    "deals": [],
    "deals_due": 0,
-   "debt": 2000,
+   "debt": 7000,
    "defeats_in_act": 1,
    "fichas": 10000,
    "infinite": 0,
@@ -2980,7 +2913,7 @@
      "asked": 2,
      "debt": 0,
      "left": 0,
-     "limit": 75000,
+     "limit": 65000,
      "loyal": null,
      "purse": null,
      "result": "lose",
@@ -3709,17 +3642,17 @@
    "creditor": "casa",
    "deals": [
     {
-     "benefit": "head_start",
-     "bought": true,
-     "price": null,
-     "style": "cash",
+     "benefit": "interest",
+     "bought": false,
+     "price": "event_500",
+     "style": null,
      "uid": 1
     }
    ],
    "deals_due": 0,
-   "debt": 0,
-   "defeats_in_act": 1,
-   "fichas": 27800,
+   "debt": 15500,
+   "defeats_in_act": 2,
+   "fichas": 51800,
    "infinite": 0,
    "limit_bonus": 5000,
    "loyal": 0,
@@ -3727,12 +3660,12 @@
    "off": [],
    "paper": {},
    "path": [
-    "1-3",
-    "2-3",
-    "3-3",
+    "1-2",
+    "2-2",
+    "3-1",
     "4-2",
-    "5-1",
-    "6-2",
+    "5-3",
+    "6-3",
     "7-3",
     "8-3",
     "boss"
@@ -3741,9 +3674,9 @@
    "read_act": 0,
    "replays_used": 0,
    "settled": {
-    "after": 0,
+    "after": 15500,
     "asked": 2,
-    "debt": 0,
+    "debt": 15500,
     "fichas": 0,
     "lines": [
      {
@@ -4066,8 +3999,8 @@
    "streams": {
     "deals": [
      "8f71af2bceb7fa5bef084ffe78ad47f4317299cc7f3ac0d8253f36dfa01cc6de",
-     2,
-     "65171af2"
+     3,
+     "8b5958d421277fa465caaff96460af426751eb071839c921f4a3109f"
     ],
     "events": [
      "0bf8903453c02099c93fe5f080096d0fa3b555fce8e6122679215bac2caeea65",
@@ -4096,13 +4029,11 @@
     ],
     "shop": [
      "e83c94008356db796d485d50288482aa1f3249595ec9e0de4029bc1312462eec",
-     1,
-     "621e4f418872a0f7"
+     0,
+     ""
     ]
    },
-   "styles_bought": [
-    "cash"
-   ],
+   "styles_bought": [],
    "waiting": [],
    "won": false
   },
@@ -4120,7 +4051,7 @@
    "creditor": "casa",
    "deals": [],
    "deals_due": 0,
-   "debt": 10000,
+   "debt": 19000,
    "defeats_in_act": 2,
    "fichas": 10000,
    "infinite": 0,
@@ -4486,7 +4417,7 @@
    "deals_due": 0,
    "debt": 0,
    "defeats_in_act": 3,
-   "fichas": 10000,
+   "fichas": 4000,
    "infinite": 0,
    "limit_bonus": 5000,
    "loyal": 0,
@@ -4510,11 +4441,11 @@
    "settled": {
     "after": 0,
     "asked": 2,
-    "debt": 0,
+    "debt": 2000,
     "fichas": 0,
     "lines": [
      {
-      "amount": 0,
+      "amount": -2000,
       "fichas": 0,
       "kind": "wiped"
      }
@@ -4852,41 +4783,41 @@
    "won": false
   },
   "shop": {
-   "act": 2,
-   "ascension": 0,
+   "act": 1,
+   "ascension": 1,
    "asked": 0,
    "attempt": 0,
    "bosses": [
-    "iron_dealer",
-    "landlady",
-    "grandmaster"
+    "fortune_teller",
+    "baron",
+    "magnate"
    ],
    "complications": [],
-   "creditor": "casa",
+   "creditor": "banco",
    "deals": [],
    "deals_due": 0,
    "debt": 0,
    "defeats_in_act": 0,
-   "fichas": 34800,
+   "fichas": 29400,
    "infinite": 0,
-   "limit_bonus": 5000,
+   "limit_bonus": 0,
    "loyal": 0,
    "next_uid": 1,
    "off": [],
    "paper": {
     "stock": [
      {
-      "benefit": "small_change",
+      "benefit": "big_debtor",
       "prices": null,
       "sold": false
      },
      {
-      "benefit": "head_start",
+      "benefit": "couvert",
       "prices": null,
       "sold": false
      },
      {
-      "benefit": "momentum",
+      "benefit": "coupon",
       "prices": null,
       "sold": false
      }
@@ -4896,7 +4827,10 @@
    "path": [
     "1-3",
     "2-3",
-    "3-3"
+    "3-3",
+    "4-3",
+    "5-3",
+    "6-2"
    ],
    "phase": "shop",
    "read_act": 0,
@@ -4909,7 +4843,7 @@
      "column": 1,
      "event": null,
      "floor": 1,
-     "foe": 2,
+     "foe": 1,
      "game": "chess",
      "id": "1-1",
      "kind": "fight",
@@ -4922,7 +4856,7 @@
      "event": null,
      "floor": 1,
      "foe": 0,
-     "game": "blackjack",
+     "game": "poker",
      "id": "1-2",
      "kind": "fight",
      "to": [
@@ -4933,7 +4867,7 @@
      "column": 3,
      "event": null,
      "floor": 1,
-     "foe": 2,
+     "foe": 0,
      "game": "chess",
      "id": "1-3",
      "kind": "fight",
@@ -4946,8 +4880,8 @@
      "column": 1,
      "event": null,
      "floor": 2,
-     "foe": 2,
-     "game": "blackjack",
+     "foe": 0,
+     "game": "poker",
      "id": "2-1",
      "kind": "fight",
      "to": [
@@ -4958,13 +4892,13 @@
      "column": 2,
      "event": null,
      "floor": 2,
-     "foe": 0,
-     "game": "poker",
+     "foe": 1,
+     "game": "chess",
      "id": "2-2",
      "kind": "fight",
      "to": [
-      "3-1",
-      "3-2"
+      "3-2",
+      "3-3"
      ]
     },
     {
@@ -4972,7 +4906,7 @@
      "event": null,
      "floor": 2,
      "foe": 1,
-     "game": "blackjack",
+     "game": "chess",
      "id": "2-3",
      "kind": "fight",
      "to": [
@@ -4984,93 +4918,106 @@
      "event": null,
      "floor": 3,
      "foe": 0,
-     "game": "blackjack",
+     "game": "poker",
      "id": "3-0",
+     "kind": "fight",
+     "to": [
+      "4-0",
+      "4-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 3,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "3-2",
      "kind": "fight",
      "to": [
       "4-1"
      ]
     },
     {
-     "column": 1,
-     "event": null,
-     "floor": 3,
-     "foe": 1,
-     "game": "blackjack",
-     "id": "3-1",
-     "kind": "fight",
-     "to": [
-      "4-1",
-      "4-2"
-     ]
-    },
-    {
-     "column": 2,
-     "event": null,
-     "floor": 3,
-     "foe": 2,
-     "game": "poker",
-     "id": "3-2",
-     "kind": "fight",
-     "to": [
-      "4-2"
-     ]
-    },
-    {
      "column": 3,
      "event": null,
      "floor": 3,
-     "foe": 0,
-     "game": null,
-     "id": "3-3",
-     "kind": "shop",
-     "to": [
-      "4-2"
-     ]
-    },
-    {
-     "column": 1,
-     "event": null,
-     "floor": 4,
      "foe": 2,
-     "game": "blackjack",
-     "id": "4-1",
-     "kind": "elite",
-     "to": [
-      "5-0"
-     ]
-    },
-    {
-     "column": 2,
-     "event": null,
-     "floor": 4,
-     "foe": 1,
-     "game": "poker",
-     "id": "4-2",
+     "game": "chess",
+     "id": "3-3",
      "kind": "fight",
      "to": [
-      "5-1",
-      "5-3"
+      "4-2",
+      "4-3"
      ]
     },
     {
      "column": 0,
      "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": null,
+     "id": "4-0",
+     "kind": "rest",
+     "to": [
+      "5-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": null,
+     "id": "4-1",
+     "kind": "rest",
+     "to": [
+      "5-0",
+      "5-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "peddler",
+     "floor": 4,
+     "foe": 0,
+     "game": null,
+     "id": "4-2",
+     "kind": "event",
+     "to": [
+      "5-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": null,
+     "id": "4-3",
+     "kind": "rest",
+     "to": [
+      "5-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": "wandering_teller",
      "floor": 5,
      "foe": 0,
      "game": null,
      "id": "5-0",
-     "kind": "rest",
+     "kind": "event",
      "to": [
-      "6-1"
+      "6-0"
      ]
     },
     {
      "column": 1,
      "event": null,
      "floor": 5,
-     "foe": 0,
-     "game": "chess",
+     "foe": 1,
+     "game": "blackjack",
      "id": "5-1",
      "kind": "fight",
      "to": [
@@ -5078,51 +5025,51 @@
      ]
     },
     {
-     "column": 3,
+     "column": 2,
      "event": null,
      "floor": 5,
      "foe": 2,
-     "game": "chess",
-     "id": "5-3",
+     "game": "blackjack",
+     "id": "5-2",
      "kind": "fight",
      "to": [
-      "6-3"
+      "6-2"
      ]
     },
     {
-     "column": 1,
-     "event": null,
-     "floor": 6,
+     "column": 3,
+     "event": "altar",
+     "floor": 5,
      "foe": 0,
      "game": null,
-     "id": "6-1",
-     "kind": "shop",
+     "id": "5-3",
+     "kind": "event",
      "to": [
-      "7-0",
-      "7-2"
+      "6-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 6,
+     "foe": 1,
+     "game": "poker",
+     "id": "6-0",
+     "kind": "fight",
+     "to": [
+      "7-0"
      ]
     },
     {
      "column": 2,
-     "event": "accountant",
+     "event": null,
      "floor": 6,
      "foe": 0,
      "game": null,
      "id": "6-2",
-     "kind": "event",
+     "kind": "shop",
      "to": [
-      "7-3"
-     ]
-    },
-    {
-     "column": 3,
-     "event": "loan",
-     "floor": 6,
-     "foe": 0,
-     "game": null,
-     "id": "6-3",
-     "kind": "event",
-     "to": [
+      "7-2",
       "7-3"
      ]
     },
@@ -5130,35 +5077,37 @@
      "column": 0,
      "event": null,
      "floor": 7,
-     "foe": 1,
-     "game": "blackjack",
+     "foe": 2,
+     "game": "chess",
      "id": "7-0",
      "kind": "elite",
      "to": [
-      "8-0"
-     ]
-    },
-    {
-     "column": 2,
-     "event": "inspector",
-     "floor": 7,
-     "foe": 0,
-     "game": null,
-     "id": "7-2",
-     "kind": "event",
-     "to": [
+      "8-0",
       "8-1"
      ]
     },
     {
-     "column": 3,
+     "column": 2,
      "event": null,
      "floor": 7,
      "foe": 0,
-     "game": "blackjack",
-     "id": "7-3",
-     "kind": "elite",
+     "game": "chess",
+     "id": "7-2",
+     "kind": "fight",
      "to": [
+      "8-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": "drawer",
+     "floor": 7,
+     "foe": 0,
+     "game": null,
+     "id": "7-3",
+     "kind": "event",
+     "to": [
+      "8-2",
       "8-3"
      ]
     },
@@ -5181,6 +5130,18 @@
      "foe": 0,
      "game": null,
      "id": "8-1",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-2",
      "kind": "rest",
      "to": [
       "boss"
@@ -5211,39 +5172,39 @@
    ],
    "streams": {
     "deals": [
-     "8f71af2bceb7fa5bef084ffe78ad47f4317299cc7f3ac0d8253f36dfa01cc6de",
+     "ff96b3cb85aacd2a74f1d455501748c6d47e6baab02add1c5c0cb98e13268b62",
      1,
-     ""
+     "becaa31b4a575add"
     ],
     "events": [
-     "0bf8903453c02099c93fe5f080096d0fa3b555fce8e6122679215bac2caeea65",
-     1,
-     "684acb240a49b1746e139c89a8230af538f23a2caab945586a500bd7"
+     "6f40cb7b5b842f4a73cb4ad083c86baaf6cd1e39e34db1de1bc6fba9e87febeb",
+     0,
+     ""
     ],
     "fights": [
-     "c9806218733ed113a750c9b5b7797e9e159545aa461c2b87cdf53ef2a15045b1",
+     "5b89d9ec012a05ab82d8827e3b06c1e4fca3a4006b4ac3246370321de6e5c1b9",
      1,
-     "39c087fd979ac8a57c1a557dd17efd87719c8275"
+     "6cd70ea193fdf6a1d7dd81ebf9a02e733ca3625a"
     ],
     "infinite": [
-     "fa6ee1b16c7ab4bef2b500d80f829dc1e82c46b6309c441357444310e77386c7",
+     "9e036ec5ec73825413cd1b033e27e57e675a97e814fa5a755abb93961ed75c3b",
      0,
      ""
     ],
     "map": [
-     "0af0af9e5ff4cf72e11e2292742796ce98cfd77afb5abf0e094ad0ea4cc9a9a2",
-     37,
-     "3a1f1d80"
+     "6c828888e7e6db6432d2965d7a2cc18617e786bc1f7ad01bcbb8da0cee403769",
+     36,
+     "01343abc4234ca377a902ade8fc5ad584ef4942cd259fb29"
     ],
     "rewards": [
-     "7333166d4241fbbfea38ea182f39c53f298ab55bf1d4d7aa98c17bff5fcbfaa1",
+     "31123d971c7acf995bfe736e10aac346ba7da1aa86f39f760ecea6b3585ea286",
      1,
-     "87d5435e50e94ffef0d48cc2f744fe9b2d4d2547"
+     "d4cdcb2945b11f38417b3d1f33cb57680d0de7d6"
     ],
     "shop": [
-     "e83c94008356db796d485d50288482aa1f3249595ec9e0de4029bc1312462eec",
+     "61ee13f410184f79239c05a7423a6a5fbedbe3c7717e3d187cd3d5cd8c3b8705",
      1,
-     "621e4f418872a0f7"
+     "330ce03c3b3820a3"
     ]
    },
    "styles_bought": [],

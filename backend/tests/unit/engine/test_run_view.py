@@ -89,7 +89,7 @@ def test_a_lost_fight_says_what_accepting_costs() -> None:
 
 
 def test_the_settlement_facts_add_up_to_the_new_debt() -> None:
-    deals = (Deal(1, "tip", "loss_2000"), Deal(2, "on_time", style="guarantor"))
+    deals = (Deal(1, "tip", "loss_1500"), Deal(2, "on_time", style="guarantor"))
     for result in ("win", "draw", "lose"):
         for debt in (0, 3000, 26_000, 45_000):
             run = enter(on_the_way("poker", deals=deals, debt=debt))

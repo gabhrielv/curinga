@@ -16,8 +16,8 @@ class Creditor:
 
 _ALL = (
     Creditor("casa", slots=5, limit=50_000),
-    Creditor("banco", slots=3, limit=70_000),
-    Creditor("sociedade", slots=7, limit=40_000),
+    Creditor("banco", slots=3, limit=60_000),
+    Creditor("sociedade", slots=7, limit=45_000),
     Creditor("agiota", slots=None, limit=50_000, card_percent=150),
 )
 CREDITORS: Mapping[str, Creditor] = {creditor.id: creditor for creditor in _ALL}

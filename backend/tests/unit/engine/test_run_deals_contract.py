@@ -171,7 +171,7 @@ def test_the_creditors() -> None:
     table = {c.id: (c.slots, c.limit, c.card_percent) for c in CREDITORS.values()}
     assert table == {
         "casa": (5, 50_000, 100),
-        "banco": (3, 70_000, 100),
-        "sociedade": (7, 40_000, 100),
+        "banco": (3, 60_000, 100),
+        "sociedade": (7, 45_000, 100),
         "agiota": (None, 50_000, 150),
     }

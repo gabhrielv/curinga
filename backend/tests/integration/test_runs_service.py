@@ -16,7 +16,9 @@ from app.core.errors import AppError
 from app.db.models import Run, RunLog, RunProgress, User
 from app.engine.core.commit import verify_commit
 from app.engine.core.types import Outcome
+from app.engine.run.creditors import CREDITORS
 from app.engine.run.fight import fight_seed
+from app.engine.run.settlement import DEFEAT
 from app.engine.run.state import (
     Deal,
     RunPhase,
@@ -50,7 +52,7 @@ async def test_a_run_begins_and_is_found_again(app: FastAPI, runs: RunService, a
     assert await runs.current(ana) is None
     begun = await runs.begin(ana, "banco", 0, 0)
     assert (begun.creditor, begun.act, begun.floor, begun.debt) == ("banco", 1, 0, 0)
-    assert begun.limit == 70_000 and await runs.current(ana) == begun
+    assert begun.limit == CREDITORS["banco"].limit and await runs.current(ana) == begun
     host = await runs.host_of(ana)
     row, log, _ = await stored(app, host)
     assert row.status == "active" and log == [] and row.version == 0
@@ -153,7 +155,7 @@ async def test_a_fight_settles_once(
     await to_the_first_fight(runs, host)
     match = host.running_match()
     await end_chess(runs, host, win=False)
-    assert match is not None and match.finished and host.state.debt == 10_000
+    assert match is not None and match.finished and host.state.debt == DEFEAT[0]
     row, log, fights = await stored(app, host)
     assert [entry.match_id for entry in log] == [None, None, match.id]
     assert log[-1].action["report"]["result"] == "lose" and fights[0].status == "finished"
@@ -163,7 +165,7 @@ async def test_a_fight_settles_once(
         await session.commit()
     again, log_again, _ = await stored(app, host)
     assert (again.version, again.state) == (row.version, row.state)
-    assert len(log_again) == len(log) and host.state.debt == 10_000
+    assert len(log_again) == len(log) and host.state.debt == DEFEAT[0]
 
 
 async def test_abandoning_is_a_defeat_and_ends_the_match_in_play(

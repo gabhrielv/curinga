@@ -39,6 +39,7 @@ docker compose up -d db                      # Postgres for dev/tests on localho
 cd backend && uv sync
 uv run pytest                                # unit + property + integration
 uv run pytest -m "rooms or slow" -n auto     # every poker room setting played to the end, bot strength (slow)
+uv run pytest -m numbers -n auto             # each deal, price and Ascensão of the solo run weighed (an hour of processor, not in CI): when one of its numbers changes
 uv run mypy --strict app && uv run ruff check && uv run ruff format --check
 uv run lint-imports && uv run alembic check
 uv run uvicorn app.main:app --reload         # API on :8000

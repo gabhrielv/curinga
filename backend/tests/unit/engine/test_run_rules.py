@@ -11,9 +11,11 @@ from app.engine.events.catalog import Rarity
 from app.engine.run.bosses import BOSSES
 from app.engine.run.deals import BENEFITS, PRICES
 from app.engine.run.fight import fight_spec
+from app.engine.run.settlement import DEFEAT
 from app.engine.run.signed import limit_of
 from app.engine.run.state import Deal, RunAction, RunPhase, RunState
 from tests.unit.engine.run_helpers import (
+    LOSS,
     RULES,
     SEED,
     do,
@@ -147,24 +149,26 @@ def test_an_elite_beaten_negotiates_a_deal() -> None:
 
 
 def test_a_defeat_at_exactly_the_limit_leaves_me_alive() -> None:
-    after = fought(enter(on_the_way("poker", debt=40_000)), "lose")
+    after = fought(enter(on_the_way("poker", debt=50_000 - LOSS)), "lose")
     assert after.debt == 50_000 and after.phase is RunPhase.MAP and after.fichas == 5000
 
 
 def test_a_defeat_past_the_limit_ends_the_run() -> None:
-    after = fought(enter(on_the_way("poker", debt=40_100)), "lose")
+    after = fought(enter(on_the_way("poker", debt=50_100 - LOSS)), "lose")
     assert after.phase is RunPhase.OVER and not after.won and after.debt == 50_100
     assert lines(after)[-1]["kind"] == "collected" and not RULES.legal_actions(after)
 
 
 def test_a_defeat_costs_more_in_each_act() -> None:
-    for act, amount in ((1, 10_000), (2, 15_000), (3, 20_000)):
+    for act, amount in ((1, 15_000), (2, 20_000), (3, 25_000)):
         assert fought(enter(on_the_way("poker", act=act)), "lose").debt == amount
 
 
 def test_a_draw_adds_half_and_stops_at_the_limit() -> None:
     after = fought(enter(on_the_way("chess", act=2, debt=1000)), "draw")
-    assert after.debt == 8500 and after.fichas == 5000 and after.defeats_in_act == 0
+    assert (
+        after.debt == 1000 + DEFEAT[1] // 2 and after.fichas == 5000 and after.defeats_in_act == 0
+    )
     assert fought(enter(on_the_way("chess", debt=48_000)), "draw").debt == 50_000
 
 
@@ -254,9 +258,9 @@ def test_recomeco_replays_a_lost_fight_as_if_it_had_not_happened() -> None:
     again = do(lost, "again")
     assert (again.phase, again.attempt) == (RunPhase.FIGHT, 1)
     assert (again.debt, again.asked, again.steps, again.fichas) == (7000, 0, 0, 5000)
-    assert do(lost, "accept").debt == 25_000
+    assert do(lost, "accept").debt == 15_000 + LOSS
     twice = fought(again, "lose")
-    assert twice.phase is RunPhase.MAP and twice.debt == 17_000  # once in a run
+    assert twice.phase is RunPhase.MAP and twice.debt == 7000 + LOSS  # once in a run
     assert fought(enter(on_the_way(benefits=("fresh_start",))), "lose").phase is RunPhase.OVER
 
 
@@ -512,8 +516,8 @@ def test_o_agiota_sells_no_aside_and_fills_no_desk() -> None:
 
 def test_an_aside_that_was_bought_adds_3000_to_each_defeat_until_stripped() -> None:
     lucky, bought = Deal(1, "tip", style="aside"), Deal(1, "tip", style="aside", bought=True)
-    assert fought(enter(on_the_way("poker", deals=(lucky,))), "lose").debt == 10_000
-    assert fought(enter(on_the_way("poker", deals=(bought,))), "lose").debt == 13_000
+    assert fought(enter(on_the_way("poker", deals=(lucky,))), "lose").debt == LOSS
+    assert fought(enter(on_the_way("poker", deals=(bought,))), "lose").debt == LOSS + 3000
     stripped = do(shop(deals=(bought,), debt=0), "strip", deal=1)
     assert stripped.deals == (lucky,)
 
