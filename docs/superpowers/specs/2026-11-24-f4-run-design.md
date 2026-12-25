@@ -1,6 +1,6 @@
 # F4 — A run solo
 
-**Status:** revisão de 24/12/2026, para a aprovação do Gabhriel. Substitui o rascunho de 24/11/2026 (Vida, relíquias e mão de 3 cartas), que fica no histórico do git.
+**Status:** aprovada pelo Gabhriel em 24/12/2026. Substitui o rascunho de 24/11/2026 (Vida, relíquias e mão de 3 cartas), que fica no histórico do git.
 **Base:** spec principal §8 (visão da run) e §13 (progressão da F5); o grill de 24/11/2026; a conversa de 24/12/2026 (§2).
 **Depende de:** a onda 1 de cartas de caos, pronta: dez cartas por jogo, cada uma com a versão melhorada (+).
 
