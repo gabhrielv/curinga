@@ -15,8 +15,8 @@ The file maps each scenario's name to ``{"about", "seat", "steps", "views"}``: `
 Mordaça goes with, what pays for a card asked of the house and which one is kept), so a test can
 pick a view by its step.
 
-The wave 1 scenarios (``WAVE1``) are the cards that came with rules version 9. ``IMPROVED`` holds the
-run's cards with a "+", each one played by me (``_mine``) and by another seat (``_bot``).
+The wave 1 scenarios (``WAVE1``) are the cards that came with rules version 9. ``IMPROVED`` holds
+the run's cards with a "+", each one played by me (``_mine``) and by another seat (``_bot``).
 
 The states are pinned: a real match is folded to hand 3 (the first chaos hand), then its hole
 cards, the next cards of the deck and the chaos hands are set, so no seed has to be searched.
