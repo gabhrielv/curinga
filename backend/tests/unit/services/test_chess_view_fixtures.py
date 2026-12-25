@@ -114,7 +114,8 @@ def test_every_reason_not_to_play_a_card_is_listed() -> None:
     chess = Path(rules.__file__).parent
     found = {"over"}  # the view's own, once the match has ended
     for path in (chess / "turns.py", *(chess / "cards").glob("*.py")):
-        for body in re.findall(r"def blocked\(.*?(?=\n    def |\Z)", path.read_text(), re.S):
+        says = r"def (?:blocked|refusal|_taken)\(.*?(?=\n    def |\Z)"
+        for body in re.findall(says, path.read_text(), re.S):
             found |= {text for text in re.findall(r'"([a-z_]+)"', body)}
     assert found == set(BLOCKS)
 
