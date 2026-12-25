@@ -11,26 +11,28 @@
 }
 .chess-table button { font: inherit; color: inherit; }
 .chess-table :focus-visible { outline: 3px solid var(--color-gold-light); outline-offset: 2px; }
-.chess-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+.chess-stage { position: absolute; inset: 0; overflow: hidden; overflow: clip; touch-action: none; } /* clip: no focus scrolls it */
 /* only the table's own canvas fills the stage (not the book sheet's page nor the promotion's pieces) */
 .chess-stage > canvas { position: absolute; inset: 0; display: block; }
 .chess-overlay { position: absolute; inset: 0; pointer-events: none; }
 
 /* ---------- HUD ---------- */
 .chess-hud { position: absolute; z-index: 2; }
-/* the cartouche and its tab end above the other side's plate, which never starts over 122px */
+/* The cartouche and its tab end above the other side's plate, which never starts over 122px: so its line is
+   always one row, and a long one widens it. */
 .chess-chaos-wrap { left: 50%; top: 12px; transform: translateX(-50%); display: grid; justify-items: center; gap: 3px; pointer-events: none;
   grid-template-areas: "c" "n"; opacity: calc(1 - var(--hud-dim)); }
-.chess-chaos { grid-area: c; width: 430px; max-width: calc(100vw - 32px); background: var(--color-chaos-ink); padding: 10px 40px 11px; text-align: center;
+.chess-chaos { grid-area: c; width: max-content; min-width: 430px; max-width: calc(100vw - 32px); background: var(--color-chaos-ink); padding: 10px 40px 11px; text-align: center;
   clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%); position: relative; box-sizing: border-box; }
 .chess-chaos::before { content: ""; position: absolute; inset: 0; background: var(--color-chaos-mint);
   clip-path: polygon(16px 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 16px 100%, 0 50%,
     2px 50%, 17px calc(100% - 2px), calc(100% - 17px) calc(100% - 2px), calc(100% - 2px) 50%, calc(100% - 17px) 2px, 17px 2px, 2px 50%); }
 .chess-chaos::after { content: ""; position: absolute; inset: 5px 8px; border-top: 1px solid rgb(60 255 208 / .35); border-bottom: 1px solid rgb(60 255 208 / .35); }
-.chess-chaos-name { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; color: var(--color-chaos-mint); line-height: 1.15; display: flex; justify-content: center; }
+.chess-chaos-name { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; color: var(--color-chaos-mint); line-height: 1.15; display: flex; justify-content: center;
+  width: 0; min-width: 100%; } /* the name never widens it */
 .chess-chaos-name .who { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a long name gives way, never the card's */
 .chess-chaos-name .who ~ span { flex: none; white-space: nowrap; }
-.chess-chaos-desc { font-size: .9rem; color: var(--color-chaos-text); margin-top: 2px; }
+.chess-chaos-desc { font-size: .9rem; color: var(--color-chaos-text); margin-top: 2px; white-space: nowrap; }
 .chess-chaos[data-state="off"] { background: rgb(12 22 18 / .82); }
 .chess-chaos[data-state="off"]::before { background: rgb(212 175 55 / .55); }
 .chess-chaos[data-state="off"]::after { border-color: rgb(212 175 55 / .2); }
@@ -132,16 +134,21 @@
 
 /* ---------- phone ---------- */
 .chess-table[data-phone] .chess-chaos-wrap { top: 8px; gap: 0; left: 12px; right: calc(var(--corner-w, 86px) + 20px); width: auto; transform: none; grid-template-columns: minmax(0, 1fr); }
-.chess-table[data-phone] .chess-chaos { width: 100%; padding: 3px 22px 15px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; height: calc(1.05rem * 1.15 + .72rem * 1.2 * 2 + 21px); }
+.chess-table[data-phone] .chess-chaos { width: 100%; min-width: 0; padding: 3px 22px 15px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; height: calc(1.05rem * 1.15 + .72rem * 1.2 * 2 + 21px); }
 .chess-table[data-phone] .chess-chaos-name { font-size: 1.05rem; line-height: 1.1; }
-.chess-table[data-phone] .chess-chaos-desc { font-size: .72rem; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.chess-table[data-phone] .chess-chaos-desc { font-size: .72rem; line-height: 1.2; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .chess-table[data-phone] .chess-next { font-size: .75rem; padding: 2px 12px; margin-top: -11px; position: relative; z-index: 1; }
 .chess-table[data-phone] .chess-toast { font-size: .78rem; padding: 4px 12px 3px; border-radius: 12px; margin-top: -11px; position: relative; z-index: 1; }
 .chess-table[data-phone] .chess-opp { left: 16px; right: 16px; top: 112px; }
 .chess-table[data-phone] .chess-plate { gap: 8px; align-items: center; }
 .chess-table[data-phone] .chess-plate .who { font-size: 1.15rem; flex: none; }
+/* The clock never leaves its plate: a long name gives way to it, and so does the turn, which goes out of sight whole
+   (the lit clock says it too). */
+.chess-table[data-phone] .chess-opp .who { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-top: .15em; }
+.chess-table[data-phone] .chess-me .turn { display: flex; flex-wrap: wrap; flex: 0 1 auto; min-width: 0; height: 1.7rem; overflow: hidden; align-content: flex-start; }
+.chess-table[data-phone] .chess-me .turn::before { content: ''; width: 0; height: 1.7rem; }
 /* whole or not at all: what does not fit beside the name, the cards and the clock wraps to a line nobody sees */
-.chess-table[data-phone] .chess-plate .what { font-size: .75rem; line-height: 1.3; height: 1.3em; min-width: 0; overflow: hidden; display: flex; flex-wrap: wrap; flex: 0 1 auto; }
+.chess-table[data-phone] .chess-plate .what { font-size: .75rem; line-height: 1.3; height: 1.3em; min-width: 0; overflow: hidden; display: flex; flex-wrap: wrap; flex: 0 1000 auto; }
 .chess-table[data-phone] .chess-plate .what::before { content: ''; width: 1px; height: 1.3em; }
 .chess-table[data-phone] .chess-plate .adv { font-size: 1.1rem; flex: none; }
 .chess-table[data-phone] .chess-plate .status { font-size: .8rem; padding: 3px 10px 2px; flex: none; }

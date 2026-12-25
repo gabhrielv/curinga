@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChessView } from '../../../net/protocol'
 import { usePanelFocus } from '../usePanelFocus'
@@ -26,7 +26,8 @@ export function RulePanel({ id, index, view, onPlay, onClose }: {
     <section className={`chess-rule${isLegendary(id) ? ' legend' : ''}`} role="dialog" aria-labelledby={title} aria-describedby={text}>
       <div ref={art} className="chess-rule-card" aria-hidden />
       <div className="chess-rule-words">
-        <h3 id={title}>{name}</h3>
+        {/* its longest word fits the column by its length, as the cartouche's name does */}
+        <h3 id={title} style={{ '--letters': Math.max(...name.split(' ').map((word) => word.length)) } as CSSProperties}>{name}</h3>
         <p className="chess-rule-rarity">{t(`chess.rarity.${rarityOf(id)}`)}</p>
         <p id={text} className="chess-rule-text">{words.rule}</p>
         {block && <p className="chess-rule-why" role="status">{t(`chess.why.${block}`, { card: name })}</p>}

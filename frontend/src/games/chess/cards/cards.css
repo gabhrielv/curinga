@@ -32,8 +32,10 @@
 .chess-plaque.idle .chess-key::before { filter: brightness(.5) saturate(.55); }
 
 /* two lines under the name, clear of the frame */
-.chess-table[data-phone] .chess-chaos { padding: 7px 16px 11px; }
-.chess-table[data-phone] .chess-chaos-name { font-size: min(1.05rem, 4.4vw); }
+/* The name keeps to one row, or the rule under it is cut: no name is wider than .65em a letter. */
+.chess-table[data-phone] .chess-chaos { --name: 1.05rem; padding: 7px 16px 11px; container-type: inline-size; }
+.chess-table[data-phone] .chess-chaos-name { font-size: min(var(--name), 4.4vw, 100cqi / (.65 * var(--letters, 1))); }
+@media (max-width: 340px) { .chess-table[data-phone] .chess-chaos { padding-inline: 8px; } .chess-table[data-phone] .chess-chaos-desc { font-size: .68rem; } }
 .chess-table[data-phone] .chess-next { padding-inline: 9px; font-size: min(.75rem, 3.2vw); }
 /* the cartouche reads its card's rule */
 .chess-chaos-read { position: absolute; inset: 0; z-index: 1; border: 0; background: transparent; pointer-events: auto; cursor: pointer; }
@@ -46,7 +48,8 @@
 .chess-rule.legend { background: linear-gradient(160deg, #3a0714, #17030a); }
 @keyframes chess-rule-in { from { transform: translateY(16px); opacity: 0; } }
 .chess-rule-card canvas { width: 100%; height: auto; display: block; border-radius: 9px; box-shadow: 0 8px 18px rgb(0 0 0 / .5); }
-.chess-rule h3 { margin: 2px 0 0; font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; line-height: 1.1; color: var(--name); }
+.chess-rule-words { min-width: 0; container-type: inline-size; }
+.chess-rule h3 { margin: 2px 0 0; font-family: var(--font-display); font-weight: 400; font-size: min(1.5rem, 100cqi / (.65 * var(--letters, 1))); line-height: 1.1; color: var(--name); }
 .chess-rule-rarity { margin: 3px 0 0; font-size: .875rem; color: var(--color-ivory-dim); }
 .chess-rule-text { margin: 10px 0 0; font-size: 1rem; line-height: 1.38; color: var(--color-chaos-text); text-wrap: pretty; }
 .chess-rule-why { margin: 8px 0 0; font-size: .9rem; line-height: 1.3; color: var(--color-gold-light); }
@@ -111,6 +114,7 @@
 .chess-table[data-phone] [data-cards="3"]:has(> .primary, > [data-armed="true"]) .chess-plaque-read span { font-size: .8rem; }
 .chess-table[data-phone] .chess-rule { left: 10px; right: 10px; bottom: calc(var(--act-h) + 24px); width: auto; max-width: none; max-height: calc(100% - var(--act-h) - 34px);
   grid-template-columns: 118px 1fr; gap: 14px; padding: 13px; }
+.chess-table[data-phone] .chess-rule-row .chess-btn { padding-inline: 12px; } /* both buttons fit beside the card at 320px */
 /* a low window: the same plaque, lower, with a smaller figure, and the phone's two buttons as tall as fits */
 @media (max-height: 760px) {
   .chess-table, .chess-table[data-phone] [data-cards="3"] { --act-h: 62px; --fig: 50px; }
@@ -131,12 +135,12 @@
 }
 /* a tall one has room for a taller cartouche, and words that read at arm's length */
 @media (min-height: 760px) {
-  .chess-table[data-phone] .chess-chaos { height: 88px; padding: 8px 16px 17px; }
-  .chess-table[data-phone] .chess-chaos-name { font-size: min(1.2rem, 4.4vw); }
+  .chess-table[data-phone] .chess-chaos { --name: 1.2rem; height: 88px; padding: 8px 16px 17px; }
   .chess-table[data-phone] .chess-chaos-desc { font-size: .85rem; margin-top: 3px; }
   .chess-table[data-phone] .chess-next { font-size: min(.8125rem, 3.2vw); }
   .chess-table[data-phone][data-flat] .chess-opp { top: 130px; } /* a tab of two lines ends above it */
 }
+@media (min-height: 760px) and (max-width: 370px) { .chess-table[data-phone] .chess-chaos-desc { font-size: .78rem; } }
 
 /* the personal cards at work for a side, on its plate */
 .chess-marks { display: inline-flex; flex: none; gap: 5px; align-self: center; }
@@ -147,6 +151,9 @@
 .chess-mark b { padding-top: 2px; font-size: .95rem; line-height: 1; color: var(--color-chaos-mint); font-variant-numeric: tabular-nums; }
 .chess-table[data-phone] .chess-marks { gap: 4px; }
 .chess-table[data-phone] .chess-mark { height: 24px; padding: 0 4px; }
+/* with four of them, the count of turns is left to the card's rule */
+.chess-table[data-phone] .chess-marks:has(.chess-mark:nth-child(4)) b { display: none; }
+.chess-table[data-phone] .chess-opp:has(.chess-marks) .chess-backs i + i { margin-left: -6px; }
 /* the lit clock and my plate already say whose turn it is */
 .chess-table[data-phone] .chess-opp:has(.chess-marks) .think { display: none; }
 

@@ -1212,7 +1212,7 @@
     "back_one": "volta a ser {{piece}} em {{count}} turno",
     "back_other": "volta a ser {{piece}} em {{count}} turnos",
     "saving": {
-      "name": "Xeque-mate, com uma saída",
+      "name": "Quase mate",
       "line": "Só {{card}} salva o rei"
     }
   }
