@@ -215,6 +215,8 @@ export interface PokerSeatView {
 export interface PokerChaosPlay extends ChaosEventView {
   street: Street
   at: number
+  /** Played improved ("+", a run's card); `id` stays the card's own. */
+  upgraded: boolean
 }
 
 /** What playing a chaos card asks for: a Coringa, which board card (`card`); an Espiã facing two or
