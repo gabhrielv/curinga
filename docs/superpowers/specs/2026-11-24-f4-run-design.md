@@ -1,6 +1,6 @@
 # F4 — A run solo
 
-**Status:** aprovada pelo Gabhriel em 24/12/2026. Substitui o rascunho de 24/11/2026 (Vida, relíquias e mão de 3 cartas), que fica no histórico do git.
+**Status:** aprovada pelo Gabhriel em 24/12/2026; em 25/12/2026, jogando o mockup, ele pediu as decisões 17 e 18. Substitui o rascunho de 24/11/2026 (Vida, relíquias e mão de 3 cartas), que fica no histórico do git.
 **Base:** spec principal §8 (visão da run) e §13 (progressão da F5); o grill de 24/11/2026; a conversa de 24/12/2026 (§2).
 **Depende de:** a onda 1 de cartas de caos, pronta: dez cartas por jogo, cada uma com a versão melhorada (+).
 
@@ -14,7 +14,7 @@ A run é o modo solo do Curinga: um mapa de 3 atos com lutas de 21, poker e xadr
 |---|---|---|
 | Mexe em | dívida, preço e qualidade das cartas, Fichas, mapa | a mesa: mãos, peças, dealer |
 | Vale para | os três jogos | o jogo daquela luta |
-| Vem de | elites, bosses, loja, eventos | pedir à casa, durante a luta |
+| Vem de | elites, bosses, loja, eventos | chegam sozinhas durante a luta; pedir à casa traz mais |
 
 **Regra que separa as duas:** um acordo nunca muda a regra de um jogo, e uma carta nunca sai da luta.
 
@@ -60,6 +60,8 @@ A run é o modo solo do Curinga: um mapa de 3 atos com lutas de 21, poker e xadr
 | 14 | Ao vencer o boss, dá para **trocar as recompensas por tirar o preço de todos os acordos**. |
 | 15 | As cartas de caos dos adversários crescem a cada ato. |
 | 16 | No 21, o inimigo é **outro jogador**: os dois contra o dealer. |
+| 17 | As cartas de caos **chegam sozinhas** durante a luta, de graça e sorteadas. Pedir à casa continua, como carta a mais. |
+| 18 | Na loja dá para **pagar menos negociando**: por inteiro, o acordo não pede nada em troca; por menos, pede. |
 
 **Palavras na tela:** "Você ganha" e "Em troca". A palavra "cláusula" não aparece no jogo.
 
@@ -71,13 +73,24 @@ A run é o modo solo do Curinga: um mapa de 3 atos com lutas de 21, poker e xadr
 - Pedir carta, eventos e preços de acordos nunca passam do limite: o pedido fica apagado, e uma soma automática para nele.
 - **Fichas** são o mesmo dinheiro, do lado de cá: pagam a dívida 1 por 1, em múltiplos de 1.000, **só na loja e no descanso**. A run começa com 5.000.
 
-### 3.2 Pedir uma carta
+### 3.2 As cartas da luta
+**As que chegam.** Em toda luta você recebe cartas do jogo dela, de graça, sorteadas por raridade (60/30/10), no mesmo ritmo das salas:
+
+| Jogo | Quando chegam |
+|---|---|
+| **21** | 1 no começo das rodadas 2, 5 e 8 |
+| **Poker** | 1 no começo da mão 3 e depois a cada 4 mãos |
+| **Xadrez** | 2 no começo da partida e mais 1 a cada 5 lances |
+
+Elas não mudam a dívida nem o preço do próximo pedido. Com a mão cheia, a carta não vem.
+
+**As que você pede,** quando precisa de mais uma na hora certa:
 - Na sua vez, no momento em que cartas podem ser jogadas (21: a mão da vez; poker: a sua vez de apostar; xadrez: antes de mover), você pode **pedir à casa**.
 - A casa mostra **2 cartas** do jogo daquela luta, sorteadas por raridade (60/30/10), diferentes entre si e das que você tem na mão. Você fica com **1**. Depois de pedir, o preço está pago.
 - **Pelo menos uma das duas pode ser jogada naquele momento** (estratégia, não sorte). Se nenhuma carta do jogo pode, o pedido fica apagado.
 - **Não se pede depois de estourar no 21:** senão o Seguro sairia sempre que ele salva.
-- Você segura até **3** cartas não jogadas. As que sobram somem no fim da luta.
-- **Preço:** a *n*-ésima carta da luta custa *n* × a base do ato. Uma carta de graça também conta na numeração.
+- Você segura até **3** cartas não jogadas, entre as que chegaram e as pedidas. As que sobram somem no fim da luta.
+- **Preço:** a *n*-ésima carta da luta custa *n* × a base do ato. Um pedido que sai de graça (por um acordo) também conta na numeração; as cartas que chegam sozinhas, não.
 
 | | Ato 1 | Ato 2 | Ato 3 |
 |---|---|---|---|
@@ -123,6 +136,8 @@ Os quatro estão abertos desde o começo. Um credor novo é uma linha de dados (
 1. A casa mostra **3 vantagens** (raridade 60/30/10, sem repetir as que você tem). Você escolhe uma.
 2. Ela mostra **2 preços**, e você escolhe um. Uma vantagem marcada "sem nada em troca" pula este passo.
 3. Você **assina** ou **recusa**. Recusar não custa nada.
+
+**Na loja** a negociação é sobre dinheiro (decisão 18): pagar por inteiro e não aceitar nada em troca, ou pagar **5.000 a menos** e escolher 1 dos 2 preços. 5.000 é o que a loja cobra para tirar um preço, então comprar por menos e limpar depois custa o mesmo que pagar por inteiro. Os acordos que não pedem nada por natureza só têm o valor inteiro.
 
 Com os espaços cheios, assinar pede para **romper** um acordo antigo. Romper é de graça e pode ser feito a qualquer momento fora das lutas.
 
@@ -241,8 +256,8 @@ Escolhe a **Ascensão** (§8), o **credor** (§4) e a **bênção**, 1 de 3: um 
 ### 6.3 As lutas
 Toda luta é uma partida normal do jogo, nas mesas que já existem, com estas diferenças:
 - **Sem relógio, sem bot assumindo, sem abandono por ausência, sem Pausar.** Se a pessoa sai, a luta congela e volta igual.
-- **O seu caos vem só de pedir à casa** (ou de um acordo, como o Couvert). A luta não distribui cartas a você, não tem Draft, e a mesa do xadrez não sorteia eventos.
-- **O caos do adversário cresce.** Ele recebe cartas sorteadas por raridade no começo da luta, e você vê só o verso:
+- **As suas cartas de caos chegam sozinhas, no ritmo das salas, e você pode pedir mais** (§3.2). A luta não tem Draft, e a mesa do xadrez não sorteia eventos.
+- **O caos do adversário cresce.** Ele recebe cartas sorteadas por raridade no começo da luta, e só um boss recebe mais durante ela. Você vê só o verso:
 
 | | Ato 1 | Ato 2 | Ato 3 |
 |---|---|---|---|
@@ -279,7 +294,8 @@ A dívida volta a 0 nas duas escolhas do boss.
 ### 6.5 Loja
 | Item | Fichas |
 |---|---|
-| 3 acordos (a vantagem à vista; o preço se negocia ao comprar) | comum 8.000 · raro 12.000 · lendário 16.000 |
+| 3 acordos, sem nada em troca | comum 8.000 · raro 12.000 · lendário 16.000 |
+| Os mesmos, com 1 de 2 preços em troca (§5.1) | comum 3.000 · raro 7.000 · lendário 11.000 |
 | Tirar o preço de um acordo (1 por visita, em **toda** loja) | 5.000 |
 | Pagar a dívida | 1 por 1 |
 
@@ -412,7 +428,7 @@ A F4 grava, sem usar: bosses vencidos por ato, credor e Ascensão, os fatos das 
 ## 13. Critérios de aceite
 1. Uma run de A0 do começo ao fim no celular e no desktop, com os três jogos, os 6 tipos de parada e 3 bosses, com cada um dos 4 credores.
 2. Fechar o navegador no meio de uma luta, reiniciar o servidor e voltar outro dia na mesma jogada; com conta, em outro aparelho.
-3. A dívida, a régua, os pedidos e as mortes como na §3; perder para um boss acaba a run.
+3. A dívida, a régua, as cartas que chegam, os pedidos e as mortes como na §3; perder para um boss acaba a run.
 4. As 40 vantagens, os 25 preços e os 4 estilos agindo; toda loja tira um preço; o boss oferece a troca.
 5. No 21, você e os rivais contra o dealer, e vence quem tem mais fichas.
 6. A run e cada luta verificáveis pela seed depois do fim; os alvos da §11 medidos e escritos.
@@ -426,6 +442,9 @@ A F4 grava, sem usar: bosses vencidos por ato, credor e Ascensão, os fatos das 
 ### Chamadas minhas (o dono pode trocar)
 - Os nomes e números dos credores, das 40 vantagens, dos 25 preços e dos estilos; todos os credores abertos desde o começo.
 - Pelo menos uma das 2 cartas mostradas pode ser jogada na hora, e não se pede depois de estourar no 21.
+- O ritmo das cartas que chegam é o das salas; os rivais comuns não recebem mais durante a luta.
+- O desconto da loja (5.000) e só ela negociar dinheiro: o que se ganha de uma elite, de um boss ou de um evento segue com a vantagem e o preço.
+- No xadrez, desfazer devolve as cartas daquele turno e deixa as que você pagou depois: só aí a mão pode passar do limite.
 - Os passos da régua em cada jogo; os da derrota também abatem.
 - O empate: metade da soma; no boss, joga de novo.
 - A elite soma o mesmo que uma luta comum ao perder.
