@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import fields, replace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -113,6 +113,17 @@ def test_a_stream_a_later_version_adds_is_there_and_is_always_the_same() -> None
     assert run.streams["infinite"].key not in {
         stream.key for name, stream in run.streams.items() if name != "infinite"
     }
+
+
+@pytest.fixture(autouse=True)
+def the_catalogs_go_back_in_their_order() -> Iterator[None]:
+    """What a test takes away comes back where it was: draws and lists follow a catalog's order, and
+    ``monkeypatch`` alone would leave it at the end for every test after this one."""
+    before = [(catalog, dict(catalog)) for catalog in (BENEFITS, PRICES, STYLES, EVENTS)]
+    yield
+    for catalog, entries in cast(Any, before):
+        catalog.clear()
+        catalog.update(entries)
 
 
 def without(monkeypatch: pytest.MonkeyPatch, catalog: Any, *names: str) -> None:
