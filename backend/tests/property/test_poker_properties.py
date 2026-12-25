@@ -6,6 +6,7 @@ import random
 from dataclasses import replace
 from typing import Any
 
+import pytest
 from hypothesis import event, given, settings
 from hypothesis import strategies as st
 
@@ -14,6 +15,7 @@ from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError
 from app.engine.events.catalog import base_id
 from app.engine.events.modes import EventsMode
+from app.engine.house import Duel, HouseTerms
 from app.engine.poker.events import (
     BURN,
     GAG,
@@ -271,3 +273,83 @@ def test_bots_play_their_chaos_cards_only_as_the_spec_says(seats: int, seed: byt
         assert chips(state) == total
         cards = [*state.board, *(card for p in state.players for card in p.hole)]
         assert len(cards) == len(set(cards)), "a card was dealt twice"
+
+
+# ------------------------------------------------------------------ a run's fight
+def pick_in_a_duel(state: PokerState, rng: random.Random) -> Action:
+    """The player: asks the house now and then, plays its cards, bets at random."""
+    kinds = R.legal_actions(state, 0)
+    if "swap_cards" in kinds and rng.random() < 0.5:
+        return Action("swap_cards", 0)
+    if "take_card" in kinds:
+        return Action("take_card", 0, index=rng.randrange(2))
+    if "ask_card" in kinds and rng.random() < 0.2:
+        pay = R.view(state, 0)["you"]["house"]["pay"][-1]
+        return Action("ask_card", 0, pay=pay)
+    if "pick_card" in kinds:
+        return Action("pick_card", 0, index=rng.randrange(2))
+    playable = [i for i in R.playable_indices(state, 0) if "card2" not in R.card_needs(state, 0, i)]
+    if playable and rng.random() < 0.5:
+        index = rng.choice(playable)
+        needs = R.card_needs(state, 0, index)
+        choice = {"card": rng.choice(needs.get("card") or needs.get("hole") or [""])}
+        target = rng.choice(needs.get("target") or [-1])
+        return Action("play_card", 0, index=index, target=target, **choice)  # type: ignore[arg-type]
+    bets = [k for k in kinds if k in ("check", "call", "raise", "all_in")]
+    kind = rng.choice(bets) if rng.random() < 0.8 else "fold"
+    me = state.players[0]
+    low, high = R.min_raise_to(state), me.bet + me.chips
+    cap = R.cap_amount(state)
+    amount = rng.randint(low, high if cap is None else min(cap, high)) if kind == "raise" else 0
+    return Action(kind, 0, amount=amount)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("block", range(6))
+def test_every_duel_ends_with_every_chip_accounted_for(block: int) -> None:
+    """60 fights with one foe and with two, every personality and every boss's rule."""
+    for n in range(block * 10, block * 10 + 10):
+        rng = random.Random(n)
+        foes, cards = 1 + n % 2, rng.randrange(4)
+        terms = HouseTerms(
+            debt=rng.randrange(50) * 1000,
+            limit=50_000,
+            base=1000,
+            swaps=rng.randrange(2),
+            returns=rng.randrange(2),
+            gifts=rng.randrange(2),
+            fresh_times=rng.choice((1, 2)),
+            purse=rng.choice((None, 6000)),
+        )
+        config = PokerConfig(
+            seats=1 + foes,
+            hands_per_level=rng.choice((5, 10)),
+            events_mode=EventsMode.RANDOM,
+            duel=Duel(0, terms, cards, rng.randint(0, cards), foe_deals=rng.random() < 0.5),
+            seat_chips=(1000, *rng.choice(((1000,), (2000,), (1250,))) * foes),
+            peek_every=rng.choice((0, 3)),
+            gift_on_ask=rng.random() < 0.5,
+        )
+        state = R.setup(config, n.to_bytes(16, "big"))
+        total, bots = chips(state), Rng.from_seed(n.to_bytes(16, "big"), "bots")
+        for _ in range(MAX_ACTIONS):
+            if state.phase is Phase.OVER:
+                break
+            seat = R.pending_seats(state)[0]
+            if seat == 0:
+                action = pick_in_a_duel(state, rng)
+            else:
+                payload = decide(R.view(state, seat), ROTATION[(n // 2 + seat) % 3], bots)
+                assert payload is not None
+                action = R.parse_action(seat, payload)
+            assert action.kind in R.legal_actions(state, seat)
+            state = R.apply(state, action).state
+            assert chips(state) == total
+            assert all(len(p.chaos_hand) <= 3 for p in state.players)
+            assert state.house is not None
+            assert 0 <= state.house.debt <= 50_000
+        outcome = R.outcome(state)
+        assert outcome is not None
+        assert (0 in outcome.winners) == (state.players[0].chips == total)
+        assert state.house is not None
+        if 0 in outcome.winners:
+            assert state.house.steps == 10

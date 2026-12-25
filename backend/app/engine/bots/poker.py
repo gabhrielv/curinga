@@ -413,6 +413,8 @@ def _ranges(t: Table) -> list[Opponent]:
         else:
             width = 1.0
         known = tuple(spied["cards"]) if spied and spied["seat"] == s["seat"] else ()
+        # a boss may see one of the player's cards (F4 spec §7, A Cartomante)
+        known = (*known, *(c for c in s.get("hole", ()) if c and c not in known))
         out.append(
             Opponent(
                 width,
