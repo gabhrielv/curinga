@@ -21,3 +21,7 @@ trigger, a changed rule). Matches store it; recovery and the verify CLI refuse a
 # the personal ones act at once, and the Lava burns at its owner's next turn (wave 1 spec §12).
 # 12: a piece on the Ice stops before a wall; the move used to be refused.
 RULES_VERSION = 12
+
+# The run's own rules (its map, deals, bosses and numbers), apart from the games': tuning the run
+# never ends a room's match, and a new card never touches a run in progress.
+RUN_VERSION = 1
