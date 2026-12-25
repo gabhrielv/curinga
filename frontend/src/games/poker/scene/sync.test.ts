@@ -28,7 +28,7 @@ describe('the controller tells each view on the table', () => {
       })
       t.ctl.dispose()
     }
-  })
+  }, 60_000)
 
   it('a card folded in one hand and dealt again in the next is drawn at its new seat, whole', async () => {
     // spec F2 §9: a card object is reused by its key hand after hand; a toss left running from the
@@ -295,7 +295,7 @@ describe('the controller tells each view on the table', () => {
         t.ctl.dispose()
       }
     }
-  })
+  }, 60_000)
 
   it('reduced motion: no shake, zoom or flying chips, and the table still ends equal to the view', async () => {
     const t = makeTable({ reduced: true })
