@@ -99,14 +99,28 @@ def test_every_run_ends_and_no_state_is_without_an_action(
     assert met >= set(RunPhase) - {RunPhase.BLESSING}
 
 
+def _the_inspector_took_a_deal(before: RunState, action: RunAction, after: RunState) -> bool:
+    """The one other way above the limit: the deal that held it up is gone."""
+    return (
+        action.kind == "choose"
+        and len(after.deals) < len(before.deals)
+        and after.debt == before.debt
+        and limit_of(after) < limit_of(before)
+    )
+
+
 def test_debt_is_never_negative_and_only_a_defeat_passes_the_limit(
     runs: list[list[tuple[RunAction, RunState]]],
 ) -> None:
-    for history in runs:
+    for n, history in enumerate(runs):
+        before = begun(n)
         for action, state in history:
             assert state.debt >= 0 and state.fichas >= 0
             if state.debt > limit_of(state):
-                assert action.kind in ("fight_over", "accept") and state.phase is RunPhase.OVER
+                lost = action.kind in ("fight_over", "accept") and state.phase is RunPhase.OVER
+                already = before.debt > limit_of(before) and state.debt <= before.debt
+                assert lost or already or _the_inspector_took_a_deal(before, action, state)
+            before = state
             taken = [d for d in state.deals if d.style != "aside"]
             slots = CREDITORS[state.creditor].slots
             assert slots is None or len(taken) <= slots

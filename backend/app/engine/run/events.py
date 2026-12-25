@@ -104,8 +104,8 @@ def _confiscate(run: RunState, rng: Rng, action: RunAction) -> RunState:
     if not run.deals:
         return run
     lost = run.deals[rng.randbelow(len(run.deals))]
-    run = replace(run, deals=tuple(deal for deal in run.deals if deal != lost))
-    return replace(run, debt=min(run.debt, limit_of(run)))  # it may have held the limit up
+    # it may have held the limit up: then the run goes on above it, until the next defeat
+    return replace(run, deals=tuple(deal for deal in run.deals if deal != lost))
 
 
 def _with_a_price(run: RunState) -> list[Pick]:

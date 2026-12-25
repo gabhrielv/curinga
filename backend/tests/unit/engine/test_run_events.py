@@ -10,6 +10,7 @@ import pytest
 
 from app.engine.core.types import EngineError
 from app.engine.events.catalog import Rarity
+from app.engine.house import open_account, refusal
 from app.engine.run.bosses import BOSSES
 from app.engine.run.deals import BENEFITS
 from app.engine.run.events import EVENTS, events_of
@@ -194,7 +195,22 @@ def test_the_fiscal_takes_a_drawn_deal_or_6000() -> None:
     assert pick(meeting("inspector"), "lose").phase is RunPhase.MAP  # nothing to take
     deep = meeting("inspector", deals=(deals[2],), debt=54_000)
     after = pick(deep, "lose")
-    assert after.debt == limit_of(after) == 50_000  # what is over the limit left is let go
+    assert after.debt == 54_000 > limit_of(after) and after.phase is RunPhase.MAP
+
+
+def test_above_the_limit_the_run_goes_on_until_the_next_defeat() -> None:
+    above = on_the_way("poker", "shop", debt=54_000, fichas=30_000, deals=(Deal(1, "tip"),))
+    fight = enter(above)
+    terms = fight_spec(fight).config.duel.terms
+    account, _ = open_account(terms, bytes(16), {"poker.x": Rarity.COMMON})
+    assert refusal(account, (), lambda card: True) == "limit"  # nothing can be asked for
+    assert fought(fight, "lose").phase is RunPhase.OVER
+    assert fought(fight, "draw").debt == 54_000  # and nothing else adds to it
+    won = fought(fight)
+    assert won.debt == 44_000 and enter(won).phase is RunPhase.SHOP
+    shop = enter(replace(won, debt=54_000))
+    assert "break" in kinds(shop)  # a deal that does not hold the limit can still go
+    assert do(shop, "pay", amount=4000).debt == limit_of(shop)
 
 
 def test_the_blind_bet_waits_for_the_next_fight() -> None:

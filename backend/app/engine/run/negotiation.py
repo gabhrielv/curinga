@@ -130,8 +130,12 @@ def break_cost(run: RunState, uid: int) -> int:
 
 
 def _may_become(run: RunState, after: RunState, cost: int) -> bool:
-    """I can pay for it, and it does not leave me owing more than the limit."""
-    return run.fichas >= cost and after.debt <= limit_of(after)
+    """I can pay for it, and it does not leave me owing more than the limit. When I already do,
+    for a deal I lost, it only has to make nothing worse."""
+    if run.fichas < cost:
+        return False
+    limit = limit_of(after)
+    return after.debt <= limit or (limit >= limit_of(run) and after.debt <= run.debt)
 
 
 # ------------------------------------------------------------------ what is done
