@@ -1,30 +1,8 @@
 import { create } from 'zustand'
-import { api, unwrap } from '../net/api'
-import { ApiError, parseEnvelope, type ErrorInfo } from '../net/errors'
-import type { ActionPayload, ChessAnalysis, ClientMessage, MatchResult, MatchView, RoomConfig, RoomState, ServerMessage } from '../net/protocol'
+import { parseEnvelope, type ErrorInfo } from '../net/errors'
+import type { ActionPayload, ClientMessage, RoomConfig, RoomState, ServerMessage } from '../net/protocol'
 import { RoomSocket, defaultWsUrl, type SocketFactory, type SocketStatus } from '../net/ws'
-
-interface MatchSnapshot {
-  id: string
-  version: number
-  seat: number | null
-  view: MatchView
-  /** seat -> epoch ms when that seat times out (visual countdown only; the server decides) */
-  deadlines: Record<string, number>
-}
-
-interface MatchOver {
-  matchId: string
-  result: MatchResult
-  seed: string
-  commit: string
-}
-
-/** A chess match's end-of-match review, which arrives after match_over (spec F3 §6.5). */
-interface MatchExtras {
-  matchId: string
-  analysis: ChessAnalysis
-}
+import { type MatchExtras, type MatchOver, type MatchSnapshot, snapshotOf, stillSignedIn } from './match'
 
 interface RoomStore {
   status: SocketStatus | 'idle'
@@ -53,16 +31,6 @@ interface RoomStore {
 
 let socket: RoomSocket | null = null
 
-/** False only when the server says the session is gone; unknown (server down) counts as signed in. */
-async function stillSignedIn(): Promise<boolean> {
-  try {
-    await unwrap(api.GET('/api/me'))
-    return true
-  } catch (err) {
-    return !(err instanceof ApiError && err.status === 401)
-  }
-}
-
 export const useRoomStore = create<RoomStore>((set, get) => {
   const handle = (msg: ServerMessage): void => {
     switch (msg.type) {
@@ -71,14 +39,11 @@ export const useRoomStore = create<RoomStore>((set, get) => {
         break
       case 'match_view': {
         const current = get().match
-        if (current && current.id === msg.match_id && current.version > msg.version) break
         // A paused table's seconds left are counted from the moment it paused, so they never drift.
-        const now = get().pausedAt ?? Date.now()
-        const deadlines = Object.fromEntries(
-          Object.entries(msg.deadlines ?? {}).map(([seat, seconds]) => [seat, now + seconds * 1000]),
-        )
+        const match = snapshotOf(msg, current, get().pausedAt ?? Date.now())
+        if (!match) break
         set({
-          match: { id: msg.match_id, version: msg.version, seat: msg.seat, view: msg.view, deadlines },
+          match,
           over: current && current.id !== msg.match_id ? null : get().over,
         })
         break
@@ -116,7 +81,7 @@ export const useRoomStore = create<RoomStore>((set, get) => {
       set({ status: 'connecting', closeCode: null, room: null, match: null, over: null, extras: null, lastError: null, pausedAt: null })
       socket = new RoomSocket({
         url: defaultWsUrl(),
-        token,
+        hello: { type: 'join_room', token },
         factory,
         onMessage: handle,
         onStatus: (status, closeCode) => set({ status, closeCode: closeCode ?? null }),
