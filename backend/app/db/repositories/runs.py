@@ -28,6 +28,10 @@ async def active_run(db: AsyncSession, user_id: uuid.UUID) -> Run | None:
     return result.scalar_one_or_none()
 
 
+async def get_run(db: AsyncSession, run_id: uuid.UUID) -> Run | None:
+    return await db.get(Run, run_id)
+
+
 async def add_step(
     db: AsyncSession,
     run_id: uuid.UUID,
@@ -38,6 +42,7 @@ async def add_step(
     status: str,
     state: Mapping[str, Any],
     result: Mapping[str, Any] | None,
+    run_version: int,
 ) -> bool:
     """The action and the state it leaves, together. False when the run is not at the step before
     this one any more (another writer was faster, or it ended)."""
@@ -50,6 +55,7 @@ async def add_step(
             status=status,
             state=dict(state),
             result=dict(result) if result else None,
+            run_version=run_version,
             updated_at=now,
             finished_at=None if status == "active" else now,
         )
@@ -74,6 +80,11 @@ async def fight_in_play(db: AsyncSession, run_id: uuid.UUID) -> Match | None:
         .limit(1)
     )
     return result.scalar_one_or_none()
+
+
+async def fights(db: AsyncSession, run_id: uuid.UUID) -> Mapping[uuid.UUID, Match]:
+    result = await db.execute(select(Match).where(Match.run_id == run_id))
+    return {match.id: match for match in result.scalars()}
 
 
 async def is_settled(db: AsyncSession, match_id: uuid.UUID) -> bool:

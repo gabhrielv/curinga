@@ -1,6 +1,7 @@
-"""Re-simulate a finished match from the database and check its seed (spec §4, F2 §5).
+"""Re-simulate a finished match or solo run from the database and check its seed (spec §4, F2 §5,
+F4 §10.3).
 
-    uv run python -m app.scripts.verify <match_id>
+    uv run python -m app.scripts.verify <match or run id>
 
 Exit code 0 when verified, 1 otherwise. Reads the database named by CURINGA_DATABASE_URL.
 """
@@ -13,13 +14,24 @@ import uuid
 
 from app.core.config import get_settings
 from app.db.session import Database
-from app.services.verification import verify_match
+from app.services.run_verification import NO_RUN, RunVerification, verify_run
+from app.services.verification import NO_MATCH, Verification, verify_match
+
+NOTHING = "nenhuma partida ou run com este id"
 
 
-async def run(match_id: uuid.UUID) -> int:
+async def verify(db: Database, any_id: uuid.UUID) -> Verification | RunVerification:
+    match = await verify_match(db, any_id)
+    if match.message != NO_MATCH:
+        return match
+    run = await verify_run(db, any_id)
+    return run if run.message != NO_RUN else Verification(False, NOTHING)
+
+
+async def run(any_id: uuid.UUID) -> int:
     db = Database(get_settings().database_url)
     try:
-        result = await verify_match(db, match_id)
+        result = await verify(db, any_id)
     finally:
         await db.dispose()
     print(result.message)
@@ -29,11 +41,11 @@ async def run(match_id: uuid.UUID) -> int:
 def main(argv: list[str]) -> int:
     try:
         (raw,) = argv
-        match_id = uuid.UUID(raw)
+        any_id = uuid.UUID(raw)
     except ValueError:
-        print("uso: python -m app.scripts.verify <match_id>", file=sys.stderr)
+        print("uso: python -m app.scripts.verify <id da partida ou da run>", file=sys.stderr)
         return 2
-    return asyncio.run(run(match_id))
+    return asyncio.run(run(any_id))
 
 
 if __name__ == "__main__":

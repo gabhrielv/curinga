@@ -26,7 +26,7 @@ from app.engine.run.creditors import CREDITORS
 from app.engine.run.fight import fight_seed, fight_spec, report
 from app.engine.run.rules import RunRules
 from app.engine.run.signed import here, limit_of
-from app.engine.run.state import RunAction, RunPhase, RunState, action_to_json, from_json, to_json
+from app.engine.run.state import RunAction, RunPhase, RunState, action_to_json, to_json
 from app.engine.version import RULES_VERSION, RUN_VERSION
 from app.services.games import LogDecodeError, adapter_for
 from app.services.host import Connection, LiveMatch, MatchHost, MatchRow, SeatSlot
@@ -165,7 +165,7 @@ class RunService:
 
     @staticmethod
     def _summary(row: Run) -> RunSummary:
-        state = from_json(row.state)
+        state = RULES.load(row.state, row.run_version)
         return RunSummary(
             id=row.id,
             creditor=row.creditor,
@@ -248,13 +248,30 @@ class RunService:
                 user_id=row.user_id,
                 seed=row.seed,
                 commit=row.commit,
-                state=from_json(row.state),
+                state=RULES.load(row.state, row.run_version),
                 version=row.version,
                 names={user.id: user.username},
                 send_timeout=self.settings.send_timeout_seconds,
             )
+            if row.run_version != RUN_VERSION:
+                await self._update(host, row.run_version)
             self.registry.add(host)
             return host
+
+    async def _update(self, host: RunHost, version: int) -> None:
+        """A run saved by another version of the game goes on under this one: the log keeps the
+        state it goes on from, and a fight in play, whose terms came from the old rules, begins
+        again."""
+        async with self.db.session() as session:
+            if host.state.phase is RunPhase.FIGHT:
+                fight = await repo.fight_in_play(session, host.run_id)
+                if fight is not None:
+                    await matches_repo.finish_match(session, fight.id, "aborted", None)
+                host.state = RULES.apply(host.state, RunAction("fight_void")).state
+            step = {"from": version, "to": RUN_VERSION, "state": to_json(host.state)}
+            await self._store(session, host, {"kind": "update", **step}, host.state)
+            await session.commit()
+        host.version += 1
 
     @staticmethod
     def _still_on(host: RunHost) -> None:
@@ -447,6 +464,7 @@ class RunService:
             status=status,
             state=to_json(state),
             result=None if status == "active" else result_of(state),
+            run_version=RUN_VERSION,
         )
         if not added:
             raise AppError("STALE_ACTION", 409)
