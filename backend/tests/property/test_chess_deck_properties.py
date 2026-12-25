@@ -10,8 +10,8 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.engine.bots.chess import LEVELS, decide
-from app.engine.bots.chess_cards import CARD_BUDGET
+from app.engine.bots.chess import decide
+from app.engine.bots.chess_levels import LEVELS
 from app.engine.chess.board import uid_of
 from app.engine.chess.cards.base import square_of
 from app.engine.chess.movegen import exposed, in_check, keep_shields, legal_moves
@@ -99,8 +99,7 @@ def test_the_ai_answers_every_position_with_something_the_server_takes(seed: byt
     state = R.setup(chaos_match(R).config, seed)
     with pytest.MonkeyPatch.context() as patch:
         for level in LEVELS:  # what it may stand in matters here, not how far it sees
-            patch.setitem(LEVELS, level, replace(LEVELS[level], budget=150))
-            patch.setitem(CARD_BUDGET, level, 600)
+            patch.setitem(LEVELS, level, replace(LEVELS[level], budget=150, card_budget=600))
         patch.setattr("app.engine.bots.chess.CARRY_BUDGET", 300)
         for i in range(90):
             if state.phase is not Phase.PLAYING:

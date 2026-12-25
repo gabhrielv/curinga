@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any
 
+from app.engine.bots.chess_levels import Level
 from app.engine.bots.chess_search import MATE, Carry, Change, Coming, Searcher
 from app.engine.chess.board import KINDS, VALUES, Position, square, square_name, uid_of
 from app.engine.chess.cards import CHESS_DECK, ChessCard, Need
@@ -20,11 +21,6 @@ from app.engine.events.catalog import base_id, is_upgraded
 Payload = dict[str, Any]
 
 CARDS: dict[str, ChessCard] = {card.id: card for card in CHESS_DECK}
-# By level: the gain that plays a card, in centipawns; the moves each comparison looks ahead; the
-# positions a whole hand may cost.
-MARGIN = {"beginner": 260, "casual": 190, "club": 130, "strong": 80}
-DEPTH = {"beginner": 1, "casual": 1, "club": 2, "strong": 2}
-CARD_BUDGET = {"beginner": 4_000, "casual": 8_000, "club": 14_000, "strong": 18_000}
 FOR_A_TIME = 40  # each point of a form that will not last counts this much less, in centipawns
 
 
@@ -122,13 +118,13 @@ class _Spent(Exception):
 class BoardReading:
     """A ``Reading`` made of short searches, all to the same depth so that they compare."""
 
-    def __init__(self, table: Table, level: str) -> None:
+    def __init__(self, table: Table, level: Level) -> None:
         self.table = table
         self.pos = table.pos
         self.color = table.pos.turn
         self.up = False
-        self.depth = DEPTH[level]
-        self.left = CARD_BUDGET[level]
+        self.depth = level.card_depth
+        self.left = level.card_budget
         self._base: tuple[int, Move | None] | None = None
 
     def best(self) -> int:
@@ -181,7 +177,7 @@ class BoardReading:
         return score, move
 
 
-def card_to_play(view: dict[str, Any], table: Table, level: str) -> Payload | None:
+def card_to_play(view: dict[str, Any], table: Table, level: Level) -> Payload | None:
     """The card in hand that gives most, if that is as clear as the level needs."""
     me = view["you"]
     reading = BoardReading(table, level)
@@ -198,7 +194,7 @@ def card_to_play(view: dict[str, Any], table: Table, level: str) -> Payload | No
             reading.up = is_upgraded(card_id)
             card, need = CARDS[base_id(card_id)], _need(me["needs"][index])
             wish = card.reads(reading, need)
-            if wish and wish.gain >= MARGIN[level] and (top is None or wish.gain > top[0]):
+            if wish and wish.gain >= level.card_gain and (top is None or wish.gain > top[0]):
                 top = wish.gain, index, wish.squares
     except _Spent:
         pass  # what it saw so far is what it knows
@@ -224,7 +220,7 @@ def _need(shown: dict[str, Any]) -> Need:
     )
 
 
-def offer_to_take(view: dict[str, Any], table: Table, level: str) -> Payload:
+def offer_to_take(view: dict[str, Any], table: Table, level: Level) -> Payload:
     """The offer whose best move is worth most; a form that will not last counts a little less."""
     reading = BoardReading(table, level)
     top = (-MATE * 2, 0)
