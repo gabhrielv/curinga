@@ -9,11 +9,13 @@ side's as it last saw them (``memory``), the same picture a human keeps in mind.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
 from app.engine.bots.chess_cards import Table, card_to_play, offer_to_take, table_from_view
 from app.engine.bots.chess_eval import LOCK_COST
+from app.engine.bots.chess_levels import DEFAULT_LEVEL, LEVELS, Level
 from app.engine.bots.chess_search import MATE, Searcher, Seen
 from app.engine.chess.analysis import Line
 from app.engine.chess.board import (
@@ -37,29 +39,9 @@ from app.engine.core.rng import Rng
 Payload = dict[str, Any]
 
 
-@dataclass(frozen=True, slots=True)
-class Level:
-    budget: int  # positions the search may visit for one move
-    wobble: int  # chance in 100 of playing one of the near-best moves instead of the best
-    margin: int = 150  # how far below the best a "near-best" move may be, in centipawns
-    # How much of the chaos the level understands (spec F3 §6.2):
-    sees_ice: bool = True  # the Ice's slide, its knock-outs and the pieces it holds
-    plans_ahead: bool = True  # what is announced, and when each card ends
-
-
-# Budgets measured on the development machine (about 9,000 positions a second): the strong
-# level fits in about 2 s. The calibration script (scripts/calibrate_chess.py) tunes them against
-# Stockfish's levels. The beginner sees neither the slide nor what is announced; the casual and
-# the club levels see what is live only; the strong level sees it all.
-LEVELS = {
-    "beginner": Level(budget=600, wobble=35, sees_ice=False, plans_ahead=False),
-    "casual": Level(budget=2_000, wobble=15, plans_ahead=False),  # only in the solo run
-    "club": Level(budget=5_000, wobble=0, plans_ahead=False),
-    "strong": Level(budget=16_000, wobble=0),
-}
 # A move with a card behind it may be one of over a thousand pairs: every level sees them all once.
 CARRY_BUDGET = 6_000
-DEFAULT_LEVEL = "club"
+WINNING = 1_000  # a mate or a won game, when weighing what a slip may cost: some miss one
 START_BOARD = "rnbqkbnrpppppppp" + "." * 32 + "PPPPPPPPRNBQKBNR"
 _RIGHTS = {"K": WK, "Q": WQ, "k": BK, "q": BQ}
 
@@ -153,7 +135,7 @@ class AskStockfish:
     """A clean position out of the book: the service asks Stockfish for the move (spec F3 §6.1)."""
 
     fen: str
-    level: str
+    elo: int
 
 
 def is_clean(view: dict[str, Any]) -> bool:
@@ -177,15 +159,6 @@ def engine_payload(view: dict[str, Any], uci: str | None) -> Payload | None:
     return None
 
 
-def choose_move(view: dict[str, Any], level: str, rng: Rng) -> Move | None:
-    """The book move if there is one, otherwise the search's (a beginner sometimes slips)."""
-    pos = position_from_view(view)
-    book = _book(view, pos, rng)
-    if book is not None:
-        return book
-    return _search(view, pos, level, rng)
-
-
 def understood(view: dict[str, Any], pos: Position, level: Level) -> Table:
     """The board and what the cards on it will do, as a level grasps them. The moves it may choose
     still come from the server, so a move picked on a partial view is always legal."""
@@ -194,27 +167,32 @@ def understood(view: dict[str, Any], pos: Position, level: Level) -> Table:
     return table_from_view(view, pos, level.plans_ahead)
 
 
-def _search(view: dict[str, Any], pos: Position, level: str, rng: Rng) -> Move | None:
+def _search(view: dict[str, Any], table: Table, level: Level, rng: Rng, slips: bool) -> Move | None:
     """The move, or None to leave a second one out."""
-    spec = LEVELS.get(level, LEVELS[DEFAULT_LEVEL])
-    table = understood(view, pos, spec)
     seen_pos = table.pos
     searcher = Searcher(
-        max(spec.budget, CARRY_BUDGET) if table.carries else spec.budget,
+        max(level.budget, CARRY_BUDGET) if table.carries else level.budget,
         table.coming,
         carries=table.carries,
-        exact=spec.wobble > 0,
+        exact=slips,
         seen=_seen(view),
-        lock_cost=LOCK_COST if spec.sees_ice else 0.0,
+        lock_cost=LOCK_COST if level.sees_ice else 0.0,
     )
     roots = _roots(view, seen_pos)
     move, score, ranked = searcher.best(seen_pos, roots)
     if "end_turn" in view["you"]["legal"] and searcher.passing(seen_pos) >= score:
         return None
-    if spec.wobble and rng.randbelow(100) < spec.wobble:
-        near = [m for m, s in ranked[:4] if s >= score - spec.margin]
-        move = near[rng.randbelow(len(near))]
-    return move
+    return _slip(ranked, level.slip_cost, rng) if slips else move
+
+
+def _slip(ranked: Sequence[tuple[Move, int]], cost: int, rng: Rng) -> Move:
+    """A mistake: the move that throws away what luck says, from nothing to ``cost``, or the next
+    one to it. Where any other move costs more than that, there is none to make."""
+    best, top = ranked[0]
+    top = min(top, WINNING)
+    others = [(move, top - score) for move, score in ranked[1:] if top - score <= cost]
+    lost = rng.randbelow(cost + 1)
+    return min(others, key=lambda other: abs(other[1] - lost), default=(best, 0))[0]
 
 
 def decide(view: dict[str, Any], level: str | None, rng: Rng) -> Payload | None:
@@ -225,8 +203,9 @@ def decide(view: dict[str, Any], level: str | None, rng: Rng) -> Payload | None:
 
 
 def plan(view: dict[str, Any], level: str | None, rng: Rng) -> Payload | AskStockfish | None:
-    """Like ``decide``, but a clean position out of the book is left to Stockfish. If Stockfish
-    fails, ``decide`` on the same view and stream makes the same choices up to the search."""
+    """Like ``decide``, but a clean position out of the book is left to Stockfish, save for the
+    level's mistakes, which are ours to make. If Stockfish fails, ``decide`` on the same view and
+    stream makes the same choices up to the search."""
     return _decide(view, level, rng, ask=True)
 
 
@@ -238,22 +217,24 @@ def _decide(
         return None
     legal: list[str] = me["legal"]
     name = level if level in LEVELS else DEFAULT_LEVEL
+    spec = LEVELS[name]
     if not {"move", "play_card", "choose"} & {*legal}:
         return None
     pos = position_from_view(view)
-    table = understood(view, pos, LEVELS[name])
+    table = understood(view, pos, spec)
     if "choose" in legal:
-        return offer_to_take(view, table, name)
+        return offer_to_take(view, table, spec)
     if "play_card" in legal:
-        card = card_to_play(view, table, name)
+        card = card_to_play(view, table, spec)
         if card is not None:
             return card
     book = _book(view, pos, rng)
     if book is not None:
         return _payload(book)
-    if ask and is_clean(view):
-        return AskStockfish(to_fen(pos), name)
-    move = _search(view, pos, name, rng)
+    slips = rng.randbelow(100) < spec.slips
+    if ask and not slips and is_clean(view):
+        return AskStockfish(to_fen(pos), spec.elo)
+    move = _search(view, table, spec, rng, slips)
     return {"kind": "end_turn"} if move is None else _payload(move)
 
 
