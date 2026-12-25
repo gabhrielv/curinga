@@ -424,6 +424,43 @@
         "title": "PokerRoomConfig",
         "type": "object"
       },
+      "ProgressOut": {
+        "properties": {
+          "ascension": {
+            "title": "Ascension",
+            "type": "integer"
+          },
+          "bosses": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "title": "Bosses",
+            "type": "object"
+          },
+          "infinite": {
+            "title": "Infinite",
+            "type": "integer"
+          },
+          "titles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Titles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ascension",
+          "infinite",
+          "titles",
+          "bosses"
+        ],
+        "title": "ProgressOut",
+        "type": "object"
+      },
       "RoomSummary": {
         "properties": {
           "game": {
@@ -461,6 +498,94 @@
           "match_in_progress"
         ],
         "title": "RoomSummary",
+        "type": "object"
+      },
+      "RunIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ascension": {
+            "default": 0,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Ascension",
+            "type": "integer"
+          },
+          "creditor": {
+            "enum": [
+              "casa",
+              "banco",
+              "sociedade",
+              "agiota"
+            ],
+            "title": "Creditor",
+            "type": "string"
+          },
+          "infinite": {
+            "default": 0,
+            "maximum": 999.0,
+            "minimum": 0.0,
+            "title": "Infinite",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "creditor"
+        ],
+        "title": "RunIn",
+        "type": "object"
+      },
+      "RunOut": {
+        "properties": {
+          "act": {
+            "title": "Act",
+            "type": "integer"
+          },
+          "ascension": {
+            "title": "Ascension",
+            "type": "integer"
+          },
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
+          "creditor": {
+            "title": "Creditor",
+            "type": "string"
+          },
+          "debt": {
+            "title": "Debt",
+            "type": "integer"
+          },
+          "floor": {
+            "title": "Floor",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "infinite": {
+            "title": "Infinite",
+            "type": "integer"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "creditor",
+          "ascension",
+          "infinite",
+          "act",
+          "floor",
+          "debt",
+          "limit",
+          "commit"
+        ],
+        "title": "RunOut",
         "type": "object"
       },
       "SettingsIn": {
@@ -934,6 +1059,111 @@
         "summary": "Room Summary",
         "tags": [
           "rooms"
+        ]
+      }
+    },
+    "/api/runs": {
+      "post": {
+        "operationId": "begin_run_api_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Begin Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/current": {
+      "get": {
+        "operationId": "current_run_api_runs_current_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/RunOut"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Current Run Api Runs Current Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Current Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/current/abandon": {
+      "post": {
+        "operationId": "abandon_run_api_runs_current_abandon_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Abandon Run",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/api/runs/progress": {
+      "get": {
+        "operationId": "run_progress_api_runs_progress_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Run Progress",
+        "tags": [
+          "runs"
         ]
       }
     }

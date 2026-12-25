@@ -12,6 +12,7 @@ from sqlalchemy import (
     Integer,
     LargeBinary,
     String,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -97,6 +98,55 @@ class RoomHand(Base):
     cards: Mapped[list[str]] = mapped_column(JSONB, default=list)
 
 
+class Run(Base):
+    """A solo run (F4 spec §10.3): its whole state after its last action, which ``run_actions``
+    holds one by one."""
+
+    __tablename__ = "runs"
+    __table_args__ = (
+        CheckConstraint("status IN ('active', 'won', 'lost', 'abandoned')", name="status"),
+        CheckConstraint("octet_length(seed) = 16", name="seed_16_bytes"),
+        CheckConstraint("commit ~ '^[0-9a-f]{64}$'", name="commit_hex"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    status: Mapped[str] = mapped_column(String(16), default="active")
+    creditor: Mapped[str] = mapped_column(String(16))
+    ascension: Mapped[int] = mapped_column(default=0)
+    infinite: Mapped[int] = mapped_column(default=0)
+    seed: Mapped[bytes] = mapped_column(LargeBinary(16))  # secret until the run ends
+    commit: Mapped[str] = mapped_column(String(64))  # published at the start
+    run_version: Mapped[int] = mapped_column()  # app.engine.version.RUN_VERSION
+    version: Mapped[int] = mapped_column(default=0)  # the last action's seq
+    state: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSONB, default=None)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), default=None)
+
+
+# One run at a time for each account, whatever writes the row.
+Index("uq_runs_active_user", Run.user_id, unique=True, postgresql_where=Run.status == "active")
+
+
+class RunProgress(Base):
+    """What an account has unlocked: the highest Ascensão and Infinito it may choose, the titles it
+    won, and each boss it beat, with the hardest level for each creditor."""
+
+    __tablename__ = "run_progress"
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    ascension: Mapped[int] = mapped_column(default=0)
+    infinite: Mapped[int] = mapped_column(default=0)
+    titles: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    bosses: Mapped[dict[str, dict[str, int]]] = mapped_column(JSONB, default=dict)
+
+
 class Match(Base):
     __tablename__ = "matches"
     __table_args__ = (
@@ -110,7 +160,9 @@ class Match(Base):
     room_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("rooms.id", ondelete="SET NULL"), index=True, default=None
     )
-    run_id: Mapped[uuid.UUID | None] = mapped_column(default=None)  # F4
+    run_id: Mapped[uuid.UUID | None] = mapped_column(  # a solo run's fight
+        ForeignKey("runs.id", ondelete="SET NULL"), index=True, default=None
+    )
     game: Mapped[str] = mapped_column(String(16))
     config: Mapped[dict[str, Any]] = mapped_column(JSONB)
     seed_commit: Mapped[str] = mapped_column(String(64))  # published at the start
@@ -141,4 +193,25 @@ class MatchAction(Base):
     seq: Mapped[int] = mapped_column(primary_key=True)
     actor: Mapped[str] = mapped_column(String(64))  # "user:<uuid>" | "bot" | "system"
     action: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class RunLog(Base):
+    """The run's own log: every accepted action, in order, and the end of each fight, once."""
+
+    __tablename__ = "run_actions"
+    __table_args__ = (
+        CheckConstraint("seq >= 1", name="seq_positive"),
+        # One settlement for each match, whatever happens around it (nulls never clash).
+        UniqueConstraint("match_id"),
+    )
+
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("runs.id", ondelete="CASCADE"), primary_key=True
+    )
+    seq: Mapped[int] = mapped_column(primary_key=True)
+    action: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    match_id: Mapped[uuid.UUID | None] = mapped_column(  # the fight that ended with it
+        ForeignKey("matches.id", ondelete="SET NULL"), default=None
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

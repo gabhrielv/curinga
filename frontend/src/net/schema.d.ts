@@ -175,6 +175,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Begin Run */
+        post: operations["begin_run_api_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Current Run */
+        get: operations["current_run_api_runs_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/current/abandon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Abandon Run */
+        post: operations["abandon_run_api_runs_current_abandon_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Run Progress */
+        get: operations["run_progress_api_runs_progress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -388,6 +456,21 @@ export interface components {
              */
             starting_chips: 1000 | 2000;
         };
+        /** ProgressOut */
+        ProgressOut: {
+            /** Ascension */
+            ascension: number;
+            /** Bosses */
+            bosses: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Infinite */
+            infinite: number;
+            /** Titles */
+            titles: string[];
+        };
         /** RoomSummary */
         RoomSummary: {
             /** Game */
@@ -405,6 +488,48 @@ export interface components {
             seats_taken: number;
             /** Seats Total */
             seats_total: number;
+        };
+        /** RunIn */
+        RunIn: {
+            /**
+             * Ascension
+             * @default 0
+             */
+            ascension: number;
+            /**
+             * Creditor
+             * @enum {string}
+             */
+            creditor: "casa" | "banco" | "sociedade" | "agiota";
+            /**
+             * Infinite
+             * @default 0
+             */
+            infinite: number;
+        };
+        /** RunOut */
+        RunOut: {
+            /** Act */
+            act: number;
+            /** Ascension */
+            ascension: number;
+            /** Commit */
+            commit: string;
+            /** Creditor */
+            creditor: string;
+            /** Debt */
+            debt: number;
+            /** Floor */
+            floor: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Infinite */
+            infinite: number;
+            /** Limit */
+            limit: number;
         };
         /** SettingsIn */
         SettingsIn: {
@@ -740,6 +865,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    begin_run_api_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    current_run_api_runs_current_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunOut"] | null;
+                };
+            };
+        };
+    };
+    abandon_run_api_runs_current_abandon_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    run_progress_api_runs_progress_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProgressOut"];
                 };
             };
         };

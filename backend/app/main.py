@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.api import auth, health, me, rooms
+from app.api import auth, health, me, rooms, runs
 from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.ratelimit import Limits
@@ -18,6 +18,7 @@ from app.services.bots import BotRunner
 from app.services.matches import MatchService
 from app.services.recovery import recover
 from app.services.rooms import RoomService
+from app.services.runs import RunService
 from app.services.runtime import RoomRegistry
 from app.services.sockets import SessionSockets
 from app.ws import endpoint
@@ -36,8 +37,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         housekeeping = asyncio.create_task(maintenance.run_forever(app.state.db, settings))
         yield
         housekeeping.cancel()
-        for room in app.state.rooms.registry.all():
-            room.cancel_tasks()
+        for host in (*app.state.rooms.registry.all(), *app.state.runs.registry.all()):
+            host.cancel_tasks()
         await app.state.analysis.stop()
         await app.state.bots.close()
         await app.state.db.dispose()
@@ -60,11 +61,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.analysis = AnalysisService(app.state.db, settings, app.state.bots)
     app.state.matches = MatchService(app.state.db, settings, app.state.bots, app.state.analysis)
     app.state.rooms = RoomService(app.state.db, settings, RoomRegistry(), app.state.matches)
+    app.state.runs = RunService(app.state.db, settings, app.state.matches)
     install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(me.router)
     app.include_router(rooms.router)
+    app.include_router(runs.router)
     app.include_router(endpoint.router)
     return app
 

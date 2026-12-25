@@ -62,6 +62,9 @@ async def clean_db(request: pytest.FixtureRequest) -> AsyncIterator[None]:
     for room in application.state.rooms.registry.all():  # no timer or bot outlives its test
         room.cancel_tasks()
         application.state.rooms.registry.remove(room)
+    for run in application.state.runs.registry.all():
+        run.cancel_tasks()
+        application.state.runs.registry.remove(run)
     tables = ", ".join(t.name for t in reversed(Base.metadata.sorted_tables))
     if not tables:
         return

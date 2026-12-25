@@ -72,6 +72,18 @@ MESSAGES: dict[str, dict[Locale, str]] = {
         "pt-BR": "Você já usou as suas pausas desta partida.",
         "en": "You have used your pauses for this match.",
     },
+    "RUN_ACTIVE": {
+        "pt-BR": "Você já tem uma run em andamento.",
+        "en": "You already have a run in progress.",
+    },
+    "RUN_NOT_FOUND": {
+        "pt-BR": "Você não tem uma run em andamento.",
+        "en": "You have no run in progress.",
+    },
+    "ASCENSION_LOCKED": {
+        "pt-BR": "Você ainda não liberou essa Ascensão.",
+        "en": "You have not unlocked that Ascension yet.",
+    },
     "CARD_NOT_PLAYABLE": {
         "pt-BR": "Essa carta não pode ser jogada agora.",
         "en": "That card cannot be played now.",
