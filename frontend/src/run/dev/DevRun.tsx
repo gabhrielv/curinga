@@ -1,21 +1,23 @@
 /** A development page (/dev/run, dev builds only): the run's desk on the server's views from the
  * fixtures (backend/scripts/run_view_fixtures.py), to look at it without playing up to there.
- *   ?scene=start | start-level | start-infinite | bless | drawn | map | worry | walk | art
+ *   ?scene=start | start-level | start-infinite | bless | drawn | map | worry | art
+ *          | <a moment of a real run> (see `TOLD`) | <a paper of its own> (see `PAPERS`)
  *   ?c=<creditor>   whose desk (default casa)
  *   ?floors=<n>     map only: how far up I am (default 4)
  *   ?wide           art only: the computer's desk, with the ledger open */
 
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { RunView } from '../../net/protocol'
+import type { RunAction, RunView } from '../../net/protocol'
 import { type Art, blobOf, inkOf, loadArt, type Rarity, sealOf } from '../art'
 import { CREDITORS } from '../creditors'
 import { Desk } from '../desk/Desk'
 import { Start } from '../desk/Start'
 import fixtures from './fixtures.json'
+import { Played } from './Played'
+import { type Story, story, views } from './stories'
 
 const { catalog } = fixtures
-const views = fixtures.views as unknown as Record<string, RunView>
 const map = views.map!
 /** The first `floors` stops of some way up the map. */
 const wayUp = (floors: number) => {
@@ -24,7 +26,7 @@ const wayUp = (floors: number) => {
   return path
 }
 const mine = (count: number) => catalog.benefits.slice(0, count).map(({ id }, i) => ({
-  uid: i + 1, benefit: id, price: i % 3 ? catalog.prices[i]! : null, style: [null, 'cash', 'clean', 'guarantor'][i % 4]!, off: i === 4, break_cost: 0,
+  uid: i + 1, benefit: id, price: i % 3 ? catalog.prices[i]! : null, style: [null, 'cash', 'clean', 'guarantor'][i % 4]!, bought: false, off: i === 4, break_cost: 0,
 }))
 
 type Scene = (creditor: string) => RunView
@@ -41,6 +43,29 @@ const SCENES: Record<string, Scene> = {
   worry: (c) => ({ ...climbed(c, 6, 2), debt: 41_200, fichas: 128_000 }) as RunView,
 }
 
+/** Papers with more on them than a recorded moment has. */
+const shelf = (id: string, cost: number, less: number | null, sold = false) => ({ benefit: id, cost, less, sold })
+const buys: RunAction[] = [{ kind: 'buy', index: 0 }, { kind: 'buy', index: 2 }]
+const PAPERS: Record<string, Scene> = {
+  shop: (c) => ({ ...climbed(c, 4, 3), phase: 'shop', debt: 14_300, fichas: 13_600, pay_max: 13_000, legal: [...buys, { kind: 'strip', deal: 2 }],
+    paper: { stock: [shelf('tip', 8000, 3000), shelf('good_bed', 8000, null, true), shelf('late_night', 12_000, 7000)], strip_cost: 5000, stripped: false } }) as RunView,
+  buying: (c) => ({ ...climbed(c, 4, 2), phase: 'deal', debt: 14_300, fichas: 9600, legal: [{ kind: 'price', index: 0 }, { kind: 'price', index: 1 }, { kind: 'decline' }],
+    paper: { offers: ['late_night'], benefit: 'late_night', prices: ['card_1_dearer', 'loss_1500'], price: null, free: false, cost: 12_000, less: 7000, debt: 0, gives: null } }) as RunView,
+  rest: (c) => ({ ...climbed(c, 7, 3), phase: 'rest', debt: 21_000, fichas: 11_300, pay_max: 11_000,
+    legal: [{ kind: 'soothe' }, { kind: 'style', deal: 1, style: 'cash' }, { kind: 'style', deal: 1, style: 'guarantor' }],
+    paper: { used: false, soothe: 10_000, styles: [{ style: 'cash', cost: 8000 }, { style: 'guarantor', cost: 10_000 }, { style: 'aside', cost: 12_000 }] } }) as RunView,
+  event: (c) => ({ ...climbed(c, 3, 3), phase: 'event', debt: 0, fichas: 9000, legal: [{ kind: 'choose', index: 1, deal: 2 }, { kind: 'choose', index: 2 }],
+    paper: { event: 'fountain', choices: [{ id: 'drink', fichas: 0, debt: -4000 }, { id: 'wash', fichas: 0, debt: 3000 }, { id: 'leave', fichas: 0, debt: 0 }] } }) as RunView,
+  peddler: (c) => ({ ...climbed(c, 3, 1), phase: 'event', fichas: 9000, legal: [{ kind: 'choose', index: 0 }, { kind: 'choose', index: 1 }],
+    paper: { event: 'peddler', benefit: 'late_night', cost: 6000, choices: [{ id: 'buy', fichas: 0, debt: 0 }, { id: 'leave', fichas: 0, debt: 0 }] } }) as RunView,
+  teller: (c) => ({ ...climbed(c, 3, 1), phase: 'event', legal: [{ kind: 'choose', index: 0 }, { kind: 'choose', index: 1 }],
+    paper: { event: 'wandering_teller', boss: { id: 'landlady', game: 'blackjack' }, choices: [{ id: 'swap', fichas: 0, debt: 0 }, { id: 'leave', fichas: 0, debt: 0 }] } }) as RunView,
+  boss: (c) => { const view = climbed(c, 8, 4); return { ...view, debt: 23_500, map: view.map.map((stop) => (stop.id === 'boss' ? { ...stop, asks: 5 } : stop)) } as RunView },
+  share: (c) => ({ ...climbed(c, 8, 4), phase: 'share', debt: 0, paper: { fichas: 15_000 }, legal: [{ kind: 'share', index: 0 }, { kind: 'share', index: 1 }] }) as RunView,
+  lost: (c) => ({ ...climbed(c, 5, 4), phase: 'lost_fight', debt: 12_000, paper: { debt: 27_000, over: false }, legal: [{ kind: 'accept' }, { kind: 'again' }] }) as RunView,
+}
+const TOLD = Object.keys(fixtures.stories)
+
 export function DevRun() {
   const params = new URLSearchParams(window.location.search)
   const creditor = params.get('c') ?? 'casa', scene = params.get('scene') ?? 'map'
@@ -48,6 +73,8 @@ export function DevRun() {
   return (
     <div className="h-dvh">
       {scene.startsWith('start') ? <Beginning open={{ ascension: scene === 'start' ? 0 : scene === 'start-level' ? 3 : 10, infinite: scene === 'start-infinite' ? 2 : 0 }} />
+        : TOLD.includes(scene) ? <Played views={story(scene as Story).map((view) => ({ ...view, ...(params.has('c') ? { creditor } : {}) }))} delay={120} onAgain={() => window.location.reload()} />
+        : PAPERS[scene] ? <Played views={[PAPERS[scene](creditor)]} delay={120} />
         : <Table key={scene} first={SCENES[scene]!(creditor)} opening={scene === 'drawn'} />}
     </div>
   )

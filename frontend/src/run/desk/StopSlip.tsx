@@ -5,7 +5,7 @@ import { upper, useWords } from './words'
 
 interface Props { stop: RunStop; view: RunView; onGo: () => void; onBack: () => void }
 
-/** What a stop is, before I go: a slip at the desk's foot, the map still in sight. */
+/** What a stop is, before I go (the boss has a folder, papers/BossFolder.tsx): a slip at the desk's foot, the map still in sight. */
 export function StopSlip({ stop, view, onGo, onBack }: Props) {
   const { t, money, game, foes, stopName } = useWords()
   const open = view.open.includes(stop.id)
@@ -16,11 +16,11 @@ export function StopSlip({ stop, view, onGo, onBack }: Props) {
 
   const title = stop.kind === 'fight' ? t('run.desk.slip.against', { game: upper(game(stop)), foes: foes(stop) })
     : stop.kind === 'event' && !stop.event ? t('run.desk.slip.envelope')
-      : stop.kind === 'boss' ? t(`run.bosses.${view.boss.id}.name`) : stopName(stop)
-  const go = stop.kind === 'boss' ? 'stake' : fights ? 'play' : stop.kind === 'event' ? 'open' : 'enter'
+      : stopName(stop)
+  const go = fights ? 'play' : stop.kind === 'event' ? 'open' : 'enter'
 
   return (
-    <Paper title={title} kind={stop.kind === 'boss' ? 'folder' : 'slip'} low={stop.kind !== 'boss'} onBack={onBack} yes={open ? { label: t(`run.desk.slip.${go}`), onPress: onGo } : undefined}>
+    <Paper title={title} kind="slip" low onBack={onBack} yes={open ? { label: t(`run.desk.slip.${go}`), onPress: onGo } : undefined}>
       {fights && rivals.map((foe, i) => (
         <p key={i}>{rivals.length > 1 && <b>{t(`run.foes.${stop.game}.${foe.name}.name`)}: </b>}{t(`run.foes.${stop.game}.${foe.name}.how`)}</p>
       ))}
@@ -34,7 +34,6 @@ export function StopSlip({ stop, view, onGo, onBack }: Props) {
       {stop.kind === 'event' && <p>{t(stop.event ? 'run.desk.slip.envelopeRead' : 'run.desk.slip.envelopeText')}</p>}
       {stop.kind === 'shop' && <p>{t('run.desk.slip.shop')}</p>}
       {stop.kind === 'rest' && <p>{t('run.desk.slip.rest', { amount: money(stop.soothes ?? 0) })}</p>}
-      {stop.kind === 'boss' && <><p>{t(`run.bosses.${view.boss.id}.rule`)}</p><p><b>{t('run.desk.slip.boss')}</b></p></>}
       {cutsAcross && <p className="desk-red">{t('run.desk.slip.shortcut')}</p>}
     </Paper>
   )

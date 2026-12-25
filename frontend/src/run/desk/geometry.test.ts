@@ -5,7 +5,7 @@ import { layoutDesk, nextStops, placeSeals, reachable, sealRows, stopAt, wayOf }
 
 const map = fixtures.views.map as unknown as RunView
 const deals = (count: number, loose = 0) => Array.from({ length: count }, (_, i) => ({
-  uid: i + 1, benefit: 'tip', price: null, style: i >= count - loose ? 'aside' : null, off: false, break_cost: 0,
+  uid: i + 1, benefit: 'tip', price: null, style: i >= count - loose ? 'aside' : null, bought: false, off: false, break_cost: 0,
 }))
 const desk = (changes: Partial<RunView>) => ({ ...map, ...changes }) as RunView
 

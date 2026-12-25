@@ -1,7 +1,8 @@
 /* The creditor's desk (DESIGN.md §13): rendered objects under one lamp, words as ink.
    Sizes are px of a phone 390 wide; what follows the stage's width takes its scale from --k. */
 
-.desk { position: relative; height: 100%; overflow: hidden; background: #140507; color: var(--color-ink); font-family: var(--font-body); font-weight: 600; user-select: none;
+/* `clip`, not `hidden`: what waits outside the desk (the pen, the die) must not let a focus scroll it */
+.desk { position: relative; height: 100%; overflow: clip; background: #140507; color: var(--color-ink); font-family: var(--font-body); font-weight: 600; user-select: none;
   --theme: var(--color-cover-brass); --blood: var(--color-blood); }
 .desk[data-creditor="banco"], .desk[data-creditor="sociedade"] { --theme: var(--color-cover-silver); }
 .desk[data-creditor="agiota"] { --blood: var(--color-blood-worn); }
@@ -107,7 +108,7 @@
 .desk-paper.folder h2 { color: var(--color-ceremony); font-size: 34px; }
 .desk-scroll { overflow-y: auto; min-height: 0; margin: 6px -8px 0; padding: 0 8px; scrollbar-width: thin; scrollbar-color: #a98c62 transparent; }
 .desk-scroll.more { mask: linear-gradient(#000 calc(100% - 34px), transparent); }
-.desk-row { display: flex; gap: 10px; margin-top: 16px; flex: none; } .desk-row > * { flex: 1; }
+.desk-row { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 16px; flex: none; } .desk-row > * { flex: 1 1 auto; white-space: nowrap; }
 
 /* brass to say yes, plain ink to step back */
 .desk .desk-plate { min-height: 50px; padding: 3px 14px 0; border-radius: 7px; text-align: center; font-family: var(--font-display); font-weight: 400; font-size: 18px; line-height: 1.05; color: #33200a; border: 1px solid #6d4f12;
@@ -116,7 +117,10 @@
 .desk .desk-plate:disabled { filter: grayscale(.75) brightness(.86); opacity: .55; box-shadow: none; }
 .desk .folder .desk-plate { background: linear-gradient(180deg, #ffe48a, var(--color-ceremony) 45%, #c98f00); border-color: #6b4a00; color: #1c1200; }
 .desk .desk-quiet { min-height: 50px; padding: 3px 12px 0; text-align: center; font-size: 17px; font-weight: 700; color: var(--color-ink-soft); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+.desk .desk-quiet:disabled { opacity: .45; }
 .desk .desk-quiet.bad, .desk-line.bad b { color: var(--blood); } .desk .folder .desk-quiet { color: #cdbd97; }
+.desk .desk-plate small { display: block; margin-top: 1px; font-family: var(--font-body); font-weight: 700; font-size: 14px; line-height: 1.2; text-wrap: balance; }
+.desk-paper.folder .desk-row { flex-direction: column; } .desk .desk-plate.part { margin-top: 14px; padding-block: 9px 8px; } .desk-plate.part:first-of-type { margin-top: 22px; }
 
 /* a term of the deal: its figure in the wax's colour, its name, what it does */
 .desk-term { display: grid; grid-template-columns: 46px 1fr; gap: 0 12px; align-items: center; width: 100%; min-height: 62px; padding: 8px 0 9px; }
@@ -124,6 +128,63 @@
 .desk-term > i { width: 44px; height: 44px; background: var(--color-blood); mask: var(--figure) center / contain no-repeat; }
 .desk-term > i[data-wax="rare"] { background: var(--color-wax-rare); } .desk-term > i[data-wax="legend"] { background: var(--color-wax-legend); }
 .desk-term span { font-size: 16px; line-height: 1.27; } .desk-term span b { display: block; font-family: var(--font-display); font-weight: 400; font-size: 18.5px; line-height: 1.1; }
+
+.desk-term { position: relative; } .desk-term[data-state="off"], .desk-term.buy[data-state="off"] > * { opacity: .5; } .desk-term.buy[data-state="off"] { opacity: 1; }
+.desk-term em { display: block; font-style: normal; font-size: 14.5px; color: var(--color-ink-soft); }
+/* the pen's stroke through what was not chosen */
+.desk-term::after { content: ""; position: absolute; inset: 50% 0 auto; height: 3px; border-radius: 3px; background: var(--color-ink-line); transform: rotate(-1.4deg) scaleX(var(--cut, 0)); transform-origin: left; pointer-events: none; }
+[data-struck] > .desk-term { --cut: 1; }
+/* a line to tick: a box, and the pen's mark in it */
+.desk-term.line { grid-template-columns: 24px 1fr; min-height: 50px; }
+.desk-term.line > i { position: relative; width: 22px; height: 22px; background: none; mask: none; border: 2px solid var(--color-ink); border-radius: 4px; }
+.desk-term.line[data-state="chosen"] > i::after { content: ""; position: absolute; left: 1px; top: -9px; width: 11px; height: 22px; border: solid var(--color-ink-line); border-width: 0 3px 3px 0; border-radius: 2px; transform: rotate(40deg); }
+.desk-choices { margin-top: 8px; } .desk-choices .desk-term.line { grid-template-columns: 1fr; } .desk-choices .desk-term.line > i { display: none; }
+.desk-choices .desk-term:first-child { border-top: 1.5px solid rgba(90,56,40,.32); }
+.desk-term.buy { grid-template-columns: 40px 1fr 84px; gap: 0 9px; } .desk-term.buy.style { grid-template-columns: 1fr 84px; } .desk-term.buy > i { width: 38px; height: 38px; background: var(--color-ink-soft); } .desk-term.buy > i[data-wax="common"] { background: var(--color-blood); } .desk-term.buy > i[data-wax="rare"] { background: var(--color-wax-rare); } .desk-term.buy > i[data-wax="legend"] { background: var(--color-wax-legend); }
+.desk .desk-term.buy .desk-plate, .desk .desk-pay .desk-plate { min-height: 46px; min-width: 76px; padding: 3px 8px 0; font-size: 17px; }
+.desk-sold { text-align: center; font-family: var(--font-display); font-weight: 400; font-size: 17px; }
+.desk-full .desk-scroll { max-height: 178px; }
+.desk-appear { animation: desk-appear .35s ease-out; } @keyframes desk-appear { from { opacity: 0; transform: translateY(12px); } }
+
+/* by the thousand */
+.desk-pay { display: grid; grid-template-columns: 46px 1fr 46px auto; align-items: center; gap: 6px; margin-top: 6px; }
+.desk-pay > button:not(.desk-plate) { height: 46px; text-align: center; font-family: var(--font-display); font-size: 28px; line-height: 1; border: 1.5px solid rgba(60,34,24,.5); border-radius: 7px; } .desk-pay > button:not(.desk-plate):disabled { opacity: .3; }
+.desk-pay output { text-align: center; font-size: 22px; }
+
+/* my name, the wax and the die */
+.desk-sign { position: relative; flex: none; height: 62px; margin-top: 12px; }
+.desk-sign::after { content: ""; position: absolute; inset: auto 96px 12px 0; height: 1.6px; background: var(--color-ink); opacity: .7; }
+.desk-sign small { position: absolute; left: 0; bottom: -8px; font-size: 14px; color: var(--color-ink-soft); }
+.desk-sign svg { position: absolute; left: 14px; top: -4px; width: 192px; height: 60px; overflow: visible; }
+.desk-sign path { fill: none; stroke: var(--color-ink-line); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.desk-wax { position: absolute; right: -8px; bottom: -14px; width: 92px; height: 92px; } .desk-wax img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.desk-die { position: absolute; left: 0; top: 0; z-index: 3; width: 104px; max-width: none; opacity: 0; pointer-events: none; } .desk-sign .desk-pen { opacity: 0; }
+.desk-luck h3 { margin-top: 14px; font-size: 24px; }
+.desk-its-seal { position: absolute; right: 16px; top: 6px; width: 92px; } .desk-paper:has(> .desk-its-seal) h2 { padding-right: 78px; }
+
+/* the account of a fight: the ruler, the lines, what I owe, what I earned */
+.desk-ruler { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; margin-top: 12px; }
+.desk-ruler i { position: relative; aspect-ratio: 1; border-radius: 50%; border: 1.6px solid rgba(70,38,28,.55); }
+.desk-ruler svg { position: absolute; inset: -3px; width: calc(100% + 6px); height: calc(100% + 6px); max-width: none; transform: rotate(var(--turn)); } .desk-ruler svg.fell { animation: desk-fell .1s cubic-bezier(.5,0,1,.6); } @keyframes desk-fell { from { opacity: 0; scale: 2.1; } }
+.desk-ruler circle { fill: var(--blood); } .desk-ruler path { fill: none; stroke: #f8e9c6; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.desk-lines { margin-top: 10px; display: grid; gap: 2px; } .desk-lines li { display: flex; justify-content: space-between; gap: 12px; font-size: 16.5px; animation: desk-told .2s ease-out; } @keyframes desk-told { from { opacity: 0; transform: translateX(-10px); } } .desk-lines .desk-num { white-space: nowrap; }
+.desk-paper .desk-sum { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 7px; border-top: 1.6px solid rgba(60,34,24,.6); } .desk-sum .desk-num { font-size: 34px; font-weight: 400; line-height: 1; color: var(--debt, var(--color-ink)); }
+.desk-paper .desk-earned { position: absolute; right: 18px; top: -46px; width: 124px; height: 96px; background: url(/run/plaques.webp) center / 100% 100%; opacity: 0; } .desk-earned b { position: absolute; inset: 50% 0 auto; transform: translateY(-52%) rotate(-2deg); text-align: center; font-size: 22px; font-weight: 400; color: #ffe9b4; text-shadow: 0 1px 1px rgba(40,0,6,.8); }
+
+/* the boss's folder */
+.desk-emblem { order: -1; align-self: center; width: 84px; height: 84px; margin-bottom: 12px; background: var(--color-ceremony); mask: var(--figure) center / contain no-repeat; }
+.desk-paper.folder p { color: #cdbd97; } .desk-paper.folder .desk-rule { font-size: 18.5px; color: #f4e6c4; } .desk-paper.folder .desk-stake { margin-top: 10px; font-size: 18.5px; color: var(--color-ceremony); }
+
+/* ---------- the ends of an account ---------- */
+.desk-rubber { position: absolute; left: 0; top: 0; z-index: 7; padding: 4px 16px 0; font-family: var(--font-display); font-weight: 400; font-size: 52px; line-height: 1.1; letter-spacing: .02em; white-space: nowrap; color: var(--blood); border: 5px solid; border-radius: 8px; mix-blend-mode: multiply; mask: url(/run/worn.webp) center / 340px; pointer-events: none; }
+.desk-rubber.paid { color: #14583c; }
+.desk-hand { position: absolute; left: 0; top: 0; z-index: 9; width: 300px; max-width: none; pointer-events: none; }
+.desk-bill { grid-area: 1 / 1; display: grid; width: min(96.4%, 400px); }
+.desk-bill > .desk-paper { width: 100%; } .desk-bill h2 { font-size: 32px; } .desk-bill .desk-sum { margin-top: 26px; } .desk-bill .desk-sum .desk-num { font-size: 40px; }
+/* torn by hand, down the middle: each half keeps its own side of the tear */
+.desk-bill > :first-child { clip-path: polygon(-5% -5%, 51% -5%, 49% 9%, 51.5% 22%, 48.8% 37%, 51% 52%, 49% 66%, 51.4% 80%, 49.4% 105%, -5% 105%); }
+.desk-bill > :last-child { clip-path: polygon(105% -5%, 51% -5%, 49% 9%, 51.5% 22%, 48.8% 37%, 51% 52%, 49% 66%, 51.4% 80%, 49.4% 105%, 105% 105%); }
+.desk-seals[data-over] { opacity: .25; pointer-events: none; }
 
 /* lines that open something */
 .desk-index { margin-top: 8px; }
@@ -145,7 +206,7 @@
 .desk-inside { position: absolute; inset: 66px 52px 58px; display: flex; flex-direction: column; align-items: center; }
 .desk-cover h1 { font-family: var(--font-display); font-weight: 400; font-size: 40px; line-height: 1.02; text-shadow: 0 1px 0 rgba(0,0,0,.7), 0 -1px 0 rgba(255,240,200,.25); text-wrap: balance; }
 .desk-cover p { margin: 6px 0 0; font-size: 17px; line-height: 1.32; color: var(--color-leather-text); text-wrap: balance; }
-.desk-inside > [role="group"] { width: 100%; } .desk-cover dl { margin: 6px 0 4px; display: grid; grid-template-columns: 1fr auto; gap: 8px 18px; width: 100%; text-align: left; font-size: 17px; line-height: normal; color: var(--color-leather-text); } .desk-cover dd { text-align: right; font-size: 22px; line-height: 1; color: var(--theme); }
+.desk-inside > [role="group"] { width: 100%; } .desk-cover dl { margin: 6px 0 4px; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 8px 18px; width: 100%; text-align: left; font-size: 17px; line-height: normal; color: var(--color-leather-text); } .desk-cover dd { text-align: right; font-size: 22px; line-height: 1; color: var(--theme); }
 .desk-pick { display: grid; grid-template-columns: 46px 1fr 46px; align-items: center; width: 100%; margin: auto 0; min-height: 0; } .desk-pick img { width: min(100%, max(96px, calc(100dvh - 540px))); justify-self: center; margin: -4px 0; }
 .desk-turn { width: 46px; height: 64px; display: grid; place-items: center; } .desk-turn svg { width: 24px; height: 30px; fill: none; stroke: var(--theme); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
 .desk-turn:disabled { opacity: .22; }

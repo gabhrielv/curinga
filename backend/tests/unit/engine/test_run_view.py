@@ -51,6 +51,16 @@ def test_a_stop_says_what_it_gives_and_costs() -> None:
     assert beaten.debt == fight["loss"]
 
 
+def test_the_boss_says_how_many_cards_the_debt_still_allows() -> None:
+    run = on_the_way("poker", debt=45_000)
+    fight, boss = RULES.view(run)["map"]
+    assert (fight["asks"], boss["asks"]) == (None, 2)  # 1,000 and 2,000 of the 5,000 left
+    deeper = on_the_way("poker", debt=45_000, deals=(Deal(1, "tip", "boss_2000"),))
+    assert RULES.view(deeper)["map"][-1]["asks"] == 2  # with the 2,000 of getting there
+    deeper = replace(deeper, debt=46_000)
+    assert RULES.view(deeper)["map"][-1]["asks"] == 1
+
+
 def test_the_view_hides() -> None:
     run = on_the_way("event", "poker", "shop")
     hidden = RULES.view(run)["map"][0]

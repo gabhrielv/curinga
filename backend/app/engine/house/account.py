@@ -21,6 +21,7 @@ Hand = tuple[str, ...]
 HOUSE_ACTIONS = ("ask_card", "take_card", "swap_cards")
 LOYALTY = 6  # cards asked before a free one
 TEN_THOUSAND = 10_000
+COUNTED = 99  # a count of cards stops here, should they ever all be free
 _RARITIES = (Rarity.COMMON, Rarity.RARE, Rarity.LEGENDARY)
 
 
@@ -97,6 +98,30 @@ def _ways_to_pay(a: Account) -> tuple[str, ...]:
     if a.purse is not None and cost <= a.purse:
         ways.append("fichas")
     return tuple(ways)
+
+
+def _charged(a: Account, pay: str) -> Account:
+    """One more card asked for, and paid for."""
+    cost, by_debt, loyal = price(a), pay == "debt", a.loyal
+    if loyal is not None:
+        loyal = 0 if loyal >= LOYALTY else loyal + 1
+    return replace(
+        a,
+        debt=a.debt + cost if by_debt else a.debt,
+        purse=a.purse if by_debt or a.purse is None else a.purse - cost,
+        asked=a.asked + 1,
+        loyal=loyal,
+    )
+
+
+def in_reach(terms: HouseTerms) -> int:
+    """How many cards the debt still allows in a fight that begins like this, if nothing takes any
+    of it off."""
+    a, _ = open_account(terms, bytes(16), {})
+    count = 0
+    while count < COUNTED and "debt" in _ways_to_pay(a):
+        a, count = _charged(a, "debt"), count + 1
+    return count
 
 
 # ------------------------------------------------------------------ asking
@@ -197,19 +222,7 @@ def _ask(
     rng = Rng.from_state(a.rng)
     cost = price(a)
     offer = _show(rng, _next_pool(a, hand), a.terms.shown, playable)
-    loyal = a.loyal
-    if loyal is not None:
-        loyal = 0 if loyal >= LOYALTY else loyal + 1
-    by_debt = pay == "debt"
-    a = replace(
-        a,
-        debt=a.debt + cost if by_debt else a.debt,
-        purse=a.purse if by_debt or a.purse is None else a.purse - cost,
-        asked=a.asked + 1,
-        loyal=loyal,
-        offer=offer,
-        rng=rng.snapshot(),
-    )
+    a = replace(_charged(a, pay), offer=offer, rng=rng.snapshot())
     data = {"nth": a.asked, "price": cost, "pay": pay, "debt": a.debt}
     return a, hand, (Fact("card_asked", data),)
 

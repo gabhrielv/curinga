@@ -4,7 +4,8 @@
 import { gsap } from 'gsap'
 import { prefersReducedMotion } from '../../design/motion'
 import type { Rest } from './geometry'
-import { ink, slide } from './sounds'
+import type { Way } from './leaving'
+import { hush, ink, slide } from './sounds'
 
 type Timeline = gsap.core.Timeline
 
@@ -25,6 +26,70 @@ export function play(timeline: Timeline): Promise<void> {
   })
 }
 
+/** What a staging moves with. Its promises never settle once it is stopped, so nothing after them runs. */
+export interface Stager {
+  play: (timeline: Timeline) => Promise<void>
+  /** A beat between two movements: none with reduced motion. */
+  wait: (seconds: number) => Promise<void>
+  /** Time to read what was just said: kept with reduced motion, given up by a tap. */
+  read: (seconds: number) => Promise<void>
+}
+
+const HURRY_KEYS = new Set(['Enter', ' ', 'Escape'])
+const swallow = (event: Event) => { event.stopPropagation(); event.preventDefault() }
+
+/** Plays a scene that takes a while, told step by step. A tap or a key takes it to its end at once,
+ * in silence, and does nothing else. Returns what stops it where it is. */
+export function staged(script: (on: Stager) => Promise<void>): () => void {
+  let hurried = false, stopped = false
+  const running = new Set<Timeline>()
+  const never = new Promise<void>(() => {})
+
+  const run = (timeline: Timeline, still: boolean) => {
+    if (stopped) { timeline.kill(); return never }
+    const played = new Promise<void>((done) => {
+      if (hurried || still) { timeline.progress(1); timeline.kill(); done(); return }
+      running.add(timeline)
+      timeline.eventCallback('onComplete', () => { running.delete(timeline); done() })
+      timeline.play()
+    })
+    return played.then(() => (stopped ? never : undefined))
+  }
+  const pause = (seconds: number) => gsap.timeline({ paused: true }).to({}, { duration: seconds })
+  const on: Stager = {
+    play: (timeline) => run(timeline, prefersReducedMotion()),
+    wait: (seconds) => run(pause(seconds), prefersReducedMotion()),
+    read: (seconds) => run(pause(seconds), false),
+  }
+
+  const hurry = (event: Event) => {
+    if (event instanceof KeyboardEvent && !HURRY_KEYS.has(event.key)) return
+    if (event.type === 'pointerdown') {
+      // the tap was spent here: its click does not press what the end puts under the finger
+      window.addEventListener('click', swallow, { capture: true, once: true })
+      window.addEventListener('pointerdown', () => window.removeEventListener('click', swallow, true), { capture: true, once: true })
+    } else event.preventDefault()
+    if (hurried) return
+    hurried = true
+    hush(true)
+    for (const timeline of [...running]) timeline.progress(1)
+  }
+  const deaf = () => {
+    window.removeEventListener('pointerdown', hurry, true)
+    window.removeEventListener('keydown', hurry, true)
+    if (hurried) hush(false)
+  }
+  window.addEventListener('pointerdown', hurry, true)
+  window.addEventListener('keydown', hurry, true)
+  void script(on).then(() => { if (!stopped) deaf() })
+  return () => {
+    if (stopped) return
+    stopped = true
+    for (const timeline of running) timeline.kill()
+    deaf()
+  }
+}
+
 /** A paper comes up from the desk's foot, turning until it lies almost straight. */
 export function slideIn(paper: HTMLElement, height: number, turn = 0.5): Promise<void> {
   ink('paper')
@@ -33,7 +98,7 @@ export function slideIn(paper: HTMLElement, height: number, turn = 0.5): Promise
 }
 
 /** And leaves the way it came, or to the side when another lies under it. */
-export function slideOut(paper: HTMLElement, height: number, way: 'down' | 'side' = 'down'): Promise<void> {
+export function slideOut(paper: HTMLElement, height: number, way: Way = 'down'): Promise<void> {
   slide()
   const to = way === 'down' ? { y: height, rotation: 6 } : { x: -height, rotation: -9 }
   return play(deskTimeline().to(paper, { ...to, duration: 0.34, ease: 'power2.in' }))
@@ -55,6 +120,22 @@ export function shake(node: HTMLElement, px: number): void {
     onUpdate: () => { gsap.set(node, { x: off(), y: off() }) },
     onComplete: () => { gsap.set(node, { x: 0, y: 0 }) },
   })
+}
+
+/** What was not chosen: the pen strikes each line through, and then they leave the paper. */
+export function strikeOut(lines: HTMLElement[]): Timeline {
+  const timeline = deskTimeline()
+  lines.forEach((line, i) => {
+    timeline.call(() => ink('pen', 0.2), undefined, i * 0.2)
+      .to(line, { '--cut': 1, duration: 0.2, ease: 'power1.in' }, i * 0.2)
+  })
+  return timeline.to(lines, { height: 0, minHeight: 0, paddingTop: 0, paddingBottom: 0, opacity: 0, duration: 0.3, ease: 'power2.inOut' }, '+=0.06')
+}
+
+/** A sum runs from one value to another, each written by `put`. */
+export function countTo(from: number, to: number, seconds: number, put: (value: number) => void): Timeline {
+  const now = { value: from }
+  return deskTimeline().to(now, { value: to, duration: seconds, ease: 'power2.out', onUpdate: () => put(Math.round(now.value)), onComplete: () => put(to) })
 }
 
 interface Writing {
@@ -140,6 +221,22 @@ export function openCover(cover: HTMLElement): Promise<void> {
   ink('paper')
   return play(deskTimeline().fromTo(cover, { rotationY: 0, transformPerspective: 1500 },
     { rotationY: -178, duration: 0.8, ease: 'power2.inOut' }))
+}
+
+/** And falls shut, with the weight of all it holds. */
+export const shutCover = (cover: HTMLElement): Timeline =>
+  deskTimeline().fromTo(cover, { rotationY: -178, transformPerspective: 1500 }, { rotationY: 0, duration: 0.62, ease: 'power2.in' })
+
+/** A new seal flies from the contract it was pressed on to its place on the desk. */
+export function land(seal: HTMLElement, from: DOMRect): Timeline {
+  const at = seal.getBoundingClientRect(), wide = seal.offsetWidth || 1
+  const start = { x: from.left + from.width / 2 - at.left - at.width / 2, y: from.top + from.height / 2 - at.top - at.height / 2, scale: from.width / wide }
+  return deskTimeline()
+    .set(seal, { zIndex: 11 })
+    .fromTo(seal, start, { x: 0, y: 0, scale: 1.25, duration: 0.5, ease: 'power2.inOut' }, 0.08)
+    .to(seal, { scale: 1, duration: 0.1, ease: 'power3.in' })
+    .set(seal, { clearProps: 'zIndex,transform' })
+    .call(() => ink('press'))
 }
 
 /** One creditor's ledger leaves to a side and the next comes from the other. */

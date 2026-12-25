@@ -15,6 +15,7 @@ from app.engine.house import (
     advance,
     beat,
     complete,
+    in_reach,
     legal,
     open_account,
     played,
@@ -121,6 +122,24 @@ def test_an_ask_may_reach_the_limit_and_never_pass_it() -> None:
     with pytest.raises(EngineError) as refused:
         ask(over)
     assert refused.value.code == "ILLEGAL_ACTION"
+
+
+def test_how_many_cards_the_debt_leaves_in_reach() -> None:
+    assert in_reach(terms(limit=10_000)) == 4  # 1,000 + 2,000 + 3,000 + 4,000
+    assert in_reach(terms(debt=1, limit=10_000)) == 3
+    assert in_reach(terms(debt=10_000, limit=10_000)) == 0
+    assert in_reach(terms(limit=10_000, asked=2)) == 2  # the 3rd and the 4th
+    free = PriceRule(last=2, percent=0)
+    assert in_reach(terms(debt=10_000, limit=10_000, prices=(free,))) == 2
+    assert in_reach(terms(debt=12_000, limit=10_000, prices=(PriceRule(percent=0),))) == 99
+
+
+def test_what_is_in_reach_is_what_asking_card_after_card_allows() -> None:
+    for more in ({}, {"loyal": 3}, {"prices": (PriceRule(first=3, add=700),)}):
+        a, count = account(20_000, 41_000, 1500, **more), 0
+        while refusal(a, (), anything) is None:
+            a, count = replace(ask(a), offer=()), count + 1
+        assert in_reach(a.terms) == count > 0
 
 
 def test_a_free_card_may_be_asked_at_the_limit_and_above_it() -> None:

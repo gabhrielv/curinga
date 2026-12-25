@@ -11,10 +11,12 @@ interface Props {
   stage: (node: HTMLDivElement | null) => void
   light: Light
   papers: ReactNode
+  /** Something is being told: nothing on the desk to touch. */
+  still?: boolean
   children: ReactNode
 }
 
-export function Surface({ creditor, art, stage, light, papers, children }: Props) {
+export function Surface({ creditor, art, stage, light, papers, still = false, children }: Props) {
   const lamp = useRef<HTMLDivElement>(null)
   const lit = useRef(false)
   const { x, y, scale } = light
@@ -28,7 +30,7 @@ export function Surface({ creditor, art, stage, light, papers, children }: Props
     <div className="desk" data-creditor={creditor} style={pictures}>
       <div className="desk-top" key={art.desk} style={{ backgroundImage: `url(${art.desk})` }} />
       <div className="desk-stage" ref={stage}>
-        <div className="desk-things" inert={Boolean(papers)}>{children}</div>
+        <div className="desk-things" inert={Boolean(papers) || still}>{children}</div>
         <div className="desk-lamp" ref={lamp} aria-hidden="true" />
         <div className="desk-dusk" aria-hidden="true" />
         <div className="desk-papers">{papers}</div>

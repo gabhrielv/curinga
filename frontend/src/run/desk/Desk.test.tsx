@@ -15,7 +15,7 @@ const views = fixtures.views as unknown as Record<string, RunView>
 const map = views.map!
 const desk = (changes: Partial<RunView>, of = map) => ({ ...of, ...changes }) as RunView
 const deals = (count: number) => Array.from({ length: count }, (_, i) => ({
-  uid: i + 1, benefit: fixtures.catalog.benefits[i]!.id, price: i ? null : 'loss_1500', style: i === 1 ? 'cash' : null, off: i === 2, break_cost: 0,
+  uid: i + 1, benefit: fixtures.catalog.benefits[i]!.id, price: i ? null : 'loss_1500', style: i === 1 ? 'cash' : null, bought: false, off: i === 2, break_cost: 0,
 }))
 
 const acted = vi.fn<(action: RunAction) => void>()
