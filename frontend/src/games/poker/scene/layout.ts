@@ -74,7 +74,7 @@ export function layoutWorld(w: World, seats: number, stage: { w: number; h: numb
   const pile = () => ({ shown: 0, key: '', items: null })
   w.piles = { stack: w.geo.map(pile), bet: w.geo.map(pile), pot: pile() }
   w.signs = w.geo.map(() => null)
-  w.wildOf = w.geo.map(() => null)
+  w.wildOf = w.geo.map(() => [])
 }
 
 function phoneSeats(w: World, n: number): void {

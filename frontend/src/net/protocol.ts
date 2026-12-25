@@ -709,6 +709,8 @@ export type ActionPayload = {
   index?: number
   /** A poker Coringa's board card (`play_card`, from the flop on). */
   card?: string
+  /** A Coringa+'s second one. */
+  card2?: string
   /** A poker Espiã's seat. */
   target?: number
   /** The 21's cards: the number a Limite or a Dealer bêbado takes, and which of my hands

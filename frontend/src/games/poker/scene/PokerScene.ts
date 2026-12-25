@@ -27,6 +27,8 @@ export interface SceneOptions {
 /** Something on the table a finger or a key can pick. */
 /** What a tap may land on: a board card, a seat's cards, one of my chaos cards, one of my own cards (the Troca). */
 export type Target = { kind: 'board'; k: number } | { kind: 'seat'; seat: number } | { kind: 'chaos'; j: number } | { kind: 'hole'; i: number }
+  /** A card half out of the box. */
+  | { kind: 'ray'; k: number }
 
 const TONES: [string, string][] = [['#3a2a12', '#120a04'], ['#2b1a2e', '#0d0610'], ['#1f2b22', '#070d09'], ['#2e1a14', '#0f0705'], ['#1a2230', '#06090f'], ['#2a2414', '#0c0a04']]
 /** A name's monogram: its first letter after an article ("A Rocha" -> "R"). */
@@ -105,8 +107,8 @@ export class PokerScene {
     }
     const scale = R.camera.scale
     const S = Math.sin((w.elev * Math.PI) / 180)
-    if (t.kind === 'board' || t.kind === 'chaos' || t.kind === 'hole') {
-      const c = w.cards.get(t.kind === 'board' ? `b${t.k}` : t.kind === 'chaos' ? `h${t.j}` : `s${w.me}:${t.i}`)
+    if (t.kind !== 'seat') {
+      const c = w.cards.get(t.kind === 'board' ? `b${t.k}` : t.kind === 'chaos' ? `h${t.j}` : t.kind === 'ray' ? `ray${t.k}` : `s${w.me}:${t.i}`)
       if (!c?.vis) return null
       return rectAt(c.p[0], c.p[1], c.p[2], 0.31 * c.s * scale, 0.44 * c.s * scale * (c.p[1] > 0.3 ? 1 : S))
     }

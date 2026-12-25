@@ -18,7 +18,7 @@ function full(n: number, large: boolean, shown: boolean, deciding: number, three
   const pot = large ? Math.round(total * 0.3) : 900
   const small = large ? 400 : 2000
   const seats: SeatModel[] = Array.from({ length: n }, (_, place) => ({
-    seat: place, place, name: `Seat ${place}`, bet: bets[place]!, folded: false, eliminated: false, wild: null, chaos: 2,
+    seat: place, place, name: `Seat ${place}`, bet: bets[place]!, folded: false, eliminated: false, wilds: [], chaos: 2,
     cards: place === 0 ? ['AS', 'KD', 'QC'].slice(0, threeMine ? 3 : 2) : Array.from({ length: place % 2 ? 3 : 2 }, (_, k) => (shown ? ['7H', '7S', '2D'][k]! : null)),
     shown: shown && place !== 0, chips: small,
   }))

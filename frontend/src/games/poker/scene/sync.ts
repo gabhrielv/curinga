@@ -6,14 +6,15 @@
  * turn; a backlog is snapped; my turn never waits more than 1.5 s behind a staging. The table never
  * decides a rule: every result comes from the server. */
 
-import type { HandRank, LastHand, PokerView } from '../../../net/protocol'
+import type { HandRank, LastHand, PokerChaosPlay, PokerView } from '../../../net/protocol'
 import { detectPoker, type PokerRewardEvent } from '../../../rewards/pokerDetect'
 import { defeat, victory } from './ceremony'
 import { burnNext, chaosEnd, dealChaos, dealExtra, gagOff, gagTie, invertBoard, netPay, peekAt, pickGlow, reveal, spyOn, standObject, stepUp, swapCards, wildReveal, xrayPeek } from './chaos'
 import { handName, ladder } from './ladder'
-import { modelOf } from './model'
+import { hasPicked, modelOf, STREET_SIZE, wildsOf } from './model'
 import type { PokerScene } from './PokerScene'
 import type { Stage } from './stage'
+import { playedId } from '../../kit/cardId'
 import { placeOfSeat } from '../../kit/scene/world'
 
 /** A decision's whole time, in seconds (the server's turn clock). */
@@ -44,7 +45,6 @@ export interface ControllerOpts {
 
 interface Step { view: PokerView; deadlines: Record<string, number> }
 
-const STREET_SIZE: Record<string, number> = { preflop: 0, flop: 3, turn: 4, river: 5 }
 
 export class TableController {
   private readonly o: ControllerOpts
@@ -221,9 +221,10 @@ export class TableController {
   private wildPlates(v: PokerView): void {
     const w = this.s.world
     for (const s of v.seats) {
-      if (s.seat === v.you?.seat || !s.wild || s.folded || s.eliminated) continue
+      const wilds = wildsOf(s)
+      if (s.seat === v.you?.seat || !wilds.length || s.folded || s.eliminated) continue
       const sg = w.signs[placeOfSeat(w, s.seat)]
-      if (sg) sg.rest = this.st.words.wildOn(s.wild)
+      if (sg) sg.rest = this.st.words.wildOn(...wilds)
     }
   }
 
@@ -292,9 +293,10 @@ export class TableController {
       for (const [i, play] of plays.entries()) {
         if (play.at !== at || revealed.has(i)) continue
         revealed.add(i)
-        await this.tellPlay(prev, next, play.id, play.owner ?? null, prev.events.active.length + i, dealt)
+        await this.tellPlay(prev, next, play, prev.events.active.length + i, dealt)
       }
     }
+    await this.tellPicks(prev, next)
     for (const [i, h] of fresh.entries()) {
       await playAt(prev.history.length + i)
       if (h.street !== street) {
@@ -316,7 +318,7 @@ export class TableController {
       this.o.onLive(this.st.words.live({ kind: 'act', seat: h.seat, action: h.kind, amount: h.amount }))
     }
     await playAt(next.history.length)
-    for (const [i, play] of plays.entries()) if (!revealed.has(i)) await this.tellPlay(prev, next, play.id, play.owner ?? null, prev.events.active.length + i, dealt)
+    for (const [i, play] of plays.entries()) if (!revealed.has(i)) await this.tellPlay(prev, next, play, prev.events.active.length + i, dealt)
     if (!next.cap) await gagOff(this.st)
     if (next.board.length > dealt) {
       await this.st.street(next.board.slice(dealt), dealt, next.inverted, false)
@@ -340,32 +342,32 @@ export class TableController {
   }
 
   /** A chaos card played: it lands in the fan, then acts. */
-  private async tellPlay(prev: PokerView, next: PokerView, id: string, owner: number | null, slot: number, dealt: number): Promise<void> {
+  private async tellPlay(prev: PokerView, next: PokerView, play: PokerChaosPlay, slot: number, dealt: number): Promise<void> {
+    const { id, upgraded } = play, owner = play.owner ?? null, card = playedId(play)
     const me = next.you?.seat ?? null
     const place = owner === null ? null : this.place(owner)
-    await reveal(this.st, id, place, slot)
-    this.o.onLive(this.st.words.live({ kind: 'chaos', card: id, by: owner ?? -1 }))
+    await reveal(this.st, card, place, slot)
+    this.o.onLive(this.st.words.live({ kind: 'chaos', card, by: owner ?? -1 }))
     if (owner === null) return
-    const base = id.replace(/\+$/, '')
     if (id === 'poker.inverted_hand') await invertBoard(this.st, dealt)
     else if (id === 'poker.wild_card') {
-      const wild = next.seats[owner]?.wild
-      if (wild && next.board.includes(wild)) await wildReveal(this.st, next.board.indexOf(wild), owner === me, place, wild)
+      const wilds = wildsOf(next.seats[owner]!).filter((code) => next.board.includes(code))
+      if (wilds.length) await wildReveal(this.st, wilds.map((code) => next.board.indexOf(code)), owner === me, place, wilds)
     } else if (id === 'poker.three_cards') {
-      const seat = next.seats[owner]
-      if (seat && seat.cards === 3) {
-        const faces = owner === me ? [...(next.you?.hole ?? [])] : [null, null, null]
-        await dealExtra(this.st, place!, owner, faces, owner === me)
-      }
+      const pick = owner === me ? next.you?.pick ?? [] : []
+      // a Três cartas+: mine come half out of the box for me to choose; whoever chose already took one
+      if (pick.length) await xrayPeek(this.st, pick, true)
+      else if (next.seats[owner]?.cards === 3) await this.tellThird(prev, next, owner, upgraded)
     } else if (id === 'poker.spy_card') {
       const mark = next.spies.find((x) => x.spy === owner && !prev.spies.some((y) => y.spy === owner))
       if (mark) {
         const mine = owner === me
-        const spied = mine ? next.you?.spied ?? null : null
-        await spyOn(this.st, this.place(mark.target), mark.target, spied?.index ?? 0, next.seats[mark.target]?.cards ?? 2, spied?.card ?? null)
+        const target = modelOf(next, this.o.names()).seats.find((s) => s.seat === mark.target)!
+        const seen = mine ? target.cards.flatMap((code, k) => (code ? [k] : [])) : mark.both ? target.cards.map((_, k) => k) : [0]
+        await spyOn(this.st, target.place, mark.target, seen, target.cards)
         this.o.onLive(this.st.words.live({ kind: 'spy', spy: owner, target: mark.target }))
       }
-    } else if (base === 'poker.swap') {
+    } else if (id === 'poker.swap') {
       const seat = next.seats[owner]
       if (!seat?.in_hand) return
       let out: number[]
@@ -376,19 +378,34 @@ export class TableController {
         out = after.flatMap((code, k) => (code !== before[k] ? [k] : []))
         fresh = out.map((k) => after[k] ?? null)
       } else {
-        // another's: which of its cards went is its secret (an upgraded Troca, both, is F4's)
-        out = [Math.floor(this.s.world.rng() * seat.cards)]
+        // another's: which of its cards went is its secret (a Troca+ changes them all)
+        out = upgraded ? Array.from({ length: seat.cards }, (_, k) => k) : [Math.floor(this.s.world.rng() * seat.cards)]
         fresh = out.map(() => null)
       }
       if (out.length) await swapCards(this.st, place!, owner, out, fresh, owner === me)
-    } else if (base === 'poker.burn') await burnNext(this.st)
-    else if (base === 'poker.gag') await gagTie(this.st, place, owner === me)
-    else if (base === 'poker.safety_net') await standObject(this.st, 'net', place!)
-    else if (base === 'poker.step_up') await standObject(this.st, 'step', place!)
-    else if (base === 'poker.xray') {
-      // mine: the cards the server showed me, while they are still to come; another's: a back
-      const faces = owner === me ? (next.you?.xray ?? []).filter((x) => x.coming).map((x) => x.card) : [null]
+    } else if (id === 'poker.burn') await burnNext(this.st, upgraded ? 2 : 1)
+    else if (id === 'poker.gag') await gagTie(this.st, place, owner === me, upgraded)
+    else if (id === 'poker.safety_net') await standObject(this.st, 'net', place!)
+    else if (id === 'poker.step_up') await standObject(this.st, 'step', place!)
+    else if (id === 'poker.xray') {
+      // mine: the cards the server showed me, while they are still to come; another's: backs
+      const faces = owner === me ? (next.you?.xray ?? []).filter((x) => x.coming).map((x) => x.card) : upgraded ? [null, null] : [null]
       if (faces.length) await xrayPeek(this.st, faces, owner === me)
+    }
+  }
+
+  /** A seat's third card, from its Três cartas; `left`: a Três cartas+, whose other card goes to the pile. */
+  private async tellThird(prev: PokerView, next: PokerView, seat: number, left: boolean): Promise<void> {
+    const mine = seat === next.you?.seat
+    const faces = mine ? [...next.you!.hole] : [null, null, null]
+    const kept = mine ? Math.max(0, prev.you?.pick.indexOf(faces[2]!) ?? 0) : 0
+    await dealExtra(this.st, this.place(seat), seat, faces, mine, { kept, left })
+  }
+
+  /** The Três cartas+ played before whose owner has now chosen the card to keep. */
+  private async tellPicks(prev: PokerView, next: PokerView): Promise<void> {
+    for (const { id, upgraded, owner } of prev.events.active) {
+      if (id === 'poker.three_cards' && upgraded && !hasPicked(prev, owner) && next.seats[owner!]!.cards === 3) await this.tellThird(prev, next, owner!, true)
     }
   }
 
@@ -531,7 +548,9 @@ export class TableController {
     if (this.resultShown) { this.resultShown = false; this.o.onResult?.(null) }
     const order = model.seats.filter((s) => s.cards.length).sort((a, b) => ((a.seat - first + model.n) % model.n) - ((b.seat - first + model.n) % model.n))
     await this.st.deal(order.map((s) => ({ place: s.place, seat: s.seat, cards: s.cards, mine: s.seat === me })))
-    w.wildOf = model.seats.map(() => null)
+    w.wildOf = model.seats.map(() => [])
+    // a Mão invertida+ of the last hand holds in this one
+    if (next.inverted && !next.events.active.some((play) => play.id === 'poker.inverted_hand')) await invertBoard(this.st, 0)
     // what a bot already played in this hand was dealt first
     const spent = next.events.active.map((play) => play.owner ?? null)
     await this.tellDealt(prev, next, spent)

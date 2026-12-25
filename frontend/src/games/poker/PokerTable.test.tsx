@@ -416,6 +416,83 @@ describe('PokerTable', () => {
     })
   })
 
+  describe("a run's improved cards on the bar", () => {
+    const chaosRow = () => within(screen.getByRole('group', { name: 'Suas cartas de caos' }))
+    /** Taps a card of mine and says yes to playing it. */
+    const play = async (name: string) => {
+      await userEvent.click(chaosRow().getByRole('button', { name }))
+      await userEvent.click(within(screen.getByRole('dialog', { name })).getByRole('button', { name: 'Jogar a carta' }))
+    }
+
+    it('its name has the "+" and its sheet says what it does better', async () => {
+      const { onAction } = await table(at('plus_swap_mine', 0))
+      await userEvent.click(chaosRow().getByRole('button', { name: 'Troca+' }))
+      const sheet = screen.getByRole('dialog', { name: 'Troca+' })
+      expect(sheet).toHaveTextContent('Melhorada: troca as duas.')
+      // it changes them both: nothing to choose
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Jogar a carta' }))
+      expect(onAction).toHaveBeenLastCalledWith({ kind: 'play_card', index: 0 })
+    })
+
+    it('the Coringa+ asks for a card, then for another one, and the way back is to the first', async () => {
+      for (const k of [0, 1, 2]) h.rects.set(JSON.stringify({ kind: 'board', k }), new DOMRect(100 + 50 * k, 100, 40, 60))
+      const { onAction } = await table(at('plus_wild_mine', 5)) // the flop: Q♣ 5♥ 2♠
+      await play('Coringa+')
+      const first = () => screen.getByRole('dialog', { name: 'Qual carta da mesa vira o seu curinga?' })
+      await userEvent.click(within(first()).getByRole('button', { name: '5 de copas vira o seu curinga' }))
+      expect(onAction).not.toHaveBeenCalled()
+      const second = screen.getByRole('dialog', { name: 'Com 5 de copas, qual mais?' })
+      expect(within(second).queryByRole('button', { name: /5 de copas/ })).toBeNull()
+      expect(h.ctl!.glow).toHaveBeenLastCalledWith(['b0', 'b2'])
+      await userEvent.click(within(second).getByRole('button', { name: 'Voltar' }))
+      // on the table itself too: one tap for each
+      expect(first()).toBeInTheDocument()
+      await userEvent.click(screen.getByTestId('key-target-board-1'))
+      await userEvent.click(screen.getByTestId('key-target-board-2'))
+      expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: 'play_card', index: 0, card: '5H', card2: '2S' })
+    })
+
+    it('the Três cartas+ asks which of the two I keep, with no way back, on the bar or on the card', async () => {
+      h.rects.set(JSON.stringify({ kind: 'ray', k: 0 }), new DOMRect(300, 100, 40, 60))
+      const view = at('plus_three_mine', 1) // it showed me 4♠ and Q♠
+      const { onAction, rerender } = await table(view)
+      const panel = await screen.findByRole('dialog', { name: 'Qual das duas você fica?' })
+      expect(within(panel).queryByRole('button', { name: 'Voltar' })).toBeNull()
+      expect(h.ctl!.glow).toHaveBeenLastCalledWith(['ray0', 'ray1'])
+      await userEvent.click(within(panel).getByRole('button', { name: 'Ficar com dama de espadas' }))
+      expect(onAction).toHaveBeenLastCalledWith({ kind: 'pick_card', index: 1 })
+      // it waits for the answer
+      expect(screen.queryByRole('dialog')).toBeNull()
+      rerender(<PokerTable view={structuredClone(view)} names={NAMES} onAction={onAction} />)
+      await userEvent.click(await screen.findByTestId('key-target-ray-0'))
+      expect(onAction).toHaveBeenLastCalledWith({ kind: 'pick_card', index: 0 })
+    })
+
+    it('the cartouche says the improved rule, and a second hand upside down', async () => {
+      const { rerender } = await table(at('plus_burn_bot', 6))
+      const cartouche = screen.getByRole('status', { name: 'Caos' })
+      expect(cartouche).toHaveTextContent('Queima+ (A Rocha)As 2 próximas cartas da mesa foram queimadas fechadas')
+      rerender(<PokerTable view={at('plus_inverted_mine', 13)} names={NAMES} onAction={() => {}} />) // the hand after it
+      await vi.waitFor(() => expect(cartouche).toHaveTextContent('Mão invertida+Nesta mão, cada pote vai para a mão mais fraca'))
+    })
+
+    it('tells the screen readers both cards of an Espiã+', async () => {
+      await table(at('plus_spy_mine', 1))
+      expect(screen.getByText('As cartas de bia são 9 de paus e 9 de ouros')).toBeInTheDocument()
+    })
+
+    it('no view of an improved card shows a raw key', async () => {
+      for (const [name, { views }] of Object.entries(SCENARIOS).filter(([n]) => n.startsWith('plus_'))) {
+        for (const i of new Set(views.map((v) => v.events.active.length + 2 * (v.you?.chaos_hand.length ?? 0))).values()) {
+          const view = views.find((v) => v.events.active.length + 2 * (v.you?.chaos_hand.length ?? 0) === i)!
+          const r = await table(view)
+          expect(document.body.textContent, name).not.toMatch(/events\.|poker\.|\{\{/)
+          r.unmount()
+        }
+      }
+    })
+  })
+
   it('says the table cannot be drawn without WebGL 2, with a reload button', async () => {
     h.noGL = true
     render(<PokerTable view={at('six_seats', 0)} names={NAMES} onAction={() => {}} />)

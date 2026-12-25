@@ -515,61 +515,71 @@
         "name": "Coringa",
         "desc": "Quem jogou escolhe uma carta da mesa que vale qualquer carta, só para si, nesta mão.",
         "rule": "Uma carta da mesa vira curinga só para quem jogou",
-        "up": "Dois curingas: escolhe duas cartas da mesa."
+        "up": "Dois curingas: escolhe duas cartas da mesa.",
+        "rule_plus": "Duas cartas da mesa viram curingas só para quem jogou"
       },
       "inverted_hand": {
         "name": "Mão invertida",
         "desc": "No showdown, a mão mais fraca leva cada pote.",
         "rule": "Nesta mão, cada pote vai para a mão mais fraca",
-        "up": "Vale nesta mão e na seguinte."
+        "up": "Vale nesta mão e na seguinte.",
+        "rule_plus": "Nesta mão e na seguinte, a mão mais fraca leva o pote"
       },
       "spy_card": {
         "name": "Carta espiã",
         "desc": "Quem jogou vê uma das cartas de um adversário nesta mão.",
         "rule": "Quem jogou vê uma carta de outro jogador",
-        "up": "Vê as duas cartas do adversário."
+        "up": "Vê as duas cartas do adversário.",
+        "rule_plus": "Quem jogou viu as duas cartas de um adversário"
       },
       "three_cards": {
         "name": "Três cartas",
         "desc": "Quem jogou recebe uma terceira carta nesta mão.",
         "rule": "Quem jogou recebe uma 3ª carta",
-        "up": "Vê as 2 próximas cartas do baralho e fica com uma."
+        "up": "Vê as 2 próximas cartas do baralho e fica com uma.",
+        "rule_plus": "Quem jogou viu duas cartas do baralho e fica com uma"
       },
       "swap": {
         "name": "Troca",
         "desc": "Troca uma das suas cartas pela próxima do baralho; a outra fica.",
         "rule": "Quem jogou trocou uma carta da mão pela do baralho",
-        "up": "Troca as duas."
+        "up": "Troca as duas.",
+        "rule_plus": "Quem jogou trocou as duas cartas da mão pelas do baralho"
       },
       "burn": {
         "name": "Queima",
         "desc": "A próxima carta que iria para a mesa é descartada fechada, e sai a seguinte.",
         "rule": "A próxima carta da mesa foi queimada fechada",
-        "up": "Queima as 2 próximas."
+        "up": "Queima as 2 próximas.",
+        "rule_plus": "As 2 próximas cartas da mesa foram queimadas fechadas"
       },
       "gag": {
         "name": "Mordaça",
         "desc": "Vai junto com a sua aposta, aumento ou pagamento: o valor da mesa vira o teto até o fim desta rodada, e ninguém aumenta acima dele.",
         "rule": "O valor da mesa é o teto desta rodada: só pagar ou desistir",
-        "up": "O teto vale até o fim da mão: nas rodadas seguintes, ninguém aposta nem aumenta acima dele."
+        "up": "O teto vale até o fim da mão: nas rodadas seguintes, ninguém aposta nem aumenta acima dele.",
+        "rule_plus": "A aposta da mesa é o teto até o fim da mão: ninguém aposta acima dela"
       },
       "xray": {
         "name": "Raio-X",
         "desc": "Você vê a próxima carta que vai sair na mesa.",
         "rule": "Quem jogou viu a próxima carta da mesa",
-        "up": "Vê as 2 próximas."
+        "up": "Vê as 2 próximas.",
+        "rule_plus": "Quem jogou viu as 2 próximas cartas da mesa"
       },
       "safety_net": {
         "name": "Rede",
         "desc": "Se você perder o showdown desta mão, metade do que você pôs no pote volta para você, antes da divisão. Desistir não ativa.",
         "rule": "Se perder o showdown, metade do que pôs volta",
-        "up": "Volta 3/4."
+        "up": "Volta 3/4.",
+        "rule_plus": "Se perder o showdown, 3/4 do que pôs volta"
       },
       "step_up": {
         "name": "Degrau",
         "desc": "No showdown, a sua combinação conta uma categoria acima (par vira dois pares, sequência vira flush…). Contra uma mão de verdade dessa categoria, a de verdade vence.",
         "rule": "No showdown, a mão de quem jogou sobe uma categoria",
-        "up": "Ganha também os empates na categoria nova."
+        "up": "Ganha também os empates na categoria nova.",
+        "rule_plus": "No showdown, a mão de quem jogou sobe uma categoria e ganha os empates"
       }
     },
     "chess": {
@@ -772,7 +782,10 @@
       "swapWhich": "Escolha a carta que sai",
       "swapOut": "{{card}} sai",
       "gagArmed": "Mordaça pronta: o seu pagamento ou aumento trava a mesa",
-      "gagKept": "Mordaça guardada"
+      "gagKept": "Mordaça guardada",
+      "wildWhich2": "Com {{card}}, qual mais?",
+      "keepWhich": "Qual das duas você fica?",
+      "keep": "Ficar com {{card}}"
     },
     "markers": {
       "D": "Botão",
@@ -911,7 +924,10 @@
         "locked": "Travou",
         "netBack": "Rede +{{amount}}",
         "stepped": "{{real}} › {{up}}",
-        "plus": "+{{amount}}"
+        "plus": "+{{amount}}",
+        "wildsOn": "Curingas {{card}}",
+        "swappedAll": "Trocou todas",
+        "lockedHand": "Travou a mão"
       },
       "hud": {
         "region": "Mesa de poker",
@@ -959,7 +975,8 @@
         "lockedBy": "Aumentar: travado pela Mordaça em {{amount}}",
         "capAt": "teto {{amount}}",
         "net": "Rede · <b>{{amount}}</b>",
-        "peeked": "{{name}} vê uma carta sua: {{card}}"
+        "peeked": "{{name}} vê uma carta sua: {{card}}",
+        "srSpiedAll": "As cartas de {{name}} são {{cards}}"
       },
       "gestures": {
         "drag": "Arraste para a mesa",

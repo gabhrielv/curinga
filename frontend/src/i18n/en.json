@@ -515,61 +515,71 @@
         "name": "Wild card",
         "desc": "Whoever played it picks a board card that counts as any card, for them alone, this hand.",
         "rule": "A board card turns wild for whoever played it",
-        "up": "Two wilds: pick two board cards."
+        "up": "Two wilds: pick two board cards.",
+        "rule_plus": "Two board cards are wild for whoever played it"
       },
       "inverted_hand": {
         "name": "Inverted hand",
         "desc": "At the showdown the weakest hand takes each pot.",
         "rule": "This hand, each pot goes to the weaker hand",
-        "up": "Lasts this hand and the next."
+        "up": "Lasts this hand and the next.",
+        "rule_plus": "This hand and the next, the weakest hand takes the pot"
       },
       "spy_card": {
         "name": "Spy card",
         "desc": "Whoever played it sees one of an opponent's cards this hand.",
         "rule": "Whoever played it sees another player's card",
-        "up": "See both of the opponent's cards."
+        "up": "See both of the opponent's cards.",
+        "rule_plus": "Whoever played it saw both of an opponent's cards"
       },
       "three_cards": {
         "name": "Three cards",
         "desc": "Whoever played it gets a third card this hand.",
         "rule": "Whoever played it gets a 3rd card",
-        "up": "See the next 2 cards of the deck and keep one."
+        "up": "See the next 2 cards of the deck and keep one.",
+        "rule_plus": "Whoever played it saw two cards of the deck and keeps one"
       },
       "swap": {
         "name": "Swap",
         "desc": "Swap one of your cards for the next one in the deck; the other stays.",
         "rule": "Whoever played it swapped a card of their hand for the deck's",
-        "up": "Swap both."
+        "up": "Swap both.",
+        "rule_plus": "Whoever played it swapped both cards for the deck's"
       },
       "burn": {
         "name": "Burn",
         "desc": "The next card that would go to the board is burned face down, and the one after comes out.",
         "rule": "The board's next card was burned face down",
-        "up": "Burn the next 2."
+        "up": "Burn the next 2.",
+        "rule_plus": "The next 2 board cards were burned face down"
       },
       "gag": {
         "name": "Gag",
         "desc": "Goes with your bet, raise or call: the table's bet becomes the cap until this betting round ends, and nobody raises above it.",
         "rule": "The table's bet is this round's cap: call or fold",
-        "up": "The cap holds until the hand ends: in later rounds nobody bets or raises above it."
+        "up": "The cap holds until the hand ends: in later rounds nobody bets or raises above it.",
+        "rule_plus": "The table's bet is the cap until the hand ends: nobody bets above it"
       },
       "xray": {
         "name": "X-ray",
         "desc": "You see the next card that will come out on the board.",
         "rule": "Whoever played it saw the board's next card",
-        "up": "See the next 2."
+        "up": "See the next 2.",
+        "rule_plus": "Whoever played it saw the next 2 board cards"
       },
       "safety_net": {
         "name": "Safety net",
         "desc": "If you lose this hand's showdown, half of what you put in the pot comes back to you, before the split. Folding does not trigger it.",
         "rule": "If they lose the showdown, half of what they put in comes back",
-        "up": "3/4 comes back."
+        "up": "3/4 comes back.",
+        "rule_plus": "If they lose the showdown, 3/4 of what they put in comes back"
       },
       "step_up": {
         "name": "Step up",
         "desc": "At the showdown your hand counts one category higher (a pair becomes two pair, a straight a flush…). Against a real hand of that category, the real one wins.",
         "rule": "At the showdown, the hand of whoever played it climbs one category",
-        "up": "Also wins the ties in the new category."
+        "up": "Also wins the ties in the new category.",
+        "rule_plus": "At the showdown their hand moves up one category and wins the ties"
       }
     },
     "chess": {
@@ -772,7 +782,10 @@
       "swapWhich": "Choose the card that goes",
       "swapOut": "{{card}} goes",
       "gagArmed": "Gag ready: your call or raise locks the table",
-      "gagKept": "Gag kept"
+      "gagKept": "Gag kept",
+      "wildWhich2": "With the {{card}}, which other?",
+      "keepWhich": "Which of the two do you keep?",
+      "keep": "Keep the {{card}}"
     },
     "markers": {
       "D": "Dealer button",
@@ -911,7 +924,10 @@
         "locked": "Locked",
         "netBack": "Safety net +{{amount}}",
         "stepped": "{{real}} › {{up}}",
-        "plus": "+{{amount}}"
+        "plus": "+{{amount}}",
+        "wildsOn": "Wilds {{card}}",
+        "swappedAll": "Swapped all",
+        "lockedHand": "Locked the hand"
       },
       "hud": {
         "region": "Poker table",
@@ -959,7 +975,8 @@
         "lockedBy": "Raise: locked by the Gag at {{amount}}",
         "capAt": "cap {{amount}}",
         "net": "Safety net · <b>{{amount}}</b>",
-        "peeked": "{{name}} sees a card of yours: {{card}}"
+        "peeked": "{{name}} sees a card of yours: {{card}}",
+        "srSpiedAll": "{{name}}'s cards are {{cards}}"
       },
       "gestures": {
         "drag": "Drag onto the felt",
