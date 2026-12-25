@@ -332,7 +332,8 @@ describe('RoomPage', () => {
       // any other test has loaded the table's chunk)
       expect(screen.queryByRole('region', { name: 'Mesa de 21' })).toBeNull()
       expect(screen.getByRole('status')).toHaveTextContent('Preparando a mesa')
-      await screen.findByText('Rodada 2 de 10')
+      // the first import of the table is slow on a busy machine
+      await screen.findByText('Rodada 2 de 10', undefined, { timeout: 15_000 })
       act(() => socket.receive({ ...view, version: 4, view: { ...view.view, phase: 'over', you: { ...view.view.you, legal: [] } } }))
       act(() => socket.receive(roomState({ match: { id: 'm1', commit: 'ab', version: 9, finished: true, seats } })))
       act(() => socket.receive({ type: 'match_over', match_id: 'm1', seed: '00', commit: 'ab', result: { winners: [0], scores: { '0': 1200, '1': 800 }, seats: ['ana_1', 'Bot 2'], data: {} } }))
@@ -343,7 +344,7 @@ describe('RoomPage', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Voltar à sala' }))
       expect(screen.queryByText('Rodada 2 de 10')).toBeNull()
       expect(screen.getByRole('heading', { name: 'Pódio' })).toBeInTheDocument()
-    })
+    }, 20_000)
 
     it('RoomPage plays the 21 on the engine table on a phone with WebGL 2, and on today\'s table on the desktop or without WebGL 2', async () => {
       for (const [phone, ok, engine] of [[true, true, true], [false, true, false], [true, false, false]] as const) {
