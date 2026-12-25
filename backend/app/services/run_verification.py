@@ -73,11 +73,12 @@ def _checked(
         raise WrongError("falta um passo no registro da run")
     stretches = _stretches(run, log)
     start = stretches[-1].first
-    if len(stretches) == 1:
-        state = RULES.start(run.creditor, run.ascension, run.infinite, run.seed)
-    else:
+    updated = log[start - 1].action.get("kind") == "update"  # or the run began under these rules
+    if updated:
         state = RULES.load(log[start - 1].action["state"], RUN_VERSION)
         start += 1
+    else:
+        state = RULES.start(run.creditor, run.ascension, run.infinite, run.seed)
     status, unchecked = "active", 0
     for step in log[start - 1 :]:
         if status != "active":
@@ -106,7 +107,7 @@ def _checked(
     if not same or status != run.status or result_of(state) != run.result:
         raise WrongError("o fim re-simulado da run não confere")
     message = "verificado"
-    if len(stretches) > 1:
+    if updated:
         message += f" a partir do passo {start}: o jogo foi atualizado no meio da run"
     if unchecked:
         fought = "1 luta jogada" if unchecked == 1 else f"{unchecked} lutas jogadas"
