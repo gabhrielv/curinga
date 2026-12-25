@@ -184,52 +184,72 @@
         "moving_target": {
           "name": "Limite móvel",
           "line1": "O limite da mesa",
-          "line2": "vira 19 ou 25"
+          "line2": "vira 19 ou 25",
+          "up1": "Escolha qualquer",
+          "up2": "limite, de 19 a 25"
         },
         "cursed_card": {
           "name": "Amaldiçoada",
           "line1": "A carta marcada",
-          "line2": "custa uma aposta"
+          "line2": "custa uma aposta",
+          "up1": "Se cair no dealer,",
+          "up2": "ganhe uma aposta"
         },
         "drunk_dealer": {
           "name": "Dealer bêbado",
           "line1": "Pede até 18",
-          "line2": "ou para no 15"
+          "line2": "ou para no 15",
+          "up1": "Nesta rodada",
+          "up2": "e na seguinte"
         },
         "bust_insurance": {
           "name": "Seguro",
           "line1": "Estourou? A carta",
-          "line2": "volta ao sapato"
+          "line2": "volta ao sapato",
+          "up1": "Vale duas vezes",
+          "up2": "nesta mão"
         },
         "gala_round": {
           "name": "Rodada de gala",
           "line1": "Se a mão vencer,",
-          "line2": "paga 2 para 1"
+          "line2": "paga 2 para 1",
+          "up1": "Se a mão vencer,",
+          "up2": "paga 3 para 1"
         },
         "white_flag": {
           "name": "Bandeira branca",
           "line1": "Rende a mão: meia",
-          "line2": "aposta volta"
+          "line2": "aposta volta",
+          "up1": "Rende a mão até",
+          "up2": "depois de pedir"
         },
         "free_split": {
           "name": "Divisão livre",
           "line1": "Divide quaisquer",
-          "line2": "duas, até 4 mãos"
+          "line2": "duas, até 4 mãos",
+          "up1": "O Ás dividido",
+          "up2": "joga normal"
         },
         "face_up": {
           "name": "Carta virada",
           "line1": "Você vê a carta",
-          "line2": "escondida"
+          "line2": "escondida",
+          "up1": "Mostra também a",
+          "up2": "próxima carta"
         },
         "five_card_rule": {
           "name": "Regra dos cinco",
           "line1": "5 cartas sem",
-          "line2": "estourar vencem"
+          "line2": "estourar vencem",
+          "up1": "5 cartas vencem",
+          "up2": "e pagam 2 para 1"
         },
         "joker": {
           "name": "Curinga",
           "line1": "A próxima carta",
-          "line2": "vale de 1 a 11"
+          "line2": "vale de 1 a 11",
+          "up1": "As 2 próximas",
+          "up2": "valem de 1 a 11"
         }
       },
       "act": {
@@ -810,52 +830,72 @@
         "spy_card": {
           "name": "Espiã",
           "line1": "Você vê uma carta",
-          "line2": "de um rival"
+          "line2": "de um rival",
+          "up1": "Você vê as duas",
+          "up2": "cartas do rival"
         },
         "wild_card": {
           "name": "Coringa",
           "line1": "Uma carta da mesa",
-          "line2": "vale qualquer carta"
+          "line2": "vale qualquer carta",
+          "up1": "Dois curingas",
+          "up2": "da mesa"
         },
         "inverted_hand": {
           "name": "Invertida",
           "line1": "O pote vai para",
-          "line2": "a mão mais fraca"
+          "line2": "a mão mais fraca",
+          "up1": "Nesta mão",
+          "up2": "e na seguinte"
         },
         "three_cards": {
           "name": "Três cartas",
           "line1": "Uma carta a mais",
-          "line2": "até o fim da mão"
+          "line2": "até o fim da mão",
+          "up1": "Vê as 2 próximas",
+          "up2": "e fica com uma"
         },
         "swap": {
           "name": "Troca",
           "line1": "Uma carta sua sai,",
-          "line2": "vem a do baralho"
+          "line2": "vem a do baralho",
+          "up1": "Troca as",
+          "up2": "duas cartas"
         },
         "burn": {
           "name": "Queima",
           "line1": "A próxima da mesa",
-          "line2": "é queimada fechada"
+          "line2": "é queimada fechada",
+          "up1": "Queima as",
+          "up2": "2 próximas"
         },
         "gag": {
           "name": "Mordaça",
           "line1": "Trave o valor",
-          "line2": "junto com a aposta"
+          "line2": "junto com a aposta",
+          "up1": "O teto vale",
+          "up2": "a mão toda"
         },
         "xray": {
           "name": "Raio-X",
           "line1": "Você vê a próxima",
-          "line2": "carta da mesa"
+          "line2": "carta da mesa",
+          "up1": "Você vê as",
+          "up2": "2 próximas"
         },
         "safety_net": {
           "name": "Rede",
           "line1": "Perdeu o showdown?",
-          "line2": "Metade volta"
+          "line2": "Metade volta",
+          "up1": "Perdeu?",
+          "up2": "3/4 voltam"
         },
         "step_up": {
           "name": "Degrau",
           "line1": "Sua mão sobe",
-          "line2": "uma categoria"
+          "line2": "uma categoria",
+          "up1": "Ganha também",
+          "up2": "os empates"
         }
       },
       "plate": {
@@ -2162,7 +2202,8 @@
         "step": "Passo {{n}} de 10",
         "owe": "Você deve",
         "said": "Passo {{n}} de 10. Você deve {{debt}}."
-      }
+      },
+      "improved": "Melhorada: {{up}}"
     }
   }
 }
