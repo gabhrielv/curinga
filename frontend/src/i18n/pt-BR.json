@@ -54,9 +54,18 @@
     "createRoom": "Criar sala",
     "createRoomHint": "Chame os amigos por link",
     "run": "Run solo",
-    "runSoon": "Em breve",
     "settings": "Configurações",
-    "game": "Jogo"
+    "game": "Jogo",
+    "runText": "Você joga devendo. Vença três bosses antes que a dívida passe do limite.",
+    "newRun": "Nova run",
+    "goOn": "Continuar a run",
+    "owe": "Você deve <b>{{debt}}</b> {{to}}, de {{limit}}.",
+    "where": "Ato {{act}}, andar {{floor}}.",
+    "whereBoss": "Ato {{act}}, na porta do boss.",
+    "another": "Abandonar e começar outra",
+    "sure": "Abandonar esta run?",
+    "sureText": "Ela conta como perdida.",
+    "yes": "Abandonar"
   },
   "settings": {
     "title": "Configurações",
@@ -2149,6 +2158,14 @@
         "unfair": "A seed NÃO confere com o compromisso",
         "again": "Dever de novo",
         "new": "Nova run"
+      },
+      "keep": {
+        "title": "Esta run fica neste navegador",
+        "text": "Com uma conta, você continua em outro aparelho. O que já fez vai junto.",
+        "no": "Agora não",
+        "keptTitle": "Run guardada",
+        "kept": "Entre com esta conta em qualquer aparelho para continuar.",
+        "back": "Voltar ao livro"
       }
     },
     "start": {
@@ -2246,7 +2263,8 @@
         "owe": "Você deve",
         "said": "Passo {{n}} de 10. Você deve {{debt}}."
       },
-      "improved": "Melhorada: {{up}}"
+      "improved": "Melhorada: {{up}}",
+      "see": "Ver a conta"
     }
   }
 }

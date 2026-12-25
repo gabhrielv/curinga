@@ -54,9 +54,18 @@
     "createRoom": "Create a room",
     "createRoomHint": "Invite friends with a link",
     "run": "Solo run",
-    "runSoon": "Coming soon",
     "settings": "Settings",
-    "game": "Game"
+    "game": "Game",
+    "runText": "You play in debt. Beat three bosses before the debt passes its limit.",
+    "newRun": "New run",
+    "goOn": "Continue the run",
+    "owe": "You owe <b>{{debt}}</b> {{to}}, of {{limit}}.",
+    "where": "Act {{act}}, floor {{floor}}.",
+    "whereBoss": "Act {{act}}, at the boss's door.",
+    "another": "Give up and start another",
+    "sure": "Give up this run?",
+    "sureText": "It counts as lost.",
+    "yes": "Give up"
   },
   "settings": {
     "title": "Settings",
@@ -2149,6 +2158,14 @@
         "unfair": "The seed does NOT match the commitment",
         "again": "Owe again",
         "new": "New run"
+      },
+      "keep": {
+        "title": "This run stays in this browser",
+        "text": "With an account you can go on from another device. What you have done comes along.",
+        "no": "Not now",
+        "keptTitle": "Run saved",
+        "kept": "Sign in with this account on any device to go on.",
+        "back": "Back to the ledger"
       }
     },
     "start": {
@@ -2246,7 +2263,8 @@
         "owe": "You owe",
         "said": "Step {{n}} of 10. You owe {{debt}}."
       },
-      "improved": "Improved: {{up}}"
+      "improved": "Improved: {{up}}",
+      "see": "See the account"
     }
   }
 }

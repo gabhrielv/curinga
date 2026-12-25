@@ -232,10 +232,10 @@ describe('the ledger\'s own pause', () => {
     await me.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Meus acordos' })).toBeNull())
     expect(screen.getByRole('dialog', { name: 'A run' })).toBeInTheDocument()
-    expect(line).toHaveFocus()
+    await waitFor(() => expect(line).toHaveFocus())
     await me.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.getByRole('button', { name: 'Pausa da run' })).toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Pausa da run' })).toHaveFocus())
   })
 
   it('keeps the focus on the paper', async () => {

@@ -90,3 +90,6 @@ export async function loadPause(creditor: string): Promise<void> {
   await Promise.all(['paper', 'slip', 'prom', 'seal-pause-plain', `pen-${creditor}`].map((name) => bring(url(name))))
 }
 export const penOf = (creditor: string) => url(`pen-${creditor}`)
+
+/** A creditor's closed ledger on their desk, for the hub. */
+export const ledgerOf = (creditor: string) => ({ desk: url(`desk-${creditor}`), cover: url(`cover-${creditor}`), emblem: url(`emblem-${creditor}`) })
