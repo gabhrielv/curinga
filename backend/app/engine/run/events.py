@@ -206,7 +206,7 @@ EVENTS: Mapping[str, Event] = {event.id: event for event in _ALL}
 
 
 def events_of(act: int) -> tuple[str, ...]:
-    return tuple(event.id for event in _ALL if act in event.acts)
+    return tuple(event.id for event in EVENTS.values() if act in event.acts)
 
 
 # ------------------------------------------------------------------ meeting one

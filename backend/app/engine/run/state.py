@@ -3,7 +3,7 @@ rules alone."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field, fields
 from enum import StrEnum
 from typing import Any, Literal
@@ -146,23 +146,35 @@ def to_json(state: RunState) -> dict[str, Any]:
     return data
 
 
+def _streams(data: Mapping[str, Any]) -> dict[str, RngState]:
+    return {
+        name: RngState(bytes.fromhex(key), counter, bytes.fromhex(buffer))
+        for name, (key, counter, buffer) in data.items()
+    }
+
+
+_FROM_JSON: Mapping[str, Callable[[Any], Any]] = {
+    "phase": RunPhase,
+    "stops": lambda stops: tuple(Stop(**{**_of(Stop, s), "to": tuple(s["to"])}) for s in stops),
+    "deals": lambda deals: tuple(Deal(**_of(Deal, deal)) for deal in deals),
+    "streams": _streams,
+    **dict.fromkeys(("path", "bosses", "styles_bought", "waiting", "complications", "off"), tuple),
+}
+
+
+def _of(kind: Any, data: Mapping[str, Any]) -> dict[str, Any]:
+    """The fields this version has. One the data lacks, saved before it existed, takes its default,
+    and one that is gone is ignored."""
+    return {f.name: data[f.name] for f in fields(kind) if f.name in data}
+
+
 def from_json(data: Mapping[str, Any]) -> RunState:
-    return RunState(
-        **{
-            **data,
-            "phase": RunPhase(data["phase"]),
-            "stops": tuple(Stop(**{**stop, "to": tuple(stop["to"])}) for stop in data["stops"]),
-            "deals": tuple(Deal(**deal) for deal in data["deals"]),
-            "streams": {
-                name: RngState(bytes.fromhex(key), counter, bytes.fromhex(buffer))
-                for name, (key, counter, buffer) in data["streams"].items()
-            },
-            **{
-                name: tuple(data[name])
-                for name in ("path", "bosses", "styles_bought", "waiting", "complications", "off")
-            },
-        }
-    )
+    mine = _of(RunState, data)
+    return RunState(**{name: _FROM_JSON.get(name, _same)(value) for name, value in mine.items()})
+
+
+def _same(value: Any) -> Any:
+    return value
 
 
 def action_to_json(action: RunAction) -> dict[str, Any]:

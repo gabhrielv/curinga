@@ -11,7 +11,7 @@ from typing import Any
 from app.engine.core.rng import Rng
 from app.engine.core.types import EngineError, Fact, Transition, View
 from app.engine.events.catalog import Rarity
-from app.engine.run import events, negotiation, view
+from app.engine.run import events, negotiation, updates, view
 from app.engine.run.ascension import changes, draw_complications, map_rules
 from app.engine.run.bosses import BOSSES
 from app.engine.run.creditors import CREDITORS
@@ -40,7 +40,16 @@ from app.engine.run.signed import (
     total,
     ways_on,
 )
-from app.engine.run.state import FIGHTS, FightReport, RunAction, RunPhase, RunState, Stop
+from app.engine.run.state import (
+    FIGHTS,
+    FightReport,
+    RunAction,
+    RunPhase,
+    RunState,
+    Stop,
+    from_json,
+)
+from app.engine.version import RUN_VERSION
 
 STREAMS = ("map", "rewards", "shop", "events", "deals", "fights", "infinite")
 ACTS = 3
@@ -81,6 +90,23 @@ class RunRules:
         if any(change.no_blessing for change in changes(run)):
             run = replace(run, phase=RunPhase.MAP)
         return _new_map(run)
+
+    def load(self, data: Mapping[str, Any], version: int) -> RunState:
+        """A saved run, whichever ``RUN_VERSION`` saved it. Under this one it is as it was; under
+        another, a contract about something that is gone leaves the desk, and one that was owed to
+        me is negotiated again."""
+        saved = from_json(data)
+        if version == RUN_VERSION:
+            return saved
+        run = updates.known(saved, STREAMS)
+        if not updates.outdated(saved):
+            return run
+        if run.phase is RunPhase.EVENT:
+            return _onward(run)
+        paper = run.paper
+        if paper["back"] != "shop" and not (paper["cost"] or paper["debt"] or paper["gives"]):
+            run = replace(run, deals_due=run.deals_due + 1)
+        return _put_away(run, signed_it=False)
 
     # ------------------------------------------------------------------ actions
     def parse_action(self, data: Mapping[str, Any]) -> RunAction:

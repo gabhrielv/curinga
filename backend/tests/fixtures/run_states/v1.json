@@ -1,0 +1,5266 @@
+{
+ "benefits": {
+  "abyss": "legendary",
+  "big_debtor": "rare",
+  "cash_desk": "rare",
+  "clean_name": "rare",
+  "collector": "rare",
+  "comeback": "common",
+  "consolation": "common",
+  "coupon": "common",
+  "couvert": "rare",
+  "creative_books": "legendary",
+  "deep_pocket": "common",
+  "encore": "legendary",
+  "final_stretch": "common",
+  "fine_taste": "rare",
+  "first_free": "rare",
+  "fresh_start": "legendary",
+  "good_bed": "common",
+  "halfway": "common",
+  "head_start": "common",
+  "interest": "rare",
+  "late_night": "rare",
+  "long_menu": "common",
+  "loyal_client": "rare",
+  "magnifier": "common",
+  "momentum": "rare",
+  "on_time": "common",
+  "running_tab": "common",
+  "second_look": "common",
+  "shop_window": "common",
+  "shortcut": "rare",
+  "small_change": "common",
+  "smooth_talk": "rare",
+  "straight_face": "common",
+  "stretched_credit": "common",
+  "strongbox": "rare",
+  "tear_up": "common",
+  "thick_skin": "rare",
+  "tight_rope": "rare",
+  "tip": "common",
+  "wide_step": "common"
+ },
+ "bosses": [
+  "baron",
+  "fortune_teller",
+  "grandmaster",
+  "gravedigger",
+  "ice_queen",
+  "illusionist",
+  "iron_dealer",
+  "landlady",
+  "magnate"
+ ],
+ "complications": [
+  "boss_cards",
+  "deal_off",
+  "dear_shop",
+  "early_elites",
+  "fewer_fichas",
+  "foe_cards",
+  "harder",
+  "limit",
+  "no_blessing",
+  "no_styles"
+ ],
+ "creditors": [
+  "agiota",
+  "banco",
+  "casa",
+  "sociedade"
+ ],
+ "events": [
+  "accountant",
+  "altar",
+  "blind_bet",
+  "collector",
+  "dice",
+  "drawer",
+  "fountain",
+  "inspector",
+  "loan",
+  "mirror",
+  "peddler",
+  "safe",
+  "tired_dealer",
+  "torn_map",
+  "wandering_teller"
+ ],
+ "journey": {
+  "actions": [
+   {
+    "index": 0,
+    "kind": "bless"
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "kind": "go",
+    "stop": "1-2"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "2-2"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "3-1"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "4-0"
+   },
+   {
+    "index": 0,
+    "kind": "choose"
+   },
+   {
+    "kind": "go",
+    "stop": "5-0"
+   },
+   {
+    "kind": "leave"
+   },
+   {
+    "kind": "go",
+    "stop": "6-1"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 5000,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "kind": "go",
+    "stop": "7-0"
+   },
+   {
+    "kind": "leave"
+   },
+   {
+    "kind": "go",
+    "stop": "8-0"
+   },
+   {
+    "kind": "leave"
+   },
+   {
+    "kind": "go",
+    "stop": "boss"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "index": 0,
+    "kind": "share"
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "kind": "go",
+    "stop": "1-2"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "2-3"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "lose",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "3-3"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 16000,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "4-2"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 9000,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "index": 0,
+    "kind": "benefit"
+   },
+   {
+    "kind": "sign"
+   },
+   {
+    "kind": "go",
+    "stop": "5-3"
+   },
+   {
+    "index": 1,
+    "kind": "choose"
+   },
+   {
+    "kind": "go",
+    "stop": "6-3"
+   },
+   {
+    "amount": 1000,
+    "kind": "pay"
+   },
+   {
+    "index": 2,
+    "kind": "buy"
+   },
+   {
+    "index": 1,
+    "kind": "price"
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "index": 2,
+    "kind": "buy"
+   },
+   {
+    "index": 0,
+    "kind": "price"
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "index": 1,
+    "kind": "buy"
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "index": 0,
+    "kind": "buy"
+   },
+   {
+    "index": 1,
+    "kind": "price"
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "index": 1,
+    "kind": "buy"
+   },
+   {
+    "index": 0,
+    "kind": "price"
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "amount": 1000,
+    "kind": "pay"
+   },
+   {
+    "index": 0,
+    "kind": "buy"
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "index": 2,
+    "kind": "buy"
+   },
+   {
+    "index": 0,
+    "kind": "price"
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "index": 1,
+    "kind": "buy"
+   },
+   {
+    "index": 1,
+    "kind": "price"
+   },
+   {
+    "kind": "sign"
+   },
+   {
+    "amount": 2000,
+    "kind": "pay"
+   },
+   {
+    "deal": 2,
+    "kind": "strip"
+   },
+   {
+    "index": 0,
+    "kind": "buy"
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "index": 0,
+    "kind": "buy"
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "kind": "leave"
+   },
+   {
+    "kind": "go",
+    "stop": "7-2"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "8-3"
+   },
+   {
+    "kind": "leave"
+   },
+   {
+    "kind": "go",
+    "stop": "boss"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "index": 0,
+    "kind": "share"
+   },
+   {
+    "kind": "decline"
+   },
+   {
+    "kind": "go",
+    "stop": "1-1"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "2-2"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "3-1"
+   },
+   {
+    "index": 0,
+    "kind": "choose"
+   },
+   {
+    "kind": "go",
+    "stop": "4-2"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "5-1"
+   },
+   {
+    "kind": "leave"
+   },
+   {
+    "kind": "go",
+    "stop": "6-1"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "7-2"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   },
+   {
+    "kind": "go",
+    "stop": "8-1"
+   },
+   {
+    "deal": 2,
+    "kind": "style",
+    "style": "aside"
+   },
+   {
+    "kind": "leave"
+   },
+   {
+    "kind": "go",
+    "stop": "boss"
+   },
+   {
+    "kind": "fight_over",
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 70000,
+     "loyal": null,
+     "purse": null,
+     "result": "win",
+     "steps": 5
+    }
+   }
+  ],
+  "begun": 17,
+  "end": {
+   "act": 3,
+   "ascension": 5,
+   "asked": 0,
+   "attempt": 0,
+   "bosses": [
+    "gravedigger",
+    "ice_queen",
+    "illusionist"
+   ],
+   "complications": [],
+   "creditor": "banco",
+   "deals": [
+    {
+     "benefit": "magnifier",
+     "bought": false,
+     "price": null,
+     "style": null,
+     "uid": 1
+    },
+    {
+     "benefit": "comeback",
+     "bought": true,
+     "price": null,
+     "style": "aside",
+     "uid": 2
+    }
+   ],
+   "deals_due": 0,
+   "debt": 0,
+   "defeats_in_act": 0,
+   "fichas": 90400,
+   "infinite": 0,
+   "limit_bonus": 0,
+   "loyal": 0,
+   "next_uid": 3,
+   "off": [],
+   "paper": {},
+   "path": [
+    "1-1",
+    "2-2",
+    "3-1",
+    "4-2",
+    "5-1",
+    "6-1",
+    "7-2",
+    "8-1",
+    "boss"
+   ],
+   "phase": "over",
+   "read_act": 0,
+   "replays_used": 0,
+   "settled": {
+    "after": 0,
+    "asked": 2,
+    "debt": 0,
+    "fichas": 0,
+    "lines": [
+     {
+      "amount": 0,
+      "fichas": 0,
+      "kind": "wiped"
+     }
+    ],
+    "result": "win",
+    "steps": 5,
+    "stop": "boss"
+   },
+   "shortcuts_used": 0,
+   "steps": 0,
+   "stops": [
+    {
+     "column": 0,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "1-0",
+     "kind": "fight",
+     "to": [
+      "2-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "chess",
+     "id": "1-1",
+     "kind": "fight",
+     "to": [
+      "2-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 1,
+     "foe": 2,
+     "game": "poker",
+     "id": "1-3",
+     "kind": "fight",
+     "to": [
+      "2-3"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 2,
+     "foe": 2,
+     "game": "poker",
+     "id": "2-1",
+     "kind": "fight",
+     "to": [
+      "3-0",
+      "3-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 2,
+     "foe": 0,
+     "game": "chess",
+     "id": "2-2",
+     "kind": "fight",
+     "to": [
+      "3-1",
+      "3-3"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 2,
+     "foe": 2,
+     "game": "poker",
+     "id": "2-3",
+     "kind": "fight",
+     "to": [
+      "3-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 3,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "3-0",
+     "kind": "fight",
+     "to": [
+      "4-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "dice",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-1",
+     "kind": "event",
+     "to": [
+      "4-1",
+      "4-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": "blind_bet",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-3",
+     "kind": "event",
+     "to": [
+      "4-2",
+      "4-3"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "altar",
+     "floor": 4,
+     "foe": 0,
+     "game": null,
+     "id": "4-1",
+     "kind": "event",
+     "to": [
+      "5-0",
+      "5-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 4,
+     "foe": 2,
+     "game": "poker",
+     "id": "4-2",
+     "kind": "fight",
+     "to": [
+      "5-1",
+      "5-3"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": null,
+     "id": "4-3",
+     "kind": "shop",
+     "to": [
+      "5-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 5,
+     "foe": 1,
+     "game": "poker",
+     "id": "5-0",
+     "kind": "elite",
+     "to": [
+      "6-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-1",
+     "kind": "shop",
+     "to": [
+      "6-0",
+      "6-1"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 5,
+     "foe": 2,
+     "game": "poker",
+     "id": "5-3",
+     "kind": "fight",
+     "to": [
+      "6-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": "drawer",
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-0",
+     "kind": "event",
+     "to": [
+      "7-0",
+      "7-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 6,
+     "foe": 0,
+     "game": "poker",
+     "id": "6-1",
+     "kind": "fight",
+     "to": [
+      "7-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 6,
+     "foe": 0,
+     "game": "chess",
+     "id": "6-3",
+     "kind": "fight",
+     "to": [
+      "7-2",
+      "7-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": "accountant",
+     "floor": 7,
+     "foe": 0,
+     "game": null,
+     "id": "7-0",
+     "kind": "event",
+     "to": [
+      "8-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 7,
+     "foe": 1,
+     "game": "chess",
+     "id": "7-1",
+     "kind": "fight",
+     "to": [
+      "8-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "poker",
+     "id": "7-2",
+     "kind": "fight",
+     "to": [
+      "8-1"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 7,
+     "foe": 0,
+     "game": null,
+     "id": "7-3",
+     "kind": "shop",
+     "to": [
+      "8-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-0",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-1",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-3",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 9,
+     "foe": 0,
+     "game": null,
+     "id": "boss",
+     "kind": "boss",
+     "to": []
+    }
+   ],
+   "streams": {
+    "deals": [
+     "49e406ddafb2118b3e424d8c26321a0d23c6755bb8647015a53520300235905c",
+     5,
+     "f94e5447c5f5014b"
+    ],
+    "events": [
+     "7e06a79e15a1277fd524f371a4aab075a1115fe73001a645351d60383b157eac",
+     1,
+     "b61b651f76812f9114379ef6d0ecd8b7d43a678ef277e4a37892e260"
+    ],
+    "fights": [
+     "e20288515336ae755f0ecfc5ea6e0fc3625ecd3d532e5bba18cb88771c2f1bbd",
+     1,
+     "793c7e9d38cce315109347d4fbf8b5eee7ff39c0"
+    ],
+    "infinite": [
+     "2f46fffda29758ea5b63a101ea7e6e5f0d64f99ca837980182cb09f4472f8b6d",
+     1,
+     "84667cd558ee14f49030981ecd2ad0e851b27b2df1f7388123be47d6"
+    ],
+    "map": [
+     "b046ca0725d1ff3f4f605c8d3ecba0583a6b00faecd8ba4fed8b7c345267ec05",
+     49,
+     "14e406477f7bd82789188bdf6b3c78b3a50a0819"
+    ],
+    "rewards": [
+     "1db97dfbd9b9250a63a14d1949d0593bd4b0936e6743915cd9d2e444744bfbb8",
+     2,
+     "0c2bae12d6e5fd4c71357c1c"
+    ],
+    "shop": [
+     "63055e9ea8d96e13332a3c25d403e093a8abe8da7ca6cbdfa2f863b22238d886",
+     3,
+     ""
+    ]
+   },
+   "styles_bought": [
+    "aside"
+   ],
+   "waiting": [],
+   "won": true
+  }
+ },
+ "prices": [
+  "act_2000",
+  "boss_2000",
+  "break_3000",
+  "card_1_dearer",
+  "card_3_dearer",
+  "card_5_dearer",
+  "cards_left",
+  "event_500",
+  "fewer_rares",
+  "fight_500",
+  "first_common",
+  "limit_1500",
+  "loss_2000",
+  "loss_elite_4000",
+  "loss_shop",
+  "middle_steps",
+  "rest_2000",
+  "shop_10",
+  "shop_fewer",
+  "step_10_nothing",
+  "step_1_nothing",
+  "styles_2000",
+  "win_1000",
+  "win_elite_2000",
+  "win_unasked_1500"
+ ],
+ "states": {
+  "blessing": {
+   "act": 1,
+   "ascension": 0,
+   "asked": 0,
+   "attempt": 0,
+   "bosses": [
+    "iron_dealer",
+    "ice_queen",
+    "grandmaster"
+   ],
+   "complications": [],
+   "creditor": "casa",
+   "deals": [],
+   "deals_due": 0,
+   "debt": 0,
+   "defeats_in_act": 0,
+   "fichas": 5000,
+   "infinite": 0,
+   "limit_bonus": 0,
+   "loyal": 0,
+   "next_uid": 1,
+   "off": [],
+   "paper": {},
+   "path": [],
+   "phase": "blessing",
+   "read_act": 0,
+   "replays_used": 0,
+   "settled": {},
+   "shortcuts_used": 0,
+   "steps": 0,
+   "stops": [
+    {
+     "column": 0,
+     "event": null,
+     "floor": 1,
+     "foe": 1,
+     "game": "chess",
+     "id": "1-0",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 1,
+     "foe": 2,
+     "game": "chess",
+     "id": "1-1",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "chess",
+     "id": "1-2",
+     "kind": "fight",
+     "to": [
+      "2-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "2-0",
+     "kind": "fight",
+     "to": [
+      "3-0",
+      "3-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "poker",
+     "id": "2-2",
+     "kind": "fight",
+     "to": [
+      "3-1",
+      "3-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 3,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "3-0",
+     "kind": "fight",
+     "to": [
+      "4-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "peddler",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-1",
+     "kind": "event",
+     "to": [
+      "4-0",
+      "4-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "dice",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-2",
+     "kind": "event",
+     "to": [
+      "4-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "4-0",
+     "kind": "elite",
+     "to": [
+      "5-0",
+      "5-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "poker",
+     "id": "4-2",
+     "kind": "fight",
+     "to": [
+      "5-1"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 4,
+     "foe": 2,
+     "game": "chess",
+     "id": "4-3",
+     "kind": "fight",
+     "to": [
+      "5-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": "drawer",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-0",
+     "kind": "event",
+     "to": [
+      "6-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "torn_map",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-1",
+     "kind": "event",
+     "to": [
+      "6-1",
+      "6-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-2",
+     "kind": "rest",
+     "to": [
+      "6-2"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 6,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "6-1",
+     "kind": "elite",
+     "to": [
+      "7-0",
+      "7-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "wandering_teller",
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-2",
+     "kind": "event",
+     "to": [
+      "7-1",
+      "7-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 7,
+     "foe": 0,
+     "game": null,
+     "id": "7-0",
+     "kind": "shop",
+     "to": [
+      "8-0",
+      "8-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "poker",
+     "id": "7-1",
+     "kind": "fight",
+     "to": [
+      "8-1",
+      "8-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "chess",
+     "id": "7-2",
+     "kind": "fight",
+     "to": [
+      "8-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-0",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-1",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-2",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 9,
+     "foe": 0,
+     "game": null,
+     "id": "boss",
+     "kind": "boss",
+     "to": []
+    }
+   ],
+   "streams": {
+    "deals": [
+     "8f71af2bceb7fa5bef084ffe78ad47f4317299cc7f3ac0d8253f36dfa01cc6de",
+     0,
+     ""
+    ],
+    "events": [
+     "0bf8903453c02099c93fe5f080096d0fa3b555fce8e6122679215bac2caeea65",
+     0,
+     ""
+    ],
+    "fights": [
+     "c9806218733ed113a750c9b5b7797e9e159545aa461c2b87cdf53ef2a15045b1",
+     1,
+     "39c087fd979ac8a57c1a557dd17efd87719c8275"
+    ],
+    "infinite": [
+     "fa6ee1b16c7ab4bef2b500d80f829dc1e82c46b6309c441357444310e77386c7",
+     0,
+     ""
+    ],
+    "map": [
+     "0af0af9e5ff4cf72e11e2292742796ce98cfd77afb5abf0e094ad0ea4cc9a9a2",
+     24,
+     "a8f98ee7377b6d2c68e4fb9e"
+    ],
+    "rewards": [
+     "7333166d4241fbbfea38ea182f39c53f298ab55bf1d4d7aa98c17bff5fcbfaa1",
+     0,
+     ""
+    ],
+    "shop": [
+     "e83c94008356db796d485d50288482aa1f3249595ec9e0de4029bc1312462eec",
+     0,
+     ""
+    ]
+   },
+   "styles_bought": [],
+   "waiting": [],
+   "won": false
+  },
+  "deal": {
+   "act": 1,
+   "ascension": 0,
+   "asked": 0,
+   "attempt": 0,
+   "bosses": [
+    "iron_dealer",
+    "landlady",
+    "grandmaster"
+   ],
+   "complications": [],
+   "creditor": "casa",
+   "deals": [],
+   "deals_due": 0,
+   "debt": 0,
+   "defeats_in_act": 3,
+   "fichas": 25000,
+   "infinite": 0,
+   "limit_bonus": 5000,
+   "loyal": 0,
+   "next_uid": 1,
+   "off": [],
+   "paper": {
+    "back": "act",
+    "benefit": null,
+    "cost": 0,
+    "debt": 0,
+    "free": false,
+    "gives": null,
+    "offers": [
+     "late_night",
+     "fresh_start",
+     "interest"
+    ],
+    "price": null,
+    "prices": null
+   },
+   "path": [
+    "1-2",
+    "2-2",
+    "3-2",
+    "4-3",
+    "5-2",
+    "6-2",
+    "7-1",
+    "8-2",
+    "boss"
+   ],
+   "phase": "deal",
+   "read_act": 0,
+   "replays_used": 0,
+   "settled": {
+    "after": 0,
+    "asked": 2,
+    "debt": 0,
+    "fichas": 0,
+    "lines": [
+     {
+      "amount": 0,
+      "fichas": 0,
+      "kind": "wiped"
+     }
+    ],
+    "result": "win",
+    "steps": 5,
+    "stop": "boss"
+   },
+   "shortcuts_used": 0,
+   "steps": 0,
+   "stops": [
+    {
+     "column": 0,
+     "event": null,
+     "floor": 1,
+     "foe": 1,
+     "game": "chess",
+     "id": "1-0",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 1,
+     "foe": 2,
+     "game": "chess",
+     "id": "1-1",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "chess",
+     "id": "1-2",
+     "kind": "fight",
+     "to": [
+      "2-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "2-0",
+     "kind": "fight",
+     "to": [
+      "3-0",
+      "3-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "poker",
+     "id": "2-2",
+     "kind": "fight",
+     "to": [
+      "3-1",
+      "3-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 3,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "3-0",
+     "kind": "fight",
+     "to": [
+      "4-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "peddler",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-1",
+     "kind": "event",
+     "to": [
+      "4-0",
+      "4-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "dice",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-2",
+     "kind": "event",
+     "to": [
+      "4-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "4-0",
+     "kind": "elite",
+     "to": [
+      "5-0",
+      "5-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "poker",
+     "id": "4-2",
+     "kind": "fight",
+     "to": [
+      "5-1"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 4,
+     "foe": 2,
+     "game": "chess",
+     "id": "4-3",
+     "kind": "fight",
+     "to": [
+      "5-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": "drawer",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-0",
+     "kind": "event",
+     "to": [
+      "6-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "torn_map",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-1",
+     "kind": "event",
+     "to": [
+      "6-1",
+      "6-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-2",
+     "kind": "rest",
+     "to": [
+      "6-2"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 6,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "6-1",
+     "kind": "elite",
+     "to": [
+      "7-0",
+      "7-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "wandering_teller",
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-2",
+     "kind": "event",
+     "to": [
+      "7-1",
+      "7-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 7,
+     "foe": 0,
+     "game": null,
+     "id": "7-0",
+     "kind": "shop",
+     "to": [
+      "8-0",
+      "8-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "poker",
+     "id": "7-1",
+     "kind": "fight",
+     "to": [
+      "8-1",
+      "8-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "chess",
+     "id": "7-2",
+     "kind": "fight",
+     "to": [
+      "8-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-0",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-1",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-2",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 9,
+     "foe": 0,
+     "game": null,
+     "id": "boss",
+     "kind": "boss",
+     "to": []
+    }
+   ],
+   "streams": {
+    "deals": [
+     "8f71af2bceb7fa5bef084ffe78ad47f4317299cc7f3ac0d8253f36dfa01cc6de",
+     1,
+     "0213e6a81d06690d"
+    ],
+    "events": [
+     "0bf8903453c02099c93fe5f080096d0fa3b555fce8e6122679215bac2caeea65",
+     1,
+     "684acb240a49b1746e139c89a8230af538f23a2caab945586a500bd7"
+    ],
+    "fights": [
+     "c9806218733ed113a750c9b5b7797e9e159545aa461c2b87cdf53ef2a15045b1",
+     1,
+     "39c087fd979ac8a57c1a557dd17efd87719c8275"
+    ],
+    "infinite": [
+     "fa6ee1b16c7ab4bef2b500d80f829dc1e82c46b6309c441357444310e77386c7",
+     0,
+     ""
+    ],
+    "map": [
+     "0af0af9e5ff4cf72e11e2292742796ce98cfd77afb5abf0e094ad0ea4cc9a9a2",
+     24,
+     "a8f98ee7377b6d2c68e4fb9e"
+    ],
+    "rewards": [
+     "7333166d4241fbbfea38ea182f39c53f298ab55bf1d4d7aa98c17bff5fcbfaa1",
+     1,
+     "4a1fef8ce10ac68887d5435e50e94ffef0d48cc2f744fe9b2d4d2547"
+    ],
+    "shop": [
+     "e83c94008356db796d485d50288482aa1f3249595ec9e0de4029bc1312462eec",
+     0,
+     ""
+    ]
+   },
+   "styles_bought": [],
+   "waiting": [],
+   "won": false
+  },
+  "deals": {
+   "act": 3,
+   "ascension": 10,
+   "asked": 0,
+   "attempt": 0,
+   "bosses": [
+    "fortune_teller",
+    "ice_queen",
+    "grandmaster"
+   ],
+   "complications": [
+    "early_elites"
+   ],
+   "creditor": "agiota",
+   "deals": [
+    {
+     "benefit": "coupon",
+     "bought": true,
+     "price": null,
+     "style": "cash",
+     "uid": 1
+    },
+    {
+     "benefit": "strongbox",
+     "bought": false,
+     "price": null,
+     "style": null,
+     "uid": 2
+    },
+    {
+     "benefit": "second_look",
+     "bought": false,
+     "price": null,
+     "style": "cash",
+     "uid": 3
+    }
+   ],
+   "deals_due": 0,
+   "debt": 37000,
+   "defeats_in_act": 2,
+   "fichas": 28900,
+   "infinite": 1,
+   "limit_bonus": 0,
+   "loyal": 0,
+   "next_uid": 4,
+   "off": [],
+   "paper": {
+    "stock": [
+     {
+      "benefit": "first_free",
+      "prices": null,
+      "sold": false
+     },
+     {
+      "benefit": "second_look",
+      "prices": null,
+      "sold": true
+     }
+    ],
+    "stripped": true
+   },
+   "path": [
+    "1-0",
+    "2-0",
+    "3-1",
+    "4-0"
+   ],
+   "phase": "shop",
+   "read_act": 0,
+   "replays_used": 0,
+   "settled": {},
+   "shortcuts_used": 0,
+   "steps": 0,
+   "stops": [
+    {
+     "column": 0,
+     "event": null,
+     "floor": 1,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "1-0",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 1,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "1-1",
+     "kind": "fight",
+     "to": [
+      "2-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 1,
+     "foe": 1,
+     "game": "chess",
+     "id": "1-2",
+     "kind": "fight",
+     "to": [
+      "2-1",
+      "2-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "1-3",
+     "kind": "fight",
+     "to": [
+      "2-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "poker",
+     "id": "2-0",
+     "kind": "elite",
+     "to": [
+      "3-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "chess",
+     "id": "2-1",
+     "kind": "elite",
+     "to": [
+      "3-1",
+      "3-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 2,
+     "foe": 0,
+     "game": "chess",
+     "id": "2-2",
+     "kind": "fight",
+     "to": [
+      "3-2",
+      "3-3"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 3,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "3-1",
+     "kind": "fight",
+     "to": [
+      "4-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 3,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "3-2",
+     "kind": "fight",
+     "to": [
+      "4-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 3,
+     "foe": 1,
+     "game": "poker",
+     "id": "3-3",
+     "kind": "elite",
+     "to": [
+      "4-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": null,
+     "id": "4-0",
+     "kind": "shop",
+     "to": [
+      "5-0",
+      "5-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 4,
+     "foe": 2,
+     "game": "poker",
+     "id": "4-2",
+     "kind": "fight",
+     "to": [
+      "5-1",
+      "5-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": "accountant",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-0",
+     "kind": "event",
+     "to": [
+      "6-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 5,
+     "foe": 1,
+     "game": "poker",
+     "id": "5-1",
+     "kind": "fight",
+     "to": [
+      "6-1",
+      "6-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": "poker",
+     "id": "5-3",
+     "kind": "fight",
+     "to": [
+      "6-3"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 6,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "6-1",
+     "kind": "fight",
+     "to": [
+      "7-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 6,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "6-2",
+     "kind": "fight",
+     "to": [
+      "7-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 6,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "6-3",
+     "kind": "fight",
+     "to": [
+      "7-2",
+      "7-3"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 7,
+     "foe": 1,
+     "game": "chess",
+     "id": "7-2",
+     "kind": "fight",
+     "to": [
+      "8-1",
+      "8-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": "torn_map",
+     "floor": 7,
+     "foe": 0,
+     "game": null,
+     "id": "7-3",
+     "kind": "event",
+     "to": [
+      "8-3"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-1",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-2",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-3",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 9,
+     "foe": 0,
+     "game": null,
+     "id": "boss",
+     "kind": "boss",
+     "to": []
+    }
+   ],
+   "streams": {
+    "deals": [
+     "707c05b86e0937e345de838119ff47d17489080599d18a2a5bd464586a414bd0",
+     4,
+     "e676fe6b59deb4cc25ffc6eee51da35cd5b03367"
+    ],
+    "events": [
+     "93556218623371e40eae8033c85fc4d5c644d87046f10a88a1c00c1a7de533c6",
+     0,
+     ""
+    ],
+    "fights": [
+     "98b48476bc0a78f6ad9514a454a1f23589c9b3392753c9412c3fc550637c014d",
+     1,
+     "cff490fab4118a004f8e2923a1cfd00edd2bfb37"
+    ],
+    "infinite": [
+     "1e85e9ca7cacedaa88f5c7f100518c3f9a61dfc32d360d750ea6e58895e11e17",
+     2,
+     "1e4aeb0eabdf8c51db291921ec9bd88f1b3e448ac1401589b82d16a7"
+    ],
+    "map": [
+     "f5b56a3821deaf60d34c35957663e4baf5ff027ae3ca79c0b23dd4e63fd459e5",
+     50,
+     "aee29fa36b81b7388791f0d00f4be9ad224fa21995cb4d128eea9a66"
+    ],
+    "rewards": [
+     "baabe42aba1e0885e681a137f1768f9e682792b48feef5aa5b0c219a1b1dbb2c",
+     1,
+     "9dd45695"
+    ],
+    "shop": [
+     "7e8de728a04d693db502adf2c8e260b6d2d38e36d2c29e0712100673fbc47d4b",
+     1,
+     ""
+    ]
+   },
+   "styles_bought": [
+    "cash"
+   ],
+   "waiting": [],
+   "won": false
+  },
+  "event": {
+   "act": 1,
+   "ascension": 0,
+   "asked": 0,
+   "attempt": 0,
+   "bosses": [
+    "iron_dealer",
+    "ice_queen",
+    "grandmaster"
+   ],
+   "complications": [],
+   "creditor": "casa",
+   "deals": [],
+   "deals_due": 0,
+   "debt": 2000,
+   "defeats_in_act": 1,
+   "fichas": 10000,
+   "infinite": 0,
+   "limit_bonus": 5000,
+   "loyal": 0,
+   "next_uid": 1,
+   "off": [],
+   "paper": {
+    "event": "dice"
+   },
+   "path": [
+    "1-2",
+    "2-2",
+    "3-2"
+   ],
+   "phase": "event",
+   "read_act": 0,
+   "replays_used": 0,
+   "settled": {},
+   "shortcuts_used": 0,
+   "steps": 0,
+   "stops": [
+    {
+     "column": 0,
+     "event": null,
+     "floor": 1,
+     "foe": 1,
+     "game": "chess",
+     "id": "1-0",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 1,
+     "foe": 2,
+     "game": "chess",
+     "id": "1-1",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "chess",
+     "id": "1-2",
+     "kind": "fight",
+     "to": [
+      "2-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "2-0",
+     "kind": "fight",
+     "to": [
+      "3-0",
+      "3-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "poker",
+     "id": "2-2",
+     "kind": "fight",
+     "to": [
+      "3-1",
+      "3-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 3,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "3-0",
+     "kind": "fight",
+     "to": [
+      "4-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "peddler",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-1",
+     "kind": "event",
+     "to": [
+      "4-0",
+      "4-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "dice",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-2",
+     "kind": "event",
+     "to": [
+      "4-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "4-0",
+     "kind": "elite",
+     "to": [
+      "5-0",
+      "5-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "poker",
+     "id": "4-2",
+     "kind": "fight",
+     "to": [
+      "5-1"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 4,
+     "foe": 2,
+     "game": "chess",
+     "id": "4-3",
+     "kind": "fight",
+     "to": [
+      "5-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": "drawer",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-0",
+     "kind": "event",
+     "to": [
+      "6-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "torn_map",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-1",
+     "kind": "event",
+     "to": [
+      "6-1",
+      "6-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-2",
+     "kind": "rest",
+     "to": [
+      "6-2"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 6,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "6-1",
+     "kind": "elite",
+     "to": [
+      "7-0",
+      "7-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "wandering_teller",
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-2",
+     "kind": "event",
+     "to": [
+      "7-1",
+      "7-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 7,
+     "foe": 0,
+     "game": null,
+     "id": "7-0",
+     "kind": "shop",
+     "to": [
+      "8-0",
+      "8-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "poker",
+     "id": "7-1",
+     "kind": "fight",
+     "to": [
+      "8-1",
+      "8-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "chess",
+     "id": "7-2",
+     "kind": "fight",
+     "to": [
+      "8-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-0",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-1",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-2",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 9,
+     "foe": 0,
+     "game": null,
+     "id": "boss",
+     "kind": "boss",
+     "to": []
+    }
+   ],
+   "streams": {
+    "deals": [
+     "8f71af2bceb7fa5bef084ffe78ad47f4317299cc7f3ac0d8253f36dfa01cc6de",
+     0,
+     ""
+    ],
+    "events": [
+     "0bf8903453c02099c93fe5f080096d0fa3b555fce8e6122679215bac2caeea65",
+     0,
+     ""
+    ],
+    "fights": [
+     "c9806218733ed113a750c9b5b7797e9e159545aa461c2b87cdf53ef2a15045b1",
+     1,
+     "39c087fd979ac8a57c1a557dd17efd87719c8275"
+    ],
+    "infinite": [
+     "fa6ee1b16c7ab4bef2b500d80f829dc1e82c46b6309c441357444310e77386c7",
+     0,
+     ""
+    ],
+    "map": [
+     "0af0af9e5ff4cf72e11e2292742796ce98cfd77afb5abf0e094ad0ea4cc9a9a2",
+     24,
+     "a8f98ee7377b6d2c68e4fb9e"
+    ],
+    "rewards": [
+     "7333166d4241fbbfea38ea182f39c53f298ab55bf1d4d7aa98c17bff5fcbfaa1",
+     1,
+     "4a1fef8ce10ac68887d5435e50e94ffef0d48cc2f744fe9b2d4d2547"
+    ],
+    "shop": [
+     "e83c94008356db796d485d50288482aa1f3249595ec9e0de4029bc1312462eec",
+     0,
+     ""
+    ]
+   },
+   "styles_bought": [],
+   "waiting": [],
+   "won": false
+  },
+  "fight": {
+   "act": 1,
+   "ascension": 0,
+   "asked": 0,
+   "attempt": 0,
+   "bosses": [
+    "iron_dealer",
+    "ice_queen",
+    "grandmaster"
+   ],
+   "complications": [],
+   "creditor": "casa",
+   "deals": [],
+   "deals_due": 0,
+   "debt": 0,
+   "defeats_in_act": 0,
+   "fichas": 5000,
+   "infinite": 0,
+   "limit_bonus": 5000,
+   "loyal": 0,
+   "next_uid": 1,
+   "off": [],
+   "paper": {},
+   "path": [
+    "1-2"
+   ],
+   "phase": "fight",
+   "read_act": 0,
+   "replays_used": 0,
+   "settled": {},
+   "shortcuts_used": 0,
+   "steps": 0,
+   "stops": [
+    {
+     "column": 0,
+     "event": null,
+     "floor": 1,
+     "foe": 1,
+     "game": "chess",
+     "id": "1-0",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 1,
+     "foe": 2,
+     "game": "chess",
+     "id": "1-1",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "chess",
+     "id": "1-2",
+     "kind": "fight",
+     "to": [
+      "2-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "2-0",
+     "kind": "fight",
+     "to": [
+      "3-0",
+      "3-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "poker",
+     "id": "2-2",
+     "kind": "fight",
+     "to": [
+      "3-1",
+      "3-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 3,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "3-0",
+     "kind": "fight",
+     "to": [
+      "4-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "peddler",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-1",
+     "kind": "event",
+     "to": [
+      "4-0",
+      "4-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "dice",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-2",
+     "kind": "event",
+     "to": [
+      "4-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "4-0",
+     "kind": "elite",
+     "to": [
+      "5-0",
+      "5-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "poker",
+     "id": "4-2",
+     "kind": "fight",
+     "to": [
+      "5-1"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 4,
+     "foe": 2,
+     "game": "chess",
+     "id": "4-3",
+     "kind": "fight",
+     "to": [
+      "5-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": "drawer",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-0",
+     "kind": "event",
+     "to": [
+      "6-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "torn_map",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-1",
+     "kind": "event",
+     "to": [
+      "6-1",
+      "6-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-2",
+     "kind": "rest",
+     "to": [
+      "6-2"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 6,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "6-1",
+     "kind": "elite",
+     "to": [
+      "7-0",
+      "7-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "wandering_teller",
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-2",
+     "kind": "event",
+     "to": [
+      "7-1",
+      "7-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 7,
+     "foe": 0,
+     "game": null,
+     "id": "7-0",
+     "kind": "shop",
+     "to": [
+      "8-0",
+      "8-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "poker",
+     "id": "7-1",
+     "kind": "fight",
+     "to": [
+      "8-1",
+      "8-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "chess",
+     "id": "7-2",
+     "kind": "fight",
+     "to": [
+      "8-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-0",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-1",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-2",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 9,
+     "foe": 0,
+     "game": null,
+     "id": "boss",
+     "kind": "boss",
+     "to": []
+    }
+   ],
+   "streams": {
+    "deals": [
+     "8f71af2bceb7fa5bef084ffe78ad47f4317299cc7f3ac0d8253f36dfa01cc6de",
+     0,
+     ""
+    ],
+    "events": [
+     "0bf8903453c02099c93fe5f080096d0fa3b555fce8e6122679215bac2caeea65",
+     0,
+     ""
+    ],
+    "fights": [
+     "c9806218733ed113a750c9b5b7797e9e159545aa461c2b87cdf53ef2a15045b1",
+     1,
+     "39c087fd979ac8a57c1a557dd17efd87719c8275"
+    ],
+    "infinite": [
+     "fa6ee1b16c7ab4bef2b500d80f829dc1e82c46b6309c441357444310e77386c7",
+     0,
+     ""
+    ],
+    "map": [
+     "0af0af9e5ff4cf72e11e2292742796ce98cfd77afb5abf0e094ad0ea4cc9a9a2",
+     24,
+     "a8f98ee7377b6d2c68e4fb9e"
+    ],
+    "rewards": [
+     "7333166d4241fbbfea38ea182f39c53f298ab55bf1d4d7aa98c17bff5fcbfaa1",
+     0,
+     ""
+    ],
+    "shop": [
+     "e83c94008356db796d485d50288482aa1f3249595ec9e0de4029bc1312462eec",
+     0,
+     ""
+    ]
+   },
+   "styles_bought": [],
+   "waiting": [],
+   "won": false
+  },
+  "lost_fight": {
+   "act": 2,
+   "ascension": 1,
+   "asked": 0,
+   "attempt": 0,
+   "bosses": [
+    "fortune_teller",
+    "ice_queen",
+    "magnate"
+   ],
+   "complications": [],
+   "creditor": "banco",
+   "deals": [
+    {
+     "benefit": "fresh_start",
+     "bought": true,
+     "price": null,
+     "style": "guarantor",
+     "uid": 1
+    }
+   ],
+   "deals_due": 0,
+   "debt": 0,
+   "defeats_in_act": 0,
+   "fichas": 38400,
+   "infinite": 0,
+   "limit_bonus": 5000,
+   "loyal": 0,
+   "next_uid": 2,
+   "off": [],
+   "paper": {
+    "report": {
+     "asked": 2,
+     "debt": 0,
+     "left": 0,
+     "limit": 75000,
+     "loyal": null,
+     "purse": null,
+     "result": "lose",
+     "steps": 5
+    }
+   },
+   "path": [
+    "1-0",
+    "2-1",
+    "3-1",
+    "4-2",
+    "5-3",
+    "6-3"
+   ],
+   "phase": "lost_fight",
+   "read_act": 0,
+   "replays_used": 0,
+   "settled": {},
+   "shortcuts_used": 0,
+   "steps": 0,
+   "stops": [
+    {
+     "column": 0,
+     "event": null,
+     "floor": 1,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "1-0",
+     "kind": "fight",
+     "to": [
+      "2-0",
+      "2-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 1,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "1-2",
+     "kind": "fight",
+     "to": [
+      "2-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "1-3",
+     "kind": "fight",
+     "to": [
+      "2-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "2-0",
+     "kind": "fight",
+     "to": [
+      "3-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 2,
+     "foe": 2,
+     "game": "chess",
+     "id": "2-1",
+     "kind": "fight",
+     "to": [
+      "3-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 2,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "2-2",
+     "kind": "fight",
+     "to": [
+      "3-1",
+      "3-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 2,
+     "foe": 2,
+     "game": "chess",
+     "id": "2-3",
+     "kind": "fight",
+     "to": [
+      "3-2"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-1",
+     "kind": "rest",
+     "to": [
+      "4-1",
+      "4-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "tired_dealer",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-2",
+     "kind": "event",
+     "to": [
+      "4-3"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "mirror",
+     "floor": 4,
+     "foe": 0,
+     "game": null,
+     "id": "4-1",
+     "kind": "event",
+     "to": [
+      "5-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 4,
+     "foe": 2,
+     "game": "poker",
+     "id": "4-2",
+     "kind": "fight",
+     "to": [
+      "5-2",
+      "5-3"
+     ]
+    },
+    {
+     "column": 3,
+     "event": "loan",
+     "floor": 4,
+     "foe": 0,
+     "game": null,
+     "id": "4-3",
+     "kind": "event",
+     "to": [
+      "5-3"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "5-2",
+     "kind": "elite",
+     "to": [
+      "6-1",
+      "6-3"
+     ]
+    },
+    {
+     "column": 3,
+     "event": "dice",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-3",
+     "kind": "event",
+     "to": [
+      "6-3"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-1",
+     "kind": "shop",
+     "to": [
+      "7-0"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 6,
+     "foe": 2,
+     "game": "poker",
+     "id": "6-3",
+     "kind": "fight",
+     "to": [
+      "7-2",
+      "7-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "7-0",
+     "kind": "fight",
+     "to": [
+      "8-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "poker",
+     "id": "7-2",
+     "kind": "fight",
+     "to": [
+      "8-1",
+      "8-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 7,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "7-3",
+     "kind": "fight",
+     "to": [
+      "8-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-0",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-1",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-2",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-3",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 9,
+     "foe": 0,
+     "game": null,
+     "id": "boss",
+     "kind": "boss",
+     "to": []
+    }
+   ],
+   "streams": {
+    "deals": [
+     "7336ccdc797aeaaa563a88aa366e5d000924c597b4586ba5ed3d9ffb516d03e1",
+     2,
+     "cee3a33e36ad5ff0b3556f92f6dbeca7cad4ffceb9d137ec1d68f849"
+    ],
+    "events": [
+     "03f329b0a7929f68514eb250113cbebcdbf0ecb2b08ddf9811ea83907974f093",
+     1,
+     "f688538fb6fceddff385e592b923a78913092e6aa90005969f60fbc4"
+    ],
+    "fights": [
+     "52b3594999b07a139ef6efcb513514d74a94bcf8ea48720a1e19c05748c51875",
+     1,
+     "7db58160922227b5d263551099eca2d0bc913073"
+    ],
+    "infinite": [
+     "8991991e7ed4848ea2f081f269be33f2b7d8869b2610740fba062ab51bb5dc27",
+     0,
+     ""
+    ],
+    "map": [
+     "ea6ed453684e95bcfdaf84a47f34b0bfbc996b05753457fe94ed945352543588",
+     27,
+     "23105dde6a18633c9e776fc5e680481c"
+    ],
+    "rewards": [
+     "423056253df6ef974f87393218dd1778b6e72037459779322822b072d10d93c6",
+     1,
+     "a988dc00"
+    ],
+    "shop": [
+     "b4732ce7504d3a3cdf8c3521cc1b3ccd187d1c14f8266827c5fea131cbcfc12c",
+     0,
+     ""
+    ]
+   },
+   "styles_bought": [
+    "guarantor"
+   ],
+   "waiting": [],
+   "won": false
+  },
+  "map": {
+   "act": 1,
+   "ascension": 0,
+   "asked": 0,
+   "attempt": 0,
+   "bosses": [
+    "iron_dealer",
+    "ice_queen",
+    "grandmaster"
+   ],
+   "complications": [],
+   "creditor": "casa",
+   "deals": [],
+   "deals_due": 0,
+   "debt": 0,
+   "defeats_in_act": 0,
+   "fichas": 5000,
+   "infinite": 0,
+   "limit_bonus": 5000,
+   "loyal": 0,
+   "next_uid": 1,
+   "off": [],
+   "paper": {},
+   "path": [],
+   "phase": "map",
+   "read_act": 0,
+   "replays_used": 0,
+   "settled": {},
+   "shortcuts_used": 0,
+   "steps": 0,
+   "stops": [
+    {
+     "column": 0,
+     "event": null,
+     "floor": 1,
+     "foe": 1,
+     "game": "chess",
+     "id": "1-0",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 1,
+     "foe": 2,
+     "game": "chess",
+     "id": "1-1",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "chess",
+     "id": "1-2",
+     "kind": "fight",
+     "to": [
+      "2-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "2-0",
+     "kind": "fight",
+     "to": [
+      "3-0",
+      "3-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "poker",
+     "id": "2-2",
+     "kind": "fight",
+     "to": [
+      "3-1",
+      "3-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 3,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "3-0",
+     "kind": "fight",
+     "to": [
+      "4-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "peddler",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-1",
+     "kind": "event",
+     "to": [
+      "4-0",
+      "4-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "dice",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-2",
+     "kind": "event",
+     "to": [
+      "4-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "4-0",
+     "kind": "elite",
+     "to": [
+      "5-0",
+      "5-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "poker",
+     "id": "4-2",
+     "kind": "fight",
+     "to": [
+      "5-1"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 4,
+     "foe": 2,
+     "game": "chess",
+     "id": "4-3",
+     "kind": "fight",
+     "to": [
+      "5-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": "drawer",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-0",
+     "kind": "event",
+     "to": [
+      "6-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "torn_map",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-1",
+     "kind": "event",
+     "to": [
+      "6-1",
+      "6-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-2",
+     "kind": "rest",
+     "to": [
+      "6-2"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 6,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "6-1",
+     "kind": "elite",
+     "to": [
+      "7-0",
+      "7-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "wandering_teller",
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-2",
+     "kind": "event",
+     "to": [
+      "7-1",
+      "7-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 7,
+     "foe": 0,
+     "game": null,
+     "id": "7-0",
+     "kind": "shop",
+     "to": [
+      "8-0",
+      "8-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "poker",
+     "id": "7-1",
+     "kind": "fight",
+     "to": [
+      "8-1",
+      "8-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "chess",
+     "id": "7-2",
+     "kind": "fight",
+     "to": [
+      "8-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-0",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-1",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-2",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 9,
+     "foe": 0,
+     "game": null,
+     "id": "boss",
+     "kind": "boss",
+     "to": []
+    }
+   ],
+   "streams": {
+    "deals": [
+     "8f71af2bceb7fa5bef084ffe78ad47f4317299cc7f3ac0d8253f36dfa01cc6de",
+     0,
+     ""
+    ],
+    "events": [
+     "0bf8903453c02099c93fe5f080096d0fa3b555fce8e6122679215bac2caeea65",
+     0,
+     ""
+    ],
+    "fights": [
+     "c9806218733ed113a750c9b5b7797e9e159545aa461c2b87cdf53ef2a15045b1",
+     1,
+     "39c087fd979ac8a57c1a557dd17efd87719c8275"
+    ],
+    "infinite": [
+     "fa6ee1b16c7ab4bef2b500d80f829dc1e82c46b6309c441357444310e77386c7",
+     0,
+     ""
+    ],
+    "map": [
+     "0af0af9e5ff4cf72e11e2292742796ce98cfd77afb5abf0e094ad0ea4cc9a9a2",
+     24,
+     "a8f98ee7377b6d2c68e4fb9e"
+    ],
+    "rewards": [
+     "7333166d4241fbbfea38ea182f39c53f298ab55bf1d4d7aa98c17bff5fcbfaa1",
+     0,
+     ""
+    ],
+    "shop": [
+     "e83c94008356db796d485d50288482aa1f3249595ec9e0de4029bc1312462eec",
+     0,
+     ""
+    ]
+   },
+   "styles_bought": [],
+   "waiting": [],
+   "won": false
+  },
+  "over": {
+   "act": 2,
+   "ascension": 0,
+   "asked": 0,
+   "attempt": 0,
+   "bosses": [
+    "iron_dealer",
+    "landlady",
+    "grandmaster"
+   ],
+   "complications": [],
+   "creditor": "casa",
+   "deals": [
+    {
+     "benefit": "head_start",
+     "bought": true,
+     "price": null,
+     "style": "cash",
+     "uid": 1
+    }
+   ],
+   "deals_due": 0,
+   "debt": 0,
+   "defeats_in_act": 1,
+   "fichas": 27800,
+   "infinite": 0,
+   "limit_bonus": 5000,
+   "loyal": 0,
+   "next_uid": 2,
+   "off": [],
+   "paper": {},
+   "path": [
+    "1-3",
+    "2-3",
+    "3-3",
+    "4-2",
+    "5-1",
+    "6-2",
+    "7-3",
+    "8-3",
+    "boss"
+   ],
+   "phase": "over",
+   "read_act": 0,
+   "replays_used": 0,
+   "settled": {
+    "after": 0,
+    "asked": 2,
+    "debt": 0,
+    "fichas": 0,
+    "lines": [
+     {
+      "amount": 0,
+      "fichas": 0,
+      "kind": "collected"
+     }
+    ],
+    "result": "lose",
+    "steps": 5,
+    "stop": "boss"
+   },
+   "shortcuts_used": 0,
+   "steps": 0,
+   "stops": [
+    {
+     "column": 1,
+     "event": null,
+     "floor": 1,
+     "foe": 2,
+     "game": "chess",
+     "id": "1-1",
+     "kind": "fight",
+     "to": [
+      "2-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "1-2",
+     "kind": "fight",
+     "to": [
+      "2-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 1,
+     "foe": 2,
+     "game": "chess",
+     "id": "1-3",
+     "kind": "fight",
+     "to": [
+      "2-2",
+      "2-3"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 2,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "2-1",
+     "kind": "fight",
+     "to": [
+      "3-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 2,
+     "foe": 0,
+     "game": "poker",
+     "id": "2-2",
+     "kind": "fight",
+     "to": [
+      "3-1",
+      "3-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "2-3",
+     "kind": "fight",
+     "to": [
+      "3-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 3,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "3-0",
+     "kind": "fight",
+     "to": [
+      "4-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 3,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "3-1",
+     "kind": "fight",
+     "to": [
+      "4-1",
+      "4-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 3,
+     "foe": 2,
+     "game": "poker",
+     "id": "3-2",
+     "kind": "fight",
+     "to": [
+      "4-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-3",
+     "kind": "shop",
+     "to": [
+      "4-2"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 4,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "4-1",
+     "kind": "elite",
+     "to": [
+      "5-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 4,
+     "foe": 1,
+     "game": "poker",
+     "id": "4-2",
+     "kind": "fight",
+     "to": [
+      "5-1",
+      "5-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-0",
+     "kind": "rest",
+     "to": [
+      "6-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": "chess",
+     "id": "5-1",
+     "kind": "fight",
+     "to": [
+      "6-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 5,
+     "foe": 2,
+     "game": "chess",
+     "id": "5-3",
+     "kind": "fight",
+     "to": [
+      "6-3"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-1",
+     "kind": "shop",
+     "to": [
+      "7-0",
+      "7-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "accountant",
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-2",
+     "kind": "event",
+     "to": [
+      "7-3"
+     ]
+    },
+    {
+     "column": 3,
+     "event": "loan",
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-3",
+     "kind": "event",
+     "to": [
+      "7-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 7,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "7-0",
+     "kind": "elite",
+     "to": [
+      "8-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "inspector",
+     "floor": 7,
+     "foe": 0,
+     "game": null,
+     "id": "7-2",
+     "kind": "event",
+     "to": [
+      "8-1"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 7,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "7-3",
+     "kind": "elite",
+     "to": [
+      "8-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-0",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-1",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-3",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 9,
+     "foe": 0,
+     "game": null,
+     "id": "boss",
+     "kind": "boss",
+     "to": []
+    }
+   ],
+   "streams": {
+    "deals": [
+     "8f71af2bceb7fa5bef084ffe78ad47f4317299cc7f3ac0d8253f36dfa01cc6de",
+     2,
+     "65171af2"
+    ],
+    "events": [
+     "0bf8903453c02099c93fe5f080096d0fa3b555fce8e6122679215bac2caeea65",
+     1,
+     "684acb240a49b1746e139c89a8230af538f23a2caab945586a500bd7"
+    ],
+    "fights": [
+     "c9806218733ed113a750c9b5b7797e9e159545aa461c2b87cdf53ef2a15045b1",
+     1,
+     "39c087fd979ac8a57c1a557dd17efd87719c8275"
+    ],
+    "infinite": [
+     "fa6ee1b16c7ab4bef2b500d80f829dc1e82c46b6309c441357444310e77386c7",
+     0,
+     ""
+    ],
+    "map": [
+     "0af0af9e5ff4cf72e11e2292742796ce98cfd77afb5abf0e094ad0ea4cc9a9a2",
+     37,
+     "3a1f1d80"
+    ],
+    "rewards": [
+     "7333166d4241fbbfea38ea182f39c53f298ab55bf1d4d7aa98c17bff5fcbfaa1",
+     1,
+     "f0d48cc2f744fe9b2d4d2547"
+    ],
+    "shop": [
+     "e83c94008356db796d485d50288482aa1f3249595ec9e0de4029bc1312462eec",
+     1,
+     "621e4f418872a0f7"
+    ]
+   },
+   "styles_bought": [
+    "cash"
+   ],
+   "waiting": [],
+   "won": false
+  },
+  "rest": {
+   "act": 1,
+   "ascension": 0,
+   "asked": 0,
+   "attempt": 0,
+   "bosses": [
+    "iron_dealer",
+    "ice_queen",
+    "grandmaster"
+   ],
+   "complications": [],
+   "creditor": "casa",
+   "deals": [],
+   "deals_due": 0,
+   "debt": 10000,
+   "defeats_in_act": 2,
+   "fichas": 10000,
+   "infinite": 0,
+   "limit_bonus": 5000,
+   "loyal": 0,
+   "next_uid": 1,
+   "off": [],
+   "paper": {
+    "used": false
+   },
+   "path": [
+    "1-2",
+    "2-2",
+    "3-2",
+    "4-3",
+    "5-2"
+   ],
+   "phase": "rest",
+   "read_act": 0,
+   "replays_used": 0,
+   "settled": {},
+   "shortcuts_used": 0,
+   "steps": 0,
+   "stops": [
+    {
+     "column": 0,
+     "event": null,
+     "floor": 1,
+     "foe": 1,
+     "game": "chess",
+     "id": "1-0",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 1,
+     "foe": 2,
+     "game": "chess",
+     "id": "1-1",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "chess",
+     "id": "1-2",
+     "kind": "fight",
+     "to": [
+      "2-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "2-0",
+     "kind": "fight",
+     "to": [
+      "3-0",
+      "3-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "poker",
+     "id": "2-2",
+     "kind": "fight",
+     "to": [
+      "3-1",
+      "3-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 3,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "3-0",
+     "kind": "fight",
+     "to": [
+      "4-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "peddler",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-1",
+     "kind": "event",
+     "to": [
+      "4-0",
+      "4-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "dice",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-2",
+     "kind": "event",
+     "to": [
+      "4-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "4-0",
+     "kind": "elite",
+     "to": [
+      "5-0",
+      "5-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "poker",
+     "id": "4-2",
+     "kind": "fight",
+     "to": [
+      "5-1"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 4,
+     "foe": 2,
+     "game": "chess",
+     "id": "4-3",
+     "kind": "fight",
+     "to": [
+      "5-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": "drawer",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-0",
+     "kind": "event",
+     "to": [
+      "6-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "torn_map",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-1",
+     "kind": "event",
+     "to": [
+      "6-1",
+      "6-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-2",
+     "kind": "rest",
+     "to": [
+      "6-2"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 6,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "6-1",
+     "kind": "elite",
+     "to": [
+      "7-0",
+      "7-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "wandering_teller",
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-2",
+     "kind": "event",
+     "to": [
+      "7-1",
+      "7-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 7,
+     "foe": 0,
+     "game": null,
+     "id": "7-0",
+     "kind": "shop",
+     "to": [
+      "8-0",
+      "8-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "poker",
+     "id": "7-1",
+     "kind": "fight",
+     "to": [
+      "8-1",
+      "8-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "chess",
+     "id": "7-2",
+     "kind": "fight",
+     "to": [
+      "8-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-0",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-1",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-2",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 9,
+     "foe": 0,
+     "game": null,
+     "id": "boss",
+     "kind": "boss",
+     "to": []
+    }
+   ],
+   "streams": {
+    "deals": [
+     "8f71af2bceb7fa5bef084ffe78ad47f4317299cc7f3ac0d8253f36dfa01cc6de",
+     0,
+     ""
+    ],
+    "events": [
+     "0bf8903453c02099c93fe5f080096d0fa3b555fce8e6122679215bac2caeea65",
+     0,
+     ""
+    ],
+    "fights": [
+     "c9806218733ed113a750c9b5b7797e9e159545aa461c2b87cdf53ef2a15045b1",
+     1,
+     "39c087fd979ac8a57c1a557dd17efd87719c8275"
+    ],
+    "infinite": [
+     "fa6ee1b16c7ab4bef2b500d80f829dc1e82c46b6309c441357444310e77386c7",
+     0,
+     ""
+    ],
+    "map": [
+     "0af0af9e5ff4cf72e11e2292742796ce98cfd77afb5abf0e094ad0ea4cc9a9a2",
+     24,
+     "a8f98ee7377b6d2c68e4fb9e"
+    ],
+    "rewards": [
+     "7333166d4241fbbfea38ea182f39c53f298ab55bf1d4d7aa98c17bff5fcbfaa1",
+     1,
+     "4a1fef8ce10ac68887d5435e50e94ffef0d48cc2f744fe9b2d4d2547"
+    ],
+    "shop": [
+     "e83c94008356db796d485d50288482aa1f3249595ec9e0de4029bc1312462eec",
+     0,
+     ""
+    ]
+   },
+   "styles_bought": [],
+   "waiting": [],
+   "won": false
+  },
+  "share": {
+   "act": 1,
+   "ascension": 0,
+   "asked": 0,
+   "attempt": 0,
+   "bosses": [
+    "iron_dealer",
+    "landlady",
+    "grandmaster"
+   ],
+   "complications": [],
+   "creditor": "casa",
+   "deals": [],
+   "deals_due": 0,
+   "debt": 0,
+   "defeats_in_act": 3,
+   "fichas": 10000,
+   "infinite": 0,
+   "limit_bonus": 5000,
+   "loyal": 0,
+   "next_uid": 1,
+   "off": [],
+   "paper": {},
+   "path": [
+    "1-2",
+    "2-2",
+    "3-2",
+    "4-3",
+    "5-2",
+    "6-2",
+    "7-1",
+    "8-2",
+    "boss"
+   ],
+   "phase": "share",
+   "read_act": 0,
+   "replays_used": 0,
+   "settled": {
+    "after": 0,
+    "asked": 2,
+    "debt": 0,
+    "fichas": 0,
+    "lines": [
+     {
+      "amount": 0,
+      "fichas": 0,
+      "kind": "wiped"
+     }
+    ],
+    "result": "win",
+    "steps": 5,
+    "stop": "boss"
+   },
+   "shortcuts_used": 0,
+   "steps": 0,
+   "stops": [
+    {
+     "column": 0,
+     "event": null,
+     "floor": 1,
+     "foe": 1,
+     "game": "chess",
+     "id": "1-0",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 1,
+     "foe": 2,
+     "game": "chess",
+     "id": "1-1",
+     "kind": "fight",
+     "to": [
+      "2-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "chess",
+     "id": "1-2",
+     "kind": "fight",
+     "to": [
+      "2-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "2-0",
+     "kind": "fight",
+     "to": [
+      "3-0",
+      "3-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "poker",
+     "id": "2-2",
+     "kind": "fight",
+     "to": [
+      "3-1",
+      "3-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 3,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "3-0",
+     "kind": "fight",
+     "to": [
+      "4-0"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "peddler",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-1",
+     "kind": "event",
+     "to": [
+      "4-0",
+      "4-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "dice",
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-2",
+     "kind": "event",
+     "to": [
+      "4-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "4-0",
+     "kind": "elite",
+     "to": [
+      "5-0",
+      "5-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 4,
+     "foe": 0,
+     "game": "poker",
+     "id": "4-2",
+     "kind": "fight",
+     "to": [
+      "5-1"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 4,
+     "foe": 2,
+     "game": "chess",
+     "id": "4-3",
+     "kind": "fight",
+     "to": [
+      "5-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": "drawer",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-0",
+     "kind": "event",
+     "to": [
+      "6-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": "torn_map",
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-1",
+     "kind": "event",
+     "to": [
+      "6-1",
+      "6-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-2",
+     "kind": "rest",
+     "to": [
+      "6-2"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 6,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "6-1",
+     "kind": "elite",
+     "to": [
+      "7-0",
+      "7-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "wandering_teller",
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-2",
+     "kind": "event",
+     "to": [
+      "7-1",
+      "7-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 7,
+     "foe": 0,
+     "game": null,
+     "id": "7-0",
+     "kind": "shop",
+     "to": [
+      "8-0",
+      "8-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "poker",
+     "id": "7-1",
+     "kind": "fight",
+     "to": [
+      "8-1",
+      "8-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 7,
+     "foe": 2,
+     "game": "chess",
+     "id": "7-2",
+     "kind": "fight",
+     "to": [
+      "8-2"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-0",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-1",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-2",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 9,
+     "foe": 0,
+     "game": null,
+     "id": "boss",
+     "kind": "boss",
+     "to": []
+    }
+   ],
+   "streams": {
+    "deals": [
+     "8f71af2bceb7fa5bef084ffe78ad47f4317299cc7f3ac0d8253f36dfa01cc6de",
+     0,
+     ""
+    ],
+    "events": [
+     "0bf8903453c02099c93fe5f080096d0fa3b555fce8e6122679215bac2caeea65",
+     1,
+     "684acb240a49b1746e139c89a8230af538f23a2caab945586a500bd7"
+    ],
+    "fights": [
+     "c9806218733ed113a750c9b5b7797e9e159545aa461c2b87cdf53ef2a15045b1",
+     1,
+     "39c087fd979ac8a57c1a557dd17efd87719c8275"
+    ],
+    "infinite": [
+     "fa6ee1b16c7ab4bef2b500d80f829dc1e82c46b6309c441357444310e77386c7",
+     0,
+     ""
+    ],
+    "map": [
+     "0af0af9e5ff4cf72e11e2292742796ce98cfd77afb5abf0e094ad0ea4cc9a9a2",
+     24,
+     "a8f98ee7377b6d2c68e4fb9e"
+    ],
+    "rewards": [
+     "7333166d4241fbbfea38ea182f39c53f298ab55bf1d4d7aa98c17bff5fcbfaa1",
+     1,
+     "4a1fef8ce10ac68887d5435e50e94ffef0d48cc2f744fe9b2d4d2547"
+    ],
+    "shop": [
+     "e83c94008356db796d485d50288482aa1f3249595ec9e0de4029bc1312462eec",
+     0,
+     ""
+    ]
+   },
+   "styles_bought": [],
+   "waiting": [],
+   "won": false
+  },
+  "shop": {
+   "act": 2,
+   "ascension": 0,
+   "asked": 0,
+   "attempt": 0,
+   "bosses": [
+    "iron_dealer",
+    "landlady",
+    "grandmaster"
+   ],
+   "complications": [],
+   "creditor": "casa",
+   "deals": [],
+   "deals_due": 0,
+   "debt": 0,
+   "defeats_in_act": 0,
+   "fichas": 34800,
+   "infinite": 0,
+   "limit_bonus": 5000,
+   "loyal": 0,
+   "next_uid": 1,
+   "off": [],
+   "paper": {
+    "stock": [
+     {
+      "benefit": "small_change",
+      "prices": null,
+      "sold": false
+     },
+     {
+      "benefit": "head_start",
+      "prices": null,
+      "sold": false
+     },
+     {
+      "benefit": "momentum",
+      "prices": null,
+      "sold": false
+     }
+    ],
+    "stripped": false
+   },
+   "path": [
+    "1-3",
+    "2-3",
+    "3-3"
+   ],
+   "phase": "shop",
+   "read_act": 0,
+   "replays_used": 0,
+   "settled": {},
+   "shortcuts_used": 0,
+   "steps": 0,
+   "stops": [
+    {
+     "column": 1,
+     "event": null,
+     "floor": 1,
+     "foe": 2,
+     "game": "chess",
+     "id": "1-1",
+     "kind": "fight",
+     "to": [
+      "2-1"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 1,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "1-2",
+     "kind": "fight",
+     "to": [
+      "2-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 1,
+     "foe": 2,
+     "game": "chess",
+     "id": "1-3",
+     "kind": "fight",
+     "to": [
+      "2-2",
+      "2-3"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 2,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "2-1",
+     "kind": "fight",
+     "to": [
+      "3-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 2,
+     "foe": 0,
+     "game": "poker",
+     "id": "2-2",
+     "kind": "fight",
+     "to": [
+      "3-1",
+      "3-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 2,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "2-3",
+     "kind": "fight",
+     "to": [
+      "3-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 3,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "3-0",
+     "kind": "fight",
+     "to": [
+      "4-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 3,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "3-1",
+     "kind": "fight",
+     "to": [
+      "4-1",
+      "4-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 3,
+     "foe": 2,
+     "game": "poker",
+     "id": "3-2",
+     "kind": "fight",
+     "to": [
+      "4-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 3,
+     "foe": 0,
+     "game": null,
+     "id": "3-3",
+     "kind": "shop",
+     "to": [
+      "4-2"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 4,
+     "foe": 2,
+     "game": "blackjack",
+     "id": "4-1",
+     "kind": "elite",
+     "to": [
+      "5-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": null,
+     "floor": 4,
+     "foe": 1,
+     "game": "poker",
+     "id": "4-2",
+     "kind": "fight",
+     "to": [
+      "5-1",
+      "5-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": null,
+     "id": "5-0",
+     "kind": "rest",
+     "to": [
+      "6-1"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 5,
+     "foe": 0,
+     "game": "chess",
+     "id": "5-1",
+     "kind": "fight",
+     "to": [
+      "6-2"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 5,
+     "foe": 2,
+     "game": "chess",
+     "id": "5-3",
+     "kind": "fight",
+     "to": [
+      "6-3"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-1",
+     "kind": "shop",
+     "to": [
+      "7-0",
+      "7-2"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "accountant",
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-2",
+     "kind": "event",
+     "to": [
+      "7-3"
+     ]
+    },
+    {
+     "column": 3,
+     "event": "loan",
+     "floor": 6,
+     "foe": 0,
+     "game": null,
+     "id": "6-3",
+     "kind": "event",
+     "to": [
+      "7-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 7,
+     "foe": 1,
+     "game": "blackjack",
+     "id": "7-0",
+     "kind": "elite",
+     "to": [
+      "8-0"
+     ]
+    },
+    {
+     "column": 2,
+     "event": "inspector",
+     "floor": 7,
+     "foe": 0,
+     "game": null,
+     "id": "7-2",
+     "kind": "event",
+     "to": [
+      "8-1"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 7,
+     "foe": 0,
+     "game": "blackjack",
+     "id": "7-3",
+     "kind": "elite",
+     "to": [
+      "8-3"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-0",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 1,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-1",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 3,
+     "event": null,
+     "floor": 8,
+     "foe": 0,
+     "game": null,
+     "id": "8-3",
+     "kind": "rest",
+     "to": [
+      "boss"
+     ]
+    },
+    {
+     "column": 0,
+     "event": null,
+     "floor": 9,
+     "foe": 0,
+     "game": null,
+     "id": "boss",
+     "kind": "boss",
+     "to": []
+    }
+   ],
+   "streams": {
+    "deals": [
+     "8f71af2bceb7fa5bef084ffe78ad47f4317299cc7f3ac0d8253f36dfa01cc6de",
+     1,
+     ""
+    ],
+    "events": [
+     "0bf8903453c02099c93fe5f080096d0fa3b555fce8e6122679215bac2caeea65",
+     1,
+     "684acb240a49b1746e139c89a8230af538f23a2caab945586a500bd7"
+    ],
+    "fights": [
+     "c9806218733ed113a750c9b5b7797e9e159545aa461c2b87cdf53ef2a15045b1",
+     1,
+     "39c087fd979ac8a57c1a557dd17efd87719c8275"
+    ],
+    "infinite": [
+     "fa6ee1b16c7ab4bef2b500d80f829dc1e82c46b6309c441357444310e77386c7",
+     0,
+     ""
+    ],
+    "map": [
+     "0af0af9e5ff4cf72e11e2292742796ce98cfd77afb5abf0e094ad0ea4cc9a9a2",
+     37,
+     "3a1f1d80"
+    ],
+    "rewards": [
+     "7333166d4241fbbfea38ea182f39c53f298ab55bf1d4d7aa98c17bff5fcbfaa1",
+     1,
+     "87d5435e50e94ffef0d48cc2f744fe9b2d4d2547"
+    ],
+    "shop": [
+     "e83c94008356db796d485d50288482aa1f3249595ec9e0de4029bc1312462eec",
+     1,
+     "621e4f418872a0f7"
+    ]
+   },
+   "styles_bought": [],
+   "waiting": [],
+   "won": false
+  }
+ },
+ "styles": [
+  "aside",
+  "cash",
+  "clean",
+  "guarantor"
+ ],
+ "waiting": [
+  "blind_bet",
+  "dear_shop",
+  "foe_card",
+  "two_free"
+ ]
+}
