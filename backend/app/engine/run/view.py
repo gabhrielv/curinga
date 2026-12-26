@@ -9,12 +9,14 @@ from dataclasses import asdict, replace
 from typing import Any
 
 from app.engine.core.types import View
+from app.engine.run import difficulty
 from app.engine.run.ascension import changes
 from app.engine.run.bosses import BOSSES
+from app.engine.run.difficulty import PAYS
 from app.engine.run.events import EVENTS
 from app.engine.run.fight import cards_in_reach, table_at
 from app.engine.run.negotiation import break_cost
-from app.engine.run.settlement import DEFEAT, PAYS, defeat_costs, settle
+from app.engine.run.settlement import defeat_costs, settle
 from app.engine.run.signed import (
     creditor_of,
     from_the_house,
@@ -67,7 +69,7 @@ def render(run: RunState, legal: Sequence[RunAction]) -> View:
         "path": list(run.path),
         "lost": list(run.lost),
         "open": [*ways_on(run), *shortcuts(run)] if run.phase is RunPhase.MAP else [],
-        "defeat": DEFEAT[run.act - 1],
+        "defeat": difficulty.ACTS[run.act - 1].defeat,
         "settled": dict(run.settled),
         "paper": _PAPERS[run.phase](run) if run.phase in _PAPERS else {},
         # every decision, but the payments: there is one for each thousand up to ``pay_max``

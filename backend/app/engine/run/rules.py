@@ -16,6 +16,7 @@ from app.engine.run.ascension import changes, draw_complications, map_rules
 from app.engine.run.bosses import BOSSES
 from app.engine.run.creditors import CREDITORS
 from app.engine.run.deals import draw_benefits
+from app.engine.run.difficulty import BLESSING_FICHAS, BLESSING_LIMIT
 from app.engine.run.map import make_map
 from app.engine.run.settlement import settle
 from app.engine.run.signed import (
@@ -53,7 +54,6 @@ from app.engine.version import RUN_VERSION
 
 STREAMS = ("map", "rewards", "shop", "events", "deals", "fights", "infinite")
 ACTS = 3
-BLESSING_FICHAS, BLESSING_LIMIT = 10_000, 5000
 
 _FIELDS: Mapping[str, type] = {
     "index": int,
