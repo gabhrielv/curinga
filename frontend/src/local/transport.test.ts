@@ -198,6 +198,20 @@ describe('the state of the game', () => {
   })
 })
 
+it('a download in the middle of the game is not the game stalling', async () => {
+  vi.useFakeTimers()
+  try {
+    void ask('/api/me').catch(() => null)
+    await vi.advanceTimersByTimeAsync(0)
+    worker().say({ kind: 'ready' })
+    worker().say({ kind: 'loading', progress: 1 })
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(localStatus.getState().phase).toBe('ready')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 describe('one tab at a time', () => {
   /** navigator.locks, as two tabs share it. */
   function fakeLocks(taken: boolean) {
