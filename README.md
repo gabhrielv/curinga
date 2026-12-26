@@ -64,7 +64,6 @@ seeds and actions through the server and through the browser's game and compare 
 ```bash
 cd frontend
 npm run build:local && npm run e2e:local        # dist-local, served as GitHub Pages serves it
-gh workflow run pages.yml                       # publishes main, by hand, once everything passed on it
 ```
 
 ## Run it
