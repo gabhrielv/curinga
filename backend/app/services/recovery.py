@@ -8,7 +8,7 @@ from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
 from app.services.games import LogDecodeError, initial_state
 from app.services.matches import MatchService, from_the_log
-from app.services.room_config import parse_room_config
+from app.services.options import parse_options
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRuntime
 from app.services.store import RoomRow
@@ -67,7 +67,7 @@ async def recover(rooms: RoomService, matches: MatchService) -> int:
 
 
 def _rebuild_room(row: RoomRow, host_name: str, hands: dict[str, list[str]]) -> RoomRuntime:
-    config = parse_room_config(row.config)
+    config = parse_options(row.config)
     return RoomRuntime(
         id=row.id,
         token_hash=row.token_hash,

@@ -13,7 +13,6 @@ from dataclasses import dataclass, field, replace
 from typing import Any, ClassVar
 
 from app.core.app_error import AppError
-from app.core.config import Settings
 from app.engine.core.commit import seed_commit
 from app.engine.core.types import EngineError, Outcome
 from app.engine.run.creditors import CREDITORS
@@ -25,6 +24,7 @@ from app.engine.version import RULES_VERSION, RUN_VERSION
 from app.services.games import LogDecodeError, adapter_for
 from app.services.host import Connection, LiveMatch, MatchHost, MatchRow, SeatSlot
 from app.services.matches import MatchService, from_the_log
+from app.services.settings import ServiceSettings
 from app.services.store import Player, RunRecord, Store, Unit
 
 log = logging.getLogger("curinga.runs")
@@ -144,7 +144,7 @@ def result_of(state: RunState) -> dict[str, Any]:
 
 
 class RunService:
-    def __init__(self, store: Store, settings: Settings, matches: MatchService) -> None:
+    def __init__(self, store: Store, settings: ServiceSettings, matches: MatchService) -> None:
         self.store = store
         self.settings = settings
         self.matches = matches

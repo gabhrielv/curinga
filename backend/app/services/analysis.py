@@ -13,7 +13,6 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from app.core.config import Settings
 from app.engine.chess.analysis import PlyRecord, PositionEval, review
 from app.engine.chess.board import Position, kind_of, square_name, to_fen
 from app.engine.chess.movegen import in_check, legal_moves
@@ -21,6 +20,7 @@ from app.engine.chess.state import ChessState
 from app.services.bots import BotRunner
 from app.services.games import setup_state
 from app.services.runtime import RoomRuntime
+from app.services.settings import ServiceSettings
 from app.services.store import Store
 
 log = logging.getLogger("curinga.analysis")
@@ -29,7 +29,7 @@ Ended = Literal["mate", "draw"] | None  # how the match ended in a position
 
 
 class AnalysisService:
-    def __init__(self, store: Store, settings: Settings, bots: BotRunner) -> None:
+    def __init__(self, store: Store, settings: ServiceSettings, bots: BotRunner) -> None:
         self.store = store
         self.settings = settings
         self.bots = bots

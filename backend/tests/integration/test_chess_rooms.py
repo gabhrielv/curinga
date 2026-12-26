@@ -17,8 +17,9 @@ from app.db.models import User
 from app.db.repositories import rooms as repo
 from app.engine.chess.board import WHITE
 from app.services.matches import MatchService
+from app.services.options import CLOCKS
 from app.services.recovery import recover
-from app.services.room_config import CLOCKS, ChessRoomConfig
+from app.services.room_config import ChessRoomConfig
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRegistry, RoomRuntime
 from app.services.verification import verify_match

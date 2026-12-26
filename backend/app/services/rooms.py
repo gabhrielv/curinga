@@ -6,18 +6,18 @@ import asyncio
 import uuid
 
 from app.core.app_error import AppError
-from app.core.config import Settings
-from app.core.security import new_token, token_hash
+from app.core.tokens import new_token, token_hash
 from app.services.host import Connection, SeatSlot
 from app.services.matches import MatchService
-from app.services.room_config import RoomConfig
+from app.services.options import RoomOptions
 from app.services.runtime import RoomRegistry, RoomRuntime
+from app.services.settings import ServiceSettings
 from app.services.store import Player, Store
 
 
 class RoomService:
     def __init__(
-        self, store: Store, settings: Settings, registry: RoomRegistry, matches: MatchService
+        self, store: Store, settings: ServiceSettings, registry: RoomRegistry, matches: MatchService
     ) -> None:
         self.store = store
         self.settings = settings
@@ -26,7 +26,7 @@ class RoomService:
         self._joined: dict[Connection, RoomRuntime] = {}
 
     # ---------------------------------------------------------------- create
-    async def create(self, host: Player, config: RoomConfig) -> tuple[RoomRuntime, str]:
+    async def create(self, host: Player, config: RoomOptions) -> tuple[RoomRuntime, str]:
         token = new_token()
         room_id = uuid.uuid4()
         async with self.store.unit() as unit:
@@ -141,7 +141,7 @@ class RoomService:
             await room.broadcast()
 
     # ---------------------------------------------------------------- config
-    async def update_config(self, conn: Connection, user: Player, config: RoomConfig) -> None:
+    async def update_config(self, conn: Connection, user: Player, config: RoomOptions) -> None:
         room = self.room_of(conn)
         async with room.lock:
             if user.id != room.host_id:
