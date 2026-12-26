@@ -91,13 +91,14 @@ def test_an_elite_has_two_rivals_or_a_level_more() -> None:
         assert (chess.config.duel.foe_cards, chess.config.duel.foe_upgraded) == (act, 0)
 
 
-def test_the_chess_bosses_are_casual_players_with_a_rule_of_their_own() -> None:
+def test_the_chess_bosses_play_like_anyone_with_a_rule_of_their_own() -> None:
     """Their rule and the cards they get all through the fight are what makes them bosses."""
-    chess = [boss for boss in BOSSES if BOSSES[boss].game == "chess"]
-    assert len(chess) == 3
-    for boss in chess:
-        assert foes(at_boss(boss)) == foes(at_boss(boss, ascension=2)) == ["casual"]
-        # as with every fight, what the Infinito makes harder is played a level up
+    levels = {"gravedigger": "casual", "ice_queen": "casual", "grandmaster": "casual"}
+    assert set(levels) == {boss for boss in BOSSES if BOSSES[boss].game == "chess"}
+    for boss, level in levels.items():
+        assert foes(at_boss(boss)) == [level]
+        # as with every fight, what the Ascensão and the Infinito make harder is a level up
+        assert foes(at_boss(boss, ascension=2)) == ["casual"]
         assert foes(at_boss(boss, ascension=2, complications=("harder",))) == ["club"]
 
 
@@ -120,10 +121,10 @@ def test_the_creditor_and_the_promises_change_the_terms() -> None:
 BOSS_OPTIONS: dict[str, dict[str, Any]] = {
     "iron_dealer": {"min_bet": 50, "min_bet_doubles_every": 3, "seat_chips": (1000, 500)},
     "fortune_teller": {"peek_every": 3, "gift_on_ask": False, "seat_chips": (1000, 500)},
-    "gravedigger": {"boss_card": BossCard("chess.lava", 6, "king"), "takeback_seats": (0,)},
+    "gravedigger": {"boss_card": BossCard("chess.lava", 12, "king"), "takeback_seats": (0,)},
     "landlady": {"dealer_offset": 3, "min_bet": 10, "seat_chips": (1000, 800)},
     "baron": {"gift_on_ask": True, "peek_every": 0, "seat_chips": (1000, 300)},
-    "ice_queen": {"boss_card": BossCard("chess.ice", 8, "best"), "takeback_seats": (0,)},
+    "ice_queen": {"boss_card": BossCard("chess.ice", 14, "best"), "takeback_seats": (0,)},
     "illusionist": {"limit_moves_every": 2, "seat_chips": (1000, 600)},
     "magnate": {"seat_chips": (1000, 600), "hands_per_level": 5},
     "grandmaster": {"boss_card": BossCard("chess.fog", 10), "takeback_seats": ()},
@@ -140,7 +141,10 @@ def test_boss_options() -> None:
         assert spec.game == BOSSES[boss].game and [foe.name for foe in spec.foes] == [boss]
         assert {name: getattr(spec.config, name) for name in options} == options, boss
         duel = spec.config.duel
-        assert (duel.foe_cards, duel.foe_upgraded, duel.foe_deals) == (2, 0, True)
+        assert (duel.foe_cards, duel.foe_upgraded) == (2, 0)
+        assert duel.foe_deals == (
+            boss not in ("gravedigger", "ice_queen")
+        )  # their own card is enough
 
 
 @pytest.mark.parametrize("what", ["blackjack", "poker", "chess", *BOSSES])

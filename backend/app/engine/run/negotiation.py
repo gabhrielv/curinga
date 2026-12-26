@@ -3,7 +3,8 @@
 - ``offers`` benefits to choose from, and the chosen ``benefit``;
 - ``prices`` to choose from (None: not shown yet; empty: nothing is asked), and the chosen one;
 - ``cost`` in Fichas, of one bought at a shop, whose own paper waits in ``shop`` (``item`` is its
-  place on the shelf);
+  place on the shelf); ``less``, what it costs there with a price taken on: only then may it be
+  signed without one (None: the price, where there is one, must be taken);
 - ``free``: nothing is asked in exchange; ``debt``: what the signature adds to what I owe;
   ``gives``: a deal of mine that goes in exchange for this one;
 - ``back``: where the desk goes on to.
@@ -23,6 +24,7 @@ from app.engine.run.signed import (
     creditor_of,
     deals_on,
     gain,
+    haggled_cost,
     has_room,
     limit_of,
     paid_prices,
@@ -64,7 +66,7 @@ def contract(run: RunState, benefit: str, cost: int) -> RunState:
 
 def _paper(**what: Any) -> dict[str, Any]:
     blank: dict[str, Any] = {"benefit": None, "prices": None, "price": None, "free": False}
-    return {**blank, "cost": 0, "debt": 0, "gives": None, "back": "map", **what}
+    return {**blank, "cost": 0, "less": None, "debt": 0, "gives": None, "back": "map", **what}
 
 
 def buy(run: RunState, item: int) -> RunState:
@@ -83,6 +85,7 @@ def buy(run: RunState, item: int) -> RunState:
         benefit=benefit,
         prices=entry["prices"] or [],
         cost=shelf_cost(run, benefit),
+        less=haggled_cost(run, benefit),
         back="shop",
         shop={**run.paper, "stock": stock},
         item=item,
@@ -97,7 +100,9 @@ def legal(run: RunState) -> list[RunAction]:
     if paper["benefit"] is None:
         return [*(RunAction("benefit", index=n) for n in range(len(paper["offers"]))), decline]
     if paper["prices"] and paper["price"] is None:
-        return [*(RunAction("price", index=n) for n in range(len(paper["prices"]))), decline]
+        as_it_is = [] if paper["less"] is None else _ways_to_sign(run)
+        prices = (RunAction("price", index=n) for n in range(len(paper["prices"])))
+        return [*prices, *as_it_is, decline]
     return [*_ways_to_sign(run), decline]
 
 
@@ -109,10 +114,16 @@ def _ways_to_sign(run: RunState) -> list[RunAction]:
         breaks = [d.uid for d in mine.deals if d.style is None or STYLES[d.style].takes_a_slot]
     ways = []
     for uid in breaks:
-        cost = run.paper["cost"] + (0 if uid is None else break_cost(run, uid))
+        cost = _due(run) + (0 if uid is None else break_cost(run, uid))
         if _may_become(run, _signed(run, uid, run.paper["price"], None), cost):
             ways.append(RunAction("sign", deal=uid))
     return ways
+
+
+def _due(run: RunState) -> int:
+    """The Fichas the signature takes."""
+    cost, less = run.paper["cost"], run.paper["less"]
+    return int(cost if less is None or run.paper["price"] is None else less)
 
 
 def breakable(run: RunState) -> list[RunAction]:
@@ -157,13 +168,13 @@ def sign(run: RunState, uid: int | None) -> tuple[RunState, Fact]:
     """My name on it. Only now does luck say whether it comes in a style; one that takes no place
     keeps the deal I was going to break."""
     rng = Rng.from_state(run.streams["deals"])
-    price = run.paper["price"]
+    price, due = run.paper["price"], _due(run)
     style = roll_style(rng, price is not None, creditor_of(run).slots)
     if style is not None and not STYLES[style].takes_a_slot:
         uid = None
     if style is not None and STYLES[style].clears_price:
         price = None
-    run = replace(run, streams=_kept(run, rng), fichas=run.fichas - run.paper["cost"])
+    run = replace(run, streams=_kept(run, rng), fichas=run.fichas - due)
     run = _signed(run, uid, price, style)
     deal = run.deals[-1]
     data = {"deal": deal.uid, "benefit": deal.benefit, "price": price, "style": style}

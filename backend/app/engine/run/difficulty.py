@@ -36,12 +36,13 @@ ACTS = (
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BossLine:
     """A boss of the 21 or the poker brings fewer chips than my 1,000: it holds cards from the
-    start, gets more all through the fight and has a rule of its own, and losing to it ends the
+    start, may get more all through the fight and has a rule of its own, and losing to it ends the
     run. A chess one has its card always in hand: a stronger AI on top of that would be out of
     reach for most people."""
 
     chips: int | None = None  # what it brings to the 21 or the poker
     chess: str | None = None  # who plays its chess: any level of chess_levels.py
+    deals: bool = True  # whether it gets more cards during the fight, as I do
     every: int = 0  # how often its rule acts, in rounds, hands or moves
     min_bet: int = 0
     offset: int = 0  # how far the dealer's limit moves
@@ -50,10 +51,10 @@ class BossLine:
 BOSSES: Mapping[str, BossLine] = {
     "iron_dealer": BossLine(chips=500, min_bet=50, every=3),  # the least bet doubles
     "fortune_teller": BossLine(chips=500, every=3),  # sees a card of mine
-    "gravedigger": BossLine(chess="casual", every=6),  # the Lava comes back
+    "gravedigger": BossLine(chess="casual", deals=False, every=12),  # the Lava comes back
     "landlady": BossLine(chips=800, offset=3),
     "baron": BossLine(chips=300),  # gets a card when I ask for one
-    "ice_queen": BossLine(chess="casual", every=8),  # the Ice comes back
+    "ice_queen": BossLine(chess="casual", deals=False, every=14),  # the Ice comes back
     "illusionist": BossLine(chips=600, every=2),  # the limit moves
     "magnate": BossLine(chips=600, every=5),  # the blinds go up
     "grandmaster": BossLine(chess="casual", every=10),  # the Fog comes back

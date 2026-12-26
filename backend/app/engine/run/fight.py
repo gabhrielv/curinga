@@ -44,6 +44,10 @@ class FightSpec:
     floor: int
     attempt: int
 
+    @property
+    def boss(self) -> bool:
+        return self.foes[0].name in BOSSES
+
 
 def fight_spec(run: RunState) -> FightSpec:
     """The match of the stop I am at."""
@@ -86,7 +90,7 @@ def spec_at(run: RunState, stop: Stop) -> FightSpec:
         fight_terms(run, stop),
         foe_cards=table.foe_cards,
         foe_upgraded=min(HAND_LIMIT, rivals.upgraded + max(0, rivals.cards - HAND_LIMIT)),
-        foe_deals=boss is not None,
+        foe_deals=boss is not None and difficulty.BOSSES[boss.id].deals,
     )
     options = boss.options if boss is not None else {}
     config = _CONFIGS[table.game](duel, 1 + len(table.foes), rivals, options)

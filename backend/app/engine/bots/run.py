@@ -1,7 +1,7 @@
 """Bots that play the solo run, to set its numbers by simulation (F4 spec §11). Like the games'
 bots they decide from the views alone. Nothing here is used in a real run: there, a person decides.
 
-The measured player bets with an eye on the rival at the 21, is the rock at poker and the club's
+The measured player bets with an eye on the rival at the 21, is the rock at poker and the casual
 bot at chess.
 """
 
@@ -72,7 +72,7 @@ def wants(policy: Policy, spec: FightSpec) -> Wants:
     duel = spec.config.duel
     worth = ruler_worth(duel.terms)
     return lambda house, spent: asks(
-        house, policy, act=spec.act, boss=duel.foe_deals, pays=worth - spent
+        house, policy, act=spec.act, boss=spec.boss, pays=worth - spent
     )
 
 
@@ -124,7 +124,9 @@ _THINKS: Mapping[str, Callable[..., dict[str, Any] | None]] = {
     "poker": poker.decide,
     "chess": chess.decide,
 }
-MINE: Mapping[str, str | None] = {"blackjack": None, "poker": "rock", "chess": "club"}
+# How I play: a person who knows the games and is no expert. At chess, somebody who errs too: the
+# numbers of the run were set for them, and who plays better has the Ascensões.
+MINE: Mapping[str, str | None] = {"blackjack": None, "poker": "rock", "chess": "casual"}
 
 
 def play_fight(
@@ -162,7 +164,7 @@ def _with_the_house(view: View, spec: FightSpec, wants: Wants, spent: int) -> di
     if "take_card" in legal:
         return {"kind": "take_card", "index": take(view)}
     if "ask_card" in legal and wants(house, spent):
-        pay = way_to_pay(house, act=spec.act, boss=spec.config.duel.foe_deals)
+        pay = way_to_pay(house, act=spec.act, boss=spec.boss)
         return {"kind": "ask_card", "pay": pay}
     return None
 
@@ -251,7 +253,7 @@ def _negotiate(view: View, legal: Legal) -> RunAction:
     if benefits:
         offers = view["paper"]["offers"]
         return max(benefits, key=lambda action: _rank(offers[action.index or 0]))
-    for kind in ("price", "sign"):
+    for kind in ("sign", "price"):  # a price is taken on only where the paper cannot do without
         for action in _of(legal, kind):
             if action.deal is None or _worse(view, action.deal):
                 return action

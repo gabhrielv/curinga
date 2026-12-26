@@ -69,7 +69,7 @@ class Duel:
     terms: HouseTerms
     foe_cards: int = 0  # cards each other seat starts with, drawn by rarity
     foe_upgraded: int = 0  # how many of those are upgraded
-    foe_deals: bool = False  # a boss gets more, at the rooms' rhythm, as I always do
+    foe_deals: bool = False  # they get more, at the rooms' rhythm, as I always do
 
     def __post_init__(self) -> None:
         if not 0 <= self.foe_upgraded <= self.foe_cards <= HAND_LIMIT:

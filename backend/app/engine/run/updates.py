@@ -67,6 +67,8 @@ def _known_boss(boss: str, act: int) -> str:
 def _known_paper(paper: Mapping[str, Any]) -> dict[str, Any]:
     """A shelf without the deals that are gone; prices that are gone are drawn again."""
     paper = dict(paper)
+    if "offers" in paper:
+        paper.setdefault("less", None)  # until version 3 a deal had one cost, with its price
     if "shop" in paper:
         paper["shop"] = _known_paper(paper["shop"])
     if "stock" in paper:
