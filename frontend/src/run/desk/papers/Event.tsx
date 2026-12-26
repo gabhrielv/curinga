@@ -43,7 +43,7 @@ export function Event({ view, paper, onAct }: Props) {
       <Paper title={t(`${words}.name`)} kind="slip">
         <LeaveFor then={then} />
         <p>{t(`${words}.text`)}</p>
-        {paper.boss && <p><b>{t('run.desk.event.next', { name: t(`run.bosses.${paper.boss.id}.name`), rule: t(`run.bosses.${paper.boss.id}.rule`) })}</b></p>}
+        {paper.boss && <p><b>{t('run.desk.event.next', { name: t(`run.bosses.${paper.boss.id}.name`), rule: t(`run.bosses.${paper.boss.id}.rule`, paper.boss.numbers) })}</b></p>}
         {paper.benefit && <DealTerm benefit={paper.benefit} note={t('run.desk.fichasOf', { amount: money(paper.cost ?? 0) })} />}
         <div className="desk-choices">
           {paper.choices.map((choice, index) => {

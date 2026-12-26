@@ -8,6 +8,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.engine.blackjack.rules import BASE_TARGET
 from app.engine.chess.state import BossCard
 from app.engine.run.difficulty import BOSSES as LINES
 from app.engine.run.difficulty import CHIPS
@@ -21,6 +22,13 @@ class Boss:
     options: Mapping[str, Any] = field(default_factory=dict)
     style: str | None = None  # how a poker one plays
     chess: str | None = None  # who plays a chess one
+
+    @property
+    def numbers(self) -> dict[str, int]:
+        """What the words of its rule are told with, so that they never say an old number."""
+        line = LINES[self.id]
+        told = {"every": line.every, "stands": line.offset and BASE_TARGET - line.offset}
+        return {name: number for name, number in told.items() if number}
 
 
 def _chips(name: str) -> dict[str, Any]:

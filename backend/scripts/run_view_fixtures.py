@@ -47,7 +47,10 @@ def catalog() -> dict[str, Any]:
         "styles": list(STYLES),
         "waiting": list(WAITING),
         "events": {e.id: [choice.id for choice in e.choices] for e in EVENTS.values()},
-        "bosses": [{"id": b.id, "act": b.act, "game": b.game} for b in BOSSES.values()],
+        "bosses": [
+            {"id": b.id, "act": b.act, "game": b.game, "numbers": b.numbers}
+            for b in BOSSES.values()
+        ],
         "foes": {"blackjack": list(RIVALS), "poker": list(ROTATION), "chess": list(LEVELS)},
         "ascension": [change.id for change in ASCENSION],
         "complications": list(COMPLICATIONS),

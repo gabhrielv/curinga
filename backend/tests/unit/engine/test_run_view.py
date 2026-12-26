@@ -6,6 +6,7 @@ import json
 from dataclasses import replace
 
 from app.engine.run.bosses import BOSSES
+from app.engine.run.difficulty import BOSSES as BOSS_LINES
 from app.engine.run.difficulty import SOOTHES
 from app.engine.run.signed import soothes
 from app.engine.run.state import Deal, RunPhase, RunState, from_json, to_json
@@ -161,7 +162,7 @@ def test_every_boss_may_stand_on_the_map() -> None:
     for boss in BOSSES.values():
         bosses = tuple(boss.id if act == boss.act else "" for act in (1, 2, 3))
         view = RULES.view(on_the_way("poker", act=boss.act, bosses=bosses))
-        assert view["boss"] == {"id": boss.id, "game": boss.game}
+        assert (view["boss"]["id"], view["boss"]["game"]) == (boss.id, boss.game)
         assert view["map"][-1]["foe_cards"] == 2
 
 
