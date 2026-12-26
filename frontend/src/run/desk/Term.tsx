@@ -1,3 +1,4 @@
+import { asset } from '../../app/asset'
 import type { CSSProperties, ReactNode } from 'react'
 import { FIGURES, type Rarity, rarityOf, WAX } from '../art'
 import { useWords } from './words'
@@ -18,7 +19,7 @@ interface TermProps {
 export function Term({ figure, rarity, name, text, note, state, onPick }: TermProps) {
   return (
     <button type="button" className={`desk-term${figure ? '' : ' line'}`} disabled={state !== undefined} data-state={state} onClick={onPick}>
-      <i data-wax={rarity && WAX[rarity]} style={figure ? { '--figure': `url(/run/ink-${figure}.webp)` } as CSSProperties : undefined} />
+      <i data-wax={rarity && WAX[rarity]} style={figure ? { '--figure': `url(${asset(`run/ink-${figure}.webp`)})` } as CSSProperties : undefined} />
       <span>{name && <><b>{name}</b> </>}<span>{text}</span>{note && <> <em>{note}</em></>}</span>
     </button>
   )

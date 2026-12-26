@@ -2,6 +2,8 @@
  * Sound effects: recorded cards and chips (Kenney's Casino Audio, CC0, in public/sfx) and small
  * synthesized cues for the rest (ticks, chords, thumps).
  */
+import { asset } from '../app/asset'
+
 export type Sfx = 'card' | 'chips' | 'chaos' | 'win' | 'lose' | 'click' | 'fold'
 
 let ctx: AudioContext | null = null
@@ -59,7 +61,7 @@ export function loadSamples(): Promise<void> {
   loading = Promise.all((Object.entries(SAMPLES) as [Sample, string[]][]).map(async ([kind, files]) => {
     const decoded = await Promise.all(files.map(async (file) => {
       try {
-        const response = await fetch(`/sfx/${file}.mp3`)
+        const response = await fetch(asset(`sfx/${file}.mp3`))
         return await audio.decodeAudioData(await response.arrayBuffer())
       } catch {
         return null // a missing take only makes its family smaller

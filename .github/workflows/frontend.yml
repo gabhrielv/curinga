@@ -11,7 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  # On a pull request the frontend's checks run only when it changes the frontend. On main they always run.
+  # On a pull request the frontend's checks run only when it changes what they read: the frontend, or the Python that the
+  # game in the browser carries. On main they always run.
   changed:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -26,7 +27,7 @@ jobs:
       - id: diff
         run: |
           files=$(git diff --name-only HEAD^1 HEAD)
-          if grep -qE '^(frontend/|\.github/workflows/frontend\.yml$)' <<< "$files"; then echo "here=true"; else echo "here=false"; fi >> "$GITHUB_OUTPUT"
+          if grep -qE '^(frontend/|backend/app/(engine|services|local|core)/|\.github/workflows/frontend\.yml$)' <<< "$files"; then echo "here=true"; else echo "here=false"; fi >> "$GITHUB_OUTPUT"
 
   # A skipped job counts as passed for the branch's protection. If the diff itself fails, everything runs.
   checks:
@@ -52,6 +53,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run build:local
       # The whole tree: the build toolchain produces the shipped bundle too. High and critical advisories
       # fail it, except the dated allowlist in the script (advisories no published version fixes yet).
       - name: npm audit

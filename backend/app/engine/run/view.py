@@ -11,7 +11,7 @@ from typing import Any
 from app.engine.core.types import View
 from app.engine.run import difficulty
 from app.engine.run.ascension import changes
-from app.engine.run.bosses import BOSSES
+from app.engine.run.bosses import BOSSES, Boss
 from app.engine.run.difficulty import PAYS
 from app.engine.run.events import EVENTS
 from app.engine.run.fight import cards_in_reach, table_at
@@ -64,7 +64,7 @@ def render(run: RunState, legal: Sequence[RunAction]) -> View:
         "deals": [_deal(run, deal) for deal in run.deals],
         "loyal": run.loyal,
         "waiting": list(run.waiting),
-        "boss": {"id": boss.id, "game": boss.game},
+        "boss": _boss(boss),
         "map": [_stop(run, stop) for stop in run.stops],
         "path": list(run.path),
         "lost": list(run.lost),
@@ -81,6 +81,10 @@ def render(run: RunState, legal: Sequence[RunAction]) -> View:
 def _deal(run: RunState, deal: Deal) -> dict[str, Any]:
     off = deal.uid in run.off
     return {**asdict(deal), "off": off, "break_cost": break_cost(run, deal.uid)}
+
+
+def _boss(boss: Boss) -> dict[str, Any]:
+    return {"id": boss.id, "game": boss.game, "numbers": boss.numbers}
 
 
 def _stop(run: RunState, stop: Stop) -> dict[str, Any]:
@@ -147,7 +151,10 @@ def _rest(run: RunState) -> dict[str, Any]:
 def _event(run: RunState) -> dict[str, Any]:
     choices = EVENTS[run.paper["event"]].choices
     shown = [{"id": c.id, "fichas": c.fichas, "debt": c.debt} for c in choices]
-    return {**run.paper, "choices": shown}
+    paper = {**run.paper, "choices": shown}
+    if "boss" in paper:
+        paper["boss"] = _boss(BOSSES[paper["boss"]["id"]])
+    return paper
 
 
 def _lost(run: RunState) -> dict[str, Any]:

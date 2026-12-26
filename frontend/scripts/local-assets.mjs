@@ -15,6 +15,10 @@ These files are unchanged. Their source: https://github.com/nmrugg/stockfish.js/
 Stockfish: https://github.com/official-stockfish/Stockfish
 `
 
+/** What the server says in its header (Caddyfile), said by the page: GitHub Pages sends no header of ours. */
+const POLICY =
+  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+
 /** A Vite plugin, for the build with no server alone. `stockfish`: its files (fetch-stockfish.mjs). */
 export function localAssets(backend, stockfish) {
   const pyodide = dirname(createRequire(import.meta.url).resolve('pyodide/package.json'))
@@ -37,8 +41,15 @@ export function localAssets(backend, stockfish) {
     config: () => ({
       define: { 'import.meta.env.LOCAL_FILES': JSON.stringify({ pyodide: folder, app: appFile, bytes, stockfish: engine }) },
     }),
-    generateBundle() {
-      for (const [fileName, source] of files) this.emitFile({ type: 'asset', fileName, source })
+    transformIndexHtml: (_html, { server }) =>
+      server ? [] : [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: POLICY }, injectTo: 'head-prepend' }],
+    generateBundle: {
+      order: 'post', // the page is written by then
+      handler(_options, bundle) {
+        for (const [fileName, source] of files) this.emitFile({ type: 'asset', fileName, source })
+        // GitHub Pages answers with it at an address that is no file: the page opens there all the same
+        this.emitFile({ type: 'asset', fileName: '404.html', source: bundle['index.html'].source })
+      },
     },
     configureServer(server) {
       server.middlewares.use((request, response, next) => {

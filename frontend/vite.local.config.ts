@@ -8,7 +8,7 @@ import base from './vite.config.ts'
 export default mergeConfig(base, {
   plugins: [localAssets(fileURLToPath(new URL('../backend', import.meta.url)), await fetchStockfish())],
   define: { 'import.meta.env.VITE_LOCAL': '"1"' },
+  base: '/curinga/', // GitHub Pages serves it at <user>.github.io/curinga
   worker: { format: 'es' },
   build: { outDir: 'dist-local' },
-  preview: { port: 5190, strictPort: true },
 })

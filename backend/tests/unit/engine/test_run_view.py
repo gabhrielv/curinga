@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from app.engine.run.bosses import BOSSES
 from app.engine.run.deals import BENEFITS
+from app.engine.run.difficulty import BOSSES as BOSS_LINES
 from app.engine.run.difficulty import SOOTHES
 from app.engine.run.signed import soothes
 from app.engine.run.state import Deal, RunPhase, RunState, from_json, to_json
@@ -169,5 +170,19 @@ def test_every_boss_may_stand_on_the_map() -> None:
     for boss in BOSSES.values():
         bosses = tuple(boss.id if act == boss.act else "" for act in (1, 2, 3))
         view = RULES.view(on_the_way("poker", act=boss.act, bosses=bosses))
-        assert view["boss"] == {"id": boss.id, "game": boss.game}
+        assert (view["boss"]["id"], view["boss"]["game"]) == (boss.id, boss.game)
         assert view["map"][-1]["foe_cards"] == 2
+
+
+def test_a_boss_comes_with_the_numbers_its_rule_is_told_with() -> None:
+    def told(boss: str) -> dict[str, int]:
+        run = on_the_way(bosses=(boss,) * 3)
+        return dict(RULES.view(run)["boss"]["numbers"])
+
+    assert told("gravedigger") == {"every": BOSS_LINES["gravedigger"].every}
+    assert told("landlady") == {"stands": 18}  # the dealer, 17 at the other tables
+    assert told("baron") == {}
+    # an event may tell who the next one is; what an older run kept of it had no numbers
+    paper = {"event": "torn_map", "boss": {"id": "magnate", "game": "poker"}}
+    ahead = replace(on_the_way(), phase=RunPhase.EVENT, paper=paper)
+    assert RULES.view(ahead)["paper"]["boss"]["numbers"] == {"every": BOSS_LINES["magnate"].every}

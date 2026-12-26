@@ -43,6 +43,11 @@ describe.each(LOCALES)('the words of a run in %s', (_, tree) => {
     expect(at(tree, path)).toEqual(expect.stringMatching(/\S/))
   })
 
+  it.each(catalog.bosses)('the rule of $id is told with the numbers the engine sends', ({ id, numbers }) => {
+    const asked = [...String(at(tree, `bosses.${id}.rule`)).matchAll(/{{(\w+)}}/g)].map((found) => found[1])
+    expect(asked).toEqual(Object.keys(numbers))
+  })
+
   it('never says "cláusula" and has no em dash', () => {
     for (const text of leaves(tree)) expect(text).not.toMatch(/cl[áa]usula|clause|—/i)
   })

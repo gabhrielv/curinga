@@ -1,0 +1,61 @@
+name: pages
+
+# The game with no server, for the friends: https://gabhrielv.github.io/curinga/
+# By hand (gh workflow run pages.yml), as each update reaches a green main: one with new rules begins again the fights
+# that are in play. Only from main, and only a commit on which everything passed, the site's own E2E included (e2e.yml).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read # to see the other workflows' results
+      contents: read
+    steps:
+      - name: Everything passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for name in backend frontend e2e; do
+            result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$name.yml" --branch main --commit "$GITHUB_SHA" --limit 1 --json conclusion --jq '.[0].conclusion')
+            echo "$name: ${result:-has not run to its end}"
+            [ "$result" = success ] || { echo "::error::$name is not green on $GITHUB_SHA"; exit 1; }
+          done
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - run: npm run build:local
+        working-directory: frontend
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: frontend/dist-local
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

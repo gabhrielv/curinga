@@ -58,7 +58,7 @@ describe('an event', () => {
   })
 
   it('shows the boss the fortune teller turned', async () => {
-    await play([at('wandering_teller', {}, {}, { boss: { id: 'landlady', game: 'blackjack' } })])
+    await play([at('wandering_teller', {}, {}, { boss: { id: 'landlady', game: 'blackjack', numbers: { stands: 18 } } })])
     expect(await paper('A cartomante errante')).toHaveTextContent('A carta mostra A Dona da Casa: O dealer para no 18 em vez do 17.')
   })
 

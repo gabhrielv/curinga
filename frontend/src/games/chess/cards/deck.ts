@@ -2,6 +2,7 @@
  * backend/scripts/chess_view_fixtures.py), the words from the translations and the picture from
  * tools/card-art. Nothing here names a card, so a new one needs no change (wave 1 spec §12.8). */
 
+import { asset } from '../../../app/asset'
 import { baseId, isUpgraded } from '../../kit/cardId'
 import { named } from '../../kit/cardWords'
 import deck from './deck.json'
@@ -28,7 +29,7 @@ export const isBoard = (id: string): boolean => BY_ID.get(baseId(id))?.board ?? 
 export const turnsOf = (id: string): number | null => BY_ID.get(baseId(id))?.turns ?? null
 export const isLegendary = (id: string): boolean => rarityOf(id) === 'legendary'
 /** The picture of a card's figure, named as the end of its id. */
-export const figureOf = (id: string): string => `/cards/chess/${baseId(id).replace('chess.', '')}.webp`
+export const figureOf = (id: string): string => asset(`cards/chess/${baseId(id).replace('chess.', '')}.webp`)
 
 export interface CardWords {
   name: string

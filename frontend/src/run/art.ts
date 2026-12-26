@@ -1,4 +1,5 @@
 /** The pictures of a run's desk (public/run): which figure is whose, and one creditor's set at a time. */
+import { asset } from '../app/asset'
 
 /** A new deal is one more line here, and its ink-*.webp and seal-*.webp in public/run. */
 export const FIGURES: Record<string, string> = {
@@ -28,7 +29,7 @@ const MATTER: Record<string, string> = { cash: 'foil', clean: 'glass', guarantor
 export const WAX = { common: 'common', rare: 'rare', legendary: 'legend' } as const
 export type Rarity = keyof typeof WAX
 
-const url = (name: string) => `/run/${name}.webp`
+const url = (name: string) => asset(`run/${name}.webp`)
 
 export const rarityOf = (benefit: string): Rarity => (LEGENDARY.has(benefit) ? 'legendary' : RARE.has(benefit) ? 'rare' : 'common')
 
