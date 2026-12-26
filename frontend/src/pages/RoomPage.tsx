@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useMe } from '../app/session'
 import { play } from '../audio/sfx'
 import { BevelButton } from '../design/BevelButton'
@@ -21,6 +21,10 @@ import { useRewardStore } from '../rewards/store'
 import { VictoryScreen } from '../rewards/VictoryScreen'
 import { useRoomStore } from '../stores/room'
 import { ChunkBoundary } from '../app/ChunkBoundary'
+import type { RoomConfig } from '../games/config'
+import { LOCAL } from '../local/flag'
+import { LocalLobby, NoMatch } from '../local/LocalLobby'
+import { rememberTable } from '../local/table'
 import type { RoomState } from '../net/protocol'
 
 // the chess table (WebGL scene, shaders, the openings) loads only when a chess match is on
@@ -95,13 +99,33 @@ function Room({ token }: { token: string }) {
   useEffect(() => {
     // The seed is revealed only now: the browser checks it against the commitment published at
     // the start, so nobody has to trust the server's word for it.
-    if (!over) return
+    if (!over || LOCAL) return // with no server there is nobody to check
     let live = true
     void verifyCommit(over.seed, over.matchId, over.commit).then((ok) => {
       if (live) setVerified({ matchId: over.matchId, ok })
     })
     return () => { live = false }
   }, [over])
+
+  const navigate = useNavigate()
+  const { pathname, state } = useLocation()
+  const { room, takeSeat, updateConfig, start } = store
+  /** With no server: I sit down, and the match is on. */
+  const playNow = (config?: RoomConfig) => {
+    if (config) updateConfig(config)
+    if (room && !room.lobby.some((seat) => seat?.user_id === me?.id)) takeSeat(0)
+    start()
+  }
+  const startNow = LOCAL && (state as { start?: boolean } | null)?.start === true && room !== null && me !== undefined
+  useEffect(() => {
+    if (LOCAL) rememberTable(token)
+  }, [token])
+  useEffect(() => {
+    if (!startNow) return
+    navigate(pathname, { replace: true, state: null }) // a reload does not start another
+    if (!room?.match) playNow()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startNow])
 
   if (store.closeCode === 4401) {
     return (
@@ -122,7 +146,7 @@ function Room({ token }: { token: string }) {
     )
   }
 
-  const room = store.room
+  if (LOCAL && !room && store.lastError) return <NoMatch />
   if (!room) return <p className="font-display tracking-wide">{t('common.loading')}</p>
   if (room.closed) return <Panel>{t('room.closed')}</Panel>
 
@@ -186,17 +210,17 @@ function Room({ token }: { token: string }) {
                   </li>
                 ))}
               </ol>
-              <p role="status" className="mt-3 text-sm">
+              {!LOCAL && <><p role="status" className="mt-3 text-sm">
                 {check === null ? '…' : check ? `✓ ${t('room.verified')}` : `✗ ${t('room.notVerified')}`}
               </p>
               <details className="mt-1 text-xs text-ivory-dim">
                 <summary className="min-h-11 cursor-pointer content-center">{t('room.seedAndCommit')}</summary>
                 <code translate="no" className="block break-all">{over.seed}</code>
                 <code translate="no" className="block break-all">{over.commit}</code>
-              </details>
+              </details></>}
             </Panel>
           )}
-          <Panel className="flex flex-col gap-3">
+          {LOCAL ? <LocalLobby config={room.config} over={over !== null} onPlay={playNow} /> : <Panel className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
               <label htmlFor={`${id}-link`} className="text-sm font-semibold">{t('room.share')}</label>
               <div className="flex gap-2">
@@ -242,7 +266,7 @@ function Room({ token }: { token: string }) {
               <RoomConfigForm initial={room.config} submitLabel={t('common.save')}
                 onSubmit={(config) => { store.updateConfig(config); setEditing(false) }} />
             )}
-          </Panel>
+          </Panel>}
         </>
       )}
       {showVictory && over && (

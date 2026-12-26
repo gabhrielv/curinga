@@ -7,26 +7,27 @@ import { SettingsPage } from '../pages/SettingsPage'
 import { Solo } from '../pages/Solo'
 import { AppShell } from './AppShell'
 import { Preferences } from './Preferences'
+import { LocalGate } from '../local/LocalGate'
+import { LOCAL } from '../local/flag'
 import { RequireAuth } from './RequireAuth'
 
-export const routes: RouteObject[] = [
+const pages: RouteObject[] = [
   {
-    element: <Preferences />,
+    element: <AppShell />,
     children: [
-      {
-        element: <AppShell />,
-        children: [
-          { path: '/', element: <RequireAuth><HubPage /></RequireAuth> },
-          { path: '/entrar', element: <LoginPage /> },
-          { path: '/config', element: <RequireAuth><SettingsPage /></RequireAuth> },
-          { path: '/r/:token', element: <RequireAuth><RoomPage /></RequireAuth> },
-          { path: '*', element: <NotFoundPage /> },
-        ],
-      },
-      // the creditor's desk fills the screen, without the room's header
-      { path: '/run', element: <RequireAuth><Solo /></RequireAuth> },
+      { path: '/', element: <RequireAuth><HubPage /></RequireAuth> },
+      ...(LOCAL ? [] : [{ path: '/entrar', element: <LoginPage /> }]),
+      { path: '/config', element: <RequireAuth><SettingsPage /></RequireAuth> },
+      { path: '/r/:token', element: <RequireAuth><RoomPage /></RequireAuth> },
+      { path: '*', element: <NotFoundPage /> },
     ],
   },
+  // the creditor's desk fills the screen, without the room's header
+  { path: '/run', element: <RequireAuth><Solo /></RequireAuth> },
+]
+
+export const routes: RouteObject[] = [
+  { element: <Preferences />, children: LOCAL ? [{ element: <LocalGate />, children: pages }] : pages },
   // Development pages for the tables' engine (dev builds only: the imports are dropped from production).
   ...(import.meta.env.DEV
     ? [

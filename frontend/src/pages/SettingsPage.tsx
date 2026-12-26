@@ -6,6 +6,8 @@ import { BevelButton } from '../design/BevelButton'
 import { CONTROL, FIELD } from '../design/fields'
 import { Panel } from '../design/Panel'
 import { LOCALES, type Locale } from '../i18n'
+import { LOCAL } from '../local/flag'
+import { SavedHere } from '../local/SavedHere'
 import { errorText } from '../net/errors'
 
 const LANGUAGE_NAMES: Record<Locale, string> = { 'pt-BR': 'Português (Brasil)', en: 'English' }
@@ -83,14 +85,14 @@ export function SettingsPage() {
           </form>
         </Panel>
       )}
-      <div className="flex flex-col gap-2">
+      {LOCAL ? <SavedHere /> : <div className="flex flex-col gap-2">
         {me.is_guest && <p id={`${id}-logout-hint`} className="text-ivory-dim">{t('auth.guestLogoutHint')}</p>}
         <BevelButton variant="danger" disabled={logout.isPending}
           aria-describedby={me.is_guest ? `${id}-logout-hint` : undefined}
           onClick={() => logout.mutate()}>
           {t('auth.logout')}
         </BevelButton>
-      </div>
+      </div>}
     </div>
   )
 }

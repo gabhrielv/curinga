@@ -8,6 +8,10 @@ import { Panel } from '../design/Panel'
 import { PlayingCard } from '../design/PlayingCard'
 import { DEFAULT_CONFIGS, GAMES, type Game, type RoomConfig } from '../games/config'
 import { RoomConfigForm } from '../games/RoomConfigForm'
+import { LOCAL } from '../local/flag'
+import { LocalLoading } from '../local/LocalGate'
+import { localStatus } from '../local/status'
+import { lastTable } from '../local/table'
 import { api, unwrap } from '../net/api'
 import { errorText } from '../net/errors'
 import { RunCard } from './RunCard'
@@ -21,17 +25,30 @@ export function HubPage() {
   const [game, setGame] = useState<Game>('blackjack')
   const create = useMutation({
     mutationFn: (config: RoomConfig) => unwrap(api.POST('/api/rooms', { body: { config } })),
-    onSuccess: (room) => navigate(`/r/${room.token}`),
+    onSuccess: (room) => navigate(`/r/${room.token}`, LOCAL ? { state: { start: true } } : undefined),
   })
   // it moves on while I am away from here: never told from memory
   const current = useQuery({ queryKey: ['runs', 'current'], queryFn: () => unwrap(api.GET('/api/runs/current')), gcTime: 0, staleTime: 0 })
   const going = current.data ?? null
+  const [table] = useState(() => (LOCAL ? lastTable() : null))
+  const match = useQuery({
+    queryKey: ['table', table],
+    queryFn: () => unwrap(api.GET('/api/rooms/{token}', { params: { path: { token: table! } } })),
+    enabled: table !== null,
+    retry: false,
+    gcTime: 0,
+  })
+  const inPlay = match.data?.match_in_progress ? match.data : null
+  const waiting = localStatus((s) => LOCAL && s.phase === 'loading') && create.isPending
+  const words = LOCAL ? { title: t('local.match.title'), hint: t('local.match.hint'), open: t('local.match.choose'), create: t('local.match.play') }
+    : { title: t('hub.createRoom'), hint: t('hub.createRoomHint'), open: t('room.create'), create: t('room.create') }
   const card = <RunCard run={current.isPending ? undefined : going} />
 
   return (
     <div className="flex flex-col gap-6">
+      {waiting && <LocalLoading />}
       <div>
-        <h1 className="font-display text-[clamp(2rem,6vw,2.75rem)] leading-tight [overflow-wrap:anywhere]">{t('hub.hello', { name: me?.username ?? '' })}</h1>
+        <h1 className="font-display text-[clamp(2rem,6vw,2.75rem)] leading-tight [overflow-wrap:anywhere]">{LOCAL ? t('local.greeting') : t('hub.hello', { name: me?.username ?? '' })}</h1>
         <p>{t('app.tagline')}</p>
       </div>
       <div className="grid gap-x-4 gap-y-7 md:grid-cols-[3fr_2fr]">
@@ -39,8 +56,8 @@ export function HubPage() {
         <Panel tone="felt" role="region" aria-labelledby={id} className="flex flex-col gap-4">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 id={id} className="font-display text-xl tracking-wide">{t('hub.createRoom')}</h2>
-              <p className="text-ivory-dim">{t('hub.createRoomHint')}</p>
+              <h2 id={id} className="font-display text-xl tracking-wide">{words.title}</h2>
+              <p className="text-ivory-dim">{words.hint}</p>
             </div>
             <div aria-hidden className="flex shrink-0 -space-x-5">
               <div className="-rotate-6"><PlayingCard card="AS" size="sm" /></div>
@@ -61,11 +78,16 @@ export function HubPage() {
                 </div>
               </fieldset>
               {/* One form per game: switching games starts from that game's defaults. */}
-              <RoomConfigForm key={game} initial={DEFAULT_CONFIGS[game]} submitLabel={t('room.create')} busy={create.isPending}
+              <RoomConfigForm key={game} initial={DEFAULT_CONFIGS[game]} submitLabel={words.create} busy={create.isPending}
                 onSubmit={(config) => create.mutate(config)} />
             </>
           ) : (
-            <BevelButton onClick={() => setCreating(true)}>{t('room.create')}</BevelButton>
+            <>
+              {inPlay && (
+                <BevelButton onClick={() => navigate(`/r/${table}`)}>{t('local.match.goOn', { game: t(`games.${inPlay.game}`) })}</BevelButton>
+              )}
+              <BevelButton variant={inPlay ? 'secondary' : 'primary'} onClick={() => setCreating(true)}>{words.open}</BevelButton>
+            </>
           )}
           {create.error && <p role="alert" className="text-sm text-danger">{errorText(t, create.error)}</p>}
         </Panel>
