@@ -257,7 +257,7 @@ Escolhe a **Ascensão** (§8), o **credor** (§4) e a **bênção**, 1 de 3: um 
 Toda luta é uma partida normal do jogo, nas mesas que já existem, com estas diferenças:
 - **Sem relógio, sem bot assumindo, sem abandono por ausência, sem Pausar.** Se a pessoa sai, a luta congela e volta igual.
 - **As suas cartas de caos chegam sozinhas, no ritmo das salas, e você pode pedir mais** (§3.2). A luta não tem Draft, e a mesa do xadrez não sorteia eventos.
-- **O caos do adversário cresce.** Ele recebe cartas sorteadas por raridade no começo da luta, e só um boss recebe mais durante ela (a Rainha de Gelo não: o Gelo que sempre volta à mão dela já basta). Você vê só o verso:
+- **O caos do adversário cresce.** Ele recebe cartas sorteadas por raridade no começo da luta, e só um boss recebe mais durante ela (o Coveiro e a Rainha de Gelo não: a carta que sempre volta à mão deles já basta). Você vê só o verso:
 
 | | Ato 1 | Ato 2 | Ato 3 |
 |---|---|---|---|
@@ -314,7 +314,7 @@ Cada boss tem um jogo, **uma regra só dele**, mostrada no mapa e na abertura da
 |---|---|---|---|
 | 1 | 21 | O Crupiê de Ferro | A aposta mínima dobra a cada 3 rodadas. |
 | 1 | Poker | A Cartomante | A cada 3 mãos, ela vê uma das suas cartas. |
-| 1 | Xadrez | O Coveiro | A cada 6 lances, uma casa vazia vizinha do seu rei vira Lava, anunciada um lance antes. |
+| 1 | Xadrez | O Coveiro | A cada 12 lances, uma casa vazia vizinha do seu rei vira Lava, anunciada um lance antes. |
 | 2 | 21 | A Dona da Casa | O dealer para no 18 em vez do 17. |
 | 2 | Poker | O Barão | Cada carta que você pede à casa dá uma a ele. |
 | 2 | Xadrez | A Rainha de Gelo | A cada 14 lances, um Gelo é anunciado nas casas que mais a ajudam. |
