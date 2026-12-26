@@ -17,14 +17,10 @@ import pytest
 from fastapi import FastAPI
 from httpx_ws import AsyncWebSocketSession, aconnect_ws
 
-from app.engine.core.commit import seed_commit
 from app.engine.core.rng import Rng
-from app.engine.run.rules import RunRules
-from app.engine.run.state import to_json
-from app.engine.version import RUN_VERSION
 from app.local.config import LocalSettings
 from app.local.game import LocalGame
-from app.scripts.stage_run import SCENES, staged
+from app.scripts.stage_run import begin_at
 from app.services.games import adapter_for
 from app.services.host import MatchHost
 from app.services.store import Store
@@ -199,35 +195,6 @@ async def both(
     yield tell
 
 
-async def stage(side: Side, scene: str) -> None:
-    """My run at this moment, the same on both sides."""
-    seed, run = staged(SCENES[scene])
-    begun = to_json(RunRules().start(run.creditor, 0, 0, seed))
-    async with side.store.unit() as unit:
-        assert await unit.add_run(
-            id=RUN,
-            user_id=side.me,
-            creditor=run.creditor,
-            ascension=0,
-            infinite=0,
-            seed=seed,
-            commit=seed_commit(seed, str(RUN)),
-            run_version=RUN_VERSION,
-            state=begun,
-        )
-        assert await unit.add_step(
-            RUN,
-            1,
-            {"kind": "update", "from": RUN_VERSION, "to": RUN_VERSION, "state": to_json(run)},
-            None,
-            status="active",
-            state=to_json(run),
-            result=None,
-            run_version=RUN_VERSION,
-        )
-        await unit.commit()
-
-
 def my_move(view: dict[str, Any], game: str, turn: int) -> dict[str, Any] | None:
     """What I do at the table: as a bot would, from what I see."""
     if game == "chess" and turn > MOVES_OF_CHESS:
@@ -291,7 +258,7 @@ async def test_a_room_against_the_bots(both: Any, config: dict[str, Any]) -> Non
 @pytest.mark.parametrize("scene", ["blackjack", "poker", "chess", "shop", "rest", "event"])
 async def test_a_run(both: Any, scene: str) -> None:
     async def story(side: Side) -> list[Any]:
-        await stage(side, scene)
+        assert await begin_at(side.store, side.me, scene, RUN)
         told: list[Any] = [await side.ask("GET", "/api/runs/current")]
         await side.tell({"type": "join_run"})
         said = await side.heard()

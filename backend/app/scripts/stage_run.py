@@ -17,9 +17,9 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 from app.core.config import get_settings
-from app.db.repositories import runs as repo
 from app.db.repositories import users
 from app.db.session import Database
+from app.db.store import SqlStore
 from app.engine.core.commit import seed_commit
 from app.engine.run.bosses import BOSSES
 from app.engine.run.fight import fight_seed, fight_spec, spec_at
@@ -28,6 +28,7 @@ from app.engine.run.signed import limit_of, stops_by_id, ways_on
 from app.engine.run.state import FightReport, RunAction, RunPhase, RunState, to_json
 from app.engine.version import RUN_VERSION
 from app.services.games import adapter_for
+from app.services.store import Store
 
 RULES = RunRules()
 CREDITOR = "casa"
@@ -115,34 +116,26 @@ def staged(scene: Scene) -> tuple[bytes, RunState]:
     raise AssertionError("no run gets there")
 
 
-async def stage(db: Database, username: str, name: str) -> str | None:
-    """Why it could not be done, or None."""
-    async with db.session() as session:
-        user = await users.get_user_by_username(session, username)
-        if user is None:
-            return f"nenhuma conta com o nome {username}"
-        seed, run = staged(SCENES[name])
-        run_id = uuid.uuid4()
-        begun = RULES.start(run.creditor, 0, 0, seed)
-        added = await repo.add_run(
-            session,
+async def begin_at(store: Store, user_id: uuid.UUID, name: str, run_id: uuid.UUID) -> bool:
+    """False when the account has a run going on, which is left alone."""
+    seed, run = staged(SCENES[name])
+    begun = RULES.start(run.creditor, 0, 0, seed)
+    state = to_json(run)
+    async with store.unit() as unit:
+        added = await unit.add_run(
             id=run_id,
-            user_id=user.id,
-            status="active",
+            user_id=user_id,
             creditor=run.creditor,
             ascension=0,
             infinite=0,
             seed=seed,
             commit=seed_commit(seed, str(run_id)),
             run_version=RUN_VERSION,
-            version=0,
             state=to_json(begun),
         )
         if not added:
-            return f"{username} já tem uma run em andamento: abandone-a antes"
-        state = to_json(run)
-        await repo.add_step(
-            session,
+            return False
+        await unit.add_step(
             run_id,
             1,
             {"kind": "update", "from": RUN_VERSION, "to": RUN_VERSION, "state": state},
@@ -152,7 +145,18 @@ async def stage(db: Database, username: str, name: str) -> str | None:
             result=None,
             run_version=RUN_VERSION,
         )
-        await session.commit()
+        await unit.commit()
+    return True
+
+
+async def stage(db: Database, username: str, name: str) -> str | None:
+    """Why it could not be done, or None."""
+    async with db.session() as session:
+        user = await users.get_user_by_username(session, username)
+    if user is None:
+        return f"nenhuma conta com o nome {username}"
+    if not await begin_at(SqlStore(db), user.id, name, uuid.uuid4()):
+        return f"{username} já tem uma run em andamento: abandone-a antes"
     return None
 
 

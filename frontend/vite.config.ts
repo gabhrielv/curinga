@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Never inline assets as data: URIs (fonts included): the CSP only allows 'self' sources.
   build: { assetsInlineLimit: 0 },
+  // Said in full, so this build leaves src/local out. vite.local.config.ts turns it on.
+  define: { 'import.meta.env.VITE_LOCAL': '""' },
   server: {
     proxy: {
       '/api': 'http://localhost:8000',

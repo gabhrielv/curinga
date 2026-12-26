@@ -25,16 +25,16 @@ O dono pediu: acessível a qualquer hora, save local, custo zero, no GitHub Page
 
 Medido em 25/12/2026, no computador do dono, com o motor de hoje dentro do Chrome (Pyodide 314, que é o Python compilado para o navegador):
 
-| | Tempo |
-|---|---|
-| Abrir o Python | 4,2 s |
-| Carregar o motor | 1,1 s |
-| Lance da IA de xadrez, Iniciante | mediana 0,1 s; 9 em cada 10 abaixo de 0,3 s |
-| Casual | 0,3 s; 0,7 s |
-| Clube | 0,6 s; 1,5 s |
-| Forte | 1,3 s; 2,5 s |
+| | Computador | iPhone do dono (Safari) |
+|---|---|---|
+| Abrir o Python | 4,2 s | 2,2 s |
+| Carregar o motor | 1,1 s | 0,6 s |
+| Lance da IA de xadrez, Iniciante | mediana 0,1 s; 9 em cada 10 abaixo de 0,3 s | 0,05 s; 0,15 s; o mais lento 0,5 s |
+| Casual | 0,3 s; 0,7 s | 0,14 s; 0,2 s; 0,5 s |
+| Clube | 0,6 s; 1,5 s | 0,4 s; 0,6 s; 1,6 s |
+| Forte | 1,3 s; 2,5 s | 0,6 s; 1,1 s; 2,0 s |
 
-É o dobro do tempo do servidor. São uns 6,3 MB para baixar, já comprimidos, e o motor soma 0,3 MB. **Falta medir num celular de verdade**, e essa é a primeira tarefa do plano: se a IA demorar mais de 4 s num lance no celular, ela pensa menos ali, pela linha do nível.
+No computador é o dobro do tempo do servidor. São uns 6,3 MB para baixar, já comprimidos, e o motor soma 0,3 MB. **No iPhone nenhum lance de 44 por nível passou de 4 s,** então a IA pensa ali o mesmo que no servidor. Se um dia passar, ela pensa menos no celular, pela linha do nível.
 
 ## 3. Caminhos considerados
 

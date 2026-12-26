@@ -1,4 +1,5 @@
 import type { ClientMessage, ServerMessage } from './protocol'
+import { server } from './server'
 
 export interface SocketLike {
   readyState: number
@@ -65,7 +66,7 @@ export class RoomSocket {
   }) {
     this.url = opts.url
     this.hello = opts.hello
-    this.factory = opts.factory ?? ((url) => new WebSocket(url) as unknown as SocketLike)
+    this.factory = opts.factory ?? ((url) => server.socket(url))
     this.onMessage = opts.onMessage
     this.onStatus = opts.onStatus
     this.checkSession = opts.checkSession ?? (async () => true)
