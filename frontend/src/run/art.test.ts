@@ -12,13 +12,13 @@ class FakeImage {
 }
 
 describe('loadArt', () => {
-  let loadArt: typeof import('./art').loadArt
+  let loadArt: typeof import('./art').loadArt, artNow: typeof import('./art').artNow
   beforeEach(async () => {
     FakeImage.asked = []
     FakeImage.broken.clear()
     vi.stubGlobal('Image', FakeImage)
     vi.resetModules()
-    ;({ loadArt } = await import('./art'))
+    ;({ loadArt, artNow } = await import('./art'))
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -40,6 +40,13 @@ describe('loadArt', () => {
     await Promise.all([loadArt('casa'), loadArt('casa')])
     await loadArt('casa', true)
     expect(new Set(FakeImage.asked).size).toBe(FakeImage.asked.length)
+  })
+
+  it('has a desk that was here before at once', async () => {
+    expect(artNow('casa')).toBeNull()
+    const art = await loadArt('casa')
+    expect(artNow('casa')).toEqual(art)
+    expect([artNow('banco'), artNow('casa', true)]).toEqual([null, null])
   })
 
   it('goes on without a picture that does not come, and asks for it again the next time', async () => {

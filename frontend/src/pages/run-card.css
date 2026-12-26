@@ -1,0 +1,13 @@
+/* The run on the hub: a corner of the creditor's desk (DESIGN.md §13). */
+.run-card { display: grid; grid-template-columns: 1fr auto; align-content: space-between; align-items: start; gap: 14px 12px; padding: 16px; border-radius: 16px;
+  color: var(--color-ivory); background: linear-gradient(rgba(10,2,3,.18), rgba(10,2,3,.42)), var(--desk) center / cover #2a0a0e;
+  box-shadow: inset 0 0 0 1px rgba(255,220,170,.16), inset 0 2px 14px rgba(0,0,0,.55); }
+.run-card p { margin-top: 4px; line-height: 1.35; text-wrap: pretty; }
+.run-card p b { font-family: var(--font-display); font-weight: 400; font-size: 20px; line-height: 1; color: var(--color-gold-light); }
+/* their ledger, lying across the desk's edge */
+.run-card-book { position: relative; display: grid; place-items: center; width: 84px; height: 116px; margin: -26px 2px -8px 0; background: center / 100% 100%; transform: rotate(6deg); }
+.run-card-book img { width: 44px; }
+.run-card-go { grid-column: 1 / -1; background: linear-gradient(var(--color-gold-light), var(--color-gold-deep)); box-shadow: 0 3px 0 rgb(0 0 0 / .45); }
+.run-card-go:active { translate: 0 2px; box-shadow: none; }
+.run-card-quit { grid-column: 1 / -1; min-height: 44px; margin: -8px 0; color: #f1ddc2; text-decoration: underline; text-underline-offset: 5px; }
+.run-card-ask { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; } .run-card-ask p { flex: 1 0 100%; margin: 0; }

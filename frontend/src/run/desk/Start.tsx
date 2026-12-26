@@ -17,15 +17,18 @@ interface Props {
   open: { ascension: number; infinite: number }
   onBegin: (terms: Terms) => void
   busy: boolean
+  /** Whose ledger lies on top. */
+  first?: string
+  onLeave?: () => void
 }
 
 /** One number for both ladders: 0 to 10 is the Ascensão, and past it the Infinito. */
 const rungOf = (open: Props['open']) => (open.infinite ? ASCENSIONS + open.infinite : open.ascension)
 const partsOf = (rung: number) => ({ ascension: Math.min(rung, ASCENSIONS), infinite: Math.max(0, rung - ASCENSIONS) })
 
-export function Start({ open, onBegin, busy }: Props) {
+export function Start({ open, onBegin, busy, first, onLeave }: Props) {
   const { t, level } = useWords()
-  const [chosen, setChosen] = useState(0)
+  const [chosen, setChosen] = useState(() => Math.max(0, CREDITORS.findIndex(({ id }) => id === first)))
   const { id: creditor } = CREDITORS[chosen]!
   const ready = useArt(creditor)
   const { measured, size } = useStage()
@@ -69,6 +72,7 @@ export function Start({ open, onBegin, busy }: Props) {
             </>
           )} />
       </Cover>
+      {onLeave && <button type="button" className="desk-out" onClick={onLeave}>{t('notFound.back')}</button>}
     </Surface>
   )
 }

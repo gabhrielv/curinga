@@ -1,7 +1,7 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { bodiesOf, me, mockApi } from '../test/api'
+import { bodiesOf, envelope, me, mockApi } from '../test/api'
 import { renderApp } from '../test/renderApp'
 
 const CATALOG = [
@@ -80,5 +80,66 @@ describe('HubPage', () => {
     expect(await bodiesOf(fetch, 'POST /api/rooms')).toEqual([{
       config: { game: 'chess', seats: 2, clock: 'none', ai_level: 'strong', events_mode: 'off', chosen_events: [], fill_with_bots: true },
     }])
+  })
+
+  describe('the solo run', () => {
+    const run = { id: 'r1', creditor: 'agiota', ascension: 0, infinite: 0, act: 2, floor: 5, debt: 12_000, limit: 50_000, commit: 'ab' }
+    const going = (changes: Partial<typeof run> = {}, more: Record<string, unknown> = {}) =>
+      mockApi({ 'GET /api/me': me(), 'GET /api/runs/current': { ...run, ...changes }, ...more })
+    const panel = () => screen.findByRole('region', { name: 'Run solo' })
+
+    it('says what it is and opens a new one', async () => {
+      mockApi({ 'GET /api/me': me(), 'GET /api/runs/current': null })
+      renderApp('/')
+      const card = await panel()
+      expect(card).toHaveTextContent('Você joga devendo. Vença três bosses')
+      expect(await within(card).findByRole('link', { name: 'Nova run' })).toHaveAttribute('href', '/run')
+      expect(within(card).queryByRole('button')).toBeNull()
+    })
+
+    it('goes first while one is going on, with what I owe and where I am', async () => {
+      going()
+      renderApp('/')
+      const on = await screen.findByRole('link', { name: 'Continuar a run' })
+      expect(on).toHaveAttribute('href', '/run')
+      expect(await panel()).toHaveTextContent('Você deve 12.000 ao Agiota, de 50.000.')
+      expect(await panel()).toHaveTextContent('Ato 2, andar 5.')
+      expect(screen.getAllByRole('region').map((region) => region.getAttribute('aria-label') ?? region.querySelector('h2')!.textContent)).toEqual(['Run solo', 'Criar sala'])
+    })
+
+    it.each([
+      [{ debt: 0, floor: 0, act: 1 }, 'Você deve nada ao Agiota', 'Ato 1, andar 1.'],
+      [{ floor: 8 }, '12.000', 'Ato 2, na porta do boss.'],
+      [{ ascension: 3 }, '12.000', 'Ato 2, andar 5. Ascensão 3.'],
+      [{ ascension: 10, infinite: 2 }, '12.000', 'Infinito 2.'],
+    ])('tells %o', async (changes, debt, where) => {
+      going(changes)
+      renderApp('/')
+      await screen.findByRole('link', { name: 'Continuar a run' })
+      expect(await panel()).toHaveTextContent(debt)
+      expect(await panel()).toHaveTextContent(where)
+    })
+
+    it('gives one up for another only after asking', async () => {
+      const fetch = going({}, { 'POST /api/runs/current/abandon': new Response(null, { status: 204 }) })
+      const router = renderApp('/')
+      await userEvent.click(await screen.findByRole('button', { name: 'Abandonar e começar outra' }))
+      const asked = screen.getByRole('group', { name: 'Abandonar esta run?' })
+      await userEvent.click(within(asked).getByRole('button', { name: 'Voltar' }))
+      expect(screen.queryByRole('group')).toBeNull()
+      expect(fetch.mock.calls.some(([request]) => request.method === 'POST')).toBe(false)
+      await userEvent.click(screen.getByRole('button', { name: 'Abandonar e começar outra' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Abandonar' }))
+      await waitFor(() => expect(router.state.location.pathname).toBe('/run'))
+    })
+
+    it('says why it could not give it up', async () => {
+      going({}, { 'POST /api/runs/current/abandon': envelope('RATE_LIMITED', 429) })
+      const router = renderApp('/')
+      await userEvent.click(await screen.findByRole('button', { name: 'Abandonar e começar outra' }))
+      await userEvent.click(screen.getByRole('button', { name: 'Abandonar' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Muitas tentativas')
+      expect(router.state.location.pathname).toBe('/')
+    })
   })
 })

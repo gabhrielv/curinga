@@ -82,6 +82,20 @@ describe('the map', () => {
     expect(acted).not.toHaveBeenCalled()
   })
 
+  // Bug found by a run played in the browser (25/12/2026): a stop touched while the server was still answering to the one I
+  // had gone to kept its slip on the desk, under the whole fight, and there it was afterwards with nothing left but "Voltar".
+  it('puts away the slip of a stop once I am somewhere else', async () => {
+    const me = userEvent.setup()
+    const { rerender } = await show(map)
+    await me.click(screen.getAllByRole('button', { name: /dá para ir$/ })[1]!)
+    await screen.findByRole('dialog')
+    rerender(at(desk({ path: ['1-0'], open: [], phase: 'fight' })))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    rerender(at(desk({ path: ['1-0'], open: ['2-0'] })))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /dá para ir$/ })).toHaveLength(1))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('lays the boss on the desk in his own folder, and asks for my life', async () => {
     const me = userEvent.setup()
     const boss = map.map.at(-1)!
@@ -232,10 +246,10 @@ describe('the ledger\'s own pause', () => {
     await me.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Meus acordos' })).toBeNull())
     expect(screen.getByRole('dialog', { name: 'A run' })).toBeInTheDocument()
-    expect(line).toHaveFocus()
+    await waitFor(() => expect(line).toHaveFocus())
     await me.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.getByRole('button', { name: 'Pausa da run' })).toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Pausa da run' })).toHaveFocus())
   })
 
   it('keeps the focus on the paper', async () => {
@@ -247,4 +261,45 @@ describe('the ledger\'s own pause', () => {
     await me.tab({ shift: true })
     expect(buttons.at(-1)).toHaveFocus()
   })
+})
+
+describe('beside a table', () => {
+  const at11 = desk({ path: ['1-0'], open: [], phase: 'fight' })
+
+  it('says when everything has been told, so the table may open', async () => {
+    const onTold = vi.fn()
+    const { rerender } = await show(map, { onTold })
+    expect(onTold).toHaveBeenLastCalledWith(map)
+    rerender(at(at11, { onTold }))
+    expect(onTold).not.toHaveBeenCalledWith(at11)
+    await waitFor(() => expect(onTold).toHaveBeenLastCalledWith(at11))
+    expect(document.querySelector('[data-stop="1-0"]')).toHaveAttribute('data-state', 'here')
+  })
+
+  it('waits for the ledger to open and for a paper to be read', async () => {
+    const me = userEvent.setup(), onTold = vi.fn()
+    const drawn = { stop: 'boss', result: 'draw', asked: 1, steps: 4, debt: 0, after: 0, fichas: 0, lines: [] }
+    const before = desk({ settled: drawn } as Partial<RunView>, at11), after = structuredClone(before)
+    const { rerender } = await show(before, { onTold })
+    onTold.mockClear()
+    // the same draw twice: only the table I come from says there is something to tell
+    rerender(at(after, { onTold, from: before }))
+    const account = await screen.findByRole('dialog', { name: 'Empate' })
+    expect(onTold).not.toHaveBeenCalled()
+    const back = within(account).getByRole('button')
+    await waitFor(() => expect(back).toBeEnabled())
+    await me.click(back)
+    await waitFor(() => expect(onTold).toHaveBeenCalledWith(after))
+  })
+})
+
+it('lays the page\'s own paper on the map, once the courtesy was taken', async () => {
+  const offer = <p>Esta run fica neste navegador</p>
+  const { rerender } = await show(views.blessing!, { offer })
+  expect(await screen.findByRole('dialog', { name: 'Para começar' })).toBeInTheDocument()
+  expect(screen.queryByText('Esta run fica neste navegador')).toBeNull()
+  rerender(at(map, { offer }))
+  expect(await screen.findByText('Esta run fica neste navegador')).toBeInTheDocument()
+  rerender(at(map))
+  expect(screen.queryByText('Esta run fica neste navegador')).toBeNull()
 })
