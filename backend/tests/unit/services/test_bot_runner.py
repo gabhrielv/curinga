@@ -3,6 +3,7 @@ the rest, every failure handed back to our search, and decisions thought in work
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 
 from app.engine.bots import chess as chess_bot
@@ -97,3 +98,21 @@ async def test_worker_processes_decide_as_the_inline_bot_does() -> None:
     finally:
         await pooled.close()
     assert decided == await runner(None).decide("poker", view, "maniac", SEED, f"bots:1:{seat}")
+
+
+async def test_a_worker_that_dies_is_replaced_and_the_decision_still_comes() -> None:
+    # Bug found while testing (26/12/2026): a worker process died on a computer short of memory, and
+    # from then on every bot of that server stood still, until it was started again.
+    bots = BotRunner(1)
+    try:
+        await bots.warm()
+        view = chess_view(OUT_OF_BOOK)
+        assert bots.pool is not None
+        for worker in list(bots.pool._processes.values()):
+            worker.kill()
+        ours = chess_bot.decide(view, "beginner", Rng.from_seed(SEED, "bots:1:0"))
+        decisions = [bots.decide("chess", view, "beginner", SEED, "bots:1:0") for _ in range(2)]
+        assert await asyncio.gather(*decisions) == [ours, ours]  # two tables were waiting
+        assert await bots.compute(abs, -3) == 3
+    finally:
+        await bots.close()
