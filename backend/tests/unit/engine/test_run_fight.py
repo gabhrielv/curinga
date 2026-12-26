@@ -91,13 +91,14 @@ def test_an_elite_has_two_rivals_or_a_level_more() -> None:
         assert (chess.config.duel.foe_cards, chess.config.duel.foe_upgraded) == (act, 0)
 
 
-def test_the_chess_bosses_are_casual_players_with_a_rule_of_their_own() -> None:
+def test_the_chess_bosses_play_like_anyone_with_a_rule_of_their_own() -> None:
     """Their rule and the cards they get all through the fight are what makes them bosses."""
-    chess = [boss for boss in BOSSES if BOSSES[boss].game == "chess"]
-    assert len(chess) == 3
-    for boss in chess:
-        assert foes(at_boss(boss)) == foes(at_boss(boss, ascension=2)) == ["casual"]
-        # as with every fight, what the Infinito makes harder is played a level up
+    levels = {"gravedigger": "beginner", "ice_queen": "casual", "grandmaster": "casual"}
+    assert set(levels) == {boss for boss in BOSSES if BOSSES[boss].game == "chess"}
+    for boss, level in levels.items():
+        assert foes(at_boss(boss)) == [level]
+        # as with every fight, what the Ascensão and the Infinito make harder is a level up
+        assert foes(at_boss(boss, ascension=2)) == ["casual"]
         assert foes(at_boss(boss, ascension=2, complications=("harder",))) == ["club"]
 
 

@@ -124,7 +124,9 @@ _THINKS: Mapping[str, Callable[..., dict[str, Any] | None]] = {
     "poker": poker.decide,
     "chess": chess.decide,
 }
-MINE: Mapping[str, str | None] = {"blackjack": None, "poker": "rock", "chess": "club"}
+# How I play: a person who knows the games and is no expert. At chess, somebody who errs too: the
+# numbers of the run were set for them, and who plays better has the Ascensões.
+MINE: Mapping[str, str | None] = {"blackjack": None, "poker": "rock", "chess": "casual"}
 
 
 def play_fight(

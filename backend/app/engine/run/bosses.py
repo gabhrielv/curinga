@@ -28,9 +28,8 @@ def _with(chips: int) -> Mapping[str, Any]:
 
 
 # What makes a chess boss is the card always in its hand, besides the ones it starts with and gets:
-# a stronger AI on top of that would be out of reach for most people.
-_CHESS_LEVEL = 2  # casual
-
+# a stronger AI on top of that would be out of reach for most people. As in the fights, 1 is the
+# beginner and 2 the casual.
 _ALL = (
     Boss("iron_dealer", 1, "blackjack", {"min_bet": 50, "min_bet_doubles_every": 3, **_with(500)}),
     Boss("fortune_teller", 1, "poker", {"peek_every": 3, **_with(500)}, style="fisher"),
@@ -39,13 +38,11 @@ _ALL = (
         1,
         "chess",
         {"boss_card": BossCard("chess.lava", 6, "king")},
-        level=_CHESS_LEVEL,
+        level=1,
     ),
     Boss("landlady", 2, "blackjack", {"dealer_offset": 3, **_with(800)}),
     Boss("baron", 2, "poker", {"gift_on_ask": True, **_with(300)}, style="rock"),
-    Boss(
-        "ice_queen", 2, "chess", {"boss_card": BossCard("chess.ice", 8, "best")}, level=_CHESS_LEVEL
-    ),
+    Boss("ice_queen", 2, "chess", {"boss_card": BossCard("chess.ice", 8, "best")}, level=2),
     Boss("illusionist", 3, "blackjack", {"limit_moves_every": 2, **_with(600)}),
     Boss("magnate", 3, "poker", {"hands_per_level": 5, **_with(600)}, style="maniac"),
     Boss(
@@ -53,7 +50,7 @@ _ALL = (
         3,
         "chess",
         {"boss_card": BossCard("chess.fog", 10), "takeback_seats": ()},
-        level=_CHESS_LEVEL,
+        level=2,
     ),
 )
 BOSSES: Mapping[str, Boss] = {boss.id: boss for boss in _ALL}
