@@ -17,8 +17,8 @@ __all__ = ["fast", "services"]
 
 @pytest.fixture
 async def runs(app: FastAPI, fast: Settings) -> AsyncIterator[RunService]:
-    matches = MatchService(app.state.db, fast, app.state.bots)
-    service = RunService(app.state.db, fast, matches)
+    matches = MatchService(app.state.store, fast, app.state.bots)
+    service = RunService(app.state.store, fast, matches)
     yield service
     for host in service.registry.all():
         host.cancel_tasks()

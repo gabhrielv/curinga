@@ -10,8 +10,8 @@ from fastapi import FastAPI
 from sqlalchemy import update
 
 from app.db.models import Match, MatchAction, User
+from app.engine.run.difficulty import ACTS
 from app.engine.run.fight import fight_seed
-from app.engine.run.settlement import DEFEAT
 from app.engine.run.state import RunPhase, RunState
 from app.services.matches import MatchService
 from app.services.recovery import recover
@@ -137,7 +137,7 @@ async def test_a_match_that_ended_without_its_settlement_is_settled_on_return_on
     for service in (later(runs), later(runs)):  # and once only, however often I come back
         conn = await join(service, ana)
         view = heard(conn)[0]["view"]
-        assert (view["debt"], view["settled"]["result"]) == (DEFEAT[0], "lose")
+        assert (view["debt"], view["settled"]["result"]) == (ACTS[0].defeat, "lose")
     row, log, fights = await stored(app, host)
     assert len(log) == 3 and [fight.status for fight in fights] == ["finished"]
 
@@ -194,8 +194,8 @@ async def test_starting_the_server_leaves_every_run_alone(
     host = await runs.host_of(ana)
     await to_the_first_fight(runs, host)
     row, log, fights = await stored(app, host)
-    matches = MatchService(app.state.db, runs.settings, app.state.bots)
-    rooms = RoomService(app.state.db, runs.settings, RoomRegistry(), matches)
+    matches = MatchService(app.state.store, runs.settings, app.state.bots)
+    rooms = RoomService(app.state.store, runs.settings, RoomRegistry(), matches)
     assert await recover(rooms, matches) == 0 and rooms.registry.all() == []
     row_after, log_after, fights_after = await stored(app, host)
     assert (row_after.version, row_after.status) == (row.version, "active")

@@ -13,16 +13,15 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from app.core.config import Settings
-from app.db.repositories import rooms as repo
-from app.db.session import Database
 from app.engine.chess.analysis import PlyRecord, PositionEval, review
 from app.engine.chess.board import Position, kind_of, square_name, to_fen
 from app.engine.chess.movegen import in_check, legal_moves
 from app.engine.chess.state import ChessState
 from app.services.bots import BotRunner
+from app.services.games import setup_state
 from app.services.runtime import RoomRuntime
-from app.services.verification import setup_state
+from app.services.settings import ServiceSettings
+from app.services.store import Store
 
 log = logging.getLogger("curinga.analysis")
 
@@ -30,8 +29,8 @@ Ended = Literal["mate", "draw"] | None  # how the match ended in a position
 
 
 class AnalysisService:
-    def __init__(self, db: Database, settings: Settings, bots: BotRunner) -> None:
-        self.db = db
+    def __init__(self, store: Store, settings: ServiceSettings, bots: BotRunner) -> None:
+        self.store = store
         self.settings = settings
         self.bots = bots
         self.queue: asyncio.Queue[tuple[RoomRuntime, uuid.UUID]] = asyncio.Queue()
@@ -59,16 +58,16 @@ class AnalysisService:
                 self.queue.task_done()
 
     async def review(self, room: RoomRuntime, match_id: uuid.UUID) -> dict[str, Any]:
-        async with self.db.session() as session:
-            row = await repo.get_match(session, match_id)
+        async with self.store.unit() as unit:
+            row = await unit.get_match(match_id)
             assert row is not None
-            actions = [stored.action for stored in await repo.actions(session, match_id)]
+            actions = list(await unit.actions(match_id))
         walked = await self.bots.compute(walk, row.game, row.config, row.seats, row.seed, actions)
         positions = [await self._evaluate(*position) for position in walked.positions]
         analysis = review(walked.plies, positions)
-        async with self.db.session() as session:
-            await repo.save_analysis(session, match_id, analysis)
-            await session.commit()
+        async with self.store.unit() as unit:
+            await unit.save_analysis(match_id, analysis)
+            await unit.commit()
         async with room.lock:
             # Only the room's last match: a review that ends after the next match did is stored
             # but never replaces that match's own.

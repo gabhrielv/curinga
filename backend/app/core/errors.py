@@ -12,7 +12,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.app_error import AppError, error_body
 from app.core.messages import message_for, pick_locale
+
+__all__ = ["AppError", "error_body", "install_error_handlers", "request_locale"]
 
 log = logging.getLogger("curinga.errors")
 
@@ -29,18 +32,6 @@ _STATUS_CODES = {
 # index, a JSON byte offset or a key the client made up: only identifier-like parts are listed.
 _FIELD_PART = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 _MAX_FIELDS = 10
-
-
-class AppError(Exception):
-    def __init__(self, code: str, status: int = 400, message: str | None = None) -> None:
-        super().__init__(message or code)
-        self.code = code
-        self.status = status
-        self.message = message
-
-
-def error_body(code: str, message: str) -> dict[str, Any]:
-    return {"error": {code: {"message": message}}}
 
 
 def request_locale(request: Request) -> str:

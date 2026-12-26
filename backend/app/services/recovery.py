@@ -4,38 +4,35 @@ from __future__ import annotations
 
 import logging
 
-from app.db.models import Room
-from app.db.repositories import rooms as repo
-from app.db.repositories import users as users_repo
 from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
-from app.services.games import LogDecodeError
+from app.services.games import LogDecodeError, initial_state
 from app.services.matches import MatchService, from_the_log
-from app.services.room_config import parse_room_config
+from app.services.options import parse_options
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRuntime
-from app.services.verification import initial_state
+from app.services.store import RoomRow
 
 log = logging.getLogger("curinga.recovery")
 
 
 async def recover(rooms: RoomService, matches: MatchService) -> int:
     """Returns how many rooms were restored."""
-    async with rooms.db.session() as session:
-        open_rooms = list(await repo.open_rooms(session))
+    async with rooms.store.unit() as unit:
+        open_rooms = await unit.open_rooms()
         restored = 0
         for row in open_rooms:
-            host = await users_repo.get_user(session, row.host_id)
-            match_row = await repo.in_progress_match(session, row.id)
+            host_name = await unit.username_of(row.host_id)
+            match_row = await unit.in_progress_match(row.id)
             if match_row is not None and match_row.rules_version != RULES_VERSION:
                 # Old rules would re-simulate a different match: end it instead.
                 log.warning("aborting match %s played under old rules", match_row.id)
-                await repo.finish_match(session, match_row.id, "aborted", None)
-                await session.commit()
+                await unit.finish_match(match_row.id, "aborted", None)
+                await unit.commit()
                 match_row = None
-            hands = await repo.room_hands(session, row.id)
-            actions = list(await repo.actions(session, match_row.id)) if match_row else []
-            room = _rebuild_room(row, host.username if host else "?", hands)
+            hands = await unit.room_hands(row.id)
+            actions = await unit.actions(match_row.id) if match_row else []
+            room = _rebuild_room(row, host_name or "?", hands)
             room.send_timeout = rooms.settings.send_timeout_seconds
             if match_row is not None:
                 try:
@@ -48,8 +45,8 @@ async def recover(rooms: RoomService, matches: MatchService) -> int:
                         match_row.id,
                         type(exc).__name__,
                     )
-                    await repo.finish_match(session, match_row.id, "aborted", None)
-                    await session.commit()
+                    await unit.finish_match(match_row.id, "aborted", None)
+                    await unit.commit()
                 else:
                     for slot in room.match.seats:
                         if slot.kind == "user":
@@ -69,8 +66,8 @@ async def recover(rooms: RoomService, matches: MatchService) -> int:
     return restored
 
 
-def _rebuild_room(row: Room, host_name: str, hands: dict[str, list[str]]) -> RoomRuntime:
-    config = parse_room_config(row.config)
+def _rebuild_room(row: RoomRow, host_name: str, hands: dict[str, list[str]]) -> RoomRuntime:
+    config = parse_options(row.config)
     return RoomRuntime(
         id=row.id,
         token_hash=row.token_hash,

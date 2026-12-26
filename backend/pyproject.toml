@@ -75,3 +75,28 @@ name = "Layers: api/ws -> services -> db"
 type = "layers"
 # (app.ws) is optional until it exists (Task 11).
 layers = ["app.main", "app.api | (app.ws)", "app.services", "app.db"]
+# The adapter of the services' storage port: it knows the port, and no other service.
+ignore_imports = ["app.db.store -> app.services.store"]
+
+[[tool.importlinter.contracts]]
+name = "The services store things through their port"
+type = "forbidden"
+source_modules = ["app.services"]
+forbidden_modules = ["app.db", "sqlalchemy", "asyncpg"]
+# Accounts, housekeeping and the verification commands are the server's alone.
+ignore_imports = [
+    "app.services.auth -> app.db.**",
+    "app.services.auth -> sqlalchemy",
+    "app.services.maintenance -> app.db.**",
+    "app.services.run_verification -> app.db.**",
+    "app.services.verification -> app.db.**",
+]
+
+[[tool.importlinter.contracts]]
+name = "The browser's game imports what the browser has"
+type = "forbidden"
+source_modules = ["app.local"]
+forbidden_modules = ["app.main", "app.api", "app.ws", "app.db", "app.core.config", "app.core.errors", "app.core.security", "fastapi", "starlette", "sqlalchemy", "asyncpg", "pydantic", "pydantic_settings", "argon2"]
+# What it imports through the services is watched as it loads, by tests/unit/local/test_imports.py:
+# here their type-only imports would count.
+allow_indirect_imports = true

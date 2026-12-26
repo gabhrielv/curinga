@@ -12,6 +12,7 @@ from app.core.config import Settings, get_settings
 from app.core.errors import install_error_handlers
 from app.core.ratelimit import Limits
 from app.db.session import Database
+from app.db.store import SqlStore
 from app.services import maintenance
 from app.services.analysis import AnalysisService
 from app.services.bots import BotRunner
@@ -55,13 +56,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.db = Database(settings.database_url)
+    app.state.store = SqlStore(app.state.db)
     app.state.limits = Limits(settings)
     app.state.sockets = SessionSockets()
     app.state.bots = BotRunner.from_settings(settings)
-    app.state.analysis = AnalysisService(app.state.db, settings, app.state.bots)
-    app.state.matches = MatchService(app.state.db, settings, app.state.bots, app.state.analysis)
-    app.state.rooms = RoomService(app.state.db, settings, RoomRegistry(), app.state.matches)
-    app.state.runs = RunService(app.state.db, settings, app.state.matches)
+    app.state.analysis = AnalysisService(app.state.store, settings, app.state.bots)
+    app.state.matches = MatchService(app.state.store, settings, app.state.bots, app.state.analysis)
+    app.state.rooms = RoomService(app.state.store, settings, RoomRegistry(), app.state.matches)
+    app.state.runs = RunService(app.state.store, settings, app.state.matches)
     install_error_handlers(app)
     app.include_router(health.router)
     app.include_router(auth.router)

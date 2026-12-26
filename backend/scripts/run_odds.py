@@ -6,6 +6,7 @@ ends, so a stopped run goes on from there. The 21 and the poker take minutes; th
 
     nice -n 19 uv run python scripts/run_odds.py --game blackjack
     nice -n 19 uv run python scripts/run_odds.py --game chess --workers 7
+    nice -n 19 uv run python scripts/run_odds.py --only gravedigger  # after changing its numbers
     uv run python scripts/run_odds.py --show
 
 At chess the other side is the server's: Stockfish where no chaos is at work, our own search in the
@@ -38,7 +39,8 @@ from app.engine.catalog import CATALOG
 from app.engine.core.rng import Rng
 from app.engine.house import Account, act, advance, open_account, played, refusal, render
 from app.engine.run.bosses import BOSSES
-from app.engine.run.fight import CHIPS, FightSpec, fight_spec
+from app.engine.run.difficulty import CHIPS
+from app.engine.run.fight import FightSpec, fight_spec
 from app.engine.run.rules import RunRules
 from app.engine.run.state import FightReport, Stop
 from app.services.bots import BotRunner
@@ -175,8 +177,8 @@ def _one(job: tuple[FightSpec, int, int]) -> FightReport:
     return play_fight(spec, seed, lambda house, _: bool(house["asked"] < asked), _theirs)
 
 
-def play_cells(game: str, workers: int, stockfish: str) -> None:
-    """The cells of a game that are still short, each saved as it ends."""
+def play_cells(game: str, workers: int, stockfish: str, only: str | None = None) -> None:
+    """The cells of a game that are still short, or one fight's, each saved as it ends."""
     if game == "chess" and shutil.which(stockfish) is None:
         raise SystemExit(f"no Stockfish at {stockfish}: the chess is measured with it")
     command = [stockfish] if game == "chess" else None
@@ -185,7 +187,7 @@ def play_cells(game: str, workers: int, stockfish: str) -> None:
             cell = place_of(spec, asked)
             known = {c.key: c for c in read()}
             cell = known.get(cell.key, cell)
-            if spec.game != game or cell.games >= games:
+            if spec.game != game or cell.games >= games or only not in (None, cell.place):
                 continue
             jobs = [(spec, asked, n) for n in range(cell.games, games)]
             chunk = 1 if game == "chess" else 10
@@ -201,6 +203,15 @@ def play_cells(game: str, workers: int, stockfish: str) -> None:
                 )
             write([*(c for c in read() if c.key != cell.key), cell])
             print(f"{cell.key}: {cell.wins}/{cell.games}", flush=True)
+
+
+def play_again(game: str, place: str, workers: int, stockfish: str) -> None:
+    """One fight from nothing: what was seen of it is no longer true once its numbers change. If
+    this is stopped, ``--game`` plays what is missing."""
+    if game == "chess" and shutil.which(stockfish) is None:
+        raise SystemExit(f"no Stockfish at {stockfish}: the chess is measured with it")
+    write([c for c in read() if (c.game, c.place) != (game, place)])
+    play_cells(game, workers, stockfish, only=place)
 
 
 def read() -> list[Cell]:
@@ -398,11 +409,22 @@ def _lines(odds: Odds) -> Iterator[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game", choices=GAMES)
+    parser.add_argument(
+        "--only",
+        choices=("fight", "elite", *BOSSES),
+        help="forget one fight and play it again: after a change to its numbers",
+    )
     parser.add_argument("--workers", type=int, default=7)
     parser.add_argument("--stockfish", default="/usr/games/stockfish")
     parser.add_argument("--show", action="store_true")
     args = parser.parse_args()
-    if args.game:
+    if args.only in BOSSES:
+        args.game = BOSSES[args.only].game
+    if args.only and not args.game:
+        parser.error("--only fight and --only elite need a --game")
+    if args.only:
+        play_again(args.game, args.only, args.workers, args.stockfish)
+    elif args.game:
         play_cells(args.game, args.workers, args.stockfish)
     if args.show:
         print("\n".join(_lines(load_odds())))

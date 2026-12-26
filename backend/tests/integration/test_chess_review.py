@@ -41,9 +41,9 @@ async def reviewed(
     app: FastAPI, fast: Settings
 ) -> AsyncIterator[tuple[RoomService, AnalysisService]]:
     settings = fast.model_copy(update={"chess_review_budget": 300})
-    analysis = AnalysisService(app.state.db, settings, app.state.bots)
-    matches = MatchService(app.state.db, settings, app.state.bots, analysis)
-    rooms = RoomService(app.state.db, settings, RoomRegistry(), matches)
+    analysis = AnalysisService(app.state.store, settings, app.state.bots)
+    matches = MatchService(app.state.store, settings, app.state.bots, analysis)
+    rooms = RoomService(app.state.store, settings, RoomRegistry(), matches)
     analysis.start()
     yield rooms, analysis
     await analysis.stop()
@@ -104,9 +104,9 @@ async def test_stockfish_reviews_the_clean_positions_only(app: FastAPI, fast: Se
     stockfish = LinesOnly()
     bots = BotRunner(0, stockfish)  # type: ignore[arg-type]
     settings = fast.model_copy(update={"chess_review_budget": 300})
-    analysis = AnalysisService(app.state.db, settings, bots)
-    matches = MatchService(app.state.db, settings, app.state.bots)  # no review on its own
-    rooms = RoomService(app.state.db, settings, RoomRegistry(), matches)
+    analysis = AnalysisService(app.state.store, settings, bots)
+    matches = MatchService(app.state.store, settings, app.state.bots)  # no review on its own
+    rooms = RoomService(app.state.store, settings, RoomRegistry(), matches)
     try:
         room, _, _ = await missed_mate(app, rooms, "rv_sf")
         assert room.match is not None
@@ -131,9 +131,9 @@ async def test_the_review_replays_the_match_in_the_bot_pool(app: FastAPI, fast: 
 
     bots.compute = spy  # type: ignore[method-assign]
     settings = fast.model_copy(update={"chess_review_budget": 300})
-    analysis = AnalysisService(app.state.db, settings, bots)
-    matches = MatchService(app.state.db, settings, app.state.bots)
-    rooms = RoomService(app.state.db, settings, RoomRegistry(), matches)
+    analysis = AnalysisService(app.state.store, settings, bots)
+    matches = MatchService(app.state.store, settings, app.state.bots)
+    rooms = RoomService(app.state.store, settings, RoomRegistry(), matches)
     try:
         room, _, _ = await missed_mate(app, rooms, "rv_pool")
         assert room.match is not None
@@ -151,9 +151,9 @@ async def test_a_review_that_ends_after_the_next_match_is_stored_but_not_announc
 ) -> None:
     """The room keeps and sends only the review of its last match: one that finishes late
     never replaces it (a late arrival would get the wrong match's review)."""
-    analysis = AnalysisService(app.state.db, fast, BotRunner(0, LinesOnly()))  # type: ignore[arg-type]
-    matches = MatchService(app.state.db, fast, app.state.bots)
-    rooms = RoomService(app.state.db, fast, RoomRegistry(), matches)
+    analysis = AnalysisService(app.state.store, fast, BotRunner(0, LinesOnly()))  # type: ignore[arg-type]
+    matches = MatchService(app.state.store, fast, app.state.bots)
+    rooms = RoomService(app.state.store, fast, RoomRegistry(), matches)
     try:
         room, conn, _ = await missed_mate(app, rooms, "rv_late2")
         assert room.match is not None

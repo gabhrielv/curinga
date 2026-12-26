@@ -19,3 +19,4 @@ test-results/
 .worktrees/
 .claude/lead.json
 .superpowers/
+dist-local/

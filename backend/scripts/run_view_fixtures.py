@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from app.engine.bots.blackjack import STYLES as RIVALS
+from app.engine.bots.chess_levels import LEVELS
 from app.engine.bots.poker import ROTATION
 from app.engine.core.types import View
 from app.engine.events.catalog import Rarity
@@ -24,7 +25,6 @@ from app.engine.run.bosses import BOSSES
 from app.engine.run.creditors import CREDITORS
 from app.engine.run.deals import BENEFITS, PRICES, STYLES, WAITING
 from app.engine.run.events import EVENTS
-from app.engine.run.fight import LEVELS
 from app.engine.run.rules import RunRules
 from app.engine.run.signed import creditor_of
 from app.engine.run.state import Deal, RunAction, RunState

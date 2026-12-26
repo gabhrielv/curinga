@@ -9,15 +9,27 @@ import asyncio
 import logging
 import os
 from collections.abc import Sequence
+from typing import TYPE_CHECKING, Protocol
 
-from app.core.config import Settings
 from app.engine.chess.analysis import Line
+
+if TYPE_CHECKING:
+    from app.core.config import Settings
 
 log = logging.getLogger("curinga.stockfish")
 
 # The end-of-match review (spec F3 §6.5): full strength, the two best lines.
 REVIEW = {"UCI_LimitStrength": "false", "Skill Level": "20", "MultiPV": "2"}
 REVIEW_DEPTH = 12
+
+
+class StockfishLike(Protocol):
+    """Who plays and reviews the positions without chaos: this module's process on the server,
+    another one in the browser. ``None`` when it could not answer."""
+
+    async def best_move(self, fen: str, elo: int) -> str | None: ...
+    async def lines(self, fen: str) -> list[Line] | None: ...
+    async def close(self) -> None: ...
 
 
 class StockfishClient:

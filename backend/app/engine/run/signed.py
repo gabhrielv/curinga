@@ -7,7 +7,6 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import replace
 from typing import Any
 
-from app.engine.events.catalog import Rarity
 from app.engine.run.ascension import Change, changes
 from app.engine.run.creditors import CREDITORS, Creditor
 from app.engine.run.deals import (
@@ -20,12 +19,9 @@ from app.engine.run.deals import (
     Term,
     to_hundreds,
 )
+from app.engine.run.difficulty import SHARE, SHELF, SOOTHES, STRIP_COST
 from app.engine.run.state import Deal, RunState, ShopTerms, Stop
 
-SHELF = {Rarity.COMMON: 8000, Rarity.RARE: 12_000, Rarity.LEGENDARY: 16_000}
-SHARE = 15_000
-STRIP_COST = 5000
-SOOTHES = 10_000
 CHIP = 1000  # the debt is paid in these
 Source = dict[str, Any]  # whose a term is, as the settlement writes it
 

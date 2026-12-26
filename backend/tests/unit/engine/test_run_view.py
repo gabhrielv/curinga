@@ -7,7 +7,8 @@ from dataclasses import replace
 
 from app.engine.run.bosses import BOSSES
 from app.engine.run.deals import BENEFITS
-from app.engine.run.signed import SOOTHES, soothes
+from app.engine.run.difficulty import SOOTHES
+from app.engine.run.signed import soothes
 from app.engine.run.state import Deal, RunPhase, RunState, from_json, to_json
 from tests.unit.engine.run_helpers import LOSS, RULES, SEED, do, enter, fought, lines, on_the_way
 

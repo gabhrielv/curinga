@@ -17,8 +17,8 @@ from app.db.models import Run, RunLog, RunProgress, User
 from app.engine.core.commit import verify_commit
 from app.engine.core.types import Outcome
 from app.engine.run.creditors import CREDITORS
+from app.engine.run.difficulty import ACTS
 from app.engine.run.fight import fight_seed
-from app.engine.run.settlement import DEFEAT
 from app.engine.run.state import (
     Deal,
     RunPhase,
@@ -104,7 +104,7 @@ async def test_two_writers_cannot_store_the_same_step(
     """Another process with the same run in memory: the version decides, nothing is paid twice."""
     await runs.begin(ana, "casa", 0, 0)
     here = await runs.host_of(ana)
-    there = RunService(app.state.db, fast, runs.matches)
+    there = RunService(app.state.store, fast, runs.matches)
     late = await there.host_of(ana)
     await do(runs, here, "bless", index=1)
     assert await refused(there.act(late, {"kind": "bless", "index": 1}, 0)) == "STALE_ACTION"
@@ -155,17 +155,17 @@ async def test_a_fight_settles_once(
     await to_the_first_fight(runs, host)
     match = host.running_match()
     await end_chess(runs, host, win=False)
-    assert match is not None and match.finished and host.state.debt == DEFEAT[0]
+    assert match is not None and match.finished and host.state.debt == ACTS[0].defeat
     row, log, fights = await stored(app, host)
     assert [entry.match_id for entry in log] == [None, None, match.id]
     assert log[-1].action["report"]["result"] == "lose" and fights[0].status == "finished"
     # the same end told again changes nothing
-    async with app.state.db.session() as session:
-        await runs.settle(session, host, match, Outcome((1,), {0: 0, 1: 1}, {}))
-        await session.commit()
+    async with runs.store.unit() as unit:
+        await runs.settle(unit, host, match, Outcome((1,), {0: 0, 1: 1}, {}))
+        await unit.commit()
     again, log_again, _ = await stored(app, host)
     assert (again.version, again.state) == (row.version, row.state)
-    assert len(log_again) == len(log) and host.state.debt == DEFEAT[0]
+    assert len(log_again) == len(log) and host.state.debt == ACTS[0].defeat
 
 
 async def test_abandoning_is_a_defeat_and_ends_the_match_in_play(

@@ -10,8 +10,8 @@ from app.engine.core.types import EngineError
 from app.engine.events.catalog import Rarity
 from app.engine.run.bosses import BOSSES
 from app.engine.run.deals import BENEFITS, PRICES
+from app.engine.run.difficulty import ACTS
 from app.engine.run.fight import fight_spec
-from app.engine.run.settlement import DEFEAT
 from app.engine.run.signed import limit_of
 from app.engine.run.state import Deal, RunAction, RunPhase, RunState
 from tests.unit.engine.run_helpers import (
@@ -167,7 +167,9 @@ def test_a_defeat_costs_more_in_each_act() -> None:
 def test_a_draw_adds_half_and_stops_at_the_limit() -> None:
     after = fought(enter(on_the_way("chess", act=2, debt=1000)), "draw")
     assert (
-        after.debt == 1000 + DEFEAT[1] // 2 and after.fichas == 5000 and after.defeats_in_act == 0
+        after.debt == 1000 + ACTS[1].defeat // 2
+        and after.fichas == 5000
+        and after.defeats_in_act == 0
     )
     assert fought(enter(on_the_way("chess", debt=48_000)), "draw").debt == 50_000
 

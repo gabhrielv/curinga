@@ -17,8 +17,9 @@ from app.db.models import User
 from app.db.repositories import rooms as repo
 from app.engine.chess.board import WHITE
 from app.services.matches import MatchService
+from app.services.options import CLOCKS
 from app.services.recovery import recover
-from app.services.room_config import CLOCKS, ChessRoomConfig
+from app.services.room_config import ChessRoomConfig
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRegistry, RoomRuntime
 from app.services.verification import verify_match
@@ -259,8 +260,8 @@ async def test_a_restart_resumes_the_clock_without_charging_the_downtime(
     room.cancel_tasks()
     await asyncio.sleep(0.4)  # the server is down
     slow = fast.model_copy(update={"reconnect_grace_seconds": 60})  # nobody has reconnected yet
-    matches2 = MatchService(app.state.db, slow, app.state.bots)
-    rooms2 = RoomService(app.state.db, slow, RoomRegistry(), matches2)
+    matches2 = MatchService(app.state.store, slow, app.state.bots)
+    rooms2 = RoomService(app.state.store, slow, RoomRegistry(), matches2)
     try:
         await recover(rooms2, matches2)
         again = rooms2.registry.by_id(room.id)

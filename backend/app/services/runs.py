@@ -9,17 +9,10 @@ import logging
 import secrets
 import uuid
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, ClassVar
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.config import Settings
-from app.core.errors import AppError
-from app.db.models import Run, User
-from app.db.repositories import rooms as matches_repo
-from app.db.repositories import runs as repo
-from app.db.session import Database
+from app.core.app_error import AppError
 from app.engine.core.commit import seed_commit
 from app.engine.core.types import EngineError, Outcome
 from app.engine.run.creditors import CREDITORS
@@ -31,6 +24,8 @@ from app.engine.version import RULES_VERSION, RUN_VERSION
 from app.services.games import LogDecodeError, adapter_for
 from app.services.host import Connection, LiveMatch, MatchHost, MatchRow, SeatSlot
 from app.services.matches import MatchService, from_the_log
+from app.services.settings import ServiceSettings
+from app.services.store import Player, RunRecord, Store, Unit
 
 log = logging.getLogger("curinga.runs")
 RULES = RunRules()
@@ -82,8 +77,8 @@ class RunHost(MatchHost):
     def bots_may_move(self) -> bool:
         return bool(self.members)
 
-    async def over(self, session: AsyncSession, match: LiveMatch, outcome: Outcome) -> None:
-        self._settled = await self.service.settle(session, self, match, outcome)
+    async def over(self, unit: Unit, match: LiveMatch, outcome: Outcome) -> None:
+        self._settled = await self.service.settle(unit, self, match, outcome)
 
     def after_over(self, match: LiveMatch, outcome: Outcome) -> None:
         if self._settled is not None:
@@ -149,8 +144,8 @@ def result_of(state: RunState) -> dict[str, Any]:
 
 
 class RunService:
-    def __init__(self, db: Database, settings: Settings, matches: MatchService) -> None:
-        self.db = db
+    def __init__(self, store: Store, settings: ServiceSettings, matches: MatchService) -> None:
+        self.store = store
         self.settings = settings
         self.matches = matches
         self.registry = RunRegistry()
@@ -158,13 +153,13 @@ class RunService:
         self._joined: dict[Connection, RunHost] = {}
 
     # ------------------------------------------------------------- the account
-    async def current(self, user: User) -> RunSummary | None:
-        async with self.db.session() as session:
-            row = await repo.active_run(session, user.id)
+    async def current(self, user: Player) -> RunSummary | None:
+        async with self.store.unit() as unit:
+            row = await unit.active_run(user.id)
         return None if row is None else self._summary(row)
 
     @staticmethod
-    def _summary(row: Run) -> RunSummary:
+    def _summary(row: RunRecord) -> RunSummary:
         state = RULES.load(row.state, row.run_version)
         return RunSummary(
             id=row.id,
@@ -178,13 +173,13 @@ class RunService:
             commit=row.commit,
         )
 
-    async def progress(self, user: User) -> Progress:
-        async with self.db.session() as session:
-            row = await repo.progress(session, user.id)
-            await session.commit()
-            return Progress(row.ascension, row.infinite, tuple(row.titles), row.bosses)
+    async def progress(self, user: Player) -> Progress:
+        async with self.store.unit() as unit:
+            row = await unit.progress(user.id)
+            await unit.commit()
+            return Progress(row.ascension, row.infinite, row.titles, row.bosses)
 
-    async def begin(self, user: User, creditor: str, ascension: int, infinite: int) -> RunSummary:
+    async def begin(self, user: Player, creditor: str, ascension: int, infinite: int) -> RunSummary:
         wrong = not 0 <= ascension <= LAST_ASCENSION or infinite < 0
         if creditor not in CREDITORS or wrong or (infinite and ascension != LAST_ASCENSION):
             raise AppError("VALIDATION_ERROR", 422)
@@ -192,39 +187,36 @@ class RunService:
         if ascension > open_to_me.ascension or infinite > open_to_me.infinite:
             raise AppError("ASCENSION_LOCKED", 403)
         run_id, seed = uuid.uuid4(), secrets.token_bytes(16)
-        async with self.db.session() as session:
-            added = await repo.add_run(
-                session,
+        async with self.store.unit() as unit:
+            added = await unit.add_run(
                 id=run_id,
                 user_id=user.id,
-                status="active",
                 creditor=creditor,
                 ascension=ascension,
                 infinite=infinite,
                 seed=seed,
                 commit=seed_commit(seed, str(run_id)),
                 run_version=RUN_VERSION,
-                version=0,
                 state=to_json(RULES.start(creditor, ascension, infinite, seed)),
             )
             if not added:
                 raise AppError("RUN_ACTIVE", 409)
-            await session.commit()
-            row = await repo.active_run(session, user.id)
+            await unit.commit()
+            row = await unit.active_run(user.id)
             assert row is not None
             return self._summary(row)
 
-    async def abandon(self, user: User) -> None:
+    async def abandon(self, user: Player) -> None:
         """A defeat, whatever is on the table."""
         host = await self.host_of(user)
         async with host.lock:
             self._still_on(host)
             match = host.running_match()
-            async with self.db.session() as session:
+            async with self.store.unit() as unit:
                 if match is not None:
-                    await matches_repo.finish_match(session, match.id, "aborted", None)
-                await self._store(session, host, {"kind": "abandon"}, host.state, "abandoned")
-                await session.commit()
+                    await unit.finish_match(match.id, "aborted", None)
+                await self._store(unit, host, {"kind": "abandon"}, host.state, "abandoned")
+                await unit.commit()
             if match is not None:
                 match.finished = True
             host.version += 1
@@ -232,14 +224,14 @@ class RunService:
             await host.tell_the_end()
 
     # ------------------------------------------------------------- in memory
-    async def host_of(self, user: User) -> RunHost:
+    async def host_of(self, user: Player) -> RunHost:
         """The account's active run, brought to memory when it is not there."""
         async with self._loading:
             host = self.registry.get(user.id)
             if host is not None:
                 return host
-            async with self.db.session() as session:
-                row = await repo.active_run(session, user.id)
+            async with self.store.unit() as unit:
+                row = await unit.active_run(user.id)
             if row is None:
                 raise AppError("RUN_NOT_FOUND", 404)
             host = RunHost(
@@ -262,15 +254,15 @@ class RunService:
         """A run saved by another version of the game goes on under this one: the log keeps the
         state it goes on from, and a fight in play, whose terms came from the old rules, begins
         again."""
-        async with self.db.session() as session:
+        async with self.store.unit() as unit:
             if host.state.phase is RunPhase.FIGHT:
-                fight = await repo.fight_in_play(session, host.run_id)
+                fight = await unit.fight_in_play(host.run_id)
                 if fight is not None:
-                    await matches_repo.finish_match(session, fight.id, "aborted", None)
+                    await unit.finish_match(fight.id, "aborted", None)
                 host.state = RULES.apply(host.state, RunAction("fight_void")).state
             step = {"from": version, "to": RUN_VERSION, "state": to_json(host.state)}
-            await self._store(session, host, {"kind": "update", **step}, host.state)
-            await session.commit()
+            await self._store(unit, host, {"kind": "update", **step}, host.state)
+            await unit.commit()
         host.version += 1
 
     @staticmethod
@@ -291,7 +283,7 @@ class RunService:
             self._end(host)
 
     # ------------------------------------------------------------ connections
-    async def join(self, conn: Connection, user: User) -> None:
+    async def join(self, conn: Connection, user: Player) -> None:
         """One more device on the run. The first one brings it to memory, and its fight goes on
         from the move it was at."""
         await self.leave(conn)
@@ -338,7 +330,7 @@ class RunService:
     async def submit(
         self,
         conn: Connection,
-        user: User,
+        user: Player,
         match_id: uuid.UUID,
         version: int,
         action: Mapping[str, Any],
@@ -358,9 +350,9 @@ class RunService:
                 state = RULES.apply(host.state, action).state
             except EngineError as exc:
                 raise AppError(exc.code, 409) from exc
-            async with self.db.session() as session:
-                await self._store(session, host, action_to_json(action), state)
-                await session.commit()
+            async with self.store.unit() as unit:
+                await self._store(unit, host, action_to_json(action), state)
+                await unit.commit()
             self.moved_on(host, state)
             host.match = None  # the last fight's table is cleared
             if state.phase is RunPhase.FIGHT:
@@ -400,9 +392,9 @@ class RunService:
         if host.running_match() is not None:
             await self.matches.after_change(host)
             return
-        async with self.db.session() as session:
-            row = await repo.fight_in_play(session, host.run_id)
-            actions = await matches_repo.actions(session, row.id) if row is not None else []
+        async with self.store.unit() as unit:
+            row = await unit.fight_in_play(host.run_id)
+            actions = await unit.actions(row.id) if row is not None else []
         if row is None:
             await self.open_fight(host)
             return
@@ -420,33 +412,33 @@ class RunService:
             return
         void = RunAction("fight_void")
         state = RULES.apply(host.state, void).state
-        async with self.db.session() as session:
-            await matches_repo.finish_match(session, row.id, "aborted", None)
-            await self._store(session, host, action_to_json(void), state)
-            await session.commit()
+        async with self.store.unit() as unit:
+            await unit.finish_match(row.id, "aborted", None)
+            await self._store(unit, host, action_to_json(void), state)
+            await unit.commit()
         self.moved_on(host, state)
         await self.open_fight(host)
 
     async def settle(
-        self, session: AsyncSession, host: RunHost, match: LiveMatch, outcome: Outcome
+        self, unit: Unit, host: RunHost, match: LiveMatch, outcome: Outcome
     ) -> RunState | None:
-        """What a finished fight does to the run, stored in the transaction of the match's own
+        """What a finished fight does to the run, stored in the unit of the match's own
         result. None when it was already done: a fight settles once."""
-        if await repo.is_settled(session, match.id):
+        if await unit.is_settled(match.id):
             return None
         told = report(fight_spec(host.state), match.state, outcome)
         action = RunAction("fight_over", report=told)
         state = RULES.apply(host.state, action).state
         stop = here(host.state)
         if stop is not None and stop.kind == "boss" and told.result == "win":
-            await self._beaten(session, host)
-        await self._store(session, host, action_to_json(action), state, match_id=match.id)
+            await self._beaten(unit, host)
+        await self._store(unit, host, action_to_json(action), state, match_id=match.id)
         return state
 
     # --------------------------------------------------------------- storing
     async def _store(
         self,
-        session: AsyncSession,
+        unit: Unit,
         host: RunHost,
         action: Mapping[str, Any],
         state: RunState,
@@ -455,8 +447,7 @@ class RunService:
     ) -> None:
         if state.phase is RunPhase.OVER:
             status = "won" if state.won else "lost"
-        added = await repo.add_step(
-            session,
+        added = await unit.add_step(
             host.run_id,
             host.version + 1,
             action,
@@ -469,26 +460,28 @@ class RunService:
         if not added:
             raise AppError("STALE_ACTION", 409)
         if status == "won":
-            await self._unlock_next(session, host)
+            await self._unlock_next(unit, host)
 
     @staticmethod
-    async def _beaten(session: AsyncSession, host: RunHost) -> None:
+    async def _beaten(unit: Unit, host: RunHost) -> None:
         run = host.state
-        row = await repo.progress(session, host.user_id)
+        row = await unit.progress(host.user_id)
         boss, level = run.bosses[run.act - 1], run.ascension + run.infinite
         beaten = row.bosses.get(boss, {})
         best = max(level, beaten.get(run.creditor, 0))
-        row.bosses = {**row.bosses, boss: {**beaten, run.creditor: best}}
+        bosses = {**row.bosses, boss: {**beaten, run.creditor: best}}
+        await unit.save_progress(host.user_id, replace(row, bosses=bosses))
 
     @staticmethod
-    async def _unlock_next(session: AsyncSession, host: RunHost) -> None:
+    async def _unlock_next(unit: Unit, host: RunHost) -> None:
         """Winning at a level opens the next one, and gives the title of this one."""
         run = host.state
-        row = await repo.progress(session, host.user_id)
+        row = await unit.progress(host.user_id)
         if run.ascension < LAST_ASCENSION:
-            row.ascension = max(row.ascension, run.ascension + 1)
+            row = replace(row, ascension=max(row.ascension, run.ascension + 1))
         else:
-            row.infinite = max(row.infinite, run.infinite + 1)
+            row = replace(row, infinite=max(row.infinite, run.infinite + 1))
         title = f"infinite_{run.infinite}" if run.infinite else f"a{run.ascension}"
         if title not in row.titles:
-            row.titles = [*row.titles, title]
+            row = replace(row, titles=(*row.titles, title))
+        await unit.save_progress(host.user_id, row)

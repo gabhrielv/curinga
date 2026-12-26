@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from app.core.config import Settings
 from app.core.errors import AppError
@@ -22,13 +22,14 @@ from app.engine.bots.poker import decide as poker_decide
 from app.engine.events.modes import EventsMode
 from app.engine.poker.state import HAND_CAP
 from app.engine.poker.state import Action as PokerAction
-from app.services.games import BLACKJACK, CHESS, GAMES, POKER, poker_takeover_view
+from app.services.games import BLACKJACK, CHESS, GAMES, POKER, initial_state, poker_takeover_view
 from app.services.matches import MatchService, spends_a_card
+from app.services.options import parse_options
 from app.services.recovery import recover
-from app.services.room_config import BlackjackRoomConfig, PokerRoomConfig, parse_room_config
+from app.services.room_config import BlackjackRoomConfig, PokerRoomConfig, RoomConfig
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRegistry
-from app.services.verification import initial_state, verify_match
+from app.services.verification import verify_match
 from tests.integration.test_realtime import FakeConnection, eventually, make_user, play_out
 
 # A seed whose bots play an Espiã with a choice of seats and a Coringa on the board.
@@ -42,15 +43,16 @@ async def steady(app: FastAPI, fast: Settings) -> AsyncIterator[RoomService]:
     """Rooms whose turn clock never beats the reconnect grace: a person who leaves is always
     played by the takeover, never timed out, so a pinned seed plays the same match every time."""
     settings = fast.model_copy(update={"turn_seconds": 30})
-    matches = MatchService(app.state.db, settings, app.state.bots)
-    rooms = RoomService(app.state.db, settings, RoomRegistry(), matches)
+    matches = MatchService(app.state.store, settings, app.state.bots)
+    rooms = RoomService(app.state.store, settings, RoomRegistry(), matches)
     yield rooms
     for room in rooms.registry.all():
         room.cancel_tasks()
 
 
 def test_poker_configs_validate_their_own_fields_and_cards() -> None:
-    assert parse_room_config({"game": "poker"}) == PokerRoomConfig()
+    api: TypeAdapter[Any] = TypeAdapter(RoomConfig)
+    assert api.validate_python({"game": "poker"}) == PokerRoomConfig()
     assert PokerRoomConfig().model_dump(mode="json") == {
         "game": "poker",
         "seats": 4,
@@ -71,7 +73,7 @@ def test_poker_configs_validate_their_own_fields_and_cards() -> None:
         {"seats": 2},  # the game must be named
     ):
         with pytest.raises(ValidationError):
-            parse_room_config(bad)
+            api.validate_python(bad)
 
 
 # A poker room as rules 5 stored it: Blinds dobram chosen (decision 16 removed both).
@@ -108,8 +110,9 @@ def test_an_old_poker_config_reads_as_events_on() -> None:
         OLD_POKER_CONFIG,
         {**OLD_POKER_CONFIG, "events_mode": "draft", "chosen_events": []},
     ):
-        config = parse_room_config(old)
-        assert config == PokerRoomConfig(seats=3, events_mode="random")
+        config = parse_options(old)
+        now = PokerRoomConfig(seats=3, events_mode="random")
+        assert config.model_dump(mode="json") == now.model_dump(mode="json")
         assert config.chosen_events == ()
     for strict in (
         {"events_mode": "chosen", "chosen_events": ("poker.spy_card",)},
@@ -119,9 +122,9 @@ def test_an_old_poker_config_reads_as_events_on() -> None:
             PokerRoomConfig(**strict)
     # The 21 keeps its chosen cards and its Draft.
     chosen = {"game": "blackjack", "events_mode": "chosen", "chosen_events": ["blackjack.nope"]}
-    with pytest.raises(ValidationError):
-        parse_room_config(chosen)
-    assert parse_room_config({"game": "blackjack", "events_mode": "draft"}).events_mode == "draft"
+    with pytest.raises(AppError):
+        parse_options(chosen)
+    assert parse_options({"game": "blackjack", "events_mode": "draft"}).events_mode == "draft"
 
 
 async def test_recovery_restores_an_old_poker_room_with_chosen_double_blinds(
@@ -144,12 +147,14 @@ async def test_recovery_restores_an_old_poker_room_with_chosen_double_blinds(
         )
         await session.commit()
     room.cancel_tasks()
-    matches2 = MatchService(app.state.db, fast, app.state.bots)
-    rooms2 = RoomService(app.state.db, fast, RoomRegistry(), matches2)
+    matches2 = MatchService(app.state.store, fast, app.state.bots)
+    rooms2 = RoomService(app.state.store, fast, RoomRegistry(), matches2)
     try:
         assert await recover(rooms2, matches2) >= 1
         again = rooms2.registry.by_id(room.id)
-        assert again is not None and again.config == PokerRoomConfig(seats=3, events_mode="random")
+        assert again is not None and again.config.model_dump(mode="json") == PokerRoomConfig(
+            seats=3, events_mode="random"
+        ).model_dump(mode="json")
         conn = FakeConnection()
         await rooms2.join(conn, host, token)
         await rooms2.take_seat(conn, host, 0)
@@ -497,8 +502,8 @@ async def test_recovery_rebuilds_a_poker_match(app: FastAPI, services: Any, fast
         styles = [slot.bot_style for slot in match.seats]
         room.cancel_tasks()
         slow = fast.model_copy(update={"bot_delay_seconds": 60, "reconnect_grace_seconds": 60})
-        matches2 = MatchService(app.state.db, slow, app.state.bots)
-        rooms2 = RoomService(app.state.db, slow, RoomRegistry(), matches2)
+        matches2 = MatchService(app.state.store, slow, app.state.bots)
+        rooms2 = RoomService(app.state.store, slow, RoomRegistry(), matches2)
         try:
             assert await recover(rooms2, matches2) >= 1
             again = rooms2.registry.by_id(room.id)

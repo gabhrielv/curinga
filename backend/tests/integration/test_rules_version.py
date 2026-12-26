@@ -79,8 +79,8 @@ async def test_recovery_ends_a_running_match_played_under_old_rules(
     async with room.lock:
         room.cancel_tasks()
         await _age(app, room)
-        matches2 = MatchService(app.state.db, fast, app.state.bots)
-        rooms2 = RoomService(app.state.db, fast, RoomRegistry(), matches2)
+        matches2 = MatchService(app.state.store, fast, app.state.bots)
+        rooms2 = RoomService(app.state.store, fast, RoomRegistry(), matches2)
         try:
             assert await recover(rooms2, matches2) >= 1
             again = rooms2.registry.by_id(room.id)

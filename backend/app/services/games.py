@@ -23,7 +23,8 @@ from app.engine.core.rng import Rng
 from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action as PokerAction
 from app.engine.poker.state import PokerConfig
-from app.services.room_config import CLOCKS, BlackjackRoomConfig, ChessRoomConfig, PokerRoomConfig
+from app.services.options import CLOCKS, parse_options
+from app.services.store import MatchRecord
 
 # "clock": a chess clock, the seat to move's own time left (spec F3 §3.3); the others are the
 # room's fixed timers for a bet or a turn.
@@ -149,7 +150,7 @@ def _codec(
 
 # ---------------------------------------------------------------------------------------- 21
 def _blackjack_config(cfg: Any, seats: MatchSeats) -> BlackjackConfig:
-    if not isinstance(cfg, BlackjackRoomConfig):
+    if cfg.game != "blackjack":
         raise TypeError("a 21 room needs a 21 config")
     return BlackjackConfig(
         seats=len(seats.kinds),
@@ -203,7 +204,7 @@ HANDS_PER_LEVEL = {"slow": 15, "normal": 10, "turbo": 5}
 def _poker_config(cfg: Any, seats: MatchSeats) -> PokerConfig:
     """A poker match always starts with empty chaos hands: the hands kept in the room's series
     are ignored (an old room may still hold Blinds dobram), spec F2 §8."""
-    if not isinstance(cfg, PokerRoomConfig):
+    if cfg.game != "poker":
         raise TypeError("a poker room needs a poker config")
     return PokerConfig(
         seats=len(seats.kinds),
@@ -267,7 +268,7 @@ POKER = GameAdapter(
 
 # ------------------------------------------------------------------------------------- chess
 def _chess_config(cfg: Any, seats: MatchSeats) -> ChessConfig:
-    if not isinstance(cfg, ChessRoomConfig):
+    if cfg.game != "chess":
         raise TypeError("a chess room needs a chess config")
     seconds, increment = CLOCKS[cfg.clock]
     people = tuple(seat for seat, kind in enumerate(seats.kinds) if kind == "user")
@@ -387,3 +388,16 @@ def adapter_for(game: str) -> GameAdapter:
 
 def seat_names(seats: Sequence[Mapping[str, Any]]) -> list[str]:
     return [str(s["name"]) for s in seats]
+
+
+def setup_state(
+    game: str, config: Mapping[str, Any], seats: Sequence[Mapping[str, Any]], seed: bytes
+) -> tuple[GameAdapter, Any]:
+    """The engine state a stored match started from (its config, seats, chaos hands and seed)."""
+    adapter = adapter_for(game)
+    built = adapter.build_config(parse_options(config), MatchSeats.from_rows(seats))
+    return adapter, adapter.rules.setup(built, seed)
+
+
+def initial_state(match: MatchRecord) -> tuple[GameAdapter, Any]:
+    return setup_state(match.game, match.config, match.seats, match.seed)

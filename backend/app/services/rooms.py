@@ -5,44 +5,39 @@ from __future__ import annotations
 import asyncio
 import uuid
 
-from app.core.config import Settings
-from app.core.errors import AppError
-from app.core.security import new_token, token_hash
-from app.db.models import Room, User
-from app.db.repositories import rooms as repo
-from app.db.session import Database
+from app.core.app_error import AppError
+from app.core.tokens import new_token, token_hash
 from app.services.host import Connection, SeatSlot
 from app.services.matches import MatchService
-from app.services.room_config import RoomConfig
+from app.services.options import RoomOptions
 from app.services.runtime import RoomRegistry, RoomRuntime
+from app.services.settings import ServiceSettings
+from app.services.store import Player, Store
 
 
 class RoomService:
     def __init__(
-        self, db: Database, settings: Settings, registry: RoomRegistry, matches: MatchService
+        self, store: Store, settings: ServiceSettings, registry: RoomRegistry, matches: MatchService
     ) -> None:
-        self.db = db
+        self.store = store
         self.settings = settings
         self.registry = registry
         self.matches = matches
         self._joined: dict[Connection, RoomRuntime] = {}
 
     # ---------------------------------------------------------------- create
-    async def create(self, host: User, config: RoomConfig) -> tuple[RoomRuntime, str]:
+    async def create(self, host: Player, config: RoomOptions) -> tuple[RoomRuntime, str]:
         token = new_token()
         room_id = uuid.uuid4()
-        async with self.db.session() as session:
-            await repo.add_room(
-                session,
-                Room(
-                    id=room_id,
-                    token_hash=token_hash(token),
-                    host_id=host.id,
-                    game=config.game,
-                    config=config.model_dump(mode="json"),
-                ),
+        async with self.store.unit() as unit:
+            await unit.add_room(
+                id=room_id,
+                token_hash=token_hash(token),
+                host_id=host.id,
+                game=config.game,
+                config=config.model_dump(mode="json"),
             )
-            await session.commit()
+            await unit.commit()
         room = RoomRuntime(
             id=room_id,
             token_hash=token_hash(token),
@@ -71,7 +66,7 @@ class RoomService:
         return room
 
     # ------------------------------------------------------------ membership
-    async def join(self, conn: Connection, user: User, token: str) -> RoomRuntime:
+    async def join(self, conn: Connection, user: Player, token: str) -> RoomRuntime:
         room = self.find(token)
         if self._joined.get(conn) is not None:
             await self.leave(conn, user)
@@ -93,7 +88,7 @@ class RoomService:
                 await room.send_to(user.id, room.extras)
         return room
 
-    async def leave(self, conn: Connection, user: User) -> None:
+    async def leave(self, conn: Connection, user: Player) -> None:
         room = self._joined.pop(conn, None)
         if room is None:
             return
@@ -113,7 +108,7 @@ class RoomService:
             await room.broadcast()
 
     # ----------------------------------------------------------------- seats
-    async def take_seat(self, conn: Connection, user: User, seat: int) -> None:
+    async def take_seat(self, conn: Connection, user: Player, seat: int) -> None:
         room = self.room_of(conn)
         async with room.lock:
             if room.running_match() is not None:
@@ -135,7 +130,7 @@ class RoomService:
             )
             await room.broadcast()
 
-    async def leave_seat(self, conn: Connection, user: User) -> None:
+    async def leave_seat(self, conn: Connection, user: Player) -> None:
         room = self.room_of(conn)
         async with room.lock:
             if room.running_match() is not None:
@@ -146,7 +141,7 @@ class RoomService:
             await room.broadcast()
 
     # ---------------------------------------------------------------- config
-    async def update_config(self, conn: Connection, user: User, config: RoomConfig) -> None:
+    async def update_config(self, conn: Connection, user: Player, config: RoomOptions) -> None:
         room = self.room_of(conn)
         async with room.lock:
             if user.id != room.host_id:
@@ -159,12 +154,12 @@ class RoomService:
             lobby += [None] * (config.seats - len(lobby))
             room.lobby = lobby
             room.config = config
-            async with self.db.session() as session:
-                await repo.update_room_config(session, room.id, config.model_dump(mode="json"))
-                await session.commit()
+            async with self.store.unit() as unit:
+                await unit.update_room_config(room.id, config.model_dump(mode="json"))
+                await unit.commit()
             await room.broadcast()
 
-    async def start_match(self, conn: Connection, user: User) -> None:
+    async def start_match(self, conn: Connection, user: Player) -> None:
         room = self.room_of(conn)
         async with room.lock:
             await self.matches.start(room, user.id)
@@ -172,7 +167,7 @@ class RoomService:
     async def submit(
         self,
         conn: Connection,
-        user: User,
+        user: Player,
         match_id: uuid.UUID,
         version: int,
         action: dict[str, object],
@@ -182,30 +177,31 @@ class RoomService:
             await self.matches.submit(room, user.id, match_id, version, dict(action))
 
     # ----------------------------------------------------------------- close
-    async def pause(self, conn: Connection, user: User) -> None:
+    async def pause(self, conn: Connection, user: Player) -> None:
         room = self.room_of(conn)
         async with room.lock:
             await self.matches.pause(room, user.id)
 
-    async def resume(self, conn: Connection, user: User) -> None:
+    async def resume(self, conn: Connection, user: Player) -> None:
         room = self.room_of(conn)
         async with room.lock:
             await self.matches.resume(room, user.id)
 
-    async def close(self, conn: Connection, user: User) -> None:
+    async def close(self, conn: Connection, user: Player) -> None:
         room = self.room_of(conn)
         if user.id != room.host_id:
             raise AppError("NOT_HOST", 403)
-        await self._close(room)
+        await self.shut(room)
 
-    async def _close(self, room: RoomRuntime) -> None:
+    async def shut(self, room: RoomRuntime) -> None:
+        """Ends the room, whoever asked: its host, or nobody being there."""
         async with room.lock:
             if room.closed:
                 return
             await self.matches.abort(room)
-            async with self.db.session() as session:
-                await repo.close_room(session, room.id)
-                await session.commit()
+            async with self.store.unit() as unit:
+                await unit.close_room(room.id)
+                await unit.commit()
             room.closed = True
             room.cancel_tasks()
             await room.broadcast()
@@ -222,4 +218,4 @@ class RoomService:
         await asyncio.sleep(self.settings.room_idle_seconds)
         if not room.members:
             room.idle_task = None
-            await self._close(room)
+            await self.shut(room)
