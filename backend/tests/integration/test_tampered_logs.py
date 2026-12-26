@@ -229,8 +229,8 @@ async def test_recovery_aborts_only_the_match_with_a_bad_row(
     snapshot, version = good_match.state, good_match.version
     await _tamper_a_bet(app, bad_match.id)
     slow = fast.model_copy(update={"bot_delay_seconds": 60, "reconnect_grace_seconds": 60})
-    matches2 = MatchService(app.state.db, slow, app.state.bots)
-    rooms2 = RoomService(app.state.db, slow, RoomRegistry(), matches2)
+    matches2 = MatchService(app.state.store, slow, app.state.bots)
+    rooms2 = RoomService(app.state.store, slow, RoomRegistry(), matches2)
     caplog.set_level(logging.WARNING, logger="curinga.recovery")
     try:
         assert await recover(rooms2, matches2) == 2

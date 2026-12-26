@@ -75,3 +75,19 @@ name = "Layers: api/ws -> services -> db"
 type = "layers"
 # (app.ws) is optional until it exists (Task 11).
 layers = ["app.main", "app.api | (app.ws)", "app.services", "app.db"]
+# The adapter of the services' storage port: it knows the port, and no other service.
+ignore_imports = ["app.db.store -> app.services.store"]
+
+[[tool.importlinter.contracts]]
+name = "The services store things through their port"
+type = "forbidden"
+source_modules = ["app.services"]
+forbidden_modules = ["app.db", "sqlalchemy", "asyncpg"]
+# Accounts, housekeeping and the verification commands are the server's alone.
+ignore_imports = [
+    "app.services.auth -> app.db.**",
+    "app.services.auth -> sqlalchemy",
+    "app.services.maintenance -> app.db.**",
+    "app.services.run_verification -> app.db.**",
+    "app.services.verification -> app.db.**",
+]

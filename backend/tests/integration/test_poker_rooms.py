@@ -22,13 +22,13 @@ from app.engine.bots.poker import decide as poker_decide
 from app.engine.events.modes import EventsMode
 from app.engine.poker.state import HAND_CAP
 from app.engine.poker.state import Action as PokerAction
-from app.services.games import BLACKJACK, CHESS, GAMES, POKER, poker_takeover_view
+from app.services.games import BLACKJACK, CHESS, GAMES, POKER, initial_state, poker_takeover_view
 from app.services.matches import MatchService, spends_a_card
 from app.services.recovery import recover
 from app.services.room_config import BlackjackRoomConfig, PokerRoomConfig, parse_room_config
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRegistry
-from app.services.verification import initial_state, verify_match
+from app.services.verification import verify_match
 from tests.integration.test_realtime import FakeConnection, eventually, make_user, play_out
 
 # A seed whose bots play an Espiã with a choice of seats and a Coringa on the board.
@@ -42,8 +42,8 @@ async def steady(app: FastAPI, fast: Settings) -> AsyncIterator[RoomService]:
     """Rooms whose turn clock never beats the reconnect grace: a person who leaves is always
     played by the takeover, never timed out, so a pinned seed plays the same match every time."""
     settings = fast.model_copy(update={"turn_seconds": 30})
-    matches = MatchService(app.state.db, settings, app.state.bots)
-    rooms = RoomService(app.state.db, settings, RoomRegistry(), matches)
+    matches = MatchService(app.state.store, settings, app.state.bots)
+    rooms = RoomService(app.state.store, settings, RoomRegistry(), matches)
     yield rooms
     for room in rooms.registry.all():
         room.cancel_tasks()
@@ -144,8 +144,8 @@ async def test_recovery_restores_an_old_poker_room_with_chosen_double_blinds(
         )
         await session.commit()
     room.cancel_tasks()
-    matches2 = MatchService(app.state.db, fast, app.state.bots)
-    rooms2 = RoomService(app.state.db, fast, RoomRegistry(), matches2)
+    matches2 = MatchService(app.state.store, fast, app.state.bots)
+    rooms2 = RoomService(app.state.store, fast, RoomRegistry(), matches2)
     try:
         assert await recover(rooms2, matches2) >= 1
         again = rooms2.registry.by_id(room.id)
@@ -497,8 +497,8 @@ async def test_recovery_rebuilds_a_poker_match(app: FastAPI, services: Any, fast
         styles = [slot.bot_style for slot in match.seats]
         room.cancel_tasks()
         slow = fast.model_copy(update={"bot_delay_seconds": 60, "reconnect_grace_seconds": 60})
-        matches2 = MatchService(app.state.db, slow, app.state.bots)
-        rooms2 = RoomService(app.state.db, slow, RoomRegistry(), matches2)
+        matches2 = MatchService(app.state.store, slow, app.state.bots)
+        rooms2 = RoomService(app.state.store, slow, RoomRegistry(), matches2)
         try:
             assert await recover(rooms2, matches2) >= 1
             again = rooms2.registry.by_id(room.id)

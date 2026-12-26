@@ -11,7 +11,6 @@ from typing import Any, ClassVar
 
 import pytest
 from fastapi import FastAPI
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.errors import AppError
@@ -25,6 +24,7 @@ from app.services.recovery import recover
 from app.services.room_config import ChessRoomConfig
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRegistry, RoomRuntime
+from app.services.store import Unit
 from tests.integration.test_realtime import FakeConnection, eventually, make_user
 
 ME = uuid.uuid4()
@@ -45,8 +45,8 @@ class Table(MatchHost):
     def bots_may_move(self) -> bool:
         return self.open_door
 
-    async def over(self, session: AsyncSession, match: LiveMatch, outcome: Outcome) -> None:
-        row = await repo.get_match(session, match.id)
+    async def over(self, unit: Unit, match: LiveMatch, outcome: Outcome) -> None:
+        row = await unit.get_match(match.id)
         self.ended.append((match.id, outcome.winners, row.status if row else None))
         if self.broken:
             raise RuntimeError("the debt was not written")
@@ -60,7 +60,7 @@ class TimedTable(Table):
 
 @pytest.fixture
 def matches(app: FastAPI, fast: Settings) -> MatchService:
-    return MatchService(app.state.db, fast, app.state.bots)
+    return MatchService(app.state.store, fast, app.state.bots)
 
 
 async def seated(matches: MatchService, host: MatchHost, *, last: bool = False) -> FakeConnection:
@@ -154,7 +154,7 @@ async def test_a_bot_already_waiting_to_move_does_not_when_the_door_closes(
     app: FastAPI, fast: Settings
 ) -> None:
     slow = fast.model_copy(update={"bot_delay_seconds": 0.1})
-    matches = MatchService(app.state.db, slow, app.state.bots)
+    matches = MatchService(app.state.store, slow, app.state.bots)
     host = Table()
     await seated(matches, host)
     assert host.bot_task is not None
@@ -230,8 +230,8 @@ async def test_a_rooms_match_that_ended_without_its_result_ends_when_the_server_
         with pytest.raises(RuntimeError):
             await rooms.submit(conn, host, match.id, match.version, {"kind": "resign"})
     room.cancel_tasks()
-    matches = MatchService(app.state.db, fast, app.state.bots)
-    after = RoomService(app.state.db, fast, RoomRegistry(), matches)
+    matches = MatchService(app.state.store, fast, app.state.bots)
+    after = RoomService(app.state.store, fast, RoomRegistry(), matches)
     try:
         await recover(after, matches)
         back = after.registry.by_id(room.id)

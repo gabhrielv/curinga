@@ -50,7 +50,7 @@ def later(runs: RunService) -> RunService:
     """The server after a restart: nothing in memory, the same database."""
     for host in runs.registry.all():
         host.cancel_tasks()
-    return RunService(runs.db, runs.settings, runs.matches)
+    return RunService(runs.store, runs.settings, runs.matches)
 
 
 async def do(runs: RunService, host: RunHost, kind: str, **fields: Any) -> None:

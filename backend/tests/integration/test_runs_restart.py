@@ -194,8 +194,8 @@ async def test_starting_the_server_leaves_every_run_alone(
     host = await runs.host_of(ana)
     await to_the_first_fight(runs, host)
     row, log, fights = await stored(app, host)
-    matches = MatchService(app.state.db, runs.settings, app.state.bots)
-    rooms = RoomService(app.state.db, runs.settings, RoomRegistry(), matches)
+    matches = MatchService(app.state.store, runs.settings, app.state.bots)
+    rooms = RoomService(app.state.store, runs.settings, RoomRegistry(), matches)
     assert await recover(rooms, matches) == 0 and rooms.registry.all() == []
     row_after, log_after, fights_after = await stored(app, host)
     assert (row_after.version, row_after.status) == (row.version, "active")
