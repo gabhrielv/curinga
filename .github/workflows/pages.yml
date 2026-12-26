@@ -1,53 +1,78 @@
 name: pages
 
 # The game with no server, for the friends: https://gabhrielv.github.io/curinga/
-# By hand (gh workflow run pages.yml), as each update reaches a green main: one with new rules begins again the fights
-# that are in play. Only from main, and only a commit on which everything passed, the site's own E2E included (e2e.yml).
+# It follows main: each commit on which backend, frontend and e2e all passed (the site's own E2E is there) is published, and
+# never one older than what is out. By hand (gh workflow run pages.yml) it publishes the newest of those again.
 on:
+  workflow_run:
+    workflows: [backend, frontend, e2e]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: pages
-
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    # A push to main alone: a fork may call its branch main too, and its pull request ends here as well.
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' ||
+      github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       actions: read # to see the other workflows' results
       contents: read
+    outputs:
+      commit: ${{ steps.pick.outputs.commit }}
     steps:
-      - name: Everything passed on this commit
+      - id: pick
+        name: The newest commit of main on which everything passed
         env:
           GH_TOKEN: ${{ github.token }}
+          ENDED: ${{ github.event.workflow_run.head_sha }} # none when it is run by hand
         run: |
-          for name in backend frontend e2e; do
-            result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$name.yml" --branch main --commit "$GITHUB_SHA" --limit 1 --json conclusion --jq '.[0].conclusion')
-            echo "$name: ${result:-has not run to its end}"
-            [ "$result" = success ] || { echo "::error::$name is not green on $GITHUB_SHA"; exit 1; }
+          passed() {
+            for name in backend frontend e2e; do
+              result=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$name.yml" --branch main --event push --commit "$1" --limit 1 --json conclusion --jq '.[0].conclusion')
+              [ "$result" = success ] || return 1
+            done
+          }
+          newest=
+          for commit in $(gh api "repos/$GITHUB_REPOSITORY/commits?sha=main&per_page=20" --jq '.[].sha'); do
+            if passed "$commit"; then newest=$commit; break; fi
           done
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+          echo "newest: ${newest:-none}; ended now: ${ENDED:-by hand}"
+          if [ -n "$newest" ] && [ "${ENDED:-$newest}" = "$newest" ]; then echo "commit=$newest" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.pick.outputs.commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: ${{ steps.pick.outputs.commit }}
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - if: steps.pick.outputs.commit
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - run: npm ci --ignore-scripts
+      - if: steps.pick.outputs.commit
+        run: npm ci --ignore-scripts
         working-directory: frontend
-      - run: npm run build:local
+      - if: steps.pick.outputs.commit
+        run: npm run build:local
         working-directory: frontend
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+      - if: steps.pick.outputs.commit
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: frontend/dist-local
 
   publish:
     needs: build
+    if: needs.build.outputs.commit
+    # Here and not above: of the runs that wait, GitHub keeps the last, and most of them have nothing to publish.
+    concurrency:
+      group: pages
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

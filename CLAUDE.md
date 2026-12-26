@@ -64,4 +64,4 @@ docker compose up --build                    # full stack on https://localhost
 CI on a pull request runs only the side it changes (backend or frontend; the Python that the browser's game carries runs
 both). The E2E, `-m "rooms or slow"` and the rest run on `main` after the merge: run them here before pushing what touches
 them, or on the branch with `gh workflow run e2e.yml --ref <branch>` (and `backend.yml`), and look at `main`'s runs after
-merging. The site on GitHub Pages does not follow `main` by itself: once everything is green there, `gh workflow run pages.yml`.
+merging. The site on GitHub Pages follows `main`: `pages.yml` publishes each commit on which all three workflows passed.
