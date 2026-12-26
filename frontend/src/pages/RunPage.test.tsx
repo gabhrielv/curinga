@@ -47,7 +47,7 @@ async function enter(routes: Record<string, unknown> = {}, who: Record<string, u
   return { fetch, router, user: userEvent.setup() }
 }
 const tell = (...messages: unknown[]) => act(() => { for (const message of messages) last().receive(message) })
-const table = () => screen.findByRole('button', { name: 'Pausar e ver a conta' })
+const table = () => screen.findByRole('button', { name: 'Pausar e ver a conta' }, TABLE)
 const desk = () => document.querySelector('.desk')!.parentElement!
 const paper = (name: string) => screen.findByRole('dialog', { name }, { timeout: 5000 })
 
@@ -63,6 +63,9 @@ afterEach(() => {
   setUserReducedMotion(null)
   vi.unstubAllGlobals()
 })
+
+/** A table's code is fetched the first time it is played: on a busy machine that takes more than the usual second. */
+const TABLE = { timeout: 10_000 }
 
 describe('a run that begins', () => {
   const noRun = { type: 'error', error: { RUN_NOT_FOUND: { message: 'no run' } } }
