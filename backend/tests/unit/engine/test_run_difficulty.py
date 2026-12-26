@@ -4,6 +4,7 @@ changes the run, and nothing else has to be touched."""
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import Any
 
 import pytest
 
@@ -37,3 +38,21 @@ def test_every_name_in_the_file_is_one_that_exists() -> None:
     for name, line in difficulty.BOSSES.items():
         assert (line.chess is not None) == (BOSSES[name].game == "chess")
         assert (line.chips is None) == (BOSSES[name].game == "chess")
+
+
+def test_any_chess_level_may_be_given_to_a_boss_or_an_act(monkeypatch: pytest.MonkeyPatch) -> None:
+    def plays(**changes: Any) -> str:
+        bosses = ("gravedigger", "", "")
+        return fight_spec(enter(on_the_way(bosses=bosses, **changes))).foes[0].style
+
+    monkeypatch.setitem(BOSSES, "gravedigger", replace(BOSSES["gravedigger"], chess="strong"))
+    assert plays() == plays(complications=("harder",)) == "strong"
+    monkeypatch.setitem(BOSSES, "gravedigger", replace(BOSSES["gravedigger"], chess="beginner"))
+    assert [plays(complications=("harder",) * n) for n in range(4)] == [
+        "beginner",
+        "casual",  # made harder, it plays as the acts ahead do
+        "club",
+        "club",
+    ]
+    monkeypatch.setattr(difficulty, "ACTS", (replace(difficulty.ACTS[0], chess="club"),) * 3)
+    assert plays() == "club"  # never worse than the first ordinary fight

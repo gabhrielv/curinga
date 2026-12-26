@@ -9,8 +9,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.engine.chess.state import BossCard
-from app.engine.run.difficulty import ACTS, CHIPS
 from app.engine.run.difficulty import BOSSES as LINES
+from app.engine.run.difficulty import CHIPS
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,7 +20,7 @@ class Boss:
     game: str
     options: Mapping[str, Any] = field(default_factory=dict)
     style: str | None = None  # how a poker one plays
-    level: int | None = None  # how well, as in the ordinary fights of this act; None: of its own
+    chess: str | None = None  # who plays a chess one
 
 
 def _chips(name: str) -> dict[str, Any]:
@@ -35,11 +35,6 @@ def _every(name: str, option: str) -> dict[str, Any]:
     return {option: LINES[name].every}
 
 
-def _level(name: str) -> int:
-    """The act whose ordinary chess is played as this boss plays."""
-    return 1 + [act.chess for act in ACTS].index(LINES[name].chess or "")
-
-
 def _boss(
     id: str, act: int, game: str, *options: Mapping[str, Any], style: str | None = None
 ) -> Boss:
@@ -47,7 +42,7 @@ def _boss(
     given: dict[str, Any] = {} if game == "chess" else _chips(id)
     for option in options:
         given |= option
-    return Boss(id, act, game, given, style, _level(id) if game == "chess" else None)
+    return Boss(id, act, game, given, style, LINES[id].chess)
 
 
 _ALL = (

@@ -41,7 +41,7 @@ class BossLine:
     reach for most people."""
 
     chips: int | None = None  # what it brings to the 21 or the poker
-    chess: str | None = None  # who plays its chess: a name of the ``chess`` column above
+    chess: str | None = None  # who plays its chess: any level of chess_levels.py
     every: int = 0  # how often its rule acts, in rounds, hands or moves
     min_bet: int = 0
     offset: int = 0  # how far the dealer's limit moves
