@@ -6,7 +6,7 @@ test('normal chess is played by Stockfish, that comes with the first match of ch
   const told: string[] = []
   context.on('request', (request) => void (request.url().includes('stockfish') && asked.push(request.url())))
   page.on('console', (message) => void (message.text().includes('Stockfish') && told.push(message.text()))) // Python tells when it failed
-  await page.goto('/')
+  await page.goto('./')
   await expect(page.getByRole('link', { name: 'Nova run' })).toBeVisible({ timeout: 60_000 })
   expect(asked).toEqual([]) // nobody else pays for it
 
