@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from app.core.errors import AppError
 from app.db.models import User
 from app.engine.core.commit import verify_commit
-from app.engine.run.settlement import DEFEAT
+from app.engine.run.difficulty import ACTS
 from app.engine.run.state import RunPhase
 from app.services.runs import RunService
 from tests.integration.run_service_helpers import (
@@ -164,7 +164,7 @@ async def test_the_end_of_a_fight_then_the_run(
     over = conn.last("match_over")
     assert over is not None and over["result"]["winners"] == [1]
     run = run_of(conn)
-    assert run["view"]["debt"] == DEFEAT[0] and run["view"]["settled"]["result"] == "lose"
+    assert run["view"]["debt"] == ACTS[0].defeat and run["view"]["settled"]["result"] == "lose"
     assert conn.last("run_over") is None
     view = conn.last("match_view")
     assert view is not None and view["view"]["result"] is not None  # the table as it ended
@@ -183,7 +183,7 @@ async def test_a_finished_run_shows_its_seed_and_a_running_one_never_does(
     assert host.state.phase is RunPhase.OVER
     over = conn.sent[-1]
     assert over["type"] == "run_over" and over["seed"] == chess_first.hex()
-    owed = 50_000 + DEFEAT[0]
+    owed = 50_000 + ACTS[0].defeat
     assert over["result"] == {"won": False, "act": 1, "floor": 1, "debt": owed}
     assert verify_commit(bytes.fromhex(over["seed"]), str(host.run_id), over["commit"])
     with pytest.raises(AppError) as error:

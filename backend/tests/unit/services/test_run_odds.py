@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 from collections import Counter
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 
@@ -16,9 +17,10 @@ from app.engine.bots.run import wants
 from app.engine.chess.rules import ChessRules
 from app.engine.run.bosses import BOSSES
 from app.engine.run.fight import FightSpec, fight_spec
+from scripts import run_odds
 from scripts.run_odds import Cell, Odds, as_in_a_match, cells, fit, load_odds, place_of
 from tests.unit.engine.chess_helpers import chaos_match, play_moves
-from tests.unit.engine.run_helpers import enter, on_the_way
+from tests.unit.engine.run_helpers import enter, on_the_way, report
 from tests.unit.services.test_stockfish import FAKE
 
 GAMES = ("blackjack", "poker", "chess")
@@ -136,3 +138,19 @@ def test_the_other_side_of_the_chess_is_the_one_of_a_real_match(tmp_path: Path) 
     move = theirs("chess", ChessRules().view(state, 0), "club", bytes(16), "bots:4")
     assert move == {"kind": "move", "from": "e2", "to": "e4", "promotion": None}
     assert f"setoption name UCI_Elo value {LEVELS['club'].elo}" in said.read_text()
+
+
+def test_one_fight_is_played_again_and_the_others_stay(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, odds: Odds
+) -> None:
+    monkeypatch.setattr(run_odds, "DATA", tmp_path / "run_odds.json")
+    monkeypatch.setattr(run_odds, "ProcessPoolExecutor", lambda *a, **k: ThreadPoolExecutor(1))
+    monkeypatch.setattr(run_odds, "_one", lambda job: report("win"))
+    old = [replace(cell, wins=0) for cell in odds.cells]
+    run_odds.write(old)
+    run_odds.play_again("blackjack", "landlady", 1, "")
+    after = {cell.key: cell for cell in run_odds.read()}
+    assert after.keys() == {cell.key for cell in old}
+    for cell in old:
+        again = after[cell.key]
+        assert again == cell if cell.place != "landlady" else again.wins == again.games == 1000
