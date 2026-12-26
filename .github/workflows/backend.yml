@@ -4,12 +4,34 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # everything, on a branch: gh workflow run backend.yml --ref <branch>
 
 permissions:
   contents: read
 
 jobs:
+  # On a pull request the backend's checks run only when it changes what they read: the backend, or the views it recorded
+  # for the frontend's tests. On main they always run, all of them.
+  changed:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      here: ${{ steps.diff.outputs.here }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2 # the pull request merged into main, and main
+          persist-credentials: false
+      - id: diff
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD)
+          if grep -qE '^(backend/|\.github/workflows/backend\.yml$|frontend/src/.*/fixtures)' <<< "$files"; then echo "here=true"; else echo "here=false"; fi >> "$GITHUB_OUTPUT"
+
+  # A skipped job counts as passed for the branch's protection. If the diff itself fails, everything runs.
   checks:
+    needs: changed
+    if: ${{ !cancelled() && needs.changed.outputs.here != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -53,6 +75,7 @@ jobs:
           uv run alembic check
       - run: uv run pytest -q
       - name: Every poker room setting plays to the end, and the bots' strength (on every core)
+        if: github.event_name != 'pull_request' # three minutes: after the merge, or by hand on a branch
         run: uv run pytest -q -m "rooms or slow" -n auto
       - name: Migrated schema equals the models' schema (catches what alembic check cannot, e.g. CHECKs)
         run: |

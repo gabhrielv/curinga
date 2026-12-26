@@ -395,20 +395,59 @@ def stocked(run: RunState, *benefits: str) -> RunState:
 
 def test_shop() -> None:
     run = stocked(shop(), "running_tab", "couvert", "abyss")
-    costs = []
+    whole, less = [], []
     for index in range(3):
         bought = do(run, "buy", index=index)
         assert bought.phase is RunPhase.DEAL and bought.fichas == 40_000  # nothing paid yet
         back = do(bought, "decline")
         assert back.phase is RunPhase.SHOP and back.fichas == 40_000
         assert do(back, "buy", index=index).paper["prices"] == bought.paper["prices"]
-        signed = do(unstyled(do(bought, "price", index=0)), "sign")
-        costs.append(40_000 - signed.fichas)
-        assert signed.phase is RunPhase.SHOP and len(signed.deals) == 1
-        assert index not in {a.index for a in legal(signed, "buy")}
-    assert costs == [8000, 12_000, 16_000]
-    assert {a.index for a in legal(replace(run, fichas=12_000), "buy")} == {0, 1}
+        # signed as it is, it costs the whole sum and asks for nothing in exchange
+        signed = do(unstyled(bought), "sign")
+        whole.append(40_000 - signed.fichas)
+        assert signed.deals[0].price is None
+        # or less Fichas, for one of the two terms
+        haggled = do(unstyled(do(bought, "price", index=1)), "sign")
+        less.append(40_000 - haggled.fichas)
+        assert haggled.deals[0].price == bought.paper["prices"][1]
+        for after in (signed, haggled):
+            assert after.phase is RunPhase.SHOP and len(after.deals) == 1
+            assert index not in {a.index for a in legal(after, "buy")}
+    assert (whole, less) == ([8000, 12_000, 16_000], [3000, 7000, 11_000])
+    assert {a.index for a in legal(replace(run, fichas=7000), "buy")} == {0, 1}
     assert do(run, "leave").phase is RunPhase.MAP
+
+
+def test_who_cannot_pay_the_whole_sum_may_only_haggle() -> None:
+    bought = do(stocked(shop(fichas=7000), "couvert"), "buy", index=0)
+    assert kinds(bought) == {"price", "decline"}
+    assert do(unstyled(do(bought, "price", index=0)), "sign").fichas == 0
+    assert not legal(stocked(shop(fichas=6900), "couvert"), "buy")
+
+
+def test_a_deal_that_never_asks_for_anything_has_one_price() -> None:
+    run = stocked(shop(fichas=8000), "tip")
+    bought = do(run, "buy", index=0)
+    assert kinds(bought) == {"sign", "decline"} and bought.paper["less"] is None
+    assert do(unstyled(bought), "sign").fichas == 0
+    assert not legal(replace(run, fichas=7900), "buy")
+
+
+def test_haggling_and_clearing_it_costs_the_whole_sum() -> None:
+    for taxes in ({}, {"benefits": ("coupon",)}, {"waiting": ("dear_shop",)}):
+        run = stocked(shop(**taxes), "couvert")
+        whole = do(unstyled(do(run, "buy", index=0)), "sign")
+        bought = do(run, "buy", index=0)
+        # not the one that makes the shop itself dearer
+        index = next(n for n, price in enumerate(bought.paper["prices"]) if price != "shop_10")
+        cheap = do(unstyled(do(bought, "price", index=index)), "sign")
+        assert do(cheap, "strip", deal=cheap.deals[-1].uid).fichas == whole.fichas
+
+
+def test_what_is_won_is_not_signed_without_its_price() -> None:
+    won = fought(enter(on_the_way("elite chess")))
+    won = do(replace(won, paper={**won.paper, "offers": ["couvert"]}), "benefit", index=0)
+    assert kinds(won) == {"price", "decline"} and won.paper["less"] is None
 
 
 def test_the_stock_is_drawn_on_the_way_in_and_never_again() -> None:

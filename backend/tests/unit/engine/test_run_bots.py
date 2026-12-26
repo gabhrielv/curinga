@@ -195,6 +195,22 @@ def test_it_pays_the_debt_before_shopping_only_when_it_is_deep() -> None:
     assert decision(enter(on_the_way("shop", debt=0, fichas=900))).kind == "leave"
 
 
+def test_at_the_shop_it_pays_whole_and_takes_a_price_on_only_for_what_it_cannot() -> None:
+    def signed(fichas: int) -> tuple[int, bool]:
+        run = enter(on_the_way("shop", debt=0, fichas=fichas))
+        while (choice := decision(run)).kind != "sign":
+            assert choice.kind in ("buy", "price")
+            run = RULES.apply(run, choice).state
+        assert run.paper is not None
+        after = RULES.apply(run, choice).state
+        return fichas - after.fichas, run.paper["price"] is not None
+
+    whole, asked = signed(30_000)
+    assert whole >= 8000 and not asked
+    assert signed(whole) == (whole, False)
+    assert signed(whole - 1) == (whole - 5000, True)
+
+
 def test_it_rests_what_it_owes_and_plays_a_lost_fight_again() -> None:
     assert decision(enter(on_the_way("rest", debt=20_000))).kind == "soothe"
     lost = fought(enter(on_the_way("poker", benefits=("fresh_start",))), "lose")

@@ -169,10 +169,23 @@ def _charged(run: RunState, cost: int) -> int:
 
 
 def shelf_cost(run: RunState, benefit: str) -> int:
-    """What the shop asks for this deal."""
+    """What the shop asks for this deal, and nothing in exchange."""
     rarity = BENEFITS[benefit].rarity
     assert rarity is not None
     return _charged(run, SHELF[rarity])
+
+
+def haggled_cost(run: RunState, benefit: str) -> int | None:
+    """What it asks with a price taken on: less by what it takes to strip one, so that neither way
+    is a trick. None for a deal that never has a price."""
+    if BENEFITS[benefit].no_price:
+        return None
+    return shelf_cost(run, benefit) - strip_cost(run)
+
+
+def least_cost(run: RunState, benefit: str) -> int:
+    haggled = haggled_cost(run, benefit)
+    return shelf_cost(run, benefit) if haggled is None else haggled
 
 
 def strip_cost(run: RunState) -> int:

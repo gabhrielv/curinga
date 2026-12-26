@@ -56,3 +56,7 @@ PW_GPU=1 npx playwright test e2e/chess.spec.ts  # the chess table in 3D on this 
 
 docker compose up --build                    # full stack on https://localhost
 ```
+
+CI on a pull request runs only the side it changes (backend or frontend). The E2E, `-m "rooms or slow"` and the rest
+run on `main` after the merge: run them here before pushing what touches them, or on the branch with
+`gh workflow run e2e.yml --ref <branch>` (and `backend.yml`), and look at `main`'s runs after merging.

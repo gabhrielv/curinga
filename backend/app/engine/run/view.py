@@ -18,6 +18,7 @@ from app.engine.run.settlement import DEFEAT, PAYS, defeat_costs, settle
 from app.engine.run.signed import (
     creditor_of,
     from_the_house,
+    haggled_cost,
     here,
     limit_of,
     sees_events,
@@ -113,7 +114,7 @@ def _stop(run: RunState, stop: Stop) -> dict[str, Any]:
 
 # ------------------------------------------------------------------ the paper on the desk
 def _contract(run: RunState) -> dict[str, Any]:
-    shown = ("offers", "benefit", "prices", "price", "free", "cost", "debt", "gives")
+    shown = ("offers", "benefit", "prices", "price", "free", "cost", "less", "debt", "gives")
     return {name: run.paper[name] for name in shown}
 
 
@@ -123,6 +124,7 @@ def _shop(run: RunState) -> dict[str, Any]:
             {
                 "benefit": entry["benefit"],
                 "cost": shelf_cost(run, entry["benefit"]),
+                "less": haggled_cost(run, entry["benefit"]),
                 "sold": entry["sold"],
             }
             for entry in run.paper["stock"]

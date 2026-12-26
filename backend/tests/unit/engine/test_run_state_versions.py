@@ -161,7 +161,9 @@ def test_an_event_a_boss_or_a_promise_that_no_longer_exists_is_replaced_or_dropp
 def test_whatever_is_taken_away_the_run_goes_on(
     monkeypatch: pytest.MonkeyPatch, catalog: Any
 ) -> None:
-    """Each saved phase, loaded after everything it names in this catalog was taken away."""
+    """Each saved phase, loaded after everything it names in this catalog was taken away. A name
+    another catalog has too (an event and a benefit are both the collector) says nothing."""
+    others = {n for c in (BENEFITS, PRICES, STYLES, EVENTS) if c is not catalog for n in c}
     for data in file_of(RUN_VERSION)["states"].values():
         text = json.dumps(data)
         named = [name for name in catalog if f'"{name}"' in text]
@@ -169,7 +171,9 @@ def test_whatever_is_taken_away_the_run_goes_on(
             without(patch, catalog, *named)
             run = RULES.load(data, 0)
             said = json.dumps(to_json(run))
-            assert run.phase.value == "over" or not any(f'"{name}"' in said for name in named)
+            assert run.phase.value == "over" or not any(
+                f'"{name}"' in said for name in named if name not in others
+            )
             plays_on(run)
 
 

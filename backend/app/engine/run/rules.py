@@ -23,10 +23,10 @@ from app.engine.run.signed import (
     creditor_of,
     gain,
     here,
+    least_cost,
     owe,
     payments,
     share_of,
-    shelf_cost,
     shop_terms,
     shortcuts,
     soothes,
@@ -429,7 +429,7 @@ def _in_the_shop(run: RunState) -> Actions:
     buys = [
         RunAction("buy", index=n)
         for n, entry in enumerate(paper["stock"])
-        if not entry["sold"] and run.fichas >= shelf_cost(run, entry["benefit"])
+        if not entry["sold"] and run.fichas >= least_cost(run, entry["benefit"])
     ]
     can_strip = not paper["stripped"] and run.fichas >= strip_cost(run)
     strips = [RunAction("strip", deal=d.uid) for d in run.deals if can_strip and asks_something(d)]
