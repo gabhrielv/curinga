@@ -17,8 +17,8 @@ from app.db.models import Run, RunLog, RunProgress, User
 from app.engine.core.commit import verify_commit
 from app.engine.core.types import Outcome
 from app.engine.run.creditors import CREDITORS
+from app.engine.run.difficulty import ACTS
 from app.engine.run.fight import fight_seed
-from app.engine.run.settlement import DEFEAT
 from app.engine.run.state import (
     Deal,
     RunPhase,
@@ -155,7 +155,7 @@ async def test_a_fight_settles_once(
     await to_the_first_fight(runs, host)
     match = host.running_match()
     await end_chess(runs, host, win=False)
-    assert match is not None and match.finished and host.state.debt == DEFEAT[0]
+    assert match is not None and match.finished and host.state.debt == ACTS[0].defeat
     row, log, fights = await stored(app, host)
     assert [entry.match_id for entry in log] == [None, None, match.id]
     assert log[-1].action["report"]["result"] == "lose" and fights[0].status == "finished"
@@ -165,7 +165,7 @@ async def test_a_fight_settles_once(
         await unit.commit()
     again, log_again, _ = await stored(app, host)
     assert (again.version, again.state) == (row.version, row.state)
-    assert len(log_again) == len(log) and host.state.debt == DEFEAT[0]
+    assert len(log_again) == len(log) and host.state.debt == ACTS[0].defeat
 
 
 async def test_abandoning_is_a_defeat_and_ends_the_match_in_play(

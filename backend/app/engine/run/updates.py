@@ -13,8 +13,8 @@ from app.engine.events.catalog import Rarity
 from app.engine.run.ascension import COMPLICATIONS
 from app.engine.run.bosses import BOSSES
 from app.engine.run.deals import BENEFITS, PRICES, STYLES, WAITING
+from app.engine.run.difficulty import SHELF
 from app.engine.run.events import EVENTS, events_of
-from app.engine.run.signed import SHELF
 from app.engine.run.state import Deal, RunPhase, RunState, Stop
 
 # The benefits taken out of the game, with the rarity each had: what is given back for it.

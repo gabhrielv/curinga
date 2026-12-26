@@ -13,22 +13,20 @@ from typing import Any
 
 from app.engine.blackjack.state import BlackjackConfig, EventsMode
 from app.engine.bots.blackjack import STYLES as RIVALS
+from app.engine.bots.chess_levels import LEVELS as CHESS
 from app.engine.bots.poker import ROTATION
 from app.engine.chess.state import ChessConfig
 from app.engine.core.types import Outcome, SeatId
 from app.engine.events.hand import HAND_LIMIT
 from app.engine.house import Duel, HouseTerms, PriceRule, complete, in_reach, open_account
 from app.engine.poker.state import PokerConfig
+from app.engine.run import difficulty
 from app.engine.run.bosses import BOSSES, Boss
+from app.engine.run.difficulty import BOSS_CARDS, CHIPS, HARDER_CHIPS
 from app.engine.run.signed import creditor_of, gain, here, limit_of, terms, waiting_for
 from app.engine.run.state import FIGHTS, FightReport, Rivals, RunState, Stop
 
 ME: SeatId = 0
-CARD_BASE = (1000, 1500, 2000)  # by act: what the n-th card costs is n times this
-LEVELS = ("beginner", "casual", "club", "strong")  # the chess AI: by act, a level more at an elite
-BOSS_CARDS = 2
-CHIPS = 1000
-HARDER_CHIPS = 25  # % more for each poker bot, each time fights are made harder
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,8 +73,8 @@ def table_at(run: RunState, stop: Stop) -> Table:
     if game is None:
         raise ValueError("there is no fight at this stop")
     rivals = _rivals(run, stop)
-    act = run.act if boss is None or boss.level is None else boss.level
-    level = min(len(RIVALS), max(act, 1 + rivals.harder))
+    act = run.act if boss is None or boss.chess is None else 1  # that one says how it plays
+    level = min(len(difficulty.ACTS), max(act, 1 + rivals.harder))
     return Table(game, _FOES[game](level, stop, boss), rivals, boss)
 
 
@@ -108,11 +106,13 @@ def _rivals(run: RunState, stop: Stop) -> Rivals:
 
 
 def _blackjack_foes(level: int, stop: Stop, boss: Boss | None) -> tuple[Foe, ...]:
-    style = RIVALS[level - 1]
+    style = difficulty.ACTS[level - 1].rival
     if boss is not None:
         return (Foe(boss.id, style),)
-    first = Foe(style, style)
-    return (first, Foe(_next_after(RIVALS, level - 1), style)) if stop.kind == "elite" else (first,)
+    names = [style]
+    if stop.kind == "elite":
+        names.append(_next_after(RIVALS, RIVALS.index(style)))
+    return tuple(Foe(name, style) for name in names)
 
 
 def _poker_foes(level: int, stop: Stop, boss: Boss | None) -> tuple[Foe, ...]:
@@ -125,7 +125,10 @@ def _poker_foes(level: int, stop: Stop, boss: Boss | None) -> tuple[Foe, ...]:
 
 
 def _chess_foes(level: int, stop: Stop, boss: Boss | None) -> tuple[Foe, ...]:
-    name = LEVELS[level if stop.kind == "elite" else level - 1]  # one AI, never two
+    line = difficulty.ACTS[level - 1]
+    name = line.chess_elite if stop.kind == "elite" else line.chess  # one AI, never two
+    if boss is not None and boss.chess is not None:
+        name = max(name, boss.chess, key=list(CHESS).index)
     return (Foe(boss.id if boss is not None else name, name),)
 
 
@@ -143,7 +146,7 @@ def fight_terms(run: RunState, stop: Stop) -> HouseTerms:
     account = HouseTerms(
         debt=run.debt,
         limit=limit_of(run),
-        base=CARD_BASE[run.act - 1],
+        base=difficulty.ACTS[run.act - 1].card,
         prices=() if percent == 100 else (PriceRule(percent=percent),),
         asked=run.asked,
         steps=run.steps,
