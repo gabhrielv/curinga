@@ -28,7 +28,7 @@ export class ChunkBoundary extends Component<{ children: ReactNode; fallback: Re
   }
 
   componentDidCatch(): void {
-    if (!LOCAL || !mayReload()) return
+    if (!LOCAL || !navigator.onLine || !mayReload()) return // offline, the browser's own error would take its place
     this.setState({ reloading: true })
     reload()
   }

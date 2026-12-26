@@ -7,6 +7,7 @@ vi.mock('../local/flag', () => mode)
 const reload = vi.hoisted(() => vi.fn())
 vi.mock('./reload', () => ({ reload }))
 beforeEach(() => {
+  vi.restoreAllMocks()
   mode.LOCAL = false
   reload.mockClear()
   sessionStorage.clear()
@@ -54,6 +55,14 @@ describe('ChunkBoundary, with no server', () => {
     vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 120_000)
     broken()
     expect(reload).toHaveBeenCalledTimes(2)
+  })
+
+  it('stays where it is with no connection: a reload would lose the page', () => {
+    mode.LOCAL = true
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
+    broken()
+    expect(reload).not.toHaveBeenCalled()
+    expect(screen.getByText('A mesa não carregou.')).toBeInTheDocument()
   })
 
   it('on the server the person reloads', () => {
