@@ -18,10 +18,10 @@ from app.engine.core.rng import Rng
 from app.engine.events.catalog import Rarity, base_id, is_upgraded
 from app.engine.house import HouseTerms, complete, open_account
 from app.engine.poker.rules import PokerRules
+from app.engine.run import difficulty
 from app.engine.run.deals import BENEFITS
 from app.engine.run.fight import ME, FightSpec, fight_seed, fight_spec, report
 from app.engine.run.rules import RunRules
-from app.engine.run.settlement import DEFEAT
 from app.engine.run.state import FightReport, RunAction, RunPhase, RunState
 
 type Policy = Literal["never", "careful", "always"]
@@ -59,7 +59,7 @@ def way_to_pay(house: View, *, act: int, boss: bool) -> str:
 
 def _alive(house: View, act: int, more: int = 0) -> bool:
     """Whether a defeat now, owing ``more``, would leave the run going."""
-    return bool(house["debt"] + DEFEAT[act - 1] + more <= house["limit"])
+    return bool(house["debt"] + difficulty.ACTS[act - 1].defeat + more <= house["limit"])
 
 
 def ruler_worth(terms: HouseTerms) -> int:
