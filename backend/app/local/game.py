@@ -65,12 +65,13 @@ class LocalGame:
         send: Send,
         stockfish: StockfishLike | None = None,
         settings: ServiceSettings | None = None,
+        locale: str = "pt-BR",
     ) -> None:
-        """``saved``: what ``save`` was last given. Raises ``NewerSaveError`` for a save of a
-        newer game than this one."""
+        """``saved``: what ``save`` was last given; a new game begins in ``locale``. Raises
+        ``NewerSaveError`` for a save of a newer game than this one."""
         settings = settings or LocalSettings()
         self.send = send
-        self.store = MemoryStore(saved, save)
+        self.store = MemoryStore(saved, save, locale)
         self.bots = BotRunner(0, stockfish)
         self.analysis = AnalysisService(self.store, settings, self.bots)
         self.matches = MatchService(self.store, settings, self.bots, self.analysis)
