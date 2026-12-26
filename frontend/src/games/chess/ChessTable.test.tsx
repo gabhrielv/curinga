@@ -357,14 +357,15 @@ describe('ChessTable, found in review', () => {
   })
 })
 
-describe('ChessTable on the phone, found in review', () => {
-  const phone = () => {
-    const original = window.matchMedia
-    window.matchMedia = ((query: string) => ({ matches: true, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {},
-      addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia
-    return () => { window.matchMedia = original }
-  }
+/** A phone's screen; gives the function that takes it back. */
+const phone = () => {
+  const original = window.matchMedia
+  window.matchMedia = ((query: string) => ({ matches: true, media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {},
+    addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia
+  return () => { window.matchMedia = original }
+}
 
+describe('ChessTable on the phone, found in review', () => {
   it('gives the focus back to "Jogadas" when the book closes', async () => {
     const restore = phone()
     try {
@@ -387,7 +388,9 @@ describe('ChessTable on the phone, found in review', () => {
     } finally { restore() }
   })
 
-  it("the 3D table's book sheet carries the moves for screen readers", with3d(async () => {
+  // Bug found by the owner on the iPhone (26/12/2026): the 3D table drew the page on a canvas, which Safari
+  // stretched over the button that closes it, and which had room for the last moves only.
+  it("the 3D table's book is a page I can read whole, with the way out after it", with3d(async () => {
     const restore = phone()
     try {
       table(last('opening'))
@@ -395,6 +398,9 @@ describe('ChessTable on the phone, found in review', () => {
       await userEvent.setup().click(await screen.findByRole('button', { name: 'Jogadas' }))
       const sheet = screen.getByRole('dialog', { name: 'Caderno com as jogadas e os eventos de caos' })
       expect(within(sheet).getAllByRole('row').slice(1).map((r) => r.textContent)).toEqual(['1.e4e5', '2.Cf3Cc6'])
+      expect(within(sheet).getByText('Abertura do Cavalo do Rei').closest('.sr-only')).toBeNull()
+      expect(sheet.querySelector('canvas')).toBeNull()
+      expect(sheet.lastElementChild).toBe(within(sheet).getByRole('button', { name: 'Fechar e jogar' }))
     } finally { restore() }
   }))
 })
@@ -423,6 +429,18 @@ describe("ChessTable: a run's fight", () => {
   const slip = () => screen.findByRole('dialog', { name: 'Você deve à Casa' })
   const offer = () => screen.findByRole('region', { name: 'A casa oferece' })
   const play = () => document.querySelector('.chess-play')!
+
+  // Bug found while testing on WebKit (26/12/2026): the book gave both sides 0:00,0, and nobody has a clock here.
+  it('opens the book with no clocks over it', async () => {
+    const restore = phone()
+    try {
+      await fight(at('duel', 0))
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Jogadas' }))
+      const sheet = screen.getByRole('dialog', { name: 'Caderno com as jogadas e os eventos de caos' })
+      expect(within(sheet).getByRole('region')).toBeInTheDocument()
+      expect(sheet).not.toHaveTextContent('0:00')
+    } finally { restore() }
+  })
 
   it("has the seal in the corner, the rival's name on the plate, and no clock on either", async () => {
     await fight(at('duel', 0))
