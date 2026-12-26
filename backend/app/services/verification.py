@@ -9,14 +9,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from app.db.models import Match, MatchAction
+from app.db.models import MatchAction
 from app.db.repositories import rooms as repo
 from app.db.session import Database
 from app.engine.core.commit import verify_commit
 from app.engine.core.types import EngineError, Outcome
 from app.engine.version import RULES_VERSION
-from app.services.games import GameAdapter, LogDecodeError, MatchSeats, adapter_for
-from app.services.room_config import parse_room_config
+from app.services.games import GameAdapter, LogDecodeError, setup_state
 
 NO_MATCH = "partida não encontrada"
 
@@ -25,19 +24,6 @@ NO_MATCH = "partida não encontrada"
 class Verification:
     ok: bool
     message: str
-
-
-def setup_state(
-    game: str, config: Mapping[str, Any], seats: Sequence[Mapping[str, Any]], seed: bytes
-) -> tuple[GameAdapter, Any]:
-    """The engine state a stored match started from (its config, seats, chaos hands and seed)."""
-    adapter = adapter_for(game)
-    built = adapter.build_config(parse_room_config(config), MatchSeats.from_rows(seats))
-    return adapter, adapter.rules.setup(built, seed)
-
-
-def initial_state(match: Match) -> tuple[GameAdapter, Any]:
-    return setup_state(match.game, match.config, match.seats, match.seed)
 
 
 class WrongError(Exception):
@@ -82,7 +68,8 @@ async def verify_match(db: Database, match_id: uuid.UUID) -> Verification:
     if not verify_commit(match.seed, str(match.id), match.seed_commit):
         return Verification(False, "a seed não confere com o commit")
     try:
-        played(*initial_state(match), rows, match.result or {})
+        start = setup_state(match.game, match.config, match.seats, match.seed)
+        played(*start, rows, match.result or {})
     except WrongError as wrong:
         return Verification(False, str(wrong))
     return Verification(True, "verificado")

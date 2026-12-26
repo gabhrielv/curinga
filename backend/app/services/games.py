@@ -23,7 +23,14 @@ from app.engine.core.rng import Rng
 from app.engine.poker.rules import PokerRules
 from app.engine.poker.state import Action as PokerAction
 from app.engine.poker.state import PokerConfig
-from app.services.room_config import CLOCKS, BlackjackRoomConfig, ChessRoomConfig, PokerRoomConfig
+from app.services.room_config import (
+    CLOCKS,
+    BlackjackRoomConfig,
+    ChessRoomConfig,
+    PokerRoomConfig,
+    parse_room_config,
+)
+from app.services.store import MatchRecord
 
 # "clock": a chess clock, the seat to move's own time left (spec F3 §3.3); the others are the
 # room's fixed timers for a bet or a turn.
@@ -387,3 +394,16 @@ def adapter_for(game: str) -> GameAdapter:
 
 def seat_names(seats: Sequence[Mapping[str, Any]]) -> list[str]:
     return [str(s["name"]) for s in seats]
+
+
+def setup_state(
+    game: str, config: Mapping[str, Any], seats: Sequence[Mapping[str, Any]], seed: bytes
+) -> tuple[GameAdapter, Any]:
+    """The engine state a stored match started from (its config, seats, chaos hands and seed)."""
+    adapter = adapter_for(game)
+    built = adapter.build_config(parse_room_config(config), MatchSeats.from_rows(seats))
+    return adapter, adapter.rules.setup(built, seed)
+
+
+def initial_state(match: MatchRecord) -> tuple[GameAdapter, Any]:
+    return setup_state(match.game, match.config, match.seats, match.seed)
