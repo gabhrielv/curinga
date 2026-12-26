@@ -82,6 +82,20 @@ describe('the map', () => {
     expect(acted).not.toHaveBeenCalled()
   })
 
+  // Bug found by a run played in the browser (25/12/2026): a stop touched while the server was still answering to the one I
+  // had gone to kept its slip on the desk, under the whole fight, and there it was afterwards with nothing left but "Voltar".
+  it('puts away the slip of a stop once I am somewhere else', async () => {
+    const me = userEvent.setup()
+    const { rerender } = await show(map)
+    await me.click(screen.getAllByRole('button', { name: /dá para ir$/ })[1]!)
+    await screen.findByRole('dialog')
+    rerender(at(desk({ path: ['1-0'], open: [], phase: 'fight' })))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    rerender(at(desk({ path: ['1-0'], open: ['2-0'] })))
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /dá para ir$/ })).toHaveLength(1))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('lays the boss on the desk in his own folder, and asks for my life', async () => {
     const me = userEvent.setup()
     const boss = map.map.at(-1)!

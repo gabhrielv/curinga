@@ -54,7 +54,7 @@ interface Props {
 }
 
 /** A paper I asked for, over whatever the run itself has on the desk. */
-type Asked = { kind: 'stop'; stop: RunStop } | { kind: 'pause' } | { kind: 'deal'; deal: RunDeal }
+type Asked = { kind: 'stop'; stop: RunStop; from: number } | { kind: 'pause' } | { kind: 'deal'; deal: RunDeal }
 
 /** What is being told between two views: where it began, and how far it is. */
 interface Telling { page: RunView; view: RunView; fought: boolean; scenes: Scene[]; at: number }
@@ -84,6 +84,8 @@ export function Desk({ view, onAct, busy, opening = false, from, onTold, offer, 
   const [closed, setClosed] = useState(opening)
   const [drawn, setDrawn] = useState(() => !opening || drawnIn(view).length === 0)
   const [asked, setAsked] = useState<Asked | null>(null)
+  // a stop's paper is about where I was when I touched it
+  if (asked?.kind === 'stop' && asked.from !== page.path.length) setAsked(null)
   const [landing, setLanding] = useState<Landing | null>(null)
   // a paper answered is off the desk while the server decides, and back on it if it says no
   const [sent, setSent] = useState(false)
@@ -142,7 +144,7 @@ export function Desk({ view, onAct, busy, opening = false, from, onTold, offer, 
       {!(over && !scene) && (
         <Ledger view={page} layout={layout} pen={pen} stage={stage} onWritten={() => layDown(true)} onMenu={() => setAsked({ kind: 'pause' })}>
           <MapPage view={page} layout={layout} pen={pen} walkTo={scene?.kind === 'walk' ? scene.to : null} onWalked={next}
-            onPick={(stop) => setAsked({ kind: 'stop', stop })} />
+            onPick={(stop) => setAsked({ kind: 'stop', stop, from: page.path.length })} />
           {(scene?.kind === 'paid' || scene?.kind === 'collected' || (shutting && !won)) && (
             <Rubber paid={scene.kind === 'paid'} layout={layout} onTurn={() => setPage(view)} onDone={next} />
           )}
