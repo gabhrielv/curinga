@@ -9,11 +9,11 @@ from enum import StrEnum
 from typing import Any, Literal
 
 from app.engine.core.rng import RngState
+from app.engine.run.difficulty import START_FICHAS
 
 StopKind = Literal["fight", "elite", "event", "shop", "rest", "boss"]
 FIGHTS: tuple[StopKind, ...] = ("fight", "elite", "boss")
 GAMES = ("blackjack", "poker", "chess")
-START_FICHAS = 5000
 
 
 @dataclass(frozen=True, slots=True)
