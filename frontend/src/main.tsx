@@ -10,6 +10,8 @@ import { RouterProvider } from 'react-router/dom'
 import { router } from './app/router'
 import { i18n } from './i18n'
 
+if (import.meta.env.VITE_LOCAL) await import('./local/install') // before anything asks for the server
+
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } })
 
 createRoot(document.getElementById('root')!).render(
