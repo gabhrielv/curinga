@@ -18,7 +18,7 @@ export function StageCard({ id, who, from, onSkip }: {
   const { t } = useTranslation()
   const place = useRef<HTMLSpanElement>(null), front = useRef<HTMLSpanElement>(null), rear = useRef<HTMLSpanElement>(null)
   const [start, setStart] = useState({ x: 0, y: 0 })
-  const { name, line } = cardWords(t, id)
+  const { name, line, does } = cardWords(t, id)
   useLayoutEffect(() => {
     const to = place.current?.getBoundingClientRect(), back = from()
     if (to && back) setStart({ x: back.left + back.width / 2 - to.left - to.width / 2, y: back.top + back.height / 2 - to.top - to.height / 2 })
@@ -32,7 +32,7 @@ export function StageCard({ id, who, from, onSkip }: {
   }, [])
   const plays = t('chess.hand.plays', { who, card: name })
   return (
-    <button type="button" className="chess-stage-card" onClick={onSkip} aria-label={`${plays}. ${line}`}
+    <button type="button" className="chess-stage-card" onClick={onSkip} aria-label={`${plays}. ${does}`}
       style={{ '--from-x': `${start.x}px`, '--from-y': `${start.y}px`, '--stage': `${STAGE_SECONDS}s` } as CSSProperties}>
       <span ref={place} className="chess-stage-place" aria-hidden>
         <span className="chess-stage-flip">

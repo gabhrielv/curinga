@@ -99,7 +99,7 @@ describe('my chaos cards on the table', () => {
     const view = at('three_cards', 0)
     const { user } = await table({ ...view, you: { ...view.you!, chaos_hand: ['chess.lava+', 'chess.shield', 'chess.metamorphosis'] } })
     await user.click(read('Lava+'))
-    expect(screen.getByRole('dialog', { name: 'Lava+' })).toHaveTextContent(`${TEXT.lava.rule} ${TEXT.lava.up}`)
+    expect(screen.getByRole('dialog', { name: 'Lava+' })).toHaveTextContent(`${TEXT.lava.rule}Melhorada: ${TEXT.lava.up}`)
   })
 
   it('a legendary card says so', async () => {

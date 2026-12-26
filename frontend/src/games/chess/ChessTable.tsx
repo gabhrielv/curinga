@@ -13,7 +13,7 @@ import { stagingFor } from './cards'
 import { Cartouche, type Notice } from './cards/Cartouche'
 import { type Choice, choiceOf, choiceOfOffers, openPick, type Pick, toggle } from './cards/chooser'
 import { STAGE_SECONDS } from './cards/common'
-import { baseId } from '../kit/cardId'
+import { baseId, playedId } from '../kit/cardId'
 import { capital, cardWords } from './cards/deck'
 import { Hand } from './cards/Hand'
 import { Marks } from './cards/Marks'
@@ -349,7 +349,7 @@ export function ChessTable(props: ChessTableProps) {
   const myClock = clocks[mine.color], oppClock = clocks[mine.color === 'w' ? 'b' : 'w']
   const opponentCards = view.seats[d.oppSeat]?.chaos_hand_size ?? 0
   const drawOffered = view.draw_offer !== null
-  const offering = view.plays.length ? cardWords(t, view.plays.at(-1)!.id).name : '' // the card whose offers wait for me
+  const offering = view.plays.length ? cardWords(t, playedId(view.plays.at(-1)!)).name : '' // the card whose offers wait for me
 
   // the flat board asks for a promotion with the same sheet; a move sent waits for the server's answer
   const sendFlat = (from: string, to: string, promotion?: string) => {
@@ -383,7 +383,7 @@ export function ChessTable(props: ChessTableProps) {
   const readCard = (id: string) => setReading((open) => (open === id ? null : id))
   // the rule stays open while its card is in my hand or on the table
   const readingAt = reading === null || d.over ? -1 : view.you?.chaos_hand.indexOf(reading) ?? -1
-  const readable = reading !== null && !d.over && (readingAt >= 0 || view.cards.some((card) => card.id === reading))
+  const readable = reading !== null && !d.over && (readingAt >= 0 || view.cards.some((card) => playedId(card) === reading))
   if (reading !== null && !readable) setReading(null)
   // the choice stays open while its card can be played
   const pickingAt = picking === null || d.over ? -1 : view.you?.chaos_hand.indexOf(picking.id) ?? -1
@@ -469,10 +469,14 @@ export function ChessTable(props: ChessTableProps) {
     if (changed) return { name: capital(t(`chess.kind.${changed.kind}`)), line: capital(t('chess.back', { piece: t(`chess.kind.${changed.back}`), count: changed.turns })) }
     const told = standing ?? news
     if (told && told.seat !== null) {
-      const { short, line } = cardWords(t, told.id)
-      return { who: told.seat === d.mySeat ? t('chess.you') : oppName, name: short, line }
+      const { short, does } = cardWords(t, playedId(told))
+      return { who: told.seat === d.mySeat ? t('chess.you') : oppName, name: short, line: does }
     }
-    if (secondMove) return { name: t('chess.second.name'), line: t('chess.second.line') }
+    if (secondMove) {
+      // the card that gives it says what an improvement lets that move do
+      const again = view.plays.at(-1), line = t('chess.second.line')
+      return { name: t('chess.second.name'), line: again?.upgraded ? t(event(again.id, 'again_up'), { defaultValue: line }) : line }
+    }
     const saver = view.you?.saving ? view.you.chaos_hand.find((_, i) => view.you!.blocked[i] === null) : undefined
     if (saver) {
       return {
@@ -588,7 +592,7 @@ export function ChessTable(props: ChessTableProps) {
           <RulePanel id={reading!} index={readingAt} view={view} onPlay={playCard} onClose={() => setReading(null)} />
         )}
         {standing && (
-          <StageCard key={`${standing.id}:${standing.ply}`} id={standing.id} who={oppName} onSkip={nextStaged}
+          <StageCard key={`${standing.id}:${standing.ply}`} id={playedId(standing)} who={oppName} onSkip={nextStaged}
             from={() => (oppRef.current?.querySelector('.chess-backs') ?? oppRef.current)?.getBoundingClientRect()} />
         )}
 

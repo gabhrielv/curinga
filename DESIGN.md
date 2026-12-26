@@ -857,6 +857,17 @@ spec F3 §8, contract `.impeccable/surfaces/frontend-src-games-chess.md`). Code:
     on the squares and pieces it marks, with the chaos sound. Figures are modelled with the studio
     in `tools/card-art/` (Blender, one function per card, the same lamp, lens and materials for
     all) and shipped as 512 px webp with their own shadow, under 64 KB each.
+- **A run's improved cards ("+")** (only a run deals them). The name says "Lava+" everywhere: plaque, rule,
+  cartouche, the player's plate, the other side's card on the stage, the score book and each square's label.
+  The face's line is what the improvement gives; the rule adds "Melhorada: ..." in mint after the card's own.
+  Where the table says what a card does, it says what it does now ("Peões promovem na 5ª fileira"): a card
+  whose own line the improvement makes untrue has a `line_up`. On the board nothing new is drawn: six squares
+  of Lava or Gelo, three walls, the crowns one rank nearer than usual, plates for three replies. A piece
+  changed for five turns keeps its three steps lit until three are left; a tap says how many.
+  - **Metamorfose+:** four offers. On the desktop, four plaques in the row; on the phone, two rows of two, each
+    with the piece on one line and its new form and turns on the next. In a low window they go down toward
+    Confirmar, so my first rank stays in sight.
+  - **Pressa+:** the second move's cartouche says "Pode capturar, mas sem dar xeque; ou encerre a vez".
 - **The end.** The result, the review (White's winning chance as a gold line over the 50% rule,
   up to four key moments, the marks ?? ? ! beside the moves) and "✓ partida verificada" are
   written in the book.

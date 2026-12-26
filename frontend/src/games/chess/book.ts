@@ -3,6 +3,7 @@
  * model; the flat board writes the same book as text. */
 
 import type { ChessPlayView, ChessView } from '../../net/protocol'
+import { playedId } from '../kit/cardId'
 import { cardWords } from './cards/deck'
 import { san } from './notation'
 
@@ -49,8 +50,8 @@ export function chaosNotes(view: Pick<ChessView, 'plays' | 'history' | 'colors' 
 }
 
 /** A card played as the book says it: its name, and whose it was. */
-export function noteWords(t: Translate, view: Pick<ChessView, 'colors'>, play: Pick<ChessPlayView, 'id' | 'seat'>): Required<Omit<BookNote, 'after'>> {
-  return { text: cardWords(t, play.id).name, who: t(`chess.book.${play.seat === null ? 'table' : view.colors[play.seat]}`) }
+export function noteWords(t: Translate, view: Pick<ChessView, 'colors'>, play: Pick<ChessPlayView, 'id' | 'seat' | 'upgraded'>): Required<Omit<BookNote, 'after'>> {
+  return { text: cardWords(t, playedId(play)).name, who: t(`chess.book.${play.seat === null ? 'table' : view.colors[play.seat]}`) }
 }
 /** The small line under a note: "Brancas · lance 3". */
 export const noteBy = (t: Translate, { who, after }: BookNote): string => [who, t('chess.book.after', { n: after + 1 })].filter(Boolean).join(' · ')
