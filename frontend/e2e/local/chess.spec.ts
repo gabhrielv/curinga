@@ -30,7 +30,7 @@ async function move(page: Page): Promise<void> {
 }
 
 test('normal chess is played by Stockfish, that comes with the first match of chess', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('./')
   await expect(page.getByRole('link', { name: 'Nova run' })).toBeVisible({ timeout: 60_000 })
   const heard = await listen(page)
 

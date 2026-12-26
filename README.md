@@ -54,6 +54,19 @@ saved at every decision, bots, reconnection, rematches and a seed every player c
    start. `uv run python -m app.scripts.verify <id>` goes further, for a match or a solo run: it re-simulates the seed
    and the action log from the database and checks the stored result.
 
+## The game with no server
+
+The same game is also built as a static site, for friends to play the solo run and matches against the AI for free on
+GitHub Pages: `app/engine`, `app/services` and `app/local` (Python) run inside the page, in a Web Worker with
+[Pyodide](https://pyodide.org), and every decision is saved in IndexedDB before the screen shows it. Tests play the same
+seeds and actions through the server and through the browser's game and compare every message.
+
+```bash
+cd frontend
+npm run build:local && npm run e2e:local        # dist-local, served as GitHub Pages serves it
+gh workflow run pages.yml                       # publishes main, by hand, once everything passed on it
+```
+
 ## Run it
 
 Requirements: Docker with Compose, Node 22 and [uv](https://docs.astral.sh/uv/) for development.
@@ -102,6 +115,10 @@ whose name does not end in `_test`.
 The full design lives in `docs/superpowers/specs/2026-09-29-curinga-design.md`.
 
 ## Credits
+
+Normal chess is played by [Stockfish](https://github.com/official-stockfish/Stockfish) (GPL-3.0), a program of its own that
+this repository does not include: the server installs it, and the site's build downloads
+[Stockfish.js](https://github.com/nmrugg/stockfish.js) and publishes it unchanged, with its licence, next to the game.
 
 Card and chip sounds: [Casino Audio](https://kenney.nl/assets/casino-audio) by Kenney (CC0), in
 `frontend/public/sfx` with its license.
