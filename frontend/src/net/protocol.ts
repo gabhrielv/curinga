@@ -540,6 +540,8 @@ export interface HouseView {
 /** What I may do with the house in a run's fight, at my own decision. */
 export type HouseActionKind = 'ask_card' | 'take_card' | 'swap_cards'
 
+/** A boss, with the numbers its rule is told with. */
+export interface RunBoss { id: string; game: Game; numbers: Record<string, number> }
 export type StopKind = 'fight' | 'elite' | 'boss' | 'event' | 'shop' | 'rest'
 
 /** A stop of the act's map. */
@@ -639,7 +641,7 @@ export interface EventPaper {
   benefit?: string | null
   cost?: number
   /** The fortune teller's: who waits at the end of the next act. */
-  boss?: { id: string; game: Game }
+  boss?: RunBoss
 }
 
 interface RunBase {
@@ -660,7 +662,7 @@ interface RunBase {
   loyal: number
   /** What the next fight or shop will owe. */
   waiting: string[]
-  boss: { id: string; game: Game }
+  boss: RunBoss
   map: RunStop[]
   path: string[]
   /** The stops of this act where I lost the fight. */

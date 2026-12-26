@@ -1791,19 +1791,19 @@
     "bosses": {
       "iron_dealer": {
         "name": "The Iron Dealer",
-        "rule": "The minimum bet doubles every 3 rounds."
+        "rule": "The minimum bet doubles every {{every}} rounds."
       },
       "fortune_teller": {
         "name": "The Fortune Teller",
-        "rule": "Every 3 hands, she sees one of your cards."
+        "rule": "Every {{every}} hands, she sees one of your cards."
       },
       "gravedigger": {
         "name": "The Gravedigger",
-        "rule": "Every 6 moves, an empty square beside your king turns to Lava, announced a move ahead."
+        "rule": "Every {{every}} moves, an empty square beside your king turns to Lava, announced a move ahead."
       },
       "landlady": {
         "name": "The Landlady",
-        "rule": "The dealer stands on 18 instead of 17."
+        "rule": "The dealer stands on {{stands}} instead of 17."
       },
       "baron": {
         "name": "The Baron",
@@ -1811,19 +1811,19 @@
       },
       "ice_queen": {
         "name": "The Ice Queen",
-        "rule": "Every 8 moves, Ice is announced on the squares that help her most."
+        "rule": "Every {{every}} moves, Ice is announced on the squares that help her most."
       },
       "illusionist": {
         "name": "The Illusionist",
-        "rule": "Every 2 rounds, the table's limit becomes 19 or 25, announced a round ahead."
+        "rule": "Every {{every}} rounds, the table's limit becomes 19 or 25, announced a round ahead."
       },
       "magnate": {
         "name": "The Magnate",
-        "rule": "The blinds go up every 5 hands instead of 10."
+        "rule": "The blinds go up every {{every}} hands instead of 10."
       },
       "grandmaster": {
         "name": "The Grandmaster",
-        "rule": "No takebacks. Every 10 moves, the Fog hides his side."
+        "rule": "No takebacks. Every {{every}} moves, the Fog hides his side."
       }
     },
     "foes": {

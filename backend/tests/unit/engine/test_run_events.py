@@ -298,7 +298,8 @@ def test_the_fortune_teller_swaps_the_next_boss() -> None:
     swapped = Counter()
     for n in range(60):
         run = meeting("wandering_teller", n=n, bosses=("baron", "landlady", "magnate"))
-        assert RULES.view(run)["paper"]["boss"] == {"id": "landlady", "game": "blackjack"}
+        boss = RULES.view(run)["paper"]["boss"]
+        assert (boss["id"], boss["game"]) == ("landlady", "blackjack")
         after = pick(run, "swap")
         assert after.bosses[0] == "baron" and after.bosses[2] == "magnate"
         assert BOSSES[after.bosses[1]].act == 2

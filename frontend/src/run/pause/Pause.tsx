@@ -185,7 +185,7 @@ function ThisFight({ game, house, run, onBack, money }: { game: Game; house: Hou
   const pays = stop.pays && t(stop.kind === 'elite' ? 'run.desk.slip.paysDeal' : 'run.desk.slip.pays', { low: money(stop.pays[0]), high: money(stop.pays[1]) })
   const facts: [string, string[]][] = [
     [t('run.fight.this.win'), [t(`run.fight.this.goal.${game}`, { count: Math.max(1, stop.foes?.length ?? 1) })]],
-    boss ? [t('run.fight.this.rule'), [t(`run.bosses.${run.boss.id}.rule`)]]
+    boss ? [t('run.fight.this.rule'), [t(`run.bosses.${run.boss.id}.rule`, run.boss.numbers)]]
       : [t('run.fight.this.foe', { count: foes.length }), foes.map((foe) => `${t(`run.foes.${game}.${foe.name}.name`)}: ${t(`run.foes.${game}.${foe.name}.how`)}`)],
     [t('run.fight.this.step'), [[t(`run.fight.this.steps.${game}`), house.next_step > 0 && t('run.fight.this.takes', { amount: money(house.next_step) })].filter(Boolean).join(' ')]],
     [t('run.fight.this.won'), [boss ? t('run.fight.this.freed') : upper(pays ?? '')]],

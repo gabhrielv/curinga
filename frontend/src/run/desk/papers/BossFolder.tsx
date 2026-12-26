@@ -12,7 +12,7 @@ export function BossFolder({ view, stop, onGo, onBack }: Props) {
     <Paper title={t(`run.bosses.${view.boss.id}.name`)} kind="folder" onBack={onBack}
       yes={view.open.includes(stop.id) ? { label: t('run.desk.slip.stake'), onPress: onGo } : undefined}>
       <Emblem game={view.boss.game} />
-      <p className="desk-rule">{t(`run.bosses.${view.boss.id}.rule`)}</p>
+      <p className="desk-rule">{t(`run.bosses.${view.boss.id}.rule`, view.boss.numbers)}</p>
       <p>{t('run.desk.folder.owe', { debt: owed(view.debt) })}{stop.asks !== null && <> {t('run.desk.folder.asks', { count: stop.asks })}</>}</p>
       <p className="desk-stake">{t('run.desk.folder.win')} <br />{t('run.desk.folder.lose')}</p>
     </Paper>

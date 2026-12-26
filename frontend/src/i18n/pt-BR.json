@@ -1791,19 +1791,19 @@
     "bosses": {
       "iron_dealer": {
         "name": "O Crupiê de Ferro",
-        "rule": "A aposta mínima dobra a cada 3 rodadas."
+        "rule": "A aposta mínima dobra a cada {{every}} rodadas."
       },
       "fortune_teller": {
         "name": "A Cartomante",
-        "rule": "A cada 3 mãos, ela vê uma das suas cartas."
+        "rule": "A cada {{every}} mãos, ela vê uma das suas cartas."
       },
       "gravedigger": {
         "name": "O Coveiro",
-        "rule": "A cada 6 lances, uma casa vazia vizinha do seu rei vira Lava, anunciada um lance antes."
+        "rule": "A cada {{every}} lances, uma casa vazia vizinha do seu rei vira Lava, anunciada um lance antes."
       },
       "landlady": {
         "name": "A Dona da Casa",
-        "rule": "O dealer para no 18 em vez do 17."
+        "rule": "O dealer para no {{stands}} em vez do 17."
       },
       "baron": {
         "name": "O Barão",
@@ -1811,19 +1811,19 @@
       },
       "ice_queen": {
         "name": "A Rainha de Gelo",
-        "rule": "A cada 8 lances, um Gelo é anunciado nas casas que mais a ajudam."
+        "rule": "A cada {{every}} lances, um Gelo é anunciado nas casas que mais a ajudam."
       },
       "illusionist": {
         "name": "O Ilusionista",
-        "rule": "A cada 2 rodadas, o limite da mesa vira 19 ou 25, anunciado uma rodada antes."
+        "rule": "A cada {{every}} rodadas, o limite da mesa vira 19 ou 25, anunciado uma rodada antes."
       },
       "magnate": {
         "name": "O Magnata",
-        "rule": "Os blinds sobem a cada 5 mãos em vez de 10."
+        "rule": "Os blinds sobem a cada {{every}} mãos em vez de 10."
       },
       "grandmaster": {
         "name": "O Grão-Mestre",
-        "rule": "Sem desfazer. A cada 10 lances, a Névoa esconde o lado dele."
+        "rule": "Sem desfazer. A cada {{every}} lances, a Névoa esconde o lado dele."
       }
     },
     "foes": {
