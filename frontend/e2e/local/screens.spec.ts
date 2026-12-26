@@ -52,14 +52,11 @@ test('one tab plays at a time, and the game goes where it is asked', async ({ pa
   await expect(page.getByRole('heading', { name: 'O jogo está aberto em outra aba' })).toBeVisible()
 })
 
-test('a table whose file is gone brings the new page by itself', async ({ page }) => {
-  let refused = 0
-  // no-store: the new page asks for a new name, which no browser remembers as missing
-  const missing = { status: 404, headers: { 'Cache-Control': 'no-store' }, body: '' }
-  await page.route('**/assets/RunPage-*.js', (route) => ((refused += 1) === 1 ? route.fulfill(missing) : route.continue()))
+test('a table whose file is gone brings the new page by itself', async ({ page, context, baseURL }) => {
+  await context.addCookies([{ name: 'missing', value: 'RunPage', url: baseURL! }]) // pages-server.mjs has not that file, once
   await page.goto('./run')
   await expect(page.getByRole('button', { name: 'Abrir a conta' })).toBeVisible(LOAD)
-  expect(refused).toBe(2)
+  expect(await context.cookies()).toEqual([]) // it was asked for, and missing
 })
 
 test('Python that does not come is told, and asked for again', async ({ page }) => {

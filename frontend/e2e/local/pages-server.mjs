@@ -19,7 +19,14 @@ createServer((request, response) => {
   }
   if (!pathname.startsWith(BASE)) return response.writeHead(404).end()
   const name = normalize(decodeURIComponent(pathname.slice(BASE.length))) // no .. gets out: URL took them away
+  // a file that a new version took away, once: the test names it in a cookie
+  const missing = /missing=([\w-]+)/.exec(request.headers.cookie ?? '')?.[1]
+  if (missing && name.startsWith(`assets/${missing}-`)) {
+    return response.writeHead(404, { 'Cache-Control': 'no-store', 'Set-Cookie': 'missing=; Max-Age=0; Path=/' }).end()
+  }
   const file = name === '.' ? 'index.html' : name
-  const there = existsSync(join(DIST, file)) && statSync(join(DIST, file)).isFile()
-  return there ? answer(200, file) : answer(404, '404.html')
+  const found = existsSync(join(DIST, file)) ? statSync(join(DIST, file)) : null
+  // the run's own address is one: its pictures are in run/
+  if (found?.isDirectory() && !pathname.endsWith('/')) return response.writeHead(301, { Location: `${pathname}/` }).end()
+  return found?.isFile() ? answer(200, file) : answer(404, '404.html')
 }).listen(5190)
