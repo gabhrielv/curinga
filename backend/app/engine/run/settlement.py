@@ -3,12 +3,14 @@ them. The lines always add up to the new debt and the new Fichas."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import replace
 from typing import Any
 
 from app.engine.core.rng import Rng
+from app.engine.run import difficulty
 from app.engine.run.deals import Gain, Term
+from app.engine.run.difficulty import PAYS
 from app.engine.run.fight import rest_of_the_ruler
 from app.engine.run.signed import (
     Source,
@@ -24,10 +26,8 @@ from app.engine.run.signed import (
     spent,
     waiting_for,
 )
-from app.engine.run.state import FightReport, RunPhase, RunState, Stop, StopKind
+from app.engine.run.state import FightReport, RunPhase, RunState, Stop
 
-DEFEAT = (15_000, 20_000, 25_000)  # by act
-PAYS: Mapping[StopKind, tuple[int, int]] = {"fight": (4000, 6000), "elite": (8000, 10_000)}
 Line = dict[str, Any]
 
 
@@ -88,7 +88,7 @@ def _draw(
 ) -> tuple[RunState, list[Line]]:
     run, lines = _ended(run, stop, told)
     owed = run.debt
-    run = owe(run, DEFEAT[run.act - 1] // 2)
+    run = owe(run, difficulty.ACTS[run.act - 1].defeat // 2)
     return _after(run, []), [*lines, line("draw", run.debt - owed)]
 
 
@@ -112,7 +112,7 @@ def _lose(
 
 def defeat_costs(run: RunState, stop: Stop) -> list[Line]:
     """What a defeat here adds: the act's own sum, and what each deal makes of it."""
-    amount = DEFEAT[run.act - 1]
+    amount = difficulty.ACTS[run.act - 1].defeat
     costs = [line("defeat", amount)]
     for who, term in _at_work(run):
         costs.append(line(**who, amount=term.loss(run, stop, amount)))
@@ -142,7 +142,7 @@ def _boss(
 ) -> tuple[RunState, list[Line]]:
     if told.result == "win":
         wiped = line("wiped", -run.debt)
-        last = run.act == len(DEFEAT)
+        last = run.act == len(difficulty.ACTS)
         phase = RunPhase.OVER if last else RunPhase.SHARE
         due = sum(term.won(run, stop, told, 0).deals for _, term in _promised(run))
         run = replace(run, debt=0, phase=phase, won=last, deals_due=run.deals_due + due)

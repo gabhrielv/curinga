@@ -25,9 +25,9 @@ from app.engine.catalog import CATALOG
 from app.engine.core.rng import Rng
 from app.engine.events.catalog import Rarity, upgraded
 from app.engine.run.creditors import CREDITORS
+from app.engine.run.difficulty import ACTS
 from app.engine.run.fight import FightSpec, fight_spec
 from app.engine.run.rules import RunRules
-from app.engine.run.settlement import DEFEAT
 from app.engine.run.state import Deal, FightReport, RunAction, RunPhase, RunState
 from tests.unit.engine.run_helpers import LOSS, RULES, SEED, enter, fought, on_the_way, report
 
@@ -56,7 +56,7 @@ def test_careful_asks_only_for_what_a_win_pays() -> None:
     assert not careful(10_000, price=1000, debt=50_000 - LOSS - 500)
     # ...unless it would not anyway: then everything there is goes into this fight
     assert careful(0, price=9000, debt=50_500 - LOSS)
-    assert not careful(10_000, price=1000, debt=50_000 - DEFEAT[2], act=3)
+    assert not careful(10_000, price=1000, debt=50_000 - ACTS[2].defeat, act=3)
 
 
 def test_a_card_goes_to_the_debt_while_a_defeat_would_not_kill_me() -> None:
