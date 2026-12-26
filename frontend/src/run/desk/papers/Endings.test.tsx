@@ -78,3 +78,28 @@ describe('with full motion', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Cobrado' })).toBeInTheDocument(), { timeout: 400 })
   })
 })
+
+it('a run given up is collected, and blames no limit', async () => {
+  const before = story('lose')[0]!
+  await play([{ ...before, phase: 'over', paper: {}, won: false, settled: {}, legal: [], open: [] } as typeof before])
+  await cover('Cobrado')
+  expect(screen.getByText('O credor ficou com a sua conta.')).toBeInTheDocument()
+})
+
+describe('the seed, once the run is over', () => {
+  const seed = '0123456789abcdef0123456789abcdef'
+  it.each([[true, 'Run conferida no seu navegador'], [false, 'A seed NÃO confere com o compromisso']])('checked: %s', async (ok, said) => {
+    const [, over] = story('boss_lost')
+    await play([over!], { proof: { seed, ok } })
+    await cover('Cobrado')
+    expect(screen.getByText(said)).toBeInTheDocument()
+    expect(screen.getByText(seed)).toBeInTheDocument()
+  })
+
+  it('says nothing of the check while it is made', async () => {
+    const [, over] = story('boss_lost')
+    await play([over!], { proof: { seed, ok: null } })
+    await cover('Cobrado')
+    expect(screen.queryByText(/confe/)).toBeNull()
+  })
+})

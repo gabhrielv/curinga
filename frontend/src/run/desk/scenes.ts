@@ -27,6 +27,8 @@ export type Scene =
  * the same as the last one (two draws with a boss). */
 export function scenesOf(page: RunView, view: RunView, fought = false): Scene[] {
   const over = view.phase === 'over'
+  // a defeat that may be played again settles nothing yet: what is written there is an older fight
+  if (view.phase === 'lost_fight') return []
   if (fought || ((page.phase === 'fight' || page.phase === 'lost_fight') && JSON.stringify(page.settled) !== JSON.stringify(view.settled))) {
     const told = fightOf(view)
     if (told) return told

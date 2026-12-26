@@ -252,6 +252,26 @@ async def test_an_updated_run_verifies_from_its_last_update_and_says_so(
     ]
 
 
+async def test_a_run_updated_before_its_first_decision_verifies(
+    app: FastAPI, runs: RunService, ana: User, chess_first: bytes
+) -> None:
+    await runs.begin(ana, "casa", 0, 0)
+    await aged(app, await runs.host_of(ana))
+    runs = later(runs)
+    host = await runs.host_of(ana)
+    await to_the_first_fight(runs, host)
+    await end_chess(runs, host)
+    await runs.abandon(ana)
+    result = await verified(app, host)
+    assert result.ok and result.message == (
+        "verificado a partir do passo 2: o jogo foi atualizado no meio da run"
+    )
+    last = (await stored(app, host))[0].version
+    assert [(s.version, s.first, s.last, s.checked) for s in result.stretches] == [
+        (RUN_VERSION, 1, last, True),
+    ]
+
+
 async def test_a_fight_of_older_rules_is_not_checked_and_the_answer_says_so(
     app: FastAPI, runs: RunService, ana: User, chess_first: bytes
 ) -> None:

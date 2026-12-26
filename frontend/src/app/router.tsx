@@ -4,18 +4,27 @@ import { LoginPage } from '../pages/LoginPage'
 import { NotFoundPage } from '../pages/NotFoundPage'
 import { RoomPage } from '../pages/RoomPage'
 import { SettingsPage } from '../pages/SettingsPage'
+import { Solo } from '../pages/Solo'
 import { AppShell } from './AppShell'
+import { Preferences } from './Preferences'
 import { RequireAuth } from './RequireAuth'
 
 export const routes: RouteObject[] = [
   {
-    element: <AppShell />,
+    element: <Preferences />,
     children: [
-      { path: '/', element: <RequireAuth><HubPage /></RequireAuth> },
-      { path: '/entrar', element: <LoginPage /> },
-      { path: '/config', element: <RequireAuth><SettingsPage /></RequireAuth> },
-      { path: '/r/:token', element: <RequireAuth><RoomPage /></RequireAuth> },
-      { path: '*', element: <NotFoundPage /> },
+      {
+        element: <AppShell />,
+        children: [
+          { path: '/', element: <RequireAuth><HubPage /></RequireAuth> },
+          { path: '/entrar', element: <LoginPage /> },
+          { path: '/config', element: <RequireAuth><SettingsPage /></RequireAuth> },
+          { path: '/r/:token', element: <RequireAuth><RoomPage /></RequireAuth> },
+          { path: '*', element: <NotFoundPage /> },
+        ],
+      },
+      // the creditor's desk fills the screen, without the room's header
+      { path: '/run', element: <RequireAuth><Solo /></RequireAuth> },
     ],
   },
   // Development pages for the tables' engine (dev builds only: the imports are dropped from production).
