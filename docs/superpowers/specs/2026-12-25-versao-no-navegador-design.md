@@ -1,6 +1,6 @@
 # O Curinga só no navegador
 
-**Status:** rascunho de 25/12/2026, esperando a aprovação do Gabhriel.
+**Status:** revisada pelo Gabhriel em 25/12/2026, que tirou o save em arquivo e a escolha de nome.
 **Base:** spec principal (`2026-09-29-curinga-design.md`), a run (`2026-11-24-f4-run-design.md`) e a conversa de 25/12/2026.
 **Depende de:** os números da run fechados (`2026-12-25-f4-run-numbers.md`). Vem antes da F5.
 
@@ -17,7 +17,7 @@ O dono pediu: acessível a qualquer hora, save local, custo zero, no GitHub Page
 
 ### Não objetivos
 - **Salas por link.** Jogar uns contra os outros precisa de um servidor no meio. A versão com servidor continua existindo, e pode ir ao ar outro dia.
-- Conta, senha, e save que passa sozinho de um aparelho para outro.
+- Conta, senha e nome: cada navegador tem um jogador só. O save não sai do aparelho, nem em arquivo.
 - Impedir trapaça: tudo está no aparelho de quem joga, e só ele perde a graça.
 - Jogar sem internet e instalar como aplicativo.
 
@@ -61,10 +61,10 @@ página (React, a mesma)  →  net/  →  servidor (REST e WebSocket)          v
 ## 5. O que muda na tela
 
 - **Abertura:** a tela inicial aparece logo, e o Python carrega por trás. Quem apertar Jogar antes da hora vê o carregamento da mesa, com o que falta.
-- **Sem entrar com conta:** a pessoa escolhe um nome na primeira vez, e pode trocar em Configurações.
+- **Sem conta nem nome:** o jogo abre direto na tela inicial. Na mesa, quem joga é "Você".
 - **Somem:** entrar, salvar conta, convite por link, Editor, cadeiras de outras pessoas, e a prova da seed (só serve contra um servidor).
 - **Criar partida** já começa contra a IA, com as mesmas opções de sala.
-- **O seu save,** em Configurações: *Baixar o save* gera um arquivo, e *Abrir um save* o carrega, avisando que troca o que está no aparelho. Uma linha diz: "O jogo fica salvo neste navegador. Limpar os dados do site apaga tudo."
+- **O save:** uma linha em Configurações diz: "O jogo fica salvo neste navegador. Limpar os dados do site apaga tudo."
 - O jogo pede ao navegador para não apagar o save sozinho (`navigator.storage.persist`).
 
 ## 6. Publicar enquanto alguém joga
@@ -89,7 +89,7 @@ página (React, a mesma)  →  net/  →  servidor (REST e WebSocket)          v
 - **Uma prova de igualdade:** a mesma run e as mesmas partidas, com a mesma seed e as mesmas jogadas, pelo servidor e por `app/local`: as mensagens têm de ser iguais.
 - **O `Store`** tem um contrato só, rodado contra as duas implementações.
 - **O motor passa no Python do Pyodide** (hoje 3.14; o servidor usa 3.12).
-- **No navegador, sobre os arquivos construídos e na subpasta:** começar uma run, lutar em cada jogo, fechar no meio de uma luta e voltar, baixar e abrir um save, segunda aba, arquivo que saiu do ar, save de versão antiga e de versão mais nova.
+- **No navegador, sobre os arquivos construídos e na subpasta:** começar uma run, lutar em cada jogo, fechar no meio de uma luta e voltar, segunda aba, arquivo que saiu do ar, save de versão antiga e de versão mais nova.
 - **Falhas:** sem espaço no aparelho ou sem IndexedDB (aba anônima de alguns navegadores), o jogo avisa que não vai salvar e deixa jogar.
 
 ## 9. Ordem
@@ -98,6 +98,6 @@ página (React, a mesma)  →  net/  →  servidor (REST e WebSocket)          v
 2. A porta do armazenamento nos serviços, sem mudar nada no servidor.
 3. `app/local` e a prova de igualdade.
 4. O worker, o save e o transporte na página.
-5. As telas: nome, o que some, save, segunda aba, atualização.
+5. As telas: o que some, segunda aba, atualização.
 6. Stockfish.
 7. A publicação.
