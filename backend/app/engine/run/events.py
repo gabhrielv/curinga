@@ -15,8 +15,8 @@ from app.engine.events.catalog import Rarity
 from app.engine.run import negotiation
 from app.engine.run.bosses import BOSSES
 from app.engine.run.deals import BENEFITS, STYLES, Gain, draw_benefits
+from app.engine.run.difficulty import SHELF
 from app.engine.run.signed import (
-    SHELF,
     asks_something,
     creditor_of,
     gain,
