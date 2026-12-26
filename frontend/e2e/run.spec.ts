@@ -206,7 +206,7 @@ async function step(page: Page): Promise<string | null> {
   if (await page.locator('.pk-stage').isVisible()) return (await playPoker(page)) ? 'poker' : null
   if (await accountSeal(page).isVisible()) return (await play21(page)) ? '21' : null
   if (await paper(page).count()) {
-    const title = (await paper(page).last().getByRole('heading').first().textContent().catch(() => '')) ?? ''
+    const title = (await paper(page).last().getByRole('heading').first().textContent(GONE).catch(() => '')) ?? ''
     if (title === 'Descanso' && (await click(/^Dormir/))) return title
     if (title === 'A loja' && (await click(/^Pagar [\d.]+$/))) return title
     if (title === 'A sua parte') return (await page.locator('.desk-plate.part').first().click(GONE).then(() => true, () => false)) ? title : null
