@@ -624,13 +624,13 @@ export interface ContractPaper {
   free: boolean
   cost: number
   /** At the shop: what it costs with a price taken on. Null: this deal never has one. */
-  less?: number | null
+  less: number | null
   /** What signing adds to the debt. */
   debt: number
   /** The deal of mine I give for it, by its uid. */
   gives: number | null
 }
-export interface ShopPaper { stock: { benefit: string; cost: number; less?: number | null; sold: boolean }[]; strip_cost: number; stripped: boolean }
+export interface ShopPaper { stock: { benefit: string; cost: number; less: number | null; sold: boolean }[]; strip_cost: number; stripped: boolean }
 export interface RestPaper { used: boolean; soothe: number; styles: { style: string; cost: number }[] }
 export interface EventPaper {
   event: string
