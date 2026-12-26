@@ -11,22 +11,24 @@ const TYPES = {
   '.svg': 'image/svg+xml', '.webp': 'image/webp', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.txt': 'text/plain',
 }
 
+const read = (name) => readFileSync(join(DIST, name), 'utf8')
+const ENTRY = /assets\/index-[\w-]+\.js/.exec(read('index.html'))[0]
+
 createServer((request, response) => {
   const { pathname } = new URL(request.url ?? '/', 'http://localhost')
-  const answer = (status, name) => {
-    const type = TYPES[extname(name)] ?? 'application/octet-stream'
-    response.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'max-age=600' }).end(readFileSync(join(DIST, name)))
-  }
+  const send = (status, name, body) =>
+    response.writeHead(status, { 'Content-Type': TYPES[extname(name)] ?? 'application/octet-stream', 'Cache-Control': 'max-age=600' }).end(body)
   if (!pathname.startsWith(BASE)) return response.writeHead(404).end()
   const name = normalize(decodeURIComponent(pathname.slice(BASE.length))) // no .. gets out: URL took them away
-  // a file that a new version took away, once: the test names it in a cookie
-  const missing = /missing=([\w-]+)/.exec(request.headers.cookie ?? '')?.[1]
-  if (missing && name.startsWith(`assets/${missing}-`)) {
-    return response.writeHead(404, { 'Cache-Control': 'no-store', 'Set-Cookie': 'missing=; Max-Age=0; Path=/' }).end()
-  }
   const file = name === '.' ? 'index.html' : name
   const found = existsSync(join(DIST, file)) ? statSync(join(DIST, file)) : null
   // the run's own address is one: its pictures are in run/
   if (found?.isDirectory() && !pathname.endsWith('/')) return response.writeHead(301, { Location: `${pathname}/` }).end()
-  return found?.isFile() ? answer(200, file) : answer(404, '404.html')
+  // a page of the version before, whose table is not there any more: once, for the test that asks with a cookie
+  if (name === ENTRY.replace(/-.*/, '-before.js')) return send(200, name, read(ENTRY).replace(/RunPage-[\w-]+\.js/g, 'RunPage-before.js'))
+  if (!found?.isFile() && /before=1/.test(request.headers.cookie ?? '')) {
+    response.setHeader('Set-Cookie', 'before=; Max-Age=0; Path=/')
+    return send(404, '404.html', read('404.html').replace(ENTRY, ENTRY.replace(/-.*/, '-before.js')))
+  }
+  return found?.isFile() ? send(200, file, readFileSync(join(DIST, file))) : send(404, '404.html', read('404.html'))
 }).listen(5190)
