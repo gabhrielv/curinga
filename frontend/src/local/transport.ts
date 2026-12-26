@@ -94,6 +94,7 @@ function tell(message: ToWorker): void {
 function hear(message: FromWorker): void {
   switch (message.kind) {
     case 'loading':
+      if (localStatus.getState().phase !== 'loading') return // Stockfish, that comes later: nobody waits for it
       watch()
       return localStatus.setState({ progress: message.progress })
     case 'ready':

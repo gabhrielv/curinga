@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import type { FromWorker, ToWorker } from './messages'
 import { openSave, type Save } from './save'
+import { stockfishAt } from './stockfish'
 
 declare const self: DedicatedWorkerGlobalScope
 
@@ -15,12 +16,17 @@ interface LocalGame {
 
 const FILES = import.meta.env.LOCAL_FILES
 const START = `
+from pyodide.ffi import create_proxy
+
 from app.local.game import LocalGame
+from app.local.stockfish import BrowserStockfish
 from app.local.store import NewerSaveError
 
-def open_game(saved, save, send, locale):
+def open_game(saved, save, send, locale, open_engine):
+    # the engine goes on speaking after the call that opened it
+    stockfish = BrowserStockfish(lambda hear: open_engine(create_proxy(hear)))
     try:
-        return LocalGame(saved, save, send, locale=locale)
+        return LocalGame(saved, save, send, stockfish=stockfish, locale=locale)
     except NewerSaveError:
         return None
 
@@ -89,8 +95,8 @@ async function start(base: string, locale: string): Promise<LocalGame | null> {
     if (!ok) throw new Error('not saved')
   }
   const send = (conn: number, text: string) => say({ kind: 'said', conn, text })
-  const openGame = python.runPython(START) as (saved: string | undefined, save: unknown, send: unknown, locale: string) => LocalGame | undefined
-  const game = openGame(save.saved ?? undefined, write, send, locale)
+  const openGame = python.runPython(START) as (saved: string | undefined, save: unknown, send: unknown, locale: string, stockfish: unknown) => LocalGame | undefined
+  const game = openGame(save.saved ?? undefined, write, send, locale, stockfishAt(base + FILES.stockfish, (base + FILES.stockfish).replace(/js$/, 'wasm')))
   if (!game) return null
   await game.start()
   return game
