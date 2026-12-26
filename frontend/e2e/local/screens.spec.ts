@@ -83,16 +83,10 @@ test('a save of a newer game is left as it is', async ({ page }) => {
 })
 
 test('where nothing can be kept, it says so and plays', async ({ page }) => {
-  await page.addInitScript(() => {
-    const NativeWorker = window.Worker
-    // the worker's IndexedDB says no, as a full disk or a private window does
-    window.Worker = class extends NativeWorker {
-      constructor(url: string | URL, options?: WorkerOptions) {
-        if (!String(url).includes('worker-')) { super(url, options); return }
-        const code = `Object.defineProperty(self, 'indexedDB', { value: undefined }); await import(${JSON.stringify(String(new URL(url, location.href)))})`
-        super(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })), options)
-      }
-    }
+  // the worker's IndexedDB says no, as a full disk or a private window does
+  await page.route('**/assets/worker-*.js', async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ response, body: `Object.defineProperty(self, 'indexedDB', { value: undefined });${await response.text()}` })
   })
   await page.goto('/run')
   await page.getByRole('button', { name: 'Abrir a conta' }).click(LOAD)
