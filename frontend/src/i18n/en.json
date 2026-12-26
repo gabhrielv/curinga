@@ -1811,7 +1811,7 @@
       },
       "ice_queen": {
         "name": "The Ice Queen",
-        "rule": "Every 8 moves, Ice is announced on the squares that help her most."
+        "rule": "Every 14 moves, Ice is announced on the squares that help her most."
       },
       "illusionist": {
         "name": "The Illusionist",

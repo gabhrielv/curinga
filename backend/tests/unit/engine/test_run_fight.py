@@ -124,7 +124,7 @@ BOSS_OPTIONS: dict[str, dict[str, Any]] = {
     "gravedigger": {"boss_card": BossCard("chess.lava", 6, "king"), "takeback_seats": (0,)},
     "landlady": {"dealer_offset": 3, "min_bet": 10, "seat_chips": (1000, 800)},
     "baron": {"gift_on_ask": True, "peek_every": 0, "seat_chips": (1000, 300)},
-    "ice_queen": {"boss_card": BossCard("chess.ice", 8, "best"), "takeback_seats": (0,)},
+    "ice_queen": {"boss_card": BossCard("chess.ice", 14, "best"), "takeback_seats": (0,)},
     "illusionist": {"limit_moves_every": 2, "seat_chips": (1000, 600)},
     "magnate": {"seat_chips": (1000, 600), "hands_per_level": 5},
     "grandmaster": {"boss_card": BossCard("chess.fog", 10), "takeback_seats": ()},

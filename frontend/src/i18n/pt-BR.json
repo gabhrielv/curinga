@@ -1811,7 +1811,7 @@
       },
       "ice_queen": {
         "name": "A Rainha de Gelo",
-        "rule": "A cada 8 lances, um Gelo é anunciado nas casas que mais a ajudam."
+        "rule": "A cada 14 lances, um Gelo é anunciado nas casas que mais a ajudam."
       },
       "illusionist": {
         "name": "O Ilusionista",

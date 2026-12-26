@@ -42,7 +42,7 @@ _ALL = (
     ),
     Boss("landlady", 2, "blackjack", {"dealer_offset": 3, **_with(800)}),
     Boss("baron", 2, "poker", {"gift_on_ask": True, **_with(300)}, style="rock"),
-    Boss("ice_queen", 2, "chess", {"boss_card": BossCard("chess.ice", 8, "best")}, level=2),
+    Boss("ice_queen", 2, "chess", {"boss_card": BossCard("chess.ice", 14, "best")}, level=2),
     Boss("illusionist", 3, "blackjack", {"limit_moves_every": 2, **_with(600)}),
     Boss("magnate", 3, "poker", {"hands_per_level": 5, **_with(600)}, style="maniac"),
     Boss(
