@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable
+from concurrent.futures import BrokenExecutor
 from typing import TYPE_CHECKING, Any
 
 from app.engine.bots import chess as chess_bot
@@ -90,11 +91,21 @@ class BotRunner:
     async def compute[T](self, fn: Callable[..., T], *args: Any) -> T:
         """Pure CPU work off the event loop, in the same worker processes (inline without them).
         ``fn`` and what goes in and out must pickle."""
-        if self.pool is None:
+        pool = self.pool
+        if pool is None:
             await asyncio.sleep(0)  # a long review lets the table play between two positions
             return fn(*args)
         loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(self.pool, fn, *args)
+        try:
+            return await loop.run_in_executor(pool, fn, *args)
+        except BrokenExecutor:
+            # A worker died (a computer short of memory kills it), and its pool takes no more work:
+            # a new one, once for everybody who was waiting, or no bot here would ever move again.
+            if self.pool is pool:
+                log.warning("a bot worker died; starting new ones")
+                self.pool = _pool(self.workers)
+                pool.shutdown(wait=False)
+            return await loop.run_in_executor(self.pool, fn, *args)
 
     async def close(self) -> None:
         if self.pool is not None:
@@ -114,5 +125,4 @@ class BotRunner:
     ) -> Payload | chess_bot.AskStockfish | None:
         if self.pool is None:  # inline: tests, or a server configured with no workers
             return think(game, view, style, seed, stream, ask)
-        loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(self.pool, think, game, view, style, seed, stream, ask)
+        return await self.compute(think, game, view, style, seed, stream, ask)
