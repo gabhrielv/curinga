@@ -7,7 +7,9 @@ class FakeWorker {
   ended = false
   onmessage: ((event: { data: string }) => void) | null = null
   onerror: ((event: { preventDefault(): void }) => void) | null = null
-  constructor(readonly url: string) {
+  readonly url: string
+  constructor(url: string) {
+    this.url = url
     FakeWorker.all.push(this)
   }
   postMessage(line: string) {
@@ -47,7 +49,7 @@ describe('the worker that carries Stockfish', () => {
     engine.send('isready')
     await settled()
     engine.send('go movetime 300')
-    const [worker] = FakeWorker.all
+    const worker = FakeWorker.all[0]!
     expect(worker.said).toEqual(['uci', 'isready', 'go movetime 300'])
     worker.onmessage?.({ data: 'uciok' })
     worker.onmessage?.({ data: 'info depth 1\nbestmove e2e4' })
@@ -69,7 +71,7 @@ describe('the worker that carries Stockfish', () => {
     const again = vi.fn()
     open(again)
     await settled()
-    FakeWorker.all[0].onerror?.({ preventDefault: () => {} })
+    FakeWorker.all[0]!.onerror?.({ preventDefault: () => {} })
     expect(again.mock.calls).toEqual([[undefined]])
   })
 })
