@@ -1,7 +1,7 @@
 """Bots that play the solo run, to set its numbers by simulation (F4 spec §11). Like the games'
 bots they decide from the views alone. Nothing here is used in a real run: there, a person decides.
 
-The measured player bets with an eye on the rival at the 21, is the rock at poker and the club's
+The measured player bets with an eye on the rival at the 21, is the rock at poker and the casual
 bot at chess.
 """
 
