@@ -2,7 +2,7 @@
 
 **Status:** revisada pelo Gabhriel em 25/12/2026, que tirou o save em arquivo e a escolha de nome.
 **Base:** spec principal (`2026-09-29-curinga-design.md`), a run (`2026-11-24-f4-run-design.md`) e a conversa de 25/12/2026.
-**Depende de:** os números da run fechados (`2026-12-25-f4-run-numbers.md`). Vem antes da F5.
+**Depende de:** para ir ao ar, os números da run fechados e a loja com desconto no `main` (`2026-12-25-f4-run-numbers.md`). A construção não espera por eles. Vem antes da F5.
 
 ## 1. Intenção
 
@@ -64,7 +64,8 @@ página (React, a mesma)  →  net/  →  servidor (REST e WebSocket)          v
 - **Sem conta nem nome:** o jogo abre direto na tela inicial. Na mesa, quem joga é "Você".
 - **Somem:** entrar, salvar conta, convite por link, Editor, cadeiras de outras pessoas, e a prova da seed (só serve contra um servidor).
 - **Criar partida** já começa contra a IA, com as mesmas opções de sala.
-- **O save:** uma linha em Configurações diz: "O jogo fica salvo neste navegador. Limpar os dados do site apaga tudo."
+- **O save:** uma linha em Configurações diz: "O jogo fica salvo neste navegador. Limpar os dados do site apaga tudo." No iPhone e no iPad ela diz também: "O iPhone pode apagar o jogo salvo depois de uma semana sem jogar." O Safari faz isso com qualquer site, e o pedido abaixo pode não bastar.
+- **No computador** tudo abre, e o cartão da run diz que ela fica melhor no celular: a mesa do credor para computador vem depois.
 - O jogo pede ao navegador para não apagar o save sozinho (`navigator.storage.persist`).
 
 ## 6. Publicar enquanto alguém joga
@@ -78,7 +79,7 @@ página (React, a mesma)  →  net/  →  servidor (REST e WebSocket)          v
 
 ## 7. Onde fica
 
-- **GitHub Pages, em `https://gabhrielv.github.io/curinga/`.** Uma ação do GitHub constrói e publica quando o `main` está verde, e também à mão. O dono liga o Pages no repositório uma vez.
+- **GitHub Pages, em `https://gabhrielv.github.io/curinga/`.** Uma ação do GitHub constrói, testa e publica o `main` **só quando o dono manda**: assim várias mudanças entram juntas, e menos lutas em andamento recomeçam. O dono liga o Pages no repositório uma vez.
 - O site mora numa subpasta: os endereços de imagens, sons, cartas e rotas passam a respeitar a base da construção. Um link direto como `/curinga/run` funciona por uma cópia da página em `404.html`.
 - O Pages não deixa configurar cabeçalhos: a política de segurança de conteúdo vai na própria página, com permissão só para WebAssembly.
 - Pyodide e Stockfish são servidos do próprio site, e não de terceiros.
@@ -94,7 +95,7 @@ página (React, a mesma)  →  net/  →  servidor (REST e WebSocket)          v
 
 ## 9. Ordem
 
-1. Medir num celular de verdade, com uma página de teste.
+1. Medir num celular de verdade, com uma página de teste. As etapas 2 e 3 não dependem do resultado; a 4 só fecha com ele.
 2. A porta do armazenamento nos serviços, sem mudar nada no servidor.
 3. `app/local` e a prova de igualdade.
 4. O worker, o save e o transporte na página.

@@ -21,6 +21,14 @@
 - A chess move above 4 s on the owner's phone is too slow (spec §2).
 - Interface texts in pt-BR and en, no em dashes. Performance work beyond the 4 s stays for F6.
 
+## Decisions of 2026-12-25 (the owner)
+
+- Built now; on the air only once the run's numbers and the shop's lower price are on `main`.
+- Published only by hand (`workflow_dispatch`), never by a merge.
+- iPhone and iPad: a warning in Settings that a week without playing may erase the save. No save file, no home screen app.
+- On a computer everything opens, and the run's card says it is better on the phone.
+- The owner measures the phone when they can: Task 4 does not close without it. A move above 4 s adds a step there: the levels think less on a phone.
+
 ## Review Focus
 
 1. The tab is closed in the middle of a write: the save opens at the step before or after it, never half of each. (Task 4)
@@ -149,7 +157,8 @@ class LocalGame:
 - [ ] **Step 3:** Tests of `transport` with a fake worker: a request gets its own answer when two are in flight; the socket opens, sends and closes as `RoomSocket` expects; a dead worker answers with a `NETWORK` error and `phase: 'failed'`; `retry()` starts a new one.
 - [ ] **Step 4:** Implement. `import.meta.env.VITE_LOCAL` picks the transport, and the server's build contains nothing of `src/local`: a test looks for `pyodide` in `dist/`.
 - [ ] **Step 5:** E2E over the built files: begin a run, play to the middle of a 21 fight, reload: the same cards and debt are there. Kill the page during a move (`page.close()`), open: the move is there or is not, and the fight goes on.
-- [ ] **Step 6:** Lint, typecheck, tests, both builds; commit: `feat(local): the game runs in a worker and is saved in the browser`.
+- [ ] **Step 6:** The times measured on the owner's phone are written in the spec (§2), and no move is above 4 s.
+- [ ] **Step 7:** Lint, typecheck, tests, both builds; commit: `feat(local): the game runs in a worker and is saved in the browser`.
 
 ### Task 5: The screens
 
@@ -161,7 +170,7 @@ class LocalGame:
 **Interfaces:**
 - Consumes: `localStatus` (Task 4). Produces: `LocalGate`, around the routes; `LOCAL: boolean` in `src/local/flag.ts`.
 
-- [ ] **Step 1:** Tests, with `LOCAL` on: the hub greets with no name, and shows before Python is ready; no login, account offer, invite or seed proof anywhere; creating a match starts it against the AI at once; Settings has language, motion, volume and "O jogo fica salvo neste navegador. Limpar os dados do site apaga tudo."
+- [ ] **Step 1:** Tests, with `LOCAL` on: the hub greets with no name, and shows before Python is ready; no login, account offer, invite or seed proof anywhere; creating a match starts it against the AI at once; Settings has language, motion, volume and "O jogo fica salvo neste navegador. Limpar os dados do site apaga tudo.", and on an iPhone or iPad also "O iPhone pode apagar o jogo salvo depois de uma semana sem jogar."; on a computer the run's card says it is better on the phone, and still opens it.
 - [ ] **Step 2:** Tests of `LocalGate`: `elsewhere` says "O jogo está aberto em outra aba" with a button *Jogar nesta aba*; `outdated` says "Há uma versão nova do jogo" with *Recarregar*; `failed` offers *Tentar de novo*; `saving: false` shows a line that the game is not being saved.
 - [ ] **Step 3:** Tests of `ChunkBoundary` with `LOCAL` on: the first failure reloads the page once (marked in `sessionStorage`, cleared when a table loads); a second one shows the way out with a button.
 - [ ] **Step 4:** Implement. One tab at a time by `navigator.locks` (`curinga`, with `steal` for *Jogar nesta aba*); `navigator.storage.persist()` when the first run or match begins; a `save_version`, `run_version` or `rules_version` above the page's is `outdated`, and nothing is written.
@@ -192,7 +201,7 @@ class LocalGame:
 
 - [ ] **Step 1:** Tests: with base `/curinga/`, a figure, an art and a sound have it in front; no string in `src/` starts a file's address with `/` outside the helper `asset(path: string): string`.
 - [ ] **Step 2:** E2E over `dist` served under `/curinga/` by a plain file server with a `404.html`: a deep link to `/curinga/run`, a reload in a room, no 404 but the deep link's own, no console error, and nothing asked of another site.
-- [ ] **Step 3:** Implement. The workflow runs after `frontend`, `backend` and `e2e` pass on `main`, or by hand; builds with `VITE_LOCAL=1 VITE_BASE=/curinga/`; copies `index.html` to `404.html`; runs the local E2E; publishes. Its actions are pinned by hash, with `pages: write` and `id-token: write` in the publishing job alone.
+- [ ] **Step 3:** Implement. The workflow runs by hand only (`workflow_dispatch`), on `main`, and refuses a commit whose `frontend`, `backend` or `e2e` is not green; builds with `VITE_LOCAL=1 VITE_BASE=/curinga/`; copies `index.html` to `404.html`; runs the local E2E; publishes. Its actions are pinned by hash, with `pages: write` and `id-token: write` in the publishing job alone.
 - [ ] **Step 4:** The owner turns Pages on for the repository (Settings, Pages, Source: GitHub Actions).
-- [ ] **Step 5:** After the first publication: open the site on a computer and on the owner's phone, play a fight of each game, close and come back; then publish again with a run open, and go on with it.
+- [ ] **Step 5:** With the numbers and the shop on `main`, the owner says go, and it is published. After the first publication: open the site on a computer and on the owner's phone, play a fight of each game, close and come back; then publish again with a run open, and go on with it.
 - [ ] **Step 6:** Commit: `feat(local): the game on GitHub Pages`.
