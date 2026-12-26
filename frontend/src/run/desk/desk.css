@@ -238,8 +238,8 @@
   .desk-term:hover b, .desk-line:hover b { color: var(--blood); }
 }
 
-/* out of a desk with no run on it, where the seals would lie */
-.desk .desk-out { position: absolute; inset: auto 0 18px; min-height: 48px; text-align: center; font-size: 17px; color: var(--color-leather-text); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+/* out of a desk with no run on it, where the seals would lie: over the shade, to be read */
+.desk .desk-out { position: absolute; z-index: 7; inset: auto 0 18px; min-height: 48px; text-align: center; font-size: 17px; color: var(--color-leather-text); text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
 .desk .desk-out:focus-visible { outline-color: var(--color-leather-text); }
 
 /* whether the run was the one promised: small print at the foot of the closed ledger */
