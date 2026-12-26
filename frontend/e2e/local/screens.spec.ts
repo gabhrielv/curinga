@@ -52,7 +52,8 @@ test('one tab plays at a time, and the game goes where it is asked', async ({ pa
   await expect(page.getByRole('heading', { name: 'O jogo está aberto em outra aba' })).toBeVisible()
 })
 
-test('a table whose file is gone brings the new page by itself', async ({ page }) => {
+test('a table whose file is gone brings the new page by itself', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'iphone', "Playwright's WebKit goes on answering what it was told once")
   let refused = 0
   // no-store: the new page asks for a new name, which no browser remembers as missing
   const missing = { status: 404, headers: { 'Cache-Control': 'no-store' }, body: '' }
