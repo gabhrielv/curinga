@@ -10,6 +10,7 @@ const gpu = { launchOptions: { args: process.env.PW_GPU ? ['--enable-gpu', '--us
 
 export default defineConfig({
   testDir: './e2e',
+  testIgnore: 'local/**', // the game with no server: playwright.local.config.ts
   timeout: 360_000, // a full 10-round match with two humans and a bot
   expect: { timeout: 20_000 },
   fullyParallel: false,
