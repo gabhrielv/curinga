@@ -47,4 +47,15 @@ describe('what is told between two views', () => {
     expect(kinds(view, view)).toEqual([])
     expect(kinds(view, view, true)).toEqual(['account'])
   })
+
+  it('a run given up is collected on the page it was at', () => {
+    const map = views.map!
+    expect(kinds(map, { ...map, phase: 'over', paper: {}, settled: {} } as RunView)).toEqual(['collected', 'shut'])
+  })
+
+  it('nothing of the fight before when a defeat may be played again', () => {
+    const [before, after] = last('lose')
+    const asked = { ...after, phase: 'lost_fight', paper: { debt: after.debt, over: false } } as RunView
+    expect(kinds({ ...after, phase: before.phase } as RunView, asked, true)).toEqual([])
+  })
 })

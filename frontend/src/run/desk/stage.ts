@@ -1,9 +1,12 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { type Art, loadArt } from '../art'
+import { type Art, artNow, loadArt } from '../art'
 
 /** A creditor's pictures; the ones before stay until the new ones are here. */
 export function useArt(creditor: string): { creditor: string; art: Art } | null {
-  const [ready, setReady] = useState<{ creditor: string; art: Art } | null>(null)
+  const [ready, setReady] = useState<{ creditor: string; art: Art } | null>(() => {
+    const art = artNow(creditor)
+    return art && { creditor, art }
+  })
   useEffect(() => {
     let here = true
     void loadArt(creditor).then((art) => { if (here) setReady({ creditor, art }) })

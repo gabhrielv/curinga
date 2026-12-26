@@ -45,6 +45,7 @@ uv run mypy --strict app && uv run ruff check && uv run ruff format --check
 uv run lint-imports && uv run alembic check
 uv run uvicorn app.main:app --reload         # API on :8000
 uv run python -m app.scripts.verify <id>  # re-simulate a finished match or solo run and check its seed
+uv run python -m app.scripts.stage_run <username> <scene>  # begins an account's solo run at a moment (shop, boss, debt...), to see or test a screen
 
 cd frontend && npm ci
 npm run dev                                  # Vite on :5173 (proxies /api and /ws to :8000)
@@ -52,6 +53,7 @@ npm run lint && npm run typecheck && npm test && npm run build
 node scripts/npm-audit.mjs                   # CI's audit: high and critical fail, but for a dated allowlist
 npm run gen:api                              # regenerate TS types from the backend OpenAPI
 npx playwright test                          # E2E against https://localhost (E2E_BASE_URL=http://localhost:5173 for the dev servers)
+E2E_STAGE="<command>" npx playwright test e2e/run.spec.ts  # the solo run against servers of one's own: how to run stage_run there
 PW_GPU=1 npx playwright test e2e/chess.spec.ts  # the chess table in 3D on this machine's GPU (Linux + Vulkan; without it, the flat board)
 
 docker compose up --build                    # full stack on https://localhost
