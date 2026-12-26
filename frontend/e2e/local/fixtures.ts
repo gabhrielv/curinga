@@ -5,10 +5,12 @@ import { ledger, type Scene } from '../run-fixtures'
 
 const BACKEND = fileURLToPath(new URL('../../../backend', import.meta.url))
 
-/** Without WebGL the tables are flat, and played by their buttons. */
-export const test = base.extend({
-  context: async ({ context }, run) => {
-    await context.addInitScript(() => {
+/** Without WebGL the tables are flat, and played by their buttons: quick here, where nothing draws on a GPU. The poker has
+ * no flat table: its test turns `webgl` on. */
+export const test = base.extend<{ webgl: boolean }>({
+  webgl: [false, { option: true }],
+  context: async ({ context, webgl }, run) => {
+    if (!webgl) await context.addInitScript(() => {
       const getContext = HTMLCanvasElement.prototype.getContext
       HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
         return kind.startsWith('webgl') ? null : (getContext as (...args: unknown[]) => unknown).call(this, kind, ...rest)
@@ -40,9 +42,12 @@ export async function putSave(page: Page, document: string): Promise<void> {
   )
 }
 
-/** Opens my run at one of its moments (app/scripts/stage_save.py). */
+/** The save of a run at one of its moments (app/scripts/stage_save.py). */
+export const saveAt = (scene: Scene): string =>
+  execFileSync('uv', ['run', '--no-sync', 'python', '-m', 'app.scripts.stage_save', scene], { cwd: BACKEND, encoding: 'utf8' })
+
 export async function openRunAt(page: Page, scene: Scene): Promise<void> {
-  await putSave(page, execFileSync('uv', ['run', '--no-sync', 'python', '-m', 'app.scripts.stage_save', scene], { cwd: BACKEND, encoding: 'utf8' }))
+  await putSave(page, saveAt(scene))
   await page.goto('/run')
   await expect(ledger(page)).toBeAttached({ timeout: 60_000 })
 }

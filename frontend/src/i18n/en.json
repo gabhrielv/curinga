@@ -2266,5 +2266,37 @@
       "improved": "Improved: {{up}}",
       "see": "See the account"
     }
+  },
+  "local": {
+    "greeting": "Take a seat",
+    "play": "Play",
+    "loading": "Downloading the game: {{percent}}%",
+    "starting": "Shuffling the cards",
+    "notSaving": "This browser is not saving the game. If you close the page, you lose what you played.",
+    "saved": "The game is saved in this browser. Clearing the site data erases everything.",
+    "savedIphone": "An iPhone may erase the saved game after a week without playing.",
+    "elsewhere": {
+      "title": "The game is open in another tab",
+      "text": "Only one tab plays at a time.",
+      "go": "Play in this tab"
+    },
+    "outdated": {
+      "title": "There is a newer version of the game",
+      "text": "Reload the page to go on from where you stopped."
+    },
+    "failed": {
+      "title": "The game did not load",
+      "text": "Check your connection and try again."
+    },
+    "match": {
+      "title": "Against the AI",
+      "hint": "21, poker or chess",
+      "choose": "Choose the game",
+      "play": "Play",
+      "goOn": "Continue the match: {{game}}",
+      "gone": "The match that was here is over.",
+      "again": "Play again",
+      "rules": "Change the rules"
+    }
   }
 }

@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import type { FromWorker, ToWorker } from './messages'
 import { openSave, type Save } from './save'
+import { stockfishAt } from './stockfish'
 
 declare const self: DedicatedWorkerGlobalScope
 
@@ -15,12 +16,17 @@ interface LocalGame {
 
 const FILES = import.meta.env.LOCAL_FILES
 const START = `
+from pyodide.ffi import create_proxy
+
 from app.local.game import LocalGame
+from app.local.stockfish import BrowserStockfish
 from app.local.store import NewerSaveError
 
-def open_game(saved, save, send):
+def open_game(saved, save, send, locale, open_engine):
+    # the engine goes on speaking after the call that opened it
+    stockfish = BrowserStockfish(lambda hear: open_engine(create_proxy(hear)))
     try:
-        return LocalGame(saved, save, send)
+        return LocalGame(saved, save, send, stockfish=stockfish, locale=locale)
     except NewerSaveError:
         return None
 
@@ -28,12 +34,16 @@ open_game
 `
 const say = (message: FromWorker) => self.postMessage(message)
 
+/** A file of this version is not there any more: a newer one was published. */
+let replaced = false
+
 /** Counts what is downloaded, whoever asks for it. */
 function countDownloads(): void {
   const original = self.fetch.bind(self)
   let got = 0
   self.fetch = async (...args) => {
     const response = await original(...args)
+    if (response.status === 404) replaced = true
     if (!response.ok) throw new Error(`${response.status} for ${response.url}`)
     if (!response.body) return response
     const counted = response.body.pipeThrough(
@@ -59,7 +69,7 @@ async function saveOrNone(): Promise<{ saved: string | null; write: Save['write'
   }
 }
 
-async function start(base: string): Promise<LocalGame | null> {
+async function start(base: string, locale: string): Promise<LocalGame | null> {
   countDownloads()
   const indexURL = base + FILES.pyodide
   const [{ loadPyodide }, app, save] = await Promise.all([
@@ -85,8 +95,8 @@ async function start(base: string): Promise<LocalGame | null> {
     if (!ok) throw new Error('not saved')
   }
   const send = (conn: number, text: string) => say({ kind: 'said', conn, text })
-  const openGame = python.runPython(START) as (saved: string | undefined, save: unknown, send: unknown) => LocalGame | undefined
-  const game = openGame(save.saved ?? undefined, write, send)
+  const openGame = python.runPython(START) as (saved: string | undefined, save: unknown, send: unknown, locale: string, stockfish: unknown) => LocalGame | undefined
+  const game = openGame(save.saved ?? undefined, write, send, locale, stockfishAt(base + FILES.stockfish, (base + FILES.stockfish).replace(/js$/, 'wasm')))
   if (!game) return null
   await game.start()
   return game
@@ -96,7 +106,7 @@ let game: Promise<LocalGame | null> | null = null
 
 async function answer(message: ToWorker): Promise<void> {
   if (message.kind === 'start') {
-    game = start(message.base)
+    game = start(message.base, message.locale)
     say({ kind: (await game) ? 'ready' : 'outdated' })
     return
   }
@@ -123,6 +133,6 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
   // The game answers its own errors: one that comes up to here is of Python itself, and it is over.
   answer(event.data).catch((error: unknown) => {
     console.error(error)
-    say({ kind: 'failed' })
+    say({ kind: replaced ? 'outdated' : 'failed' })
   })
 }

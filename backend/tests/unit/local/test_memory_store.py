@@ -101,6 +101,14 @@ async def test_the_player_is_the_same_from_the_first_time_on() -> None:
     assert (again.player.id, again.player.username) == (first.player.id, "You")
 
 
+async def test_a_new_game_speaks_the_browsers_language_and_a_saved_one_its_own() -> None:
+    disk = Disk()
+    first = MemoryStore(None, disk.save, "en")
+    assert (first.player.locale, first.player.username) == ("en", "You")
+    await first.update_player("pt-BR", None)
+    assert MemoryStore(disk.saved, disk.save, "en").player.locale == "pt-BR"
+
+
 async def test_what_was_committed_is_saved_before_the_commit_returns() -> None:
     disk = Disk()
     store = MemoryStore(None, disk.save)

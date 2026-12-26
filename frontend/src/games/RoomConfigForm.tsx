@@ -3,6 +3,7 @@ import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BevelButton } from '../design/BevelButton'
 import { CONTROL, FIELD } from '../design/fields'
+import { LOCAL } from '../local/flag'
 import { api, unwrap } from '../net/api'
 import { eventName, type EventsMode, type PokerRoomConfig, type RoomConfig } from './config'
 
@@ -107,11 +108,11 @@ export function RoomConfigForm({ initial, submitLabel, busy, onSubmit }: {
           </ul>
         )}
       </fieldset>
-      <label className="flex min-h-11 items-center gap-3">
+      {!LOCAL && <label className="flex min-h-11 items-center gap-3">
         <input type="checkbox" className={`size-5 ${CONTROL}`} checked={config.fill_with_bots}
           onChange={(e) => setConfig({ ...config, fill_with_bots: e.target.checked })} />
         {t('room.fillBots')}
-      </label>
+      </label>}
       <BevelButton type="submit" disabled={invalid || busy}>{submitLabel}</BevelButton>
     </form>
   )

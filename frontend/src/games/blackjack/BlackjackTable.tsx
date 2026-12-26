@@ -60,7 +60,7 @@ function SeatBox({ seat, name, isTurn, isYou, natural }: {
     <section aria-label={name} data-reward={isYou ? 'my-seat' : undefined} className={cx('rounded-xl border bg-felt-edge/75 p-2',
       isTurn ? 'border-gold-light shadow-[inset_0_0_0_1px_var(--color-gold-light)]' : 'border-gold/30', seat.eliminated && 'opacity-40')}>
       <header className="flex items-center justify-between gap-2 text-sm font-bold">
-        <span className="min-w-0 truncate">{isYou ? `${name} (${t('common.you')})` : name}</span>
+        <span className="min-w-0 truncate">{isYou && name !== t('common.you') ? `${name} (${t('common.you')})` : name}</span>
         <span className="shrink-0 text-gold-light tabular-nums">{t('room.chips', { count: seat.chips })}</span>
       </header>
       {seat.eliminated && <p className="text-xs text-danger">{t('blackjack.eliminated')}</p>}
