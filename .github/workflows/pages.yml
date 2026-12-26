@@ -1,8 +1,8 @@
 name: pages
 
 # The game with no server, for the friends: https://gabhrielv.github.io/curinga/
-# By hand alone (gh workflow run pages.yml): a version with new rules begins again the fights that are in play, so the
-# owner says when. Only from main, and only a commit on which everything passed, the site's own E2E included (e2e.yml).
+# By hand (gh workflow run pages.yml), as each update reaches a green main: one with new rules begins again the fights
+# that are in play. Only from main, and only a commit on which everything passed, the site's own E2E included (e2e.yml).
 on:
   workflow_dispatch:
 
