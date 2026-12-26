@@ -3,12 +3,12 @@
 **21 (blackjack), Texas Hold'em and chess with a layer of chaos cards** that bend the rules
 mid-match. Chaos is strategy, not just luck: the cards are dealt to each player's hand and played
 **on their own turn**, at the decision they affect; in chess, the ones that change the board for
-both sides are **announced one turn ahead**. Friends play in private rooms opened by link; a Slay-the-Spire-style
-solo run comes later.
+both sides are **announced one turn ahead**. Friends play in private rooms opened by link; alone, you play a
+Slay-the-Spire-style run in debt to the house, through fights of the three games and three bosses.
 
 This repository is a portfolio project: the interesting parts are a server-authoritative design,
 a deterministic and provably fair engine, event sourcing with boot recovery, and a juicy,
-Balatro-inspired UI. It ships multiplayer 21, poker and chess with their chaos cards, bots,
+Balatro-inspired UI. It ships multiplayer 21, poker and chess with their chaos cards, a solo run saved at every decision, bots,
 reconnection, rematches and a seed every player can verify when the match ends.
 
 ## Architecture
@@ -51,7 +51,7 @@ reconnection, rematches and a seed every player can verify when the match ends.
    match id can make a public commit collide with a stream key.
 3. When the match ends the seed is revealed. The end screen recomputes the commit in every
    player's browser (WebCrypto) and shows "verified" only if it matches what was published at the
-   start. `uv run python -m app.scripts.verify <match_id>` goes further: it re-simulates the seed
+   start. `uv run python -m app.scripts.verify <id>` goes further, for a match or a solo run: it re-simulates the seed
    and the action log from the database and checks the stored result.
 
 ## Run it
