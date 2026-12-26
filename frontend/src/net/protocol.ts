@@ -116,8 +116,11 @@ export interface HandOutcomeView {
 export interface SeatOutcomeView {
   seat: number
   bet: number | null
+  /** Everything the round made for the seat, `bonus` included. */
   delta: number
   hands: HandOutcomeView[]
+  /** The extra bet its Carta amaldiçoada+ won, the dealer holding the marked card (0 without it). */
+  bonus: number
 }
 
 /** The public outcome of the round that just settled (the server opens the next one at once). */
@@ -138,6 +141,7 @@ export interface LastRound {
 
 export type BlackjackActionKind =
   | 'bet' | 'hit' | 'stand' | 'double' | 'split' | 'use_insurance' | 'accept_bust' | 'play_card' | 'discard_card'
+  | HouseActionKind
 
 export interface BlackjackView {
   game: 'blackjack'
@@ -170,7 +174,11 @@ export interface BlackjackView {
     needs: { choice?: number[]; hand?: number[] }[]
     /** Carta virada+: the shoe's next card, only for me. */
     next_card: string | null
+    /** A run's fight: my account with the house. */
+    house?: HouseView
   } | null
+  /** A run's fight: the limit of the next round, once announced. */
+  next_target?: number | null
 }
 
 export type HandRank =
@@ -210,6 +218,8 @@ export interface PokerSeatView {
 export interface PokerChaosPlay extends ChaosEventView {
   street: Street
   at: number
+  /** Played improved ("+", a run's card); `id` stays the card's own. */
+  upgraded: boolean
 }
 
 /** What playing a chaos card asks for: a Coringa, which board card (`card`); an Espiã facing two or
@@ -262,6 +272,7 @@ export interface LastHand {
 /** `pick_card` keeps one of a Três cartas+'s two cards (`index` 0 or 1). */
 export type PokerActionKind =
   | 'fold' | 'check' | 'call' | 'raise' | 'all_in' | 'play_card' | 'pick_card'
+  | HouseActionKind
 export type Street = 'preflop' | 'flop' | 'turn' | 'river'
 
 export interface PokerView {
@@ -317,6 +328,10 @@ export interface PokerView {
     gag: number | null
     /** Rede: what it would give back if I lost the showdown now (0 without one played). */
     net: number
+    /** A run's fight: my account with the house. */
+    house?: HouseView
+    /** A run's fight against A Cartomante: which of my cards she sees this hand. */
+    peeked?: number | null
   } | null
 }
 
@@ -325,6 +340,7 @@ export type Square = string
 export type ChessColor = 'white' | 'black'
 export type ChessActionKind =
   | 'move' | 'play_card' | 'choose' | 'end_turn' | 'resign' | 'offer_draw' | 'accept_draw' | 'takeback'
+  | HouseActionKind
 
 export interface ChessMoveView { from: Square; to: Square; lands: Square; capture: boolean; promotion: string | null }
 
@@ -393,6 +409,8 @@ export interface ChessView {
   plays: ChessPlayView[]
   /** The full move the next card is dealt at; null with the chaos off. */
   hand: { next_deal: number | null }
+  /** A run's fight against a boss with a card of its own: which one comes next, and in how many full moves. */
+  boss_card?: { card: string; in_moves: number }
   draw_offer: number | null
   result: { winners: number[]; reason: string } | null
   seats: { seat: number; color: ChessColor; chaos_hand_size: number; chaos_hand: null }[]
@@ -413,6 +431,8 @@ export interface ChessView {
     /** I am in checkmate, and only a card of my hand saves me. */
     saving: boolean
     offers: ChessOffer[]
+    /** A run's fight: my account with the house. */
+    house?: HouseView
   } | null
 }
 
@@ -488,6 +508,189 @@ export interface MatchResult {
   data: Record<string, unknown>
 }
 
+/* ------------------------------------------------------------------ the solo run (F4) */
+
+/** The account of a run's fight (`you.house`): what I owe, the ruler and the cards I can ask for. */
+export interface HouseView {
+  debt: number
+  limit: number
+  /** What the next card costs; 0 when it is free. */
+  price: number
+  /** Cards asked for in this fight. */
+  asked: number
+  /** Steps of the ruler already paid, of 10. */
+  steps: number
+  /** Unplayed chaos cards I may hold. */
+  hold: number
+  /** Why I cannot ask for a card now; null when I can. */
+  why_not: 'offer' | 'full' | 'limit' | 'none' | 'turn' | null
+  pay: ('debt' | 'fichas')[]
+  /** Fichas that may pay for a card; null when only the debt does. */
+  purse: number | null
+  offer: { card_id: string; playable: boolean }[]
+  can_swap: boolean
+  /** What the next step of the ruler takes off now; 0 with no step or no debt left. */
+  next_step: number
+  /** How many cards the house shows when I ask. */
+  shown: number
+  /** Every chaos card of this game, and how often the next one drawn is of each rarity. */
+  cards: { rarity: 'common' | 'rare' | 'legendary'; percent: number; cards: string[] }[]
+}
+
+/** What I may do with the house in a run's fight, at my own decision. */
+export type HouseActionKind = 'ask_card' | 'take_card' | 'swap_cards'
+
+export type StopKind = 'fight' | 'elite' | 'boss' | 'event' | 'shop' | 'rest'
+
+/** A stop of the act's map. */
+export interface RunStop {
+  id: string
+  floor: number
+  column: number
+  kind: StopKind
+  game: Game | null
+  /** Its event, once opened or seen through the Lupa. */
+  event: string | null
+  to: string[]
+  foes: { name: string; style: string }[] | null
+  foe_cards: number
+  /** The Fichas the house gives for winning a fight or an elite: the least and the most. */
+  pays: [number, number] | null
+  /** What losing it adds to the debt. */
+  loss: number | null
+  /** What a rest takes off the debt. */
+  soothes: number | null
+  /** The boss: how many cards what I owe still lets me ask for. */
+  asks: number | null
+}
+
+export interface RunDeal {
+  uid: number
+  benefit: string
+  price: string | null
+  style: string | null
+  /** The style was paid for, not luck. */
+  bought: boolean
+  off: boolean
+  /** Fichas to break it. */
+  break_cost: number
+}
+
+/** One line of a settlement: what moved the debt or the Fichas, and by how much. */
+export interface SettledLine {
+  kind: 'step' | 'deal' | 'ascension' | 'promise' | 'house' | 'defeat' | 'draw' | 'saved' | 'collected' | 'wiped'
+  amount: number
+  fichas: number
+  /** Whose line it is: a mark of the ruler, a deal's uid, a rule, a promise, the deal lost with its guarantor. */
+  step?: number
+  deal?: number
+  change?: string
+  promise?: string
+  benefit?: string
+}
+export interface Settled {
+  stop: string
+  result: 'win' | 'draw' | 'lose'
+  asked: number
+  steps: number
+  /** The debt as the fight ended, and after every line. */
+  debt: number
+  after: number
+  fichas: number
+  lines: SettledLine[]
+}
+
+export type RunActionKind =
+  | 'bless' | 'benefit' | 'price' | 'sign' | 'accept' | 'decline' | 'break' | 'go' | 'choose' | 'buy' | 'strip'
+  | 'soothe' | 'style' | 'share' | 'again' | 'leave' | 'pay'
+
+export interface RunAction {
+  kind: RunActionKind
+  index?: number
+  stop?: string
+  deal?: number
+  other?: number
+  style?: string
+  amount?: number
+}
+
+/** A deal being negotiated: the benefits on offer, then the prices for the one I chose. */
+export interface ContractPaper {
+  offers: string[] | null
+  benefit: string | null
+  prices: string[] | null
+  price: string | null
+  /** It asks for nothing in exchange. */
+  free: boolean
+  cost: number
+  /** At the shop: what it costs with a price taken on. Null: this deal never has one. */
+  less?: number | null
+  /** What signing adds to the debt. */
+  debt: number
+  /** The deal of mine I give for it, by its uid. */
+  gives: number | null
+}
+export interface ShopPaper { stock: { benefit: string; cost: number; less?: number | null; sold: boolean }[]; strip_cost: number; stripped: boolean }
+export interface RestPaper { used: boolean; soothe: number; styles: { style: string; cost: number }[] }
+export interface EventPaper {
+  event: string
+  choices: { id: string; fichas: number; debt: number }[]
+  /** The travelling seller's deal, and what it costs. */
+  benefit?: string | null
+  cost?: number
+  /** The fortune teller's: who waits at the end of the next act. */
+  boss?: { id: string; game: Game }
+}
+
+interface RunBase {
+  creditor: string
+  ascension: number
+  infinite: number
+  act: number
+  won: boolean
+  debt: number
+  limit: number
+  fichas: number
+  /** Null: as many as I want. */
+  slots: number | null
+  used: number
+  /** The rules of the Ascensão and of the Infinito in force. */
+  changes: string[]
+  deals: RunDeal[]
+  loyal: number
+  /** What the next fight or shop will owe. */
+  waiting: string[]
+  boss: { id: string; game: Game }
+  map: RunStop[]
+  path: string[]
+  /** The stops of this act where I lost the fight. */
+  lost: string[]
+  /** The stops I may climb to now. */
+  open: string[]
+  /** What a defeat adds in this act. */
+  defeat: number
+  /** The last fight's account, in the order it is told; empty before the first. */
+  settled: Settled | Record<string, never>
+  legal: RunAction[]
+  /** The most I can pay off now, in thousands. */
+  pay_max: number
+}
+
+/** A run as its player sees it: the paper on the desk goes with the phase. */
+export type RunView = RunBase & (
+  | { phase: 'blessing' | 'map' | 'fight' | 'over'; paper: Record<string, never> }
+  | { phase: 'deal'; paper: ContractPaper }
+  | { phase: 'shop'; paper: ShopPaper }
+  | { phase: 'rest'; paper: RestPaper }
+  | { phase: 'event'; paper: EventPaper }
+  | { phase: 'share'; paper: { fichas: number } }
+  /** What letting the defeat stand costs. */
+  | { phase: 'lost_fight'; paper: { debt: number; over: boolean } }
+)
+
+export interface RunSnapshot { id: string; version: number; commit: string; view: RunView }
+export interface RunResult { won: boolean; act: number; floor: number; debt: number }
+
 export type ServerMessage =
   | { type: 'room_state'; room: RoomState }
   | {
@@ -499,6 +702,8 @@ export type ServerMessage =
   | { type: 'match_over'; match_id: string; result: MatchResult; seed: string; commit: string }
   | { type: 'match_extras'; match_id: string; analysis: ChessAnalysis }
   | ({ type: 'error' } & { error: Record<string, { message: string }> })
+  | { type: 'run_view'; run: RunSnapshot }
+  | { type: 'run_over'; result: RunResult; seed: string; commit: string }
   | { type: 'pong' }
 
 export type ActionPayload = {
@@ -507,6 +712,8 @@ export type ActionPayload = {
   index?: number
   /** A poker Coringa's board card (`play_card`, from the flop on). */
   card?: string
+  /** A Coringa+'s second one. */
+  card2?: string
   /** A poker Espiã's seat. */
   target?: number
   /** The 21's cards: the number a Limite or a Dealer bêbado takes, and which of my hands
@@ -517,6 +724,8 @@ export type ActionPayload = {
   squares?: Square[]
   /** Poker: the chaos-hand index of the Mordaça that goes with this call, raise or all-in. */
   gag?: number
+  /** A card asked of the house: what pays for it. */
+  pay?: 'debt' | 'fichas'
   from?: Square
   to?: Square
   promotion?: string
@@ -533,4 +742,6 @@ export type ClientMessage =
   | { type: 'pause_match' }
   | { type: 'resume_match' }
   | { type: 'close_room' }
+  | { type: 'join_run' }
+  | { type: 'run_action'; expected_version: number; action: RunAction }
   | { type: 'ping' }

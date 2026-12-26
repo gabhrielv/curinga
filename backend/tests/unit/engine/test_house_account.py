@@ -15,6 +15,7 @@ from app.engine.house import (
     advance,
     beat,
     complete,
+    in_reach,
     legal,
     open_account,
     played,
@@ -121,6 +122,24 @@ def test_an_ask_may_reach_the_limit_and_never_pass_it() -> None:
     with pytest.raises(EngineError) as refused:
         ask(over)
     assert refused.value.code == "ILLEGAL_ACTION"
+
+
+def test_how_many_cards_the_debt_leaves_in_reach() -> None:
+    assert in_reach(terms(limit=10_000)) == 4  # 1,000 + 2,000 + 3,000 + 4,000
+    assert in_reach(terms(debt=1, limit=10_000)) == 3
+    assert in_reach(terms(debt=10_000, limit=10_000)) == 0
+    assert in_reach(terms(limit=10_000, asked=2)) == 2  # the 3rd and the 4th
+    free = PriceRule(last=2, percent=0)
+    assert in_reach(terms(debt=10_000, limit=10_000, prices=(free,))) == 2
+    assert in_reach(terms(debt=12_000, limit=10_000, prices=(PriceRule(percent=0),))) == 99
+
+
+def test_what_is_in_reach_is_what_asking_card_after_card_allows() -> None:
+    for more in ({}, {"loyal": 3}, {"prices": (PriceRule(first=3, add=700),)}):
+        a, count = account(20_000, 41_000, 1500, **more), 0
+        while refusal(a, (), anything) is None:
+            a, count = replace(ask(a), offer=()), count + 1
+        assert in_reach(a.terms) == count > 0
 
 
 def test_a_free_card_may_be_asked_at_the_limit_and_above_it() -> None:
@@ -325,6 +344,12 @@ def test_what_the_owner_sees() -> None:
     assert seen == {
         "debt": 26_000, "limit": 50_000, "price": 1000, "asked": 0, "steps": 0, "hold": 3,
         "why_not": None, "pay": ["debt"], "purse": 700, "offer": [], "can_swap": False,
+        "next_step": 1000, "shown": 2,
+        "cards": [
+            {"rarity": "common", "percent": 65, "cards": ["g.a", "g.b", "g.c", "g.d", "g.e"]},
+            {"rarity": "rare", "percent": 32, "cards": ["g.f", "g.g", "g.h", "g.i"]},
+            {"rarity": "legendary", "percent": 3, "cards": ["g.j"]},
+        ],
     }  # fmt: skip
     opened = render(ask(a), (), only("g.a", "g.b", "g.c", "g.d", "g.e"))
     assert opened["why_not"] == "offer"
@@ -333,6 +358,33 @@ def test_what_the_owner_sees() -> None:
         DECK[o["card_id"]] is C for o in opened["offer"]
     ]
     assert render(a, (), anything, mine=False)["why_not"] == "turn"
+
+
+def often(a: Account, hand: Hand = ()) -> list[int]:
+    return [group["percent"] for group in render(a, hand, anything)["cards"]]
+
+
+def test_the_odds_shown_are_of_the_next_card_the_house_would_draw() -> None:
+    # five common cards of 60, four rare of 30 and one legendary of 10
+    assert often(account()) == [70, 28, 2]
+    assert often(account(), ("g.j", "g.f+")) == [77, 23, 0]  # what I hold cannot come
+    assert often(account(first_common=True)) == [100, 0, 0]
+    assert often(ask_and_take(account(first_common=True))[0]) == [70, 28, 2]
+    assert often(account(weights=(0, 0, 1))) == [0, 0, 100]
+    assert often(account(weights=(0, 0, 1)), ("g.j",)) == [0, 0, 0]
+
+
+def test_the_next_step_says_what_it_would_take_off_now() -> None:
+    def worth(a: Account) -> int:
+        seen: int = render(a, (), anything)["next_step"]
+        return seen
+
+    assert worth(account(400)) == 400  # never more than there is
+    assert worth(account(20_000, step_per_ten=500)) == 2000
+    a = account(20_000, fresh_times=2)
+    assert worth(a) == 1000
+    assert worth(played(a, "g.a")[0]) == 2000
+    assert worth(account(20_000, free_steps=10)) == 0  # the ruler is done
 
 
 def test_terms_are_checked() -> None:

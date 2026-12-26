@@ -1,8 +1,11 @@
-import { render, screen, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setUserReducedMotion } from '../../design/motion'
 import type { BlackjackView } from '../../net/protocol'
-import { BlackjackTable } from './BlackjackTable'
+import { story } from '../../run/dev/stories'
+import { BlackjackTable, type BlackjackTableProps } from './BlackjackTable'
 import { SCENARIOS, type ScenarioName } from './scene/harness'
 
 function makeView(overrides: Partial<BlackjackView> = {}): BlackjackView {
@@ -143,6 +146,13 @@ describe('BlackjackTable', () => {
     expect(dealer.getByRole('img', { name: '7 de copas' })).toBeInTheDocument()
     expect(screen.getByText('Só você vê a carta escondida')).toBeInTheDocument()
   })
+
+  it("shows me the shoe's next card under my Carta virada+", () => {
+    const { rerender } = render(<BlackjackTable view={SCENARIOS.plus_faceup_mine.views[3]!} names={['Ana', 'Bot 2']} />)
+    expect(screen.getByText('Próxima do sapato, só para você: 7 de ouros')).toBeInTheDocument()
+    rerender(<BlackjackTable view={SCENARIOS.plus_faceup_mine.views[4]!} names={['Ana', 'Bot 2']} />)
+    expect(screen.queryByText(/Próxima do sapato/)).toBeNull()
+  })
 })
 
 describe('BlackjackTable: the chaos cards', () => {
@@ -160,6 +170,21 @@ describe('BlackjackTable: the chaos cards', () => {
     expect(card('Carta virada').getByText('Só você vê a carta escondida do dealer nesta rodada.')).toBeInTheDocument()
     await userEvent.click(card('Rodada de gala').getByRole('button', { name: 'Jogar' }))
     expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 1 })
+  })
+
+  it("a run's improved cards say so: mine with what they add, the ones in play with what they do", async () => {
+    const { onAction, unmount } = table(own('plus_limit_mine', 2))
+    expect(card('Limite móvel+').getByText('Melhorada: escolhe qualquer limite de 19 a 25.')).toBeInTheDocument()
+    await userEvent.click(card('Limite móvel+').getByRole('button', { name: 'Limite 23' }))
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: 'play_card', index: 0, choice: 23 })
+    unmount()
+    const gala = table(own('plus_gala_rival', 4))
+    expect(screen.getByRole('listitem', { name: 'Rodada de gala+ · A Rocha' })).toHaveTextContent('Se esta mão vencer, paga 3 para 1')
+    gala.unmount()
+    table(own('plus_drunk_rival', 4))
+    const rules = within(screen.getByRole('region', { name: 'Eventos de caos' }))
+    expect(rules.getByText('Dealer bêbado+')).toBeInTheDocument()
+    expect(rules.getByText(/2 rodadas · A Rocha$/)).toBeInTheDocument()
   })
 
   it('a card I may not play says why, off my turn too', () => {
@@ -227,5 +252,73 @@ describe('BlackjackTable: the chaos cards', () => {
     seat.hands = [{ ...seat.hands[0]!, cards: ['TS', '9S'], total: 19, soft: false, busted: false, surrendered: false }]
     table(view)
     expect(within(screen.getByRole('region', { name: NAMES[seat.seat]! })).queryByText(/Blackjack!/)).toBeNull()
+  })
+})
+
+describe("BlackjackTable: a run's fight", () => {
+  beforeEach(() => setUserReducedMotion(true))
+  afterEach(() => setUserReducedMotion(null))
+  const seal = () => screen.getByRole('button', { name: 'Pausar e ver a conta' })
+  const duel = (name: ScenarioName, i: number) => SCENARIOS[name].views.at(i)!
+  function fight(view: BlackjackView, props: Partial<BlackjackTableProps> = {}) {
+    const onAction = vi.fn(), client = new QueryClient()
+    const node = (v: BlackjackView, more: Partial<BlackjackTableProps> = {}) => (
+      <QueryClientProvider client={client}>
+        <BlackjackTable view={v} names={['Ana', 'Sereno']} onAction={onAction} run={{ view: story('elite')[0]!, onLeave: vi.fn() }} {...props} {...more} />
+      </QueryClientProvider>
+    )
+    const r = render(node(view))
+    return { onAction, rerender: (v: BlackjackView, more?: Partial<BlackjackTableProps>) => r.rerender(node(v, more)) }
+  }
+
+  it('a room never shows the house', () => {
+    render(<BlackjackTable view={makeView()} names={['Ana', 'Bot 2']} onAction={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Pausar e ver a conta' })).toBeNull()
+  })
+
+  it('the pause stops the table under it and says the debt; an ask comes back as an offer', async () => {
+    const { onAction, rerender } = fight(duel('duel', 2))
+    await userEvent.click(seal())
+    const slip = screen.getByRole('dialog', { name: 'Você deve à Casa' })
+    expect(within(slip).getByTestId('sum')).toHaveTextContent('12.000')
+    expect(screen.getByText('Sua vez').closest('[inert]')).not.toBeNull()
+    await userEvent.click(within(slip).getByRole('button', { name: 'Pedir carta 1.000' }))
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: 'ask_card', pay: 'debt' })
+    rerender(duel('duel', 3))
+    const offer = await screen.findByRole('region', { name: 'A casa oferece' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await userEvent.click(within(offer).getByRole('button', { name: 'Ficar com Bandeira branca' }))
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'take_card', index: 1 })
+  })
+
+  it('an ask the server refuses can be made again', async () => {
+    const { onAction, rerender } = fight(duel('duel', 2))
+    await userEvent.click(seal())
+    const ask = () => screen.getByRole('button', { name: 'Pedir carta 1.000' })
+    await userEvent.click(ask())
+    expect(ask()).toBeDisabled()
+    rerender(duel('duel', 2), { refused: { code: 'ILLEGAL_ACTION', message: 'no' } })
+    await userEvent.click(ask())
+    expect(onAction).toHaveBeenCalledTimes(2)
+  })
+
+  it('says the limit announced for the next round', () => {
+    fight(duel('duel_limit', 5))
+    expect(screen.getByText('Próxima rodada: limite 19')).toBeInTheDocument()
+  })
+
+  it('the bets start at the minimum the fight asks', () => {
+    const view = duel('duel_doubles', 1)
+    expect(view.min_bet).toBe(50)
+    fight(view)
+    expect(screen.getByRole('button', { name: /^Aposta.* 50$/ })).toBeInTheDocument()
+  })
+
+  it('at the end the way on is the account, and the seal is gone', async () => {
+    const onLeave = vi.fn()
+    fight(duel('duel_won', -1), { leave: { label: 'Ver a conta', onLeave } })
+    await userEvent.click(screen.getByRole('button', { name: 'Ver a conta' }))
+    expect(onLeave).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Pausar e ver a conta' })).toBeNull()
   })
 })

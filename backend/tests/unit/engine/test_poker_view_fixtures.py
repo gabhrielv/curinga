@@ -14,7 +14,14 @@ from typing import Any
 import pytest
 
 import scripts.poker_view_fixtures as fixtures
-from app.engine.poker.events import INVERTED_HAND, SPY_CARD, THREE_CARDS, WILD_CARD
+from app.engine.poker.events import (
+    INVERTED_HAND,
+    POKER_CARDS,
+    SPY_CARD,
+    THREE_CARDS,
+    WAVE1_POKER_CARDS,
+    WILD_CARD,
+)
 
 Scenario = dict[str, Any]
 View = dict[str, Any]
@@ -106,6 +113,55 @@ def test_the_wave1_scenarios_show_what_their_line_says(scenarios: dict[str, Scen
     assert not shown["step_held_win"][1]["step_sank"]
     assert shown["step_sank"][1]["step_sank"] is True
     assert shown["step_bot"][1]["stepped_rank"] == "two_pair"
+
+
+def test_every_improved_card_is_played_by_me_and_by_another(scenarios: dict[str, Scenario]) -> None:
+    """The run's cards with a "+": the table is told both sides of each."""
+    mine: set[str] = set()
+    theirs: set[str] = set()
+    for scenario in scenarios.values():
+        for view in scenario["views"]:
+            for play in view["events"]["active"]:
+                if play["upgraded"]:
+                    (mine if play["owner"] == scenario["seat"] else theirs).add(play["id"])
+    cards = {card.id for card in (*POKER_CARDS, *WAVE1_POKER_CARDS)}
+    assert mine == cards
+    assert theirs == cards
+
+
+def test_the_improved_scenarios_show_what_their_line_says(scenarios: dict[str, Scenario]) -> None:
+    last = {name: sc["views"][-1] for name, sc in scenarios.items() if name.startswith("plus_")}
+    step = {name: scenarios[name]["steps"] for name in last}
+    # both of my cards go, and the two next ones come
+    was, now = scenarios["plus_swap_mine"]["views"][0], last["plus_swap_mine"]
+    assert not set(was["you"]["hole"]) & set(now["you"]["hole"])
+    # the wild is two board cards
+    me = scenarios["plus_wild_mine"]["seat"]
+    asked = scenarios["plus_wild_mine"]["views"][step["plus_wild_mine"].index(f"{me}:check") - 2]
+    assert asked["you"]["needs"][0] == {"card": asked["board"], "card2": asked["board"]}
+    shown = next(s for s in last["plus_wild_mine"]["last_hand"]["shown"] if s["seat"] == me)
+    assert shown["wild"] and shown["wild2"] and shown["wild"] != shown["wild2"]
+    # two cards to keep one of, before anything else
+    three = scenarios["plus_three_mine"]
+    picking = next(v for v in three["views"] if v["you"]["pick"])
+    assert len(picking["you"]["pick"]) == 2 and picking["you"]["legal"] == ["pick_card"]
+    assert last["plus_three_mine"]["you"]["hole"][2] == picking["you"]["pick"][1]
+    # both cards of the one I spied
+    assert last["plus_spy_mine"]["you"]["spied"]["both"]
+    assert len(last["plus_spy_mine"]["you"]["spied"]["cards"]) == 2
+    # the first of the two cards I saw is on the board, the other is still to come
+    assert [x["coming"] for x in last["plus_xray_mine"]["you"]["xray"]] == [False, True]
+    # the hand after an improved inverted one starts upside down
+    turned = last["plus_inverted_mine"]
+    assert turned["hand"] == 4 and turned["inverted"] and not turned["inverted_next"]
+    # the cap outlives its round
+    assert last["plus_gag_mine"]["cap"]["hand"] and last["plus_gag_mine"]["street"] == "flop"
+    # three quarters come back
+    assert last["plus_net_mine"]["last_hand"]["refunds"] == [{"seat": 1, "amount": 45}]
+    # the stepped hand beats a real one of its category
+    stepped = {s["seat"]: s for s in last["plus_step_mine"]["last_hand"]["shown"]}
+    assert stepped[1]["stepped_rank"] == stepped[0]["rank"] and not stepped[1]["step_sank"]
+    assert _winners(last["plus_step_mine"]["last_hand"]) == {1}
 
 
 def test_each_view_is_what_the_scenario_seat_receives(scenarios: dict[str, Scenario]) -> None:
@@ -356,6 +412,51 @@ def test_every_path_the_engine_table_stages_has_a_scenario(
 
     watcher = scenarios["spectator"]
     assert watcher["seat"] is None and watcher["views"][-1]["last_hand"]["shown"]
+
+
+# ------------------------------------------------------------------ a run's fight
+def account(view: View) -> dict[str, Any]:
+    owed: dict[str, Any] = view["you"]["house"]
+    return owed
+
+
+def after(sc: Scenario, step: str) -> View:
+    view: View = sc["views"][sc["steps"].index(step)]
+    return view
+
+
+def test_a_fight_shows_the_offer_the_steps_and_what_i_owe(scenarios: dict[str, Scenario]) -> None:
+    sc = scenarios["duel"]
+    first, offer = sc["views"][0], after(sc, "0:ask_card:debt")
+    assert account(first)["why_not"] is None and "ask_card" in first["you"]["legal"]
+    assert len(account(offer)["offer"]) == 2 and offer["you"]["legal"] == ["take_card"]
+    assert account(offer)["debt"] == account(first)["debt"] + 1000
+    taken, end = after(sc, "0:take_card:1"), sc["views"][-1]
+    assert len(taken["you"]["chaos_hand"]) == len(offer["you"]["chaos_hand"]) + 1
+    assert account(end)["steps"] == 2 and account(end)["debt"] == account(first)["debt"] - 1000
+
+    three = scenarios["duel_three"]["views"][-1]
+    assert len(three["seats"]) == 3 and len(account(three)["offer"]) == 3
+    assert account(three)["can_swap"]
+
+
+def test_the_poker_bosses_rules_reach_the_table(scenarios: dict[str, Scenario]) -> None:
+    # A Cartomante sees one of my cards every third hand, and only I am told which
+    before, seen = scenarios["duel_peek"]["views"][0], scenarios["duel_peek"]["views"][-1]
+    assert (before["hand"], before["you"]["peeked"]) == (2, None)
+    assert seen["hand"] == 3 and seen["you"]["peeked"] in (0, 1)
+    # O Barão gets a card with each one I ask for
+    sc = scenarios["duel_gift"]
+    asked = after(sc, "0:ask_card:debt")
+    had, has = (v["seats"][1]["chaos_hand_size"] for v in (sc["views"][0], asked))
+    assert has == had + 1
+
+
+def test_a_fight_ends_won_and_lost(scenarios: dict[str, Scenario]) -> None:
+    for name, winner in (("duel_won", 0), ("duel_lost", 1)):
+        end = scenarios[name]["views"][-1]
+        assert end["phase"] == "over" and account(end)["why_not"] == "turn"
+        assert [seat["chips"] > 0 for seat in end["seats"]] == [winner == 0, winner == 1]
 
 
 # ------------------------------------------------------------------ the script's modes

@@ -47,6 +47,23 @@ const TEXT_PAIRS: [string, string][] = [
   ['boss', 'ceremony'],
   ['card-red', 'card'],
   ['card-black', 'card'],
+  // A run's desk (§13): each paper token is the darkest patch text may lie on, each cover its lightest.
+  ['ink', 'paper'],
+  ['ink-soft', 'paper'],
+  ['ink-line', 'paper'],
+  ['blood', 'paper'],
+  ['ink', 'paper-worn'],
+  ['ink-soft', 'paper-worn'],
+  ['ink-line', 'paper-worn'],
+  ['blood-worn', 'paper-worn'],
+  ['leather-text', 'cover-casa'],
+  ['leather-text', 'cover-banco'],
+  ['leather-text', 'cover-sociedade'],
+  ['leather-text', 'cover-agiota'],
+  ['cover-brass', 'cover-casa'],
+  ['cover-silver', 'cover-banco'],
+  ['cover-silver', 'cover-sociedade'],
+  ['cover-brass', 'cover-agiota'],
 ]
 
 describe('design tokens', () => {
@@ -73,6 +90,6 @@ describe('design tokens', () => {
   })
 
   it('has no tokens left from the swirl room', () => {
-    for (const old of ['night', 'ink', 'orange', 'blue', 'swirl-a']) expect(tokens[old], old).toBeUndefined()
+    for (const old of ['night', 'orange', 'blue', 'swirl-a']) expect(tokens[old], old).toBeUndefined()
   })
 })

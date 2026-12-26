@@ -5,6 +5,7 @@
 import gsap from 'gsap'
 import { vi } from 'vitest'
 import type { BlackjackPlayView, BlackjackView, ChaosEventView, HandView, SeatView } from '../../../net/protocol'
+import { baseId, playedId } from '../../kit/cardId'
 import { StubRenderer } from '../../kit/scene/standin'
 import type { Beat } from '../../kit/scene/world'
 import fixtures from '../fixtures/views.json'
@@ -12,7 +13,7 @@ import { BlackjackScene } from './BlackjackScene'
 import { LABEL, type Words } from './labels'
 import { TRAY_DENS } from './layout'
 import { EVENT, type SeatInfo } from './model'
-import { dealerKey, faceDown, JOKER, jokerValueOf, secondPile, STAKE_KEY } from './place'
+import { dealerKey, faceDown, JOKER, jokerValueOf, NEXT_KEY, secondPile, STAKE_KEY } from './place'
 import { type PrintLines, printLines } from './print'
 import { Stage } from './stage'
 import { type CartoucheState, TableController } from './sync'
@@ -56,6 +57,8 @@ export const WORDS: Words = {
   plays: (id) => `plays ${id}`,
   me: 'me',
   calm: 'house rules',
+  tableLimit: (n) => [`limit ${n}`, 'the whole table'],
+  nextLimit: (n) => `next limit ${n}`,
   round: (n, total) => `round ${n}/${total}`,
   ruling: (id, params, left, by) => [`rule ${id}${params.target ?? params.threshold ?? ''}`, `for all, ${by}${id === EVENT.cursed ? `, ${left} left` : ''}`],
   rulingShort: (id, params) => `tiny ${id}${params.target ?? params.threshold ?? ''}`,
@@ -66,7 +69,9 @@ export const WORDS: Words = {
   myFalls: (total) => `my falls ${total}`,
   newCard: (id) => `new ${id}`,
   marked: (who) => `marked ${who ?? 'me'}`,
-  insured: 'insured',
+  insured: (again) => (again ? 'insured again' : 'insured'),
+  bonus: (who, amount) => `bonus ${who ?? 'me'} ${amount}`,
+  next: (card) => `next ${card}`,
   discarded: (id) => `discarded ${id}`,
   drag: { double: 'Dobrar', split: 'Dividir', either: 'Dividir ou dobrar', surrender: 'Render' },
   draft: (id) => `draft ${id}`,
@@ -113,6 +118,8 @@ export interface TableSnapshot {
   dealer: (string | null)[]
   /** My Carta virada: the hole card lies frosted, for my eyes only. */
   frost: boolean
+  /** My Carta virada+: the shoe's next card, frosted on the shoe, for my eyes only. */
+  next: string | null
   /** Each joker on the table and the value its index shows: "s2:0:0=7". */
   jokers: string[]
   dealerPlate: string
@@ -163,10 +170,11 @@ export function tableOf(scene: BlackjackScene): TableSnapshot {
   const lit = w.signs.findIndex((sg, i) => i > 0 && i < LABEL.house && sg !== null && sg.on > 0)
   const mine = cards('x')
   const stake = w.cards.get(STAKE_KEY)
-  const hc = w.cards.get(dealerKey(1))
+  const hc = w.cards.get(dealerKey(1)), next = w.cards.get(NEXT_KEY)
   return {
     dealer: cards('d:').map(face),
     frost: Boolean(hc?.vis) && faceDown(hc!.q) && hc!.burn > 0,
+    next: next?.vis && faceDown(next.q) && next.burn > 0 ? next.code : null,
     jokers: cards('s').filter((x) => x.code === JOKER).map((x) => `${x.key}=${jokerValueOf(x.cell)}`),
     dealerPlate: w.signs[LABEL.house]?.sub ?? '',
     seats,
@@ -230,6 +238,7 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
   return {
     dealer: [...d.cards, ...Array.from({ length: d.hidden }, () => null)].map((x, k) => (k === 1 && frost ? null : x)),
     frost,
+    next: view.phase === 'playing' ? (you?.next_card ?? null) : null,
     jokers: view.seats.flatMap((s) => s.hands.flatMap((h, hi) => {
       if (h.surrendered) return []
       let j = 0
@@ -243,7 +252,7 @@ export function expected(view: BlackjackView, seat: number | null): TableSnapsho
       scorched: s.hands.flatMap((h, hi) => (h.cursed_at === null ? [] : [`${hi}:${h.cursed_at}`])),
       plate: plate(s),
       chaos: s.eliminated ? 0 : s.seat === me ? chaos.length : s.chaos_hand_size,
-      marks: s.seat === me ? [] : view.plays.filter((p) => p.owner === s.seat && LASTS.includes(p.id) && (p.id !== EVENT.joker || s.hands.some((h) => h.jokers_due))).map((p) => p.id),
+      marks: s.seat === me ? [] : view.plays.filter((p) => p.owner === s.seat && LASTS.includes(baseId(p.id)) && (p.id !== EVENT.joker || s.hands.some((h) => h.jokers_due))).map(playedId),
     })),
     print: printLines(view.target, view.dealer_threshold, drunk ?? null, WORDS.print),
     glass: Boolean(active(EVENT.drunk)),

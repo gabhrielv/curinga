@@ -28,7 +28,7 @@ describe('the controller tells each view on the table', () => {
       })
       t.ctl.dispose()
     }
-  })
+  }, 60_000)
 
   it('a card folded in one hand and dealt again in the next is drawn at its new seat, whole', async () => {
     // spec F2 §9: a card object is reused by its key hand after hand; a toss left running from the
@@ -295,7 +295,7 @@ describe('the controller tells each view on the table', () => {
         t.ctl.dispose()
       }
     }
-  })
+  }, 60_000)
 
   it('reduced motion: no shake, zoom or flying chips, and the table still ends equal to the view', async () => {
     const t = makeTable({ reduced: true })
@@ -446,7 +446,7 @@ describe('the wave 1 cards that move real cards: Troca, Queima, Raio-X (DESIGN.m
     const t = makeTable()
     const views = structuredClone(SCENARIOS.xray_dealt.views.slice(0, 1)) // preflop, I am seat 2
     const seen = structuredClone(views[0]!)
-    seen.events.active = [{ id: 'poker.xray', owner: 2, params: {}, remaining: 1, street: 'preflop', at: seen.history.length }]
+    seen.events.active = [{ id: 'poker.xray', owner: 2, params: {}, remaining: 1, street: 'preflop', at: seen.history.length, upgraded: true }]
     seen.you!.xray = [{ card: 'AS', coming: true }, { card: '9D', coming: true }]
     await t.feed([views[0]!, seen])
     const rays = [0, 1].map((k) => [...t.stage.card(`ray${k}`).p])

@@ -15,7 +15,7 @@ Jogar xadrez com um amigo ou contra a IA numa sala por link, com três cartas de
 
 | # | Pergunta | Decisão |
 |---|---|---|
-| 1 | Forma da IA | **3 níveis** escolhidos pelo dono: Iniciante, Clube, Forte. |
+| 1 | Forma da IA | **3 níveis** escolhidos pelo dono: Iniciante, Clube, Forte. Desde 25/12/2026 são 4: o Casual, entre os dois primeiros. |
 | 2 | Cérebro da IA | **Híbrido:** o Stockfish (binário local, subprocesso) joga as posições limpas; a **nossa IA** (minimax) joga qualquer posição com caos. |
 | 3 | Arquitetura do motor | **Um gerador só, peças por "átomos de movimento"**; a nossa IA usa o mesmo gerador. |
 | 4 | Frequência do caos | **Mais lento + abertura limpa:** sem sorteio nas 5 primeiras fronteiras, depois a rampa sobe 5% por fronteira (~6 eventos em 40 lances). |
@@ -236,7 +236,7 @@ Ficam para depois (§14). As regras aprovadas em 08/10/2026 estão no histórico
 1. **No livro:** um lance sorteado (fluxo `bots`) entre as linhas do livro que passam pela posição.
 2. **Posição limpa** (nenhum evento ativo ou anunciado, só peças comuns, sem Névoa): o **Stockfish**.
    - Subprocesso UCI no container da API, 1 thread, hash de 16 MB, cerca de 300 ms por lance.
-   - O nível usa o limitador de força dele.
+   - O nível usa o limitador de força dele, e **erra de propósito** de vez em quando (§6.3): esses lances são da nossa IA.
    - O lance volta conferido contra os lances legais.
 3. **Qualquer caos:** a **nossa IA**:
    - minimax com alpha-beta e aprofundamento progressivo, limitado por um **orçamento de posições** (o motor não lê relógio);
@@ -258,17 +258,19 @@ Ficam para depois (§14). As regras aprovadas em 08/10/2026 estão no histórico
   - O lance escolhido numa visão parcial do caos é sempre conferido contra os lances legais de verdade.
 
 ### 6.3 Níveis
-| Nível | Stockfish | Nossa IA |
-|---|---|---|
-| Iniciante | `Skill Level` 0, o mínimo | orçamento pequeno; às vezes escolhe entre os 4 melhores lances que estão a até 150 centipeões do melhor |
-| Casual (só na run solo, não aparece na sala) | `UCI_LimitStrength`, `UCI_Elo` 1320, o mínimo que ele aceita | entre o Iniciante e o Clube; às vezes escolhe um dos melhores lances em vez do melhor |
-| Clube | `UCI_LimitStrength`, `UCI_Elo` ≈ 1700 | orçamento médio |
-| Forte | `UCI_LimitStrength`, `UCI_Elo` ≈ 2100 | o maior orçamento que cabe em ~2 s no servidor |
+**A dificuldade de cada nível é uma linha de números** em `backend/app/engine/bots/chess_levels.py`, e em nenhum outro lugar (pedido do dono em 25/12/2026, que achou o Iniciante difícil demais: o Stockfish mais fraco que existe ainda joga perto de 1.320 pontos).
 
-- Os números finais saem do **script de calibração** (`backend/scripts/calibrate_chess.py`, fora do CI).
-  - Ele joga a nossa IA contra o Stockfish em posições clássicas e ajusta o orçamento até cada nível empatar com o seu par.
-  - Ele mede o tempo na máquina de produção.
-  - A diferença que sobrar no Forte fica registrada.
+| Nível | Erra de propósito | Joga fora, no máximo | Stockfish entre os erros | Nossa IA |
+|---|---|---|---|---|
+| Iniciante | 60 lances em 100 | 5 peões | 1.320, o mínimo dele | 600 posições por lance |
+| Casual | 20 em 100 | 2 peões e meio | 1.320 | 2.000 |
+| Clube | nunca | | 1.700 | 5.000 |
+| Forte | nunca | | 2.100 | 16.000, uns 2 s |
+
+- **O erro:** a sorte (fluxo `bots`) diz se o lance é um erro e quanto ele joga fora, de nada até o teto do nível; a nossa IA joga o lance mais perto disso. Vale em toda posição, com ou sem caos. Se qualquer outro lance custa mais que o teto, como não retomar uma dama, o nível joga o certo. Um erro pode deixar passar um mate. Antes de escolher, todo nível olha cada lance ao menos uma vez, por menor que seja o orçamento dele.
+- **Medido em 25/12/2026:** o Casual fica uns 230 pontos abaixo do Stockfish mais fraco (perto de 1.090), e o Iniciante uns 440 abaixo do Casual (perto de 650).
+- **Para mudar um nível:** edite a linha dele e rode `uv run python scripts/calibrate_chess.py <nível>` (cerca de um minuto, fora do CI). O script põe o nível, como ele joga no servidor, contra o de baixo, contra outro nível ou contra uma força do Stockfish, e diz quantos pontos os separam e quanto tempo leva um lance. Um teste cobra que cada nível seja pelo menos tão bom quanto o anterior em todos os números.
+- **A run solo usa os mesmos níveis** nos rivais: depois de mudar um, meça de novo as chances do xadrez dela (`scripts/run_odds.py`).
 
 ### 6.4 Onde roda
 - **Decisões dos bots:** num **pool de processos** (2 workers) criado no início da API, para os três jogos.
@@ -519,7 +521,7 @@ Cada degrau soma um momento próprio aos de baixo. Os comuns já são cheios.
 
 ## 11. Critérios de aceite da F3
 
-1. Uma sala joga xadrez até o fim, com um amigo ou com a IA nos 3 níveis, no desktop e no celular, com o caos ligado e desligado e nos 4 relógios.
+1. Uma sala joga xadrez até o fim, com um amigo ou com a IA nos 4 níveis, no desktop e no celular, com o caos ligado e desligado e nos 4 relógios.
 2. O perft bate 100% com o python-chess, e a mesma seed com o mesmo log reproduz a partida (propriedade).
 3. A Névoa só vaza o que os lances legais vazam, e nenhuma visão vaza informação oculta (adversariais).
 4. Um reinício da API não perde a partida, e o relógio retoma.

@@ -31,12 +31,12 @@ export interface Words {
   timeOut: string
   check: string
   allIn: string
-  /** Another seat's wild, on its plate ("Curinga 7♦"). */
-  wildOn(card: string): string
-  /** Another seat's Troca, on its plate ("Trocou"). */
-  swapped: string
-  /** Another seat's Mordaça, on its plate ("Travou"). */
-  locked: string
+  /** Another seat's wild, on its plate ("Curinga 7♦"), or its two ("Curingas 7♦ 2♠"). */
+  wildOn(...cards: string[]): string
+  /** Another seat's Troca, on its plate ("Trocou"; its whole hand, "Trocou todas"). */
+  swapped(all: boolean): string
+  /** Another seat's Mordaça, on its plate ("Travou"; until the hand ends, "Travou a mão"). */
+  locked(hand: boolean): string
   /** What another seat's Rede gave back, on its plate ("Rede +30"). */
   netBack(amount: string): string
   /** Another seat's Degrau at the showdown, on its plate ("Par › Dois pares"). */

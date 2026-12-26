@@ -64,6 +64,10 @@ const ALIVE = new Set<number>([GROUND.lava, GROUND.lavaNext, GROUND.iceNext])
  * a low window, as cards.css draws them). */
 export const roomBelow = (height: number, cards: boolean): number => (!cards ? 128 : height <= 760 ? 146 : 168)
 
+/** What stands around the board: the phone's table has room for none of it (its clocks are in the plates, its
+ * book opens full screen from "Jogadas"), and a match with no clock has no use for one. */
+export const furniture = (phone: boolean, clock: boolean): BakeType[] => (phone ? [] : clock ? ['book', 'clock', 'button'] : ['book'])
+
 export class ChessScene {
   readonly st: SceneState
   readonly hud: SceneHud
@@ -100,12 +104,14 @@ export class ChessScene {
   pickable: (p: ScenePiece) => boolean = () => false
 
   private readonly cards: boolean
+  private readonly clocked: boolean
 
   /** `cards`: the match has chaos cards. Mine stand in a row under my plate, where the board leaves them
-   * room, and the models they bring are baked with the pieces. */
-  constructor(hud: SceneHud, opts: { reduced: boolean; phone: boolean; cards?: boolean }) {
+   * room, and the models they bring are baked with the pieces. `clock`: somebody's time runs. */
+  constructor(hud: SceneHud, opts: { reduced: boolean; phone: boolean; cards?: boolean; clock?: boolean }) {
     this.hud = hud
     this.cards = opts.cards ?? false
+    this.clocked = opts.clock ?? true
     this.st = createState(opts.reduced, opts.phone)
     this.ink.width = 1600; this.ink.height = 2406
     this.disp.width = 1024; this.disp.height = 256
@@ -210,14 +216,10 @@ export class ChessScene {
     const st = this.st
     if (st.sprBy[elev]) { st.spr = st.sprBy[elev]!; return }
     const { piece: sc, obj } = this.bakeScale()
-    // the phone's table carries no clock, buttons or book (the clocks are in the plates, the book
-    // opens full screen from "Jogadas")
-    const phone = elev === PHONE_ELEV
     const jobs: BakeJob[] = [
-      ...(phone ? [] : [{ type: 'book', pose: 'stand', scale: obj, elev } as BakeJob, { type: 'clock', pose: 'stand', scale: obj, elev } as BakeJob]),
+      ...furniture(elev === PHONE_ELEV, this.clocked).map((t): BakeJob => ({ type: t, pose: 'stand', scale: t === 'button' ? sc : obj, elev })),
       ...STAND_TYPES.map((t): BakeJob => ({ type: t, pose: 'stand', scale: sc, elev })),
       ...STAND_TYPES.map((t): BakeJob => ({ type: t, pose: 'lie', scale: Math.round(sc * 0.67), elev })),
-      ...(phone ? [] : [{ type: 'button', pose: 'stand', scale: sc, elev } as BakeJob]),
     ]
     const baked = await bakeAll(jobs, onProgress, this.baking.signal)
     const r = this.r
@@ -1113,6 +1115,7 @@ export class ChessScene {
    * toward whoever plays next. */
   pressClock(color: Color): void {
     const st = this.st, other: Color = color === 'w' ? 'b' : 'w'
+    if (!this.clocked) { this.leanTo(other); return }
     gsap.killTweensOf(st.buttons)
     if (st.reduced) { st.buttons[color] = 0.11; st.buttons[other] = 0 }
     else {

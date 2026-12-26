@@ -3,6 +3,7 @@
  * holds or the Lava burns. */
 
 import type { ChessView } from '../../net/protocol'
+import { playedId } from '../kit/cardId'
 import { fogged } from './book'
 import type { Choice } from './cards/chooser'
 import { cardWords } from './cards/deck'
@@ -23,8 +24,9 @@ export function pieceOn(view: ChessView, name: string): { kind: string; white: b
 export interface CardMark { id: string; on: 'piece' | 'ground'; live: boolean; turns: number | null; back: string | null }
 
 export function cardMarks(view: Pick<ChessView, 'cards'>, name: string): CardMark[] {
-  const marks = view.cards.flatMap(({ id, live, turns, squares, pieces }): CardMark[] => {
-    const piece = pieces.find((p) => p.square === name), mark = { id, live, turns }
+  const marks = view.cards.flatMap((card): CardMark[] => {
+    const { live, turns, squares, pieces } = card
+    const piece = pieces.find((p) => p.square === name), mark = { id: playedId(card), live, turns }
     return piece ? [{ ...mark, on: 'piece', back: piece.back }] : squares.includes(name) ? [{ ...mark, on: 'ground', back: null }] : []
   })
   return [...marks.filter((m) => m.on === 'piece'), ...marks.filter((m) => m.on === 'ground')]

@@ -12,11 +12,12 @@ from app.engine.core.types import View
 from app.engine.run.ascension import changes
 from app.engine.run.bosses import BOSSES
 from app.engine.run.events import EVENTS
-from app.engine.run.fight import table_at
+from app.engine.run.fight import cards_in_reach, table_at
 from app.engine.run.negotiation import break_cost
-from app.engine.run.settlement import DEFEAT, settle
+from app.engine.run.settlement import DEFEAT, PAYS, defeat_costs, settle
 from app.engine.run.signed import (
     creditor_of,
+    from_the_house,
     haggled_cost,
     here,
     limit_of,
@@ -64,6 +65,7 @@ def render(run: RunState, legal: Sequence[RunAction]) -> View:
         "boss": {"id": boss.id, "game": boss.game},
         "map": [_stop(run, stop) for stop in run.stops],
         "path": list(run.path),
+        "lost": list(run.lost),
         "open": [*ways_on(run), *shortcuts(run)] if run.phase is RunPhase.MAP else [],
         "defeat": DEFEAT[run.act - 1],
         "settled": dict(run.settled),
@@ -91,11 +93,19 @@ def _stop(run: RunState, stop: Stop) -> dict[str, Any]:
         "to": list(stop.to),
         "foes": None,
         "foe_cards": 0,
+        "pays": None,  # the house's Fichas for a win, the least and the most
+        "loss": None,  # what a defeat adds to the debt
+        "soothes": soothes(run) if stop.kind == "rest" else None,
+        "asks": cards_in_reach(run, stop) if stop.kind == "boss" else None,  # cards, by the debt
     }
     if stop.kind in FIGHTS:
         # what was promised is for the next fight, not for the ones after it
         soon = stop.id in run.path or stop.id in ways_on(run) or stop.id in shortcuts(run)
-        table = table_at(run if soon else replace(run, waiting=()), stop)
+        then = run if soon else replace(run, waiting=())
+        table = table_at(then, stop)
+        if stop.kind != "boss":
+            out["pays"] = [from_the_house(run, amount) for amount in PAYS[stop.kind]]
+            out["loss"] = sum(cost["amount"] for cost in defeat_costs(then, stop))
         out["game"] = table.game
         out["foes"] = [asdict(foe) for foe in table.foes]
         out["foe_cards"] = table.foe_cards

@@ -40,6 +40,7 @@ cd backend && uv sync
 uv run pytest                                # unit + property + integration
 uv run pytest -m "rooms or slow" -n auto     # every poker room setting played to the end, bot strength (slow)
 uv run pytest -m numbers -n auto             # each deal, price and Ascensão of the solo run weighed (an hour of processor, not in CI): when one of its numbers changes
+uv run python scripts/calibrate_chess.py beginner   # after editing a chess level's line (app/engine/bots/chess_levels.py): how strong it plays now
 uv run mypy --strict app && uv run ruff check && uv run ruff format --check
 uv run lint-imports && uv run alembic check
 uv run uvicorn app.main:app --reload         # API on :8000
@@ -55,3 +56,7 @@ PW_GPU=1 npx playwright test e2e/chess.spec.ts  # the chess table in 3D on this 
 
 docker compose up --build                    # full stack on https://localhost
 ```
+
+CI on a pull request runs only the side it changes (backend or frontend). The E2E, `-m "rooms or slow"` and the rest
+run on `main` after the merge: run them here before pushing what touches them, or on the branch with
+`gh workflow run e2e.yml --ref <branch>` (and `backend.yml`), and look at `main`'s runs after merging.

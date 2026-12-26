@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 
 from app.engine.bots.chess_cards import BoardReading, table_from_view
+from app.engine.bots.chess_levels import LEVELS
 from app.engine.chess.board import kind_of, square
 from app.engine.chess.cards import CHESS_DECK, ChessCard
 from app.engine.chess.cards.ground import near
@@ -367,7 +368,7 @@ def test_the_ice_queen_takes_her_best_squares() -> None:
     before = replace(state, effects=())
     need = Ice().need(before, HE, False)
     view = R.view(before, HE)
-    reading = BoardReading(table_from_view(view, before.pos, True), "club")
+    reading = BoardReading(table_from_view(view, before.pos, True), LEVELS["club"])
     wish = Ice().reads(reading, need)
     assert ice.owner == HE and ice.squares == tuple(sorted(wish.squares)) and len(ice.squares) == 4
 
@@ -439,8 +440,11 @@ def test_no_view_shows_my_offer_or_his_cards_or_what_the_fog_hides() -> None:
     for other in (R.view(asked, HE), R.view(asked, None)):
         text = json.dumps(other)
         assert '"house"' not in text and WALL not in text and LAVA not in text
-    assert HASTE not in json.dumps(mine)
+    # the list of every card the house has is the same for everyone
+    listed = [card for group in mine["you"]["house"].pop("cards") for card in group["cards"]]
+    assert sorted(listed) == sorted(card.id for card in CHESS_DECK)
     seen = json.dumps(mine)
+    assert HASTE not in seen
     assert '"a6"' not in seen and mine["board"].count("p") == 0
     facts = R.apply(state, Action("ask_card", ME)).facts
     assert all(card.id not in repr(facts) for card in CHESS_DECK)

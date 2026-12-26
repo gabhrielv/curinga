@@ -548,6 +548,16 @@ def test_gala_and_five_upgraded() -> None:
     assert results(state) == [("five_card", 14, 300)]  # 2:1, three times over
 
 
+def test_the_view_says_which_rules_in_play_came_from_an_upgraded_card() -> None:
+    cards = (DRUNK_DEALER + "+", CURSED_CARD)
+    state = play(play(dealt("TS 9H 9D 6S 8C 8D", cards, ()), choice=15))
+    active = R.view(state, 1)["events"]["active"]
+    assert [(e["id"], e["upgraded"]) for e in active] == [
+        (DRUNK_DEALER, True),
+        (CURSED_CARD, False),
+    ]
+
+
 def test_joker_upgraded_gives_the_next_two() -> None:
     state = play(dealt("2S 9D 2D 8C", (JOKER_CARD + "+",)))
     state = act(state, "hit")

@@ -14,12 +14,15 @@ import pytest
 
 import scripts.blackjack_view_fixtures as fixtures
 from app.engine.blackjack.events import (
+    BLACKJACK_CARDS,
     BUST_INSURANCE,
     CURSED_CARD,
     DRUNK_DEALER,
     FACE_UP,
+    FIVE_CARD_RULE,
     FREE_SPLIT,
     GALA_ROUND,
+    JOKER_CARD,
     MOVING_TARGET,
     WHITE_FLAG,
 )
@@ -392,6 +395,159 @@ def _last_round(sc: Scenario) -> None:
     assert sc["views"][-1]["phase"] == "over"
 
 
+# ------------------------------------------------------------------ a run's fight
+def _account(view: View) -> dict[str, Any]:
+    account: dict[str, Any] = view["you"]["house"]
+    return account
+
+
+def _duel(sc: Scenario) -> None:
+    opens = after(sc, "start")
+    assert "bet" not in opens["you"]["legal"] and _account(opens)["why_not"] == "turn"
+    first = after(sc, "1:bet:50")  # the rival's bet is on the table before mine
+    assert first["seats"][1]["bet"] == 50 and "bet" in first["you"]["legal"]
+    offer, taken = after(sc, "0:ask_card:debt"), after(sc, "0:take_card:1")
+    assert len(_account(offer)["offer"]) == 2 and offer["you"]["legal"] == ["take_card"]
+    assert _account(offer)["debt"] == _account(first)["debt"] + 1000
+    assert len(taken["you"]["chaos_hand"]) == len(offer["you"]["chaos_hand"]) + 1
+    end = sc["views"][-1]
+    assert outcomes(sc) == ["win"]
+    assert _account(end)["steps"] == 1 and _account(end)["debt"] == _account(first)["debt"]
+
+
+def _duel_three(sc: Scenario) -> None:
+    offer, other = after(sc, "0:ask_card:debt"), after(sc, "0:swap_cards")
+    assert len(sc["views"][0]["seats"]) == 3
+    assert len(_account(offer)["offer"]) == len(_account(other)["offer"]) == 3
+    assert _account(offer)["can_swap"] and not _account(other)["can_swap"]
+    assert {o["playable"] for v in (offer, other) for o in _account(v)["offer"]} == {True, False}
+
+
+def _duel_fichas(sc: Scenario) -> None:
+    before, offer = sc["views"][-2], sc["views"][-1]
+    assert _account(before)["pay"] == ["fichas"] and _account(before)["why_not"] is None
+    assert _account(offer)["purse"] == _account(before)["purse"] - 1000
+    assert _account(offer)["debt"] == _account(before)["debt"]
+
+
+def _duel_limit(sc: Scenario) -> None:
+    said = {v["round"]: (v["target"], v["next_target"]) for v in sc["views"]}
+    assert said[1] == (21, None) and said[2][0] == 21
+    assert said[2][1] in (19, 25) and said[3] == (said[2][1], None)
+
+
+def _duel_doubles(sc: Scenario) -> None:
+    assert [(v["round"], v["min_bet"]) for v in (sc["views"][0], sc["views"][-1])] == [
+        (3, 50),
+        (4, 100),
+    ]
+
+
+def _duel_end(won: bool) -> Callable[[Scenario], None]:
+    def check(sc: Scenario) -> None:
+        end = sc["views"][-1]
+        assert end["phase"] == "over" and end["you"]["house"]["why_not"] == "turn"
+        mine, rival = (seat["chips"] for seat in end["seats"])
+        assert (mine > rival) == won and mine != rival
+
+    return check
+
+
+# ------------------------------------------------------------------ a run's improved cards
+def _plus(card_id: str, seat: int, *more: Callable[[Scenario], None]) -> Callable[[Scenario], None]:
+    """``seat`` plays the card with a "+", and every seat is told so."""
+
+    def check(sc: Scenario) -> None:
+        at = next(i for i, step in enumerate(sc["steps"]) if "play_card" in step)
+        assert sc["steps"][at].split(":")[:3] == [str(seat), "play_card", card_id + "+"]
+        view = sc["views"][at]
+        plays = view["plays"] or view["last_round"]["plays"]
+        assert [(p["id"], p["owner"], p["upgraded"]) for p in plays] == [(card_id, seat, True)]
+        for point in more:
+            point(sc)
+
+    return check
+
+
+def _pays(seat: int, *expected: tuple[str, int]) -> Callable[[Scenario], None]:
+    """The seat's hands in the round its card was played in."""
+
+    def check(sc: Scenario) -> None:
+        hands = results(sc)[3]["seats"][seat]["hands"]
+        assert [(h["outcome"], h["delta"]) for h in hands] == list(expected)
+
+    return check
+
+
+def _limit_22(sc: Scenario) -> None:
+    asked = next(v for v in sc["views"] if "play_card" in v["you"]["legal"])
+    assert asked["you"]["needs"] == [{"choice": [19, 20, 21, 22, 23, 24, 25]}]
+    played = after(sc, f"0:play_card:{MOVING_TARGET}+:choice=22")
+    assert (played["target"], played["dealer_threshold"]) == (22, 18)
+
+
+def _drunk_two_rounds(sc: Scenario) -> None:
+    left = {v["round"]: [e["remaining"] for e in v["events"]["active"]] for v in sc["views"]}
+    assert left == {3: [2], 4: [1], 5: []}
+    assert all(e["upgraded"] for v in sc["views"] for e in v["events"]["active"])
+    assert {results(sc)[r]["dealer_threshold"] for r in (3, 4)} <= {15, 18}
+
+
+def _curse_pays(seat: int) -> Callable[[Scenario], None]:
+    def check(sc: Scenario) -> None:
+        settled = results(sc)[3]["seats"]
+        assert [s["bonus"] for s in settled] == [50 if s["seat"] == seat else 0 for s in settled]
+        assert settled[seat]["delta"] == settled[seat]["hands"][0]["delta"] + 50
+
+    return check
+
+
+def _insured_twice(seat: int) -> Callable[[Scenario], None]:
+    def check(sc: Scenario) -> None:
+        steps = [s for s in sc["steps"] if s.startswith(f"{seat}:") and "bet" not in s]
+        card = f"{seat}:play_card:{BUST_INSURANCE}+"
+        saved = [f"{seat}:hit", card, f"{seat}:hit", f"{seat}:use_insurance", f"{seat}:stand"]
+        assert steps == saved
+
+    return check
+
+
+def _late_flag(seat: int) -> Callable[[Scenario], None]:
+    def check(sc: Scenario) -> None:
+        (hand,) = results(sc)[3]["seats"][seat]["hands"]
+        assert len(hand["cards"]) == 3 and hand["refund"] == 25
+
+    return check
+
+
+def _aces_draw(seat: int) -> Callable[[Scenario], None]:
+    def check(sc: Scenario) -> None:
+        hands = results(sc)[3]["seats"][seat]["hands"]
+        assert [h["cards"][0][0] for h in hands] == ["A", "A"]
+        assert all(len(h["cards"]) == 3 for h in hands)
+
+    return check
+
+
+def _next_card(sc: Scenario) -> None:
+    shown = after(sc, f"0:play_card:{FACE_UP}+")["you"]["next_card"]
+    drawn = my_seat(sc, after(sc, "0:hit"))["hands"][0]["cards"][-1]
+    assert shown is not None and shown == drawn
+    assert after(sc, "0:hit")["you"]["next_card"] is None
+
+
+def _next_card_unseen(sc: Scenario) -> None:
+    assert all(v["you"]["next_card"] is None for v in sc["views"])
+
+
+def _two_jokers(seat: int) -> Callable[[Scenario], None]:
+    def check(sc: Scenario) -> None:
+        (hand,) = results(sc)[3]["seats"][seat]["hands"]
+        assert hand["cards"][2:] == ["**", "**"] and hand["joker_values"] == [11, 5]
+
+    return check
+
+
 POINTS: dict[str, Callable[[Scenario], None]] = {
     "hit_stand_win": _hit_stand_win,
     "double_win": _double_win,
@@ -444,7 +600,43 @@ POINTS: dict[str, Callable[[Scenario], None]] = {
     "two_collective": _two_collective,
     "play_two_types": _settles(("win", 100)),
     "last_round": _last_round,
+    "duel": _duel,
+    "duel_three": _duel_three,
+    "duel_fichas": _duel_fichas,
+    "duel_limit": _duel_limit,
+    "duel_doubles": _duel_doubles,
+    "duel_won": _duel_end(True),
+    "duel_lost": _duel_end(False),
+    "plus_limit_mine": _plus(MOVING_TARGET, 0, _limit_22),
+    "plus_limit_rival": _plus(MOVING_TARGET, 1),
+    "plus_drunk_mine": _plus(DRUNK_DEALER, 0, _drunk_two_rounds),
+    "plus_drunk_rival": _plus(DRUNK_DEALER, 1, _drunk_two_rounds),
+    "plus_curse_mine": _plus(CURSED_CARD, 0, _curse_pays(0)),
+    "plus_curse_rival": _plus(CURSED_CARD, 1, _curse_pays(1)),
+    "plus_insurance_mine": _plus(BUST_INSURANCE, 0, _insured_twice(0)),
+    "plus_insurance_rival": _plus(BUST_INSURANCE, 1, _insured_twice(1)),
+    "plus_gala_mine": _plus(GALA_ROUND, 0, _pays(0, ("win", 150))),
+    "plus_gala_rival": _plus(GALA_ROUND, 1, _pays(1, ("win", 150))),
+    "plus_flag_mine": _plus(WHITE_FLAG, 0, _late_flag(0)),
+    "plus_flag_rival": _plus(WHITE_FLAG, 1, _late_flag(1)),
+    "plus_split_mine": _plus(FREE_SPLIT, 0, _aces_draw(0)),
+    "plus_split_rival": _plus(FREE_SPLIT, 1, _aces_draw(1)),
+    "plus_faceup_mine": _plus(FACE_UP, 0, _next_card),
+    "plus_faceup_rival": _plus(FACE_UP, 1, _next_card_unseen),
+    "plus_five_mine": _plus(FIVE_CARD_RULE, 0, _pays(0, ("five_card", 100))),
+    "plus_five_rival": _plus(FIVE_CARD_RULE, 1, _pays(1, ("five_card", 100))),
+    "plus_joker_mine": _plus(JOKER_CARD, 0, _two_jokers(0)),
+    "plus_joker_rival": _plus(JOKER_CARD, 1, _two_jokers(1)),
 }
+
+
+def test_every_improved_card_is_played_by_me_and_by_a_rival() -> None:
+    """The run's cards with a "+": the table is told both sides of each."""
+    step = "{seat}:play_card:{card}+"
+    for seat in (0, 1):
+        played = {s for sc in json.loads(fixtures.build()).values() for s in sc["steps"]}
+        for card in BLACKJACK_CARDS:
+            assert any(s.startswith(step.format(seat=seat, card=card.id)) for s in played), card.id
 
 
 def test_every_path_the_21_table_stages_has_a_scenario(scenarios: dict[str, Scenario]) -> None:

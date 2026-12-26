@@ -9,4 +9,6 @@ Object.defineProperty(window.navigator, 'language', { value: 'pt-BR', configurab
 void i18n.changeLanguage('pt-BR')
 // jsdom has no 2D canvas; say so quietly instead of logging "not implemented" (no particles in tests).
 HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext
+// nor does it decode pictures
+HTMLImageElement.prototype.decode ??= () => Promise.resolve()
 afterEach(() => cleanup())

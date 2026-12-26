@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { BevelButton } from '../../design/BevelButton'
 import type { ActionPayload, BlackjackView } from '../../net/protocol'
 import { EVENT } from './scene/model'
-import { baseId, whyNot } from './scene/why'
+import { baseId } from '../kit/cardId'
+import { improvement, named } from '../kit/cardWords'
+import { whyNot } from './scene/why'
 import { cardKey } from './words'
 
 /**
@@ -26,13 +28,13 @@ export function ChaosHand({ view, send }: { view: BlackjackView; send: (action: 
       <h3 className="text-sm font-bold">{t(discarding ? 'blackjack.discardTitle' : 'blackjack.chaosHand')}</h3>
       <ul className="mt-1 grid gap-2 sm:grid-cols-2">
         {you.chaos_hand.map((id, index) => {
-          const name = t(`${cardKey('face', id)}.name`), why = whyNot(view, index), needs = you.needs[index]
+          const name = named(t(`${cardKey('face', id)}.name`), id), better = improvement(t, id), why = whyNot(view, index), needs = you.needs[index]
           const inBar = baseId(id) === EVENT.insurance
           const which = asking?.index === index && asking.held === held && why === null ? needs?.hand : undefined
           return (
             <li key={`${id}-${index}`} aria-label={name} className="flex flex-col gap-1.5 rounded-lg border border-chaos-mint bg-chaos-ink p-2.5 text-chaos-text">
               <b className="font-display font-normal text-chaos-mint">{name}</b>
-              <p className="text-sm">{t(cardKey('rule', id))}</p>
+              <p className="text-sm">{t(cardKey('rule', id))} {better && <b className="text-chaos-mint">{better}</b>}</p>
               {discarding ? (index < you.chaos_hand.length - 1 && (
                 <BevelButton size="sm" variant="danger" className="self-start" onClick={() => send({ kind: 'discard_card', index })}>{t('blackjack.discard')}</BevelButton>
               )) : why !== null ? <p className="text-xs">{t(`blackjack.table.why.${why}`, { target: view.target })}</p>

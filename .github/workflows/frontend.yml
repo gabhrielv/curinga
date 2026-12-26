@@ -11,7 +11,27 @@ permissions:
   contents: read
 
 jobs:
+  # On a pull request the frontend's checks run only when it changes the frontend. On main they always run.
+  changed:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      here: ${{ steps.diff.outputs.here }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2 # the pull request merged into main, and main
+          persist-credentials: false
+      - id: diff
+        run: |
+          files=$(git diff --name-only HEAD^1 HEAD)
+          if grep -qE '^(frontend/|\.github/workflows/frontend\.yml$)' <<< "$files"; then echo "here=true"; else echo "here=false"; fi >> "$GITHUB_OUTPUT"
+
+  # A skipped job counts as passed for the branch's protection. If the diff itself fails, everything runs.
   checks:
+    needs: changed
+    if: ${{ !cancelled() && needs.changed.outputs.here != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

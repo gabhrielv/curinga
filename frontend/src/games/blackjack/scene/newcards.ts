@@ -7,7 +7,7 @@ import { sample, sound } from '../../kit/audio'
 import { burst } from '../../kit/scene/effects'
 import { STAGE_W } from './hand'
 import { CARD_W, PX } from './layout'
-import { cardOf, chaosKey, downQ, pickPose, shoeTop } from './place'
+import { cardOf, chaosKey, downQ, pickPose, SHOE_YAW, shoeTop } from './place'
 import type { Stage } from './stage'
 
 /** The seats that got a card between two views, in the order of play: what a seat holds now, over what
@@ -34,7 +34,7 @@ async function toSeat(st: Stage, seat: number): Promise<void> {
   const c = st.c, w = st.w, place = c.placeOf(seat), g = c.places[place], s = st.model.seats[place]!
   if (!g) return
   const o = st.temp('blackjack.moving_target')
-  Object.assign(o, { p: shoeTop(c), q: downQ(-0.32), s: 0.7, vis: true })
+  Object.assign(o, { p: shoeTop(c), q: downQ(SHOE_YAW), s: 0.7, vis: true })
   st.beat('newCard', { text: `s${seat}` })
   const at = g.tag
   await st.done(st.moveCard(o, { p: [at[0], 0.06, at[1]], q: downQ(0), s: 0.5, light: 0 }, { dur: 0.45, arc: 0.6, spin: 1.5, onStart: () => { if (!st.fast) sample('card-slide', 0.35) } }))
@@ -51,7 +51,7 @@ async function toMe(st: Stage, seat: number, id: string): Promise<void> {
   Object.assign(st.t, { open: false, picked: null, ask: null })
   m.myChaos.push(id)
   const o = cardOf(w, key, id, true)
-  Object.assign(o, { p: shoeTop(c), q: downQ(-0.32), s: 0.7, vis: true })
+  Object.assign(o, { p: shoeTop(c), q: downQ(SHOE_YAW), s: 0.7, vis: true })
   const pose = pickPose(c)
   st.beat('newCard', { text: `s${seat}`, cards: [id], sig: true })
   st.relayout(0.3, new Set([key]))

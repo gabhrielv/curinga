@@ -122,6 +122,7 @@ def test_the_cursed_card_position_stays_secret_until_dealt() -> None:
         "params": {},
         "owner": None,
         "remaining": 3,
+        "upgraded": False,
     }
     assert "offset" not in json.dumps(view)
 

@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BlackjackView } from '../../net/protocol'
+import { playedId } from '../kit/cardId'
+import { named } from '../kit/cardWords'
 import { cardKey, makeWords } from './words'
 
 /** This round's chaos cards on the desktop table, in the order played: who, on which hand, what it does.
@@ -13,11 +15,11 @@ export function RoundPlays({ view, names }: { view: BlackjackView; names: string
   return (
     <ul aria-label={t('blackjack.plays')} className="flex flex-col items-center gap-1 text-center text-xs text-chaos-text">
       {plays.map((p, i) => {
-        const who = `${t(`${cardKey('face', p.id)}.name`)} · ${p.owner === view.you?.seat ? words.me : names[p.owner] ?? '?'}`
+        const who = `${named(t(`${cardKey('face', p.id)}.name`), playedId(p))} · ${p.owner === view.you?.seat ? words.me : names[p.owner] ?? '?'}`
         const split = p.hand !== null && (view.seats[p.owner]?.hands.length ?? 0) > 1
         return (
           <li key={i} aria-label={who} className="rounded-full border border-chaos-mint/60 bg-chaos-ink px-4 py-1">
-            <b className="text-chaos-mint">{who}</b>{split && ` · ${t('blackjack.table.hand', { n: p.hand! + 1 })}`}: {words.does(p.id, p.params)}
+            <b className="text-chaos-mint">{who}</b>{split && ` · ${t('blackjack.table.hand', { n: p.hand! + 1 })}`}: {words.does(playedId(p), p.params)}
           </li>
         )
       })}

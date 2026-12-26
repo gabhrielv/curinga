@@ -1,8 +1,12 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ReactElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setUserReducedMotion } from '../../design/motion'
 import type { BlackjackView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
+import { story } from '../../run/dev/stories'
 import { BlackjackEngineTable } from './BlackjackEngineTable'
 import { BlackjackScene } from './scene/BlackjackScene'
 import { hand, SCENARIOS, type ScenarioName, tableView } from './scene/harness'
@@ -11,13 +15,19 @@ import { TableController } from './scene/sync'
 
 // The table on the kit's stand-in renderer: the real scene and controller, nothing drawn. These tests
 // are about the HUD over the canvas, what the table sends, and what it asks of the scene.
-const h = vi.hoisted(() => ({ noGL: false, reduced: true }))
+const h = vi.hoisted(() => {
+  const paint = vi.fn(async () => ({}))
+  /** `art`: how the sheet of cards was asked for, each time. */
+  return { noGL: false, reduced: true, paint, art: (): unknown[] => paint.mock.calls.map((call: unknown[]) => call[1]) }
+})
+vi.mock('../kit/render/art', async (orig) => ({ ...(await orig<typeof import('../kit/render/art')>()), paintArt: h.paint }))
 vi.mock('../kit/render/Renderer', async () => {
   const { StubRenderer } = await import('../kit/scene/standin')
   return {
     TableRenderer: class extends StubRenderer {
-      constructor() { super(); if (h.noGL) throw new Error('no WebGL 2') }
-      init() { return Promise.resolve() }
+      art: () => Promise<unknown>
+      constructor(_: HTMLCanvasElement, opts: { art: () => Promise<unknown> }) { super(); this.art = opts.art; if (h.noGL) throw new Error('no WebGL 2') }
+      async init() { await this.art() }
       setLight() {}
     },
   }
@@ -46,13 +56,13 @@ afterEach(() => {
 })
 
 type Props = Partial<Parameters<typeof BlackjackEngineTable>[0]>
-/** The table with its engine ready and the view on it. */
-async function table(view: BlackjackView, props: Props = {}) {
+/** The table with its engine ready and the view on it; `wrap`: what it needs around it. */
+async function table(view: BlackjackView, { wrap = (node) => node, ...props }: Props & { wrap?: (node: ReactElement) => ReactElement } = {}) {
   const onAction = vi.fn()
-  const r = render(<BlackjackEngineTable view={view} names={NAMES} onAction={onAction} {...props} />)
+  const r = render(wrap(<BlackjackEngineTable view={view} names={NAMES} onAction={onAction} {...props} />))
   await screen.findByRole('region', { name: 'Mesa de 21' })
   await vi.waitFor(() => expect(sceneOf()?.table).toBeTruthy())
-  const rerender = (v: BlackjackView, p: Props = {}) => r.rerender(<BlackjackEngineTable view={v} names={NAMES} onAction={onAction} {...props} {...p} />)
+  const rerender = (v: BlackjackView, p: Props = {}) => r.rerender(wrap(<BlackjackEngineTable view={v} names={NAMES} onAction={onAction} {...props} {...p} />))
   return { ...r, onAction, rerender }
 }
 const bar = () => within(screen.getByRole('group', { name: 'Suas ações' }))
@@ -446,6 +456,22 @@ describe('BlackjackEngineTable: my chaos cards', () => {
     expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0, choice: 15 })
   })
 
+  it("a run's improved card reads with its plus, and what the improvement does after its rule", async () => {
+    await table(at('plus_gala_mine', 2))
+    const panel = await read(0, 'Rodada de gala+')
+    expect(panel).toHaveTextContent('Se a mão escolhida vencer, paga 2 para 1. Melhorada: paga 3 para 1.')
+    expect(within(panel).getByText('Melhorada: paga 3 para 1.')).toHaveClass('bj-read-up')
+  })
+
+  it("the Limite móvel+ has a plate for each of its seven limits: the number, named whole", async () => {
+    const { onAction } = await table(at('plus_limit_mine', 2))
+    const panel = await read(0, 'Limite móvel+'), plates = within(panel).getAllByRole('button')
+    expect(plates.map((b) => b.textContent)).toEqual(['19', '20', '21', '22', '23', '24', '25', 'Guardar'])
+    expect(plates[4]).toHaveAccessibleName('Limite 23')
+    await userEvent.click(plates[4]!)
+    expect(onAction).toHaveBeenCalledWith({ kind: 'play_card', index: 0, choice: 23 })
+  })
+
   it('with two hands that can take it, it asks which: a plate or the hand on the felt answers', async () => {
     const view = at('gala_split_choice', 10), totals = view.seats[2]!.hands.map((x) => x.total)
     const first = await table(view)
@@ -609,6 +635,32 @@ describe('BlackjackEngineTable: the cards in play', () => {
     expect(sceneOf()!.world.cards.has(READ_KEY)).toBe(false)
   })
 
+  it("reads a run's improved cards in play as what they are: the table's rule, a rival's mark", async () => {
+    const drunk = await table(at('plus_drunk_rival', 4))
+    await vi.waitFor(() => expect(cartouche()).toHaveTextContent('Dealer bêbado+'))
+    expect(cartouche()).toHaveTextContent('2 rodadas · A Rocha')
+    await userEvent.click(await screen.findByRole('button', { name: 'Ler a regra em jogo' }))
+    expect(panel()).toHaveAccessibleName('Dealer bêbado+')
+    expect(panel()).toHaveTextContent('Melhorada: vale nesta rodada e na seguinte.')
+    expect(sceneOf()!.world.cards.get(READ_KEY)?.code).toBe('blackjack.drunk_dealer+')
+    drunk.unmount()
+    await table(at('plus_gala_rival', 4))
+    const tag = await target('seat-1')
+    expect(tag).toHaveAccessibleName('A Rocha: ler Rodada de gala+')
+    await userEvent.click(tag)
+    expect(panel()).toHaveAccessibleName('Rodada de gala+')
+    expect(panel()).toHaveTextContent('Melhorada: paga 3 para 1.')
+  })
+
+  it("draws the improved cards' faces in a run's fight only", async () => {
+    const fight = { view: story('elite')[0]!, onLeave: vi.fn() }
+    const inRun = await table(at('plus_gala_mine', 2), { run: fight })
+    expect(h.art().at(-1)).toMatchObject({ plus: true })
+    inRun.unmount()
+    await table(at('gala_win', 6))
+    expect(h.art().at(-1)).toMatchObject({ plus: false })
+  })
+
   it('with none on, there is no rule to read', async () => {
     await table(at('gala_win', 8))
     expect(screen.queryByRole('button', { name: 'Ler a regra em jogo' })).toBeNull()
@@ -665,5 +717,108 @@ describe('BlackjackEngineTable: the cards in play', () => {
     expect(await target('chaos-0')).toBeInTheDocument()
     rerender(at('deal_round_2', 12))
     await vi.waitFor(() => expect(screen.getByTestId('key-target-chaos-hand')).toBeInTheDocument())
+  })
+})
+
+describe("BlackjackEngineTable: a run's fight", () => {
+  const run = { view: story('elite')[0]!, onLeave: vi.fn() }
+  const pause = () => screen.findByRole('button', { name: 'Pausar e ver a conta' })
+  const slip = () => screen.findByRole('dialog', { name: 'Você deve à Casa' })
+  beforeEach(() => setUserReducedMotion(true))
+  afterEach(() => setUserReducedMotion(null))
+  const fight = (view: BlackjackView, props: Props = {}) => {
+    const client = new QueryClient()
+    return table(view, { run, wrap: (node) => <QueryClientProvider client={client}>{node}</QueryClientProvider>, ...props })
+  }
+
+  it('has the seal and nothing of the room: no pause, no rematch, no lobby', async () => {
+    await fight(at('duel', 2))
+    expect(await pause()).toBeInTheDocument()
+    expect(document.querySelectorAll('.bj-corner button')).toHaveLength(1)
+  })
+
+  it('a table of a room never shows it, whatever it plays', async () => {
+    await table(at('hit_stand_win', 8))
+    expect(screen.queryByRole('button', { name: 'Pausar e ver a conta' })).toBeNull()
+    expect(document.querySelector('.house-strip')).toBeNull()
+  })
+
+  it('the seal stops the table: nothing under the paper takes a tap or a key, and Continuar gives it back', async () => {
+    const { onAction } = await fight(at('duel', 2))
+    await vi.waitFor(() => expect(bar().getByRole('button', { name: 'Pedir' })).toBeEnabled())
+    fireEvent.click(await pause())
+    const paper = await slip()
+    expect(document.querySelector('.bj-bar')!.closest('[inert]')).not.toBeNull()
+    fireEvent.keyDown(window, { key: 'h' })
+    expect(onAction).not.toHaveBeenCalled()
+    fireEvent.click(within(paper).getByRole('button', { name: 'Continuar' }))
+    await vi.waitFor(() => expect(document.querySelector('.bj-bar')!.closest('[inert]')).toBeNull())
+    fireEvent.keyDown(window, { key: 'h' })
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: 'hit' })
+  })
+
+  it('asks from the slip, then the table goes on to the offer; the card I keep is dealt to my hand', async () => {
+    const { onAction, rerender } = await fight(at('duel', 2))
+    await vi.waitFor(() => expect(bar().getByRole('button', { name: 'Pedir' })).toBeEnabled())
+    fireEvent.click(await pause())
+    fireEvent.click(within(await slip()).getByRole('button', { name: 'Pedir carta 1.000' }))
+    expect(onAction).toHaveBeenCalledExactlyOnceWith({ kind: 'ask_card', pay: 'debt' })
+    rerender(at('duel', 3))
+    const offer = await screen.findByRole('region', { name: 'A casa oferece' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(offer).toHaveTextContent('Rende a mão com as 2 primeiras cartas')
+    // the bar steps back: only the offer is mine to answer
+    expect(bar().getByRole('button', { name: 'Pedir' })).toBeDisabled()
+    fireEvent.click(within(offer).getByRole('button', { name: 'Ficar com Bandeira branca' }))
+    expect(onAction).toHaveBeenLastCalledWith({ kind: 'take_card', index: 1 })
+    rerender(at('duel', 4))
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'A casa oferece' })).toBeNull())
+    await vi.waitFor(() => expect(sceneOf()!.world.cards.has(chaosKey(0))).toBe(true))
+  })
+
+  it('an offer steps aside while I read a card of mine', async () => {
+    const view = at('duel', 3)
+    await fight(withYou(view, { chaos_hand: ['blackjack.joker'], needs: [{}] }))
+    await screen.findByRole('region', { name: 'A casa oferece' })
+    fireEvent.click(await target('chaos-hand'))
+    await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'A casa oferece' })).toBeNull())
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(await screen.findByRole('region', { name: 'A casa oferece' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('says to see my cards first while bets are open', async () => {
+    await fight(at('duel', 1))
+    fireEvent.click(await pause())
+    expect(within(await slip()).getByRole('button', { name: 'Peça depois de ver as suas cartas' })).toBeDisabled()
+  })
+
+  it("says the rival's bet on their place before I make mine", async () => {
+    await fight(at('duel', 1))
+    const { world, layout } = sceneOf()!
+    await vi.waitFor(() => expect(world.signs[layout!.placeOf(1)]!.sub).toMatch(/50$/))
+    expect(world.signs[layout!.placeOf(1)]!.sub).not.toMatch(/950/)
+    expect(circle()).toBe(0)
+    expect(bar().getByRole('button', { name: 'Apostar' })).toBeInTheDocument()
+  })
+
+  it('says the announced limit a round before, and then that it holds for the table', async () => {
+    const { rerender } = await fight(at('duel_limit', 5))
+    await vi.waitFor(() => expect(cartouche()).toHaveTextContent('Rodada 2 de 10Próxima rodada: limite 19'))
+    rerender(at('duel_limit', 8))
+    await vi.waitFor(() => expect(cartouche()).toHaveTextContent('Limite 19Vale para a mesa toda nesta rodada'), { timeout: 3000 })
+  })
+
+  it("says the minimum bet of the round, doubled by the boss's rule", async () => {
+    await fight(at('duel_doubles', -1))
+    await vi.waitFor(() => expect(document.querySelector('.bj-pot')).toHaveTextContent('mín. 100'))
+  })
+
+  it('at the end the bar is the way back to the account, and the seal is gone', async () => {
+    const onLeave = vi.fn()
+    await fight(at('duel_won', -1), { leave: { label: 'Ver a conta', onLeave } })
+    fireEvent.click(await bar().findByRole('button', { name: 'Ver a conta' }))
+    expect(onLeave).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Pausar e ver a conta' })).toBeNull()
   })
 })

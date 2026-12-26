@@ -27,8 +27,7 @@ from hypothesis import strategies as st
 
 from app.engine.blackjack.events import BLACKJACK_CARDS
 from app.engine.blackjack.state import Phase as BlackjackPhase
-from app.engine.bots import chess as chess_bot
-from app.engine.bots import chess_cards
+from app.engine.bots.chess_levels import LEVELS
 from app.engine.chess.board import BLACK, WHITE, kind_of
 from app.engine.chess.cards import CHESS_DECK
 from app.engine.chess.movegen import in_check
@@ -61,8 +60,7 @@ SEAT_KINDS = ("person", "keeper", "bot", "takeover")
 CHESS_SEAT_KINDS = ("person", "keeper", "bot", "leaves")
 MAX_ACTIONS = 40_000
 # The chess bot's levels differ by their search budget; a few dozen positions keep 24 settings fast.
-TINY_LEVELS = {name: replace(level, budget=40) for name, level in chess_bot.LEVELS.items()}
-TINY_CARDS = dict.fromkeys(chess_cards.CARD_BUDGET, 400)
+TINY_LEVELS = {n: replace(level, budget=40, card_budget=400) for n, level in LEVELS.items()}
 CHESS_SECRETS = frozenset(
     {"rng", "key", "buffer", "counter", "seed", "chaos_rng", "draft_rng", "deal_rng"}
 )
@@ -479,10 +477,14 @@ def test_every_wave1_poker_card_is_dealt_and_played_in_the_rooms() -> None:
     assert WAVE1_POKER.issubset(played), WAVE1_POKER - played
 
 
+def shorten(patch: pytest.MonkeyPatch) -> None:
+    for name, level in TINY_LEVELS.items():
+        patch.setitem(LEVELS, name, level)
+
+
 @pytest.fixture
 def quick_ai(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(chess_bot, "LEVELS", TINY_LEVELS)
-    monkeypatch.setattr(chess_cards, "CARD_BUDGET", TINY_CARDS)
+    shorten(monkeypatch)
 
 
 @pytest.mark.rooms  # 24 settings, each against the AI and between two people
@@ -534,6 +536,5 @@ def test_any_chess_room_with_any_seed_plays_to_the_end(
 ) -> None:
     rooms = list(chess_rooms())
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(chess_bot, "LEVELS", TINY_LEVELS)
-        patch.setattr(chess_cards, "CARD_BUDGET", TINY_CARDS)
+        shorten(patch)
         play_room(CHESS, rooms[index % len(rooms)], seed, random.Random(choices))

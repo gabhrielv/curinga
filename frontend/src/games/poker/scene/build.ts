@@ -136,8 +136,8 @@ export function buildDraws(w: World, cam: CameraLike, size: ViewSize, lampPos: V
     D('whisky', [{ p: [sr[0], sr[1] + 0.01, sr[2]] }])
     D('ice', [{ p: [sr[0] - 0.06, sr[1] + 0.33, sr[2] + 0.04], q: Q.euler(0.25, 0.5, 0.18) }, { p: [sr[0] + 0.08, sr[1] + 0.31, sr[2] - 0.06], q: Q.euler(-0.2, 1.1, 0.35) }])
   } else w.cigarTip = null
-  const lp = w.loupe
-  if (lp.vis > 0.01) D('loupe', [{ p: lp.p, q: lp.q, s: lp.vis }])
+  const loupes = [{ ...w.loupe, size: 1 }, w.peek].filter((l) => l.vis > 0.01)
+  if (loupes.length) D('loupe', loupes.map((l) => ({ p: l.p, q: l.q, s: l.vis * l.size })))
   // the wave 1 objects: the Rede's nets and the Degrau's steps by their owners, the Mordaça's ribbon round the
   // pot, each growing from nothing as it comes in (the mockup's)
   for (const kind of ['net', 'step'] as const) D(kind, w.objects.filter((o) => o.kind === kind && o.vis > 0.01).map((o) => ({ p: o.p, q: o.q, s: o.s * Math.min(1, o.vis) })))
@@ -163,10 +163,10 @@ export function buildDraws(w: World, cam: CameraLike, size: ViewSize, lampPos: V
   // glass last
   if (!w.phone) D('tumbler', [{ p: [sr[0], sr[1] + 0.01, sr[2]] }], { glass: true })
   if (hgDraw) D('hgGlass', [hgDraw], { glass: true })
-  if (lp.vis > 0.01) {
+  for (const lp of loupes) {
     const sx = size.w / 2 + (lp.p[0] - cam.cx) * cam.scale
     const sy = size.h / 2 - (lp.p[2] * Math.sin((w.elev * Math.PI) / 180) + (lp.p[1] + 0.04) * Math.cos((w.elev * Math.PI) / 180) - cam.cy) * cam.scale
-    draws.push({ mesh: 'lens', items: [{ p: lp.p, q: lp.q, s: lp.vis }], glass: true, lensC: [sx / size.w, 1 - sy / size.h], lensK: lp.lens })
+    draws.push({ mesh: 'lens', items: [{ p: lp.p, q: lp.q, s: lp.vis * lp.size }], glass: true, lensC: [sx / size.w, 1 - sy / size.h], lensK: lp.lens })
   }
   return draws
 }

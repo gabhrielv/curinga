@@ -18,7 +18,7 @@ function full(n: number, large: boolean, shown: boolean, deciding: number, three
   const pot = large ? Math.round(total * 0.3) : 900
   const small = large ? 400 : 2000
   const seats: SeatModel[] = Array.from({ length: n }, (_, place) => ({
-    seat: place, place, name: `Seat ${place}`, bet: bets[place]!, folded: false, eliminated: false, wild: null, chaos: 2,
+    seat: place, place, name: `Seat ${place}`, bet: bets[place]!, folded: false, eliminated: false, wilds: [], chaos: 2,
     cards: place === 0 ? ['AS', 'KD', 'QC'].slice(0, threeMine ? 3 : 2) : Array.from({ length: place % 2 ? 3 : 2 }, (_, k) => (shown ? ['7H', '7S', '2D'][k]! : null)),
     shown: shown && place !== 0, chips: small,
   }))
@@ -26,12 +26,13 @@ function full(n: number, large: boolean, shown: boolean, deciding: number, three
   seats[Math.min(2, n - 1)]!.chips += Math.max(0, rest)
   return {
     n, me: 0, seats, board: moved && !shown ? BOARD.slice(0, 3) : BOARD, inverted: false, pot, button: 0, sb: 1 % n, bb: 2 % n,
-    active: FAN, myChaos: threeMine ? ['poker.spy_card'] : ['poker.spy_card', 'poker.three_cards'], deciding, spied: null, spiedSeats: [], hand: 7,
+    active: FAN, myChaos: threeMine ? ['poker.spy_card'] : ['poker.spy_card', 'poker.three_cards'], deciding, spied: null, spiedSeats: [], peeked: null, hand: 7,
     // `moved`: on the flop, two Trocas and three Queimas in the pile and a Raio-X+'s two cards half out of the box,
     // the Mordaça's ribbon on the pot, and a Rede and a Degrau by every seat; at a showdown (`shown`) the board
     // is out and the ribbon gone (the Raio-X's card was dealt, the cap ended with the betting), the rest stays
     pile: moved ? [{ singed: false }, { singed: true }, { singed: false }, { singed: true }, { singed: true }] : [],
-    halfOut: moved && !shown ? ['JH', 'QS'] : [],
+    // two of them only in a run (a Raio-X+, a Três cartas+), whose tables have three seats at most
+    halfOut: moved && !shown ? ['JH', 'QS'].slice(0, n <= 3 ? 2 : 1) : [],
     ribbon: moved && !shown,
     objects: moved ? seats.flatMap((s) => [{ kind: 'net' as const, place: s.place }, { kind: 'step' as const, place: s.place }]) : [],
   }

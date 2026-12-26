@@ -10,18 +10,19 @@ import { sample, sound } from '../../kit/audio'
 import { lerp, Q, type Vec3 } from '../../kit/render/math'
 import { burst, flyChips, rnd, shake } from '../../kit/scene/effects'
 import { freeSpot } from './fit'
-import { activePose, boardPose, boxTop, claim, downQ, dropChaosWords, halfOutPose, objectPose, PILE_ASKEW, pilePose, ribbonPose, seatCardPose, setFace, yawQ } from './place'
+import { activePose, boardPose, boxTop, chaosHandPose, claim, downQ, dropChaosWords, halfOutPose, loupeOver, objectPose, peekPose, PILE_ASKEW, pilePose, ribbonPose, seatCardPose, setChaosFace, setFace, yawQ } from './place'
 import type { Stage } from './stage'
 import { type Beat, type CardObj, liftZ, type Mark, type StampObj, type StoodObj } from '../../kit/scene/world'
 
 const PI = Math.PI
 
-/** A card played by the seat at `place` (null: nobody's) lands in the fan, `slot` its place there. */
+/** A card played by the seat at `place` (null: nobody's) lands in the fan, `slot` its place there; `id` as
+ * its owner held it ("poker.swap+" improved). */
 export async function reveal(st: Stage, id: string, place: number | null, slot: number): Promise<void> {
   const w = st.w
   const pose = activePose(w, slot)
   const c = claim(st.card(`x${slot}`))
-  setFace(c, id === 'poker.wild_card' ? 'joker' : id, true)
+  setChaosFace(c, id, true)
   Object.assign(c, { alpha: 1, burn: 0, gold: 0, light: 0.3, s: 0.85, mint: 0.9 })
   let from: Vec3
   const mine = place === 0 && w.me !== null
@@ -55,9 +56,12 @@ export async function reveal(st: Stage, id: string, place: number | null, slot: 
   await st.done(tl)
 }
 
-/** Three cards for a seat: the third comes off the deck while the other two make room. */
-export async function dealExtra(st: Stage, place: number, seat: number, faces: (string | null)[], mine: boolean): Promise<void> {
+/** Three cards for a seat: the third comes off the deck while the other two make room. It is the one half out
+ * of the box when there is one: `kept` of the two of my Três cartas+, or the card a Raio-X showed. A Três
+ * cartas+ (`left`) leaves the other one, face down, on the pile. */
+export async function dealExtra(st: Stage, place: number, seat: number, faces: (string | null)[], mine: boolean, { kept = 0, left = false } = {}): Promise<void> {
   const w = st.w
+  const out = halfOut(st), from = out[kept]
   const tl = gsap.timeline()
   faces.forEach((code, k) => {
     const c = st.card(`s${seat}:${k}`)
@@ -65,10 +69,17 @@ export async function dealExtra(st: Stage, place: number, seat: number, faces: (
     if (k < faces.length - 1) { tl.add(st.moveCard(c, pose, { dur: 0.3, arc: 0.05 }), 0); return }
     claim(c)
     setFace(c, code)
-    c.p = [w.fixed.box[0], 0.24, w.fixed.box[1]]; c.q = downQ(0.1); c.s = 1; c.vis = true; c.alpha = 1; c.mint = 0.6
+    c.p = from ? [...from.p] : [w.fixed.box[0], 0.24, w.fixed.box[1]]; c.q = downQ(0.1); c.s = 1; c.vis = true; c.alpha = 1; c.burn = 0; c.mint = 0.6
+    if (from) claim(from).vis = false
     tl.add(st.moveCard(c, pose, { dur: 0.42, arc: 0.4, onStart: () => sample('card-slide', 0.5) }), 0.15)
     tl.to(c, { mint: 0, duration: 1.0 }, 1.0)
   })
+  if (left) {
+    const k = pileTop(st), gone = claim(st.card(`pile${k}`)), other = out[1 - kept]
+    if (other) { takeOver(gone, other); gone.burn = 0; gone.mint = 0 }
+    else { setFace(gone, null); Object.assign(gone, { p: boxTop(w), q: downQ(0), s: 1, vis: true, alpha: 1, burn: 0, mint: 0 }) }
+    toPile(st, tl, gone, k, 0.25)
+  }
   await st.done(tl)
 }
 
@@ -86,15 +97,14 @@ export async function invertBoard(st: Stage, board: number): Promise<void> {
   await st.done(tl)
 }
 
-/** The Espiã: the loupe slides to the target's spied card, which slides out beside its partner (both
- * face down) and turns up under the glass for the spy only (`face`: what I see, or null). */
-export async function spyOn(st: Stage, targetPlace: number, targetSeat: number, index: number, count: number, face: string | null): Promise<void> {
+/** The Espiã: the loupe slides to the target's cards, which slide apart (face down); the ones it looks at
+ * (`seen`: their places in the hand, two of them with an Espiã+) turn up under the glass for the spy only
+ * (`faces`: what I see of the hand, or null). */
+export async function spyOn(st: Stage, targetPlace: number, targetSeat: number, seen: number[], faces: (string | null)[]): Promise<void> {
   const w = st.w, lp = w.loupe
-  const c = st.card(`s${targetSeat}:${index}`)
   const g = w.geo[targetPlace]
   if (!lp.vis && g) { lp.vis = 1; lp.p = [g.sign[0] * 0.6, 0.26, g.sign[1] * 0.6] }
-  const shown = seatCardPose(w, targetPlace, index, count, true, false)
-  const to: Vec3 = [shown.p[0], 0.32, shown.p[2]]
+  const to = loupeOver(w, targetPlace, seen, faces.length)
   const from: Vec3 = [...lp.p]
   const s = { u: 0 }
   await st.done(gsap.to(s, {
@@ -103,21 +113,79 @@ export async function spyOn(st: Stage, targetPlace: number, targetSeat: number, 
   }))
   lp.lens = 1.6
   sound('lens')
-  // the partner cards move aside too (still face down), so none lies on another
-  for (let k = 0; k < count; k++) {
-    if (k === index) continue
-    const o = st.card(`s${targetSeat}:${k}`), op = seatCardPose(w, targetPlace, k, count, true, false)
-    st.moveCard(o, { p: [op.p[0], 0.006, op.p[2]], q: o.q, s: o.s }, { dur: 0.35, arc: 0.05 })
-  }
-  if (face) {
+  await Promise.all(faces.map(async (face, k) => {
+    const c = st.card(`s${targetSeat}:${k}`), apart = seatCardPose(w, targetPlace, k, faces.length, true, false)
+    // the partner cards move aside too (still face down), so none lies on another
+    if (!face || !seen.includes(k)) { await st.done(st.moveCard(c, { p: [apart.p[0], 0.006, apart.p[2]], q: c.q, s: c.s }, { dur: 0.35, arc: 0.05 })); return }
     setFace(c, face)
-    await st.done(st.moveCard(c, { p: [shown.p[0], 0.012, shown.p[2]], q: yawQ(0), s: c.s }, { dur: 0.4, arc: 0.1 }))
+    await st.done(st.moveCard(c, { p: [apart.p[0], 0.012, apart.p[2]], q: yawQ(0), s: c.s }, { dur: 0.4, arc: 0.1 }))
     c.mint = 0.5
-  } else await st.done(st.moveCard(c, { p: [shown.p[0], 0.006, shown.p[2]], q: c.q, s: c.s }, { dur: 0.35, arc: 0.05 }))
+  }))
 }
 
-/** The Coringa: mine burns into the joker in mint fire; another seat's flashes and its plate names it. */
-export async function wildReveal(st: Stage, boardIndex: number, mine: boolean, place: number | null, code: string): Promise<void> {
+/** A run's boss looks at a card of mine: their loupe leaves their plate and stays over it. */
+export async function peekAt(st: Stage, place: number, index: number, count: number): Promise<void> {
+  const w = st.w, lp = w.peek, g = w.geo[place]
+  const to = peekPose(w, index, count)
+  const from: Vec3 = g ? [g.sign[0], 0.5, g.sign[1]] : [...to.p]
+  Object.assign(lp, { p: [...from], q: to.q, vis: 0, lens: 1, size: to.s })
+  const s = { u: 0 }
+  const tl = gsap.timeline()
+  tl.to(lp, { vis: 1, duration: 0.25, ease: 'back.out(1.6)' }, 0)
+  tl.to(s, {
+    u: 1, duration: 0.85, ease: 'power2.inOut',
+    onUpdate: () => { lp.p = [lerp(from[0], to.p[0], s.u), lerp(from[1], to.p[1], s.u) + Math.sin(s.u * PI) * 0.5, lerp(from[2], to.p[2], s.u)]; lp.q = Q.mul(to.q, Q.axis(0, 1, 0, (1 - s.u) * -1.2)) },
+  }, 0.1)
+  tl.call(() => { lp.lens = 1.35; sound('lens') })
+  tl.to({}, { duration: 0.35 })
+  await st.done(tl)
+}
+
+/** Chaos cards out of the house's box: mine turn up in my hand; another's keep their backs and go into its
+ * plate, which counts them. `from`: how many it already held. */
+export interface ChaosDeal { place: number; from: number; faces: (string | null)[]; mine: boolean }
+export async function dealChaos(st: Stage, deals: ChaosDeal[]): Promise<void> {
+  const w = st.w
+  const tl = gsap.timeline()
+  let n = 0
+  for (const { place, from, faces, mine } of deals) {
+    const g = w.geo[place]
+    faces.forEach((id, i) => {
+      const c = claim(st.card(mine ? `h${from + i}` : `gift${place}:${i}`))
+      setChaosFace(c, id)
+      Object.assign(c, { p: boxTop(w), q: downQ(0.1), s: 0.8, vis: false, gold: 0, burn: 0, mint: 0.7, light: 0.3 })
+      const at = n++ * 0.16
+      tl.call(() => { c.vis = true; sample('card-slide', 0.5) }, undefined, at)
+      if (mine) {
+        const pose = chaosHandPose(w, from + i)
+        tl.add(st.moveCard(c, pose, { dur: 0.6, arc: 0.7, spin: PI * 2, ease: 'power2.inOut', onComplete: () => sample('card-place', 0.5) }), at)
+        tl.to(c, { mint: 0.25, duration: 0.6 }, at + 0.6)
+        return
+      }
+      if (!g) return
+      tl.add(st.moveCard(c, { p: [g.sign[0], 0.45, g.sign[1]], q: downQ(0), s: 0.5 }, { dur: 0.55, arc: 0.5, spin: PI * 2, ease: 'power2.inOut' }), at)
+      tl.call(() => {
+        c.vis = false
+        const sg = w.signs[place]
+        if (!sg) return
+        sg.chaos = from + i + 1
+        st.scene.drawLabels()
+        sample('card-place', 0.5)
+        gsap.fromTo(sg, { pop: 0.14 }, { pop: 0, duration: 0.6, ease: 'back.out(3)' })
+      }, undefined, at + 0.55)
+    })
+  }
+  tl.to({}, { duration: 0.25 })
+  await st.done(tl)
+}
+
+/** The Coringa: my board cards (`codes`; `board` their places) burn into jokers in mint fire, one after the
+ * other; another seat's flash, and its plate names them once. */
+export async function wildReveal(st: Stage, board: number[], mine: boolean, place: number | null, codes: string[]): Promise<void> {
+  if (!mine && place !== null) st.plateSay(place, st.words.wildOn(...codes), true, 0.4)
+  for (const k of board) await wildCard(st, k, mine)
+}
+async function wildCard(st: Stage, boardIndex: number, mine: boolean): Promise<void> {
   const w = st.w
   const c = st.card(`b${boardIndex}`)
   if (!mine) {
@@ -125,7 +193,6 @@ export async function wildReveal(st: Stage, boardIndex: number, mine: boolean, p
     const tl0 = gsap.timeline()
     tl0.to(c, { mint: 0.8, light: c.light + 0.5, duration: 0.25 }).to(c, { mint: 0, light: c.light, duration: 0.8 }, '+=0.5')
     tl0.call(() => burst(w, [c.p[0], 0.1, c.p[2]], 10, 'mint', { sp0: 0.2, sp1: 1.0 }), undefined, 0.1)
-    if (place !== null) st.plateSay(place, st.words.wildOn(code), true, 0.4)
     await st.done(tl0)
     return
   }
@@ -165,6 +232,13 @@ const pileTop = (st: Stage) => [...st.w.cards.values()].filter((c) => c.vis && c
 /** The Raio-X's cards half out of the box, in order. */
 const halfOut = (st: Stage) => [...st.w.cards.values()].filter((c) => c.vis && c.key.startsWith('ray')).sort((a, b) => a.key.localeCompare(b.key, 'en', { numeric: true }))
 
+/** A card on its way to the k-th place of the pile, face down (the phone has no felt for it: it goes under
+ * the box). */
+function toPile(st: Stage, tl: gsap.core.Timeline, gone: CardObj, k: number, at: number): void {
+  tl.add(st.moveCard(gone, pilePose(st.w, k, PILE_ASKEW.swap), { dur: 0.42, arc: 0.25, onStart: () => sample('card-slide', 0.5), onComplete: () => setFace(gone, null) }), at)
+  if (st.w.phone) tl.to(gone, { alpha: 0, duration: 0.25, onComplete: () => { gone.vis = false; gone.alpha = 1 } }, at + 0.5)
+}
+
 /** A pile card takes the place of the card it shows going (a hole card, a card half out of the box). */
 function takeOver(c: CardObj, from: CardObj): void {
   claim(from)
@@ -173,28 +247,26 @@ function takeOver(c: CardObj, from: CardObj): void {
   from.vis = false
 }
 
-/** Troca: each card of `out` (the seat's hole indexes) turns down where it lies and slides to the pile
- * (the phone has no felt for it: it goes under the box); the next card of the deck comes off the box
- * into its place, mine (`fresh` its faces) turned up with a slam; another's stays face down. */
+/** Troca: each card of `out` (the seat's hole indexes) turns down where it lies and slides to the pile;
+ * the next card of the deck (half out of the box, if a Raio-X shows it) comes off the box into its place, mine (`fresh` its faces) turned up with a slam; another's stays face down. */
 export async function swapCards(st: Stage, place: number, seat: number, out: number[], fresh: (string | null)[], mine: boolean): Promise<void> {
   const w = st.w
   const n = [...w.cards.values()].filter((c) => c.vis && c.key.startsWith(`s${seat}:`)).length
+  const rays = halfOut(st)
   const tl = gsap.timeline()
-  let k = pileTop(st)
+  const top = pileTop(st)
   out.forEach((index, j) => {
     const hole = st.card(`s${seat}:${index}`)
-    const gone = claim(st.card(`pile${k}`))
+    const gone = claim(st.card(`pile${top + j}`))
     takeOver(gone, hole)
     const at = j * 0.2
-    tl.add(st.moveCard(gone, pilePose(w, k, PILE_ASKEW.swap), { dur: 0.42, arc: 0.25, onStart: () => sample('card-slide', 0.5), onComplete: () => setFace(gone, null) }), at)
-    if (w.phone) tl.to(gone, { alpha: 0, duration: 0.25, onComplete: () => { gone.vis = false; gone.alpha = 1 } }, at + 0.5)
-    else k++
+    toPile(st, tl, gone, top + j, at)
     // the new one comes off the deck face down where the old one lay
-    const c = claim(hole)
+    const c = claim(hole), ray = rays[j]
     setFace(c, fresh[j] ?? null)
-    Object.assign(c, { p: boxTop(w), q: downQ(0), s: 1, vis: false, burn: 0, mint: 0 })
+    Object.assign(c, { p: ray ? [...ray.p] : boxTop(w), q: downQ(0), s: 1, vis: false, burn: 0, mint: 0 })
     const pose = seatCardPose(w, place, index, n, false, mine)
-    tl.call(() => { c.vis = true }, undefined, at + 0.35)
+    tl.call(() => { c.vis = true; if (ray) ray.vis = false }, undefined, at + 0.35)
     if (mine) {
       // mine comes face down over its place, then turns up as it lands, with a slam
       tl.add(st.moveCard(c, { p: [pose.p[0], pose.p[1] + 0.25, pose.p[2]], q: Q.mul(pose.q, Q.axis(0, 0, 1, PI)), s: pose.s }, { dur: 0.42, arc: 0.35, onStart: () => sample('card-slide', 0.5) }), at + 0.35)
@@ -203,7 +275,7 @@ export async function swapCards(st: Stage, place: number, seat: number, out: num
     } else tl.add(st.moveCard(c, pose, { dur: 0.45, arc: 0.3, onStart: () => sample('card-slide', 0.5) }), at + 0.35)
   })
   await st.done(tl)
-  if (!mine) st.plateSay(place, st.words.swapped, true)
+  if (!mine) st.plateSay(place, st.words.swapped(out.length > 1), true)
 }
 
 /** Queima: the next card of the board leaves the box face down for the pile (a card already half out of
@@ -250,8 +322,9 @@ export async function xrayPeek(st: Stage, faces: (string | null)[], mine: boolea
 
 /* ---------- the Mordaça, the Rede and the Degrau: objects on the felt ---------- */
 
-/** The Mordaça: a ribbon of mint silk drops round the pot and ties; another's plate says "Travou". */
-export async function gagTie(st: Stage, place: number | null, mine: boolean): Promise<void> {
+/** The Mordaça: a ribbon of mint silk drops round the pot and ties; another's plate says "Travou" (`hand`:
+ * for the whole hand). */
+export async function gagTie(st: Stage, place: number | null, mine: boolean, hand: boolean): Promise<void> {
   const w = st.w, r = w.ribbon, pose = ribbonPose(w)
   gsap.killTweensOf(r); gsap.killTweensOf(r.p)
   Object.assign(r, { p: [pose.p[0], 0.25, pose.p[2]], q: pose.q, s: pose.s, vis: 0 })
@@ -261,7 +334,7 @@ export async function gagTie(st: Stage, place: number | null, mine: boolean): Pr
   tl.to(r.p, { 1: 0, duration: 0.45, ease: 'power3.in' }, 0)
   tl.call(() => sample('chips-handle', 0.35), undefined, 0.42)
   await st.done(st.track(tl))
-  if (!mine && place !== null) st.plateSay(place, st.words.locked, true)
+  if (!mine && place !== null) st.plateSay(place, st.words.locked(hand), true)
 }
 
 /** The cap is over: the ribbon slips off the pot. */
@@ -385,6 +458,7 @@ export function chaosEnd(st: Stage): void {
   const w = st.w
   if (w.fx.up > 0) { sound('swell', false); st.track(gsap.to(w.fx, { up: 0, duration: 1 })); st.track(gsap.to(w.lamp, { ti: 1, duration: 1 })) }
   if (w.loupe.vis) st.track(gsap.to(w.loupe, { vis: 0, duration: 0.4, onComplete: () => { w.loupe.lens = 1 } }))
+  if (w.peek.vis) st.track(gsap.to(w.peek, { vis: 0, duration: 0.4, onComplete: () => { w.peek.lens = 1 } }))
   const fan = [...w.cards.values()].filter((c) => c.key.startsWith('x') && c.vis)
   if (fan.length) st.tossAway(fan)
   w.marks = w.marks.filter((m) => !m.chaos)

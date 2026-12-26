@@ -16,10 +16,11 @@ describe.each(Object.entries(LOCALES))('the words of every card in %s', (_locale
   it.each(EVERY)('%s', (id, card) => {
     const words = wordsOf(texts, id)
     expect(words, 'a block of texts in events.chess').toBeDefined()
-    for (const part of ['name', 'short', 'line', 'rule', 'up']) expect(words![part], part).toBeTruthy()
+    for (const part of ['name', 'short', 'line', 'desc', 'rule', 'up']) expect(words![part], part).toBeTruthy()
     if (card.count > 0) expect(words!.ask, 'what the table asks while its squares are chosen').toBeTruthy()
     expect(words!.short!.length, 'the short name fits a plaque on the phone').toBeLessThanOrEqual(12)
     expect(words!.line!.length, 'the line fits the painted card').toBeLessThanOrEqual(52)
+    expect(words!.desc!.length, 'the short rule fits a card the house offers beside another').toBeLessThanOrEqual(76)
   })
 
   it('has words for each rarity and for each reason a card cannot be played', () => {
@@ -51,9 +52,9 @@ describe('an upgraded card', () => {
   it('says its upgrade, and shows the same picture', () => {
     const t = (key: string) => key
     for (const { id } of DECK) {
-      expect(cardWords(t, id).rule).toBe(`events.${id}.rule`)
+      expect(cardWords(t, id)).toEqual({ name: `events.${id}.name`, short: `events.${id}.short`, line: `events.${id}.line`, does: `events.${id}.line`, rule: `events.${id}.rule` })
       expect(cardWords(t, `${id}+`)).toEqual({
-        name: `events.${id}.name+`, short: `events.${id}.short+`, line: `events.${id}.line`, rule: `events.${id}.rule events.${id}.up`,
+        name: `events.${id}.name+`, short: `events.${id}.short+`, line: `events.${id}.up`, does: `events.${id}.line_up`, rule: `events.${id}.rule`,
       })
       expect(figureOf(`${id}+`)).toBe(figureOf(id))
     }

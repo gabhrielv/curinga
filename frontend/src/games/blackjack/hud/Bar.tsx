@@ -9,6 +9,9 @@ import { balanceScale } from '../scene/layout'
  * insurance; nothing of mine (the plates dim); the match over (a rematch and back to the room). */
 export type BarMode = 'bet' | 'play' | 'insure' | 'wait' | 'over'
 
+/** The plate at the end of a run's fight. */
+export interface Leave { label: string; onLeave: () => void }
+
 export interface BarProps {
   mode: BarMode
   /** My chips in the circle, the table's minimum, and whether Repetir has a bet to redo. */
@@ -26,6 +29,8 @@ export interface BarProps {
   onInsure(): void
   onRematch?: () => void
   onLobby?: () => void
+  /** The only way on after a run's fight. */
+  leave?: Leave
   format(n: number): string
   /** My balance and its lines, and the pill, laid out over the plates. */
   children?: ReactNode
@@ -59,6 +64,7 @@ export const Bar = forwardRef<HTMLDivElement, BarProps>(function Bar(p, ref) {
     plate('stand', k('stand'), act('stand'), { disabled: !has('stand') })
     plate('hit', k('hit'), act('hit'), { tone: 'primary', disabled: !has('hit') })
   } else if (p.mode === 'over') {
+    if (p.leave) plate('leave', p.leave.label, p.leave.onLeave, { tone: 'primary' })
     if (p.onRematch) plate('rematch', k('table.hud.rematch'), p.onRematch, { tone: 'primary' })
     if (p.onLobby) plate('lobby', k('table.hud.lobby'), p.onLobby)
   } else {

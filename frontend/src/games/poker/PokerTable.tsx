@@ -5,20 +5,25 @@ import { PHONE } from '../../design/phone'
 import { useMedia } from '../../design/useMedia'
 import type { ErrorInfo } from '../../net/errors'
 import type { ActionPayload, HandRank, PokerView } from '../../net/protocol'
+import { cardName } from '../../design/cards'
 import { useRewardStore } from '../../rewards/store'
+import { type FightRun, useHouse } from '../../run/pause/useHouse'
 import { sound } from '../kit/audio'
+import { baseId } from '../kit/cardId'
+import { named } from '../kit/cardWords'
 import { pokerArt, waitsForBoard } from './faces'
 import { ActionPlates } from './hud/ActionPlates'
 import { ChaosCardSheet } from './hud/ChaosCardSheet'
-import { type Choice, optionsOf } from './hud/choice'
+import { type Choice, type Option, optionsOf } from './hud/choice'
 import { ChoicePanel } from './hud/ChoicePanel'
 import { Cartouche, MeLine, TurnPill } from './hud/Hud'
 import { type KeyTarget, KeyTargets } from './hud/KeyTargets'
 import './hud/poker.css'
+import { useHouseCards } from './houseCards'
 import { SrTable } from './hud/SrTable'
 import { attachGestures, type GestureWords } from './scene/gestures'
 import { TableRenderer } from '../kit/render/Renderer'
-import { type Insets, PokerScene, type Target } from './scene/PokerScene'
+import { type Insets, PokerScene } from './scene/PokerScene'
 import { Stage, type Words } from './scene/stage'
 import { TableController } from './scene/sync'
 import { makeWords } from './words'
@@ -28,7 +33,7 @@ const GAG_KINDS = new Set(['call', 'raise', 'all_in'])
 /** An action with my armed Mordaça (its chaos-hand index), when it is one the Mordaça goes with. */
 const withGag = (action: ActionPayload, gag: number | null): ActionPayload =>
   gag !== null && GAG_KINDS.has(action.kind) ? { ...action, gag } : action
-const isGag = (id: string) => id.replace(/\+$/, '') === 'poker.gag'
+const isGag = (id: string) => baseId(id) === 'poker.gag'
 
 export interface PokerTableProps {
   view: PokerView
@@ -52,7 +57,13 @@ export interface PokerTableProps {
   /** After the end: a rematch (for the host) and back to the room. */
   onRematch?: () => void
   onLobby?: () => void
+  /** The run this fight belongs to: its pause takes the place of the room's, and nobody's decision is timed. */
+  run?: FightRun
+  /** After the end of a run's fight: back to its account. */
+  leave?: { label: string; onLeave: () => void }
 }
+
+const NO_CARDS: string[] = []
 
 /**
  * The poker table (spec F2 §7): one WebGL canvas with a lamp over real felt, cards and clay chips,
@@ -62,7 +73,7 @@ export interface PokerTableProps {
  * says so: there is no flat table (spec §12).
  */
 export function PokerTable(props: PokerTableProps) {
-  const { view, names, deadlines = {}, onAction, toolbar, veil, pausedAt = null, refused = null, reconnecting = false, chaos = true, onRematch, onLobby } = props
+  const { view, names, deadlines = {}, onAction, toolbar, veil, refused = null, reconnecting = false, chaos = true, onRematch, onLobby, run, leave } = props
   const { t, i18n } = useTranslation()
   const phone = useMedia(PHONE)
   const reduced = usePrefersReducedMotion()
@@ -106,6 +117,7 @@ export function PokerTable(props: PokerTableProps) {
   const me = view.you?.seat ?? null
   const display = names.map((n, seat) => (seat === me ? t('poker.table.hud.you') : n))
   const name = (seat: number) => display[seat] ?? `#${seat + 1}`
+  const cardLabel = (id: string) => named(t(`events.${baseId(id)}.name`), id)
   const format = useCallback((n: number) => new Intl.NumberFormat(i18n.language).format(n), [i18n.language])
   // what the engine reads lives in refs: it is made once and reads the latest words, names and locale
   const formatRef = useRef(format)
@@ -202,13 +214,13 @@ export function PokerTable(props: PokerTableProps) {
     }
     let renderer: TableRenderer
     try {
-      renderer = new TableRenderer(cv, { art: () => pokerArt(tRef.current) })
+      renderer = new TableRenderer(cv, { art: () => pokerArt(tRef.current, run !== undefined) })
     } catch {
       // no WebGL 2 at all: said once the effect has run, as a failed start
       void Promise.resolve().then(fail)
       return () => { alive = false }
     }
-    const scene = new PokerScene({ renderer, phone, reduced, format: (n) => formatRef.current(n) })
+    const scene = new PokerScene({ renderer, phone, reduced, clock: run === undefined, format: (n) => formatRef.current(n) })
     const words = new Proxy({} as Words, { get: (_, key) => (wordsRef.current as unknown as Record<string | symbol, unknown>)[key] })
     const st = new Stage(scene, words, (n) => formatRef.current(n))
     const refresh = () => { const c = ctlRef.current; if (c) { setDecision(c.myDecision); setStreak(c.streak) } }
@@ -270,7 +282,6 @@ export function PokerTable(props: PokerTableProps) {
   }, [phone, reduced]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (ready) ctlRef.current?.apply(view, deadlines) }, [view, deadlines, ready])
-  useEffect(() => { if (ready) ctlRef.current?.setPaused(pausedAt) }, [pausedAt, ready])
   // the match ends while this table watches: the victory screen waits for the ceremony on the table
   // (before the browser paints, so it never flashes over the table)
   const phaseSeen = useRef(view.phase)
@@ -311,30 +322,50 @@ export function PokerTable(props: PokerTableProps) {
   const you = view.you
   const mySeat = me === null ? undefined : view.seats[me]
   const myDeadline = me === null ? undefined : deadlines[String(me)]
-  const paused = pausedAt !== null
-  const choice: Choice | null = picking && picking.moment === moment && decision ? picking : null
+  // the two cards my Três cartas+ showed me: the table waits for the one I keep, with nothing to tap first
+  const keep: Choice | null = decision && !sent && onAction !== undefined && you?.pick.length ? { kind: 'pick', cards: you.pick } : null
+  const choice: Choice | null = keep ?? (picking && picking.moment === moment && decision ? picking : null)
   const openSheet = sheet && sheet.moment === moment && decision ? sheet.index : null
+  const house = useHouse({
+    game: 'poker', told: told?.you?.house, newest: you?.house, run, cards: useHouseCards(), hand: you?.chaos_hand ?? NO_CARDS, onAction, refused,
+    reading: openSheet !== null || choice !== null, ended: (told ?? view).phase === 'over',
+  })
+  const pausedAt = props.pausedAt ?? house.pausedAt
+  const paused = pausedAt !== null
+  useEffect(() => { if (ready) ctlRef.current?.setPaused(pausedAt) }, [pausedAt, ready])
+  // A Cartomante looks at a card of mine: said once a hand, as her loupe lands on it
+  const peek = me === null || !told?.you || told.you.peeked == null ? null
+    : t('poker.table.hud.peeked', { name: name(told.seats.find((s) => s.seat !== me)?.seat ?? me), card: cardName(t, told.you.hole[told.you.peeked] ?? '') })
+  const peekOf = peek === null ? null : `${told!.hand}: ${peek}`
+  const [peekRead, setPeekRead] = useState<string | null>(null)
+  useEffect(() => {
+    if (peekOf === null) return
+    const id = window.setTimeout(() => setPeekRead(peekOf), 2600)
+    return () => window.clearTimeout(id)
+  }, [peekOf])
   // my Mordaça may be armed on my decision, with nothing else open; armed, it lasts the decision's moment
   const canArm = decision && !sent && !paused && onAction !== undefined && you !== null && you.gag !== null && openSheet === null && choice === null
   const gag = canArm && armedAt === moment ? you!.gag : null
   // the choice's options light in mint on the table itself (the Coringa's board cards, the cards of
-  // the seats an Espiã may target, my own for the Troca); armed, my Mordaça lights on the felt
+  // the seats an Espiã may target, my own for the Troca, the two to keep one of); armed, my Mordaça lights on the felt
   const glowKeys = (!choice ? (gag !== null ? [`h${gag}`] : []) : choice.kind === 'spy'
     ? choice.seats.flatMap((seat) => Array.from({ length: view.seats[seat]?.cards ?? 0 }, (_, i) => `s${seat}:${i}`))
     : choice.kind === 'swap'
       ? choice.cards.map((c) => you?.hole.indexOf(c) ?? -1).filter((i) => i >= 0).map((i) => `s${me}:${i}`)
+      : choice.kind === 'pick' ? choice.cards.map((_, k) => `ray${k}`)
       : optionsOf(t, choice, name).options.map((o) => view.board.indexOf(o.key)).filter((k) => k >= 0).map((k) => `b${k}`)).join(' ')
   useEffect(() => { if (ready) ctlRef.current?.glow(glowKeys ? glowKeys.split(' ') : []) }, [glowKeys, ready])
   const enabled = decision && !sent && !paused && openSheet === null && choice === null && onAction !== undefined
   useLayoutEffect(() => { enabledRef.current = enabled; gagRef.current = gag })
   const send = (action: ActionPayload) => { setPicking(null); setSheet(null); setArmedAt(null); setSentOn(view); sendRef.current?.(withGag(action, gag)) }
+  const pick = ({ does }: Option) => { if ('send' in does) send(does.send); else setPicking({ ...does.ask, moment }) }
   const playable = (index: number) => decision && !sent && !paused && onAction !== undefined && you !== null && you.legal.includes('play_card') && you.playable_cards.includes(index)
   // my Coringa before the flop: in my hand, dim, and a tap says it waits for the board
   const waits = (index: number) => you !== null && waitsForBoard(you.chaos_hand[index] ?? '', view.board.length)
   const playCard = (index: number) => {
     setSheet(null)
     const needs = you?.needs[index] ?? {}
-    if (needs.card?.length) setPicking({ kind: 'wild', index, cards: needs.card, moment })
+    if (needs.card?.length) setPicking({ kind: 'wild', index, cards: needs.card, more: needs.card2, moment })
     else if (needs.target?.length) setPicking({ kind: 'spy', index, seats: needs.target, moment })
     else if (needs.hole?.length) setPicking({ kind: 'swap', index, cards: needs.hole, moment })
     else send({ kind: 'play_card', index })
@@ -364,18 +395,18 @@ export function PokerTable(props: PokerTableProps) {
     if (choice) {
       const { options } = optionsOf(t, choice, name)
       for (const [i, o] of options.entries()) {
-        const target: Exclude<Target, { kind: 'chaos' }> = choice.kind === 'spy' ? { kind: 'seat', seat: choice.seats[i]! }
-          : choice.kind === 'swap' ? { kind: 'hole', i: you?.hole.indexOf(o.key) ?? -1 } : { kind: 'board', k: view.board.indexOf(o.key) }
-        if ((target.kind === 'board' && target.k < 0) || (target.kind === 'hole' && target.i < 0)) continue
+        const hole = you?.hole.indexOf(o.key) ?? -1, board = view.board.indexOf(o.key)
+        const [id, target] = choice.kind === 'spy' ? [`seat-${choice.seats[i]}`, { kind: 'seat', seat: choice.seats[i]! }] as const
+          : choice.kind === 'pick' ? [`ray-${i}`, { kind: 'ray', k: i }] as const
+            : choice.kind === 'swap' ? [`hole-${hole}`, { kind: 'hole', i: hole }] as const : [`board-${board}`, { kind: 'board', k: board }] as const
         const rect = scene.screenRect(target)
-        const id = target.kind === 'board' ? `board-${target.k}` : target.kind === 'hole' ? `hole-${target.i}` : `seat-${target.seat}`
-        if (rect) targets.push({ id, rect, label: o.label, does: { kind: 'send', action: o.action } })
+        if (rect) targets.push({ id, rect, label: o.label, does: { kind: 'option', option: o } })
       }
     } else if (decision && you) {
       for (let j = 0; j < you.chaos_hand.length; j++) {
         const rect = scene.screenRect({ kind: 'chaos', j })
         const card = you.chaos_hand[j]!
-        const label = t(`events.${card}.name`)
+        const label = cardLabel(card)
         if (!rect) continue
         if (isGag(card)) targets.push({ id: `chaos-${j}`, rect, label, does: canArm ? { kind: 'card', index: j } : { kind: 'say', text: t('poker.chaos.gagWhen') } })
         else if (playable(j)) targets.push({ id: `chaos-${j}`, rect, label, does: { kind: 'card', index: j } })
@@ -393,17 +424,17 @@ export function PokerTable(props: PokerTableProps) {
         <button key={`${card}-${i}`} type="button" className={`pk-btn chaos${gag !== null ? ' armed' : ''}${canArm ? '' : ' waiting'}`}
           aria-pressed={gag !== null} aria-disabled={canArm ? undefined : 'true'} title={canArm ? undefined : t('poker.chaos.gagWhen')}
           disabled={openSheet !== null || choice !== null} onClick={() => tapCard(i)}>
-          {t(`events.${card}.name`)}
+          {cardLabel(card)}
         </button>
       ) : waits(i) ? (
         <button key={`${card}-${i}`} type="button" className="pk-btn chaos waiting" aria-disabled="true"
           title={t('poker.chaos.wildNeedsBoard')} onClick={() => say(t('poker.chaos.wildNeedsBoard'))}>
-          {t(`events.${card}.name`)}
+          {cardLabel(card)}
         </button>
       ) : (
         <button key={`${card}-${i}`} type="button" className="pk-btn chaos" disabled={!playable(i) || openSheet !== null || choice !== null}
           onClick={() => setSheet({ index: i, moment })}>
-          {t(`events.${card}.name`)}
+          {cardLabel(card)}
         </button>
       ))}
     </div>
@@ -415,15 +446,16 @@ export function PokerTable(props: PokerTableProps) {
       <div ref={stage} className="pk-stage" onPointerDown={(e) => { if (!decision && e.target === canvas.current) ctlRef.current?.skip() }}>
         <canvas ref={canvas} aria-hidden />
         <div inert={paused || openSheet !== null}>
-          <KeyTargets targets={targets} onTap={(k) => { if (k.does.kind === 'send') send(k.does.action); else if (k.does.kind === 'card') tapCard(k.does.index); else if (k.does.kind === 'say') say(k.does.text) }} />
-          <Cartouche ref={cartouche} view={told} names={display} chaos={chaos} fire={fire} note={reconnecting ? t('room.reconnecting') : note} format={format} />
+          <KeyTargets targets={targets} onTap={(k) => { if (k.does.kind === 'option') pick(k.does.option); else if (k.does.kind === 'card') tapCard(k.does.index); else if (k.does.kind === 'say') say(k.does.text) }} />
+          <Cartouche ref={cartouche} view={told} names={display} chaos={chaos} fire={fire} note={reconnecting ? t('room.reconnecting') : note ?? (peekOf === peekRead ? null : peek)} format={format} />
           <div ref={corner} className="pk-corner">
             <span className="pk-hand-of">{hud.hand_limit ? t('poker.handOf', { hand: hud.hand, total: hud.hand_limit }) : t('poker.hand', { hand: hud.hand })}</span>
-            {toolbar}
+            {toolbar}{house.seal}
           </div>
           <ActionPlates ref={bar} view={view} enabled={enabled} onAction={send} chaos={myChaos} armed={gag !== null}
-            ended={view.phase === 'over' && (onRematch || onLobby) ? (
+            ended={view.phase === 'over' && (onRematch || onLobby || leave) ? (
               <>
+                {leave && <button type="button" className="pk-btn primary" onClick={leave.onLeave}>{leave.label}</button>}
                 {onRematch && <button type="button" className="pk-btn primary" onClick={onRematch}>{t('poker.table.hud.rematch')}</button>}
                 {onLobby && <button type="button" className="pk-btn" onClick={onLobby}>{t('poker.table.hud.lobby')}</button>}
               </>
@@ -434,7 +466,8 @@ export function PokerTable(props: PokerTableProps) {
             {decision && <TurnPill deadline={myDeadline} />}
           </ActionPlates>
           {choice && (
-            <ChoicePanel choice={choice} name={name} onPick={send} onBack={() => setPicking(null)} />
+            <ChoicePanel choice={choice} name={name} onPick={pick}
+              onBack={choice.kind === 'pick' ? undefined : () => setPicking(choice.kind === 'wild' && choice.first !== undefined ? { ...choice, first: undefined, moment } : null)} />
           )}
         </div>
         {openSheet !== null && you && (
@@ -455,8 +488,9 @@ export function PokerTable(props: PokerTableProps) {
         )}
         {dragLabel && <div className="pk-drag-label" data-testid="drag-label" aria-hidden style={{ left: dragLabel.x, top: dragLabel.y }}>{dragLabel.text}</div>}
         {veil}
+        {house.over}
       </div>
-      <SrTable view={hud} names={display} format={format} />
+      <SrTable view={hud} names={display} format={format} peek={peek} />
       <p ref={live} className="sr-only" aria-live="polite" />
     </div>
   )

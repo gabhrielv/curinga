@@ -4,6 +4,7 @@
  * and medallions, and the signed distance field of a word for the brass letters. Painted once, in
  * 2D canvases; the renderer uploads them. */
 
+import { baseId, isUpgraded } from '../cardId'
 import { clamp, mulberry32, TAU } from './math'
 
 type Ctx = CanvasRenderingContext2D
@@ -30,7 +31,14 @@ const red = (s: Suit) => s === 'h' || s === 'd'
 /** One of a game's chaos cards: its server id, the figure on its face, and what the face says (from
  * i18n): its name and two short lines. A game's cards take the atlas cells from CHAOS_CELL on, in
  * the game's order. */
-export interface ChaosFace { id: string; figure: ChaosFigure; name: string; desc: [string, string] }
+export interface ChaosFace {
+  id: string
+  figure: ChaosFigure
+  name: string
+  desc: [string, string]
+  /** What it says instead once a run improved it ("+"). */
+  up: [string, string]
+}
 const CHAOS_CELL = 55
 /** The most chaos faces a game paints (cells 55 to 64). */
 export const MAX_CHAOS = 10
@@ -38,18 +46,23 @@ export const MAX_CHAOS = 10
  * `jokers`. */
 export const JOKER_CELL = CHAOS_CELL + MAX_CHAOS
 export const jokerCell = (v: number): number => JOKER_CELL + Math.max(1, Math.min(11, Math.round(v))) - 1
+/** A run's improved cards ("+"), painted with `plus`: their own back, then their faces in the game's
+ * order (cells 76 to 86, so an atlas at least 11 cells across). */
+const PLUS_CELL = JOKER_CELL + 11
 
 const RANK_OF: Record<string, number> = Object.fromEntries('23456789TJQKA'.split('').map((r, i) => [r, i]))
 const SUIT_OF: Record<string, number> = { S: 0, H: 1, D: 2, C: 3 }
 
 /** The atlas cell of a card code ("AS", "TH"), of "joker", "back", "chaosBack", or of one of the
- * game's chaos card ids (`chaos`, in the order the game gave them to `paintArt`). */
+ * game's chaos card ids (`chaos`, in the order the game gave them to `paintArt`); improved, "chaosBack+"
+ * and "game.card+". */
 export function cardCell(code: string, chaos: readonly string[] = []): number {
   if (code === 'back') return 52
   if (code === 'joker') return 53
   if (code === 'chaosBack') return 54
-  const k = chaos.indexOf(code)
-  if (k >= 0) return CHAOS_CELL + k
+  if (code === 'chaosBack+') return PLUS_CELL
+  const k = chaos.indexOf(baseId(code))
+  if (k >= 0) return isUpgraded(code) ? PLUS_CELL + 1 + k : CHAOS_CELL + k
   const rank = RANK_OF[code[0] ?? '']
   const suit = SUIT_OF[code[1] ?? '']
   if (code.length !== 2 || rank === undefined || suit === undefined) throw new Error(`no card ${code}`)
@@ -62,6 +75,17 @@ export async function loadFonts(): Promise<void> {
   } catch {
     // the stack falls back to the next family
   }
+}
+
+/** A chaos card on a canvas of its own, whatever its size: its face, or the back of all of them;
+ * `plus`: improved by a run. */
+export function paintChaos(ctx: Ctx, face: ChaosFace | null, readable: boolean, plus = false): void {
+  ctx.save()
+  ctx.scale(ctx.canvas.width / CW, ctx.canvas.height / CH)
+  if (face) chaosFace(ctx, face.figure, face, readable, plus)
+  else if (plus) chaosBackPlus(ctx)
+  else chaosBack(ctx)
+  ctx.restore()
 }
 
 /* ---------- suits as paths, centred on (0, 0), about 1 unit tall ---------- */
@@ -406,24 +430,45 @@ function chaosBack(ctx: Ctx): void {
   ctx.fillStyle = MINT; ctx.font = `400 84px ${DISP}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('C', 2, 6);
   ctx.restore();
 }
+/** An improved card's back: the same, with a gold rim and a "+" engraved in two corners. */
+function chaosBackPlus(ctx: Ctx): void {
+  chaosBack(ctx)
+  ctx.strokeStyle = GOLD_L; ctx.lineWidth = 9; roundRectPath(ctx, 6, 6, CW - 12, CH - 12, 15); ctx.stroke()
+  const plus = () => {
+    ctx.beginPath(); ctx.arc(70, 78, 46, 0, Math.PI * 2); ctx.fillStyle = CHAOS; ctx.fill(); ctx.strokeStyle = GOLD_L; ctx.lineWidth = 5; ctx.stroke()
+    ctx.fillStyle = GOLD_L; ctx.font = `400 80px ${DISP}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('+', 70, 86)
+  }
+  plus(); ctx.save(); ctx.translate(CW, CH); ctx.rotate(Math.PI); plus(); ctx.restore()
+}
+/** What marks an improved face: the gold rim, and a gold "+" right after its name (`line`, written up to
+ * PLUS_ROOM narrower and as much to the left, in the font the name has now). */
+const PLUS_ROOM = 32
+function markPlus(ctx: Ctx, line: string, y: number): void {
+  ctx.fillStyle = GOLD_L; ctx.textAlign = 'left'; ctx.fillText('+', (CW - PLUS_ROOM) / 2 + ctx.measureText(line).width / 2 + 3, y); ctx.textAlign = 'center'
+  ctx.strokeStyle = GOLD_L; ctx.lineWidth = 5; roundRectPath(ctx, 5, 5, CW - 10, CH - 10, 15); ctx.stroke()
+}
 /** The face's words as the 21 reads them from a phone: the name on up to two lines, then the rule as
  * large as its two lines fit. */
-function readableText(ctx: Ctx, c: ChaosFace): void {
-  const fit = (lines: readonly string[], max: number, face: (f: number) => string): void => {
+function readableText(ctx: Ctx, c: ChaosFace, plus: boolean): void {
+  const room = plus ? PLUS_ROOM : 0
+  const fit = (lines: readonly string[], max: number, face: (f: number) => string, wide = CW - 48): void => {
     let f = max; ctx.font = face(f)
-    while (Math.max(...lines.map((l) => ctx.measureText(l).width)) > CW - 48 && f > 24) { f--; ctx.font = face(f) }
+    while (Math.max(...lines.map((l) => ctx.measureText(l).width)) > wide && f > 24) { f--; ctx.font = face(f) }
   }
   const [first, ...rest] = c.name.split(' ')
   const names = c.name.length > 11 && rest.length ? [first!, rest.join(' ')] : [c.name]
-  fit(names, names.length > 1 ? 48 : 54, (f) => `400 ${f}px ${DISP}`)
+  fit(names, names.length > 1 ? 48 : 54, (f) => `400 ${f}px ${DISP}`, CW - 48 - room)
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = MINT
-  names.forEach((l, i) => ctx.fillText(l, CW / 2, (names.length > 1 ? 262 : 285) + i * 48))
-  ctx.fillStyle = '#eafff7'
-  fit(c.desc, 38, (f) => `700 ${f}px ${BODY}`)
-  c.desc.forEach((l, i) => ctx.fillText(l, CW / 2, 364 + i * 42))
+  names.forEach((l, i) => ctx.fillText(l, (CW - room) / 2, (names.length > 1 ? 262 : 285) + i * 48))
+  if (plus) markPlus(ctx, names.at(-1)!, names.length > 1 ? 310 : 285)
+  const said = plus ? c.up : c.desc
+  ctx.fillStyle = plus ? MINT : '#eafff7'
+  fit(said, 38, (f) => `700 ${f}px ${BODY}`)
+  said.forEach((l, i) => ctx.fillText(l, CW / 2, 364 + i * 42))
 }
-/** `readable`: the 21's look (the jumbo deck): a smaller figure higher up leaves room for larger words. */
-function chaosFace(ctx: Ctx, key: ChaosFigure, c: ChaosFace, readable: boolean): void {
+/** `readable`: the 21's look (the jumbo deck): a smaller figure higher up leaves room for larger words.
+ * `plus`: improved by a run, it says what the improvement does, in mint, and carries its marks. */
+function chaosFace(ctx: Ctx, key: ChaosFigure, c: ChaosFace, readable: boolean, plus = false): void {
   ctx.fillStyle = CHAOS; ctx.fillRect(0, 0, CW, CH);
   ctx.strokeStyle = MINT; ctx.lineWidth = 3; roundRectPath(ctx, 12, 12, CW - 24, CH - 24, 13); ctx.stroke(); ctx.lineWidth = 1; roundRectPath(ctx, 20, 20, CW - 40, CH - 40, 9); ctx.stroke();
   ctx.save(); ctx.translate(CW / 2, readable ? 122 : 170); if (readable) ctx.scale(0.82, 0.82); ctx.strokeStyle = MINT; ctx.fillStyle = MINT; ctx.lineWidth = readable ? 7 : 6;
@@ -538,12 +583,14 @@ function chaosFace(ctx: Ctx, key: ChaosFigure, c: ChaosFace, readable: boolean):
       roundRectPath(ctx, -34, -56, 68, 96, 8); ctx.fillStyle = i === 2 ? 'rgba(60,255,208,.30)' : CHAOS; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = MINT; ctx.stroke();
       ctx.font = `400 40px ${DISP}`; ctx.fillStyle = MINT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(i + 1), 0, -8); ctx.restore(); }); }
   ctx.restore();
-  if (readable) { readableText(ctx, c); return }
+  if (readable) { readableText(ctx, c, plus); return }
+  const room = plus ? PLUS_ROOM : 0
   // a long name shrinks until it fits between the card's rules
   ctx.fillStyle = MINT; let nf = c.name.length > 10 ? 40 : c.name.length > 8 ? 46 : 54; ctx.font = `400 ${nf}px ${DISP}`;
-  while (ctx.measureText(c.name).width > CW - 44 && nf > 28) { nf -= 2; ctx.font = `400 ${nf}px ${DISP}`; }
-  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(c.name, CW / 2, 330);
-  ctx.fillStyle = '#eafff7'; ctx.font = `600 26px ${BODY}`; c.desc.forEach((l, i) => ctx.fillText(l, CW / 2, 370 + i * 32));
+  while (ctx.measureText(c.name).width > CW - 44 - room && nf > 28) { nf -= 2; ctx.font = `400 ${nf}px ${DISP}`; }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillText(c.name, (CW - room) / 2, 330);
+  if (plus) markPlus(ctx, c.name, 330)
+  ctx.fillStyle = plus ? MINT : '#eafff7'; ctx.font = `600 26px ${BODY}`; (plus ? c.up : c.desc).forEach((l, i) => ctx.fillText(l, CW / 2, 370 + i * 32));
 }
 
 
@@ -596,9 +643,9 @@ function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
   return [c, ctx]
 }
 
-function cardAtlas(chaos: readonly ChaosFace[], style: CardStyle, cols: number, jokers: boolean): HTMLCanvasElement {
+function cardAtlas(chaos: readonly ChaosFace[], style: CardStyle, cols: number, jokers: boolean, plus: boolean): HTMLCanvasElement {
   if (chaos.length > MAX_CHAOS) throw new Error('too many chaos cards for the atlas')
-  const cells = jokers ? jokerCell(11) + 1 : CHAOS_CELL + chaos.length
+  const cells = plus ? PLUS_CELL + 1 + chaos.length : jokers ? jokerCell(11) + 1 : CHAOS_CELL + chaos.length
   if (cells > cols * ATLAS.rows) throw new Error('the atlas is too small for its cells')
   const [c, ctx] = canvas(CW * cols, CH * ATLAS.rows)
   const at = (i: number, fn: (x: Ctx) => void) => {
@@ -608,6 +655,9 @@ function cardAtlas(chaos: readonly ChaosFace[], style: CardStyle, cols: number, 
   at(52, cardBack); at(53, jokerFace); at(54, chaosBack)
   chaos.forEach((c, i) => at(CHAOS_CELL + i, (x) => chaosFace(x, c.figure, c, style === 'jumbo')))
   if (jokers) for (let v = 1; v <= 11; v++) at(jokerCell(v), (x) => jokerValueFace(x, v))
+  if (!plus) return c
+  at(PLUS_CELL, chaosBackPlus)
+  chaos.forEach((c, i) => at(PLUS_CELL + 1 + i, (x) => chaosFace(x, c.figure, c, style === 'jumbo', true)))
   return c
 }
 
@@ -804,17 +854,18 @@ export interface ArtSet {
 
 /** Paints the whole set, with the faces of the game's chaos cards. The deck is the classic one unless the
  * game asks for the jumbo index, and the chip atlas has the tokens only for a game that uses them. A game
- * may widen the card atlas (`cols`, 12 for the 21) and paint the 21's joker by value (`jokers`). */
+ * may widen the card atlas (`cols`, 12 for the 21), paint the 21's joker by value (`jokers`) and add a
+ * run's improved cards (`plus`; without it the sheet is what a room always had). */
 export async function paintArt(
   chaos: readonly ChaosFace[],
-  opts: { cardStyle?: CardStyle; tokens?: boolean; cols?: number; jokers?: boolean } = {},
+  opts: { cardStyle?: CardStyle; tokens?: boolean; cols?: number; jokers?: boolean; plus?: boolean } = {},
 ): Promise<ArtSet> {
   const tokens = opts.tokens ?? false
   const cols = opts.cols ?? ATLAS.cols
   await loadFonts()
   const [labels] = canvas(LABELS.w, LABELS.h)
   return {
-    cards: cardAtlas(chaos, opts.cardStyle ?? 'classic', cols, opts.jokers ?? false), chips: chipAtlas(tokens), labels, ...detail(),
+    cards: cardAtlas(chaos, opts.cardStyle ?? 'classic', cols, opts.jokers ?? false, opts.plus ?? false), chips: chipAtlas(tokens), labels, ...detail(),
     chipColors: CHIPS.map((c) => [hex(c.body), hex(c.insert)]), chipRows: tokens ? CHIP_ATLAS.rowsWithTokens : CHIP_ATLAS.rows, cardCols: cols,
   }
 }

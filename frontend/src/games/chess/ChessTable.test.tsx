@@ -1,13 +1,16 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setUserReducedMotion } from '../../design/motion'
 import type { ActionPayload, ChessView } from '../../net/protocol'
 import { useRewardStore } from '../../rewards/store'
+import { story } from '../../run/dev/stories'
 import { ChessTable, type ChessTableProps } from './ChessTable'
 import { ChessScene } from './scene/Scene'
 import { TableController } from './scene/sync'
-import { CARD_SCENARIOS, SCENARIOS } from './scene/harness'
+import { CARD_SCENARIOS, type Duel, DUELS, SCENARIOS } from './scene/harness'
 
 afterEach(() => useRewardStore.getState().reset())
 
@@ -396,3 +399,138 @@ describe('ChessTable on the phone, found in review', () => {
   }))
 })
 
+
+describe("ChessTable: a run's fight", () => {
+  const run = { view: story('elite')[0]!, onLeave: vi.fn() }
+  beforeEach(() => setUserReducedMotion(true))
+  afterEach(() => setUserReducedMotion(null))
+  const at = (name: Duel, i: number) => DUELS[name].views.at(i)!
+  const client = new QueryClient()
+  const fight = async (view: ChessView, props: Partial<ChessTableProps> = {}) => {
+    const sent: ActionPayload[] = []
+    const ui = (v: ChessView, p: Partial<ChessTableProps> = {}) => (
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <ChessTable view={v} names={['Você', 'O Coveiro']} botLevel="club" run={run} onAction={(a) => sent.push(a)} {...props} {...p} />
+        </QueryClientProvider>
+      </StrictMode>
+    )
+    const utils = render(ui(view))
+    await up()
+    return { ...utils, sent, again: (v: ChessView, p?: Partial<ChessTableProps>) => utils.rerender(ui(v, p)) }
+  }
+  const seal = () => screen.findByRole('button', { name: 'Pausar e ver a conta' })
+  const slip = () => screen.findByRole('dialog', { name: 'Você deve à Casa' })
+  const offer = () => screen.findByRole('region', { name: 'A casa oferece' })
+  const play = () => document.querySelector('.chess-play')!
+
+  it("has the seal in the corner, the rival's name on the plate, and no clock on either", async () => {
+    await fight(at('duel', 0))
+    expect((await seal()).closest('.chess-corner')).not.toBeNull()
+    expect(document.querySelector('.chess-opp .who')).toHaveTextContent('O Coveiro')
+    expect(document.querySelector('.chess-ph-clock')).toBeNull()
+  })
+
+  it('a table of a room never shows the house', async () => {
+    table(first('opening'))
+    await up()
+    expect(screen.queryByRole('button', { name: 'Pausar e ver a conta' })).toBeNull()
+    expect(document.querySelector('.house-strip')).toBeNull()
+    expect(document.querySelectorAll('.chess-ph-clock')).toHaveLength(2)
+  })
+
+  it('the seal stops the table, and Continuar gives it back', async () => {
+    const { sent } = await fight(at('duel', 0))
+    fireEvent.click(await seal())
+    const paper = await slip()
+    expect(play()).toHaveAttribute('inert')
+    fireEvent.click(within(paper).getByRole('button', { name: 'Continuar' }))
+    await waitFor(() => expect(play()).not.toHaveAttribute('inert'))
+    const move = at('duel', 0).you!.moves[0]!
+    fireEvent.click(screen.getByRole('gridcell', { name: new RegExp(`^${move.from}, `) }))
+    fireEvent.click(screen.getByRole('gridcell', { name: new RegExp(`^${move.to}, .*lance possível`) }))
+    expect(sent).toMatchObject([{ kind: 'move', from: move.from, to: move.to }])
+  })
+
+  it('the pause stops the 3D table too', with3d(async () => {
+    const pausedAt = vi.spyOn(TableController.prototype, 'setPaused')
+    try {
+      await fight(at('duel', 0))
+      fireEvent.click(await seal())
+      await slip()
+      expect(pausedAt).toHaveBeenLastCalledWith(expect.any(Number))
+    } finally { pausedAt.mockRestore() }
+  }))
+
+  it('asks from the slip; the card I keep comes to my hand', async () => {
+    const { sent, again } = await fight(at('duel', 0))
+    fireEvent.click(await seal())
+    fireEvent.click(within(await slip()).getByRole('button', { name: /^Pedir carta/ }))
+    expect(sent).toEqual([{ kind: 'ask_card', pay: 'debt' }])
+    again(at('duel', 1))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const cards = await offer()
+    expect(cards).toHaveTextContent('Dois lances agora. O 2º não captura nem dá xeque.')
+    fireEvent.click(within(cards).getByRole('button', { name: 'Ficar com Pressa' }))
+    expect(sent.at(-1)).toEqual({ kind: 'take_card', index: 1 })
+    again(at('duel', 2))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'A casa oferece' })).toBeNull())
+    expect(within(screen.getByRole('group', { name: 'Suas cartas de caos' })).getByRole('button', { name: 'Ler a carta Pressa' })).toBeInTheDocument()
+  })
+
+  it('the offer steps aside with a tap, so that I read the board, and waits while I read a card of mine', async () => {
+    await fight(at('duel', 1))
+    const cards = await offer()
+    fireEvent.click(within(cards).getByRole('button', { name: 'Ver a mesa' }))
+    expect(within(cards).queryByRole('button', { name: /^Ficar com/ })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Ler a carta Muralha' }))
+    expect(screen.queryByRole('region', { name: 'A casa oferece' })).toBeNull()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.click(within(await offer()).getByRole('button', { name: 'Voltar às cartas' }))
+    expect(within(await offer()).getAllByRole('button', { name: /^Ficar com/ })).toHaveLength(2)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it("says in how many moves the boss's next card comes", async () => {
+    const { again } = await fight(at('duel_lava', 0))
+    const next = () => document.querySelector('.chess-next')!
+    expect(next()).toHaveTextContent('Lava do chefe: em 2 lances')
+    again(at('duel_lava', 2))
+    expect(next()).toHaveTextContent('Lava do chefe: em 1 lance')
+    again(at('duel_lava', 4))
+    expect(next()).toHaveTextContent('Lava do chefe: neste lance')
+    again(at('duel', 0)) // a fight with no boss
+    expect(next()).toHaveTextContent('Próximo turno: nada anunciado')
+  })
+
+  it('takes a move back when the fight allows it, and O Grão-Mestre does not', async () => {
+    const { again } = await fight(at('duel_takeback', 2))
+    expect(screen.getByRole('button', { name: 'Voltar lance' })).toBeInTheDocument()
+    again(at('duel_grandmaster', 2))
+    expect(screen.queryByRole('button', { name: 'Voltar lance' })).toBeNull()
+  })
+
+  it('giving up says that it loses the fight, before it does', async () => {
+    const { sent } = await fight(at('duel', 0))
+    fireEvent.click(screen.getByRole('button', { name: 'Desistir da luta' }))
+    expect(sent).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Perder a luta?' }))
+    expect(sent).toEqual([{ kind: 'resign' }])
+  })
+
+  it('a hand longer than three keeps every card in reach', async () => {
+    const view = at('duel', 0), chaos_hand = ['chess.wall', 'chess.haste', 'chess.lava', 'chess.shield', 'chess.ice', 'chess.fog']
+    await fight({ ...view, you: { ...view.you!, chaos_hand, blocked: chaos_hand.map(() => null), needs: chaos_hand.map(() => null) } })
+    const hand = screen.getByRole('group', { name: 'Suas cartas de caos' })
+    expect(within(hand).getAllByRole('button', { name: /^Ler a carta/ })).toHaveLength(6)
+    expect(hand.closest('.chess-actions')).toHaveAttribute('data-many')
+  })
+
+  it('at the end the bar is the way back to the account, and the seal is gone', async () => {
+    const onLeave = vi.fn()
+    await fight(at('duel_won', -1), { leave: { label: 'Ver a conta', onLeave } })
+    fireEvent.click(await screen.findByRole('button', { name: 'Ver a conta' }))
+    expect(onLeave).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: 'Pausar e ver a conta' })).toBeNull()
+  })
+})

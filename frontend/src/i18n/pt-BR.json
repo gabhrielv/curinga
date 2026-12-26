@@ -184,52 +184,72 @@
         "moving_target": {
           "name": "Limite móvel",
           "line1": "O limite da mesa",
-          "line2": "vira 19 ou 25"
+          "line2": "vira 19 ou 25",
+          "up1": "Escolha qualquer",
+          "up2": "limite, de 19 a 25"
         },
         "cursed_card": {
           "name": "Amaldiçoada",
           "line1": "A carta marcada",
-          "line2": "custa uma aposta"
+          "line2": "custa uma aposta",
+          "up1": "Se cair no dealer,",
+          "up2": "ganhe uma aposta"
         },
         "drunk_dealer": {
           "name": "Dealer bêbado",
           "line1": "Pede até 18",
-          "line2": "ou para no 15"
+          "line2": "ou para no 15",
+          "up1": "Nesta rodada",
+          "up2": "e na seguinte"
         },
         "bust_insurance": {
           "name": "Seguro",
           "line1": "Estourou? A carta",
-          "line2": "volta ao sapato"
+          "line2": "volta ao sapato",
+          "up1": "Vale duas vezes",
+          "up2": "nesta mão"
         },
         "gala_round": {
           "name": "Rodada de gala",
           "line1": "Se a mão vencer,",
-          "line2": "paga 2 para 1"
+          "line2": "paga 2 para 1",
+          "up1": "Se a mão vencer,",
+          "up2": "paga 3 para 1"
         },
         "white_flag": {
           "name": "Bandeira branca",
           "line1": "Rende a mão: meia",
-          "line2": "aposta volta"
+          "line2": "aposta volta",
+          "up1": "Rende a mão até",
+          "up2": "depois de pedir"
         },
         "free_split": {
           "name": "Divisão livre",
           "line1": "Divide quaisquer",
-          "line2": "duas, até 4 mãos"
+          "line2": "duas, até 4 mãos",
+          "up1": "O Ás dividido",
+          "up2": "joga normal"
         },
         "face_up": {
           "name": "Carta virada",
           "line1": "Você vê a carta",
-          "line2": "escondida"
+          "line2": "escondida",
+          "up1": "Mostra também a",
+          "up2": "próxima carta"
         },
         "five_card_rule": {
           "name": "Regra dos cinco",
           "line1": "5 cartas sem",
-          "line2": "estourar vencem"
+          "line2": "estourar vencem",
+          "up1": "5 cartas vencem",
+          "up2": "e pagam 2 para 1"
         },
         "joker": {
           "name": "Curinga",
           "line1": "A próxima carta",
-          "line2": "vale de 1 a 11"
+          "line2": "vale de 1 a 11",
+          "up1": "As 2 próximas",
+          "up2": "valem de 1 a 11"
         }
       },
       "act": {
@@ -274,7 +294,8 @@
         },
         "face_up": {
           "name": "Carta virada",
-          "shortMine": "Só você vê a carta escondida"
+          "shortMine": "Só você vê a carta escondida",
+          "nextMine": "Próxima do sapato, só para você: {{card}}"
         },
         "five_card_rule": {
           "name": "Regra dos cinco"
@@ -287,9 +308,13 @@
       "marked": "Carta marcada para {{name}}",
       "markedMe": "Carta marcada para você",
       "insured": "Seguro: a carta voltou ao sapato",
+      "insuredAgain": "Seguro: ainda vale mais uma vez",
       "discarded": "{{name}} descartada",
       "draft": "Draft: quem vencer leva {{name}}",
       "toll": "Carta marcada: −{{amount}} para a casa",
+      "bonus": "Marcada no dealer: +{{amount}} para {{name}}",
+      "bonusMe": "Marcada no dealer: +{{amount}} para você",
+      "next": "Próxima do sapato: {{card}}",
       "peek": "Crupiê espia",
       "dealerTurn": "Vez do crupiê",
       "turnOf": "Vez de {{name}}",
@@ -390,6 +415,7 @@
         "drunk": "O dealer já bebeu nesta rodada.",
         "cursed": "Já há uma carta marcada no sapato.",
         "firstTwo": "Só com as 2 primeiras cartas, antes de pedir.",
+        "split": "Uma mão dividida não pode se render.",
         "fourHands": "Você já tem 4 mãos.",
         "chips": "Falta saldo para a segunda aposta.",
         "noHand": "Nenhuma mão sua pode receber esta carta."
@@ -408,7 +434,9 @@
         "drunk": "Dealer bêbado",
         "drunkShort": "Bêbado {{n}}",
         "hits": "O dealer pede até {{n}} · {{by}}",
+        "hitsLeft": "Pede até {{n}} · {{left}} rodadas · {{by}}",
         "stands": "O dealer para no {{n}} · {{by}}",
+        "standsLeft": "Para no {{n}} · {{left}} rodadas · {{by}}",
         "cursed": "Carta amaldiçoada",
         "cursedShort": "Maldição",
         "cursedLeft": "Maldição · {{n}} rodadas · {{by}}",
@@ -420,16 +448,27 @@
         "does": {
           "moving_target": "O limite agora é {{n}} para todos",
           "cursed_card": "Quem pegar a carta marcada paga +1 aposta",
+          "cursed_card_up": "No dealer, a marcada paga a quem jogou",
           "drunk_hits": "O dealer pede até {{n}}",
+          "drunk_hits_up": "O dealer pede até {{n}} por 2 rodadas",
           "drunk_stands": "O dealer para no {{n}}",
+          "drunk_stands_up": "O dealer para no {{n}} por 2 rodadas",
           "bust_insurance": "A carta que estourou volta ao sapato",
+          "bust_insurance_up": "Salva esta mão agora e mais uma vez",
           "gala_round": "Se esta mão vencer, paga 2 para 1",
+          "gala_round_up": "Se esta mão vencer, paga 3 para 1",
           "white_flag": "Rende a mão: metade da aposta volta",
           "free_split": "Divide quaisquer duas, até 4 mãos",
+          "free_split_up": "Divide duas quaisquer; o Ás pode pedir",
           "face_up": "Quem jogou vê a carta escondida",
+          "face_up_up": "Quem jogou vê a escondida e a próxima",
           "five_card_rule": "5 cartas sem estourar vencem na hora",
-          "joker": "A próxima carta desta mão é um curinga"
-        }
+          "five_card_rule_up": "5 cartas sem estourar pagam 2 para 1",
+          "joker": "A próxima carta desta mão é um curinga",
+          "joker_up": "As 2 próximas desta mão são curingas"
+        },
+        "nextLimit": "Próxima rodada: limite {{n}}",
+        "tableLimit": "Vale para a mesa toda nesta rodada"
       }
     }
   },
@@ -493,61 +532,71 @@
         "name": "Coringa",
         "desc": "Quem jogou escolhe uma carta da mesa que vale qualquer carta, só para si, nesta mão.",
         "rule": "Uma carta da mesa vira curinga só para quem jogou",
-        "up": "Dois curingas: escolhe duas cartas da mesa."
+        "up": "Escolhe duas cartas da mesa, e as duas viram curingas.",
+        "rule_plus": "Duas cartas da mesa viram curingas só para quem jogou"
       },
       "inverted_hand": {
         "name": "Mão invertida",
         "desc": "No showdown, a mão mais fraca leva cada pote.",
         "rule": "Nesta mão, cada pote vai para a mão mais fraca",
-        "up": "Vale nesta mão e na seguinte."
+        "up": "Vale nesta mão e na seguinte.",
+        "rule_plus": "Nesta mão e na seguinte, a mão mais fraca leva o pote"
       },
       "spy_card": {
         "name": "Carta espiã",
         "desc": "Quem jogou vê uma das cartas de um adversário nesta mão.",
         "rule": "Quem jogou vê uma carta de outro jogador",
-        "up": "Vê as duas cartas do adversário."
+        "up": "Vê as duas cartas do adversário.",
+        "rule_plus": "Quem jogou viu as duas cartas de um adversário"
       },
       "three_cards": {
         "name": "Três cartas",
         "desc": "Quem jogou recebe uma terceira carta nesta mão.",
         "rule": "Quem jogou recebe uma 3ª carta",
-        "up": "Vê as 2 próximas cartas do baralho e fica com uma."
+        "up": "Vê as 2 próximas cartas do baralho e fica com uma.",
+        "rule_plus": "Quem jogou viu duas cartas do baralho e fica com uma"
       },
       "swap": {
         "name": "Troca",
         "desc": "Troca uma das suas cartas pela próxima do baralho; a outra fica.",
         "rule": "Quem jogou trocou uma carta da mão pela do baralho",
-        "up": "Troca as duas."
+        "up": "Troca as duas.",
+        "rule_plus": "Quem jogou trocou as duas cartas da mão pelas do baralho"
       },
       "burn": {
         "name": "Queima",
         "desc": "A próxima carta que iria para a mesa é descartada fechada, e sai a seguinte.",
         "rule": "A próxima carta da mesa foi queimada fechada",
-        "up": "Queima as 2 próximas."
+        "up": "Queima as 2 próximas.",
+        "rule_plus": "As 2 próximas cartas da mesa foram queimadas fechadas"
       },
       "gag": {
         "name": "Mordaça",
         "desc": "Vai junto com a sua aposta, aumento ou pagamento: o valor da mesa vira o teto até o fim desta rodada, e ninguém aumenta acima dele.",
         "rule": "O valor da mesa é o teto desta rodada: só pagar ou desistir",
-        "up": "O teto vale até o fim da mão: nas rodadas seguintes, ninguém aposta nem aumenta acima dele."
+        "up": "O teto vale até o fim da mão: nas rodadas seguintes, ninguém aposta nem aumenta acima dele.",
+        "rule_plus": "A aposta da mesa é o teto até o fim da mão: ninguém aposta acima dela"
       },
       "xray": {
         "name": "Raio-X",
         "desc": "Você vê a próxima carta que vai sair na mesa.",
         "rule": "Quem jogou viu a próxima carta da mesa",
-        "up": "Vê as 2 próximas."
+        "up": "Vê as 2 próximas.",
+        "rule_plus": "Quem jogou viu as 2 próximas cartas da mesa"
       },
       "safety_net": {
         "name": "Rede",
         "desc": "Se você perder o showdown desta mão, metade do que você pôs no pote volta para você, antes da divisão. Desistir não ativa.",
         "rule": "Se perder o showdown, metade do que pôs volta",
-        "up": "Volta 3/4."
+        "up": "Volta 3/4.",
+        "rule_plus": "Se perder o showdown, 3/4 do que pôs volta"
       },
       "step_up": {
         "name": "Degrau",
         "desc": "No showdown, a sua combinação conta uma categoria acima (par vira dois pares, sequência vira flush…). Contra uma mão de verdade dessa categoria, a de verdade vence.",
         "rule": "No showdown, a mão de quem jogou sobe uma categoria",
-        "up": "Ganha também os empates na categoria nova."
+        "up": "Ganha também os empates na categoria nova.",
+        "rule_plus": "No showdown, a mão de quem jogou sobe uma categoria e ganha os empates"
       }
     },
     "chess": {
@@ -556,7 +605,7 @@
         "short": "Lava",
         "line": "Parou nela, queima na próxima vez",
         "rule": "Escolha 4 casas vazias, menos ao lado de um rei. O adversário tem um lance para responder; depois a lava abre por 4 turnos. No começo da vez de cada jogador, as peças dele que estiverem nela queimam. O rei não queima.",
-        "desc": "Quem terminar o lance nela queima no 2º turno",
+        "desc": "4 casas viram lava: quem estiver nelas no começo da própria vez queima.",
         "up": "6 casas em vez de 4.",
         "ask": "Escolha {{count}} casas livres, longe dos reis"
       },
@@ -565,7 +614,7 @@
         "short": "Gelo",
         "line": "Prende quem pega; quem para escorrega",
         "rule": "Escolha 4 casas vazias em qualquer lugar do tabuleiro, menos ao lado de um rei. O adversário tem um lance para responder; depois o gelo dura 4 turnos. Ele prende a peça que pega, e quem parar nele escorrega mais uma casa.",
-        "desc": "Prende a peça que pega; quem parar nele escorrega",
+        "desc": "4 casas viram gelo: prende quem estiver nelas; quem parar escorrega.",
         "up": "6 casas em vez de 4.",
         "ask": "Escolha {{count}} casas livres, longe dos reis"
       },
@@ -574,7 +623,7 @@
         "short": "Névoa",
         "line": "A metade de quem joga some",
         "rule": "A sua metade do tabuleiro, com este lance, some para o adversário durante a próxima resposta dele.",
-        "desc": "A metade do adversário some na névoa",
+        "desc": "A sua metade do tabuleiro some para o adversário na próxima resposta dele.",
         "up": "Dura 2 turnos."
       },
       "role_swap": {
@@ -582,7 +631,7 @@
         "short": "Troca",
         "line": "As duas peças acesas trocam de papel",
         "rule": "Escolha uma peça sua e uma do adversário, entre cavalos, bispos e torres. Ele tem um lance para responder; depois as duas trocam de papel por 3 turnos.",
-        "desc": "Uma peça de cada lado vira outra por 3 turnos do dono.",
+        "desc": "Uma peça sua e uma dele, entre cavalos, bispos e torres, trocam de papel.",
         "up": "Dura 5 turnos.",
         "ask": "Escolha uma peça sua e uma do adversário"
       },
@@ -591,15 +640,16 @@
         "short": "Mutação",
         "line": "O próximo peão a promover vira Amazona",
         "rule": "O seu próximo peão a promover pode virar Amazona, que anda como a dama e também como o cavalo. A carta fica valendo até essa promoção.",
-        "desc": "Os peões também podem promover a chanceler (torre + cavalo) ou arcebispo (bispo + cavalo).",
-        "up": "Esse peão promove uma fileira antes."
+        "desc": "O seu próximo peão a promover pode virar Amazona: dama e cavalo numa só.",
+        "up": "Esse peão promove uma fileira antes.",
+        "line_up": "O próximo peão vira Amazona uma fileira antes"
       },
       "metamorphosis": {
         "name": "Metamorfose",
         "short": "Metamorfose",
         "line": "Uma peça muda de forma antes do lance",
         "rule": "Aparecem 3 transformações das suas peças. Escolha uma: ela vale já neste lance, e a peça nova pode capturar e dar xeque.",
-        "desc": "Escolha 1 de 3 transformações para uma das suas peças.",
+        "desc": "Escolha 1 de 3 transformações das suas peças: vale já neste lance.",
         "up": "4 ofertas em vez de 3."
       },
       "wall": {
@@ -607,7 +657,7 @@
         "short": "Muralha",
         "line": "Nada passa; só o cavalo salta por cima",
         "rule": "Escolha 2 casas vazias em qualquer lugar, menos ao lado do rei adversário. Os muros sobem na hora, por 3 turnos: nada passa por eles, só o cavalo salta por cima. Tapam até xeque e xeque-mate.",
-        "desc": "2 casas vazias perto da luta viram muralha: nenhuma peça entra nem atravessa; o cavalo salta por cima.",
+        "desc": "2 casas viram muro na hora: só o cavalo passa. Tapam até xeque-mate.",
         "up": "3 casas.",
         "ask": "Escolha {{count}} casas livres para os muros",
         "save": {
@@ -620,24 +670,28 @@
         "short": "Escudo",
         "line": "A peça que mover fica a salvo por 2 respostas",
         "rule": "A peça que você mover agora não pode ser capturada nas 2 próximas respostas do adversário. Se ela der xeque, o escudo quebra.",
-        "desc": "A próxima peça que você mover fica blindada: não pode ser capturada.",
-        "up": "Vale por 3 respostas."
+        "desc": "A peça que você mover não pode ser capturada nas 2 próximas respostas.",
+        "up": "Vale por 3 respostas.",
+        "line_up": "A peça que mover fica a salvo por 3 respostas"
       },
       "coronation": {
         "name": "Coroação",
         "short": "Coroação",
         "line": "Peões promovem na 6ª fileira (pretas, na 3ª)",
         "rule": "O adversário tem um lance para responder. Depois, por 3 turnos, os peões dos dois lados promovem já na 6ª fileira (3ª para as pretas). Você é o primeiro a aproveitar.",
-        "desc": "O peão promove ao terminar o lance na 6ª fileira (3ª para as pretas).",
-        "up": "5ª fileira (4ª para as pretas)."
+        "desc": "Por 3 turnos, os peões promovem já na 6ª fileira (3ª para as pretas).",
+        "up": "5ª fileira (4ª para as pretas).",
+        "line_up": "Peões promovem na 5ª fileira (pretas, na 4ª)"
       },
       "haste": {
         "name": "Pressa",
         "short": "Pressa",
         "line": "Dois lances; o 2º não captura nem dá xeque",
         "rule": "Você faz dois lances agora. O 2º não captura nem dá xeque, e é opcional. Se o 1º der xeque, a vez passa.",
-        "desc": "Dois lances seguidos na sua vez; o 2º não captura nem dá xeque. Se o 1º dá xeque, não há 2º.",
-        "up": "O 2º lance pode capturar."
+        "desc": "Dois lances agora. O 2º não captura nem dá xeque.",
+        "up": "O 2º lance pode capturar.",
+        "line_up": "Dois lances; o 2º pode capturar, sem dar xeque",
+        "again_up": "Pode capturar, mas sem dar xeque; ou encerre a vez"
       }
     }
   },
@@ -750,7 +804,10 @@
       "swapWhich": "Escolha a carta que sai",
       "swapOut": "{{card}} sai",
       "gagArmed": "Mordaça pronta: o seu pagamento ou aumento trava a mesa",
-      "gagKept": "Mordaça guardada"
+      "gagKept": "Mordaça guardada",
+      "wildWhich2": "Com {{card}}, qual mais?",
+      "keepWhich": "Qual das duas você fica?",
+      "keep": "Ficar com {{card}}"
     },
     "markers": {
       "D": "Botão",
@@ -808,52 +865,72 @@
         "spy_card": {
           "name": "Espiã",
           "line1": "Você vê uma carta",
-          "line2": "de um rival"
+          "line2": "de um rival",
+          "up1": "Você vê as duas",
+          "up2": "cartas do rival"
         },
         "wild_card": {
           "name": "Coringa",
           "line1": "Uma carta da mesa",
-          "line2": "vale qualquer carta"
+          "line2": "vale qualquer carta",
+          "up1": "Dois curingas",
+          "up2": "da mesa"
         },
         "inverted_hand": {
           "name": "Invertida",
           "line1": "O pote vai para",
-          "line2": "a mão mais fraca"
+          "line2": "a mão mais fraca",
+          "up1": "Nesta mão",
+          "up2": "e na seguinte"
         },
         "three_cards": {
           "name": "Três cartas",
           "line1": "Uma carta a mais",
-          "line2": "até o fim da mão"
+          "line2": "até o fim da mão",
+          "up1": "Vê as 2 próximas",
+          "up2": "e fica com uma"
         },
         "swap": {
           "name": "Troca",
           "line1": "Uma carta sua sai,",
-          "line2": "vem a do baralho"
+          "line2": "vem a do baralho",
+          "up1": "Troca as",
+          "up2": "duas cartas"
         },
         "burn": {
           "name": "Queima",
           "line1": "A próxima da mesa",
-          "line2": "é queimada fechada"
+          "line2": "é queimada fechada",
+          "up1": "Queima as",
+          "up2": "2 próximas"
         },
         "gag": {
           "name": "Mordaça",
           "line1": "Trave o valor",
-          "line2": "junto com a aposta"
+          "line2": "junto com a aposta",
+          "up1": "O teto vale",
+          "up2": "a mão toda"
         },
         "xray": {
           "name": "Raio-X",
           "line1": "Você vê a próxima",
-          "line2": "carta da mesa"
+          "line2": "carta da mesa",
+          "up1": "Você vê as",
+          "up2": "2 próximas"
         },
         "safety_net": {
           "name": "Rede",
           "line1": "Perdeu o showdown?",
-          "line2": "Metade volta"
+          "line2": "Metade volta",
+          "up1": "Perdeu?",
+          "up2": "3/4 voltam"
         },
         "step_up": {
           "name": "Degrau",
           "line1": "Sua mão sobe",
-          "line2": "uma categoria"
+          "line2": "uma categoria",
+          "up1": "Ganha também",
+          "up2": "os empates"
         }
       },
       "plate": {
@@ -869,7 +946,10 @@
         "locked": "Travou",
         "netBack": "Rede +{{amount}}",
         "stepped": "{{real}} › {{up}}",
-        "plus": "+{{amount}}"
+        "plus": "+{{amount}}",
+        "wildsOn": "Curingas {{card}}",
+        "swappedAll": "Trocou todas",
+        "lockedHand": "Travou a mão"
       },
       "hud": {
         "region": "Mesa de poker",
@@ -916,7 +996,11 @@
         "andLock": "e travar",
         "lockedBy": "Aumentar: travado pela Mordaça em {{amount}}",
         "capAt": "teto {{amount}}",
-        "net": "Rede · <b>{{amount}}</b>"
+        "net": "Rede · <b>{{amount}}</b>",
+        "peeked": "{{name}} vê uma carta sua: {{card}}",
+        "srSpiedAll": "As cartas de {{name}} são {{cards}}",
+        "srComing_one": "A próxima carta da mesa é {{cards}}",
+        "srComing_other": "As próximas cartas da mesa são {{cards}}"
       },
       "gestures": {
         "drag": "Arraste para a mesa",
@@ -964,6 +1048,18 @@
       "chaos": {
         "capRound": "Teto {{amount}}: ninguém aumenta nesta rodada",
         "capHand": "Teto {{amount}} até o fim da mão: ninguém aposta acima dele"
+      },
+      "rule": {
+        "spy_card": "Você vê uma das cartas de um adversário nesta mão.",
+        "wild_card": "Depois do flop: uma carta da mesa vale qualquer carta, só para você.",
+        "inverted_hand": "Nesta mão, a mão mais fraca leva cada pote. Vale para todos.",
+        "three_cards": "Receba uma terceira carta nesta mão.",
+        "swap": "Troque uma das suas cartas pela próxima do baralho.",
+        "burn": "A próxima carta da mesa sai do jogo, fechada, e vem a seguinte.",
+        "gag": "Vai com a sua aposta ou pagamento: ninguém aumenta até o fim da rodada.",
+        "xray": "Você vê a próxima carta que vai sair na mesa.",
+        "safety_net": "Se você perder o showdown, metade do que pôs no pote volta.",
+        "step_up": "No showdown, a sua combinação sobe uma categoria. Contra uma de verdade dessa categoria, ela perde."
       }
     }
   },
@@ -984,6 +1080,7 @@
     "thinking": "pensando",
     "levels": {
       "beginner": "Iniciante",
+      "casual": "Casual",
       "club": "Clube",
       "strong": "Forte"
     },
@@ -999,7 +1096,11 @@
       "myNext": "Na sua próxima vez:",
       "theirNext": "Na próxima vez do adversário:",
       "nextDeal": "Próxima carta no lance {{n}}",
-      "quiet": "Sem caos no tabuleiro"
+      "quiet": "Sem caos no tabuleiro",
+      "boss": "{{card}} do chefe:",
+      "in_one": "em {{count}} lance",
+      "in_other": "em {{count}} lances",
+      "now": "neste lance"
     },
     "actions": {
       "resign": "Abandonar",
@@ -1018,7 +1119,10 @@
       "playCard": "Jogar a carta {{card}}",
       "jogadas": "Jogadas",
       "closeSheet": "Fechar e jogar",
-      "pause": "Pausar"
+      "pause": "Pausar",
+      "giveUp": "Desistir da luta",
+      "giveUpShort": "Desistir",
+      "giveUpConfirm": "Perder a luta?"
     },
     "hand": {
       "label": "Suas cartas de caos",
@@ -1217,6 +1321,930 @@
     "saving": {
       "name": "Quase mate",
       "line": "Só {{card}} salva o rei"
+    }
+  },
+  "run": {
+    "creditors": {
+      "casa": {
+        "name": "A Casa",
+        "to": "à Casa",
+        "line": "A run padrão."
+      },
+      "banco": {
+        "name": "O Banco",
+        "to": "ao Banco",
+        "line": "Muito crédito, poucos acordos."
+      },
+      "sociedade": {
+        "name": "A Sociedade",
+        "to": "à Sociedade",
+        "line": "Muitos acordos, pouco crédito."
+      },
+      "agiota": {
+        "name": "O Agiota",
+        "to": "ao Agiota",
+        "line": "Acordos sem fim, pedidos mais caros."
+      }
+    },
+    "benefits": {
+      "first_free": {
+        "name": "Primeira por conta da casa",
+        "text": "O 1º pedido de cada luta é de graça."
+      },
+      "running_tab": {
+        "name": "Conta corrida",
+        "text": "O 2º pedido de cada luta custa como o 1º."
+      },
+      "long_menu": {
+        "name": "Cardápio maior",
+        "text": "Ao pedir, a casa mostra 3 cartas em vez de 2."
+      },
+      "second_look": {
+        "name": "Segunda rodada",
+        "text": "Uma vez por luta, troca as cartas mostradas por outras."
+      },
+      "fine_taste": {
+        "name": "Paladar caro",
+        "text": "Ao pedir, raras e lendárias aparecem o dobro."
+      },
+      "deep_pocket": {
+        "name": "Bolso fundo",
+        "text": "Você segura 1 carta a mais."
+      },
+      "loyal_client": {
+        "name": "Cliente fiel",
+        "text": "A cada 6 pedidos na run, o seguinte é de graça."
+      },
+      "couvert": {
+        "name": "Couvert",
+        "text": "Toda luta começa com mais 1 carta comum na mão."
+      },
+      "late_night": {
+        "name": "Fim de noite",
+        "text": "Depois do 5º passo da luta, os pedidos custam metade."
+      },
+      "encore": {
+        "name": "Bis",
+        "text": "A 1ª carta que você joga em cada luta volta para a mão."
+      },
+      "tight_rope": {
+        "name": "Corda no pescoço",
+        "text": "Devendo mais da metade do limite, os pedidos vêm melhorados."
+      },
+      "big_debtor": {
+        "name": "Grande devedor",
+        "text": "Cada passo abate mais 100 a cada 10.000 que você deve."
+      },
+      "stretched_credit": {
+        "name": "Crédito esticado",
+        "text": "O limite da dívida sobe 5.000."
+      },
+      "straight_face": {
+        "name": "Cara de pau",
+        "text": "Devendo mais da metade do limite, o 1º pedido da luta é de graça."
+      },
+      "abyss": {
+        "name": "À beira do abismo",
+        "text": "Devendo mais de 80% do limite, os pedidos custam metade e vêm melhorados."
+      },
+      "clean_name": {
+        "name": "Nome limpo",
+        "text": "Começar uma luta sem dever nada dá 2 pedidos de graça."
+      },
+      "on_time": {
+        "name": "Pagador pontual",
+        "text": "Vencer sem pedir carta abate mais 5.000."
+      },
+      "small_change": {
+        "name": "Troco",
+        "text": "O que a vitória abateria além de zero vira Fichas, um quarto do valor."
+      },
+      "interest": {
+        "name": "Juros a favor",
+        "text": "Vencer paga mais 500 Fichas a cada 10.000 de limite livre."
+      },
+      "wide_step": {
+        "name": "Passo largo",
+        "text": "Cada passo abate mais 200."
+      },
+      "halfway": {
+        "name": "Meio caminho",
+        "text": "O 5º passo abate mais 2.000."
+      },
+      "momentum": {
+        "name": "Embalo",
+        "text": "Um passo dado na mesma rodada, mão ou lance em que você jogou uma carta abate o dobro."
+      },
+      "head_start": {
+        "name": "Largada",
+        "text": "Toda luta começa com 1 passo já dado."
+      },
+      "final_stretch": {
+        "name": "Reta final",
+        "text": "Os passos 8, 9 e 10 abatem o dobro."
+      },
+      "tip": {
+        "name": "Gorjeta",
+        "text": "Vencer paga mais 1.000 Fichas."
+      },
+      "coupon": {
+        "name": "Cupom",
+        "text": "A loja custa 10% menos."
+      },
+      "strongbox": {
+        "name": "Cofre",
+        "text": "Ao entrar numa loja, você ganha 10% das Fichas guardadas, até 3.000."
+      },
+      "shop_window": {
+        "name": "Vitrine",
+        "text": "A loja mostra 1 acordo a mais."
+      },
+      "cash_desk": {
+        "name": "Pague no caixa",
+        "text": "Os pedidos podem ser pagos com Fichas, em vez de virar dívida."
+      },
+      "thick_skin": {
+        "name": "Casca grossa",
+        "text": "A 1ª derrota de cada ato soma só metade."
+      },
+      "comeback": {
+        "name": "Revanche",
+        "text": "Depois de uma derrota, a próxima luta dá 2 pedidos de graça."
+      },
+      "consolation": {
+        "name": "Prêmio de consolação",
+        "text": "Perder paga 2.000 Fichas."
+      },
+      "fresh_start": {
+        "name": "Recomeço",
+        "text": "Uma vez por run, joga de novo uma luta comum ou de elite que perdeu, como se não tivesse acontecido."
+      },
+      "magnifier": {
+        "name": "Lupa",
+        "text": "O ? mostra o nome do evento antes de você entrar."
+      },
+      "shortcut": {
+        "name": "Atalho",
+        "text": "Uma vez por ato, sobe para uma parada sem ligação com a sua."
+      },
+      "good_bed": {
+        "name": "Cama boa",
+        "text": "O descanso abate mais 5.000."
+      },
+      "smooth_talk": {
+        "name": "Boa conversa",
+        "text": "Ao negociar, você vê 4 vantagens em vez de 3."
+      },
+      "collector": {
+        "name": "Colecionador",
+        "text": "Cada acordo seu abate mais 300 em cada vitória."
+      },
+      "creative_books": {
+        "name": "Contabilidade criativa",
+        "text": "Cada acordo por fora abate mais 1.500 em cada vitória."
+      },
+      "tear_up": {
+        "name": "Rasgar contrato",
+        "text": "Romper um acordo abate 6.000."
+      }
+    },
+    "prices": {
+      "card_1_dearer": "O 1º pedido de cada luta custa mais 500.",
+      "card_3_dearer": "O 3º pedido de cada luta custa mais 1.000.",
+      "card_5_dearer": "Do 5º pedido em diante, cada um custa mais 1.000.",
+      "fewer_rares": "Ao pedir, cartas raras aparecem um quarto menos.",
+      "first_common": "A 1ª oferta de cada luta só tem cartas comuns.",
+      "cards_left": "Cada carta que sobra na mão no fim da luta soma 500 à dívida.",
+      "step_1_nothing": "O 1º passo de cada luta não abate nada.",
+      "step_10_nothing": "O último passo de cada luta não abate nada.",
+      "middle_steps": "Os passos 4, 5 e 6 abatem 300 a menos.",
+      "loss_1500": "Perder soma mais 1.500 à dívida.",
+      "loss_elite_4000": "Perder para uma elite soma mais 4.000 à dívida.",
+      "loss_shop": "Depois de uma derrota, a loja seguinte cobra 20% a mais.",
+      "limit_1500": "O limite da dívida cai 1.500.",
+      "fight_500": "Toda luta começa com mais 500 de dívida.",
+      "act_2000": "Cada ato começa com 2.000 de dívida.",
+      "boss_2000": "Chegar ao boss soma 2.000 à dívida.",
+      "event_500": "Cada evento soma 500 à dívida.",
+      "win_1000": "Vencer paga 1.000 Fichas a menos.",
+      "win_elite_2000": "Vencer uma elite paga 2.000 Fichas a menos.",
+      "win_unasked_1500": "Vencer sem pedir carta paga 1.500 Fichas a menos.",
+      "shop_10": "A loja cobra 10% a mais.",
+      "shop_fewer": "A loja mostra 1 acordo a menos.",
+      "rest_2000": "O descanso abate 2.000 a menos.",
+      "styles_2000": "Os estilos custam 2.000 Fichas a mais.",
+      "break_3000": "Romper este acordo custa 3.000 Fichas."
+    },
+    "styles": {
+      "cash": {
+        "name": "À vista",
+        "text": "Cada vitória abate mais 2.000."
+      },
+      "clean": {
+        "name": "Sem nada em troca",
+        "text": "Não pede nada em troca."
+      },
+      "guarantor": {
+        "name": "Com fiador",
+        "text": "Salva você uma vez da derrota que acabaria a run, e o acordo se perde."
+      },
+      "aside": {
+        "name": "Por fora",
+        "text": "Não ocupa espaço."
+      }
+    },
+    "waiting": {
+      "two_free": "A próxima luta dá 2 pedidos de graça.",
+      "foe_card": "O próximo adversário tem 1 carta a mais.",
+      "blind_bet": "Vencer a próxima luta rende um acordo; perder soma o dobro.",
+      "dear_shop": "A próxima loja cobra 20% a mais."
+    },
+    "events": {
+      "tired_dealer": {
+        "name": "O crupiê cansado",
+        "text": "Ele quer ir para casa antes do último baralho, e deixa a gaveta aberta.",
+        "choices": {
+          "take": {
+            "name": "Aceitar",
+            "text": "+{{fichas}} Fichas, e o próximo adversário tem 1 carta a mais."
+          },
+          "leave": {
+            "name": "Sair",
+            "text": "Nada acontece."
+          }
+        }
+      },
+      "dice": {
+        "name": "A mesa de dados",
+        "text": "Dois dados de osso, um copo de couro e um homem que não pergunta o seu nome.",
+        "choices": {
+          "bet": {
+            "name": "Apostar {{fichas}} Fichas",
+            "text": "Metade das vezes, volta em dobro."
+          },
+          "leave": {
+            "name": "Sair",
+            "text": "Nada acontece."
+          }
+        }
+      },
+      "loan": {
+        "name": "O empréstimo",
+        "text": "O maço de notas já está contado. Falta só o seu nome.",
+        "choices": {
+          "take": {
+            "name": "Aceitar",
+            "text": "+{{fichas}} Fichas e +{{debt}} de dívida."
+          },
+          "leave": {
+            "name": "Recusar",
+            "text": "Nada acontece."
+          }
+        }
+      },
+      "accountant": {
+        "name": "O contador",
+        "text": "Ele lê a sua conta de cabeça para baixo e já achou um erro a seu favor.",
+        "choices": {
+          "pay": {
+            "name": "Pagar {{fichas}} Fichas",
+            "text": "Abate {{debt}} da dívida."
+          },
+          "leave": {
+            "name": "Sair",
+            "text": "Nada acontece."
+          }
+        }
+      },
+      "drawer": {
+        "name": "A gaveta esquecida",
+        "text": "A chave ficou na fechadura. Dentro, contratos em branco, já com o selo da casa.",
+        "choices": {
+          "common": {
+            "name": "Pegar um comum",
+            "text": "Negocia um acordo comum."
+          },
+          "rare": {
+            "name": "Pegar um raro",
+            "text": "Negocia um acordo raro, e +{{debt}} de dívida."
+          },
+          "leave": {
+            "name": "Sair",
+            "text": "Nada acontece."
+          }
+        }
+      },
+      "collector": {
+        "name": "O colecionador",
+        "text": "Ele abre um estojo de selos e aponta para um dos seus.",
+        "choices": {
+          "trade": {
+            "name": "Trocar um acordo",
+            "text": "Dá um seu por outro de raridade acima."
+          },
+          "leave": {
+            "name": "Sair",
+            "text": "Nada acontece."
+          }
+        }
+      },
+      "mirror": {
+        "name": "O espelho",
+        "text": "No reflexo, o selo está em outro contrato.",
+        "choices": {
+          "pass": {
+            "name": "Encostar os dois",
+            "text": "Passa o estilo de um acordo seu para outro."
+          },
+          "leave": {
+            "name": "Sair",
+            "text": "Nada acontece."
+          }
+        }
+      },
+      "safe": {
+        "name": "O cofre",
+        "text": "A porta está encostada. O livro ao lado anota quem mexe nele.",
+        "choices": {
+          "take": {
+            "name": "Encher os bolsos",
+            "text": "+{{fichas}} Fichas e +{{debt}} de dívida."
+          },
+          "leave": {
+            "name": "Sair",
+            "text": "Nada acontece."
+          }
+        }
+      },
+      "inspector": {
+        "name": "O fiscal",
+        "text": "Ele não se senta. Quer ver os seus contratos, um por um.",
+        "choices": {
+          "lose": {
+            "name": "Entregar um",
+            "text": "Perde um acordo sorteado."
+          },
+          "pay": {
+            "name": "Pagar {{fichas}} Fichas",
+            "text": "Ele vai embora."
+          }
+        }
+      },
+      "blind_bet": {
+        "name": "A aposta do cego",
+        "text": "Ele sorri antes de ouvir a sua resposta.",
+        "choices": {
+          "take": {
+            "name": "Apostar",
+            "text": "Vencer a próxima luta rende um acordo; perder soma o dobro."
+          },
+          "leave": {
+            "name": "Recusar",
+            "text": "Nada acontece."
+          }
+        }
+      },
+      "altar": {
+        "name": "O altar",
+        "text": "Uma vela, um contrato assinado por outra pessoa e espaço para o seu nome embaixo.",
+        "choices": {
+          "sign": {
+            "name": "Assinar embaixo",
+            "text": "Um acordo raro sem nada em troca, e +{{debt}} de dívida."
+          },
+          "leave": {
+            "name": "Sair",
+            "text": "Nada acontece."
+          }
+        }
+      },
+      "fountain": {
+        "name": "A fonte",
+        "text": "A água corre sobre moedas de quem já passou por aqui.",
+        "choices": {
+          "drink": {
+            "name": "Beber",
+            "text": "Abate {{debt}} da dívida."
+          },
+          "wash": {
+            "name": "Lavar um contrato",
+            "text": "Tira o que um acordo pede em troca, e +{{debt}} de dívida."
+          },
+          "leave": {
+            "name": "Sair",
+            "text": "Nada acontece."
+          }
+        }
+      },
+      "peddler": {
+        "name": "O vendedor ambulante",
+        "text": "A mala abre com um estalo. Ele só mostra um, e já baixou o preço.",
+        "choices": {
+          "buy": {
+            "name": "Comprar",
+            "text": "Um acordo sorteado, pela metade do preço."
+          },
+          "leave": {
+            "name": "Sair",
+            "text": "Nada acontece."
+          }
+        }
+      },
+      "torn_map": {
+        "name": "O mapa rasgado",
+        "text": "Metade da planta do cassino, com anotações a lápis.",
+        "choices": {
+          "read": {
+            "name": "Ler",
+            "text": "Mostra o nome de todos os ? do ato."
+          },
+          "sell": {
+            "name": "Vender",
+            "text": "+{{fichas}} Fichas."
+          }
+        }
+      },
+      "wandering_teller": {
+        "name": "A cartomante errante",
+        "text": "Ela vira a carta do próximo boss e pergunta se você quer outra.",
+        "choices": {
+          "swap": {
+            "name": "Pedir outra",
+            "text": "Troca o boss do próximo ato por outro."
+          },
+          "leave": {
+            "name": "Sair",
+            "text": "Nada acontece."
+          }
+        }
+      }
+    },
+    "bosses": {
+      "iron_dealer": {
+        "name": "O Crupiê de Ferro",
+        "rule": "A aposta mínima dobra a cada 3 rodadas."
+      },
+      "fortune_teller": {
+        "name": "A Cartomante",
+        "rule": "A cada 3 mãos, ela vê uma das suas cartas."
+      },
+      "gravedigger": {
+        "name": "O Coveiro",
+        "rule": "A cada 6 lances, uma casa vazia vizinha do seu rei vira Lava, anunciada um lance antes."
+      },
+      "landlady": {
+        "name": "A Dona da Casa",
+        "rule": "O dealer para no 18 em vez do 17."
+      },
+      "baron": {
+        "name": "O Barão",
+        "rule": "Cada carta que você pede à casa dá uma a ele."
+      },
+      "ice_queen": {
+        "name": "A Rainha de Gelo",
+        "rule": "A cada 8 lances, um Gelo é anunciado nas casas que mais a ajudam."
+      },
+      "illusionist": {
+        "name": "O Ilusionista",
+        "rule": "A cada 2 rodadas, o limite da mesa vira 19 ou 25, anunciado uma rodada antes."
+      },
+      "magnate": {
+        "name": "O Magnata",
+        "rule": "Os blinds sobem a cada 5 mãos em vez de 10."
+      },
+      "grandmaster": {
+        "name": "O Grão-Mestre",
+        "rule": "Sem desfazer. A cada 10 lances, a Névoa esconde o lado dele."
+      }
+    },
+    "foes": {
+      "blackjack": {
+        "cautious": {
+          "name": "O Cauteloso",
+          "how": "Aposta pouco, do começo ao fim."
+        },
+        "watchful": {
+          "name": "O Atento",
+          "how": "Na última rodada, aposta para virar."
+        },
+        "sharp": {
+          "name": "O Esperto",
+          "how": "Administra na frente e cobre a diferença atrás."
+        }
+      },
+      "poker": {
+        "rock": {
+          "name": "A Rocha",
+          "how": "Joga poucas mãos, e quase sempre boas."
+        },
+        "maniac": {
+          "name": "O Maníaco",
+          "how": "Aumenta com qualquer coisa."
+        },
+        "fisher": {
+          "name": "O Pescador",
+          "how": "Paga para ver."
+        }
+      },
+      "chess": {
+        "beginner": {
+          "name": "A Aprendiz",
+          "how": "IA iniciante: erra bastante."
+        },
+        "casual": {
+          "name": "O Sócio",
+          "how": "IA casual: erra de vez em quando."
+        },
+        "club": {
+          "name": "A Mestra",
+          "how": "IA de clube."
+        },
+        "strong": {
+          "name": "A Campeã",
+          "how": "IA forte."
+        }
+      }
+    },
+    "ascension": {
+      "a1": "As elites têm 1 carta a mais.",
+      "a2": "Lutas mais duras já no 1º ato.",
+      "a3": "A loja cobra 20% a mais.",
+      "a4": "Perder soma mais 3.000 à dívida.",
+      "a5": "Você segura 1 carta a menos.",
+      "a6": "Menos descansos no mapa.",
+      "a7": "Os bosses começam com 1 carta a mais, e uma delas é melhorada.",
+      "a8": "A loja tem 1 acordo a menos.",
+      "a9": "Ao negociar, você vê 1 vantagem a menos.",
+      "a10": "O limite da dívida cai 20%."
+    },
+    "complications": {
+      "foe_cards": "Adversários comuns e elites têm 1 carta a mais.",
+      "limit": "O limite da dívida cai 3.000.",
+      "fewer_fichas": "Você ganha 25% menos Fichas.",
+      "dear_shop": "A loja cobra 15% a mais.",
+      "early_elites": "Há elites desde o 2º andar.",
+      "boss_cards": "Os bosses têm 1 carta a mais.",
+      "no_styles": "O descanso não vende estilos.",
+      "deal_off": "A cada ato, um acordo seu fica desligado.",
+      "harder": "As lutas ficam mais duras ainda.",
+      "no_blessing": "A run começa sem cortesia."
+    },
+    "desk": {
+      "owe": "Você deve {{to}}",
+      "nothing": "nada",
+      "act": "Ato {{act}}",
+      "limit": "limite",
+      "fichas": "Fichas",
+      "fichasOf": "{{amount}} Fichas",
+      "menu": "Pausa da run",
+      "map": "Mapa do ato {{act}}",
+      "floor": "Andar {{floor}}",
+      "top": "No topo",
+      "seal": "Acordo: {{name}}",
+      "back": "Voltar",
+      "games": {
+        "blackjack": "21",
+        "poker": "poker",
+        "chess": "xadrez"
+      },
+      "stop": {
+        "fight": "Luta de {{game}}",
+        "elite": "Elite de {{game}}",
+        "shop": "Loja",
+        "rest": "Descanso",
+        "event": "Evento desconhecido",
+        "boss": "Boss: {{name}}",
+        "atFloor": "andar {{floor}}",
+        "atTop": "no topo",
+        "open": "dá para ir",
+        "here": "você está aqui",
+        "done": "já passou",
+        "lost": "perdida"
+      },
+      "slip": {
+        "against": "{{game}} contra {{foes}}",
+        "win": "Vencer",
+        "lose": "Perder",
+        "pays": "completa a régua e paga de {{low}} a {{high}} Fichas.",
+        "paysDeal": "completa a régua, paga de {{low}} a {{high}} Fichas e rende um acordo.",
+        "loses": "soma {{amount}} à dívida.",
+        "cards_one": "Começa com {{count}} carta de caos.",
+        "cards_other": "Começa com {{count}} cartas de caos.",
+        "cardsEach_one": "Cada um começa com {{count}} carta de caos.",
+        "cardsEach_other": "Cada um começa com {{count}} cartas de caos.",
+        "envelope": "Um envelope fechado",
+        "envelopeText": "Só se descobre abrindo. Sempre dá para sair sem custo.",
+        "envelopeRead": "A Lupa leu o nome. As escolhas, só lá dentro.",
+        "shop": "Acordos à venda, por inteiro ou por menos com algo em troca. Também dá para limpar um acordo seu e pagar a dívida.",
+        "rest": "Abate {{amount}} da dívida, ou dá um estilo a um acordo seu.",
+        "shortcut": "Nenhum caminho leva até aqui: você gasta o Atalho deste ato.",
+        "play": "Jogar",
+        "enter": "Entrar",
+        "open": "Abrir",
+        "stake": "Apostar a vida"
+      },
+      "blessing": {
+        "title": "Para começar",
+        "text": "{{creditor}} oferece uma cortesia. Escolha uma.",
+        "deal": "Um acordo de cortesia",
+        "dealText": "Comum, sem nada em troca.",
+        "fichas": "10.000 Fichas",
+        "fichasText": "Para gastar na primeira loja.",
+        "limit": "Crédito maior",
+        "limitText": "O limite sobe 5.000 nesta run."
+      },
+      "drawn": {
+        "text": "Além da Ascensão 10, {{creditor}} quer:",
+        "accept": "Aceitar"
+      },
+      "pause": {
+        "title": "A run",
+        "where": "Ato {{act}}, andar {{floor}}. Tudo fica guardado sozinho.",
+        "whereStart": "Ato {{act}}, antes do primeiro andar. Tudo fica guardado sozinho.",
+        "deals": "Meus acordos",
+        "used": "{{used}} de {{slots}}",
+        "rules": "Regras desta run",
+        "options": "Opções",
+        "leave": "Guardar e sair",
+        "abandon": "Abandonar a run",
+        "go": "Continuar",
+        "sure": "Abandonar a run?",
+        "sureText": "Ela conta como perdida, e {{creditor}} fica com tudo.",
+        "yes": "Abandonar"
+      },
+      "deals": {
+        "text": "Valem até o fim da run, nos três jogos.",
+        "none": "Nenhum ainda. Vencer uma elite, a loja e o descanso trazem acordos.",
+        "price": "Em troca: {{price}}",
+        "style": "{{name}}: {{text}}",
+        "off": "Desligado neste ato."
+      },
+      "rules": {
+        "creditor": "Credor",
+        "waiting": "À sua espera",
+        "against": "Contra você",
+        "none": "Nada a mais contra você."
+      },
+      "options": {
+        "sound": "Som",
+        "on": "Ligado",
+        "off": "Desligado",
+        "motion": "Animações",
+        "full": "Completas",
+        "reduced": "Reduzidas"
+      },
+      "why": {
+        "fichas": "Faltam Fichas.",
+        "limit": "Passaria do limite da dívida.",
+        "owe": "Você não deve nada.",
+        "deal": "Nenhum acordo seu serve.",
+        "case": "Ele não traz nada que você já não tenha."
+      },
+      "contract": {
+        "title": "Um acordo com {{creditor}}",
+        "gift": "Um acordo de cortesia",
+        "elite": "A elite paga em acordo",
+        "boss": "O acordo do boss",
+        "buy": "Comprar o acordo",
+        "win": "Você ganha",
+        "for": "Em troca",
+        "pay": "Quanto você paga",
+        "nothing": "Nada. Este acordo não pede nada.",
+        "whole": "{{amount}} Fichas, sem nada em troca.",
+        "amount": "{{amount}} Fichas",
+        "bare": "Sem nada em troca.",
+        "cleared": "O que ele pedia em troca ficou de fora.",
+        "adds": "Assinar soma {{amount}} à dívida.",
+        "gives": "Vai embora: {{name}}.",
+        "full": "Sem espaço: rompa um",
+        "breaks": "Rompe: {{name}}.",
+        "breakCost": "Romper custa {{amount}} Fichas.",
+        "refuse": "Recusar",
+        "sign": "Assinar",
+        "signature": "Assinatura"
+      },
+      "shop": {
+        "title": "A loja",
+        "have": "Você tem {{amount}} Fichas.",
+        "haggle": "Pague menos aceitando algo em troca.",
+        "buy": "Comprar {{name}}: {{amount}} Fichas",
+        "or": "ou {{amount}}",
+        "sold": "Vendido",
+        "free": "Sem nada em troca",
+        "strip": "Limpar um acordo",
+        "stripText": "Risca o que ele pede em troca.",
+        "stripNone": "Nenhum acordo seu pede algo em troca.",
+        "stripBuy": "Limpar um acordo: {{amount}} Fichas",
+        "stripped": "Feito",
+        "which": "Limpar qual acordo?",
+        "leave": "Sair da loja"
+      },
+      "pay": {
+        "title": "Pagar a dívida",
+        "less": "Menos 1.000",
+        "more": "Mais 1.000",
+        "pay": "Pagar",
+        "amount": "Pagar {{amount}}"
+      },
+      "rest": {
+        "title": "Descanso",
+        "text": "O livro fica fechado esta noite. Escolha uma coisa só.",
+        "used": "Descansado. O livro abre de novo pela manhã.",
+        "sleep": "Dormir",
+        "sleepText": "Abate {{amount}} da dívida.",
+        "style": "Dar um estilo",
+        "styleText": "{{styles}}, pago em Fichas.",
+        "noStyles": "Nesta run não há estilos à venda.",
+        "styleNone": "Nenhum acordo seu pode receber um.",
+        "which": "Estilo em qual acordo?",
+        "aside": "Cada derrota soma mais 3.000.",
+        "buy": "{{name}}: {{amount}} Fichas",
+        "go": "Seguir"
+      },
+      "event": {
+        "go": "Seguir",
+        "won": "Dois seis. O homem conta {{amount}} Fichas e guarda o copo.",
+        "lost": "Um e dois. O homem recolhe as suas Fichas sem levantar os olhos.",
+        "took": "Ele escolhe {{name}}, guarda o papel no bolso e vai embora.",
+        "trade": "Trocar qual acordo?",
+        "pass": "Tirar o estilo de qual?",
+        "passTo": "E dar a qual?",
+        "wash": "Lavar qual acordo?",
+        "next": "A carta mostra {{name}}: {{rule}}"
+      },
+      "folder": {
+        "owe": "Você deve {{debt}}.",
+        "asks_zero": "Não dá para pedir nenhuma carta.",
+        "asks_one": "Dá para pedir {{count}} carta.",
+        "asks_other": "Dá para pedir {{count}} cartas.",
+        "win": "Vencer apaga a dívida.",
+        "lose": "Perder acaba a run."
+      },
+      "account": {
+        "win": "Você venceu",
+        "draw": "Empate",
+        "lose": "Você perdeu",
+        "asked_zero": "Sem pedir carta",
+        "asked_one": "{{count}} carta pedida",
+        "asked_other": "{{count}} cartas pedidas",
+        "steps_zero": "nenhum passo na mesa",
+        "steps_one": "{{count}} passo na mesa",
+        "steps_other": "{{count}} passos na mesa",
+        "ruler": "Régua: {{n}} de 10",
+        "owe": "Você deve",
+        "defeat": "Derrota",
+        "drawn": "Empate",
+        "ascension": "Ascensão {{n}}",
+        "complication": "Infinito",
+        "promise": "O combinado",
+        "saved": "O fiador pagou por você",
+        "savedDeal": "{{name}} se perdeu.",
+        "back": "Voltar ao livro",
+        "again": "Jogar de novo",
+        "bossAgain": "O boss não sai da mesa. A régua e os pedidos continuam de onde pararam."
+      },
+      "share": {
+        "title": "A sua parte",
+        "text": "{{boss}} saiu da mesa. Escolha uma.",
+        "fichasText": "e um acordo raro ou lendário",
+        "clean": "Limpar todos os acordos",
+        "cleanText_one": "{{count}} acordo não pede mais nada em troca",
+        "cleanText_other": "{{count}} acordos não pedem mais nada em troca",
+        "cleanNone": "nenhum acordo seu pede algo em troca"
+      },
+      "lost": {
+        "title": "Você perdeu",
+        "text": "{{deal}} deixa jogar esta luta outra vez, como se ela não tivesse acontecido.",
+        "debt": "Aceitar a derrota leva a dívida a {{debt}}.",
+        "over": "Aceitar a derrota acaba a run.",
+        "accept": "Aceitar a derrota",
+        "again": "Jogar de novo"
+      },
+      "deal": {
+        "nothing": "Nada.",
+        "break": "Romper",
+        "breakFor": "Romper por {{amount}}",
+        "keep": "Guardar",
+        "sure": "Romper joga o acordo fora, sem devolver nada."
+      },
+      "end": {
+        "paid": "QUITADO",
+        "collected": "COBRADO",
+        "bill": "A sua conta",
+        "billText": "Tudo o que você devia {{to}}",
+        "left": "Resta",
+        "won": "A conta fechou",
+        "wonText": "Três bosses vencidos e nenhuma dívida.",
+        "lost": "Cobrado",
+        "lostBoss": "{{name}} ficou com a sua conta.",
+        "lostLimit": "A dívida passou do limite no andar {{floor}}.",
+        "lostText": "O credor ficou com a sua conta.",
+        "level": "Dificuldade",
+        "act": "Ato",
+        "floor": "Andar",
+        "deals": "Acordos",
+        "fichas": "Fichas",
+        "debt": "Dívida final",
+        "again": "Dever de novo",
+        "new": "Nova run"
+      }
+    },
+    "start": {
+      "ask": "Para quem você vai dever?",
+      "previous": "Credor anterior",
+      "next": "Próximo credor",
+      "terms": "Condições",
+      "limit": "Limite da dívida",
+      "slots": "Espaços para acordos",
+      "endless": "sem fim",
+      "first": "1º pedido de uma luta",
+      "open": "Abrir a conta",
+      "level": {
+        "none": "Sem Ascensão",
+        "ascension": "Ascensão {{n}}",
+        "infinite": "Infinito {{n}}",
+        "easier": "Mais fácil",
+        "harder": "Mais difícil",
+        "won": "Você já venceu esta.",
+        "nextAscension": "Vencer libera a Ascensão {{n}}.",
+        "nextAscensionTitle": "Vencer libera a Ascensão {{n}} e o título Vencedor {{title}}.",
+        "nextInfiniteTitle": "Vencer libera o Infinito {{n}} e o título Vencedor {{title}}.",
+        "drawn_one": "Mais {{count}} complicação sorteada quando você abrir a conta, além de tudo isto:",
+        "drawn_other": "Mais {{count}} complicações sorteadas quando você abrir a conta, além de tudo isto:",
+        "nothing": "A run como ela é, sem nada contra você.",
+        "use": "Usar"
+      }
+    },
+    "fight": {
+      "seal": "Pausar e ver a conta",
+      "of": "de {{limit}}",
+      "next": "O próximo passo abate {{amount}}.",
+      "free": "Você não deve nada: um passo não abate.",
+      "all": "Os 10 passos já foram dados.",
+      "ask": "Pedir carta",
+      "gratis": "grátis",
+      "inFichas": "{{amount}} Fichas",
+      "payFichas": "Pagar com {{amount}} das suas {{purse}} Fichas",
+      "why": {
+        "turn": "Peça na sua vez",
+        "early": "Peça depois de ver as suas cartas",
+        "offer": "Escolha uma antes",
+        "full": "Mão cheia: jogue uma",
+        "limit": "Passaria do limite",
+        "none": "Nenhuma serve agora"
+      },
+      "cards": {
+        "title": "Cartas da casa",
+        "text": "Elas chegam sozinhas durante a luta. Se quiser mais uma, peça: a casa mostra {{count}}, e você fica com 1. Valem só nesta luta.",
+        "common": "Comuns",
+        "rare": "Raras",
+        "legendary": "Lendárias",
+        "odds": "{{n}}% das vezes",
+        "held": "Na sua mão"
+      },
+      "this": {
+        "line": "Esta luta",
+        "win": "Para vencer",
+        "rule": "A regra do boss",
+        "foe_one": "O rival",
+        "foe_other": "Os rivais",
+        "step": "Um passo",
+        "won": "Vencer",
+        "lost": "Perder",
+        "goal": {
+          "blackjack_one": "Termine as 10 rodadas com mais fichas que o rival.",
+          "blackjack_other": "Termine as 10 rodadas com mais fichas que os rivais.",
+          "poker_one": "Fique com todas as fichas da mesa.",
+          "poker_other": "Fique com todas as fichas da mesa.",
+          "chess_one": "Dê xeque-mate.",
+          "chess_other": "Dê xeque-mate."
+        },
+        "steps": {
+          "blackjack": "Uma rodada terminada no lucro.",
+          "poker": "Cada décimo das fichas dos adversários que passa para você.",
+          "chess": "Cada 4 pontos em peças capturadas."
+        },
+        "takes": "Abate {{amount}} na hora.",
+        "freed": "Apaga a dívida inteira.",
+        "over": "Acaba a run."
+      },
+      "offer": {
+        "title": "A casa oferece",
+        "now": "Dá para jogar agora.",
+        "later": "Não serve agora.",
+        "keep": "Ficar",
+        "keepOne": "Ficar com {{name}}",
+        "swap": "Trocar as cartas",
+        "table": "Ver a mesa",
+        "cards": "Voltar às cartas"
+      },
+      "strip": {
+        "name": "A sua conta",
+        "step": "Passo {{n}} de 10",
+        "owe": "Você deve",
+        "said": "Passo {{n}} de 10. Você deve {{debt}}."
+      },
+      "improved": "Melhorada: {{up}}"
     }
   }
 }

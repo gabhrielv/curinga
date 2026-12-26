@@ -103,6 +103,14 @@ def house(state: BlackjackState) -> Any:
 
 
 # ------------------------------------------------------------------ rooms
+def as_before(view: dict[str, Any]) -> dict[str, Any]:
+    """The view without what the tables of a run were told later: which cards in play came with a
+    "+", which no card of a room ever does."""
+    active = [dict(event) for event in view["events"]["active"]]
+    assert not any(event.pop("upgraded") for event in active)
+    return {**view, "events": {**view["events"], "active": active}}
+
+
 def room_digest() -> str:
     """Every view and fact of 60 bot matches in rooms, hashed."""
     digest = hashlib.sha256()
@@ -114,7 +122,7 @@ def room_digest() -> str:
         while state.phase is not Phase.OVER:
             seat = R.pending_seats(state)[0]
             view = R.view(state, seat)
-            digest.update(json.dumps(view, sort_keys=True).encode())
+            digest.update(json.dumps(as_before(view), sort_keys=True).encode())
             payload = decide(view)
             assert payload is not None
             step = R.apply(state, R.parse_action(seat, payload))

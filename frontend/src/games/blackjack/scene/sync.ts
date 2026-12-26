@@ -8,7 +8,8 @@
  * never cut a round's end. The table never decides a rule: every result comes from the server. */
 
 import gsap from 'gsap'
-import type { BlackjackPlayView, BlackjackView, HandView } from '../../../net/protocol'
+import type { BlackjackPlayView, BlackjackView, HandView, SeatOutcomeView } from '../../../net/protocol'
+import { playedId } from '../../kit/cardId'
 import type { BlackjackScene } from './BlackjackScene'
 import { endMatch } from './ceremony'
 import { boundary, discarded } from './chaos'
@@ -22,6 +23,7 @@ import { Stage } from './stage'
 
 /** My turn never waits longer than this behind a staging. */
 export const MY_TURN_WAIT_MS = 1500
+const BASE_TARGET = 21
 /** How long a short message holds the cartouche's second line. */
 export const MESSAGE_MS = 2800
 
@@ -41,16 +43,23 @@ export interface CartoucheState {
   fire: number
 }
 
+/** What a seat's hands made in a round, without the extra bet of its Carta amaldiçoada+. */
+const handsWon = (o: SeatOutcomeView): number => o.delta - o.bonus
+/** Whether a seat just played a Seguro+: its hand is saved now and may be once more. */
+const insuredOnce = (plays: readonly BlackjackPlayView[], seat: number): boolean => plays.some((p) => p.owner === seat && p.id === EVENT.insurance && p.upgraded)
+
 /** The cartouche of a view: the collective cards in play and who played them, else the round. */
 export function cartoucheOf(v: BlackjackView, words: Words, names: readonly SeatInfo[], me: number | null): Omit<CartoucheState, 'message' | 'fire'> {
   const a = v.events.active
   const by = (owner: number | null) => (owner === null ? '' : owner === me ? words.me : names[owner]?.name ?? `#${owner + 1}`)
   const who = [...new Set(a.map((e) => by(e.owner)))]
   const [e] = a
-  const [name, desc] = !e ? [words.round(v.round, v.total_rounds), words.calm]
-    : a.length === 1 ? words.ruling(e.id, e.params, e.remaining, who[0]!)
+  // a limit with no card behind it is the table's own (a boss's rule)
+  const ruled = !e && v.target !== BASE_TARGET
+  const [name, desc] = !e ? (ruled ? words.tableLimit(v.target) : [words.round(v.round, v.total_rounds), words.calm])
+    : a.length === 1 ? words.ruling(playedId(e), e.params, e.remaining, who[0]!)
     : [a.map((x) => words.rulingShort(x.id, x.params)).join(' + '), words.rulings(who)]
-  return { on: a.length > 0, round: a.length === 0, name, desc }
+  return { on: a.length > 0, round: !e && !ruled, name, desc: v.next_target ? words.nextLimit(v.next_target) : desc }
 }
 
 export interface ControllerOpts {
@@ -266,9 +275,9 @@ export class TableController {
     if (this.prev && last && last.round !== this.prev.last_round?.round && me !== null) {
       const mine = last.seats.find((s) => s.seat === me)
       if (mine?.hands.length) {
-        this.o.onLive(this.words.live({ kind: 'result', seat: me, delta: mine.delta, blackjack: mine.hands.some((h) => h.outcome === 'blackjack') }))
+        this.o.onLive(this.words.live({ kind: 'result', seat: me, delta: handsWon(mine), blackjack: mine.hands.some((h) => h.outcome === 'blackjack') }))
         // the streak from then on: what this round says
-        this.wonInARow = mine.delta > 0 ? 1 : 0
+        this.wonInARow = handsWon(mine) > 0 ? 1 : 0
       }
     }
     this.st.beat('snap')
@@ -402,15 +411,15 @@ export class TableController {
       const ps = prev.seats[ns.seat]
       if (!ps) continue
       const before = toldBy(plays, ps.hands, ns.hands)
-      if (!sameHands(before, ns.hands)) await this.tellSeat(ns.seat, before, ns.hands, prev.turn?.seat === ns.seat ? prev.turn.hand : null)
+      if (!sameHands(before, ns.hands)) await this.tellSeat(ns.seat, before, ns.hands, prev.turn?.seat === ns.seat ? prev.turn.hand : null, insuredOnce(plays, ns.seat))
     }
     // my turn moved on to my next hand of three or four: it slides down, the one done goes up
     const me = this.me, turn = next.turn
     if (me !== null && turn?.seat === me && prev.turn?.seat === me && turn.hand !== prev.turn.hand && (next.seats[me]?.hands.length ?? 0) > 2) await this.st.myTurnTo(turn.hand)
   }
 
-  /** A seat's action, from its hands before and after. */
-  private async tellSeat(seat: number, before: readonly HandView[], after: readonly HandView[], turnHand: number | null): Promise<void> {
+  /** A seat's action, from its hands before and after. `again`: the Seguro that saves its hand saves it once more. */
+  private async tellSeat(seat: number, before: readonly HandView[], after: readonly HandView[], turnHand: number | null, again: boolean): Promise<void> {
     const st = this.st, place = this.s.layout!.placeOf(seat)
     if (after.length === before.length + 1) {
       // the hand that split is the one that was in play (else the first that changed)
@@ -427,7 +436,7 @@ export class TableController {
         const cursed = nh.cursed_at === nh.cards.length - 1 && ph.cursed_at !== nh.cursed_at
         if (nh.doubled && !ph.doubled) await st.double(place, h, next, cursed)
         else await st.hit(place, h, next, { cursed })
-      } else if (nh.cards.length < ph.cards.length) await st.insurance(place, h, next)
+      } else if (nh.cards.length < ph.cards.length) await st.insurance(place, h, next, again)
       else if (nh.busted && !ph.busted) {
         if (place === 0) await st.myBust(h)
         else await st.stand(place, h, next)
@@ -453,7 +462,7 @@ export class TableController {
         if (!ps || !o.hands.length) continue
         const hands = after[o.seat]!, before = toldBy(plays, ps.hands, hands)
         const acted = prev.turn?.seat === o.seat
-        if (acted || !sameHands(before.map((h) => ({ ...h, stood: true })), hands)) await this.tellSeat(o.seat, before, hands, acted ? prev.turn!.hand : null)
+        if (acted || !sameHands(before.map((h) => ({ ...h, stood: true })), hands)) await this.tellSeat(o.seat, before, hands, acted ? prev.turn!.hand : null, insuredOnce(plays, o.seat))
       }
     } else {
       // it ended at the deal: the last bet, then the deal from last_round
@@ -473,17 +482,17 @@ export class TableController {
       if (o.seat === me || !o.hands.length) continue
       const blackjack = o.hands.some((h) => h.outcome === 'blackjack')
       const toll = o.hands.reduce((t, h) => t + h.toll, 0)
-      await st.otherResult(c.placeOf(o.seat), o.delta, next.seats[o.seat]?.chips ?? 0, blackjack, toll)
+      await st.otherResult(c.placeOf(o.seat), o.delta, next.seats[o.seat]?.chips ?? 0, blackjack, toll, o.bonus)
     }
     // mine: the ladder (a round with a positive balance adds to the streak, a loss ends it, a push leaves it)
     const mine = me === null ? null : last.seats.find((s) => s.seat === me)
     if (mine?.hands.length && me !== null) {
       // a surrendered hand's refund came back to my balance when it gave up
       const bets = mine.hands.reduce((t, h) => t + h.bet - h.refund, 0)
-      const streak = mine.delta > 0 ? this.wonInARow + 1 : mine.delta < 0 ? 0 : this.wonInARow
+      const won = handsWon(mine), streak = won > 0 ? this.wonInARow + 1 : won < 0 ? 0 : this.wonInARow
       const round = myRound(last, me, { target: last.target, streak, from: prev.seats[me]!.chips - bets, to: next.seats[me]!.chips })
       if (round) await playMine(st, round)
-      this.st.hooks.live({ kind: 'result', seat: me, delta: mine.delta, blackjack: mine.hands.some((h) => h.outcome === 'blackjack') })
+      this.st.hooks.live({ kind: 'result', seat: me, delta: won, blackjack: mine.hands.some((h) => h.outcome === 'blackjack') })
       this.wonInARow = streak
     }
     // the cards go back to the crupiê (the match's last round too: the fan of a discard opens there)

@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+from app.engine.bots.chess_levels import LEVELS
 from app.engine.bots.poker import ROTATION
 from app.engine.bots.run import wants
 from app.engine.chess.rules import ChessRules
@@ -132,6 +133,6 @@ def test_the_other_side_of_the_chess_is_the_one_of_a_real_match(tmp_path: Path) 
     said = tmp_path / "said.txt"
     theirs = as_in_a_match([sys.executable, str(FAKE), "ok", "e2e4", str(said)])
     state = play_moves(ChessRules(), chaos_match(ChessRules()), "a2a3 h7h6 h2h3 a7a6")
-    move = theirs("chess", ChessRules().view(state, 0), "beginner", bytes(16), "bots:4")
+    move = theirs("chess", ChessRules().view(state, 0), "club", bytes(16), "bots:4")
     assert move == {"kind": "move", "from": "e2", "to": "e4", "promotion": None}
-    assert "setoption name Skill Level value 0" in said.read_text()
+    assert f"setoption name UCI_Elo value {LEVELS['club'].elo}" in said.read_text()

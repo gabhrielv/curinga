@@ -27,7 +27,7 @@ export interface MyHand {
   /** The extra bet the cursed card takes (0 or the hand's bet). */
   toll: number
   /** Rodada de gala: this hand's win was paid this many times over (1 without it); the pay then comes
-   * in two stacks. */
+   * in that many stacks. */
   mult: number
 }
 
@@ -37,8 +37,10 @@ export interface MyRound {
   /** The round's target: a 21 in three or more cards reads it. */
   target: number
   dealerBust: boolean
-  /** What the round made for me (the server's, clamped to my stack). */
+  /** What my hands made in the round (the server's, clamped to my stack). */
   delta: number
+  /** The extra bet my Carta amaldiçoada+ won, the crupiê holding the marked card (0 without it). */
+  bonus: number
   /** Rounds won in a row, this one included (a push leaves it as it was). */
   streak: number
   /** My balance before the settlement (my chips less my bets in play), and after it (the view's chips). */
@@ -52,7 +54,7 @@ export function myRound(last: LastRound, seat: number, o: { target: number; stre
   if (!s?.hands.length) return null
   return {
     hands: s.hands.map((h) => ({ outcome: h.outcome, cards: [...h.cards], total: h.total, bet: h.bet, doubled: h.doubled, cursedAt: h.cursed_at, delta: h.delta, toll: h.toll, mult: h.multiplier })),
-    target: o.target, dealerBust: last.dealer.busted, delta: s.delta, streak: o.streak, from: o.from, to: o.to,
+    target: o.target, dealerBust: last.dealer.busted, delta: s.delta - s.bonus, bonus: s.bonus, streak: o.streak, from: o.from, to: o.to,
   }
 }
 
@@ -67,8 +69,8 @@ export function rungOf(h: MyHand, target: number, dealerBust: boolean): Rung {
   return dealerBust ? 'dealer_bust' : 'win'
 }
 
-/** My round on the table: each hand's rung, the cursed card's toll after it, both hands of a split,
- * the streak; my balance ends on the view's chips. */
+/** My round on the table: each hand's rung, the cursed card's toll after it, the extra bet of my Carta
+ * amaldiçoada+, both hands of a split, the streak; my balance ends on the view's chips. */
 export async function playMine(st: Stage, r: MyRound): Promise<void> {
   const L = new Ladder(st, r)
   await L.play()
@@ -133,6 +135,7 @@ class Ladder {
       if (hd.toll > 0) await this.toll(hd.toll)
       st.beat('mine', { text: hd.outcome, sig: !this.w.instant })
     }
+    if (r.bonus > 0) await this.bonus(r.bonus)
     if (r.hands.length === 2 && r.hands.every((hd) => hd.delta + hd.toll > 0)) await this.both()
     if (r.delta > 0 && r.streak >= 3) await this.streak(r.streak)
     // a cursed loss can cost more than my stack: the balance lands on what the server says
@@ -174,32 +177,32 @@ class Ladder {
   }
 
   /** The house pays into my circle, then my circle runs into my balance, counting up. The gala pays in
-   * two stacks: the house's, then a second one as big from the bank with mint light (a split of the
-   * view's pay for the eye; the server decided the sum). */
+   * a stack per time over: the house's, then each other as big from the bank with mint light (a split of
+   * the view's pay for the eye; the server decided the sum). */
   private payAndCollect(tl: gsap.core.Timeline, t: number, h: number, pay: number, o: PayOptions = {}): number {
     const w = this.w, bet = this.r.hands[h]!.bet
     const piles = this.piles(h)
-    const second = this.r.hands[h]!.mult > 1 ? Math.floor(pay / 2) : 0, first = pay - second
-    let paid: Promise<void> = Promise.resolve(), paid2: Promise<void> = Promise.resolve()
+    const more = Math.max(0, this.r.hands[h]!.mult - 1), each = Math.floor(pay / (more + 1)), first = pay - more * each
+    const paid: Promise<void>[] = []
     tl.call(() => {
       this.sfx(() => sample('chips-handle', 0.55))
-      paid = flyChips(w, null, { kind: 'bet', place: piles[0]! }, first, { p0: this.st.bankTop(), p1: this.pileTop(piles[0]!), max: o.max ?? 10, minN: o.minN ?? 8, arc: o.arc ?? 1.0, stagger: o.stagger ?? 0.035, spread: 0.7, collide: true, sparks: Boolean(o.sparks) && !this.reduced })
+      paid.push(flyChips(w, null, { kind: 'bet', place: piles[0]! }, first, { p0: this.st.bankTop(), p1: this.pileTop(piles[0]!), max: o.max ?? 10, minN: o.minN ?? 8, arc: o.arc ?? 1.0, stagger: o.stagger ?? 0.035, spread: 0.7, collide: true, sparks: Boolean(o.sparks) && !this.reduced }))
       this.log('pay', { text: String(first) })
     }, undefined, t)
-    if (second) {
+    for (let i = 0; i < more; i++) {
       tl.call(() => {
         this.sfx(() => sample('chips-handle', 0.6))
         const at = w.geo[piles[0]!]!.bet
         this.fx('galaSparks', () => { gsap.delayedCall(0.35, () => { this.sfx(() => sound('clack', 1.1)); burst(w, [at[0], 0.12, at[1]], 14, 'mint', { sp0: 0.3, sp1: 1.1 }) }) })
-        paid2 = flyChips(w, null, { kind: 'bet', place: piles[0]! }, second, { p0: this.st.bankTop(), p1: this.pileTop(piles[0]!), max: o.max ?? 10, minN: o.minN ?? 8, arc: (o.arc ?? 1.0) * 1.2, stagger: 0.03, spread: 0.7, collide: true, sparks: !this.reduced })
-        this.log('galaPay', { text: String(second) })
+        paid.push(flyChips(w, null, { kind: 'bet', place: piles[0]! }, each, { p0: this.st.bankTop(), p1: this.pileTop(piles[0]!), max: o.max ?? 10, minN: o.minN ?? 8, arc: (o.arc ?? 1.0) * 1.2, stagger: 0.03, spread: 0.7, collide: true, sparks: !this.reduced }))
+        this.log('galaPay', { text: String(each) })
       }, undefined, t + 0.55)
       t += 0.6
     }
     if (!o.quiet) tl.call(() => this.gain(pay), undefined, t + 0.7)
     // the circle runs to the balance once the house's chips are in it
     tl.call(() => {
-      this.collects.push(Promise.all([paid, paid2]).then(() => {
+      this.collects.push(Promise.all(paid).then(() => {
         const amount = piles.reduce((n, p) => n + w.piles.bet[p]!.shown, 0)
         this.log('collect', { text: String(amount) })
         const flights = piles.map((p) => flyChips(w, { kind: 'bet', place: p }, null, w.piles.bet[p]!.shown, { p0: this.pileTop(p), p1: this.st.balanceTop(), max: 12, arc: 0.7, stagger: 0.025 }))
@@ -332,6 +335,19 @@ class Ladder {
     this.balance(this.shown - amount, 0.5)
     this.gain(-amount)
     await st.sleep(0.3)
+  }
+
+  /** My Carta amaldiçoada+ caught the crupiê: the house pays me one more bet, straight to my balance. */
+  private async bonus(amount: number): Promise<void> {
+    const st = this.st, w = this.w
+    st.hooks.message(st.words.bonus(null, amount))
+    this.log('bonus', { text: String(amount) })
+    this.sfx(() => { sample('chips-handle', 0.5); sound('ping', 4) })
+    if (!this.reduced) burst(w, st.bankTop(), 14, 'mint', { sp0: 0.2, sp1: 1.0 })
+    await flyChips(w, null, null, amount, { p0: st.bankTop(), p1: st.balanceTop(), max: 6, dur: 0.9, arc: 1.1, stagger: 0.05 })
+    this.balance(this.shown + amount, 0.5)
+    this.gain(amount)
+    await st.sleep(0.4)
   }
 
   /** Both hands of a split won. */

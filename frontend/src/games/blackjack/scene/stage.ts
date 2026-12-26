@@ -11,6 +11,7 @@
 import gsap from 'gsap'
 import type { ChaosEventView } from '../../../net/protocol'
 import { sample, sound } from '../../kit/audio'
+import { baseId } from '../../kit/cardId'
 import { clamp, lerp, Q, type Vec3 } from '../../kit/render/math'
 import { jokerCell } from '../../kit/render/art'
 import { arcTrail, burst, flyChips, hitstop, rnd, shake, stamp, type StampOptions, updateFlyers } from '../../kit/scene/effects'
@@ -19,7 +20,7 @@ import type { BlackjackScene } from './BlackjackScene'
 import { type ActKind, handLabel, houseLine, LABEL, type LiveEvent, seatLine, type Words } from './labels'
 import { CARD_W, type Layout, pileBases } from './layout'
 import { EVENT, type HandModel, marksLeft, marksOf, type TableModel } from './model'
-import { allPoses, BLADE_YAW, cardOf, clearArc, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, handPile, handPiles, JOKER, JOKER_MINT, jokerValueOf, myPlateSign, myPlateSpots, PEEK_BEND, peekPose, type Pose, secondPile, shoeTop, stackTop, stagePose, type Table21 } from './place'
+import { allPoses, BLADE_YAW, cardOf, clearArc, dealerKey, downQ, faceCell, FIVE_MINT, FLAG_UP, handKey, handPile, handPiles, JOKER, JOKER_MINT, jokerValueOf, myPlateSign, myPlateSpots, NEXT_KEY, PEEK_BEND, peekPose, type Pose, secondPile, SHOE_YAW, shoeTop, stackTop, stagePose, type Table21 } from './place'
 
 const PI = Math.PI
 type Anim = gsap.core.Animation
@@ -208,11 +209,25 @@ export class Stage {
     c.cell = code === null ? c.back : faceCell(code)
   }
 
+  /** Where the card about to leave the shoe lies: on it behind my glass when my Carta virada+ shows it (it is this
+   * very card, so it leaves from there and nothing is left on the shoe), else in it. A joker comes from no shoe. */
+  private fromShoe(c: CardObj): void {
+    const shown = c.code === JOKER ? undefined : this.w.cards.get(NEXT_KEY)
+    Object.assign(c, { p: shoeTop(this.c), q: downQ(SHOE_YAW), s: 0.85, light: 0, vis: true })
+    if (!shown) return
+    this.model.next = null
+    Object.assign(c, { p: [...shown.p], q: [...shown.q], s: shown.s })
+    for (const mv of shown.moves) mv.kill()
+    gsap.killTweensOf(shown)
+    this.w.cards.delete(NEXT_KEY)
+    if (!this.fast) this.track(gsap.fromTo(c, { burn: shown.burn, mint: shown.mint }, { burn: 0, mint: 0, duration: 0.25 }))
+  }
+
   /** A card from the shoe to its place in the told model (the model already holds it). */
   give(key: string, code: string | null, o: MoveOptions = {}): Promise<CardObj> {
     const c = cardOf(this.w, key, code)
     const pose = this.spots().get(key)
-    c.p = shoeTop(this.c); c.q = downQ(-0.32); c.s = 0.85; c.light = 0; c.vis = true
+    this.fromShoe(c)
     this.relayout(0.25, new Set([key]))
     if (!pose) return Promise.resolve(c)
     // the Curinga's joker leaves the shoe slower and higher, in mint, with a bell's ring
@@ -655,7 +670,7 @@ export class Stage {
   /** Whether a seat may split any two cards: it played a Divisão livre. */
   private freeSplit(place: number): boolean {
     const m = this.model
-    return place === 0 ? m.rules.freeSplit : m.seats[place]!.marks.includes(EVENT.free)
+    return place === 0 ? m.rules.freeSplit : m.seats[place]!.marks.some((id) => baseId(id) === EVENT.free)
   }
 
   /** The split of hand h: its pair slides apart (the second card becomes the first of hand h + 1, the
@@ -779,7 +794,7 @@ export class Stage {
 
   /** The insurance: the hand's last card flies back into the shoe, and after it the brass the Seguro
    * struck over that card. */
-  async insurance(place: number, h: number, next: HandModel): Promise<void> {
+  async insurance(place: number, h: number, next: HandModel, again = false): Promise<void> {
     const m = this.model, w = this.w, t = this.t, c = this.c, s = m.seats[place]!, hd = this.hand(place, h)
     const k = hd.cards.length - 1
     const key = handKey(s.seat, h, k)
@@ -796,7 +811,7 @@ export class Stage {
       w.cards.delete(key)
       w.cards.set(`gone:${key}`, card)
       card.key = `gone:${key}`
-      tl.add(this.moveCard(card, { p: to, q: downQ(-0.32), s: 0.8, light: 0 }, { dur: 0.55, arc: 0.9, spin: -3, ease: 'power2.inOut' }), 0)
+      tl.add(this.moveCard(card, { p: to, q: downQ(SHOE_YAW), s: 0.8, light: 0 }, { dur: 0.55, arc: 0.9, spin: -3, ease: 'power2.inOut' }), 0)
       tl.call(() => { card.vis = false; w.cards.delete(card.key); burst(w, to, 10, 'mint', { sp0: 0.2, sp1: 1.0 }); sample('card-shove', 0.4) }, undefined, 0.56)
     }
     const st = { u: 0 }
@@ -807,7 +822,7 @@ export class Stage {
     t.tokenFly = t.tokenFly.filter((x) => x !== f)
     this.beat('insurance', { text: `s${s.seat}`, cards: [code] })
     if (place !== 0) this.say(place, 'insurance', this.label(next), 0.5)
-    else this.hooks.message(this.words.insured)
+    else this.hooks.message(this.words.insured(again))
     this.relayout(0.3)
     await this.jokerSync(place, h)
   }
@@ -915,11 +930,13 @@ export class Stage {
   balanceTop(): Vec3 { return [this.c.balance[0], 0.15, this.c.balance[1]] }
 
   /** Another seat's result, engraved on its plate: chips from the house for a win, its cards dimmed
-   * for a loss, the cursed card's toll floating to the house. */
-  async otherResult(place: number, delta: number, chips: number, blackjack: boolean, toll: number): Promise<void> {
+   * for a loss, the cursed card's toll floating to the house. `bonus`: the extra bet its Carta
+   * amaldiçoada+ won it (in the delta and the chips), told after its hands as a line of its own. */
+  async otherResult(place: number, total: number, after: number, blackjack: boolean, toll: number, bonus = 0): Promise<void> {
     const w = this.w, g = this.c.places[place], s = this.model.seats[place]
     if (!g || !s) return
-    this.plateSay(place, this.words.result(delta, chips, blackjack), delta > 0 ? 0.3 : 0.15)
+    const delta = total - bonus
+    this.plateSay(place, this.words.result(delta, after - bonus, blackjack), delta > 0 ? 0.3 : 0.15)
     const medal: Vec3 = [g.medal[0], 0.1, g.medal[1]]
     if (delta > 0) void flyChips(w, null, null, delta, { p0: this.bankTop(), p1: medal, max: 4, arc: 0.7, stagger: 0.05 })
     if (toll > 0) gsap.delayedCall(this.fast ? 0 : 0.2, () => void flyChips(w, null, null, toll, { p0: medal, p1: this.bankTop(), max: 1, dur: 1.1, arc: 1.0 }))
@@ -931,6 +948,12 @@ export class Stage {
     this.beat('result', { text: `s${s.seat}:${delta}` })
     this.hooks.live({ kind: 'result', seat: s.seat, delta, blackjack })
     await this.sleep(0.14)
+    if (bonus <= 0) return
+    await this.hold(0.7)
+    this.plateSay(place, this.words.result(bonus, after, false), 0.3)
+    this.hooks.message(this.words.bonus(s.name, bonus))
+    this.beat('bonus', { text: `s${s.seat}:${bonus}` })
+    await flyChips(w, null, null, bonus, { p0: this.bankTop(), p1: medal, max: 4, arc: 0.8, stagger: 0.05 })
   }
 
   /** The round's cards slide back toward the crupiê as they lie, face up, and fade (as a dealer gathers
@@ -942,13 +965,21 @@ export class Stage {
     let k = 0
     const gone: CardObj[] = []
     for (const o of w.cards.values()) {
-      if (!o.vis || o.key.startsWith('x') || o.key === 'stake') continue
+      if (!o.vis || o.key.startsWith('x') || o.key === 'stake' || o.key === NEXT_KEY) continue
       gone.push(o)
       tl.add(this.moveCard(o, { p: to, q: [...o.q], s: 0.9, light: 0 }, { dur: 0.34, arc: 0.25 }), 0.08 + k * 0.02)
       tl.to(o, { alpha: 0, duration: 0.18 }, 0.3 + k * 0.02)
       k++
     }
     if (k) tl.call(() => sample('card-shove', 0.5), undefined, 0.05)
+    // the shoe's next card, if nobody drew it, slides back in
+    const shown = w.cards.get(NEXT_KEY)
+    if (shown) {
+      gone.push(shown)
+      tl.add(this.moveCard(shown, { p: [c.shoe[0], 0.2, c.shoe[1]], q: downQ(SHOE_YAW), s: 0.95, light: 0 }, { dur: 0.3, arc: 0 }), 0)
+      tl.to(shown, { burn: 0, mint: 0, duration: 0.3 }, 0)
+    }
+    m.next = null
     await this.done(tl)
     for (const o of gone) w.cards.delete(o.key)
     for (const p of w.piles.bet) p.shown = 0

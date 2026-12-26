@@ -161,6 +161,7 @@ def _next_act(run: RunState) -> RunState:
         run,
         act=run.act + 1,
         path=(),
+        lost=(),
         defeats_in_act=0,
         shortcuts_used=0,
     )

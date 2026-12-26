@@ -24,4 +24,6 @@ RULES_VERSION = 12
 
 # The run's own rules (its map, deals, bosses and numbers), apart from the games': tuning the run
 # never ends a room's match, and a new card never touches a run in progress.
-RUN_VERSION = 1
+# 2: the run keeps which fights of the act were lost, for the red crosses on the map.
+# 3: at the shop a deal is paid in full, or for less money with something in exchange.
+RUN_VERSION = 3

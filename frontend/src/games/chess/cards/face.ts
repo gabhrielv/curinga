@@ -1,6 +1,7 @@
 /** A chaos card painted once on a canvas: chaos ink, a double rule, its figure, its name and its line.
  * The rule panel shows it, and so does the table when the other side plays one. */
 
+import { isUpgraded } from '../../kit/cardId'
 import { figureOf, isLegendary } from './deck'
 
 export const FACE = { w: 330, h: 480 }
@@ -8,7 +9,7 @@ const SCALE = 2
 const DISPLAY = 'Limelight, serif', BODY = '"Josefin Sans", sans-serif'
 const CHAOS = { from: '#1c0b52', mid: '#12063a', to: '#0c0429', ink: '#3cffd0', pool: 'rgba(128,92,255,.42)' }
 const LEGEND = { from: '#3a0714', mid: '#24040c', to: '#1b0309', ink: '#f3dd92', pool: 'rgba(255,120,90,.34)' }
-const TEXT = '#eafff7'
+const TEXT = '#eafff7', GOLD = '#e7c96a'
 
 /** The text in lines no wider than `width`, broken between words. */
 export function wrapLines(text: string, width: number, measure: (text: string) => number): string[] {
@@ -47,7 +48,7 @@ function sheet(): HTMLCanvasElement {
   return canvas
 }
 
-function paint(canvas: HTMLCanvasElement, legendary: boolean, words: { name: string; line: string }, figure: HTMLImageElement): void {
+function paint(canvas: HTMLCanvasElement, legendary: boolean, plus: boolean, words: { name: string; line: string }, figure: HTMLImageElement): void {
   const g = canvas.getContext('2d')
   if (!g) return
   const { w, h } = FACE, tone = legendary ? LEGEND : CHAOS
@@ -70,16 +71,18 @@ function paint(canvas: HTMLCanvasElement, legendary: boolean, words: { name: str
   const name = nameLines(words.name), size = fitSize(name, name.length > 1 ? 42 : 50, w - 52, measure)
   g.font = `400 ${size}px ${DISPLAY}`
   name.forEach((line, i) => g.fillText(line, w / 2, (name.length > 1 ? 280 : 298) + i * 42))
-  g.fillStyle = TEXT; g.font = `700 24px ${BODY}`
+  if (plus) { g.strokeStyle = GOLD; g.lineWidth = 5; box(g, 5, 5, w - 10, h - 10, 17); g.stroke() }
+  g.fillStyle = plus ? tone.ink : TEXT; g.font = `700 24px ${BODY}`
   wrapLines(words.line, w - 62, (text) => g.measureText(text).width).forEach((line, i) => g.fillText(line, w / 2, 364 + i * 29))
   g.restore()
 }
 
-/** The painted card. It is painted at once, and again when its figure and the fonts have arrived. */
+/** The painted card; an improved one ("chess.lava+") has a gold rim, and its line, what it gained, in the
+ * ink of its name. It is painted at once, and again when its figure and the fonts have arrived. */
 export function cardFace(id: string, words: { name: string; line: string }): HTMLCanvasElement {
   const canvas = sheet()
   const figure = new Image()
-  const draw = () => paint(canvas, isLegendary(id), words, figure)
+  const draw = () => paint(canvas, isLegendary(id), isUpgraded(id), words, figure)
   figure.onload = draw
   figure.src = figureOf(id)
   draw()

@@ -11,10 +11,12 @@ fixtures honest).
 
 The file maps each scenario's name to ``{"about", "seat", "steps", "views"}``: ``views[i]`` is what
 ``seat`` receives after ``steps[i]`` (``"start"``, then ``"<seat>:<kind>"``, with the card for a
-``play_card``, e.g. ``"1:play_card:poker.spy_card"``, the amount of a raise and ``:gag`` for a bet
-a Mordaça goes with), so a test can pick a view by its step.
+``play_card``, e.g. ``"1:play_card:poker.spy_card"``, the amount of a raise, ``:gag`` for a bet a
+Mordaça goes with, what pays for a card asked of the house and which one is kept), so a test can
+pick a view by its step.
 
-The wave 1 scenarios (``WAVE1``) are the cards that came with rules version 9.
+The wave 1 scenarios (``WAVE1``) are the cards that came with rules version 9. ``IMPROVED`` holds
+the run's cards with a "+", each one played by me (``_mine``) and by another seat (``_bot``).
 
 The states are pinned: a real match is folded to hand 3 (the first chaos hand), then its hole
 cards, the next cards of the deck and the chaos hands are set, so no seed has to be searched.
@@ -30,7 +32,9 @@ from pathlib import Path
 from typing import Any, cast
 
 from app.engine.catalog import CATALOG
+from app.engine.events.catalog import upgraded
 from app.engine.events.modes import EventsMode
+from app.engine.house import Duel, HouseTerms
 from app.engine.poker.events import (
     BURN,
     GAG,
@@ -69,19 +73,35 @@ class Game:
         kind: ActionKind,
         *,
         card: str = "",
+        card2: str = "",
         target: int = -1,
         amount: int = 0,
         index: int = 0,
         gag: int = -1,
+        pay: str = "debt",
     ) -> Game:
         step = f"{seat}:{kind}"
         if kind == "play_card":  # the card at ``index`` of the seat's chaos hand
             step += f":{self.state.players[seat].chaos_hand[index]}"
         elif kind == "raise":
             step += f":{amount}"
+        elif kind == "ask_card":
+            step += f":{pay}"
+        elif kind in ("take_card", "pick_card"):
+            step += f":{index}"
         if gag != -1:
             step += ":gag"
-        action = Action(kind, seat, card=card, target=target, amount=amount, index=index, gag=gag)
+        action = Action(
+            kind,
+            seat,
+            card=card,
+            card2=card2,
+            target=target,
+            amount=amount,
+            index=index,
+            gag=gag,
+            pay=pay,
+        )
         self.state = self.rules.apply(self.state, action).state
         self.steps.append(step)
         self.views.append(self.rules.view(self.state, self.seat))
@@ -95,9 +115,11 @@ class Game:
             self.act(int(seat), cast(ActionKind, kind), amount=int(amount[0]) if amount else 0)
         return self
 
-    def play(self, seat: int, *, card: str = "", target: int = -1, index: int = 0) -> Game:
+    def play(
+        self, seat: int, *, card: str = "", card2: str = "", target: int = -1, index: int = 0
+    ) -> Game:
         """``seat`` plays the card at ``index`` of its chaos hand with this choice."""
-        return self.act(seat, "play_card", card=card, target=target, index=index)
+        return self.act(seat, "play_card", card=card, card2=card2, target=target, index=index)
 
     def gag(self, seat: int, kind: ActionKind, amount: int = 0) -> Game:
         """``seat`` calls, raises or goes all in with the first card of its hand, a Mordaça."""
@@ -295,6 +317,104 @@ def _match_lost() -> Game:
     wins; the match goes on without me."""
     game = deal(3, 2, ("4C 2D", "AS AD", "KC KH"), "2C 7D 9H JS 3C", (1400, 1400, 200))
     return game.bet("2:all_in 0:fold 1:call")
+
+
+# ------------------------------------------------------------------ a run's fight
+def pinned(
+    state: PokerState, holes: Sequence[str], deck: str, chips: Sequence[int] = ()
+) -> PokerState:
+    """The hand that has just begun, with these hole cards, the next cards of the deck and, when
+    given, these stacks before the blinds."""
+    mine = [tuple(cards.split()) for cards in holes]
+    top = tuple(deck.split())
+    used = {*top, *(card for cards in mine for card in cards)}
+    players = tuple(
+        replace(p, hole=hole, chips=n - p.bet)
+        for p, hole, n in zip(
+            state.players, mine, chips or [p.chips + p.bet for p in state.players], strict=True
+        )
+    )
+    rest = tuple(card for card in new_deck() if card not in used)
+    return replace(state, players=players, deck=top + rest, deck_pos=0)
+
+
+def fight(
+    holes: Sequence[str],
+    *,
+    terms: Mapping[str, Any] | None = None,
+    foe_cards: int = 1,
+    chips: Sequence[int] = (),
+    folded: int = 0,
+    **table: Any,
+) -> Game:
+    """Me (seat 0) with the house's account and a boss's rule (``table``), after ``folded`` hands
+    folded by whoever acts first; the next hand is folded there too."""
+    owed = HouseTerms(**{"debt": 12_000, "limit": 50_000, "base": 1000, **(terms or {})})
+    state = RW.setup(
+        PokerConfig(
+            seats=len(holes),
+            events_mode=EventsMode.RANDOM,
+            duel=Duel(0, owed, foe_cards=foe_cards),
+            **table,
+        ),
+        SEED,
+    )
+    for _ in range(folded):
+        state = fold(state, RW)
+    return Game(pinned(state, holes, "2C 7D 9H JS 3C", chips), 0, RW)
+
+
+def offered(game: Game, *cards: str) -> Game:
+    """The cards the house lays out from now on, instead of the ones it drew."""
+    assert game.state.house is not None
+    game.state = replace(game.state, house=replace(game.state.house, offer=cards))
+    game.views[-1] = RW.view(game.state, game.seat)
+    return game
+
+
+def _duel() -> Game:
+    game = fight(("AS AD", "KC KH"))
+    offered(game.act(0, "ask_card"), SPY_CARD, THREE_CARDS).act(0, "take_card", index=1)
+    return game.bet("0:raise:200 1:call").check_down()
+
+
+def _duel_three() -> Game:
+    game = fight(("AS AD", "KC KH", "QC QH"), terms={"shown": 3, "swaps": 1}, foe_cards=2)
+    while game.state.to_act != 0:
+        assert game.state.to_act is not None
+        game.act(game.state.to_act, "call")
+    return offered(game.act(0, "ask_card"), SPY_CARD, WILD_CARD, XRAY)
+
+
+def _duel_peek() -> Game:
+    game = fight(("AS AD", "KC KH"), peek_every=3, folded=1)
+    assert game.state.to_act is not None
+    game.act(game.state.to_act, "fold")
+    game.state = pinned(game.state, ("AS QD", "KC KH"), "2C 7D 9H JS 3C")
+    game.views[-1] = RW.view(game.state, 0)
+    return game
+
+
+def _duel_gift() -> Game:
+    game = fight(("AS AD", "KC KH"), foe_cards=2, gift_on_ask=True, seat_chips=(1000, 300))
+    return offered(game.act(0, "ask_card"), SPY_CARD, THREE_CARDS)
+
+
+def _duel_end(holes: Sequence[str]) -> Game:
+    return fight(holes, chips=(1000, 1000)).bet("0:all_in 1:call")
+
+
+FIGHTS: dict[str, tuple[str, Callable[[], Game]]] = {
+    "duel": (
+        "A run's fight: I (seat 0) ask the house for a card, keep one and win a pot: two steps",
+        _duel,
+    ),
+    "duel_three": ("Two rivals; the house shows three cards and may change them", _duel_three),
+    "duel_peek": ("A Cartomante: at hand 3 the foe sees one of my cards", _duel_peek),
+    "duel_gift": ("O Barão: the card I ask for brings one to the foe", _duel_gift),
+    "duel_won": ("I end with every chip of the table", lambda: _duel_end(("AS AD", "KC KH"))),
+    "duel_lost": ("I end with none", lambda: _duel_end(("KS KD", "AC AH"))),
+}
 
 
 # Three seats at hand 3: seat 1 has the button and acts first before the flop, seat 2 posts the
@@ -520,6 +640,108 @@ WAVE1: dict[str, tuple[str, Callable[[], Game]]] = {
     ),
 }
 
+
+def _improved_on_the_flop(seat: int, card: str) -> Game:
+    """On the flop seat 1, last to act, plays an improved card on the board to come; its check
+    brings the turn."""
+    game = wave(seat, ("8C 8D", "7S 2D", "KS JS"), "AS 9D 4C JH 6S 2H 3D", {1: upgraded(card)})
+    return game.bet(f"{TO_FLOP} 2:check 0:check").play(1).bet("1:check")
+
+
+def _improved_swap(seat: int) -> Game:
+    game = wave(seat, ("8C 8D", "7S 2D", "KS JS"), "QH 5C 3H 9D 4D 6S", {1: upgraded(SWAP)})
+    return game.play(1).bet(TO_FLOP)
+
+
+def _improved_gag(seat: int) -> Game:
+    game = wave(seat, ("8C 8D", "7S 2D", "KS JS"), "AS 9D 4C JH 6S 2H", {1: upgraded(GAG)})
+    return game.gag(1, "raise", 60).bet("2:call 0:call")
+
+
+def _improved_net(seat: int) -> Game:
+    game = wave(seat, ("AS AD", "7C 2D", "KS KD"), "QH 9S 4C 3D 8H", {1: upgraded(SAFETY_NET)})
+    return game.play(1).bet("1:raise:60 2:call 0:call").check_down()
+
+
+def _improved_step(seat: int) -> Game:
+    game = wave(seat, STEP_SINKS, "AH 9C 5D 3S 2C", {1: upgraded(STEP_UP)}).bet(TO_FLOP)
+    game.bet("2:check 0:check 1:check " * 2 + "2:check 0:check")
+    return game.play(1).check_down()
+
+
+def _improved_spy(seat: int) -> Game:
+    game = wave(seat, ("QH QD", "AS KS", "9C 9D"), "JS 8H 2C 5D 3H", {1: upgraded(SPY_CARD)})
+    return game.play(1, target=2).bet(TO_FLOP)
+
+
+def _improved_three(seat: int) -> Game:
+    """Seat 1 is shown the deck's next two cards, keeps the second and goes to the flop."""
+    game = wave(seat, ("JC JD", "AS 2S", "KH TH"), "4S QS 7S 3D 8C 9H", {1: upgraded(THREE_CARDS)})
+    return game.play(1).act(1, "pick_card", index=1).bet(TO_FLOP)
+
+
+def _improved_wild(seat: int) -> Game:
+    """On the flop seat 1 makes the 5H and the 2S its wilds; checked down to the showdown."""
+    game = wave(seat, ("8C 8D", "AH QH", "KS JS"), "QC 5H 2S 9D 4D", {1: upgraded(WILD_CARD)})
+    game.bet(f"{TO_FLOP} 2:check 0:check")
+    return game.play(1, card="5H", card2="2S").check_down()
+
+
+def _improved_inverted(seat: int) -> Game:
+    """Seat 1 turns this hand and the next one, which starts upside down."""
+    game = wave(seat, ("AH AD", "7C 2D", "KC QC"), "9S 8D 4H JC 3S", {1: upgraded(INVERTED_HAND)})
+    return game.play(1).bet(TO_FLOP).check_down()
+
+
+def _improved_xray_burned(seat: int) -> Game:
+    """On the flop seat 2 sees the next two cards, seat 0 burns the first of them, and the turn is
+    the second."""
+    chaos = {2: upgraded(XRAY), 0: BURN}
+    game = wave(seat, ("8C 8D", "7S 2D", "KS JS"), "AS 9D 4C JH 6S 2H", chaos).bet(TO_FLOP)
+    return game.play(2).bet("2:check").play(0).bet("0:check 1:check")
+
+
+# What seat 1 does with each improved card, and the seat that watches it.
+_IMPROVED: dict[str, tuple[str, Callable[[int], Game], int]] = {
+    "swap": ("swaps both cards with a Troca+", _improved_swap, 0),
+    "burn": (
+        "burns the next two cards of the board with a Queima+; the turn is the third",
+        lambda seat: _improved_on_the_flop(seat, BURN),
+        0,
+    ),
+    "xray": (
+        "sees the next two cards with a Raio-X+; the turn deals the first",
+        lambda seat: _improved_on_the_flop(seat, XRAY),
+        0,
+    ),
+    "gag": ("raises to 60 with a Mordaça+, whose cap holds on the flop too", _improved_gag, 0),
+    "net": ("plays a Rede+, opens to 60 and loses: 45 comes back", _improved_net, 0),
+    "step": ("steps its threes over a real two pair with a Degrau+", _improved_step, 0),
+    "spy": ("sees both cards of seat 2 with an Espiã+", _improved_spy, 2),
+    "three": ("sees two cards with a Três cartas+ and keeps the second", _improved_three, 0),
+    "wild": ("makes two board cards its wilds with a Coringa+", _improved_wild, 0),
+    "inverted": ("turns this hand and the next with a Mão invertida+", _improved_inverted, 0),
+}
+
+IMPROVED: dict[str, tuple[str, Callable[[], Game]]] = {
+    **{
+        f"plus_{name}_{who}": (
+            f"{'I (seat 1)' if who == 'mine' else 'Seat 1'}: {about}",
+            lambda make=make, seat=seat: make(seat),
+        )
+        for name, (about, make, watcher) in _IMPROVED.items()
+        for who, seat in (("mine", 1), ("bot", watcher))
+    },
+    "plus_xray_burned_mine": (
+        "I (seat 2) see two cards with a Raio-X+; seat 0 burns the first; the turn is the second",
+        lambda: _improved_xray_burned(2),
+    ),
+    "plus_xray_burned_bot": (
+        "Seat 2's Raio-X+ shows it two cards, seat 0 burns the first, while I (seat 1) watch",
+        lambda: _improved_xray_burned(1),
+    ),
+}
+
 SCENARIOS: dict[str, tuple[str, Callable[[], Game]]] = {
     "spy_multiway": (
         "Three in the hand: I (seat 1) play an Espiã, choose seat 2 and see one of its cards",
@@ -598,6 +820,8 @@ SCENARIOS: dict[str, tuple[str, Callable[[], Game]]] = {
     "match_lost": ("The hand that knocks me out; the match goes on", _match_lost),
     "spectator": ("The six-seat hand seen with no seat", lambda: _six_seats(None)),
     **WAVE1,
+    **IMPROVED,
+    **FIGHTS,
 }
 
 

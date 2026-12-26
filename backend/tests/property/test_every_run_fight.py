@@ -16,8 +16,6 @@ from typing import Any, get_args
 
 import pytest
 
-from app.engine.bots import chess as chess_bot
-from app.engine.bots import chess_cards
 from app.engine.bots import run as run_bots
 from app.engine.bots.poker import ROTATION
 from app.engine.bots.run import _RULES, Policy, play_fight, wants
@@ -31,14 +29,14 @@ from tests.property.test_blackjack_properties import SECRET_KEYS
 from tests.property.test_every_room_setting import (
     CHESS_SECRETS,
     POKER_SECRETS,
-    TINY_CARDS,
-    TINY_LEVELS,
     _keys,
+    shorten,
 )
 
 POLICIES: tuple[Policy, ...] = get_args(Policy.__value__)
 ACTS = (1, 2, 3)
-HOUSE = frozenset({"debt", "purse", "can_swap", "house"})  # mine, and nobody else's to see
+# mine, and nobody else's to see
+HOUSE = frozenset({"debt", "purse", "can_swap", "next_step", "house"})
 SECRETS: Mapping[str, frozenset[str]] = {
     "blackjack": SECRET_KEYS,
     "poker": POKER_SECRETS,
@@ -78,8 +76,7 @@ class Watched:
 
 @pytest.fixture(autouse=True)
 def quick_ai(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(chess_bot, "LEVELS", TINY_LEVELS)
-    monkeypatch.setattr(chess_cards, "CARD_BUDGET", TINY_CARDS)
+    shorten(monkeypatch)
 
 
 def _stops() -> Iterator[tuple[str, int, Stop, str | None]]:

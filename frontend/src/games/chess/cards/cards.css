@@ -52,6 +52,7 @@
 .chess-rule h3 { margin: 2px 0 0; font-family: var(--font-display); font-weight: 400; font-size: min(1.5rem, 100cqi / (.65 * var(--letters, 1))); line-height: 1.1; color: var(--name); }
 .chess-rule-rarity { margin: 3px 0 0; font-size: .875rem; color: var(--color-ivory-dim); }
 .chess-rule-text { margin: 10px 0 0; font-size: 1rem; line-height: 1.38; color: var(--color-chaos-text); text-wrap: pretty; }
+.chess-rule-text.up { margin-top: 6px; font-weight: 600; color: var(--color-chaos-mint); }
 .chess-rule-why { margin: 8px 0 0; font-size: .9rem; line-height: 1.3; color: var(--color-gold-light); }
 .chess-rule-row { display: flex; gap: 8px; margin-top: 12px; }
 .chess-rule .chess-btn { box-shadow: none; }
@@ -100,16 +101,23 @@
 .chess-table[data-phone] [data-cards="3"] .chess-plaque { flex: 1 1 auto; }
 .chess-table[data-phone] [data-cards="3"] .chess-plaque-read { padding-inline: 8px; }
 .chess-table[data-phone] [data-cards="3"] .chess-plaque-read span { font-size: .9rem; }
-.chess-table[data-phone] .chess-actions:is([data-cards="1"], [data-cards="2"], [data-cards="3"]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 44px 44px; gap: 4px 8px; }
-.chess-table[data-phone] .chess-actions:is([data-cards="1"], [data-cards="2"], [data-cards="3"]) > .chess-plaques { grid-row: 1 / 3; }
+.chess-table[data-phone] .chess-actions[data-cards]:where(:not([data-cards="0"])) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: 44px 44px; gap: 4px 8px; }
+.chess-table[data-phone] .chess-actions[data-cards]:where(:not([data-cards="0"])) > .chess-plaques { grid-row: 1 / 3; }
+/* more than three (a run's hand grows): narrow plaques, each figure whole; the name is in the rule a tap opens */
+[data-many] .chess-plaques { gap: 3px; }
+.chess-table [data-many] .chess-plaques .chess-plaque { flex: 1 1 0; min-width: 0; max-width: 108px; }
+.chess-table [data-many] .chess-plaques .chess-plaque-read { flex-direction: column; justify-content: center; align-items: center; height: 100%; padding: 0 2px; }
+.chess-table [data-many] .chess-plaques .chess-fig { width: min(var(--fig), 100%); height: auto; aspect-ratio: 1; margin: 0; }
+.chess-table [data-many] .chess-plaques .chess-plaque-read span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.chess-table [data-many] .chess-plaques .chess-key { display: none; }
 /* beside the cards the two everyday buttons are signs: an arrow back, a half for the draw, a flag */
-.chess-table[data-phone] :is([data-cards="1"], [data-cards="2"], [data-cards="3"]) > .chess-btn:is([data-act="takeback"], [data-act="draw"], [data-act="resign"]:not([data-armed="true"])) { position: relative; width: 44px; padding: 0; font-size: 0; justify-self: end; }
-.chess-table[data-phone] :is([data-cards="1"], [data-cards="2"], [data-cards="3"]) > .chess-btn:is([data-act="takeback"], [data-act="resign"]:not([data-armed="true"]))::before { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px; background: currentColor; }
-.chess-table[data-phone] :is([data-cards="1"], [data-cards="2"], [data-cards="3"]) > [data-act="takeback"]::before { clip-path: path('M9 2 L2 8.5 L9 15 L9 11 C14 11 17 12.5 19 17 C19 10 15 6.2 9 6 Z'); }
-.chess-table[data-phone] :is([data-cards="1"], [data-cards="2"], [data-cards="3"]) > [data-act="resign"]:not([data-armed="true"])::before { clip-path: path('M3 1 L5 1 L5 2.5 C9 .5 12 5 18 2.5 L18 12 C12 14.5 9 10 5 12 L5 20 L3 20 Z'); }
-.chess-table[data-phone] :is([data-cards="1"], [data-cards="2"], [data-cards="3"]) > [data-act="draw"]::before { content: "½"; font-family: var(--font-display); font-weight: 400; font-size: 1.35rem; line-height: 1; }
+.chess-table[data-phone] [data-cards]:where(:not([data-cards="0"])) > .chess-btn:is([data-act="takeback"], [data-act="draw"], [data-act="resign"]:not([data-armed="true"])) { position: relative; width: 44px; padding: 0; font-size: 0; justify-self: end; }
+.chess-table[data-phone] [data-cards]:where(:not([data-cards="0"])) > .chess-btn:is([data-act="takeback"], [data-act="resign"]:not([data-armed="true"]))::before { content: ""; position: absolute; left: 50%; top: 50%; width: 20px; height: 20px; margin: -10px; background: currentColor; }
+.chess-table[data-phone] [data-cards]:where(:not([data-cards="0"])) > [data-act="takeback"]::before { clip-path: path('M9 2 L2 8.5 L9 15 L9 11 C14 11 17 12.5 19 17 C19 10 15 6.2 9 6 Z'); }
+.chess-table[data-phone] [data-cards]:where(:not([data-cards="0"])) > [data-act="resign"]:not([data-armed="true"])::before { clip-path: path('M3 1 L5 1 L5 2.5 C9 .5 12 5 18 2.5 L18 12 C12 14.5 9 10 5 12 L5 20 L3 20 Z'); }
+.chess-table[data-phone] [data-cards]:where(:not([data-cards="0"])) > [data-act="draw"]::before { content: "½"; font-family: var(--font-display); font-weight: 400; font-size: 1.35rem; line-height: 1; }
 /* a word that must be read (Aceitar, or Abandonar asking again) widens their column, and three names give way */
-.chess-table[data-phone] :is([data-cards="1"], [data-cards="2"], [data-cards="3"]) > .chess-btn:is(.primary, [data-armed="true"]) { padding: 0 8px; }
+.chess-table[data-phone] [data-cards]:where(:not([data-cards="0"])) > .chess-btn:is(.primary, [data-armed="true"]) { padding: 0 8px; }
 .chess-table[data-phone] [data-cards="3"]:has(> .primary, > [data-armed="true"]) .chess-plaque-read { padding-inline: 4px; }
 .chess-table[data-phone] [data-cards="3"]:has(> .primary, > [data-armed="true"]) .chess-plaque-read span { font-size: .8rem; }
 .chess-table[data-phone] .chess-rule { left: 10px; right: 10px; bottom: calc(var(--act-h) + 24px); width: auto; max-width: none; max-height: calc(100% - var(--act-h) - 34px);
@@ -125,8 +133,8 @@
   .chess-table .upright .chess-plaque-read span { font-size: .95rem; }
   .chess-table[data-phone] [data-cards="3"] .chess-plaque-read span { font-size: .86rem; }
   .upright .chess-plaque::before { border-width: 13px; border-image-width: 13px; }
-  .chess-table[data-phone] .chess-actions:is([data-cards="1"], [data-cards="2"], [data-cards="3"]) { grid-template-rows: 30px 30px; gap: 2px 8px; }
-  .chess-table[data-phone] :is([data-cards="1"], [data-cards="2"], [data-cards="3"]) > .chess-btn { min-height: 30px; }
+  .chess-table[data-phone] .chess-actions[data-cards]:where(:not([data-cards="0"])) { grid-template-rows: 30px 30px; gap: 2px 8px; }
+  .chess-table[data-phone] [data-cards]:where(:not([data-cards="0"])) > .chess-btn { min-height: 30px; }
 }
 /* the narrowest phones */
 @media (max-width: 340px) {
@@ -191,11 +199,22 @@
 .chess-table[data-phone] .chess-offer { flex: 1 1 0; min-width: 0; min-height: 66px; padding: 12px 11px 7px; gap: 0; }
 .chess-table[data-phone] .chess-offer b { font-size: 1rem; }
 .chess-table[data-phone] .chess-offer :is(span, i) { font-size: .8rem; }
+/* four (an improved Metamorfose): two rows of two, each piece's new form and its turns on one line. The two rows go down
+   toward Confirmar in a low window, so they leave my first rank in sight. */
+.chess-table[data-phone] .chess-offers:has(> :nth-child(4)) { --form: .88rem; --turns: .74rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 6px; }
+.chess-table[data-phone] .chess-offers:has(> :nth-child(4)) .chess-offer { grid-template-columns: auto 1fr; column-gap: 5px; align-items: baseline; min-height: 46px; padding: 7px 9px 5px; white-space: nowrap; }
+.chess-table[data-phone] .chess-offers:has(> :nth-child(4)) span { grid-column: 1 / -1; }
+.chess-table[data-phone] .chess-offers:has(> :nth-child(4)) :is(span, i) { font-size: var(--turns); }
+.chess-table[data-phone] .chess-offers:has(> :nth-child(4)) b { font-size: var(--form); }
+@media (max-width: 374px) { .chess-table[data-phone] .chess-offers:has(> :nth-child(4)) { --form: .85rem; --turns: .72rem; left: -5px; right: -5px; } }
+@media (max-height: 760px) { .chess-table[data-phone] .chess-offers:has(> :nth-child(4)) { bottom: calc(100% - 14px); } }
 .chess-table[data-phone] .chess-pickbar .chess-pick-clock { display: block; font-family: var(--font-display); font-size: 1.25rem; color: #fff0b8; }
 @media (max-width: 340px) {
   .chess-table[data-phone] .chess-offer { padding-inline: 8px; white-space: nowrap; }
   .chess-table[data-phone] .chess-offer b { font-size: .82rem; }
   .chess-table[data-phone] .chess-offer :is(span, i) { font-size: .7rem; }
+  .chess-table[data-phone] .chess-offers:has(> :nth-child(4)) { --form: .74rem; --turns: .65rem; }
+  .chess-table[data-phone] .chess-offers:has(> :nth-child(4)) .chess-offer { padding-inline: 8px; }
   .chess-table[data-phone] .chess-next { padding-inline: 8px; font-size: .66rem; line-height: 1.15; }
 }
 .chess-table:not([data-phone]) .chess-pickbar { margin-left: auto; }

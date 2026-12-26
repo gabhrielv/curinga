@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from app.engine.run.bosses import BOSSES
 from app.engine.run.deals import BENEFITS
+from app.engine.run.signed import SOOTHES, soothes
 from app.engine.run.state import Deal, RunPhase, RunState, from_json, to_json
 from tests.unit.engine.run_helpers import LOSS, RULES, SEED, do, enter, fought, lines, on_the_way
 
@@ -34,6 +35,33 @@ def test_the_view_shows_the_whole_desk() -> None:
     assert view["deals"][0]["break_cost"] == 3000
 
 
+def test_a_stop_says_what_it_gives_and_costs() -> None:
+    deals = (Deal(1, "good_bed"), Deal(2, "tip", price="loss_1500"))
+    run = on_the_way("poker", "elite chess", "rest", "shop", deals=deals)
+    fight, elite, rest, shop, boss = RULES.view(run)["map"]
+    assert (fight["pays"], elite["pays"]) == ([4000, 6000], [8000, 10_000])
+    assert fight["loss"] == elite["loss"] == LOSS + 1500  # with what my deals make of it
+    assert rest["soothes"] == soothes(run) > SOOTHES
+    for stop in (rest, shop, boss):
+        assert stop["pays"] is None and stop["loss"] is None
+    assert fight["soothes"] is None
+    hard = replace(run, waiting=("blind_bet",))
+    first, second, *_ = RULES.view(hard)["map"]
+    assert first["loss"] > second["loss"]  # the promise is for the next fight alone
+    beaten = fought(enter(run), "lose")
+    assert beaten.debt == fight["loss"]
+
+
+def test_the_boss_says_how_many_cards_the_debt_still_allows() -> None:
+    run = on_the_way("poker", debt=45_000)
+    fight, boss = RULES.view(run)["map"]
+    assert (fight["asks"], boss["asks"]) == (None, 2)  # 1,000 and 2,000 of the 5,000 left
+    deeper = on_the_way("poker", debt=45_000, deals=(Deal(1, "tip", "boss_2000"),))
+    assert RULES.view(deeper)["map"][-1]["asks"] == 2  # with the 2,000 of getting there
+    deeper = replace(deeper, debt=46_000)
+    assert RULES.view(deeper)["map"][-1]["asks"] == 1
+
+
 def test_the_view_hides() -> None:
     run = on_the_way("event", "poker", "shop")
     hidden = RULES.view(run)["map"][0]
@@ -49,6 +77,22 @@ def test_the_view_hides() -> None:
         assert "streams" not in told and "seed" not in told
         for boss in state.bosses[1:]:
             assert boss not in told  # the next acts keep their own
+
+
+def test_the_fights_i_lost_are_marked_until_the_act_ends() -> None:
+    run = fought(enter(on_the_way("poker", "chess", "blackjack")), "lose")
+    run = fought(enter(run), "win")
+    assert RULES.view(run)["lost"] == ["1-0"]
+    run = fought(enter(run), "lose")
+    assert RULES.view(run)["lost"] == ["1-0", "3-0"]
+    assert from_json(to_json(run)) == run
+    beaten = fought(enter(on_the_way(lost=("1-0",))))
+    assert RULES.view(beaten)["lost"] == ["1-0"]
+    assert (
+        RULES.view(do(do(beaten, "share", index=0), "decline"))["lost"] == []
+    )  # another act, another map
+    ended = fought(enter(on_the_way("poker", debt=50_000)), "lose")
+    assert ended.phase is RunPhase.OVER and RULES.view(ended)["lost"] == ["1-0"]
 
 
 def test_the_next_offers_are_nowhere() -> None:

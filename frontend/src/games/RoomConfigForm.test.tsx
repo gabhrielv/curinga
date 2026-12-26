@@ -36,6 +36,15 @@ describe('RoomConfigForm', () => {
     expect(onSubmit).toHaveBeenCalledWith({ ...DEFAULT_CONFIGS.poker, events_mode: 'off', chosen_events: [] })
   })
 
+  it('chess offers its four AI levels, from the easiest up', async () => {
+    const { onSubmit } = renderForm(DEFAULT_CONFIGS.chess)
+    const level = screen.getByLabelText('Nível da IA')
+    expect(within(level).getAllByRole('option').map((o) => o.textContent)).toEqual(['Iniciante', 'Casual', 'Clube', 'Forte'])
+    await userEvent.selectOptions(level, 'Casual')
+    await userEvent.click(screen.getByRole('button', { name: 'Criar sala' }))
+    expect(onSubmit).toHaveBeenCalledWith({ ...DEFAULT_CONFIGS.chess, ai_level: 'casual' })
+  })
+
   it('the 21 keeps its four ways to deal the chaos', () => {
     const { modes } = renderForm(DEFAULT_CONFIGS.blackjack)
     expect(modes()).toEqual(['Desligadas', 'Escolhidas a dedo', 'Aleatórias', 'Draft'])

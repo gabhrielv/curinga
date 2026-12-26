@@ -95,7 +95,7 @@ def _draw(
 def _lose(
     run: RunState, before: RunState, stop: Stop, told: FightReport
 ) -> tuple[RunState, list[Line]]:
-    run, lines = _ended(run, stop, told)
+    run, lines = _ended(replace(run, lost=(*run.lost, stop.id)), stop, told)
     costs = defeat_costs(run, stop)
     lines += costs
     run = replace(run, debt=run.debt + sum(cost["amount"] for cost in costs))

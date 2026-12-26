@@ -64,6 +64,7 @@
             "default": "club",
             "enum": [
               "beginner",
+              "casual",
               "club",
               "strong"
             ],

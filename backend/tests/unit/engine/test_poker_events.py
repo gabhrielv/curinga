@@ -475,8 +475,24 @@ def test_the_view_hides_other_seats_cards_and_shows_counts() -> None:
     hidden = {INVERTED_HAND, WILD_CARD, *s.players[1].hole, *s.players[2].hole}
     assert not strings(view) & hidden  # nor seat 1's cards, nor the card it saw
     assert view["events"]["active"] == [
-        {"id": THREE_CARDS, "params": {}, "owner": 1, "remaining": 1, "street": "preflop", "at": 3},
-        {"id": SPY_CARD, "params": {}, "owner": 1, "remaining": 1, "street": "preflop", "at": 3},
+        {
+            "id": THREE_CARDS,
+            "params": {},
+            "owner": 1,
+            "remaining": 1,
+            "street": "preflop",
+            "at": 3,
+            "upgraded": False,
+        },
+        {
+            "id": SPY_CARD,
+            "params": {},
+            "owner": 1,
+            "remaining": 1,
+            "street": "preflop",
+            "at": 3,
+            "upgraded": False,
+        },
     ]
     assert view["spies"] == [{"spy": 1, "target": 2, "both": False}]
     assert view["you"]["needs"] == [{"target": [1, 2]}]
