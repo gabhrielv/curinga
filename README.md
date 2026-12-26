@@ -8,8 +8,8 @@ Slay-the-Spire-style run in debt to the house, through fights of the three games
 
 This repository is a portfolio project: the interesting parts are a server-authoritative design,
 a deterministic and provably fair engine, event sourcing with boot recovery, and a juicy,
-Balatro-inspired UI. It ships multiplayer 21, poker and chess with their chaos cards, a solo run saved at every decision, bots,
-reconnection, rematches and a seed every player can verify when the match ends.
+Balatro-inspired UI. It ships multiplayer 21, poker and chess with their chaos cards, a solo run
+saved at every decision, bots, reconnection, rematches and a seed every player can verify when the match ends.
 
 ## Architecture
 
