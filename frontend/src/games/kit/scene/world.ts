@@ -272,7 +272,7 @@ export interface World {
   lamp: Lamp
   fx: Fx
   mint: { p: Vec3; k: number }
-  /** Each seat's wild card (by seat), as the table marks it. */
+  /** Each seat's wild cards (by seat), as the table marks them. */
   wildOf: string[][]
   /** The camera the layout fits, before the effects move it. */
   camBase: { cx: number; cy: number; scale: number }
