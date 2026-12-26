@@ -26,7 +26,7 @@
 - Built now; on the air only once the run's numbers and the shop's lower price are on `main`.
 - Published only by hand (`workflow_dispatch`), never by a merge.
 - iPhone and iPad: a warning in Settings that a week without playing may erase the save. No save file, no home screen app.
-- On a computer everything opens, and the run's card says it is better on the phone.
+- Nobody plays this on a computer: no notice, no layout and no check of its own there. Everything is made for and checked on the phone.
 - The owner measures the phone when they can: Task 4 does not close without it. A move above 4 s adds a step there: the levels think less on a phone.
 
 ## Review Focus
@@ -170,7 +170,7 @@ class LocalGame:
 **Interfaces:**
 - Consumes: `localStatus` (Task 4). Produces: `LocalGate`, around the routes; `LOCAL: boolean` in `src/local/flag.ts`.
 
-- [ ] **Step 1:** Tests, with `LOCAL` on: the hub greets with no name, and shows before Python is ready; no login, account offer, invite or seed proof anywhere; creating a match starts it against the AI at once; Settings has language, motion, volume and "O jogo fica salvo neste navegador. Limpar os dados do site apaga tudo.", and on an iPhone or iPad also "O iPhone pode apagar o jogo salvo depois de uma semana sem jogar."; on a computer the run's card says it is better on the phone, and still opens it.
+- [ ] **Step 1:** Tests, with `LOCAL` on: the hub greets with no name, and shows before Python is ready; no login, account offer, invite or seed proof anywhere; creating a match starts it against the AI at once; Settings has language, motion, volume and "O jogo fica salvo neste navegador. Limpar os dados do site apaga tudo.", and on an iPhone or iPad also "O iPhone pode apagar o jogo salvo depois de uma semana sem jogar.".
 - [ ] **Step 2:** Tests of `LocalGate`: `elsewhere` says "O jogo está aberto em outra aba" with a button *Jogar nesta aba*; `outdated` says "Há uma versão nova do jogo" with *Recarregar*; `failed` offers *Tentar de novo*; `saving: false` shows a line that the game is not being saved.
 - [ ] **Step 3:** Tests of `ChunkBoundary` with `LOCAL` on: the first failure reloads the page once (marked in `sessionStorage`, cleared when a table loads); a second one shows the way out with a button.
 - [ ] **Step 4:** Implement. One tab at a time by `navigator.locks` (`curinga`, with `steal` for *Jogar nesta aba*); `navigator.storage.persist()` when the first run or match begins; a `save_version`, `run_version` or `rules_version` above the page's is `outdated`, and nothing is written.
@@ -203,5 +203,5 @@ class LocalGame:
 - [ ] **Step 2:** E2E over `dist` served under `/curinga/` by a plain file server with a `404.html`: a deep link to `/curinga/run`, a reload in a room, no 404 but the deep link's own, no console error, and nothing asked of another site.
 - [ ] **Step 3:** Implement. The workflow runs by hand only (`workflow_dispatch`), on `main`, and refuses a commit whose `frontend`, `backend` or `e2e` is not green; builds with `VITE_LOCAL=1 VITE_BASE=/curinga/`; copies `index.html` to `404.html`; runs the local E2E; publishes. Its actions are pinned by hash, with `pages: write` and `id-token: write` in the publishing job alone.
 - [ ] **Step 4:** The owner turns Pages on for the repository (Settings, Pages, Source: GitHub Actions).
-- [ ] **Step 5:** With the numbers and the shop on `main`, the owner says go, and it is published. After the first publication: open the site on a computer and on the owner's phone, play a fight of each game, close and come back; then publish again with a run open, and go on with it.
+- [ ] **Step 5:** With the numbers and the shop on `main`, the owner says go, and it is published. After the first publication: open the site on the owner's phone, play a fight of each game, close and come back; then publish again with a run open, and go on with it.
 - [ ] **Step 6:** Commit: `feat(local): the game on GitHub Pages`.

@@ -65,7 +65,7 @@ página (React, a mesma)  →  net/  →  servidor (REST e WebSocket)          v
 - **Somem:** entrar, salvar conta, convite por link, Editor, cadeiras de outras pessoas, e a prova da seed (só serve contra um servidor).
 - **Criar partida** já começa contra a IA, com as mesmas opções de sala.
 - **O save:** uma linha em Configurações diz: "O jogo fica salvo neste navegador. Limpar os dados do site apaga tudo." No iPhone e no iPad ela diz também: "O iPhone pode apagar o jogo salvo depois de uma semana sem jogar." O Safari faz isso com qualquer site, e o pedido abaixo pode não bastar.
-- **No computador** tudo abre, e o cartão da run diz que ela fica melhor no celular: a mesa do credor para computador vem depois.
+- **Só o celular importa:** os amigos jogam no celular. No computador o jogo abre como hoje, sem aviso nem desenho próprio.
 - O jogo pede ao navegador para não apagar o save sozinho (`navigator.storage.persist`).
 
 ## 6. Publicar enquanto alguém joga
