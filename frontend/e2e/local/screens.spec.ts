@@ -54,7 +54,9 @@ test('one tab plays at a time, and the game goes where it is asked', async ({ pa
 
 test('a table whose file is gone brings the new page by itself', async ({ page }) => {
   let refused = 0
-  await page.route('**/assets/RunPage-*.js', (route) => ((refused += 1) === 1 ? route.fulfill({ status: 404, body: '' }) : route.continue()))
+  // no-store: the new page asks for a new name, which no browser remembers as missing
+  const missing = { status: 404, headers: { 'Cache-Control': 'no-store' }, body: '' }
+  await page.route('**/assets/RunPage-*.js', (route) => ((refused += 1) === 1 ? route.fulfill(missing) : route.continue()))
   await page.goto('/run')
   await expect(page.getByRole('button', { name: 'Abrir a conta' })).toBeVisible(LOAD)
   expect(refused).toBe(2)
