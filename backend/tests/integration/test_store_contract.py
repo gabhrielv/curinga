@@ -11,6 +11,7 @@ import pytest
 from fastapi import FastAPI
 
 from app.db.store import SqlStore
+from app.local.store import MemoryStore
 from app.services.store import ProgressRecord, Store
 from tests.integration.test_realtime import make_user
 
@@ -19,14 +20,28 @@ COMMIT = "a" * 64
 CONFIG = {"game": "poker", "seats": 2}
 
 
-@pytest.fixture
-def store(app: FastAPI) -> Store:
-    return SqlStore(app.state.db)
+@pytest.fixture(params=["postgres", "document"])
+async def home(request: pytest.FixtureRequest, app: FastAPI) -> tuple[Store, uuid.UUID, str]:
+    """A store, and the account it knows, with its name."""
+    if request.param == "postgres":
+        user = await make_user(app, "ana_store")
+        return SqlStore(app.state.db), user.id, user.username
+    memory = MemoryStore(None, nowhere)
+    return memory, memory.player.id, memory.player.username
+
+
+async def nowhere(document: str) -> None:
+    """A save that keeps nothing."""
 
 
 @pytest.fixture
-async def me(app: FastAPI) -> uuid.UUID:
-    return (await make_user(app, "ana_store")).id
+def store(home: tuple[Store, uuid.UUID, str]) -> Store:
+    return home[0]
+
+
+@pytest.fixture
+def me(home: tuple[Store, uuid.UUID, str]) -> uuid.UUID:
+    return home[1]
 
 
 async def room_of(store: Store, me: uuid.UUID) -> uuid.UUID:
@@ -178,9 +193,10 @@ async def test_hands_are_replaced_by_holder(store: Store, me: uuid.UUID) -> None
         assert await unit.room_hands(room_id) == {"user:1": ["d"], "bot:1": ["c"]}
 
 
-async def test_a_name_is_found_by_its_account(store: Store, me: uuid.UUID) -> None:
+async def test_a_name_is_found_by_its_account(home: tuple[Store, uuid.UUID, str]) -> None:
+    store, me, name = home
     async with store.unit() as unit:
-        assert await unit.username_of(me) == "ana_store"
+        assert await unit.username_of(me) == name
         assert await unit.username_of(uuid.uuid4()) is None
 
 

@@ -191,9 +191,10 @@ class RoomService:
         room = self.room_of(conn)
         if user.id != room.host_id:
             raise AppError("NOT_HOST", 403)
-        await self._close(room)
+        await self.shut(room)
 
-    async def _close(self, room: RoomRuntime) -> None:
+    async def shut(self, room: RoomRuntime) -> None:
+        """Ends the room, whoever asked: its host, or nobody being there."""
         async with room.lock:
             if room.closed:
                 return
@@ -217,4 +218,4 @@ class RoomService:
         await asyncio.sleep(self.settings.room_idle_seconds)
         if not room.members:
             room.idle_task = None
-            await self._close(room)
+            await self.shut(room)
