@@ -79,7 +79,7 @@ página (React, a mesma)  →  net/  →  servidor (REST e WebSocket)          v
 
 ## 7. Onde fica
 
-- **GitHub Pages, em `https://gabhrielv.github.io/curinga/`.** Uma ação do GitHub constrói, testa e publica o `main` **só quando o dono manda**: assim várias mudanças entram juntas, e menos lutas em andamento recomeçam. O dono liga o Pages no repositório uma vez.
+- **GitHub Pages, em `https://gabhrielv.github.io/curinga/`.** Uma ação do GitHub constrói, testa e publica o `main` **quando mandado, à mão**: cada atualização vai para o site depois que tudo passa no `main` (decisão do dono em 26/12, que também dispensou esperar a loja e os números para a primeira publicação). O dono liga o Pages no repositório uma vez.
 - O site mora numa subpasta: os endereços de imagens, sons, cartas e rotas passam a respeitar a base da construção. Um link direto como `/curinga/run` funciona por uma cópia da página em `404.html`.
 - O Pages não deixa configurar cabeçalhos: a política de segurança de conteúdo vai na própria página, com permissão só para WebAssembly.
 - Pyodide e Stockfish são servidos do próprio site, e não de terceiros.

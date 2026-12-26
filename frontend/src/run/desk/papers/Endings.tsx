@@ -1,5 +1,6 @@
 /** The three ends of an account: QUITADO, COBRADO, and the bill torn in two (DESIGN.md §13). */
 
+import { asset } from '../../../app/asset'
 import { gsap } from 'gsap'
 import { useLayoutEffect, useRef } from 'react'
 import type { RunView, Settled } from '../../../net/protocol'
@@ -62,7 +63,7 @@ export function Rubber({ paid, layout, onTurn, onDone }: RubberProps) {
   return (
     <>
       <p className={`desk-rubber${paid ? ' paid' : ''}`} ref={word}>{t(`run.desk.end.${paid ? 'paid' : 'collected'}`)}</p>
-      <img className="desk-hand" ref={hand} src="/run/stamp.webp" alt="" />
+      <img className="desk-hand" ref={hand} src={asset('run/stamp.webp')} alt="" />
     </>
   )
 }

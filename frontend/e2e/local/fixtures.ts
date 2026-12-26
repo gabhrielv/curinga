@@ -22,7 +22,7 @@ export const test = base.extend<{ webgl: boolean }>({
 
 /** Writes the browser's save as src/local/save.ts does, on a page of the site that does not run the game. */
 export async function putSave(page: Page, document: string): Promise<void> {
-  await page.goto('/favicon.svg')
+  await page.goto('./favicon.svg')
   await page.evaluate(
     (text) =>
       new Promise<void>((resolve, reject) => {
@@ -48,6 +48,6 @@ export const saveAt = (scene: Scene): string =>
 
 export async function openRunAt(page: Page, scene: Scene): Promise<void> {
   await putSave(page, saveAt(scene))
-  await page.goto('/run')
+  await page.goto('./run')
   await expect(ledger(page)).toBeAttached({ timeout: 60_000 })
 }
