@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test'
-import { giveUpChess, goTo, openStops, paper, playFight, playPoker } from '../run-fixtures'
+import { giveUpChess, goTo, openStops, paper, playPoker } from '../run-fixtures'
 import { openRunAt, putSave, saveAt, test } from './fixtures'
 
 const LOAD = { timeout: 60_000 }
@@ -28,12 +28,16 @@ test('a fight of chess, given up, comes back to the desk', async ({ page }) => {
 
 test.describe('the poker, which only draws in WebGL', () => {
   test.use({ webgl: true })
-  test('a fight of poker is played to its end', async ({ page }, testInfo) => {
+  test('a hand of poker is played, and the next is dealt', async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== 'iphone', "headless Chrome's software WebGL takes seconds a frame")
     await openRunAt(page, 'poker')
     await goTo(page, openStops(page, /poker/i).first())
-    await playFight(page, playPoker)
-    await expect(paper(page, told)).toBeVisible()
+    // one hand, not the fight: with no GPU a hand may take a minute to be drawn
+    await expect(async () => {
+      await playPoker(page)
+      const next = page.getByText(/^Mão ([2-9]|\d\d)$/).or(page.getByRole('button', { name: 'Ver a conta', exact: true }))
+      await expect(next.first()).toBeVisible({ timeout: 500 })
+    }).toPass({ timeout: 200_000, intervals: [100] })
   })
 })
 

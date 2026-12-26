@@ -765,7 +765,8 @@ spec F3 §8, contract `.impeccable/surfaces/frontend-src-games-chess.md`). Code:
   WebGL2, or when the browser would draw it on the CPU (no GPU: `failIfMajorPerformanceCaveat`),
   the same view plays on a flat board (`FlatBoard.tsx`) with the same plates, running clocks and
   the score book written as text beside it (`BookText.tsx`; on the phone, behind "Jogadas"). The
-  text book is also in the 3D table for screen readers.
+  phone's book is that text on both tables, a page that scrolls (on a canvas, Safari stretched it over the
+  way out); the desktop's 3D table carries it for screen readers.
 - **Materials.** Board of brushed old gold and mirror green lacquer, in a carved black lacquer
   frame with a brass filet, brass corner caps and coordinates engraved on brass plates. White
   is milky crystal, black is obsidian, each with gold collars and only a short sheen at its base.

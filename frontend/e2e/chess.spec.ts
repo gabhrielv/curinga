@@ -209,18 +209,11 @@ test('a match against the AI with chaos: moves on the table, a resignation, the 
     await page.getByRole('button', { name: 'Jogadas' }).click()
     const sheet = page.getByRole('dialog', { name: 'Caderno com as jogadas e os eventos de caos' })
     await expect(sheet).toBeVisible()
-    // Bug found while testing (18/10/2026): the 3D table's page was drawn again on every clock tick,
-    // its paper grain shimmering. It is drawn when it opens and when a move lands, not in between.
-    const page3d = sheet.locator('canvas')
-    await expect(page3d).toHaveCount(GPU ? 1 : 0) // the flat board writes the book as text instead
-    if (GPU) {
-      // once a landing move is inked, the page stands still for over a second (clock ticks included)
-      await expect.poll(async () => {
-        const a = await page3d.screenshot()
-        await page.waitForTimeout(1200)
-        return Buffer.compare(a, await page3d.screenshot())
-      }, { timeout: 15_000 }).toBe(0)
-    }
+    // Bug found by the owner on the iPhone (26/12/2026): the page lay over the way out. It stands above it.
+    const paper = (await sheet.getByRole('region').boundingBox())!
+    const way = (await sheet.getByRole('button', { name: 'Fechar e jogar' }).boundingBox())!
+    expect(paper.y + paper.height).toBeLessThanOrEqual(way.y)
+    expect(way.y + way.height).toBeLessThanOrEqual(page.viewportSize()!.height)
     await page.getByRole('button', { name: 'Fechar e jogar' }).click()
   }
   await expect(page.locator('.chess-me .status')).toHaveText('Sua vez')
