@@ -19,6 +19,9 @@ describe('the score book as text (the flat board, and screen readers on the 3D t
     const view = SCENARIOS.opening.views.at(-1)!
     const { rerender } = render(<BookText view={{ ...view, opening: { eco: 'A00', name: 'Barnes Opening', family: 'Barnes Opening' } }} events={[]} analysis={null} verified={null} />)
     expect(document.querySelector('.chess-bt-opening')).toHaveTextContent(/^Abertura Barnes$/)
+    // the owner did not find the opening (26/12/2026): a name that does not say what it is gets the word before it
+    rerender(<BookText view={{ ...view, opening: { eco: 'B20', name: 'Sicilian Defense', family: 'Sicilian Defense' } }} events={[]} analysis={null} verified={null} />)
+    expect(document.querySelector('.chess-bt-opening')).toHaveTextContent(/^Abertura: Defesa Siciliana$/)
     rerender(<BookText view={{ ...view, opening: null }} events={[]} analysis={null} verified={null} />)
     expect(document.querySelector('.chess-bt-opening')).toHaveTextContent(/^Abertura —$/)
   })

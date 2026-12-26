@@ -12,7 +12,7 @@
 .chess-table button:not(:where(.desk, .house-offer) *) { font: inherit; color: inherit; }
 .chess-table :focus-visible { outline: 3px solid var(--color-gold-light); outline-offset: 2px; }
 .chess-stage { position: absolute; inset: 0; overflow: hidden; overflow: clip; touch-action: none; } /* clip: no focus scrolls it */
-/* only the table's own canvas fills the stage (not the book sheet's page nor the promotion's pieces) */
+/* only the table's own canvas fills the stage (not the promotion's pieces) */
 .chess-stage > canvas { position: absolute; inset: 0; display: block; }
 .chess-overlay { position: absolute; inset: 0; pointer-events: none; }
 
@@ -119,12 +119,12 @@
 .chess-promo span { font-family: var(--font-display); font-weight: 400; color: var(--color-gold-light); font-size: 1rem; }
 .chess-panel-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
 
-.chess-sheet { position: absolute; inset: 0; z-index: 6; background: #3a0b15; display: grid; grid-template-rows: auto 1fr auto; gap: 10px; padding: 12px 12px 14px; }
+.chess-sheet { position: absolute; inset: 0; z-index: 6; background: #3a0b15; display: flex; flex-direction: column; gap: 10px;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(14px, env(safe-area-inset-bottom)); }
 .chess-sheet-clocks { display: flex; justify-content: space-between; gap: 12px; }
 .chess-sc { display: flex; align-items: baseline; gap: 10px; background: #050606; border: 1px solid rgb(212 175 55 / .55); border-radius: 10px; padding: 6px 12px; color: var(--color-ivory-dim); font-size: .85rem; }
 .chess-sc b { font-family: var(--font-display); font-weight: 400; font-size: 1.5rem; color: var(--color-gold-light); font-variant-numeric: tabular-nums; }
-.chess-sheet canvas { width: 100%; height: 100%; min-height: 0; border-radius: 4px; box-shadow: 0 10px 24px rgb(0 0 0 / .5); display: block; }
-.chess-sheet .chess-btn { justify-self: stretch; }
+.chess-sheet > .chess-btn { flex: none; }
 
 .chess-loading { position: absolute; inset: 0; z-index: 20; background: var(--color-room); display: grid; place-content: center; justify-items: center; gap: 14px; text-align: center; }
 .chess-loading h2 { font-family: var(--font-display); font-weight: 400; color: var(--color-gold-light); font-size: 2.75rem; margin: 0; }
@@ -240,9 +240,14 @@
 .chess-bt-seed[data-ok="false"] { color: #8a1c1c; }
 .chess-bt-head { font-family: var(--font-display); font-weight: 400; font-size: 1.4rem; margin: 18px 0 0; }
 .chess-bt-list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: .95rem; }
+.chess-bt-stamp { display: inline-block; margin: 4px 6px 2px 0; padding: 3px 8px 1px; border: 2px solid #0a7d68; color: #0a7d68; font-family: var(--font-display); font-weight: 400; font-size: 1.15rem; rotate: -1deg; }
 .chess-flat-book { position: absolute; z-index: 1; left: calc(var(--b-right) + 28px); top: var(--b-top); width: min(320px, calc(100% - var(--b-right) - 44px));
   max-height: calc(var(--b-bot) - var(--b-top)); box-sizing: border-box; }
-.chess-sheet .chess-book-text { box-sizing: border-box; }
+/* the phone's page: the shade of the open spine on its left */
+.chess-sheet .chess-book-text { flex: 1 1 0; box-sizing: border-box; padding: 22px 18px 24px 30px; touch-action: pan-y; overscroll-behavior: contain;
+  background: linear-gradient(90deg, rgb(60 40 18 / .42), rgb(80 55 25 / .14) 5.5%, rgb(80 55 25 / 0) 16%) #efe6cd; }
+.chess-sheet .chess-bt-opening { font-size: 1.0625rem; margin-top: 8px; color: #2a1a10; }
+.chess-sheet .chess-bt-moves td { font-size: 1.2rem; }
 
 /* a desktop too narrow for the book beside the board opens it from "Jogadas", as the phone does */
 @media (max-width: 1099px) {

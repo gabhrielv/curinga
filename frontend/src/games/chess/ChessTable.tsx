@@ -603,7 +603,7 @@ export function ChessTable(props: ChessTableProps) {
         </div>
 
         {sheet && (
-          <BookSheet scene={flat ? null : sceneRef.current} onClose={closeSheet} myClock={myClock} oppClock={oppClock} oppName={oppName}>
+          <BookSheet onClose={closeSheet} clocks={view.clock ? { mine: myClock, theirs: oppClock } : null} oppName={oppName}>
             {book('chess-book-text')}
           </BookSheet>
         )}

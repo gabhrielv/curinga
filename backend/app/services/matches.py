@@ -7,14 +7,10 @@ import logging
 import secrets
 import time
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Any
 
-from app.core.config import Settings
-from app.core.errors import AppError
-from app.db.models import Match, MatchAction
-from app.db.repositories import rooms as repo
-from app.db.session import Database
+from app.core.app_error import AppError
 from app.engine.core.commit import seed_commit
 from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
@@ -23,6 +19,8 @@ from app.services.bots import BotRunner
 from app.services.games import GameAdapter, MatchSeats, adapter_for
 from app.services.host import LiveMatch, MatchHost, MatchRow, Pause, SeatSlot
 from app.services.runtime import RoomRuntime
+from app.services.settings import ServiceSettings
+from app.services.store import MatchRecord, Store
 
 log = logging.getLogger("curinga.matches")
 
@@ -34,12 +32,12 @@ def spends_a_card(action: Any) -> bool:
 
 
 def from_the_log(
-    row: Match, adapter: GameAdapter, state: Any, actions: Sequence[MatchAction]
+    row: MatchRecord, adapter: GameAdapter, state: Any, actions: Sequence[Mapping[str, Any]]
 ) -> LiveMatch:
     """A stored match as it was after its last action; ``state`` is how it began. Raises an
     ``EngineError`` or a ``LogDecodeError`` when the log does not replay."""
     for action in actions:
-        state = adapter.rules.apply(state, adapter.action_from_json(action.action)).state
+        state = adapter.rules.apply(state, adapter.action_from_json(action)).state
     live = LiveMatch(
         id=row.id,
         adapter=adapter,
@@ -59,12 +57,12 @@ SERVER_ONLY_OUTCOME = frozenset({"hands"})
 class MatchService:
     def __init__(
         self,
-        db: Database,
-        settings: Settings,
+        store: Store,
+        settings: ServiceSettings,
         bots: BotRunner,
         analysis: AnalysisService | None = None,
     ) -> None:
-        self.db = db
+        self.store = store
         self.settings = settings
         self.bots = bots
         self.analysis = analysis
@@ -127,25 +125,21 @@ class MatchService:
         commit = seed_commit(seed, str(match_id))
         state = adapter.rules.setup(config, seed)
         extras = row.seats or [{}] * len(seats)
-        async with self.db.session() as session:
-            await repo.add_match(
-                session,
-                Match(
-                    id=match_id,
-                    room_id=row.room_id,
-                    run_id=row.run_id,
-                    game=adapter.game_id,
-                    config=row.config,
-                    seed_commit=commit,
-                    seed=seed,
-                    rules_version=RULES_VERSION,
-                    seats=[
-                        {**slot.to_json(), **extra}
-                        for slot, extra in zip(seats, extras, strict=True)
-                    ],
-                ),
+        async with self.store.unit() as unit:
+            await unit.add_match(
+                id=match_id,
+                room_id=row.room_id,
+                run_id=row.run_id,
+                game=adapter.game_id,
+                config=row.config,
+                seed_commit=commit,
+                seed=seed,
+                rules_version=RULES_VERSION,
+                seats=[
+                    {**slot.to_json(), **extra} for slot, extra in zip(seats, extras, strict=True)
+                ],
             )
-            await session.commit()
+            await unit.commit()
         live = LiveMatch(
             id=match_id, adapter=adapter, seed=seed, commit=commit, seats=seats, state=state
         )
@@ -211,11 +205,11 @@ class MatchService:
             transition = match.adapter.rules.apply(match.state, action)
         except EngineError as exc:
             raise AppError(exc.code, 409) from exc
-        async with self.db.session() as session:
-            await repo.add_action(
-                session, match.id, match.version + 1, actor, match.adapter.action_to_json(action)
+        async with self.store.unit() as unit:
+            await unit.add_action(
+                match.id, match.version + 1, actor, match.adapter.action_to_json(action)
             )
-            await session.commit()
+            await unit.commit()
         match.state = transition.state
         match.version += 1
         match.refresh_keys()
@@ -236,10 +230,10 @@ class MatchService:
             "data": {k: v for k, v in outcome.data.items() if k not in SERVER_ONLY_OUTCOME},
             "seats": [slot.name for slot in match.seats],
         }
-        async with self.db.session() as session:
-            await repo.finish_match(session, match.id, "finished", result)
-            await host.over(session, match, outcome)
-            await session.commit()
+        async with self.store.unit() as unit:
+            await unit.finish_match(match.id, "finished", result)
+            await host.over(unit, match, outcome)
+            await unit.commit()
         match.finished = True
         host.deadlines.clear()
         host.after_over(match, outcome)
@@ -273,9 +267,9 @@ class MatchService:
         match = host.running_match()
         if match is None:
             return
-        async with self.db.session() as session:
-            await repo.finish_match(session, match.id, "aborted", None)
-            await session.commit()
+        async with self.store.unit() as unit:
+            await unit.finish_match(match.id, "aborted", None)
+            await unit.commit()
         match.finished = True
         self._clear_pause(host)
 

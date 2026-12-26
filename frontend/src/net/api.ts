@@ -1,14 +1,14 @@
 import createClient from 'openapi-fetch'
 import { ApiError, toApiError } from './errors'
 import type { paths } from './schema'
+import { server } from './server'
 
-// fetch is resolved per call (not captured at import) so tests and polyfills can replace it
 export const api = createClient<paths>({
   // absolute base so Request() also works outside the browser (jsdom/Node)
   baseUrl: typeof window === 'undefined' ? '' : window.location.origin,
   // same-origin, not include: the session cookie must never follow a configurable base URL
   credentials: 'same-origin',
-  fetch: (request: Request) => globalThis.fetch(request),
+  fetch: (request: Request) => server.fetch(request),
 })
 
 interface FetchResult<T> {

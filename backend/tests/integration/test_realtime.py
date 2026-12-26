@@ -65,8 +65,8 @@ def fast(settings: Settings) -> Settings:
 
 @pytest.fixture
 async def services(app: FastAPI, fast: Settings) -> AsyncIterator[tuple[RoomService, MatchService]]:
-    matches = MatchService(app.state.db, fast, app.state.bots)
-    rooms = RoomService(app.state.db, fast, RoomRegistry(), matches)
+    matches = MatchService(app.state.store, fast, app.state.bots)
+    rooms = RoomService(app.state.store, fast, RoomRegistry(), matches)
     yield rooms, matches
     for room in rooms.registry.all():  # no timer or bot outlives its test
         room.cancel_tasks()
@@ -357,8 +357,8 @@ async def test_a_stuck_connection_cannot_freeze_the_room(app: FastAPI, services:
 
 async def test_members_and_tabs_per_member_are_capped(app: FastAPI, fast: Settings) -> None:
     capped = fast.model_copy(update={"max_room_members": 2, "max_tabs_per_member": 2})
-    matches = MatchService(app.state.db, capped, app.state.bots)
-    rooms = RoomService(app.state.db, capped, RoomRegistry(), matches)
+    matches = MatchService(app.state.store, capped, app.state.bots)
+    rooms = RoomService(app.state.store, capped, RoomRegistry(), matches)
     a, b, c = [await make_user(app, n) for n in ("cap_a", "cap_b", "cap_c")]
     room, token = await rooms.create(a, BlackjackRoomConfig(seats=2, events_mode="off"))
     try:
@@ -412,8 +412,8 @@ async def test_recovery_rebuilds_the_same_state(
         room.cancel_tasks()
 
         slow = fast.model_copy(update={"bot_delay_seconds": 60, "reconnect_grace_seconds": 60})
-        matches2 = MatchService(app.state.db, slow, app.state.bots)
-        rooms2 = RoomService(app.state.db, slow, RoomRegistry(), matches2)
+        matches2 = MatchService(app.state.store, slow, app.state.bots)
+        rooms2 = RoomService(app.state.store, slow, RoomRegistry(), matches2)
         try:
             restored = await recover(rooms2, matches2)
             again = rooms2.registry.by_id(room.id)

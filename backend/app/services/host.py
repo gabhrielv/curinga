@@ -11,10 +11,9 @@ from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, ClassVar, Literal, Protocol
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.engine.core.types import Outcome
 from app.services.games import GameAdapter
+from app.services.store import Unit
 
 log = logging.getLogger("curinga.realtime")
 
@@ -140,8 +139,8 @@ class MatchHost:
     def bots_may_move(self) -> bool:
         return True
 
-    async def over(self, session: AsyncSession, match: LiveMatch, outcome: Outcome) -> None:
-        """What the end of a match writes, in the same transaction as its result: an error here
+    async def over(self, unit: Unit, match: LiveMatch, outcome: Outcome) -> None:
+        """What the end of a match writes, in the same unit as its result: an error here
         leaves the match unfinished."""
 
     def after_over(self, match: LiveMatch, outcome: Outcome) -> None:

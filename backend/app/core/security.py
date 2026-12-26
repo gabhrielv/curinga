@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
-import secrets
 
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
+
+from app.core.tokens import new_token, token_hash
+
+__all__ = ["SESSION_COOKIE", "hash_password", "new_token", "token_hash", "verify_password"]
 
 SESSION_COOKIE = "curinga_session"
 
@@ -39,12 +41,3 @@ async def hash_password(password: str) -> str:
 async def verify_password(password_hash: str | None, password: str) -> bool:
     async with _slots:
         return await asyncio.to_thread(_verify_sync, password_hash, password)
-
-
-def new_token() -> str:
-    """256-bit random token for sessions and room links (URL-safe)."""
-    return secrets.token_urlsafe(32)
-
-
-def token_hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()

@@ -1,11 +1,11 @@
-"""Room configuration chosen by the host (validated at the API/WS boundary)."""
+"""Room configuration chosen by the host (validated at the API/WS boundary). Once stored, it is read
+back by ``options.py``, which keeps the same list without pydantic."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.engine.catalog import CATALOG
 from app.engine.events.catalog import is_upgraded
@@ -53,13 +53,6 @@ class PokerRoomConfig(_GameRoomConfig):
     blind_speed: Literal["slow", "normal", "turbo"] = "normal"
 
 
-# Seconds per side and seconds added per move (spec F3 §3.1); "none" plays without a clock.
-CLOCKS: dict[str, tuple[int, int]] = {
-    "5+3": (300, 3),
-    "10+5": (600, 5),
-    "15+10": (900, 10),
-    "none": (0, 0),
-}
 ClockName = Literal["5+3", "10+5", "15+10", "none"]
 AiLevel = Literal["beginner", "casual", "club", "strong"]
 
@@ -76,18 +69,3 @@ class ChessRoomConfig(_GameRoomConfig):
 
 AnyRoomConfig = BlackjackRoomConfig | PokerRoomConfig | ChessRoomConfig
 RoomConfig = Annotated[AnyRoomConfig, Field(discriminator="game")]
-_ROOM_CONFIG: TypeAdapter[AnyRoomConfig] = TypeAdapter(RoomConfig)
-
-
-def parse_room_config(data: Any) -> AnyRoomConfig:
-    """A stored config, validated for its game. A poker room stored before rules 6 with chosen
-    cards or the Draft opens with its chaos on and without its chosen cards (spec F2 §8); a config
-    received from a client goes through ``RoomConfig`` instead, which stays strict."""
-    if (
-        isinstance(data, Mapping)
-        and data.get("game") == "poker"
-        and data.get("events_mode") in ("chosen", "draft")
-    ):
-        data = {key: value for key, value in data.items() if key != "chosen_events"}
-        data["events_mode"] = "random"
-    return _ROOM_CONFIG.validate_python(data)

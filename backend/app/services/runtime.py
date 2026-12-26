@@ -8,12 +8,10 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.db.repositories import rooms as repo
 from app.engine.core.types import Outcome
 from app.services.host import LiveMatch, MatchHost, SeatSlot
-from app.services.room_config import RoomConfig
+from app.services.options import RoomOptions
+from app.services.store import Unit
 
 
 @dataclass(eq=False, kw_only=True)
@@ -22,7 +20,7 @@ class RoomRuntime(MatchHost):
     token_hash: str
     host_id: uuid.UUID
     host_name: str
-    config: RoomConfig
+    config: RoomOptions
     lobby: list[SeatSlot | None]
     hands: dict[str, tuple[str, ...]] = field(default_factory=dict)
     closed: bool = False
@@ -47,8 +45,8 @@ class RoomRuntime(MatchHost):
         by_seat: dict[str, list[str]] = dict(outcome.data.get("hands", {}))
         return {slot.holder: tuple(by_seat.get(str(i), [])) for i, slot in enumerate(match.seats)}
 
-    async def over(self, session: AsyncSession, match: LiveMatch, outcome: Outcome) -> None:
-        await repo.save_room_hands(session, self.id, self._hands_left(match, outcome))
+    async def over(self, unit: Unit, match: LiveMatch, outcome: Outcome) -> None:
+        await unit.save_room_hands(self.id, self._hands_left(match, outcome))
 
     def after_over(self, match: LiveMatch, outcome: Outcome) -> None:
         self.hands.update(self._hands_left(match, outcome))
