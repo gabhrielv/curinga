@@ -43,8 +43,8 @@ class LocalPlayer:
         return "You" if self.locale == "en" else "Você"
 
 
-def _empty() -> dict[str, Any]:
-    player = {"id": str(uuid.uuid4()), "locale": "pt-BR", "settings": {}}
+def _empty(locale: str) -> dict[str, Any]:
+    player = {"id": str(uuid.uuid4()), "locale": locale, "settings": {}}
     return {**VERSIONS, "player": player, "rooms": {}, "matches": {}, "runs": {}, "progress": {}}
 
 
@@ -55,9 +55,10 @@ def _drop_all_but_the_last(rows: dict[str, Any], ongoing: str) -> None:
 
 
 class MemoryStore:
-    def __init__(self, saved: str | None, save: Save) -> None:
-        """``saved``: the last document ``save`` was given. Raises ``NewerSaveError``."""
-        document = _empty() if saved is None else json.loads(saved)
+    def __init__(self, saved: str | None, save: Save, locale: str = "pt-BR") -> None:
+        """``saved``: the last document ``save`` was given; without one, a new game begins in
+        ``locale``. Raises ``NewerSaveError``."""
+        document = _empty(locale) if saved is None else json.loads(saved)
         if any(document[name] > version for name, version in VERSIONS.items()):
             raise NewerSaveError
         self._text = json.dumps(document)

@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Link, Outlet } from 'react-router'
 import { SalleRoom } from '../design/SalleRoom'
+import { LOCAL } from '../local/flag'
 import { useMe } from './session'
 
 /** The room around most pages: the Salle Privée and the header. */
@@ -26,7 +27,12 @@ export function AppShell() {
         >
           {t('app.name')}
         </Link>
-        {me && (
+        {LOCAL && (
+          <Link to="/config" className="inline-flex min-h-11 items-center rounded-lg px-3 font-display tracking-wide text-ivory hover:bg-ivory/10">
+            {t('settings.title')}
+          </Link>
+        )}
+        {!LOCAL && me && (
           <Link
             to="/config"
             aria-label={t('common.account', { name: me.is_guest ? t('common.guest') : me.username })}
