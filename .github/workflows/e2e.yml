@@ -1,9 +1,11 @@
 name: e2e
 
+# After the merge, not on every pull request: whoever changes a screen or the server's messages runs it before the push
+# (npx playwright test), or here on the branch: gh workflow run e2e.yml --ref <branch>
 on:
-  pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
