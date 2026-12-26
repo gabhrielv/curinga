@@ -18,7 +18,7 @@ FORBIDDEN = (
 )
 PROGRAM = f"""
 import sys
-import app.local.config
+import app.local.config, app.local.game
 import app.services.analysis, app.services.bots, app.services.matches, app.services.recovery
 import app.services.rooms, app.services.runs
 from app.services.games import setup_state

@@ -91,3 +91,12 @@ ignore_imports = [
     "app.services.run_verification -> app.db.**",
     "app.services.verification -> app.db.**",
 ]
+
+[[tool.importlinter.contracts]]
+name = "The browser's game imports what the browser has"
+type = "forbidden"
+source_modules = ["app.local"]
+forbidden_modules = ["app.main", "app.api", "app.ws", "app.db", "app.core.config", "app.core.errors", "app.core.security", "fastapi", "starlette", "sqlalchemy", "asyncpg", "pydantic", "pydantic_settings", "argon2"]
+# What it imports through the services is watched as it loads, by tests/unit/local/test_imports.py:
+# here their type-only imports would count.
+allow_indirect_imports = true

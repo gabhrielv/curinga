@@ -15,7 +15,7 @@ from app.engine.chess.analysis import Line
 from app.engine.chess.board import Position
 from app.engine.core.rng import Rng
 from app.services.games import adapter_for
-from app.services.stockfish import StockfishClient
+from app.services.stockfish import StockfishClient, StockfishLike
 
 if TYPE_CHECKING:
     from concurrent.futures import ProcessPoolExecutor
@@ -52,7 +52,7 @@ def _pool(workers: int) -> ProcessPoolExecutor:
 
 
 class BotRunner:
-    def __init__(self, workers: int, stockfish: StockfishClient | None = None) -> None:
+    def __init__(self, workers: int, stockfish: StockfishLike | None = None) -> None:
         self.pool = _pool(workers) if workers > 0 else None
         self.workers = workers
         self.stockfish = stockfish
@@ -91,6 +91,7 @@ class BotRunner:
         """Pure CPU work off the event loop, in the same worker processes (inline without them).
         ``fn`` and what goes in and out must pickle."""
         if self.pool is None:
+            await asyncio.sleep(0)  # a long review lets the table play between two positions
             return fn(*args)
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(self.pool, fn, *args)
