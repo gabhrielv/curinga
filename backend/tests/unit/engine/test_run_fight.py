@@ -141,7 +141,8 @@ def test_boss_options() -> None:
         assert spec.game == BOSSES[boss].game and [foe.name for foe in spec.foes] == [boss]
         assert {name: getattr(spec.config, name) for name in options} == options, boss
         duel = spec.config.duel
-        assert (duel.foe_cards, duel.foe_upgraded, duel.foe_deals) == (2, 0, True)
+        assert (duel.foe_cards, duel.foe_upgraded) == (2, 0)
+        assert duel.foe_deals == (boss != "ice_queen")  # the Ice always in her hand is enough
 
 
 @pytest.mark.parametrize("what", ["blackjack", "poker", "chess", *BOSSES])

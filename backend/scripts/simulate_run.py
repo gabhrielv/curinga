@@ -144,7 +144,7 @@ class Told:
         asks, here_now = wants(self.line.policy, spec), self.left
         if self.line.real and spec.game != "chess":
             told = play_fight(spec, seed, asks)
-        elif spec.config.duel.foe_deals and not self.line.drawn and guarantor_of(run) is None:
+        elif spec.boss and not self.line.drawn and guarantor_of(run) is None:
             told, survives = _odds().survive(spec, seed, asks)
             self.at_bosses[run.act - 1] += here_now * (1 - survives)
             self.left *= survives

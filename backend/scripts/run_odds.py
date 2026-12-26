@@ -145,7 +145,7 @@ def cells() -> list[tuple[FightSpec, int, int]]:
         harder.append(_spec("elite", game, 3, complications=("foe_cards",) * 2))
     wanted = []
     for spec in plain:
-        games = BOSS_PLAYED if spec.config.duel.foe_deals else PLAYED
+        games = BOSS_PLAYED if spec.boss else PLAYED
         wanted += [(spec, asked, games[spec.game]) for asked in ASKED]
     wanted += [(spec, asked, PLAYED[spec.game]) for spec in harder for asked in (0, 4)]
     seen: dict[str, tuple[FightSpec, int, int]] = {}
@@ -353,7 +353,7 @@ def _ask(account: Account, spec: FightSpec, wants: Wants, cards: int) -> tuple[A
         shown = render(account, (), playable)
         if not wants(shown, spent):
             break
-        pay = way_to_pay(shown, act=spec.act, boss=spec.config.duel.foe_deals)
+        pay = way_to_pay(shown, act=spec.act, boss=spec.boss)
         spent += shown["price"] if pay == "debt" else 0
         account, _, _ = act(account, "ask_card", (), playable, pay=pay)
         offer = render(account, (), playable)

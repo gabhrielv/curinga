@@ -257,7 +257,7 @@ Escolhe a **Ascensão** (§8), o **credor** (§4) e a **bênção**, 1 de 3: um 
 Toda luta é uma partida normal do jogo, nas mesas que já existem, com estas diferenças:
 - **Sem relógio, sem bot assumindo, sem abandono por ausência, sem Pausar.** Se a pessoa sai, a luta congela e volta igual.
 - **As suas cartas de caos chegam sozinhas, no ritmo das salas, e você pode pedir mais** (§3.2). A luta não tem Draft, e a mesa do xadrez não sorteia eventos.
-- **O caos do adversário cresce.** Ele recebe cartas sorteadas por raridade no começo da luta, e só um boss recebe mais durante ela. Você vê só o verso:
+- **O caos do adversário cresce.** Ele recebe cartas sorteadas por raridade no começo da luta, e só um boss recebe mais durante ela (a Rainha de Gelo não: o Gelo que sempre volta à mão dela já basta). Você vê só o verso:
 
 | | Ato 1 | Ato 2 | Ato 3 |
 |---|---|---|---|

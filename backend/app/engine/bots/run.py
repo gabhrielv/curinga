@@ -72,7 +72,7 @@ def wants(policy: Policy, spec: FightSpec) -> Wants:
     duel = spec.config.duel
     worth = ruler_worth(duel.terms)
     return lambda house, spent: asks(
-        house, policy, act=spec.act, boss=duel.foe_deals, pays=worth - spent
+        house, policy, act=spec.act, boss=spec.boss, pays=worth - spent
     )
 
 
@@ -164,7 +164,7 @@ def _with_the_house(view: View, spec: FightSpec, wants: Wants, spent: int) -> di
     if "take_card" in legal:
         return {"kind": "take_card", "index": take(view)}
     if "ask_card" in legal and wants(house, spent):
-        pay = way_to_pay(house, act=spec.act, boss=spec.config.duel.foe_deals)
+        pay = way_to_pay(house, act=spec.act, boss=spec.boss)
         return {"kind": "ask_card", "pay": pay}
     return None
 

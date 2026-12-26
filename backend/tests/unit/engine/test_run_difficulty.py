@@ -10,6 +10,7 @@ import pytest
 
 from app.engine.bots.blackjack import STYLES
 from app.engine.bots.chess_levels import LEVELS
+from app.engine.bots.run import wants
 from app.engine.run import difficulty
 from app.engine.run.bosses import BOSSES
 from app.engine.run.fight import fight_spec, fight_terms
@@ -56,3 +57,17 @@ def test_any_chess_level_may_be_given_to_a_boss_or_an_act(monkeypatch: pytest.Mo
     ]
     monkeypatch.setattr(difficulty, "ACTS", (replace(difficulty.ACTS[0], chess="club"),) * 3)
     assert plays() == "club"  # never worse than the first ordinary fight
+
+
+def test_a_boss_gets_more_cards_in_the_fight_only_if_its_line_says_so(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    for deals in (True, False):
+        line = replace(difficulty.BOSSES["gravedigger"], deals=deals)
+        monkeypatch.setitem(difficulty.BOSSES, "gravedigger", line)
+        spec = fight_spec(enter(on_the_way(bosses=("gravedigger", "", ""), debt=20_000)))
+        assert spec.config.duel.foe_deals is deals and spec.config.duel.foe_cards == 2
+        # a careful player knows it as a boss either way, and pays what would be too much elsewhere
+        house = {"why_not": None, "price": 10**6, "pay": ["debt"], "debt": 0, "limit": 10**9}
+        assert wants("careful", spec)(house, 0)
+        assert not wants("careful", fight_spec(enter(on_the_way("chess"))))(house, 0)
