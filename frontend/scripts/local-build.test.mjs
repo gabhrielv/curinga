@@ -7,7 +7,7 @@ const built = async (config) => {
   const { output } = await build({ root, configFile: join(root, config), logLevel: 'silent', build: { write: false } })
   return output.map((file) => ({ name: file.fileName, text: file.type === 'chunk' ? file.code : String(file.source) }))
 }
-const withPyodide = (files) => files.filter((file) => /pyodide/i.test(file.name + file.text)).map((file) => file.name)
+const withPyodide = (files) => files.filter((file) => /pyodide|stockfish-/i.test(file.name + file.text)).map((file) => file.name)
 
 it("the server's build has nothing of the game that runs in the browser", async () => {
   expect(withPyodide(await built('vite.config.ts'))).toEqual([])
@@ -19,6 +19,9 @@ it("the browser's build carries its Python, under names that change with it", as
     expect.arrayContaining([
       expect.stringMatching(/^local\/app-[0-9a-f]{12}\.json$/),
       expect.stringMatching(/^local\/pyodide-[\d.]+\/pyodide\.asm\.wasm$/),
+      expect.stringMatching(/^local\/stockfish-[\d.]+\/stockfish-19-lite-single\.wasm$/),
+      expect.stringMatching(/^local\/stockfish-[\d.]+\/Copying\.txt$/), // the GPL goes with it
+      expect.stringMatching(/^local\/stockfish-[\d.]+\/README\.txt$/),
     ]),
   )
   expect(withPyodide(files)).toEqual(expect.arrayContaining([expect.stringMatching(/^assets\/worker-/)]))
