@@ -1,3 +1,4 @@
+import { asset } from '../../../app/asset'
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react'
 import type { ContractPaper, RunAction, RunDeal, RunView } from '../../../net/protocol'
 import { blobOf, rarityOf, sealOf } from '../../art'
@@ -164,7 +165,7 @@ function Signature({ benefit, pen, signed, flown, onStyle, onSealed }: Signature
       <div className="desk-wax" ref={wax} style={flown ? { visibility: 'hidden' } : undefined}>
         <img ref={blob} src={blobOf(rarityOf(benefit))} alt="" /><img ref={seal} src={sealOf(signed ?? { benefit, style: null })} alt="" />
       </div>
-      <img className="desk-die" ref={die} src="/run/die.webp" alt="" />
+      <img className="desk-die" ref={die} src={asset('run/die.webp')} alt="" />
       <div className="desk-pen" ref={nib} aria-hidden="true"><img src={pen} alt="" /></div>
     </div>
   )

@@ -1,3 +1,4 @@
+import { asset } from '../../../app/asset'
 import { useId, useState } from 'react'
 import type { RunAction, RunView, ShopPaper } from '../../../net/protocol'
 import { FIGURES, rarityOf, WAX } from '../../art'
@@ -30,7 +31,7 @@ export function Shop({ view, paper, onAct, onLeave }: Props) {
             ))}
           </ul>
           <div className="desk-term buy">
-            <i style={{ '--figure': 'url(/run/ink-feather.webp)' } as React.CSSProperties} />
+            <i style={{ '--figure': `url(${asset('run/ink-feather.webp')})` } as React.CSSProperties} />
             <span><b>{t('run.desk.shop.strip')}</b> <span>{t(some || paper.stripped ? 'run.desk.shop.stripText' : 'run.desk.shop.stripNone')}</span></span>
             <button type="button" className="desk-plate" aria-label={t('run.desk.shop.stripBuy', { amount: money(paper.strip_cost) })} disabled={asking.length === 0}
               onClick={() => setCleaning(true)}>{paper.stripped ? t('run.desk.shop.stripped') : money(paper.strip_cost)}</button>
@@ -52,7 +53,7 @@ function Offer({ offer, can, onBuy }: { offer: ShopPaper['stock'][number]; can: 
   const name = t(`run.benefits.${offer.benefit}.name`)
   return (
     <li className="desk-term buy" data-state={offer.sold ? 'off' : undefined}>
-      <i data-wax={WAX[rarityOf(offer.benefit)]} style={{ '--figure': `url(/run/ink-${FIGURES[offer.benefit]}.webp)` } as React.CSSProperties} />
+      <i data-wax={WAX[rarityOf(offer.benefit)]} style={{ '--figure': `url(${asset(`run/ink-${FIGURES[offer.benefit]}.webp`)})` } as React.CSSProperties} />
       <span><b>{name}</b> <span>{t(`run.benefits.${offer.benefit}.text`)}</span>{offer.less === null && <> <em>{t('run.desk.shop.free')}</em></>}</span>
       {offer.sold ? <b className="desk-sold">{t('run.desk.shop.sold')}</b> : (
         <button type="button" className="desk-plate" aria-label={t('run.desk.shop.buy', { name, amount: money(offer.cost) })}

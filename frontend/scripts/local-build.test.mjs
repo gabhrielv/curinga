@@ -24,5 +24,9 @@ it("the browser's build carries its Python, under names that change with it", as
       expect.stringMatching(/^local\/stockfish-[\d.]+\/README\.txt$/),
     ]),
   )
+  const [page, lost] = ['index.html', '404.html'].map((name) => files.find((file) => file.name === name)?.text)
+  expect(page).toContain('Content-Security-Policy')
+  expect(page).toMatch(/src="\/curinga\/assets\//)
+  expect(lost).toBe(page) // GitHub Pages: a run's address opens the game too
   expect(withPyodide(files)).toEqual(expect.arrayContaining([expect.stringMatching(/^assets\/worker-/)]))
 }, 60_000)

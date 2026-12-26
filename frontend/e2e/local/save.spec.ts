@@ -18,7 +18,7 @@ async function intoRound(page: Page, round: number): Promise<void> {
 }
 
 test('a run begins with no server, and its first choice is there after a reload', async ({ page }) => {
-  await page.goto('/run')
+  await page.goto('./run')
   await page.getByRole('button', { name: 'Abrir a conta' }).click({ timeout: 60_000 })
   await paper(page).getByRole('button', { name: /Crédito maior/ }).click()
   await expect(page.getByText('55.000')).toBeVisible()
@@ -48,7 +48,7 @@ test('a page killed in the middle of a move opens before it or after it, and goe
     await here.waitForTimeout(wait)
     await here.close()
     here = await page.context().newPage()
-    await here.goto('/run')
+    await here.goto('./run')
     await expect(here.getByText(/^Rodada \d+\/10$/)).toBeVisible({ timeout: 60_000 })
     // whatever was there is played on, to the next bet or out of the fight
     await expect.poll(async () => (await bet(here).isVisible()) || !(await play21(here)), { intervals: [150] }).toBe(true)
