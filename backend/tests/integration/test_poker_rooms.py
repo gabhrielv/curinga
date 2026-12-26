@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 from httpx import AsyncClient
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from app.core.config import Settings
 from app.core.errors import AppError
@@ -24,8 +24,9 @@ from app.engine.poker.state import HAND_CAP
 from app.engine.poker.state import Action as PokerAction
 from app.services.games import BLACKJACK, CHESS, GAMES, POKER, initial_state, poker_takeover_view
 from app.services.matches import MatchService, spends_a_card
+from app.services.options import parse_options
 from app.services.recovery import recover
-from app.services.room_config import BlackjackRoomConfig, PokerRoomConfig, parse_room_config
+from app.services.room_config import BlackjackRoomConfig, PokerRoomConfig, RoomConfig
 from app.services.rooms import RoomService
 from app.services.runtime import RoomRegistry
 from app.services.verification import verify_match
@@ -50,7 +51,8 @@ async def steady(app: FastAPI, fast: Settings) -> AsyncIterator[RoomService]:
 
 
 def test_poker_configs_validate_their_own_fields_and_cards() -> None:
-    assert parse_room_config({"game": "poker"}) == PokerRoomConfig()
+    api: TypeAdapter[Any] = TypeAdapter(RoomConfig)
+    assert api.validate_python({"game": "poker"}) == PokerRoomConfig()
     assert PokerRoomConfig().model_dump(mode="json") == {
         "game": "poker",
         "seats": 4,
@@ -71,7 +73,7 @@ def test_poker_configs_validate_their_own_fields_and_cards() -> None:
         {"seats": 2},  # the game must be named
     ):
         with pytest.raises(ValidationError):
-            parse_room_config(bad)
+            api.validate_python(bad)
 
 
 # A poker room as rules 5 stored it: Blinds dobram chosen (decision 16 removed both).
@@ -108,8 +110,9 @@ def test_an_old_poker_config_reads_as_events_on() -> None:
         OLD_POKER_CONFIG,
         {**OLD_POKER_CONFIG, "events_mode": "draft", "chosen_events": []},
     ):
-        config = parse_room_config(old)
-        assert config == PokerRoomConfig(seats=3, events_mode="random")
+        config = parse_options(old)
+        now = PokerRoomConfig(seats=3, events_mode="random")
+        assert config.model_dump(mode="json") == now.model_dump(mode="json")
         assert config.chosen_events == ()
     for strict in (
         {"events_mode": "chosen", "chosen_events": ("poker.spy_card",)},
@@ -119,9 +122,9 @@ def test_an_old_poker_config_reads_as_events_on() -> None:
             PokerRoomConfig(**strict)
     # The 21 keeps its chosen cards and its Draft.
     chosen = {"game": "blackjack", "events_mode": "chosen", "chosen_events": ["blackjack.nope"]}
-    with pytest.raises(ValidationError):
-        parse_room_config(chosen)
-    assert parse_room_config({"game": "blackjack", "events_mode": "draft"}).events_mode == "draft"
+    with pytest.raises(AppError):
+        parse_options(chosen)
+    assert parse_options({"game": "blackjack", "events_mode": "draft"}).events_mode == "draft"
 
 
 async def test_recovery_restores_an_old_poker_room_with_chosen_double_blinds(
@@ -149,7 +152,9 @@ async def test_recovery_restores_an_old_poker_room_with_chosen_double_blinds(
     try:
         assert await recover(rooms2, matches2) >= 1
         again = rooms2.registry.by_id(room.id)
-        assert again is not None and again.config == PokerRoomConfig(seats=3, events_mode="random")
+        assert again is not None and again.config.model_dump(mode="json") == PokerRoomConfig(
+            seats=3, events_mode="random"
+        ).model_dump(mode="json")
         conn = FakeConnection()
         await rooms2.join(conn, host, token)
         await rooms2.take_seat(conn, host, 0)

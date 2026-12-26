@@ -10,7 +10,7 @@ from typing import Any
 
 from app.engine.core.types import Outcome
 from app.services.host import LiveMatch, MatchHost, SeatSlot
-from app.services.room_config import RoomConfig
+from app.services.options import RoomOptions
 from app.services.store import Unit
 
 
@@ -20,7 +20,7 @@ class RoomRuntime(MatchHost):
     token_hash: str
     host_id: uuid.UUID
     host_name: str
-    config: RoomConfig
+    config: RoomOptions
     lobby: list[SeatSlot | None]
     hands: dict[str, tuple[str, ...]] = field(default_factory=dict)
     closed: bool = False

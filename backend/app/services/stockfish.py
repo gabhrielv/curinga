@@ -9,9 +9,12 @@ import asyncio
 import logging
 import os
 from collections.abc import Sequence
+from typing import TYPE_CHECKING
 
-from app.core.config import Settings
 from app.engine.chess.analysis import Line
+
+if TYPE_CHECKING:
+    from app.core.config import Settings
 
 log = logging.getLogger("curinga.stockfish")
 

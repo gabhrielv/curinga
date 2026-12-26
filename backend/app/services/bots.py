@@ -8,17 +8,19 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable
-from concurrent.futures import ProcessPoolExecutor
-from multiprocessing import get_context
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from app.core.config import Settings
 from app.engine.bots import chess as chess_bot
 from app.engine.chess.analysis import Line
 from app.engine.chess.board import Position
 from app.engine.core.rng import Rng
 from app.services.games import adapter_for
 from app.services.stockfish import StockfishClient
+
+if TYPE_CHECKING:
+    from concurrent.futures import ProcessPoolExecutor
+
+    from app.core.config import Settings
 
 log = logging.getLogger("curinga.bots")
 
@@ -40,12 +42,18 @@ def _warm() -> None:
     and the opening book, before the worker's first decision."""
 
 
+def _pool(workers: int) -> ProcessPoolExecutor:
+    # Imported here: the browser, which has no workers, has no processes either.
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    # Spawned, not forked: a fork of a running event loop and its threads is unsafe.
+    return ProcessPoolExecutor(workers, mp_context=get_context("spawn"))
+
+
 class BotRunner:
     def __init__(self, workers: int, stockfish: StockfishClient | None = None) -> None:
-        # Spawned, not forked: a fork of a running event loop and its threads is unsafe.
-        self.pool = (
-            ProcessPoolExecutor(workers, mp_context=get_context("spawn")) if workers > 0 else None
-        )
+        self.pool = _pool(workers) if workers > 0 else None
         self.workers = workers
         self.stockfish = stockfish
 

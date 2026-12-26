@@ -11,7 +11,6 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from app.core.app_error import AppError
-from app.core.config import Settings
 from app.engine.core.commit import seed_commit
 from app.engine.core.types import EngineError
 from app.engine.version import RULES_VERSION
@@ -20,6 +19,7 @@ from app.services.bots import BotRunner
 from app.services.games import GameAdapter, MatchSeats, adapter_for
 from app.services.host import LiveMatch, MatchHost, MatchRow, Pause, SeatSlot
 from app.services.runtime import RoomRuntime
+from app.services.settings import ServiceSettings
 from app.services.store import MatchRecord, Store
 
 log = logging.getLogger("curinga.matches")
@@ -58,7 +58,7 @@ class MatchService:
     def __init__(
         self,
         store: Store,
-        settings: Settings,
+        settings: ServiceSettings,
         bots: BotRunner,
         analysis: AnalysisService | None = None,
     ) -> None:
