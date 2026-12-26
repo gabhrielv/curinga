@@ -54,11 +54,13 @@ node scripts/npm-audit.mjs                   # CI's audit: high and critical fai
 npm run gen:api                              # regenerate TS types from the backend OpenAPI
 npx playwright test                          # E2E against https://localhost (E2E_BASE_URL=http://localhost:5173 for the dev servers)
 E2E_STAGE="<command>" npx playwright test e2e/run.spec.ts  # the solo run against servers of one's own: how to run stage_run there
+npm run build:local && npm run e2e:local     # the game with no server (GitHub Pages): built, and played on Chrome and WebKit (npx playwright install webkit)
 PW_GPU=1 npx playwright test e2e/chess.spec.ts  # the chess table in 3D on this machine's GPU (Linux + Vulkan; without it, the flat board)
 
 docker compose up --build                    # full stack on https://localhost
 ```
 
-CI on a pull request runs only the side it changes (backend or frontend). The E2E, `-m "rooms or slow"` and the rest
+CI on a pull request runs only the side it changes (backend or frontend; the Python that the browser's game carries runs
+both). The site on GitHub Pages is published by hand alone, when the owner says so: `gh workflow run pages.yml`. The E2E, `-m "rooms or slow"` and the rest
 run on `main` after the merge: run them here before pushing what touches them, or on the branch with
 `gh workflow run e2e.yml --ref <branch>` (and `backend.yml`), and look at `main`'s runs after merging.
