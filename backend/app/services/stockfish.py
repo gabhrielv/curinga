@@ -1,13 +1,14 @@
-"""Stockfish over UCI (spec F3 §6.1, §6.4): one process for the whole server, one question at a
-time, a time limit on every answer, and a fresh process after any failure. A failure answers
-None and the bot's own brain decides instead, so the table never freezes. Without the binary the
-server starts with a warning and our own search plays every position."""
+"""Stockfish over UCI (spec F3 §6.1, §6.4): one engine for the whole server, one question at a
+time, a time limit on every answer, and a fresh engine after any failure. A failure answers None
+and the bot's own brain decides instead, so the table never freezes. Without the binary the server
+starts with a warning and our own search plays every position."""
 
 from __future__ import annotations
 
 import asyncio
 import logging
 import os
+from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Protocol
 
@@ -32,24 +33,28 @@ class StockfishLike(Protocol):
     async def close(self) -> None: ...
 
 
-class StockfishClient:
-    def __init__(self, command: Sequence[str], movetime_ms: int = 300) -> None:
-        self.command = list(command)
+class UciClient(ABC):
+    """What is said to Stockfish, whatever carries the lines: the same strength and the same time
+    a move everywhere. The carrier raises ``OSError`` or ``EOFError`` when it breaks."""
+
+    def __init__(self, movetime_ms: int, timeout: float) -> None:
         self.movetime_ms = movetime_ms
-        self.timeout = movetime_ms / 1000 + 2  # the start-up handshake included
-        self._proc: asyncio.subprocess.Process | None = None
+        self.timeout = timeout  # the start-up handshake included
         self._options: dict[str, str] | None = None
         self._lock = asyncio.Lock()
 
-    @classmethod
-    def from_settings(cls, settings: Settings) -> StockfishClient | None:
-        path = settings.stockfish_path
-        if not path:
-            return None
-        if not os.access(path, os.X_OK):
-            log.warning("no Stockfish at %s: our own chess AI plays every position", path)
-            return None
-        return cls([path], settings.stockfish_movetime_ms)
+    @abstractmethod
+    async def _open(self) -> bool:
+        """An engine to talk to; True for a fresh one, which was told nothing yet."""
+
+    @abstractmethod
+    async def _stop(self) -> None: ...
+
+    @abstractmethod
+    async def _send(self, line: str) -> None: ...
+
+    @abstractmethod
+    async def _read(self) -> str: ...
 
     async def best_move(self, fen: str, elo: int) -> str | None:
         """Stockfish's move in UCI (e2e4, e7e8q) at that strength, or None if it failed to answer.
@@ -113,14 +118,8 @@ class StockfishClient:
             self._options = options
 
     async def _start(self) -> None:
-        if self._proc is not None and self._proc.returncode is None:
+        if not await self._open():
             return
-        self._proc = await asyncio.create_subprocess_exec(
-            *self.command,
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
-        )
         self._options = None
         await self._send("uci")
         await self._until("uciok")
@@ -128,6 +127,40 @@ class StockfishClient:
         await self._send("setoption name Hash value 16")
         await self._send("isready")
         await self._until("readyok")
+
+    async def _until(self, token: str) -> None:
+        while await self._read() != token:
+            pass
+
+
+class StockfishClient(UciClient):
+    """The binary, in a process of its own."""
+
+    def __init__(self, command: Sequence[str], movetime_ms: int = 300) -> None:
+        super().__init__(movetime_ms, movetime_ms / 1000 + 2)
+        self.command = list(command)
+        self._proc: asyncio.subprocess.Process | None = None
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> StockfishClient | None:
+        path = settings.stockfish_path
+        if not path:
+            return None
+        if not os.access(path, os.X_OK):
+            log.warning("no Stockfish at %s: our own chess AI plays every position", path)
+            return None
+        return cls([path], settings.stockfish_movetime_ms)
+
+    async def _open(self) -> bool:
+        if self._proc is not None and self._proc.returncode is None:
+            return False
+        self._proc = await asyncio.create_subprocess_exec(
+            *self.command,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        return True
 
     async def _stop(self) -> None:
         proc, self._proc = self._proc, None
@@ -146,10 +179,6 @@ class StockfishClient:
         if not line:
             raise EOFError("Stockfish closed its output")
         return line.decode().strip()
-
-    async def _until(self, token: str) -> None:
-        while await self._read() != token:
-            pass
 
 
 def _info_line(words: list[str]) -> tuple[int, Line] | None:

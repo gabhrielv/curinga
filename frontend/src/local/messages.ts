@@ -1,6 +1,6 @@
 /** What the page and the worker say to each other. */
 export type ToWorker =
-  | { kind: 'start'; base: string }
+  | { kind: 'start'; base: string; locale: 'pt-BR' | 'en' }
   | { kind: 'request'; id: number; method: string; path: string; body: string | null }
   | { kind: 'open'; conn: number }
   | { kind: 'say'; conn: number; text: string }
@@ -11,7 +11,7 @@ export type FromWorker =
   | { kind: 'ready' }
   /** Python did not load, or broke: this worker is of no more use. */
   | { kind: 'failed' }
-  /** The save was written by a newer game than this page's. */
+  /** There is a newer game than this page's: it wrote the save, or its files took the place of ours. */
   | { kind: 'outdated' }
   | { kind: 'saving'; ok: boolean }
   | { kind: 'answer'; id: number; status: number; body: string }

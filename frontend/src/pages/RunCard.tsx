@@ -4,6 +4,7 @@ import { Trans } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { BevelButton } from '../design/BevelButton'
 import { cx } from '../design/cx'
+import { LOCAL } from '../local/flag'
 import { api, unwrap } from '../net/api'
 import { errorText } from '../net/errors'
 import type { components } from '../net/schema'
@@ -44,7 +45,7 @@ export function RunCard({ run }: { run: Going | null | undefined }) {
         ) : <p>{t('hub.runText')}</p>}
       </div>
       <span aria-hidden className="run-card-book" style={{ backgroundImage: `url(${cover})` }}><img src={emblem} alt="" /></span>
-      <Link to="/run" className={cx(go, run === undefined && 'invisible')}>{t(run ? 'hub.goOn' : 'hub.newRun')}</Link>
+      <Link to="/run" className={cx(go, run === undefined && !LOCAL && 'invisible')}>{t(run ? 'hub.goOn' : run === undefined ? 'local.play' : 'hub.newRun')}</Link>
       {run && !asking && <button type="button" className="run-card-quit" onClick={() => setAsking(true)}>{t('hub.another')}</button>}
       {run && asking && (
         <div role="group" aria-label={t('hub.sure')} className="run-card-ask">

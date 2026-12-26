@@ -47,3 +47,16 @@ describe('the save', () => {
     await expect(openSave()).rejects.toMatchObject({ name: 'SecurityError' })
   })
 })
+
+// Safari freezes a tab that is behind: it wakes up with a move to save, after another tab took the game.
+it('a tab that lost the game to another writes nothing over it', async () => {
+  const old = await openSave()
+  await old.write('before')
+  const taken = await openSave()
+  expect(await taken.read()).toBe('before')
+  await taken.write('after')
+  await expect(old.write('stale')).rejects.toThrow()
+  expect(await taken.read()).toBe('after')
+  await taken.write('later')
+  expect(await taken.read()).toBe('later')
+})

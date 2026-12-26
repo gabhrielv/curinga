@@ -2266,5 +2266,37 @@
       "improved": "Melhorada: {{up}}",
       "see": "Ver a conta"
     }
+  },
+  "local": {
+    "greeting": "Sente-se à mesa",
+    "play": "Jogar",
+    "loading": "Baixando o jogo: {{percent}}%",
+    "starting": "Embaralhando as cartas",
+    "notSaving": "Este navegador não está salvando o jogo. Ao fechar a página, você perde o que jogou.",
+    "saved": "O jogo fica salvo neste navegador. Limpar os dados do site apaga tudo.",
+    "savedIphone": "O iPhone pode apagar o jogo salvo depois de uma semana sem jogar.",
+    "elsewhere": {
+      "title": "O jogo está aberto em outra aba",
+      "text": "Só uma aba joga por vez.",
+      "go": "Jogar nesta aba"
+    },
+    "outdated": {
+      "title": "Há uma versão nova do jogo",
+      "text": "Recarregue a página para continuar de onde parou."
+    },
+    "failed": {
+      "title": "O jogo não carregou",
+      "text": "Confira a internet e tente de novo."
+    },
+    "match": {
+      "title": "Contra a IA",
+      "hint": "21, poker ou xadrez",
+      "choose": "Escolher o jogo",
+      "play": "Jogar",
+      "goOn": "Continuar a partida: {{game}}",
+      "gone": "A partida que estava aqui já acabou.",
+      "again": "Jogar de novo",
+      "rules": "Mudar as regras"
+    }
   }
 }

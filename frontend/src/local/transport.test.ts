@@ -31,6 +31,7 @@ class FakeWorker {
 
 type Transport = typeof import('./transport')
 let local: Transport
+let localStatus: typeof import('./status').localStatus
 const worker = () => FakeWorker.all.at(-1)!
 const ask = (path: string, init?: RequestInit) => local.localFetch(new Request(`http://localhost${path}`, init))
 const settled = () => vi.advanceTimersByTimeAsync(0)
@@ -41,6 +42,7 @@ beforeEach(async () => {
   FakeWorker.all = []
   vi.stubGlobal('Worker', FakeWorker)
   local = await import('./transport')
+  localStatus = (await import('./status')).localStatus
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -121,7 +123,7 @@ describe('the socket', () => {
 })
 
 describe('the state of the game', () => {
-  const status = () => local.localStatus.getState()
+  const status = () => localStatus.getState()
 
   it('loads, and is ready', async () => {
     void ask('/api/me')
@@ -184,6 +186,7 @@ describe('the state of the game', () => {
     const dead = worker()
     dead.say({ kind: 'failed' })
     status().retry()
+    await settled()
     expect(status()).toMatchObject({ phase: 'loading', progress: 0 })
     expect(FakeWorker.all).toHaveLength(2)
     dead.say({ kind: 'ready' })
@@ -192,5 +195,81 @@ describe('the state of the game', () => {
     await settled()
     worker().say({ kind: 'answer', id: worker().asked('/api/me').id, status: 200, body: '{}' })
     expect((await answer).status).toBe(200)
+  })
+})
+
+it('a download in the middle of the game is not the game stalling', async () => {
+  vi.useFakeTimers()
+  try {
+    void ask('/api/me').catch(() => null)
+    await vi.advanceTimersByTimeAsync(0)
+    worker().say({ kind: 'ready' })
+    worker().say({ kind: 'loading', progress: 1 })
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(localStatus.getState().phase).toBe('ready')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+describe('one tab at a time', () => {
+  /** navigator.locks, as two tabs share it. */
+  function fakeLocks(taken: boolean) {
+    let lose: (() => void) | undefined
+    const request = vi.fn((_name: string, options: LockOptions, held: (lock: Lock | null) => unknown) => {
+      if (taken && !options.steal) return Promise.resolve(held(null))
+      return new Promise((_, reject) => {
+        lose = () => reject(new DOMException('stolen', 'AbortError'))
+        void held({ name: 'curinga', mode: 'exclusive' })
+      })
+    })
+    vi.stubGlobal('navigator', { language: 'en-US', locks: { request }, storage: { persist: vi.fn(async () => true) } })
+    return { request, steal: () => lose?.() }
+  }
+
+  it('the second does not touch the game, until the person brings it here', async () => {
+    const { request } = fakeLocks(true)
+    await expect(ask('/api/me')).rejects.toThrow()
+    expect(localStatus.getState().phase).toBe('elsewhere')
+    expect(FakeWorker.all).toHaveLength(0)
+    localStatus.getState().retry()
+    await settled()
+    expect(request.mock.calls.map(([, options]) => options)).toEqual([{ ifAvailable: true }, { steal: true }])
+    expect(FakeWorker.all).toHaveLength(1)
+    expect(localStatus.getState().phase).toBe('loading')
+  })
+
+  it('the first stops when another takes the game', async () => {
+    const { steal } = fakeLocks(false)
+    const caught = ask('/api/me').catch(() => 'stopped')
+    await settled()
+    worker().say({ kind: 'ready' })
+    steal()
+    expect(await caught).toBe('stopped')
+    expect(worker().ended).toBe(true)
+    expect(localStatus.getState().phase).toBe('elsewhere')
+  })
+
+  it('keeps the game over a failure, and tells the worker its language first', async () => {
+    const { request } = fakeLocks(false)
+    void ask('/api/me').catch(() => null)
+    await settled()
+    expect(worker().told[0]).toEqual({ kind: 'start', base: 'http://localhost:3000/', locale: 'en' })
+    expect(worker().told[1]).toMatchObject({ kind: 'request', path: '/api/me' })
+    worker().say({ kind: 'failed' })
+    localStatus.getState().retry()
+    await settled()
+    expect(request).toHaveBeenCalledOnce()
+    expect(FakeWorker.all).toHaveLength(2)
+  })
+
+  it('asks the browser to keep the save when there is something to lose', async () => {
+    fakeLocks(false)
+    void ask('/api/me').catch(() => null)
+    await settled()
+    expect(navigator.storage.persist).not.toHaveBeenCalled()
+    void ask('/api/runs', { method: 'POST', body: '{}' }).catch(() => null)
+    await settled()
+    expect(navigator.storage.persist).toHaveBeenCalledOnce()
   })
 })
