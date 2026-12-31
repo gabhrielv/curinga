@@ -10,7 +10,6 @@ import { Panel } from '../design/Panel'
 import { PHONE } from '../design/phone'
 import { useMedia } from '../design/useMedia'
 import { hasWebGL2 } from '../design/webgl'
-import { BlackjackTable } from '../games/blackjack/BlackjackTable'
 import { PauseVeil } from '../games/PauseVeil'
 import { isRoomToken } from '../games/blackjack/links'
 import { seatNames } from '../games/names'
@@ -18,7 +17,6 @@ import { verifyCommit } from '../net/verify'
 import { RoomConfigForm } from '../games/RoomConfigForm'
 import { TableLoading } from '../games/TableLoading'
 import { useRewardStore } from '../rewards/store'
-import { VictoryScreen } from '../rewards/VictoryScreen'
 import { useRoomStore } from '../stores/room'
 import { ChunkBoundary } from '../app/ChunkBoundary'
 import type { RoomConfig } from '../games/config'
@@ -30,6 +28,10 @@ import type { RoomState } from '../net/protocol'
 // the chess table (WebGL scene, shaders, the openings) loads only when a chess match is on
 const ChessTable = lazy(() => import('../games/chess/ChessTable').then((m) => ({ default: m.ChessTable })))
 const PokerTable = lazy(() => import('../games/poker/PokerTable').then((m) => ({ default: m.PokerTable })))
+// what follows brings the run's pause, GSAP and the confetti along: never in the hub's first load
+const BlackjackTable = lazy(() => import('../games/blackjack/BlackjackTable').then((m) => ({ default: m.BlackjackTable })))
+const loadVictory = () => import('../rewards/VictoryScreen').then((m) => ({ default: m.VictoryScreen }))
+const VictoryScreen = lazy(loadVictory)
 // the 21's engine table (the kit, GSAP) loads only on a phone that draws WebGL 2
 const BlackjackEngineTable = lazy(() => import('../games/blackjack/BlackjackEngineTable').then((m) => ({ default: m.BlackjackEngineTable })))
 
@@ -86,6 +88,12 @@ function Room({ token }: { token: string }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
+
+  // fetched while the match is played, so that the ceremony does not wait for the network at its end
+  const matchId = store.match?.id
+  useEffect(() => {
+    if (matchId) loadVictory().catch(() => {}) // asked for again when it is shown
+  }, [matchId])
 
   const over = store.over
   const mySeat = me ? store.room?.match?.seats.findIndex((s) => s.user_id === me.id) ?? -1 : -1
@@ -270,8 +278,13 @@ function Room({ token }: { token: string }) {
         </>
       )}
       {showVictory && over && (
-        <VictoryScreen result={over.result} me={mySeat} names={names.length === over.result.seats.length ? names : over.result.seats}
-          isHost={isHost} kit={room.game === 'poker' || engine21} onRematch={store.start} onClose={() => setDismissed(over.matchId)} />
+        // without its file the podium below still tells who won
+        <ChunkBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <VictoryScreen result={over.result} me={mySeat} names={names.length === over.result.seats.length ? names : over.result.seats}
+              isHost={isHost} kit={room.game === 'poker' || engine21} onRematch={store.start} onClose={() => setDismissed(over.matchId)} />
+          </Suspense>
+        </ChunkBoundary>
       )}
       {/* One table instance per match, live or finished, so the last round's staging is not cut off. */}
       {store.match && (running || match?.finished) && (
@@ -279,8 +292,12 @@ function Room({ token }: { token: string }) {
         <div className="relative">
           <FrozenClock.Provider value={paused ? store.pausedAt : null}>
             {store.match.view.game === 'blackjack' && !engine21 && (
-              <BlackjackTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines} rewards
-                onAction={act} toolbar={pauseButton} />
+              <ChunkBoundary fallback={<TableLoading failed />}>
+                <Suspense fallback={<TableLoading />}>
+                  <BlackjackTable key={store.match.id} view={store.match.view} names={names} deadlines={store.match.deadlines} rewards
+                    onAction={act} toolbar={pauseButton} />
+                </Suspense>
+              </ChunkBoundary>
             )}
             {store.match.view.game === 'blackjack' && engine21 && tableClosed !== store.match.id && (
               <ChunkBoundary fallback={<TableLoading failed />}>
