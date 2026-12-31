@@ -102,11 +102,14 @@ def is_light(sq: int) -> bool:
 QUIET_SECOND, FREE_SECOND = 1, 2  # Position.second
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(slots=True, unsafe_hash=True)
 class Position:
     """What the move generator needs: pieces, the side to move, castling, en passant, the
     clocks for the 50-move rule, the terrain that changes how pieces land, the pieces the Ice
-    holds in place, and which pieces each side may promote to."""
+    holds in place, and which pieces each side may promote to.
+
+    Nobody changes one: ``replace`` makes another. It is not ``frozen`` only because the search
+    makes thousands a second, and a frozen dataclass takes three times as long to build."""
 
     board: tuple[int, ...]
     turn: int = WHITE

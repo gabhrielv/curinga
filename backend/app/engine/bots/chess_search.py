@@ -13,12 +13,13 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 
-from app.engine.bots.chess_eval import LOCK_COST, evaluate, value
-from app.engine.chess.board import Position
+from app.engine.bots.chess_eval import LOCK_COST, VALUES, evaluate
+from app.engine.chess.board import SHAPE, Position
 from app.engine.chess.movegen import (
     CAPTURE,
     Move,
     burn,
+    free_squares,
     in_check,
     is_legal,
     make,
@@ -176,20 +177,28 @@ class Searcher:
             raise _OutOfBudget
 
     def _ordered(self, pos: Position, moves: list[Move], best: Move | None, ply: int) -> list[Move]:
-        board = pos.board
-        killer = self.killers.get(ply)
-
-        def rank(m: Move) -> int:
+        """The table's best move, then captures and promotions by what they win, then the move
+        that last refuted this ply, then the rest as they come."""
+        board, killer = pos.board, self.killers.get(ply)
+        first: list[Move] = []
+        loud: list[tuple[int, int, Move]] = []
+        again: list[Move] = []
+        quiet: list[Move] = []
+        for n, m in enumerate(moves):
             if m == best:
-                return -1_000_000
-            if m.flags & CAPTURE:
+                first.append(m)
+            elif m.flags & CAPTURE:
                 victim = board[m.to]
-                return -10 * (value(victim) if victim else 100) + value(board[m.frm]) // 10
-            if m.promotion:
-                return -5_000
-            return -1 if m == killer else 0
-
-        return sorted(moves, key=rank)
+                won = VALUES[victim & SHAPE] if victim else 100
+                loud.append((VALUES[board[m.frm] & SHAPE] // 10 - 10 * won, n, m))
+            elif m.promotion:
+                loud.append((-5_000, n, m))
+            elif m == killer:
+                again.append(m)
+            else:
+                quiet.append(m)
+        loud.sort()
+        return first + [m for _, _, m in loud] + again + quiet
 
     def _alphabeta(
         self,
@@ -234,9 +243,10 @@ class Searcher:
         start_alpha = alpha
         legal = 0
         best_score = -MATE * 2
+        free = free_squares(pos)
         for move in self._ordered(pos, pseudo_moves(pos), best_move, ply):
             child = make(pos, move)
-            if not is_legal(pos, move, child):
+            if not is_legal(pos, move, child, free):
                 continue
             legal += 1
             child = self._begin(child, ply + 1)
@@ -263,9 +273,12 @@ class Searcher:
             return stand
         alpha = max(alpha, stand)
         captures = pseudo_captures(pos)
+        if not captures:
+            return alpha
+        free = free_squares(pos, checked=False)
         for move in self._ordered(pos, captures, None, -1):
             child = make(pos, move)
-            if not is_legal(pos, move, child):
+            if not is_legal(pos, move, child, free):
                 continue
             child = self._begin(child, ply + 1)
             score = -self._quiesce(child, -beta, -alpha, depth - 1, ply + 1)

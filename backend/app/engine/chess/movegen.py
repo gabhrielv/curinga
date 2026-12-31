@@ -91,72 +91,81 @@ CASTLES = (
     (BQ, 4, 2, 0, 3, (1, 2, 3)),
 )
 _CORNER_RIGHTS = {63: WK, 56: WQ, 7: BK, 0: BQ}
+# The castling rights still there once a piece leaves, or lands on, each square.
+_KEEPS = tuple(15 & ~_CORNER_RIGHTS.get(sq, 0) for sq in range(64))
 _KING_RIGHTS = (WK | WQ, BK | BQ)
 _KING_KIND = 5 << 2  # kind bits of "k" in a packed piece
 _PAWN_KIND = 0
 _ROOK_KIND = 3 << 2
 
+# The search spends its time in the functions below, so what does not change is worked out once.
+# Every plain move there is: (target, the move, the same move taking what stands there).
+_Plain = tuple[int, Move, Move]
+
+
+def _plain(sq: int, targets: tuple[int, ...], flags: int = 0) -> tuple[_Plain, ...]:
+    return tuple(
+        (t, Move(sq, t, t, "", flags), Move(sq, t, t, "", flags | CAPTURE)) for t in targets
+    )
+
+
+def _plain_rays(
+    rays: tuple[tuple[tuple[int, ...], ...], ...],
+) -> tuple[tuple[tuple[_Plain, ...], ...], ...]:
+    return tuple(tuple(_plain(sq, ray) for ray in rays[sq]) for sq in range(64))
+
+
+_KNIGHT_MOVES = tuple(_plain(sq, KNIGHT_TARGETS[sq], JUMP) for sq in range(64))
+_KING_MOVES = tuple(_plain(sq, KING_TARGETS[sq]) for sq in range(64))
+_DIAGONAL_MOVES = _plain_rays(DIAGONAL_RAYS)
+_ORTHOGONAL_MOVES = _plain_rays(ORTHOGONAL_RAYS)
+
+
+def _moving_by(atom: int) -> tuple[tuple[bool, ...], ...]:
+    """For each colour and shape (``p & SHAPE``, 0 for an empty square), whether it is a piece of
+    that colour that moves by this atom."""
+    return tuple(
+        tuple(
+            bool(p & 1 and color_of(p) == color and p >> 2 < len(KIND_ATOMS) and atoms_of(p) & atom)
+            for p in range(SHAPE + 1)
+        )
+        for color in (WHITE, BLACK)
+    )
+
+
+_PAWNS, _KNIGHTS, _BISHOPS, _ROOKS, _KINGS = map(_moving_by, (PAWN, KNIGHT, BISHOP, ROOK, KING))
+
+# For a king on each square, the squares that share no line with it.
+_OFF_LINE = tuple(
+    frozenset(range(64))
+    - {sq, *(t for ray in DIAGONAL_RAYS[sq] + ORTHOGONAL_RAYS[sq] for t in ray)}
+    for sq in range(64)
+)
+_NOWHERE: frozenset[int] = frozenset()
+
 
 def attacked(board: tuple[int, ...], sq: int, by: int, walls: frozenset[int] = frozenset()) -> bool:
     """Is ``sq`` attacked by a piece of colour ``by``? Works for any combination of atoms. A
     wall stops a ray (Muralha); a knight's jump goes over it."""
-    if walls:
-        return _attacked_walled(board, sq, by, walls)
-    mine = 1 | (by << 1)
-    atoms = KIND_ATOMS
+    knights, kings, pawns = _KNIGHTS[by], _KINGS[by], _PAWNS[by]
     for t in KNIGHT_TARGETS[sq]:
-        p = board[t]
-        if p & 3 == mine and atoms[(p >> 2) & 15] & KNIGHT:
+        if knights[board[t] & SHAPE]:
             return True
     for t in KING_TARGETS[sq]:
-        p = board[t]
-        if p & 3 == mine and atoms[(p >> 2) & 15] & KING:
+        if kings[board[t] & SHAPE]:
             return True
     for t in PAWN_ATTACKS[1 - by][sq]:
-        p = board[t]
-        if p & 3 == mine and atoms[(p >> 2) & 15] & PAWN:
+        if pawns[board[t] & SHAPE]:
             return True
-    for ray in DIAGONAL_RAYS[sq]:
-        for t in ray:
-            p = board[t]
-            if p:
-                if p & 3 == mine and atoms[(p >> 2) & 15] & BISHOP:
-                    return True
-                break
-    for ray in ORTHOGONAL_RAYS[sq]:
-        for t in ray:
-            p = board[t]
-            if p:
-                if p & 3 == mine and atoms[(p >> 2) & 15] & ROOK:
-                    return True
-                break
-    return False
-
-
-def _attacked_walled(board: tuple[int, ...], sq: int, by: int, walls: frozenset[int]) -> bool:
-    mine = 1 | (by << 1)
-    atoms = KIND_ATOMS
-    for t in KNIGHT_TARGETS[sq]:
-        p = board[t]
-        if p & 3 == mine and atoms[(p >> 2) & 15] & KNIGHT:
-            return True
-    for t in KING_TARGETS[sq]:
-        p = board[t]
-        if p & 3 == mine and atoms[(p >> 2) & 15] & KING:
-            return True
-    for t in PAWN_ATTACKS[1 - by][sq]:
-        p = board[t]
-        if p & 3 == mine and atoms[(p >> 2) & 15] & PAWN:
-            return True
-    for flag, rays in ((BISHOP, DIAGONAL_RAYS[sq]), (ROOK, ORTHOGONAL_RAYS[sq])):
+    for sliders, rays in ((_BISHOPS[by], DIAGONAL_RAYS[sq]), (_ROOKS[by], ORTHOGONAL_RAYS[sq])):
         for ray in rays:
             for t in ray:
-                if t in walls:
-                    break
                 p = board[t]
                 if p:
-                    if p & 3 == mine and atoms[(p >> 2) & 15] & flag:
+                    if sliders[p & SHAPE]:
                         return True
+                    break
+                if walls and t in walls:
                     break
     return False
 
@@ -166,24 +175,6 @@ def between(frm: int, to: int) -> range:
     dr, df = _sign(to // 8 - frm // 8), _sign(to % 8 - frm % 8)
     step = dr * 8 + df
     return range(frm + step, to, step)
-
-
-def _walled(pos: Position, moves: list[Move]) -> list[Move]:
-    """Muralha: no move ends on a wall nor crosses one; a knight jumps over. Castling needs its
-    squares free of walls too."""
-    walls = pos.walls
-    out = []
-    for m in moves:
-        if m.to in walls:
-            continue
-        if m.flags & CASTLE:
-            empty = next(c[5] for c in CASTLES if c[1] == m.frm and c[2] == m.to)
-            if walls.intersection(empty):
-                continue
-        elif not m.flags & JUMP and any(t in walls for t in between(m.frm, m.to)):
-            continue
-        out.append(m)
-    return out
 
 
 def _unshielded(pos: Position, moves: list[Move]) -> list[Move]:
@@ -260,12 +251,11 @@ def slide(pos: Position, frm: int, to: int, jump: bool) -> int:
 
 
 def pseudo_moves(pos: Position) -> list[Move]:
-    """Every move by the pieces' atoms, legal or not (the search's hot path: without Ice on the
-    board a move lands where it is played, so it skips the slide)."""
-    board, me = pos.board, pos.turn
-    mine = 1 | (me << 1)
-    ice = pos.ice
-    locked = pos.locked
+    """Every move by the pieces' atoms, legal or not (the search's hot path: only a move played to
+    the Ice is worked out, any other is one of the plain ones). Muralha: no move ends on a wall nor
+    crosses one; a knight jumps over."""
+    board, ice, walls, locked = pos.board, pos.ice, pos.walls, pos.locked
+    mine = 1 | (pos.turn << 1)
     out: list[Move] = []
     append = out.append
     for sq, p in enumerate(board):
@@ -275,30 +265,41 @@ def pseudo_moves(pos: Position) -> list[Move]:
         if atoms & PAWN:
             _pawn_moves(pos, sq, out)
         if atoms & KNIGHT:
-            for t in KNIGHT_TARGETS[sq]:
+            for t, quiet, take in _KNIGHT_MOVES[sq]:
                 q = board[t]
-                if q & 3 != mine:
-                    flags = (CAPTURE if q else 0) | JUMP
-                    if ice:
-                        _add(pos, out, sq, t, flags, jump=True)
+                if q & 3 != mine and not (walls and t in walls):
+                    if ice and t in ice:
+                        _add(pos, out, sq, t, CAPTURE if q else 0, jump=True)
                     else:
-                        append(Move(sq, t, t, "", flags))
+                        append(take if q else quiet)
         if atoms & KING:
-            for t in KING_TARGETS[sq]:
+            for t, quiet, take in _KING_MOVES[sq]:
                 q = board[t]
-                if q & 3 != mine:
-                    if ice:
+                if q & 3 != mine and not (walls and t in walls):
+                    if ice and t in ice:
                         _add(pos, out, sq, t, CAPTURE if q else 0, jump=False)
                     else:
-                        append(Move(sq, t, t, "", CAPTURE if q else 0))
-            if p & KIND_BITS == _KING_KIND:
+                        append(take if q else quiet)
+            if p & KIND_BITS == _KING_KIND and pos.castling:
                 _castles(pos, sq, out)
-        if atoms & BISHOP:
-            _ray_moves(pos, out, sq, DIAGONAL_RAYS[sq], mine)
-        if atoms & ROOK:
-            _ray_moves(pos, out, sq, ORTHOGONAL_RAYS[sq], mine)
-    if pos.walls:
-        out = _walled(pos, out)
+        for flag, rays in ((BISHOP, _DIAGONAL_MOVES[sq]), (ROOK, _ORTHOGONAL_MOVES[sq])):
+            if atoms & flag:
+                for ray in rays:
+                    for t, quiet, take in ray:
+                        if walls and t in walls:
+                            break
+                        q = board[t]
+                        if q:
+                            if q & 3 != mine:
+                                if ice and t in ice:
+                                    _add(pos, out, sq, t, CAPTURE, jump=False)
+                                else:
+                                    append(take)
+                            break
+                        if ice and t in ice:
+                            _add(pos, out, sq, t, 0, jump=False)
+                        else:
+                            append(quiet)
     if pos.second == QUIET_SECOND:
         out = [m for m in out if not m.flags & (CAPTURE | KNOCK)]
     return _unshielded(pos, out) if pos.shielded else out
@@ -306,45 +307,38 @@ def pseudo_moves(pos: Position) -> list[Move]:
 
 def pseudo_captures(pos: Position) -> list[Move]:
     """Only the captures (knock-outs on the Ice included) and promotions (the quiescence search's
-    moves)."""
-    if pos.ice or pos.walls or pos.shielded:
+    moves), in the order ``pseudo_moves`` has them."""
+    if pos.ice or pos.shielded or pos.second:
         return [m for m in pseudo_moves(pos) if m.flags & (CAPTURE | KNOCK) or m.promotion]
-    board, me = pos.board, pos.turn
-    mine = 1 | (me << 1)
-    enemy = 1 | ((1 - me) << 1)
-    ice = pos.ice
-    locked = pos.locked
+    board, walls, locked = pos.board, pos.walls, pos.locked
+    mine = 1 | (pos.turn << 1)
+    enemy = mine ^ 2
     out: list[Move] = []
+    append = out.append
     for sq, p in enumerate(board):
         if p & 3 != mine or (locked and sq in locked):
             continue
         atoms = KIND_ATOMS[(p >> 2) & 15]
         if atoms & PAWN:
-            moves: list[Move] = []
-            _pawn_moves(pos, sq, moves)
-            out += [m for m in moves if m.flags & CAPTURE or m.promotion]
-        for flag, targets, jump in (
-            (KNIGHT, KNIGHT_TARGETS[sq], True),
-            (KING, KING_TARGETS[sq], False),
-        ):
-            if atoms & flag:
-                for t in targets:
-                    if board[t] & 3 == enemy:
-                        if ice:
-                            _add(pos, out, sq, t, CAPTURE, jump=jump)
-                        else:
-                            out.append(Move(sq, t, t, "", CAPTURE | (JUMP if jump else 0)))
-        for flag, rays in ((BISHOP, DIAGONAL_RAYS[sq]), (ROOK, ORTHOGONAL_RAYS[sq])):
+            _pawn_moves(pos, sq, out, quiet=False)
+        if atoms & KNIGHT:
+            for t, _, take in _KNIGHT_MOVES[sq]:
+                if board[t] & 3 == enemy:
+                    append(take)
+        if atoms & KING:
+            for t, _, take in _KING_MOVES[sq]:
+                if board[t] & 3 == enemy:
+                    append(take)
+        for flag, rays in ((BISHOP, _DIAGONAL_MOVES[sq]), (ROOK, _ORTHOGONAL_MOVES[sq])):
             if atoms & flag:
                 for ray in rays:
-                    for t in ray:
+                    for t, _, take in ray:
                         q = board[t]
                         if q:
                             if q & 3 == enemy:
-                                if ice:
-                                    _add(pos, out, sq, t, CAPTURE, jump=False)
-                                else:
-                                    out.append(Move(sq, t, t, "", CAPTURE))
+                                append(take)
+                            break
+                        if walls and t in walls:
                             break
     return out
 
@@ -361,60 +355,36 @@ def _add(pos: Position, out: list[Move], frm: int, to: int, flags: int, *, jump:
     out.append(Move(frm, to, lands, "", flags | (JUMP if jump else 0)))
 
 
-def _ray_moves(
-    pos: Position, out: list[Move], sq: int, rays: tuple[tuple[int, ...], ...], mine: int
-) -> None:
-    board = pos.board
-    if pos.ice:
-        for ray in rays:
-            for t in ray:
-                q = board[t]
-                if q:
-                    if q & 3 != mine:
-                        _add(pos, out, sq, t, CAPTURE, jump=False)
-                    break
-                _add(pos, out, sq, t, 0, jump=False)
-        return
-    append = out.append
-    for ray in rays:
-        for t in ray:
-            q = board[t]
-            if q:
-                if q & 3 != mine:
-                    append(Move(sq, t, t, "", CAPTURE))
-                break
-            append(Move(sq, t, t, "", 0))
-
-
-def _pawn_moves(pos: Position, sq: int, out: list[Move]) -> None:
-    board, me = pos.board, pos.turn
+def _pawn_moves(pos: Position, sq: int, out: list[Move], *, quiet: bool = True) -> None:
+    """The pawn's moves; without ``quiet``, only its captures and promotions."""
+    board, walls, me = pos.board, pos.walls, pos.turn
     r, f = divmod(sq, 8)
     step = -1 if me == WHITE else 1
     nr = r + step
     if not 0 <= nr < 8:
         return
-    start_row = 6 if me == WHITE else 1
     one = nr * 8 + f
-    if board[one] == 0:
-        _pawn_add(pos, out, sq, one, 0)
-        two = (nr + step) * 8 + f
-        if r == start_row and board[two] == 0:
-            _pawn_add(pos, out, sq, two, DOUBLE)
-    for df in (-1, 1):
-        nf = f + df
-        if not 0 <= nf < 8:
+    if board[one] == 0 and one not in walls:
+        _pawn_add(pos, out, sq, one, 0, quiet)
+        if r == (6 if me == WHITE else 1):
+            two = (nr + step) * 8 + f
+            if board[two] == 0 and two not in walls:
+                _pawn_add(pos, out, sq, two, DOUBLE, quiet)
+    for t in PAWN_ATTACKS[me][sq]:
+        if t in walls:
             continue
-        t = nr * 8 + nf
         q = board[t]
         if q and (q >> 1) & 1 != me:
-            _pawn_add(pos, out, sq, t, CAPTURE)
+            _pawn_add(pos, out, sq, t, CAPTURE, quiet)
         elif t == pos.ep and not q:
-            _pawn_add(pos, out, sq, t, CAPTURE | EN_PASSANT)
+            _pawn_add(pos, out, sq, t, CAPTURE | EN_PASSANT, quiet)
 
 
-def _pawn_add(pos: Position, out: list[Move], frm: int, to: int, flags: int) -> None:
-    lands = slide(pos, frm, to, jump=False)
-    flags = _slid(pos, to, lands, flags)
+def _pawn_add(pos: Position, out: list[Move], frm: int, to: int, flags: int, quiet: bool) -> None:
+    lands = to
+    if to in pos.ice:
+        lands = slide(pos, frm, to, jump=False)
+        flags = _slid(pos, to, lands, flags)
     row = lands // 8
     # the last row, or Coroação's
     if (
@@ -424,7 +394,7 @@ def _pawn_add(pos: Position, out: list[Move], frm: int, to: int, flags: int) -> 
     ):
         for kind in pos.promotions[pos.turn]:
             out.append(Move(frm, to, lands, kind, flags))
-    else:
+    elif quiet or flags & CAPTURE:
         out.append(Move(frm, to, lands, "", flags))
 
 
@@ -436,7 +406,7 @@ def _castles(pos: Position, sq: int, out: list[Move]) -> None:
             continue
         if board[rook_from] & SHAPE != rook:  # a plain rook (not transformed)
             continue
-        if any(board[t] for t in empty):
+        if any(board[t] or t in pos.walls for t in empty):
             continue
         out.append(Move(sq, king_to, king_to, "", CASTLE))
 
@@ -479,10 +449,10 @@ def make(pos: Position, move: Move) -> Position:
     board[move.lands] = with_kind(p, move.promotion) if move.promotion else p
     rights = pos.castling
     is_king = p & KIND_BITS == _KING_KIND
-    if is_king:
-        rights &= ~_KING_RIGHTS[me]
-    rights &= ~_CORNER_RIGHTS.get(move.frm, 0) & ~_CORNER_RIGHTS.get(move.to, 0)
-    rights &= ~_CORNER_RIGHTS.get(move.lands, 0)
+    if rights:
+        if is_king:
+            rights &= ~_KING_RIGHTS[me]
+        rights &= _KEEPS[move.frm] & _KEEPS[move.to] & _KEEPS[move.lands]
     ep = (move.frm + move.to) // 2 if move.flags & DOUBLE and move.lands == move.to else -1
     reset = move.flags & (CAPTURE | KNOCK) or p & KIND_BITS == _PAWN_KIND
     locked = pos.locked
@@ -551,10 +521,10 @@ def burn(pos: Position) -> tuple[Position, tuple[int, ...]]:
     """The live Lava takes every piece of the side to move that stands on it, one by one from a8,
     and says which squares it emptied. Never a king, and never a piece whose going would leave
     the side that just moved in check: that one waits for its owner's next turn."""
-    gone: list[int] = []
-    for sq in sorted(pos.lava):
-        p = pos.board[sq]
-        if not p or color_of(p) != pos.turn or p & KIND_BITS == _KING_KIND:
+    mine, board, gone = 1 | (pos.turn << 1), pos.board, []
+    standing = [sq for sq in pos.lava if board[sq] & 3 == mine]
+    for sq in sorted(standing):
+        if board[sq] & KIND_BITS == _KING_KIND:
             continue
         trial = without(pos, sq)
         if exposed(trial):
@@ -578,11 +548,27 @@ def without(pos: Position, sq: int) -> Position:
     )
 
 
-def is_legal(pos: Position, move: Move, after: Position | None = None) -> bool:
+def free_squares(pos: Position, checked: bool | None = None) -> frozenset[int]:
+    """The squares a piece may leave without a look at its king: while the king is not in check, a
+    piece on no line with it covers nothing. For ``is_legal``, over all the moves of a position.
+    ``checked``: whether the king is in check, for who knows already."""
+    king = pos.kings[pos.turn]
+    if king < 0 or pos.second or (in_check(pos) if checked is None else checked):
+        return _NOWHERE
+    return _OFF_LINE[king]
+
+
+def is_legal(
+    pos: Position, move: Move, after: Position | None = None, free: frozenset[int] = _NOWHERE
+) -> bool:
+    # a slide and an en passant also empty a square that the piece did not leave
+    if move.frm in free and move.lands == move.to and not move.flags & EN_PASSANT:
+        return True
     me, them = pos.turn, 1 - pos.turn
-    passing = (move.frm + move.to) // 2  # the square a castling king crosses
-    if move.flags & CASTLE and (in_check(pos) or attacked(pos.board, passing, them, pos.walls)):
-        return False
+    if move.flags & CASTLE:
+        passing = (move.frm + move.to) // 2  # the square the king crosses
+        if in_check(pos) or attacked(pos.board, passing, them, pos.walls):
+            return False
     nxt = after if after is not None else make(pos, move)
     king = nxt.kings[me]
     if pos.second and in_check(nxt):
@@ -593,7 +579,8 @@ def is_legal(pos: Position, move: Move, after: Position | None = None) -> bool:
 
 
 def legal_moves(pos: Position) -> list[Move]:
-    return [m for m in pseudo_moves(pos) if is_legal(pos, m)]
+    free = free_squares(pos)
+    return [m for m in pseudo_moves(pos) if is_legal(pos, m, free=free)]
 
 
 def perft(pos: Position, depth: int) -> int:
