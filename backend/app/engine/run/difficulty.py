@@ -1,7 +1,8 @@
 """How hard a run is: its numbers, one line for each act and each boss, and nowhere else.
 
 To make something easier or harder, edit its line, then play that fight again and see:
-    uv run python scripts/run_odds.py --game chess --only gravedigger
+    uv run python scripts/run_odds.py --look gravedigger   # near its target? In minutes
+    uv run python scripts/run_odds.py --only gravedigger   # the full measuring, once it is
     uv run python scripts/simulate_run.py
 
 Two things have a file of their own: how well each chess AI plays (app/engine/bots/chess_levels.py)

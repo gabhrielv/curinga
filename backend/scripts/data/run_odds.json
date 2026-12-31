@@ -101,6 +101,8 @@
 {"game": "chess", "place": "ice_queen", "styles": ["casual"], "foe_cards": 2, "foe_upgraded": 0, "harder": 0, "asked": 6, "games": 100, "wins": 82, "draws": 4, "steps": 79, "left": 297, "paid": 516},
 {"game": "chess", "place": "ice_queen", "styles": ["casual"], "foe_cards": 3, "foe_upgraded": 1, "harder": 0, "asked": 0, "games": 40, "wins": 24, "draws": 4, "steps": 87, "left": 79, "paid": 0},
 {"game": "chess", "place": "ice_queen", "styles": ["casual"], "foe_cards": 3, "foe_upgraded": 1, "harder": 0, "asked": 4, "games": 40, "wins": 27, "draws": 3, "steps": 80, "left": 79, "paid": 124},
+{"game": "chess", "place": "ice_queen", "styles": ["club"], "foe_cards": 2, "foe_upgraded": 0, "harder": 0, "asked": 0, "games": 40, "wins": 15, "draws": 3, "steps": 129, "left": 111, "paid": 0},
+{"game": "chess", "place": "ice_queen", "styles": ["club"], "foe_cards": 2, "foe_upgraded": 0, "harder": 0, "asked": 4, "games": 40, "wins": 13, "draws": 4, "steps": 146, "left": 112, "paid": 154},
 {"game": "poker", "place": "baron", "styles": ["rock"], "foe_cards": 2, "foe_upgraded": 0, "harder": 0, "asked": 0, "games": 200, "wins": 150, "draws": 0, "steps": 62, "left": 280, "paid": 0},
 {"game": "poker", "place": "baron", "styles": ["rock"], "foe_cards": 2, "foe_upgraded": 0, "harder": 0, "asked": 2, "games": 200, "wins": 150, "draws": 0, "steps": 67, "left": 341, "paid": 400},
 {"game": "poker", "place": "baron", "styles": ["rock"], "foe_cards": 2, "foe_upgraded": 0, "harder": 0, "asked": 4, "games": 200, "wins": 148, "draws": 0, "steps": 63, "left": 420, "paid": 792},
