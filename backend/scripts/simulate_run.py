@@ -60,7 +60,7 @@ class ShortView(RunRules):
 
 
 RULES = ShortView()
-POLICIES: tuple[Policy, ...] = ("never", "careful", "always")
+POLICIES: tuple[Policy, ...] = ("never", "thrifty", "careful", "always")
 ENDS = ("debt 1", "boss 1", "debt 2", "boss 2", "debt 3", "boss 3", "won")
 BLANK = "magnifier"  # a benefit no bot looks at: a price is weighed on it
 
@@ -193,7 +193,10 @@ def measure(lines: Sequence[Line], runs: int, workers: int = 1, first: int = 0) 
 def tables(base: Line) -> dict[str, list[Line]]:
     """The first line of each is the one the others are compared with."""
     return {
-        "policies": [replace(base, policy=policy) for policy in ("careful", "never", "always")],
+        "policies": [
+            replace(base, policy=policy)
+            for policy in sorted(POLICIES, key=lambda policy: policy != base.policy)
+        ],
         "creditors": [replace(base, creditor=name) for name in CREDITORS],
         "ascension": [replace(base, ascension=n) for n in range(len(ASCENSION) + 1)],
         "benefits": [base, *(replace(base, term=term) for term in BENEFITS)],

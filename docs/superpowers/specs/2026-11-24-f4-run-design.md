@@ -314,10 +314,10 @@ Cada boss tem um jogo, **uma regra só dele**, mostrada no mapa e na abertura da
 |---|---|---|---|
 | 1 | 21 | O Crupiê de Ferro | A aposta mínima dobra a cada 3 rodadas. |
 | 1 | Poker | A Cartomante | A cada 3 mãos, ela vê uma das suas cartas. |
-| 1 | Xadrez | O Coveiro | A cada 12 lances, uma casa vazia vizinha do seu rei vira Lava, anunciada um lance antes. |
+| 1 | Xadrez | O Coveiro | A cada 10 lances, uma casa vazia vizinha do seu rei vira Lava, anunciada um lance antes. |
 | 2 | 21 | A Dona da Casa | O dealer para no 18 em vez do 17. |
 | 2 | Poker | O Barão | Cada carta que você pede à casa dá uma a ele. |
-| 2 | Xadrez | A Rainha de Gelo | A cada 14 lances, um Gelo é anunciado nas casas que mais a ajudam. |
+| 2 | Xadrez | A Rainha de Gelo | A cada 9 lances, um Gelo é anunciado nas casas que mais a ajudam. |
 | 3 | 21 | O Ilusionista | A cada 2 rodadas, o limite da mesa vira 19 ou 25, anunciado uma rodada antes. |
 | 3 | Poker | O Magnata | Blinds turbo: sobem a cada 5 mãos em vez de 10. |
 | 3 | Xadrez | O Grão-Mestre | Sem desfazer; a cada 10 lances, a Névoa cobre o seu lado. |

@@ -51,10 +51,10 @@ class BossLine:
 BOSSES: Mapping[str, BossLine] = {
     "iron_dealer": BossLine(chips=500, min_bet=50, every=3),  # the least bet doubles
     "fortune_teller": BossLine(chips=500, every=3),  # sees a card of mine
-    "gravedigger": BossLine(chess="casual", deals=False, every=12),  # the Lava comes back
+    "gravedigger": BossLine(chess="casual", deals=False, every=10),  # the Lava comes back
     "landlady": BossLine(chips=800, offset=3),
     "baron": BossLine(chips=300),  # gets a card when I ask for one
-    "ice_queen": BossLine(chess="casual", deals=False, every=14),  # the Ice comes back
+    "ice_queen": BossLine(chess="casual", deals=False, every=9),  # the Ice comes back
     "illusionist": BossLine(chips=600, every=2),  # the limit moves
     "magnate": BossLine(chips=600, every=5),  # the blinds go up
     "grandmaster": BossLine(chess="casual", every=10),  # the Fog comes back

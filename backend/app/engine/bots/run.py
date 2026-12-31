@@ -24,7 +24,8 @@ from app.engine.run.fight import ME, FightSpec, fight_seed, fight_spec, report
 from app.engine.run.rules import RunRules
 from app.engine.run.state import FightReport, RunAction, RunPhase, RunState
 
-type Policy = Literal["never", "careful", "always"]
+# never asks; only at a boss; whatever a win pays, and all there is at a boss; whenever it may
+type Policy = Literal["never", "thrifty", "careful", "always"]
 type View = Mapping[str, Any]
 type Wants = Callable[[View, int], bool]  # another card, after spending this much in the fight?
 # who thinks for the other seats: the game, what that seat sees, its style, the seed and its stream
@@ -44,6 +45,8 @@ def asks(house: View, policy: Policy, *, act: int, boss: bool, pays: int) -> boo
     price: int = house["price"]
     if policy == "always" or boss or price == 0:
         return True
+    if policy == "thrifty":
+        return False
     if not _alive(house, act):
         return True  # losing already ends the run: nothing is worth keeping
     return price <= pays and ("fichas" in house["pay"] or _alive(house, act, price))

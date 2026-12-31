@@ -59,6 +59,16 @@ def test_careful_asks_only_for_what_a_win_pays() -> None:
     assert not careful(10_000, price=1000, debt=50_000 - ACTS[2].defeat, act=3)
 
 
+def test_a_thrifty_player_keeps_the_asking_for_the_bosses() -> None:
+    def thrifty(*, boss: bool, **changes: Any) -> bool:
+        return asks(account(**changes), "thrifty", act=1, boss=boss, pays=10_000)
+
+    assert thrifty(boss=True, price=9000, debt=41_000)
+    assert not thrifty(boss=False, price=1000)
+    assert not thrifty(boss=False, price=1000, debt=50_500 - LOSS)  # nor when a defeat ends it
+    assert thrifty(boss=False, price=0)
+
+
 def test_a_card_goes_to_the_debt_while_a_defeat_would_not_kill_me() -> None:
     """A win takes debt off, not Fichas back, and Fichas buy deals: they pay only what the debt
     cannot take safely."""
@@ -235,7 +245,7 @@ def test_a_fight_is_played_to_its_report(game: str, policy: Policy) -> None:
     seen = [play_fight(spec, n.to_bytes(16, "big"), wants(policy, spec)) for n in range(6)]
     assert {told.result for told in seen} <= {"win", "draw", "lose"}
     asked = [told.asked for told in seen]
-    assert (max(asked) == 0) is (policy == "never")
+    assert (max(asked) == 0) is (policy in ("never", "thrifty"))
     if policy == "careful":
         assert max(asked) <= 4  # 1 + 2 + 3 + 4 thousand is all a win pays
     again = play_fight(spec, (0).to_bytes(16, "big"), wants(policy, spec))
