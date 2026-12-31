@@ -24,6 +24,9 @@ export interface ViewSize { w: number; h: number }
 
 const cardItem = (c: CardObj): Instance => ({ p: c.p, s: c.s, q: c.q, a: [c.cell, c.back, c.bend, c.light], b: [c.alpha, c.gold, c.mint, c.burn] })
 
+/** The hourglass's sand falls in steps smaller than a pixel: a table that only waits is the same picture between them. */
+const SAND_STEPS = 256
+
 /** The draws of one frame; `blobs` gets the soft shadows of lifted cards and flying chips. */
 export function buildDraws(w: World, cam: CameraLike, size: ViewSize, lampPos: Vec3, blobs: Mark[]): Draw[] {
   const draws: Draw[] = []
@@ -118,7 +121,7 @@ export function buildDraws(w: World, cam: CameraLike, size: ViewSize, lampPos: V
     const mid = Q.rot(hg.q, [0, 0.31 * s, 0])
     hg.p = [hg.c[0] - mid[0], hg.c[1] - mid[1] - (0.31 - 0.31 * s), hg.c[2] - mid[2]]
     D('hgFrame', [{ p: hg.p, q: hg.q, s }])
-    const lv = clamp(hg.level, 0, 1)
+    const lv = Math.ceil(clamp(hg.level, 0, 1) * SAND_STEPS) / SAND_STEPS
     const upv = Q.rot(hg.q, [0, 1, 0])
     const at = (h: number): Vec3 => [hg.p[0] + upv[0] * h * s, hg.p[1] + upv[1] * h * s, hg.p[2] + upv[2] * h * s]
     if (lv > 0.02) D('sandFunnel', [{ p: at(0.315), q: hg.q, s: 0.118 * s * Math.sqrt(lv), a: [0, 0, Math.sqrt(lv) * 0.75 + 0.05, 0] }])

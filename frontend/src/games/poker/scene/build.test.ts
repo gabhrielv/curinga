@@ -39,6 +39,23 @@ describe('the wave 1 objects in the frame (DESIGN.md §10)', () => {
   })
 })
 
+describe('the hourglass in the frame', () => {
+  it('its sand runs in small steps, so that a table which only waits is not a new picture 60 times a second', () => {
+    t = makeTable()
+    const w = t.scene.world
+    Object.assign(w.hg, { vis: 1, c: [0, 0.3, 0] })
+    const sand = (level: number) => {
+      w.hg.level = level
+      const draws = frameOf(w, t!.scene.renderer.camera, { w: 390, h: 664 }).draws
+      return JSON.stringify(draws.filter((d) => d.mesh === 'sandPile' || d.mesh === 'sandFunnel').map((d) => d.items))
+    }
+    // a turn of 30 s at 60 frames a second
+    const pictures = new Set(Array.from({ length: 1801 }, (_, i) => sand(1 - i / 1800)))
+    expect(pictures.size).toBeLessThanOrEqual(30 * 10)
+    expect(pictures.size).toBeGreaterThanOrEqual(30 * 5) // and still seems to run
+  })
+})
+
 describe('the scene\'s clock', () => {
   it('a first frame stamped before the loop began does not run it backwards', () => {
     // the browser stamps a frame with its start, which a long load leaves seconds behind performance.now()
