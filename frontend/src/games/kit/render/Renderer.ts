@@ -45,6 +45,8 @@ export interface Camera {
 const MAX_INST = 6000
 const MAX_PARTS = 4000
 const SLOW_FRAME = 1 / 22
+/** A frame that shows nothing new is drawn this often (ms): 20 a second are enough for the haze. */
+const REST_MS = 49
 const SLOW_RUN = 180
 /** The lamp's highlights on a table seen from straight above, where every flat face would mirror them into the camera. */
 const TOP_DOWN_SPEC = 0.35
@@ -80,6 +82,8 @@ export class TableRenderer {
   private slow = 0
   private lastFrame = 0
   private readonly inst = new Float32Array(16 * MAX_INST)
+  /** The last frame drawn, to know one that is the same; `at` is when. */
+  private readonly last = { key: '', n: 0, inst: new Float32Array(16 * MAX_INST), stamps: [] as (Stamp | null)[], at: -Infinity }
   private readonly partData = new Float32Array(12 * MAX_PARTS)
   private readonly stamps = new Map<Stamp, StampEntry>()
   private print: Sheet | null = null
@@ -240,6 +244,7 @@ export class TableRenderer {
     const s = this.shape
     if (s && s.a === shape.a && s.b === shape.b && s.exp === shape.exp && this.meshes.table) return
     this.shape = { ...shape }
+    this.last.at = -Infinity
     if (!this.built) return
     const old = this.meshes.table
     if (old) this.freeMesh(old)
@@ -250,6 +255,7 @@ export class TableRenderer {
    * green the mint letters of a rule a chaos event changed. With `burn` the print before it stays, and
    * the felt burns it away into the new one as `printMix` runs from 0 to 1; without, it swaps at once. */
   setPrint(canvas: HTMLCanvasElement, rect: PrintRect, burn: boolean): void {
+    this.last.at = -Infinity
     this.freeSheet(this.printOld)
     this.printOld = null
     if (burn && this.print) {
@@ -308,6 +314,7 @@ export class TableRenderer {
     Object.assign(s, { w, h, dpr, pw, ph })
     this.canvas.width = pw
     this.canvas.height = ph
+    this.last.at = -Infinity // the browser wiped it
     if (!this.built) return
     const gl = this.gl
     this.freeSized()
@@ -446,6 +453,23 @@ export class TableRenderer {
     this.labelsDirty = true
   }
 
+  /** Nothing in this frame differs from the last one drawn (`count` instances are packed): only the haze
+   * and the shine of the brass, which go by the time alone, would move. */
+  private same(F: Frame, count: number): boolean {
+    const last = this.last
+    const { time: _, draws, particles, ...rest } = F
+    const how = draws.map((d) => [d.mesh, d.items.length, d.glass, d.noShadow, d.shadowMesh, d.depthWrite, d.noDepth, d.stampK, d.lensC, d.lensK])
+    const key = JSON.stringify([rest, how, this.camera, this.topDown, this.size, this.light], (_k, v: unknown) => (typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v))
+    const stamps = draws.map((d) => d.stamp ?? null)
+    const n = count * 16
+    let same = particles.length === 0 && !this.labelsDirty && !this.printOld && last.key === key && last.n === n && stamps.every((st, i) => st === last.stamps[i])
+    for (let i = 0; same && i < n; i++) same = Math.abs(this.inst[i]! - last.inst[i]!) < 1e-4
+    if (same) return true
+    last.inst.set(this.inst.subarray(0, n))
+    Object.assign(last, { key, n, stamps })
+    return false
+  }
+
   private pack(draws: Draw[]): Packed[] {
     const d = this.inst
     let n = 0
@@ -463,9 +487,6 @@ export class TableRenderer {
       }
       return { first, n: n - first }
     })
-    const gl = this.gl
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf)
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, d, 0, n * 16)
     return out
   }
 
@@ -518,6 +539,13 @@ export class TableRenderer {
     const progs = this.progs, T = this.tex, t = this.t, f = this.f, shape = this.shape
     if (this.lost || !this.built || !progs || !T || !t || !f || !this.fShadow || !shape) return
     this.watchSpeed()
+    const packed = this.pack(F.draws)
+    const count = packed.reduce((n, p) => n + p.n, 0)
+    const now = performance.now()
+    if (this.same(F, count) && now - this.last.at < REST_MS) return // the canvas keeps what it shows
+    this.last.at = now
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instBuf)
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.inst, 0, count * 16)
     const { pw, ph } = this.size
     if (this.labelsDirty && this.art) {
       gl.bindTexture(gl.TEXTURE_2D, T.labels)
@@ -530,7 +558,6 @@ export class TableRenderer {
     const view = M4.lookAt([L.x, L.y, L.z], [L.x * 0.8, 0, L.z * 0.8], [0, 0, 1])
     const proj = M4.perspective(2 * Math.atan(9.5 / L.y), 1, Math.max(1, L.y - 3), L.y + 8)
     this.lightVP = M4.mul(proj, view)
-    const packed = this.pack(F.draws)
     const opaque = F.draws.map((d, i) => [d, packed[i]!] as const).filter(([d]) => !d.glass)
     const glass = F.draws.map((d, i) => [d, packed[i]!] as const).filter(([d]) => d.glass)
 
