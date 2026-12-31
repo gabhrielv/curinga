@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import Any
 
 from app.engine.bots.chess_cards import Table, card_to_play, offer_to_take, table_from_view
@@ -84,6 +85,7 @@ def position_from_view(view: dict[str, Any]) -> Position:
     )
 
 
+@lru_cache(maxsize=1024)  # a game asks for the boards it has had again at every move
 def _board(text: str) -> tuple[int, ...]:
     return tuple(
         0 if ch == "." else piece(WHITE if ch.isupper() else BLACK, ch.lower()) for ch in text

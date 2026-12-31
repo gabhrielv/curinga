@@ -3,10 +3,10 @@ tables, and what the chaos changes. Scores are centipawns from the side to move'
 
 from __future__ import annotations
 
-from functools import cache
-
 from app.engine.chess.board import (
     BISHOP,
+    BLACK,
+    KIND_ATOMS,
     KING,
     KNIGHT,
     PAWN,
@@ -15,6 +15,7 @@ from app.engine.chess.board import (
     WHITE,
     Position,
     atoms_of,
+    color_of,
 )
 
 # Material by atoms: the Chancellor and the Archbishop sit between the rook and the queen, the
@@ -124,54 +125,60 @@ def _table(atoms: int) -> tuple[int, ...]:
 
 
 def value(p: int) -> int:
-    return ATOM_VALUE.get(atoms_of(p), 900)
+    return VALUES[p & SHAPE]
 
 
-@cache
-def _info(shape: int) -> tuple[int, tuple[int, ...], bool, bool]:
-    """(value, table, is king, is pawn) of a piece's shape, computed once per shape."""
-    atoms = atoms_of(shape)
-    return ATOM_VALUE.get(atoms, 900), _table(atoms), bool(atoms & KING), bool(atoms & PAWN)
+def _weights(shape: int) -> tuple[int, int, tuple[int, ...]]:
+    """What a piece of this shape adds to a position: its material as white counts it, the same
+    if it is a piece (neither pawn nor king) whoever has it, and its worth on each square. The
+    king's place depends on the rest of the board."""
+    if not shape & 1 or shape >> 2 >= len(KIND_ATOMS):
+        return 0, 0, (0,) * 64
+    atoms, sign = atoms_of(shape), -1 if color_of(shape) == BLACK else 1
+    worth, table = ATOM_VALUE.get(atoms, 900), _table(atoms)
+    if atoms & KING:
+        return 0, 0, (0,) * 64
+    placed = tuple(sign * (worth + table[sq ^ 56 if sign < 0 else sq]) for sq in range(64))
+    return sign * worth, 0 if atoms & PAWN else worth, placed
+
+
+VALUES = tuple(
+    ATOM_VALUE.get(atoms_of(shape), 900) if shape >> 2 < len(KIND_ATOMS) else 900
+    for shape in range(SHAPE + 1)
+)
+_WEIGHTS = tuple(_weights(shape) for shape in range(SHAPE + 1))
 
 
 def evaluate(pos: Position, lock_cost: float = LOCK_COST) -> int:
     """Material and placement for both sides, minus what stands on the Lava, which burns as its
     side's turn begins, and a part of what the Ice holds."""
-    board, lava, locked = pos.board, pos.lava, pos.locked
-    total = heavy = 0
-    material = [0, 0]  # white, black
-    kings: list[tuple[int, int]] = []
+    board, weights = pos.board, _WEIGHTS
+    total = heavy = lead = 0
     for sq, p in enumerate(board):
-        if not p:
-            continue
-        worth, table, king, pawn = _info(p & SHAPE)
-        if king:
-            kings.append((sq, p))
-            continue
-        if not pawn:
-            heavy += worth
-        black = p & 2
-        material[1 if black else 0] += worth
-        w = worth + table[sq ^ 56 if black else sq]
-        if lava and sq in lava:
-            w -= worth
-        if locked and sq in locked:
-            w -= int(worth * lock_cost)
-        total += -w if black else w
-    kings_table = _KING_END if heavy <= ENDGAME_MATERIAL else _KING_MIDDLE
-    for sq, p in kings:
-        total += -kings_table[sq ^ 56] if p & 2 else kings_table[sq]
-    lead = material[0] - material[1]
-    if heavy <= ENDGAME_MATERIAL and abs(lead) >= MOP_UP_MARGIN and len(kings) == 2:
-        total += _mop_up(kings, white_leads=lead > 0)
+        if p:
+            worth, piece, placed = weights[p & SHAPE]
+            total += placed[sq]
+            heavy += piece
+            lead += worth
+    for sq in pos.lava:
+        total -= weights[board[sq] & SHAPE][0]
+    for sq in pos.locked:
+        total -= int(weights[board[sq] & SHAPE][0] * lock_cost)
+    endgame = heavy <= ENDGAME_MATERIAL
+    kings_table = _KING_END if endgame else _KING_MIDDLE
+    white, black = pos.kings
+    if white >= 0:
+        total += kings_table[white]
+    if black >= 0:
+        total -= kings_table[black ^ 56]
+    if endgame and abs(lead) >= MOP_UP_MARGIN and white >= 0 and black >= 0:
+        total += _mop_up(white, black, white_leads=lead > 0)
     return total if pos.turn == WHITE else -total
 
 
-def _mop_up(kings: list[tuple[int, int]], *, white_leads: bool) -> int:
+def _mop_up(white: int, black: int, *, white_leads: bool) -> int:
     """The side ahead drives the other king to the edge and walks its own king up to it, the way a
     lone king is mated; the search alone would not see that far."""
-    white = next(sq for sq, p in kings if not p & 2)
-    black = next(sq for sq, p in kings if p & 2)
     loser = black if white_leads else white
     edge = max(3 - loser % 8, loser % 8 - 4) + max(3 - loser // 8, loser // 8 - 4)
     near = abs(white % 8 - black % 8) + abs(white // 8 - black // 8)
