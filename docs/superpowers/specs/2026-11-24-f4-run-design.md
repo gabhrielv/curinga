@@ -417,7 +417,8 @@ Cena curta nas duas línguas, 2 ou 3 escolhas, sempre com uma saída sem custo. 
 | Pede demais: aceita carregar até 20.000 de uma luta para outra | 27% |
 
 **Alvos para a simulação de verdade:**
-- Quem pede com critério vence pelo menos 1,5 vez mais que quem nunca pede e que quem pede sempre.
+- Dá para vencer a run sem pedir nenhuma carta: quem nunca pede vence pelo menos 28% (30/12/2026: o alvo era o contrário, quem pede com critério vencer 1,5 vez mais que ele; as cartas agora também chegam de graça, e pedir é um extra).
+- Pedir só nos bosses vence mais do que nunca pedir, e pedir com critério vence pelo menos 1,5 vez mais do que pedir sempre.
 - Cada credor fica entre 0,7 e 1,3 vez a taxa da Casa.
 - Nenhuma vantagem sozinha soma mais de 6 pontos à chance de vencer a run, e nenhum preço tira mais de 2.
 - Um jogador cuidadoso, na primeira vez e em A0, vence perto de 1 em cada 3.
