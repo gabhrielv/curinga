@@ -70,6 +70,53 @@ describe('TableRenderer', () => {
     expect(() => new TableRenderer(canvas, { art })).toThrow('webgl2')
   })
 
+  describe('a table where nothing moves', () => {
+    /** The frames drawn when the loop asks for one at each of `times` (ms). */
+    const drawnAt = async (times: number[], make: (i: number) => Frame, between: (r: TableRenderer, i: number) => void = () => {}) => {
+      const { r, fake } = await ready()
+      const now = vi.spyOn(performance, 'now')
+      let drawn = 0
+      times.forEach((ms, i) => {
+        now.mockReturnValue(ms)
+        between(r, i)
+        const before = fake.draws()
+        r.frame(make(i))
+        if (fake.draws() > before) drawn++
+      })
+      now.mockRestore()
+      return drawn
+    }
+    const second = Array.from({ length: 60 }, (_, i) => 1000 + (i * 1000) / 60)
+
+    it('is drawn 20 times a second, not 60: only the haze and the shine of the brass go on', async () => {
+      const drawn = await drawnAt(second, (i) => ({ ...frame(), time: i / 60 }))
+      expect(drawn).toBeGreaterThanOrEqual(15)
+      expect(drawn).toBeLessThanOrEqual(21)
+    })
+
+    it('is drawn at once when anything changes: a card, the lamp, a word, a burst of sparks', async () => {
+      const slid = (i: number): Frame => ({ ...frame(), draws: [{ mesh: 'card', items: [{ p: [i * 0.01, 0.01, 0], a: [0, 52, 0, 0] }] }] })
+      expect(await drawnAt(second, slid)).toBe(60)
+      expect(await drawnAt(second, (i) => ({ ...frame(), lamp: { ...frame().lamp, i: 1 + i * 0.01 } }))).toBe(60)
+      expect(await drawnAt(second, (i) => ({ ...frame(), draws: [{ ...frame().draws[0]!, stampK: i / 60 }] }))).toBe(60)
+      expect(await drawnAt(second, () => ({ ...frame(), particles: [{ x: 0, y: 0, z: 0, size: 1, r: 1, g: 1, bb: 1, a: 1, kind: 1 }] }))).toBe(60)
+    })
+
+    it('is drawn at once when what the renderer itself holds changes: the camera, the print on the felt, the table', async () => {
+      const close = [1000, 1002, 1004]
+      const sheet = document.createElement('canvas')
+      expect(await drawnAt(close, frame, (r, i) => { r.camera.shakeX = i * 0.5 })).toBe(3)
+      expect(await drawnAt(close, frame, (r) => r.setPrint(sheet, [-1, -1, 2, 2], false))).toBe(3)
+      expect(await drawnAt(close, frame, (r, i) => r.setTable({ a: 5 + i, b: 3, exp: 2 }))).toBe(3)
+    })
+
+    it('is drawn at once in a canvas that was just resized, which the browser wiped', async () => {
+      const close = [1000, 1002, 1004]
+      expect(await drawnAt(close, frame)).toBe(1)
+      expect(await drawnAt(close, frame, (r, i) => r.resize(800 + i, 600, 1))).toBe(3)
+    })
+  })
+
   it('frees every GPU object it made on dispose', async () => {
     const { r, fake } = await ready()
     r.frame(frame())

@@ -3,11 +3,25 @@ import { build } from 'vite'
 import { expect, it } from 'vitest'
 
 const root = join(import.meta.dirname, '..')
+const output = async (config) => (await build({ root, configFile: join(root, config), logLevel: 'silent', build: { write: false } })).output
 const built = async (config) => {
-  const { output } = await build({ root, configFile: join(root, config), logLevel: 'silent', build: { write: false } })
-  return output.map((file) => ({ name: file.fileName, text: file.type === 'chunk' ? file.code : String(file.source) }))
+  return (await output(config)).map((file) => ({ name: file.fileName, text: file.type === 'chunk' ? file.code : String(file.source) }))
 }
 const withPyodide = (files) => files.filter((file) => /pyodide|stockfish-/i.test(file.name + file.text)).map((file) => file.name)
+
+/** The code that the page asks for before it shows anything: the entry and all it imports, not what it imports on demand. */
+const firstLoad = (files) => {
+  const chunks = new Map(files.filter((file) => file.type === 'chunk').map((chunk) => [chunk.fileName, chunk]))
+  const first = new Set([...chunks.values()].filter((chunk) => chunk.isEntry).map((chunk) => chunk.fileName))
+  for (const name of first) for (const next of chunks.get(name)?.imports ?? []) first.add(next)
+  return [...first].flatMap((name) => chunks.get(name)?.moduleIds ?? [])
+}
+
+it('the hub opens without the code of the tables, of the run and of the victory', async () => {
+  const modules = firstLoad(await output('vite.config.ts'))
+  expect(modules.some((id) => id.endsWith('/src/pages/HubPage.tsx'))).toBe(true)
+  expect(modules.filter((id) => /node_modules\/(gsap|canvas-confetti)\/|\/src\/(games\/kit\/render|run\/pause|rewards\/VictoryScreen)/.test(id))).toEqual([])
+}, 60_000)
 
 it("the server's build has nothing of the game that runs in the browser", async () => {
   expect(withPyodide(await built('vite.config.ts'))).toEqual([])
