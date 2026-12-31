@@ -314,15 +314,15 @@ Cada boss tem um jogo, **uma regra só dele**, mostrada no mapa e na abertura da
 |---|---|---|---|
 | 1 | 21 | O Crupiê de Ferro | A aposta mínima dobra a cada 3 rodadas. |
 | 1 | Poker | A Cartomante | A cada 3 mãos, ela vê uma das suas cartas. |
-| 1 | Xadrez | O Coveiro | A cada 12 lances, uma casa vazia vizinha do seu rei vira Lava, anunciada um lance antes. |
+| 1 | Xadrez | O Coveiro | A cada 10 lances, uma casa vazia vizinha do seu rei vira Lava, anunciada um lance antes. |
 | 2 | 21 | A Dona da Casa | O dealer para no 18 em vez do 17. |
 | 2 | Poker | O Barão | Cada carta que você pede à casa dá uma a ele. |
-| 2 | Xadrez | A Rainha de Gelo | A cada 14 lances, um Gelo é anunciado nas casas que mais a ajudam. |
+| 2 | Xadrez | A Rainha de Gelo | A cada 9 lances, um Gelo é anunciado nas casas que mais a ajudam. |
 | 3 | 21 | O Ilusionista | A cada 2 rodadas, o limite da mesa vira 19 ou 25, anunciado uma rodada antes. |
 | 3 | Poker | O Magnata | Blinds turbo: sobem a cada 5 mãos em vez de 10. |
 | 3 | Xadrez | O Grão-Mestre | Sem desfazer; a cada 10 lances, a Névoa cobre o seu lado. |
 
-**No 21 e no poker, o boss traz menos fichas que as suas 1.000,** porque começa com cartas, recebe mais a luta toda e ainda tem a regra dele: Crupiê de Ferro e Cartomante 500 · Dona da Casa 800 · Barão 300 · Ilusionista e Magnata 600. Medido em [2026-12-25-f4-run-numbers.md](2026-12-25-f4-run-numbers.md).
+**No 21 e no poker, o boss traz menos fichas que as suas 1.000,** porque começa com cartas, recebe mais a luta toda e ainda tem a regra dele: Crupiê de Ferro 500 · Cartomante 450 · Dona da Casa 800 · Barão 300 · Ilusionista 600 · Magnata 400. Medido em [2026-12-25-f4-run-numbers.md](2026-12-25-f4-run-numbers.md).
 
 **Um boss precisa ser vencível por quem chega bem**, porque perder acaba a run. Alvo com um jogador cuidadoso que chega devendo pouco: 80% / 75% / 70%. Três bosses a 70% deixariam passar só 34% das runs.
 
@@ -417,7 +417,8 @@ Cena curta nas duas línguas, 2 ou 3 escolhas, sempre com uma saída sem custo. 
 | Pede demais: aceita carregar até 20.000 de uma luta para outra | 27% |
 
 **Alvos para a simulação de verdade:**
-- Quem pede com critério vence pelo menos 1,5 vez mais que quem nunca pede e que quem pede sempre.
+- Dá para vencer a run sem pedir nenhuma carta: quem nunca pede vence pelo menos 28% (30/12/2026: o alvo era o contrário, quem pede com critério vencer 1,5 vez mais que ele; as cartas agora também chegam de graça, e pedir é um extra).
+- Pedir só nos bosses vence mais do que nunca pedir, e pedir com critério vence pelo menos 1,5 vez mais do que pedir sempre.
 - Cada credor fica entre 0,7 e 1,3 vez a taxa da Casa.
 - Nenhuma vantagem sozinha soma mais de 6 pontos à chance de vencer a run, e nenhum preço tira mais de 2.
 - Um jogador cuidadoso, na primeira vez e em A0, vence perto de 1 em cada 3.

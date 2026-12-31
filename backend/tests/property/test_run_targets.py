@@ -10,7 +10,6 @@ or a level is added."""
 
 from __future__ import annotations
 
-from dataclasses import replace
 from functools import cache
 
 import pytest
@@ -30,18 +29,21 @@ def seen(line: Line, runs: int = RUNS) -> Seen:
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("policy", ["never", "always"])
-def test_careful_wins_half_again_as_often_as_never_and_always(policy: str) -> None:
-    other = seen(replace(Line(), policy=policy))  # type: ignore[arg-type]
-    assert seen(Line()).rate >= 1.5 * other.rate
+def test_a_run_can_be_won_without_ever_asking_for_a_card() -> None:
+    """Chaos cards come by themselves: asking the house is an extra, never the price of winning."""
+    assert seen(Line(policy="never")).rate >= 0.28
+
+
+@pytest.mark.slow
+def test_asking_at_the_bosses_pays_and_asking_always_does_not() -> None:
+    gain, error = seen(Line(policy="thrifty")).over(seen(Line(policy="never")))
+    assert gain > 2 * error
+    assert seen(Line()).rate >= 1.5 * seen(Line(policy="always")).rate
 
 
 @pytest.mark.slow
 def test_a_careful_first_run_wins_about_one_in_three() -> None:
-    # The target is 0.40. The shop that haggles brought it to 0.405, with odds measured before the
-    # chess bosses changed: the numbers are set, and this goes back to 0.40, once those fights have
-    # been played again (26/12/2026).
-    assert 0.28 <= seen(Line()).rate <= 0.43
+    assert 0.28 <= seen(Line()).rate <= 0.40
 
 
 @pytest.mark.slow

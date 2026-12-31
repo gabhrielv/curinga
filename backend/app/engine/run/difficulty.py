@@ -1,7 +1,8 @@
 """How hard a run is: its numbers, one line for each act and each boss, and nowhere else.
 
 To make something easier or harder, edit its line, then play that fight again and see:
-    uv run python scripts/run_odds.py --game chess --only gravedigger
+    uv run python scripts/run_odds.py --look gravedigger   # near its target? In minutes
+    uv run python scripts/run_odds.py --only gravedigger   # the full measuring, once it is
     uv run python scripts/simulate_run.py
 
 Two things have a file of their own: how well each chess AI plays (app/engine/bots/chess_levels.py)
@@ -50,13 +51,13 @@ class BossLine:
 
 BOSSES: Mapping[str, BossLine] = {
     "iron_dealer": BossLine(chips=500, min_bet=50, every=3),  # the least bet doubles
-    "fortune_teller": BossLine(chips=500, every=3),  # sees a card of mine
-    "gravedigger": BossLine(chess="casual", deals=False, every=12),  # the Lava comes back
+    "fortune_teller": BossLine(chips=450, every=3),  # sees a card of mine
+    "gravedigger": BossLine(chess="casual", deals=False, every=10),  # the Lava comes back
     "landlady": BossLine(chips=800, offset=3),
     "baron": BossLine(chips=300),  # gets a card when I ask for one
-    "ice_queen": BossLine(chess="casual", deals=False, every=14),  # the Ice comes back
+    "ice_queen": BossLine(chess="casual", deals=False, every=9),  # the Ice comes back
     "illusionist": BossLine(chips=600, every=2),  # the limit moves
-    "magnate": BossLine(chips=600, every=5),  # the blinds go up
+    "magnate": BossLine(chips=400, every=5),  # the blinds go up
     "grandmaster": BossLine(chess="casual", every=10),  # the Fog comes back
 }
 BOSS_CARDS = 2  # a boss starts with; the others, one less than the act's number, an elite one more

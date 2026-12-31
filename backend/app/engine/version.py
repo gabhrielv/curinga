@@ -26,4 +26,6 @@ RULES_VERSION = 12
 # never ends a room's match, and a new card never touches a run in progress.
 # 2: the run keeps which fights of the act were lost, for the red crosses on the map.
 # 3: at the shop a deal is paid in full, or for less money with something in exchange.
-RUN_VERSION = 3
+# 4: the Gravedigger's Lava and the Ice Queen's Ice come back sooner; the Fortune Teller and the
+# Magnate bring fewer chips.
+RUN_VERSION = 4

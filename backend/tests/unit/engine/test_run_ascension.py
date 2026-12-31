@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from app.engine.run import difficulty
 from app.engine.run.ascension import ASCENSION, COMPLICATIONS, changes, map_rules
 from app.engine.run.fight import FightSpec, fight_spec
 from app.engine.run.signed import limit_of
@@ -59,7 +60,8 @@ def test_a2_harder_fights() -> None:
     assert spec("poker", ascension=2).config.seat_chips == (1000, 1250)
     assert spec("elite poker", ascension=2).config.seat_chips == (1000, 1250, 1250)
     boss = spec(ascension=2, act=3, bosses=("", "", "magnate"))
-    assert boss.config.seat_chips == (1000, 750)
+    chips = difficulty.BOSSES["magnate"].chips
+    assert chips is not None and boss.config.seat_chips == (1000, chips * 125 // 100)
     assert spec("poker", ascension=1).config.seat_chips == ()
 
 

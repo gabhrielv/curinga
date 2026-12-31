@@ -17,6 +17,7 @@ from app.engine.bots.run import wants
 from app.engine.chess.rules import ChessRules
 from app.engine.run.bosses import BOSSES
 from app.engine.run.fight import FightSpec, fight_spec
+from app.engine.run.state import FightReport
 from scripts import run_odds
 from scripts.run_odds import Cell, Odds, as_in_a_match, cells, fit, load_odds, place_of
 from tests.unit.engine.chess_helpers import chaos_match, play_moves
@@ -154,3 +155,28 @@ def test_one_fight_is_played_again_and_the_others_stay(
     for cell in old:
         again = after[cell.key]
         assert again == cell if cell.place != "landlady" else again.wins == again.games == 1000
+
+
+def test_a_first_look_plays_one_fight_and_writes_nothing(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(run_odds, "DATA", tmp_path / "run_odds.json")
+    monkeypatch.setattr(run_odds, "ProcessPoolExecutor", lambda *a, **k: ThreadPoolExecutor(1))
+    played: list[tuple[str, int, int]] = []
+
+    def one(job: tuple[FightSpec, int, int]) -> FightReport:
+        spec, asked, n = job
+        played.append((spec.foes[0].name, asked, n))
+        return report("draw" if n < 20 else "win" if n < 80 else "lose")
+
+    monkeypatch.setattr(run_odds, "_one", one)
+    run_odds.look("blackjack", "landlady", 1, "", games=100)
+    assert played == [("landlady", run_odds.LOOK_ASKED, n) for n in range(100)]
+    said = capsys.readouterr().out
+    assert "60 won, 20 drawn, 20 lost" in said
+    assert "passed 75% \u00b110" in said  # a drawn boss is played again: 60 of the 80 decided
+    assert not (tmp_path / "run_odds.json").exists()
+    played.clear()
+    run_odds.look("chess", "fight", 1, sys.executable, games=1)  # one for each level
+    assert len(played) == len(LEVELS)
+    assert "won 0%" in capsys.readouterr().out

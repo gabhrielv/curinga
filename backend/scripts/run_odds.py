@@ -5,8 +5,9 @@ saw in ``data/run_odds.json``: a cell for each fight and number of cards. Each c
 ends, so a stopped run goes on from there. The 21 and the poker take minutes; the chess, hours.
 
     nice -n 19 uv run python scripts/run_odds.py --game blackjack
-    nice -n 19 uv run python scripts/run_odds.py --game chess --workers 7
-    nice -n 19 uv run python scripts/run_odds.py --only gravedigger  # after changing its numbers
+    nice -n 19 uv run python scripts/run_odds.py --game chess
+    nice -n 19 uv run python scripts/run_odds.py --look gravedigger  # near its target? In minutes
+    nice -n 19 uv run python scripts/run_odds.py --only gravedigger  # once its numbers are set
     uv run python scripts/run_odds.py --show
 
 At chess the other side is the server's: Stockfish where no chaos is at work, our own search in the
@@ -51,6 +52,7 @@ GAMES = ("blackjack", "poker", "chess")
 ASKED = (0, 2, 4, 6)
 PLAYED = {"blackjack": 1000, "poker": 200, "chess": 40}  # games a cell
 BOSS_PLAYED = {**PLAYED, "chess": 100}  # one lost there ends a run: worth knowing better
+LOOK_ASKED = 2  # cards of mine in a first look
 RULES = RunRules()
 
 
@@ -177,12 +179,47 @@ def _one(job: tuple[FightSpec, int, int]) -> FightReport:
     return play_fight(spec, seed, lambda house, _: bool(house["asked"] < asked), _theirs)
 
 
-def play_cells(game: str, workers: int, stockfish: str, only: str | None = None) -> None:
-    """The cells of a game that are still short, or one fight's, each saved as it ends."""
+def _engine(game: str, stockfish: str) -> tuple[list[str] | None]:
+    """What each worker process starts with; it ends here when the chess has no Stockfish."""
     if game == "chess" and shutil.which(stockfish) is None:
         raise SystemExit(f"no Stockfish at {stockfish}: the chess is measured with it")
-    command = [stockfish] if game == "chess" else None
-    with ProcessPoolExecutor(workers, initializer=_start, initargs=(command,)) as pool:
+    return ([stockfish] if game == "chess" else None,)
+
+
+def look(game: str, place: str, workers: int, stockfish: str, games: int | None = None) -> None:
+    """A first look at a fight whose numbers are being set: few games, and nothing is saved. It
+    says whether it is near its target; ``play_again`` is what the runs are simulated with."""
+    seen: dict[str, FightSpec] = {}
+    for spec, asked, _ in cells():
+        cell = place_of(spec, asked)
+        usual = (cell.foe_upgraded, cell.harder, asked) == (0, 0, LOOK_ASKED)
+        if (cell.game, cell.place) == (game, place) and usual:
+            seen[cell.key] = spec
+    engine = _engine(game, stockfish)
+    with ProcessPoolExecutor(workers, initializer=_start, initargs=engine) as pool:
+        for key, spec in seen.items():
+            jobs = [(spec, LOOK_ASKED, n) for n in range(games or BOSS_PLAYED[game])]
+            told = [report.result for report in pool.map(_one, jobs)]
+            won, drawn, lost = (told.count(result) for result in ("win", "draw", "lose"))
+            # a boss drawn is played again: what counts there is who won the others
+            rate, off = _share(won, won + lost if spec.boss else len(told))
+            print(
+                f"{key}: {won} won, {drawn} drawn, {lost} lost;"
+                f" {'passed' if spec.boss else 'won'} {rate:.0%} \u00b1{100 * off:.0f}",
+                flush=True,
+            )
+
+
+def _share(some: int, all_: int) -> tuple[float, float]:
+    """The share, and how far off chance alone may put it (two standard errors)."""
+    share = some / max(1, all_)
+    return share, 2 * math.sqrt(share * (1 - share) / max(1, all_))
+
+
+def play_cells(game: str, workers: int, stockfish: str, only: str | None = None) -> None:
+    """The cells of a game that are still short, or one fight's, each saved as it ends."""
+    engine = _engine(game, stockfish)
+    with ProcessPoolExecutor(workers, initializer=_start, initargs=engine) as pool:
         for spec, asked, games in cells():
             cell = place_of(spec, asked)
             known = {c.key: c for c in read()}
@@ -208,8 +245,7 @@ def play_cells(game: str, workers: int, stockfish: str, only: str | None = None)
 def play_again(game: str, place: str, workers: int, stockfish: str) -> None:
     """One fight from nothing: what was seen of it is no longer true once its numbers change. If
     this is stopped, ``--game`` plays what is missing."""
-    if game == "chess" and shutil.which(stockfish) is None:
-        raise SystemExit(f"no Stockfish at {stockfish}: the chess is measured with it")
+    _engine(game, stockfish)  # with none, nothing is forgotten
     write([c for c in read() if (c.game, c.place) != (game, place)])
     play_cells(game, workers, stockfish, only=place)
 
@@ -414,15 +450,26 @@ def main() -> None:
         choices=("fight", "elite", *BOSSES),
         help="forget one fight and play it again: after a change to its numbers",
     )
-    parser.add_argument("--workers", type=int, default=7)
+    parser.add_argument(
+        "--look",
+        choices=("fight", "elite", *BOSSES),
+        help="a hundred games of one fight, saved nowhere: is it near its target?",
+    )
+    parser.add_argument(
+        "--workers", type=int, help="7; 4 at chess, where Stockfish plays by the clock"
+    )
     parser.add_argument("--stockfish", default="/usr/games/stockfish")
     parser.add_argument("--show", action="store_true")
     args = parser.parse_args()
-    if args.only in BOSSES:
-        args.game = BOSSES[args.only].game
-    if args.only and not args.game:
-        parser.error("--only fight and --only elite need a --game")
-    if args.only:
+    place = args.look or args.only
+    if place in BOSSES:
+        args.game = BOSSES[place].game
+    if place and not args.game:
+        parser.error("a fight or an elite needs a --game")
+    args.workers = args.workers or (4 if args.game == "chess" else 7)
+    if args.look:
+        look(args.game, args.look, args.workers, args.stockfish)
+    elif args.only:
         play_again(args.game, args.only, args.workers, args.stockfish)
     elif args.game:
         play_cells(args.game, args.workers, args.stockfish)
